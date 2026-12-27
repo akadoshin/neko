@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync,cpSync,existsSync,rmSync,mkdirSync} from 'node:fs'
+import {statSync,readFileSync,writeFileSync,cpSync,existsSync,rmSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve,join} from 'node:path'
 import {runInNewContext} from 'node:vm'
@@ -20,7 +20,13 @@ if(existsSync(dest)){
 }
 mkdirSync(dest,{recursive:true})
 for(const name of ['assets','neko.css','neko.js','LICENSE.txt','config.js'])cpSync(join(site,name),join(dest,name),{recursive:true})
-cpSync(join(dir,'_headers'),join(dest,'_headers'))
+// The asset binding can omit Content-Length inside the Worker, even when
+// the outer HTTP response sets it. Keep the seekable size next to the file.
+const films=['es','en'].map(lang=>{
+  const path='/assets/mac/'+lang+'.mp4'
+  return path+'\n  X-Video-Bytes: '+statSync(join(dest,path)).size
+})
+writeFileSync(join(dest,'_headers'),readFileSync(join(dir,'_headers'),'utf8')+'\n'+films.join('\n\n')+'\n')
 for(const page of ['index.html','proyecto.html']){
   const path=page==='index.html'?'':'proyecto'
   const canonical=new URL(path,home).href

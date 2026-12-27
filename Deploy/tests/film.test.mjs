@@ -25,7 +25,7 @@ test('chapter seeks stream the requested bytes across chunk boundaries',async t 
   const asset={fetch:()=>new Response(new ReadableStream({start(c){
     for(const s of ['0123','456','789ab'])c.enqueue(new TextEncoder().encode(s))
     c.close()
-  }}),{headers:{'Content-Length':String(data.length),'Content-Type':'video/mp4',ETag:'"a"'}})}
+  }}),{headers:{'X-Video-Bytes':String(data.length),'Content-Type':'video/mp4',ETag:'"a"'}})}
   const get=(range,extra={})=>film(new Request('https://neko.invalid/assets/mac/es.mp4',
     {headers:{Range:range,...extra}}),asset)
   for(const [range,expected] of [['0-1','01'],['2-8','2345678'],['-4','89ab'],['4-','456789ab'],['3-3','3']]){

@@ -21,7 +21,7 @@ async function* slice(body, start, end) {
 export async function film(request, assets) {
   const response = await assets.fetch(request)
   if (response.status !== 200 || !['GET', 'HEAD'].includes(request.method)) return response
-  const size = Number(response.headers.get('Content-Length'))
+  const size = Number(response.headers.get('Content-Length') || response.headers.get('X-Video-Bytes'))
   if (!Number.isSafeInteger(size) || size <= 0 || response.headers.has('Content-Encoding')) return response
   const headers = new Headers(response.headers)
   headers.set('Accept-Ranges', 'bytes')
