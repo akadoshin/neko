@@ -8,8 +8,10 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
   const links=[...document.querySelectorAll('.mac-guide-link')]
   const hashes=new Map([['#instalar-mac','verify'],['#aviso-mac','alert'],['#video-mac','video']])
   const picker=find('#zip-file'), drop=find('#zip-pick'), feedback=find('#zip-status')
-  const packages={zip:{name:config.files.mac,...config.macZip}}
-  if(config.files.dmg)packages.dmg={name:config.files.dmg,...config.macDmg}
+  const fileName=key=>config.files?.[key]??find('[data-file="'+key+'"]')?.pathname.split('/').pop()
+  const packages={zip:{name:fileName('mac'),...config.macZip}}
+  const disk=fileName('dmg')
+  if(disk)packages.dmg={name:disk,...config.macDmg}
   const preferred=packages.dmg?'dmg':'zip'
   let format=preferred
   const canCheck=!!window.crypto?.subtle && Object.values(packages).every(({sha256,bytes})=>
