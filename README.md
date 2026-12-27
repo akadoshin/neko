@@ -8,6 +8,10 @@ Neko brings anime search, series and movie details, playback, profiles and recom
 
 Choose **English**, **Español** or **System default** on the welcome screen or in **Preferences → General → App language**. The choice stays on that device. Neko follows English or Spanish system preferences and uses Spanish for other system languages. Your saved titles, watch history and conversations stay intact.
 
+## Opening the Mac download
+
+The current public Mac ZIP uses a local signature and has no Apple notarization ticket. The [interactive Mac guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) can check your ZIP locally. If macOS says it could not verify Neko, review the [specific warning](https://neko.akadoshingames.co/?lang=en#aviso-mac). Stop if the checksum differs, the source is uncertain or macOS reports damage or malware. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
 ## Build from source
 
 | Platform | Requirements | Getting started |

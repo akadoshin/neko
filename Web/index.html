@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="neko.css">
 <script defer src="assets/glyphs.js"></script>
 <script defer src="config.js"></script>
+<link rel="stylesheet" href="assets/mac-guide.css">
+<script defer src="assets/mac-guide.js"></script>
 <script defer src="neko.js"></script>
 </head>
 <body id="inicio">
@@ -77,6 +79,7 @@
         <a class="watch" href="#galeria" data-tour data-en="Take a tour"><i data-icon="play"></i>Ver Neko</a>
       </div>
       <p class="meta" id="meta"><span data-en="Version 10.9.2">Versión 10.9.2</span> <b>·</b> macOS 14+ <b>·</b> Apple Silicon</p>
+      <a class="mac-guide-link" href="#aviso-mac" aria-haspopup="dialog" hidden data-en="Can’t open Neko on Mac?"><i data-icon="shield"></i>¿No se abrió Neko en tu Mac?<i data-icon="right"></i></a>
     </div>
   </div>
   <button id="shift" type="button" aria-pressed="false" aria-label="Ver la portada de noche" title="Ver la portada de noche" data-en-label="Switch to the night scene" data-en-title="Switch to the night scene">
@@ -152,9 +155,9 @@
         <h3><svg aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
         <p data-en="macOS 14 or later · Apple Silicon">macOS 14 o posterior · Apple Silicon</p>
         <a class="button orange" data-file="mac" href="descargas/Neko-10.9.2-Mac.zip" download data-en="Download for Mac"><i data-icon="download"></i>Descargar para Mac <small data-size="mac"></small></a>
-        <details><summary data-en="How to install on Mac">Cómo instalar en Mac</summary>
-          <p><span data-en="Unzip the download and move Neko to Applications. This build is signed locally and hasn’t been notarized by Apple. If macOS blocks it, you can build it from the">Descomprime el ZIP y mueve Neko a Aplicaciones. Esta compilación tiene firma local y no está notarizada por Apple. Si macOS impide abrirla, puedes compilarla desde el</span> <a href="#codigo" data-en="source code">código fuente</a>.</p>
-        </details>
+        <a class="mac-guide-link" href="#instalar-mac" aria-haspopup="dialog" hidden data-en="Mac installation guide"><i data-icon="shield"></i>Guía para instalar en Mac<i data-icon="right"></i></a>
+        <small class="mac-sign" data-en="Locally signed. This version has not been notarized by Apple.">Firma local. Apple no ha notarizado esta versión.</small>
+        <noscript><p>Si Apple no puede verificar Neko, consulta la <a href="https://support.apple.com/es-co/102445">guía de Apple</a>.</p></noscript>
       </article>
       <article id="iphone">
         <h3><svg aria-hidden="true"><use href="#phone"/></svg>iPhone</h3>
@@ -224,6 +227,87 @@
   <h2 id="tip-title" data-en="Thanks for your support">Gracias por apoyar</h2>
   <p data-en="While we set up donations, you can star the project or tell us what you’d improve.">Mientras se habilitan los aportes, puedes darle una estrella al proyecto o contar qué mejorarías.</p>
   <a class="button orange" href="proyecto.html" data-en="How to contribute">Cómo contribuir</a>
+</dialog>
+<dialog id="mac-guide" aria-labelledby="mg-name">
+  <div class="mg-bar">
+    <strong id="mg-name" data-en="Neko for Mac">Neko para Mac</strong>
+    <button type="button" id="mg-language" data-en="Español">English</button>
+    <button type="button" class="dismiss" aria-label="Cerrar guía" data-en-label="Close guide"><i data-icon="close"></i></button>
+  </div>
+  <div class="mg-route" role="group" aria-label="Pasos de instalación" data-en-label="Installation steps">
+    <button type="button" data-go="verify" data-en="Check ZIP"><b>01</b>Verificar</button>
+    <button type="button" data-go="install" data-en="Install"><b>02</b>Instalar</button>
+    <button type="button" data-go="alert" data-en="Open"><b>03</b>Abrir</button>
+  </div>
+  <div class="mg-story">
+    <div class="mg-art" aria-hidden="true">
+      <div class="mg-sky"></div>
+      <div class="mg-drawing">
+        <div class="mg-zip"><img src="assets/mark.svg" alt=""><b>ZIP</b></div>
+        <div class="mg-move"><img src="assets/mark.svg" alt=""><i data-icon="right"></i><i data-icon="folder"></i></div>
+        <div class="mg-lock"><i data-icon="shield"></i><img src="assets/duo-wow.svg" alt=""></div>
+        <img class="mg-warn" src="assets/duo-cry.svg" alt="">
+        <img class="mg-finish" src="assets/duo-hug.svg" alt="">
+      </div>
+    </div>
+    <div class="mg-body">
+      <section data-screen="verify">
+        <h2 tabindex="-1" data-en="Check your download">Verifica tu descarga</h2>
+        <p data-en="For Apple silicon Macs with macOS 14 or later. This build is signed locally and hasn’t been notarized by Apple.">Para Mac con chip de Apple y macOS 14 o posterior. Esta versión tiene firma local y Apple no la ha notarizado.</p>
+        <div id="zip-check">
+          <button type="button" id="zip-pick"><i data-icon="search"></i><span data-en="Choose the ZIP or drop it here">Elige el ZIP o suéltalo aquí</span></button>
+          <input type="file" accept=".zip,application/zip" id="zip-file" hidden>
+          <p id="zip-status" role="status" aria-live="polite"></p>
+          <small data-en="This check runs on your device. Nothing is uploaded. A matching SHA-256 confirms the file is identical to the release, not that it is safe.">La comprobación se hace en tu equipo. El archivo no se sube. Si la suma SHA-256 coincide, el ZIP es idéntico al publicado. Eso no garantiza que sea seguro.</small>
+        </div>
+        <div class="mg-links">
+          <a data-file="mac" href="descargas/Neko-10.9.2-Mac.zip" download data-en="Download ZIP"><i data-icon="download"></i>Descargar ZIP</a>
+          <a data-file="hashes" href="descargas/SHA256SUMS.txt" target="_blank" rel="noopener" data-en="Published SHA-256">SHA-256 publicado</a>
+        </div>
+        <div class="mg-actions"><button type="button" class="mg-main" data-go="install" data-en="How to install">Cómo instalar<i data-icon="right"></i></button>
+          <button type="button" data-go="alert" data-en="I got a warning">Vi un aviso</button></div>
+      </section>
+      <section data-screen="install" hidden>
+        <h2 tabindex="-1" data-en="Move Neko to Applications">Mueve Neko a Aplicaciones</h2>
+        <ol>
+          <li data-en="In Finder, open Downloads. Double-click the ZIP if your browser didn’t unpack it.">Abre Descargas en Finder. Haz doble clic en el ZIP si el navegador no lo descomprimió.</li>
+          <li data-en="Drag Neko.app to Applications. If you trust this copy, open it from there.">Arrastra Neko.app a Aplicaciones. Si confías en esta copia, ábrela desde ahí.</li>
+        </ol>
+        <h3 data-en="What happened?">¿Qué pasó al abrirla?</h3>
+        <div class="mg-answers">
+          <button type="button" data-go="alert" data-en="Apple couldn’t verify Neko"><i data-icon="shield"></i>Apple no pudo verificar Neko</button>
+          <button type="button" data-go="danger" data-en="macOS reports damage or malware"><i data-icon="alert"></i>macOS indica daño o malware</button>
+          <button type="button" data-go="done" data-en="Neko opened"><i data-icon="check"></i>Neko se abrió</button>
+        </div>
+      </section>
+      <section data-screen="alert" hidden>
+        <h2 tabindex="-1" data-en="“Neko” was not opened">No se abrió “Neko”</h2>
+        <p data-en="This build hasn’t been notarized by Apple. Follow these steps only if Apple couldn’t verify Neko, you trust the source and you’ve checked your copy.">Apple no ha notarizado esta versión. Sigue estos pasos solo si el aviso dice que Apple no pudo verificar Neko, confías en el origen y comprobaste tu copia.</p>
+        <ol>
+          <li><span data-en="In the alert, choose">En el aviso, selecciona</span> <b data-en="Done.">Listo.</b></li>
+          <li><span data-en="Open the Apple menu →">Ve al menú Apple →</span> <b data-en="System Settings → Privacy &amp; Security.">Configuración del Sistema → Privacidad y seguridad.</b></li>
+          <li><span data-en="Scroll down to Neko, choose">Busca Neko más abajo, pulsa</span> <b data-en="Open Anyway">Abrir de todos modos</b> <span data-en="and confirm with “Open” only for Neko.">o «Abrir igualmente» y confirma con «Abrir» solo para Neko.</span></li>
+        </ol>
+        <button class="mg-stop" type="button" data-go="danger" data-en="Damage or malware alert? Stop here."><i data-icon="alert"></i>¿Dice que está dañada o que dañará tu Mac? No la abras.</button>
+        <details><summary data-en="Can’t find the button?">¿No aparece el botón?</summary>
+          <p data-en="The option lasts about an hour after the blocked attempt. Try opening Neko from Applications again, then revisit Privacy &amp; Security. On a managed Mac, ask your administrator.">La opción aparece durante una hora aproximadamente tras el intento. Vuelve a abrir Neko desde Aplicaciones y revisa Privacidad y seguridad. Si tu equipo está administrado, consulta al responsable.</p>
+        </details>
+        <div class="mg-actions"><button type="button" class="mg-main" data-go="done" data-en="Neko opened">Ya pude abrirla<i data-icon="check"></i></button><button type="button" data-go="verify" data-en="Check ZIP">Comprobar ZIP</button></div>
+      </section>
+      <section data-screen="danger" hidden>
+        <h2 tabindex="-1" data-en="Don’t open this copy">No abras esta copia</h2>
+        <p data-en="An alert that the app is damaged or will harm your Mac is different from an unverified developer warning. Don’t override it. Move the file to the Trash and keep your Mac’s protections on.">Si macOS avisa que la app está dañada o que dañará tu Mac, no autorices su apertura. Mueve esa copia al basurero y mantén activas las protecciones de tu Mac.</p>
+        <p data-en="If it came from the official release, report the version and exact alert so we can investigate. Leave out personal information.">Si la descargaste desde la publicación oficial, informa la versión y el aviso exacto para que podamos revisarlo. Omite datos personales.</p>
+        <div class="mg-actions"><a class="mg-main" data-issues target="_blank" rel="noopener" hidden data-en="Report an issue">Informar de un problema<i data-icon="external"></i></a><button type="button" data-end data-en="Close">Cerrar</button></div>
+      </section>
+      <section data-screen="done" hidden>
+        <h2 tabindex="-1" data-en="Welcome to Neko!">¡Bienvenido a Neko!</h2>
+        <p data-en="You can now open Neko from Applications. Choose your language and a profile, then tell Mika what you like.">Ya puedes abrir Neko desde Aplicaciones. Elige tu idioma y tu perfil, y cuéntale a Mika qué te gusta.</p>
+        <div class="mg-actions"><button type="button" class="mg-main" data-end data-en="Finish">Terminar<i data-icon="check"></i></button></div>
+      </section>
+    </div>
+  </div>
+  <a id="mg-apple" href="https://support.apple.com/es-co/102445" target="_blank" rel="noopener noreferrer" data-en="Apple’s guide to opening apps safely">Guía de Apple para abrir apps de forma segura<i data-icon="external"></i></a>
 </dialog>
 </body>
 </html>

@@ -284,6 +284,7 @@
         .catch(()=>{})
     }
   }
+  window.nekoMacGuide?.({config,deviceIsPhone,t,localize,chooseLanguage})
   const share=$('#share'), shareTarget=home||repo||(/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)?location.href.split('#')[0]:'')
   share.hidden=!shareTarget
   localize(()=>{$('#shared').textContent=''})

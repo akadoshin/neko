@@ -4,6 +4,18 @@
 
 The language switcher updates the home page, gallery and project page. Use **?lang=en** or **?lang=es** for a direct link. An explicit language in the URL takes precedence over the saved browser preference, then the browser language. Screenshots retain the language in which they were captured.
 
+## Mac installation guide
+
+All Mac download links keep their normal browser behavior and open a guide in the same page. Link directly to **#instalar-mac** for verification or **#aviso-mac** for the unverified application alert. With a matching file selected, the guide reports a byte-for-byte match with the published archive. A different file or a read error blocks the installation steps. An alert about malware or damage has its own stop screen.
+
+The site builder derives the expected size and SHA-256 digest from the Mac ZIP and embeds them in config.js. Serve the generated site over HTTPS or localhost to enable Web Crypto. The browser reads the selected file locally. On browsers without Web Crypto the published checksums remain available. The digest checks release consistency only. It cannot establish publisher identity, detect malware or grant permission to open the app.
+
+For a notarized release, run [the Mac distribution workflow](MAC.md#distribute-a-notarized-mac-zip) and update the local-signature warnings in the guide before publishing. Check both languages using `playwright-core` with its Chromium and WebKit browsers installed. Put the actual release ZIP and SHA256SUMS.txt in the same directory.
+
+```sh
+node Tests/Web/MacGuide.cjs http://127.0.0.1:8741/ dist/web/descargas/Neko-10.9.2-Mac.zip
+```
+
 ## Configure the coffee link
 
 In the distributed site's **config.js**, set **coffee** to your own donation page, such as the public URL of a verified Ko-fi or Buy Me a Coffee profile. The header and support buttons open the same external page. Only HTTPS URLs without credentials are accepted. Keep API keys out of this file.

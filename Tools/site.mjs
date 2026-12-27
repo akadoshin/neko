@@ -42,7 +42,6 @@ for (const name of ['index.html','proyecto.html','neko.css','neko.js','assets'])
   cpSync(join(site,name),join(dest,name),{recursive:true})
 }
 cpSync(join(root,'LICENSE'),join(dest,'LICENSE.txt'))
-writeFileSync(join(dest,'config.js'),'window.NEKO_SITE = '+JSON.stringify(cfg,null,2)+'\n')
 writeFileSync(join(dest,'.nojekyll'),'')
 const hashes=[]
 for (const name of [files.mac,files.phone,files.sim,files.source]) {
@@ -51,8 +50,11 @@ for (const name of [files.mac,files.phone,files.sim,files.source]) {
     git('archive','--format=zip','--prefix=Neko/','-o',file,'HEAD')
     execFileSync('unzip',['-tqq',file])
   } else cpSync(join(source,name),file)
-  hashes.push(createHash('sha256').update(readFileSync(file)).digest('hex')+'  '+name)
+  const sha256=createHash('sha256').update(readFileSync(file)).digest('hex')
+  if(name===files.mac)cfg.macZip={sha256,bytes:statSync(file).size}
+  hashes.push(sha256+'  '+name)
 }
+writeFileSync(join(dest,'config.js'),'window.NEKO_SITE = '+JSON.stringify(cfg,null,2)+'\n')
 writeFileSync(join(download,files.hashes),hashes.join('\n')+'\n')
 console.log('Site built in '+dest)
 if (!cfg.coffee) console.log('No donation URL configured. The button shows ways to contribute to the project.')

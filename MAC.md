@@ -502,6 +502,17 @@ The app uses SwiftUI and WebKit without external packages. Its local signature d
 - `Resources/player.js`, `player.css`, `remote.js` and `embedded.css` manage the player.
 - `Resources/filters.json` contains filter domains and selectors. Rebuild after editing the project.
 
+### Distribute a notarized Mac ZIP
+
+Use macOS 14 or later with full Xcode, a [Developer ID Application identity](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) and its private key. Configure a [notarytool Keychain profile](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) for the same developer team in advance. From the project root, copy the 40-character certificate fingerprint from the first command and substitute your profile name.
+
+```sh
+security find-identity -v -p codesigning
+NEKO_DEVELOPER_ID='<fingerprint>' NEKO_NOTARY_PROFILE='<profile>' Tools/notarize-mac.sh artifacts
+```
+
+The script builds a fresh app, signs the helper and bundle with hardened runtime and secure timestamps, submits a ZIP to Apple and prints the notary log. It staples the ticket to the app, repackages it and checks an extracted copy with Gatekeeper. Only a successful run creates `artifacts/Neko-<version>-Mac.zip`. Use a fresh version for publication, review the log and [regenerate the website and checksums](Web-guide.md). The script never overwrites an existing release or publishes files.
+
 ## Integration tests
 
 Run `Tests/ProfileStore.command` to validate directory handling and isolation in a test domain. `Tests/Companion.command` tests local validation. `NEKO_AI_LIVE=1 Tests/Companion.command` requires the model to be available and adds synthetic queries and cancellation. `node --test Tests/*.test.cjs` includes preferences and assistant tests. `Tests/Library/run.sh` also tests profiles and chat in WebKit without depending on the model.
