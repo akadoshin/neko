@@ -1,3 +1,5 @@
+import {film} from './film.mjs'
+
 export async function sponsorPage(login,request=fetch) {
   if(!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(login||''))return null
   const page='https://github.com/sponsors/'+login
@@ -14,6 +16,7 @@ export async function sponsorPage(login,request=fetch) {
 export default {
   async fetch(request,env,ctx) {
     const url=new URL(request.url)
+    if(/^\/assets\/mac\/(es|en)\.mp4$/.test(url.pathname))return film(request,env.ASSETS)
     if(url.pathname!=='/apoyo.json')return env.ASSETS.fetch(request)
     if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}})
     const cache=caches.default

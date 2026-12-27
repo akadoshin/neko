@@ -10,6 +10,8 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 
 ## Opening the Mac download
 
+[Watch the 54-second guide](https://neko.akadoshingames.co/?lang=en#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/?lang=es#video-mac)
+
 The current public Mac ZIP uses a local signature and has no Apple notarization ticket. The [interactive Mac guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) can check your ZIP locally. If macOS says it could not verify Neko, review the [specific warning](https://neko.akadoshingames.co/?lang=en#aviso-mac). Stop if the checksum differs, the source is uncertain or macOS reports damage or malware. See [Apple’s guidance](https://support.apple.com/en-us/102445).
 
 ## Build from source

@@ -4,6 +4,10 @@
 
 Neko is an independent client for [JKAnime](https://jkanime.net/), [AnimeAV1](https://animeav1.com/), [TioAnime](https://tioanime.com/), [HentaiLA](https://hentaila.com/) and [Hentai.tv](https://hentai.tv/) on Apple Silicon Macs running macOS 14 or later. It includes selected episodes from YouTube channels and looks up alternative titles on [AniList](https://anilist.co/). You need an internet connection to update the catalog and stream videos. You can watch downloads offline.
 
+## First launch
+
+Use the [illustrated guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) or [video walkthrough](https://neko.akadoshingames.co/?lang=en#video-mac). If Apple could not verify Neko, [jump to step 5](https://neko.akadoshingames.co/?lang=en#aviso-mac). The release uses a local signature and lacks Apple notarization. Stop if the ZIP differs, you are unsure of its origin, or macOS reports damage or malware.
+
 ## Neko account
 
 Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and save your private key. If you already have a single-profile account, choose **Enable shared profiles**.

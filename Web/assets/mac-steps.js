@@ -1,0 +1,31 @@
+'use strict'
+// The film, chapters and walkthrough use one timeline. Copy is also the text alternative.
+window.nekoMacSteps = [
+  ['verify', 7, ['Comprueba el ZIP', 'Check your ZIP'],
+    ['Apple no ha notarizado esta versión. En la guía, elige el ZIP de Descargas y pulsa «Abrir». Si no coincide con el publicado, detente.',
+     'Apple hasn’t notarized this build. In the guide, select the ZIP from Downloads and click Open. Stop if it doesn’t match the published file.']],
+  ['install', 5, ['Descomprime el ZIP', 'Unzip the file'],
+    ['En Finder, abre Descargas y haz doble clic en el ZIP. Si ya ves la app Neko, pasa al siguiente paso.',
+     'In Finder, open Downloads and double-click the ZIP. If you already see the Neko app, skip ahead.']],
+  ['move', 5, ['Arrastra Neko', 'Drag Neko'],
+    ['Mantén pulsado el icono de Neko y suéltalo en Aplicaciones, en la barra lateral de Finder.',
+     'Click and hold the Neko icon. Drop it onto Applications in the Finder sidebar.']],
+  ['launch', 5, ['Abre la app', 'Open the app'],
+    ['En Aplicaciones, haz doble clic en Neko. Si se abre sin avisos, ¡terminaste!',
+     'In Applications, double-click Neko. If the app opens without a warning, you’re done!']],
+  ['alert', 8, ['Pulsa «Listo»', 'Click Done'],
+    ['Solo si el aviso dice que Apple no pudo verificar Neko. Si indica que la app está dañada o dañará tu Mac, no la abras.',
+     'Only for the warning that Apple couldn’t verify Neko. If it says the app is damaged or will harm your Mac, don’t open it.']],
+  ['settings', 5, ['Abre Configuración', 'Open Settings'],
+    ['En la esquina superior izquierda de tu Mac, abre el menú Apple y elige Configuración del Sistema.',
+     'Open the Apple menu in the top-left corner of your Mac and choose System Settings.']],
+  ['privacy', 5, ['Busca el escudo', 'Find the shield'],
+    ['En la barra lateral, haz clic en Privacidad y seguridad. Si no lo ves, desplázate hacia abajo.',
+     'Click Privacy & Security in the sidebar. Scroll down if you don’t see it.']],
+  ['allow', 8, ['Busca «Neko»', 'Find “Neko”'],
+    ['Baja a Seguridad. Solo si verificaste el ZIP y confías en el origen, pulsa «Abrir de todos modos» junto a Neko.',
+     'Scroll down to Security. Only if you checked the ZIP and trust the source, click Open Anyway beside Neko.']],
+  ['confirm', 6, ['Confirma en tu Mac', 'Confirm on your Mac'],
+    ['Comprueba que diga «Neko» y elige «Abrir». Si macOS te pide autenticarte, hazlo solo en tu Mac.',
+     'Check that the name is “Neko” and click Open. If macOS asks you to authenticate, do so only on your Mac.']]
+].map(([id,seconds,title,body])=>({id,seconds,title,body}))

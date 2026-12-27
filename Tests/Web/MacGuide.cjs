@@ -23,7 +23,7 @@ try{
 }finally{fs.closeSync(fd)}
 assert.notEqual(sha256(zip),sha256(altered))
 
-async function test(b,engine,lang){
+async function test(b,engine,lang,sources){
   const ctx=await b.newContext({viewport:{width:1280,height:840}, locale:lang==='en'?'es-CO':'en-US',
     reducedMotion:lang==='en'?'reduce':'no-preference', serviceWorkers:'block',acceptDownloads:false})
   const p=await ctx.newPage()
@@ -34,7 +34,8 @@ async function test(b,engine,lang){
   await ctx.route('**/*',route=>{
     const r=route.request()
     const url=new URL(r.url())
-    if(checking || r.method()!=='GET' || url.origin!==root.origin){
+    const mediaProbe=r.method()==='HEAD'&&r.resourceType()==='media'
+    if(checking || (r.method()!=='GET'&&!mediaProbe) || url.origin!==root.origin){
       requests.push([r.method(),url.origin,url.pathname,checking?'during verification':'outside verification'])
       return route.abort()
     }
@@ -46,21 +47,47 @@ async function test(b,engine,lang){
   const guide=p.locator('dialog#mac-guide')
   const button=step=>guide.locator('[data-go="'+step+'"]:visible').last()
   const screen=step=>guide.locator('[data-screen="'+step+'"]:visible').first()
-  const wait=async step=>{
+  const picture=guide.locator('img#mg-shot')
+  const video=guide.locator('video#mg-video')
+  const toggle=guide.locator('#mg-video-toggle')
+  const switchLanguage=()=>guide.locator('#mg-language').click()
+  const other=lang==='en'?'es':'en'
+  const steps=['install','move','launch','alert','settings','privacy','allow','confirm']
+  const checkLanguage=async code=>{
+    assert.equal(await p.locator('html').getAttribute('lang'),code==='en'?'en':'es-CO')
+  }
+  const checkPicture=async (step,code)=>{
+    await picture.waitFor({state:'visible'})
+    const src=await picture.evaluate(async img=>{await img.decode();return img.currentSrc})
+    assert(src,step+' must have a decoded image')
+    const key=code+'/'+step
+    if(sources.has(key))assert.equal(src,sources.get(key),key+' changed its image')
+    else{
+      assert(![...sources.values()].includes(src),'Unexpected duplicate image for '+key+': '+src)
+      sources.set(key,src)
+    }
+  }
+  const checkStopped=async ()=>{
+    await video.waitFor({state:'hidden'})
+    assert(await video.evaluate(v=>v.paused),'Video is still playing in the background')
+  }
+  const wait=async (step,code=lang)=>{
     screenName=step
     await guide.waitFor({state:'visible'})
     await screen(step).waitFor({state:'visible'})
     assert.equal(await guide.evaluate(e=>e.open),true)
-    assert.equal(await p.locator('html').getAttribute('lang'),lang==='en'?'en':'es-CO')
+    await checkLanguage(code)
+    await checkStopped()
+    if(step==='verify'||steps.includes(step))await checkPicture(step,code)
     await p.evaluate(()=>document.fonts.ready)
     await p.waitForTimeout(180)
   }
-  const enter=async (hash,step)=>{
+  const enter=async hash=>{
     const u=new URL(root)
     u.searchParams.set('lang',lang)
     u.hash=hash
     await p.goto(u.href,{waitUntil:'networkidle',timeout:30000})
-    await wait(step)
+    await guide.waitFor({state:'visible'})
   }
   const advance=async step=>{
     await button(step).click()
@@ -76,12 +103,12 @@ async function test(b,engine,lang){
         const rect=dialog.getBoundingClientRect()
         if(rect.left < -1 || rect.right > innerWidth + 1 || rect.top < -1 || rect.bottom > innerHeight + 1)
           faults.push('dialog outside viewport '+JSON.stringify(rect))
-        for(const e of [document.documentElement,dialog,...dialog.querySelectorAll('[data-screen],button,a,summary,code,p,li,h2,h3')]){
+        for(const e of [document.documentElement,dialog,...dialog.querySelectorAll('[data-screen],button,a,summary,code,p,li,h2,h3,img,video')]){
           if(!e.clientWidth||e.clientWidth<5||!e.getClientRects().length)continue
           const style=getComputedStyle(e)
           if(e.scrollWidth>e.clientWidth+2 && !['hidden','auto','scroll','clip'].includes(style.overflowX))
             faults.push([marker(e),e.clientWidth,e.scrollWidth])
-          if(e.matches('button,a,summary')){
+          if(e.matches('button,a,summary,img,video')){
             const r=e.getBoundingClientRect()
             if(r.left < -2 || r.right>innerWidth+2)faults.push([marker(e),'control outside screen',r.left,r.right])
           }
@@ -91,7 +118,7 @@ async function test(b,engine,lang){
         return faults
       })
       assert.deepEqual(faults,[],tag+' '+label+' '+width+'px: '+JSON.stringify(faults))
-      if(engine==='webkit'&&lang==='es'&&['alert','install','match','mismatch','danger'].includes(label)&&(width!==390||label==='alert'))
+      if(engine==='webkit'&&lang==='es'&&(width!==390||['alert','video'].includes(label)))
         await shot(label+'-'+width)
     }
     await p.setViewportSize({width:1280,height:840})
@@ -112,53 +139,143 @@ async function test(b,engine,lang){
     }finally{checking=false}
     await measure(status)
   }
-  try{
-    await enter('aviso-mac','alert')
-    await measure('alert')
-    const text=(await guide.innerText()).replace(/\s+/g,' ')
-    assert.match(text,lang==='en'?/Privacy (?:&|and) Security/i:/Privacidad y seguridad/i)
-    assert.match(text,lang==='en'?/Open Anyway/i:/Abrir (?:igualmente|de todos modos)/i)
-    const apple=new URL(await p.locator('#mg-apple').getAttribute('href'))
+  const checkFAQ=async ()=>{
+    assert.match(await guide.innerText(),lang==='en'?/Open Anyway/i:/Abrir (?:igualmente|de todos modos)/i)
+    const apple=new URL(await guide.locator('#mg-apple').getAttribute('href'))
     assert.equal(apple.origin,'https://support.apple.com')
-    const faq=screen('alert').locator('details')
+    const faq=screen('allow').locator('details')
     await faq.locator('summary').click()
     assert.match(await faq.innerText(),lang==='en'?/hour/i:/hora/i)
-    await measure('alert-faq')
+    await measure('allow-faq')
     await faq.locator('summary').click()
-    await p.locator('#mg-language').click()
-    assert.equal(await p.locator('html').getAttribute('lang'),lang==='en'?'es-CO':'en')
-    assert(await screen('alert').isVisible())
-    await p.locator('#mg-language').click()
-    await wait('alert')
-    await p.keyboard.press('Escape')
-    await guide.waitFor({state:'hidden'})
-    await p.goto('about:blank')
-    await enter('instalar-mac','verify')
-    await measure('verify')
-    await verify(zip,'match')
-    await advance('install')
-    await measure('install')
+  }
+  const checkDanger=async ()=>{
     await advance('danger')
-    await measure('danger')
     assert.match(await screen('danger').innerText(),lang==='en'?/don.t open/i:/no abras/i)
-    assert.equal(await screen('danger').locator('[data-go=alert]').count(),0)
-    assert(await button('alert').isDisabled(),'The damage screen must not lead to an override')
+    assert.equal(await guide.locator('[data-go]:visible:enabled:not([data-go=verify])').count(),0,
+      'The damage screen must not lead to an override')
+  }
+  const readVideo=async (code,previous)=>{
+    screenName='video/'+code
+    await video.waitFor({state:'visible'})
+    await checkLanguage(code)
+    await p.waitForFunction(old=>{
+      const v=document.querySelector('#mg-video')
+      return v.error||(v.currentSrc&&v.currentSrc!==old&&v.readyState>=1&&!v.seeking)
+    },previous,{timeout:15000})
+    const info=await video.evaluate(v=>{
+      v.pause()
+      return {src:v.currentSrc,controls:v.controls,duration:v.duration,time:v.currentTime,error:v.error?.message}
+    })
+    assert(!info.error,'Video failed to load: '+JSON.stringify(info))
+    assert(info.controls,'Native playback controls must be available')
+    assert(Number.isFinite(info.duration)&&info.duration>0,'Expected a non-empty tutorial')
+    return info
+  }
+  const playVideo=async ()=>{
+    const start=await video.evaluate(async v=>{
+      v.muted=true
+      const time=v.currentTime
+      await v.play()
+      return time
+    })
+    await p.waitForFunction(time=>{
+      const v=document.querySelector('#mg-video')
+      return !v.paused&&v.videoWidth>0&&v.readyState>=2&&v.currentTime>time
+    },start,{timeout:10000})
+  }
+  const checkVideo=async ()=>{
+    await enter('video-mac')
+    const start=await readVideo(lang)
+    const timeline=await p.evaluate(()=>window.nekoMacSteps.map(({id,seconds})=>({id,seconds})))
+    assert.deepEqual(timeline.map(s=>s.id),['verify',...steps])
+    const offsets=new Map()
+    let duration=0
+    for(const {id,seconds} of timeline){
+      offsets.set(id,duration)
+      duration+=seconds
+    }
+    assert(start.time<1,'The video link must start from the beginning')
+    assert(Math.abs(start.duration-duration)<1,'Video duration must match the walkthrough')
+    await measure('video')
+    const chapter=async step=>{
+      await guide.locator('[data-chapter="'+step+'"]:visible').click()
+      const {time}=await readVideo(lang)
+      assert(Math.abs(time-offsets.get(step))<1,step+' opened at '+time+'s, expected '+offsets.get(step)+'s')
+    }
+    await chapter('alert')
+    await chapter('install')
+    await switchLanguage()
+    const translated=await readVideo(other,start.src)
+    assert(Math.abs(translated.duration-duration)<1,'Translated video duration must match the walkthrough')
+    await playVideo()
+    await switchLanguage()
+    assert.equal((await readVideo(lang,translated.src)).src,start.src)
+    await playVideo()
+    await guide.locator('.dismiss').click()
+    await guide.waitFor({state:'hidden'})
+    await checkStopped()
+    await enter('aviso-mac')
+    await wait('alert')
+    await toggle.click()
+    const resumed=await readVideo(lang)
+    assert(Math.abs(resumed.time-offsets.get('alert'))<1,'The warning step must open its own chapter')
+    await playVideo()
+    await toggle.click()
+    await wait('alert')
+    await advance('settings')
+    await checkStopped()
+    console.log(tag,'PASS • localized video, chapter seeking and playback cleanup')
+  }
+  try{
+    await enter('aviso-mac')
+    await wait('alert')
+    assert.match(await guide.innerText(),lang==='en'?/\bDone\b/i:/\bListo\b/i)
+    const zoom=p.locator('#mg-zoom')
+    await guide.locator('#mg-enlarge').click()
+    await zoom.waitFor({state:'visible'})
+    assert.equal(await zoom.locator('img').evaluate(el=>el.src),await picture.evaluate(el=>el.src))
+    await p.keyboard.press('Escape')
+    await zoom.waitFor({state:'hidden'})
+    await wait('alert')
+    await switchLanguage()
+    await wait('alert',other)
+    await switchLanguage()
+    await wait('alert')
+    await checkDanger()
+    await measure('danger')
     await guide.locator('.dismiss').click()
     await guide.waitFor({state:'hidden'})
     await p.waitForFunction(()=>location.hash==='')
-    await enter('instalar-mac','verify')
-    await advance('install')
-    await advance('alert')
+
+    await enter('instalar-mac')
+    await wait('verify')
+    await measure('verify')
+    await verify(zip,'match')
+    for(const step of steps){
+      await advance(step)
+      await measure(step)
+      if(step==='privacy')assert.match(await guide.innerText(),lang==='en'?/Privacy (?:&|and) Security/i:/Privacidad y seguridad/i)
+      if(step==='allow')await checkFAQ()
+    }
     await advance('done')
     await measure('done')
     await screen('done').locator('[data-end]').click()
     await guide.waitFor({state:'hidden'})
-    await p.goto('about:blank')
-    await enter('instalar-mac','verify')
+
+    await enter('instalar-mac')
+    await wait('verify')
+    for(const next of ['install','move','launch'])await advance(next)
+    await checkDanger()
+    await p.keyboard.press('Escape')
+    await guide.waitFor({state:'hidden'})
+
+    await enter('instalar-mac')
+    await wait('verify')
     await verify(zip,'match')
     await verify(altered,'mismatch')
-    assert(await button('alert').isDisabled(),'A mismatched file must not lead to override instructions')
     assert(await button('install').isDisabled(),'A mismatched file must not lead to install')
+    assert.equal(await guide.locator('[data-go=install]:visible:enabled').count(),0)
     await verify(zip,'match')
     assert(await button('install').isEnabled(),'The published package should restore the installation path')
     await p.keyboard.press('Escape')
@@ -170,6 +287,7 @@ async function test(b,engine,lang){
     await guide.locator('.dismiss').click()
     await guide.waitFor({state:'hidden'})
     await p.waitForFunction(()=>document.activeElement?.id==='quick',null,{timeout:2500})
+    await checkVideo()
     assert.deepEqual(requests,[],'Unexpected request: '+JSON.stringify(requests))
     assert.deepEqual(errors,[])
     console.log(tag,'PASS • no network while checking either ZIP')
@@ -185,7 +303,8 @@ async function main(){
   for(const engine of (process.env.ENGINES || 'chrome,webkit').split(',')){
     const b=engine==='chrome'?await chromium.launch({channel:process.env.CHROMIUM_CHANNEL}):await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE})
     try{
-      for(const lang of (process.env.LANGS || 'es,en').split(','))await test(b,engine,lang)
+      const sources=new Map()
+      for(const lang of (process.env.LANGS || 'es,en').split(','))await test(b,engine,lang,sources)
     }finally{await b.close()}
   }
 }
