@@ -1,7 +1,8 @@
 // Usage and recovery steps are in Updates.md. Only the publish command changes production.
 import {execFileSync} from 'node:child_process'
 import {strict as assert} from 'node:assert'
-import {copyFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {downloadBase,homepage,numericVersion,releaseInfo,repository,requireAdvance,sha256,validateMac,validatePhone} from '../Deploy/updates.mjs'
@@ -93,11 +94,29 @@ function buildMac(imported) {
   validateMac(readFileSync(cast),readFileSync(zip),info)
 }
 
+// Bundle only the public Worker and its assets. This also keeps esbuild from
+// scanning parent directories of the checkout for unrelated package settings.
+function website(dryRun) {
+  const dir=mkdtempSync(join(tmpdir(),'neko-site-'))
+  try {
+    const cwd=join(dir,'Deploy')
+    mkdirSync(cwd)
+    for(const name of ['worker.mjs','film.mjs','wrangler.jsonc','package.json']){
+      copyFileSync(join('Deploy',name),join(cwd,name))
+    }
+    cpSync('dist/public',join(dir,'dist/public'),{recursive:true})
+    execFileSync(resolve('Deploy/node_modules/.bin/wrangler'),dryRun?['deploy','--dry-run']:['deploy'],{
+      cwd,stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}})
+  } finally {
+    rmSync(dir,{recursive:true,force:true})
+  }
+}
+
 function preflight() {
   clean()
   run('node',['Deploy/prepare.mjs',site])
   run('node',['--test','Deploy/tests/updates.test.mjs','Deploy/tests/seo.test.mjs'])
-  run('npm',['run','check','--prefix','Deploy'])
+  website(true)
 }
 
 function prepare() {
@@ -157,7 +176,7 @@ async function publish() {
     assert(response.ok,'Not yet available: '+name+'. Rerun publish to retry.')
   }
   clean()
-  run('npm',['run','deploy','--prefix','Deploy'])
+  website(false)
   for(const name of ['appcast.xml','iphone.json']){
     const response=await fetch(homepage+'updates/'+name,{redirect:'error',signal:AbortSignal.timeout(20000)})
     assert(response.ok && Buffer.from(await response.arrayBuffer()).equals(readFileSync(file(name))),name+' not live yet')
