@@ -18,6 +18,10 @@ async function newsChecks(){
       choices[0].focus()
       press('ArrowRight')
       test('Keyboard highlight switching',document.activeElement===choices[1]&&heading!==q('.nl-feature h2').textContent)
+      test('A single check follows the selected release when artwork is unavailable',
+        choices.every((option,index)=>option.getAttribute('aria-pressed')===String(index===1)&&
+          option.querySelectorAll('.glyph-check').length===(index===1?1:0))&&
+          getComputedStyle(choices[1].querySelector('.glyph-check')).display!=='none')
     }
     q('.tab[data-section=recent]').click()
     q('.tab[data-section=recent]').focus()

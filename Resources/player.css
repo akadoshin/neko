@@ -604,13 +604,7 @@ body.mini .np-player .np-top .np-save {display:none}
 .np-choice[aria-pressed=true] svg {color:var(--np-accent)}
 .np-group[data-group=language] .np-choice {justify-content:flex-start;text-align:left}
 .np-group[data-group=language] .np-choice span {text-align:inherit}
-.np-group[data-group=language] .np-choice[aria-pressed=true] {
-  background:linear-gradient(100deg,color-mix(in srgb,var(--np-accent) 12%,transparent),transparent 90%) padding-box no-repeat
-}
-.np-group[data-group=language] .np-choice[aria-pressed=true]::before {
-  position:absolute;content:'';inset:3px auto 3px -1px;width:3px;background:var(--np-accent);
-  clip-path:polygon(0 10%,100% 0,61% 96%,0 100%)
-}
+.np-group[data-group=language] .np-choice[aria-pressed=true] {background:#ffffff0e}
 .np-group[data-group=speed] .np-choices {
   grid-template-columns:repeat(7,minmax(0,1fr));
   gap:4px 0;
@@ -877,7 +871,6 @@ body.duo-unread .np-player :is(.np-duo,.np-outside-duo)::after {
 .np-player .np-outputs::backdrop {background:#08080b73}
 .np-player .np-output-header {display:flex;align-items:center;justify-content:space-between;padding-left:7px;gap:6px}
 .np-output-header strong {font:800 21px/1.2 -apple-system;letter-spacing:-.025em}
-.np-output-header:before {content:'';width:5px;height:18px;transform:skew(-14deg);background:var(--np-accent);margin-right:3px}
 .np-player .np-outputs button:not(.np-output-close) {
   min-width:0;gap:13px;justify-content:flex-start;text-align:left;padding:10px 13px;
   border-radius:10px;height:auto;background:#ffffff0d
@@ -899,7 +892,6 @@ body.mini .np-player .np-outputs {inset:auto var(--np-pad) auto auto;top:max(28p
 @media(max-height:320px){
   .np-player .np-outputs {--cast-gap:6px;gap:4px;border-radius:10px}
   .np-output-header strong {font-size:16px}
-  .np-output-header:before {height:13px}
   .np-player .np-outputs .np-output-close {min-width:28px;height:28px}
   .np-player .np-outputs button:not(.np-output-close) {padding:5px 8px;gap:10px}
   .np-player .np-outputs button strong {font-size:13px}

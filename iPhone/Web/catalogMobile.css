@@ -306,6 +306,7 @@
 #main .releases .nl-choice i {display:block}
 #main .releases .nl-choice img {height:42px;width:28px}
 #main .releases .nl-choice span,#main .releases .nl-choice .glyph {display:none}
+#main .releases .nl-choice:not(:has(img.shown)) .glyph-check {display:block;margin:0}
 
 /* My list */
 #main .catalog.favorites {padding-top:var(--top)}

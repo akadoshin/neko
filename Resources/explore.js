@@ -397,7 +397,12 @@
     const count=el('span','ne-count'),quick=el('div','ne-quick'),meta=el('div','ne-meta')
     const heading=page.querySelector('.section-heading')
     const label=(node,text)=>{node.setAttribute('aria-label',text);return node}
-    const say=text=>{notice.textContent=text;notice.hidden=!text;refresh()}
+    const say=text=>{
+      notice.hidden=!text
+      if(text)notice.replaceChildren(icon('info',16),el('span','',text))
+      else notice.replaceChildren()
+      refresh()
+    }
     const signal=(b,yes)=>b.setAttribute('aria-pressed',String(yes))
     const total=n=>n+(n===1?uiText(' título'):uiText(' títulos'))
     const isActive=()=>has(filters)

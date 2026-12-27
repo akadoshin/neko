@@ -6,6 +6,7 @@
   // Inputs are authored interface messages. Never translate user text, canonical
   // genre identifiers, third-party subtitles or a catalog title by substring.
   const englishMessages = Object.freeze({
+    "IA": "AI",
     "Detalles": "Details",
     "Similares": "Similar",
     "Aún no tengo suficiente información sobre este título.": "I don’t have enough information about this title yet.",

@@ -84,7 +84,7 @@
       const actionable=!!choice.action
       const label=undo?uiText('Deshacer'):choice.action||''
       section.dataset.tip=choice.id
-      heading.replaceChildren(icon(undo?'check':choice.glyph,16),el('span','',undo?uiText('Ajuste aplicado'):choice.title))
+      heading.replaceChildren(icon(undo?'check':'mascot',18),el('span','',undo?uiText('Ajuste aplicado'):choice.title))
       detail.textContent=undo?choice.applied:choice.detail
       apply.replaceChildren(icon(undo?'refresh':choice.glyph,14),el('span','',label))
       apply.setAttribute('aria-label',label)

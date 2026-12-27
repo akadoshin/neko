@@ -14,7 +14,7 @@ An empty value tells visitors that payments are unavailable and offers other way
 
 Preparing all ZIP files requires Git, Node 22 or later and unzip. If you downloaded a source archive without history, initialize a repository in the project folder, review the files and commit the changes before building the site.
 
-Place **Neko-10.9.1-Mac.zip**, **Neko-iPhone.zip** and **Neko-Simulador-arm64.zip** in an `artifacts/` working directory. Run these commands from the repository root.
+Place **Neko-10.9.2-Mac.zip**, **Neko-iPhone.zip** and **Neko-Simulador-arm64.zip** in an `artifacts/` working directory. Run these commands from the repository root.
 
 ```sh
 node Tools/site.mjs artifacts dist/web
@@ -48,7 +48,7 @@ Start at the repository root with three release archives in `artifacts/` and a n
 ```sh
 NEKO_REPO=https://github.com/akadoshin/neko \
 NEKO_SITE=https://neko.akadoshingames.co/ \
-NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.9.1 \
+NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.9.2 \
 node Tools/site.mjs artifacts dist/web
 node Deploy/prepare.mjs dist/web
 npm ci --prefix Deploy

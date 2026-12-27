@@ -357,13 +357,15 @@
             const own=member.id===accountState.memberID,here=local(member.localProfileID)
             const clickable=!linked&&!here
             const tile=el(clickable?'button':'div','nj-member')
-            if(own)tile.dataset.own='true'
+            if(own)tile.setAttribute('aria-current','true')
             if(clickable)tile.onclick=()=>{if(!account.status.busy){selected=member;render('combine')}}
             const caption=el('span')
-            caption.append(el('b','',member.name),el('small','',own?copy('Active profile','Perfil activo'):here?
-              copy('On this device · ','En este equipo · ')+here.name:linked?copy('In the cloud','En la nube'):copy('Use this profile','Usar este perfil')))
+            const status=el('small','',own?copy('Active profile','Perfil activo'):here?
+              copy('On this device · ','En este equipo · ')+here.name:linked?copy('In the cloud','En la nube'):copy('Use this profile','Usar este perfil'))
+            if(own)status.prepend(icon('check',14))
+            caption.append(el('b','',member.name),status)
             tile.append(NekoAvatars.draw(member.avatar,member.color,42),caption)
-            if(own||clickable)tile.append(icon(own?'check':'right',17))
+            if(clickable)tile.append(icon('right',17))
             list.append(tile)
           }
           body.append(list)

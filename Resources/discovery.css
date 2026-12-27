@@ -12,22 +12,15 @@
 .mk-scene[data-view=index] [data-match=exact] .mk-index-no,.mk-index-match {color:var(--accent)}
 .mk-index-match {display:flex;align-items:center;gap:5px;font-size:11px;font-weight:650}
 
-/* Each branch connects a specific reason to its title. */
-.mk-scene[data-view=connections] .ns-picks {
-  position:relative;gap:9px;padding-left:31px;
-  background:linear-gradient(180deg,var(--accent),transparent) 9px 0 / 1px 100% no-repeat
-}
-.mk-scene[data-view=connections] .ns-picks .ns-pick:not(.mk-spot){
-  position:relative;padding:9px 8px 9px 11px;border:0;border-radius:3px 10px 10px 3px;
+/* Pair each cover with the reason it was recommended. */
+.mk-scene[data-view=connections] .ns-picks {gap:0}
+.mk-scene[data-view=connections] .ns-picks .ns-pick {
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;
-  background:linear-gradient(111deg,var(--fog),#ffffff05 68%)
+  padding:11px 3px;border:0;border-radius:0;background:none
 }
-.mk-branch {
-  position:absolute;top:calc(50% - 12px);left:-31px;display:flex;align-items:center;
-  color:var(--accent);height:24px;gap:3px;padding-left:2px;background:#16161b;pointer-events:none
-}
-.mk-branch::after {content:'';width:10px;height:1px;background:currentColor}
-.mk-scene[data-view=connections] .ns-open .ns-reason {color:var(--accent);font-weight:530}
+.mk-scene[data-view=connections] .ns-pick+.ns-pick {border-top:1px solid var(--line)}
+.mk-scene[data-view=connections] .ns-open .ns-reason {color:#d8d6de;line-height:1.4}
+.mk-branch {display:inline-flex;vertical-align:-.18em;margin-right:5px;color:var(--accent)}
 .mk-scene[data-view=connections] .ns-open>span:not(.mk-jacket) {gap:4px}
 .mk-scene[data-view=connections] .ns-open>.mk-jacket {width:51px}
 
@@ -117,10 +110,8 @@
   .mk-scene[data-view=shelf] .ns-open:hover .mk-jacket img {transform:translateY(-3px) rotate(-1.5deg)}
   .mk-scene[data-view=connections] .mk-branch {transition:transform .2s var(--ease)}
   .mk-scene[data-view=connections] .ns-pick:is(:hover,:focus-within) .mk-branch {transform:translateX(3px)}
-  .ns-answer:last-child .mk-scene[data-view=connections] .ns-picks {animation:mk-link .46s var(--ease) backwards}
   .ns-answer:last-child .mk-trend-rank {animation:mk-print .3s .1s var(--ease) backwards}
 }
-@keyframes mk-link {from{background-size:1px 0}}
 @keyframes mk-print {from{transform:translateX(-6px);opacity:0}}
 @media(prefers-reduced-motion:reduce){
   .mk-scene:is([data-view=shelf],[data-view=index],[data-view=pulse],[data-view=connections]) .ns-open:hover img {transform:none}

@@ -270,7 +270,7 @@
       (data.metric!=='year'||year({year:r.value})))
   }
   function episodeUnit(row,n){
-    if(row.multiSegment)return n===1?uiText('emisión'):'emisiones'
+    if(row.multiSegment)return n===1?uiText('emisión'):uiText('emisiones')
     return n===1?uiText('episodio'):uiText('episodios')
   }
   function factMeasure(row,metric){
@@ -335,7 +335,7 @@
         const range=first===end?String(first):first+'–'+end
         const cell=el('div','mk-day')
         cell.setAttribute('role','listitem')
-        cell.setAttribute('aria-label',uiText('Día ')+(i+1)+', '+(row.multiSegment?'emisiones':uiText('episodios'))+' '+range)
+        cell.setAttribute('aria-label',uiText('Día ')+(i+1)+', '+episodeUnit(row,end-first+1)+' '+range)
         cell.append(el('small','',uiText('Día ')+(i+1)),el('b','',range))
         windows.push(cell)
       }

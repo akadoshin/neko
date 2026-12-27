@@ -52,10 +52,9 @@
 .mk-rating-date,.mk-reference small {color:var(--dim)}
 .mk-rating-source .mk-label {letter-spacing:.01em;text-transform:none}
 .mk-ratings .mk-reference:not(.mk-feature) {
-  grid-template-columns:minmax(0,1fr) auto;color:var(--paper);
-  border-left:3px solid var(--accent);border-radius:0 9px 9px 0;padding:12px 15px;
-  background:linear-gradient(112deg,var(--fog),#ffffff06 70%)
+  grid-template-columns:minmax(0,1fr) auto;color:var(--paper);padding-block:4px 8px
 }
+.mk-ratings .mk-reference:has(+ .ns-picks:not(:empty)) {border-bottom:1px solid var(--line)}
 .mk-reference-info {display:grid;gap:3px;overflow-wrap:anywhere;min-width:0}
 .mk-reference-title {font-size:17px;line-height:1.28;letter-spacing:-.025em}
 .mk-ratings .ns-picks {gap:0}
@@ -80,17 +79,7 @@
 .mk-ratings :is(.ns-pick,.mk-reference) {
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px 13px
 }
-.mk-ratings .mk-feature {
-  position:relative;isolation:isolate;
-  background:linear-gradient(111deg,var(--fog),#ffffff05 72%);
-  padding:12px 14px 10px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);
-  border-radius:11px;color:var(--paper)
-}
-.mk-ratings .mk-feature::before {
-  content:'';position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
-  background:radial-gradient(circle at center,var(--accent) .8px,transparent 1px) left top / 5px 5px;
-  mask-image:linear-gradient(117deg,#0007,transparent 24%)
-}
+.mk-ratings .mk-feature {padding:5px 0 7px;color:var(--paper);border:0;border-radius:0}
 .mk-scene.mk-ratings .mk-feature .ns-open img {width:57px;height:81px;box-shadow:0 3px 10px #0005}
 .mk-ratings .mk-feature .ns-open strong {font-size:17px;line-height:1.24}
 .mk-ratings .mk-feature .ns-open>span {gap:5px}
@@ -161,8 +150,6 @@
 .mk-compare [data-count="3"] .mk-field {display:block}
 .mk-compare [data-count="3"] .mk-field dd {text-align:left}
 .mk-saved .ns-open img{width:56px;height:79px}
-.mk-saved .ns-pick:has(.ns-save[aria-pressed=true]) {box-shadow:inset 2px 0 0 var(--accent)}
-.mk-saved .ns-pick:has(.ns-save[aria-pressed=false]) {box-shadow:none}
 .mk-saved .ns-pick:has(.ns-save[aria-pressed=false]) .ns-open {opacity:.65}
 .mk-scene:is(.mk-search,.mk-similar,.mk-recommend,.mk-trending,.mk-taste,.mk-facts) .ns-pick:not(.mk-spot) {
   background:transparent;border-color:transparent;border-radius:7px
@@ -272,13 +259,11 @@
   .mk-facts .mk-fact-value {font-size:18px;max-width:72px}
   .mk-facts .mk-spot .mk-fact-value {font-size:20px}
   .mk-ratings :is(.ns-pick,.mk-reference) {grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
-  .mk-ratings .mk-feature {padding:10px}
   .mk-ratings .mk-feature .ns-open strong {font-size:15px}
   .mk-ratings .mk-feature .mk-rating-value {font-size:20px}
   .mk-source-preview:nth-child(n+2) {display:none}
   .mk-source-row {grid-template-columns:minmax(92px,1fr) minmax(35px,1fr) auto;column-gap:6px}
   .mk-ratings .ns-pick-actions {grid-column:1/-1;display:flex;justify-content:space-around}
-  .mk-ratings .mk-reference:not(.mk-feature) {padding:10px 9px;gap:8px}
   .mk-reference .mk-rating-value {font-size:20px}
   .mk-ratings .mk-rating-value {font-size:18px}
   .mk-reference-title {font-size:15px}
@@ -294,10 +279,8 @@
 .mk-facts:not([data-view=ranking]) .mk-fact-source {margin-bottom:10px}
 .mk-facts .mk-fact-stat {overflow-wrap:anywhere}
 .mk-scene.mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime],[data-view=pace]) .ns-pick:not(.mk-spot) {
-  grid-template-columns:minmax(0,1fr) auto;gap:8px 17px;
-  padding:11px 14px 10px;border-radius:5px 14px 14px 5px;
-  border:1px solid var(--line);border-inline-start:3px solid var(--accent);
-  background:linear-gradient(102deg,var(--fog),#ffffff03 65%)
+  grid-template-columns:minmax(0,1fr) auto;gap:8px 17px;padding:5px 0;
+  border-width:0;border-radius:0
 }
 .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime]) .ns-pick .ns-open{grid-row:1/3;align-self:stretch;gap:15px}
 .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime]) .ns-pick .ns-open :is(img,.mk-fact-art) {width:65px;height:92px}
@@ -333,7 +316,6 @@
 .mk-runtime-sum {gap:14px;font-size:13px;justify-content:center;color:#e6e3ed}
 .mk-runtime-sum svg,.mk-times {color:var(--accent)}
 .mk-times {font-size:18px}
-.mk-runtime-sum::after {content:"sin pausas";font-size:12px;color:var(--dim)}
 
 /* Plot both titles on the same plane and scale. */
 .mk-versus {display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin:14px 0 10px}
@@ -371,8 +353,7 @@
 
 /* Simulator that keeps the original question */
 .mk-scene.mk-facts[data-view=pace] .ns-pick:not(.mk-spot) {
-  grid-template-columns:minmax(0,1fr) auto auto;padding:12px 15px 15px;border:1px solid var(--line);border-radius:13px;
-  background:linear-gradient(150deg,#ffffff06,transparent 70%),#ffffff02
+  grid-template-columns:minmax(0,1fr) auto auto
 }
 .mk-facts[data-view=pace] .ns-pick .ns-open{grid-row:1}
 .mk-facts[data-view=pace] .ns-pick :is(.ns-pick-actions,.mk-fact-search){grid-column:3;grid-row:1}
@@ -391,7 +372,7 @@
 .mk-stepper button:focus-visible {outline:2px solid var(--accent)}
 .mk-pace-rate {text-align:center;font-size:18px;font-weight:700}
 .mk-pace-week {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
-.mk-day {display:grid;text-align:center;gap:3px;border-top:2px solid var(--accent);border-radius:2px 2px 6px 6px;background:var(--fog);padding:7px 1px}
+.mk-day {display:grid;text-align:center;gap:3px;padding:4px 1px}
 .mk-day small {color:#d4d0da;font-size:11px}
 .mk-day b {font-size:12px;letter-spacing:-.02em;overflow-wrap:anywhere}
 .mk-pace-week:has(.mk-day:nth-child(7)) {grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -405,13 +386,13 @@
 }
 .mk-ratings:is([data-view=score],[data-view=reviews]) .mk-score-line {display:grid;text-align:center;gap:1px;font-size:11px}
 .mk-ratings:is([data-view=score],[data-view=reviews]) .mk-feature .mk-score .mk-rating-value {font-size:21px}
-.mk-review-pair {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mk-review-pair {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px}
 .mk-review-pair :is(.mk-review-panel,.mk-review-sample) {grid-column:auto;min-width:0}
 .mk-ratings[data-view=reviews] :is(.mk-review-panel,.mk-review-sample) {
-  border-radius:6px;background:#0002;align-items:baseline;align-content:start;gap:6px 12px;
-  border-left:2px solid #68d4ea;padding:9px 12px;align-self:stretch
+  align-items:baseline;align-content:start;gap:4px 12px;padding-block:4px
 }
-.mk-ratings[data-view=reviews] .mk-review-sample {border-color:#93b2ff}
+.mk-ratings[data-view=reviews] .mk-review-caption svg {color:#68d4ea}
+.mk-ratings[data-view=reviews] .mk-sample-caption svg {color:#93b2ff}
 .mk-ratings[data-view=reviews] :is(.mk-review-caption,.mk-sample-caption) {flex-basis:100%}
 .mk-ratings[data-view=reviews] .mk-sample-topic {display:inline-flex;gap:6px;color:var(--paper)}
 .mk-ratings[data-view=reviews] .mk-sample-topic b {font-size:14px}
@@ -420,7 +401,7 @@
 .mk-common {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(52px,3fr) auto;font-size:12px;gap:10px;align-items:center}
 .mk-common span {overflow-wrap:anywhere}
 .mk-common>span:last-child {color:var(--dim)}
-.mk-focus .mk-inspect {display:grid;grid-template-columns:minmax(0,1fr) auto;padding:13px 16px;gap:12px;background:transparent;border-left:3px solid var(--accent)}
+.mk-focus .mk-inspect {display:grid;grid-template-columns:minmax(0,1fr) auto;padding:4px 0;gap:8px 12px;background:transparent;border:0;border-radius:0}
 .mk-scene.mk-focus .mk-inspect:not(.mk-spot) .ns-open img {width:80px;height:113px;box-shadow:0 4px 12px #0005}
 .mk-inspect .ns-open>span {gap:6px}
 .mk-inspect .ns-open strong {font-size:19px}
@@ -436,7 +417,8 @@
   .mk-facts[data-view=duel] .ns-open strong {font-size:14px}
   .mk-facts[data-view=duel] .ns-pick .mk-fact-value {font-size:25px}
   .mk-facts[data-view=comparison] .ns-pick .ns-pick-actions,.mk-facts[data-view=pace] .ns-pick .ns-pick-actions {display:grid}
-  .mk-facts[data-view=pace] .mk-pace-week {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mk-facts[data-view=pace] .mk-pace-week {display:flex;flex-wrap:wrap}
+  .mk-facts[data-view=pace] .mk-day {flex:1 0 22%;min-width:0}
   .mk-review-pair {grid-template-columns:minmax(0,1fr)}
 }
 @container mika (max-width:465px){
@@ -446,8 +428,9 @@
   .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime],[data-view=pace]) .ns-pick .ns-open {grid-row:1;gap:10px}
   .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime],[data-view=pace]) .ns-pick .ns-open :is(img,.mk-fact-art){width:43px;height:61px}
   .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime],[data-view=pace]) .ns-pick :is(.ns-pick-actions,.mk-fact-search) {
-    grid-column:1/-1;grid-row:2;justify-self:stretch;justify-content:space-evenly
+    grid-column:1/-1;grid-row:2;justify-self:stretch;justify-content:center
   }
+  .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime],[data-view=pace]) .ns-pick .ns-pick-actions {justify-content:space-evenly}
   .mk-facts[data-view=pace] .ns-pick .ns-pick-actions {display:flex}
   .mk-scene.mk-facts[data-view=pace] .ns-pick:not(.mk-spot) {grid-template-columns:minmax(0,1fr) auto}
   .mk-facts:is([data-view=profile],[data-view=calendar],[data-view=runtime]) .ns-pick .mk-fact-stat {min-width:0;align-self:center}
@@ -455,13 +438,12 @@
   .mk-facts[data-view=calendar] .ns-pick .mk-fact-stat::before {left:16px;box-shadow:44px 0 #787580}
   .mk-facts[data-view=profile] .ns-pick[data-attribute] .mk-fact-stat {display:grid;gap:2px}
   .mk-facts[data-view=comparison] .ns-pick .mk-fact-stat {min-width:62px;max-width:88px}
-  .mk-facts[data-view=pace] .mk-pace-week {grid-template-columns:repeat(3,minmax(0,1fr))}
   .mk-pace {gap:11px 8px}
   .mk-pace-days b {font-size:27px}
   .mk-pace-days {font-size:14px;gap:5px;flex-wrap:wrap}
   .mk-ratings:is([data-view=score],[data-view=reviews]) .mk-score {width:65px;height:65px}
   .mk-ratings:is([data-view=score],[data-view=reviews]) .mk-feature .mk-score .mk-rating-value {font-size:17px}
-  .mk-focus .mk-inspect {grid-template-columns:minmax(0,1fr);padding:10px}
+  .mk-focus .mk-inspect {grid-template-columns:minmax(0,1fr)}
   .mk-inspect .ns-pick-actions {display:flex;justify-content:space-around}
 }
 @container mika (max-width:420px){

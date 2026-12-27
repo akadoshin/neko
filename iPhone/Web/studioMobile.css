@@ -210,8 +210,9 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .settings .nf-close {right:calc(var(--sar) + var(--gutter))}
 .settings .nf-pane {padding:18px var(--gutter) calc(var(--safe-foot) + 22px)}
 .settings .nf-pane h2 {margin-right:0}
-.settings .nf-pane :is(.roll-region,.nt-actions button) {min-height:44px}
-.settings .nf-pane .roll-region {font-size:16px;max-width:62%}
+.settings .nf-pane :is(.nf-picker select,.nt-actions button) {min-height:44px}
+.settings .nf-pane .nf-picker select {font-size:16px;max-width:58%}
+.settings .nf-pane .nf-picker {padding-inline:0;gap:8px}
 .settings .nf-pane .preference,.settings .nf-pane .clear-history {font-size:max(15px,1rem);text-align:left;padding:14px 0}
 .settings .nf-pane .preference small,.settings .nt-advice p,.settings .nf-pane .roll-credit {font-size:max(13px,.875rem)}
 @media(max-width:374px) {

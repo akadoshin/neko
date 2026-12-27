@@ -2103,12 +2103,17 @@
         copy.append(actions)
         sheet.append(back,poster,copy)
         stage.replaceChildren(sheet)
-        for(const [j,choice] of [...choices.children].entries())choice.setAttribute('aria-pressed',String(j===i))
+        for(const [j,choice] of [...choices.children].entries()){
+          const selected=j===i
+          if(choice.getAttribute('aria-pressed')===String(selected))continue
+          choice.setAttribute('aria-pressed',String(selected))
+          choice.querySelector('.glyph-right,.glyph-check')?.remove()
+          choice.append(icon(selected?'check':'right',16))
+        }
       }
       for(const [i,row] of picks.entries()){
         const choice=btn('nl-choice',row.title,()=>render(row,i))
         choice.prepend(el('i','',String(i+1).padStart(2,'0')),pic(cover(row),'',false))
-        choice.append(icon('right',16))
         choices.append(choice)
       }
       const current=Math.max(0,picks.findIndex(item=>identity(item)===params.spot))
@@ -4192,7 +4197,7 @@
     toggle('ratingsOnline',uiText('Valoraciones en internet'),state.ratingsOnline,uiText('AniList, tendencias, reseñas, MyAnimeList e IMDb. La primera consulta de IMDb descarga unos 15 MB.'))
     settings.append(el('h3','pref-source','Crunchyroll'))
     toggle('prioritizeCR',uiText('Priorizar en el catálogo'),state.prioritizeCR,uiText('Reproducir siempre abre Neko.'))
-    const choose=el('label','roll-location')
+    const choose=el('label','roll-location nf-picker')
     choose.append(icon('catalog',19),el('span','',uiText('Región')))
     const region=el('select','roll-region')
     for(const [value,label] of Object.entries(CR.regions)){
@@ -4255,7 +4260,13 @@
     const byKey=key=>$('[data-key="'+key+'"]',settings)
     const [regionTitle,anime,adult]=$$('.pref-source',settings)
     const general=[head,byKey('motion'),byKey('rotate')]
-    if(globalThis.NekoLocale)general.splice(1,0,NekoLocale.picker(false,value=>post('language',value)))
+    if(globalThis.NekoLocale){
+      const picker=NekoLocale.picker(false,value=>post('language',value))
+      picker.classList.add('nf-picker')
+      picker.prepend(icon('languages',19))
+      picker.append(icon('down',15))
+      general.splice(1,0,picker)
+    }
     if(account&&journal){
       const link=btn('nj-link',uiText('Cuenta y sincronización'),()=>{
         cleanOverlays();journal.open(null,null,true)

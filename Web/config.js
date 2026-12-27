@@ -4,7 +4,7 @@ window.NEKO_SITE = {
   website: "",
   release: "",
   files: {
-    mac: "Neko-10.9.1-Mac.zip", phone: "Neko-iPhone.zip",
+    mac: "Neko-10.9.2-Mac.zip", phone: "Neko-iPhone.zip",
     sim: "Neko-Simulador-arm64.zip", source: "Neko-Fuente.zip",
     hashes: "SHA256SUMS.txt"
   },

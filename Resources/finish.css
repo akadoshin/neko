@@ -67,8 +67,6 @@
 .releases .tab:not(.active):hover .glyph {transform:translateY(-2px) rotate(-5deg);color:var(--nf-light)}
 .releases .nl-choice {transition:transform .26s var(--ease),background .24s,color .24s}
 .releases .nl-choice:is(:hover,:focus-visible) {transform:translateX(-3px)}
-.releases .nl-choice img {transition:transform .27s var(--ease)}
-.releases .nl-choice[aria-pressed=true] img {transform:rotate(-4deg)}
 .releases .nl-reload:hover .glyph {transform:rotate(175deg)}
 .catalog.favorites {padding-top:var(--bar);isolation:isolate}
 .favorites .section-heading {
@@ -188,11 +186,8 @@
   display:flex;align-items:center;gap:11px;min-height:43px;padding-inline:13px;position:relative;
   border-radius:7px;color:#cdcbd5;font-weight:600;font-size:14px
 }
-.nf-categories button[aria-selected=true] {background:var(--nf-wash);color:var(--paper)}
+.nf-categories button[aria-selected=true] {background:#ffffff0e;color:var(--paper);font-weight:740}
 .nf-categories button[aria-selected=true] .glyph {color:var(--nf-light)}
-.nf-categories button[aria-selected=true]:after {
-  content:'';width:4px;height:54%;background:var(--accent);position:absolute;left:0;top:23%;transform:skewY(-30deg);border-radius:1px
-}
 .nf-panes {min-width:0;min-height:0}
 .nf-pane {height:100%;overflow:auto;padding:21px 25px 26px;overscroll-behavior:contain;scroll-padding-block:16px}
 .nf-pane::-webkit-scrollbar {width:5px}
@@ -204,13 +199,12 @@
 .nf-pane .settings-head strong {font-weight:550}
 .nf-pane .settings-head .glyph {width:18px;height:18px}
 .settings .nf-pane .nt-advice {
-  padding:14px 16px;margin:0 0 8px;
-  background:linear-gradient(122deg,color-mix(in srgb,var(--accent) 12%,#222128),#242329 90%);
-  border-left:3px solid var(--accent);border-radius:3px 10px 10px 3px
+  padding:2px 5px 9px;margin:0
 }
+.nf-pane .nt-advice:not(:has(+ .nj-link)) {border-bottom:1px solid #ffffff18}
 .nf-pane .nt-advice h3 {font-size:15px;letter-spacing:-.011em}
 .nf-pane .nt-advice p {font-size:13px;line-height:1.42;margin-top:6px}
-.nf-pane .nt-actions {margin-top:11px}
+.nf-pane .nt-actions {margin-top:6px;gap:2px 16px}
 .nf-pane .nt-actions button {min-height:33px;font-size:12.5px}
 .nf-pane .nt-more:hover .glyph {translate:2px 0}
 .settings .nf-pane .preference,.nf-pane .clear-history {padding:12px 5px;min-height:51px;margin:0;gap:12px}
@@ -224,15 +218,16 @@
 .nf-pane .clear-history .glyph {color:#c7c5cb}
 .nf-pane .clear-history:not(:disabled):hover .glyph {color:inherit}
 .nf-pane button:focus-visible,.nf-sidebar button:focus-visible {border-radius:6px;outline:2px solid var(--nf-light);outline-offset:-1px}
-.settings .nf-pane .roll-location {position:relative;gap:12px;padding-inline:5px}
-.nf-pane .roll-region {
+.settings .nf-pane .nf-picker {position:relative;gap:12px;padding:9px 5px}
+.nf-picker>span {flex:1}
+.settings .nf-picker select {
   appearance:none;-webkit-appearance:none;min-height:36px;min-width:0;padding:6px 35px 6px 11px;
   font:inherit;font-size:13px;line-height:1.35;background:#121116;border:1px solid #ffffff36;border-radius:7px
 }
-.nf-pane .roll-region + .glyph-down {position:absolute;right:16px;pointer-events:none;color:var(--nf-light)}
-.nf-pane .roll-region:hover {background:var(--nf-wash);border-color:var(--nf-light)}
-.nf-pane .roll-region:focus-visible {outline:2px solid var(--nf-light);outline-offset:-2px}
-.nf-pane .roll-location:focus-within>.glyph-catalog {color:var(--nf-light)}
+.settings .nf-picker select + .glyph-down {position:absolute;right:16px;pointer-events:none;color:var(--nf-light)}
+.settings .nf-picker select:hover {background:var(--nf-wash);border-color:var(--nf-light)}
+.settings .nf-picker select:focus-visible {outline:2px solid var(--nf-light);outline-offset:-2px}
+.settings .nf-picker:focus-within>.glyph:first-child {color:var(--nf-light)}
 @media (hover:hover) {
   .nf-pane {scroll-padding-top:76px}
   .nf-pane h2 {

@@ -20,7 +20,9 @@
 .na-option:is([data-kind=search],[data-kind=story],[data-kind=ask]) .na-copy strong{font-size:14px;font-weight:590;color:#ebeaf0}
 .na-option:is([data-kind=story],[data-kind=filter],[data-kind=ask]) .na-copy strong{color:var(--accent)}
 .na-option:hover{background-color:#ffffff0c}
-.na-option[aria-selected=true]{border-color:color-mix(in srgb,var(--accent) 54%,transparent);background:color-mix(in srgb,var(--accent) 12%,#16161b)}
+.na-option[aria-selected=true]{background:#ffffff10;border-color:#ffffff3d}
+.na-option[aria-selected=true] .na-copy strong{font-weight:760}
+@media(prefers-contrast:more){.na-option[aria-selected=true]{border-color:var(--paper)}}
 .na-option[aria-selected=true]>.glyph,.na-option[data-saved]>.glyph,.na-option:hover>.glyph{opacity:1;color:var(--accent)}
 .na-option>.glyph{margin-left:auto;opacity:.57;color:var(--na-muted)}
 .na-art{width:38px;height:34px;border-radius:7px;color:var(--accent);flex:none;justify-content:center;position:relative;overflow:hidden}
@@ -40,7 +42,7 @@
 #bar #searchbox:has([aria-expanded=true]){border-color:var(--accent);background:#16161bf5;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
 #bar #searchbox:has([aria-expanded=true]) #search{color:var(--accent)}
 .na-summary{gap:11px;margin-bottom:24px;font-size:clamp(15px,1.35vw,21px)}
-.na-summary p{flex:1;min-width:0;color:#dfdfe6;overflow-wrap:anywhere}
+.na-summary p{flex:1;min-width:0;color:var(--paper);line-height:1.4;overflow-wrap:anywhere}
 .na-ask{gap:8px;color:var(--accent);font-size:14px;font-weight:640;background:#1d1d23;border:1px solid #ffffff21;border-radius:9px;padding:9px 13px}
 .na-ask:hover{border-color:var(--accent)}
 @media(min-width:1160px){
@@ -127,7 +129,6 @@
 .na-pop .na-section{font-weight:780;letter-spacing:.115em}
 .na-option>.glyph{transition:transform .2s var(--ease),color .2s}
 .na-option:is([aria-selected=true],:hover)>.glyph-right{transform:translateX(3px)}
-.na-option[aria-selected=true]::after{content:'';position:absolute;inset:12% auto 12% -2px;width:4px;background:var(--accent);clip-path:polygon(100% 0,85% 86%,0 100%,0 14%)}
 .na-option[aria-selected=true] .na-copy mark,.na-copy mark{color:color-mix(in srgb,var(--accent) 72%,white)}
 .na-copy mark{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px}
 .na-pop .na-keys{gap:8px 13px}
@@ -136,17 +137,14 @@
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) .na-sheet{animation:naRead .22s var(--ease) backwards}
   html:not(.still) .na-print{animation:naPull .25s var(--ease) backwards}
-  html:not(.still) .na-option[aria-selected=true]::after{animation:naMarker .2s var(--ease) backwards}
   @keyframes naRead{from{opacity:.35;transform:translateY(4px)}}
   @keyframes naPull{from{transform:rotate(-8deg) translateX(-5px)}}
-  @keyframes naMarker{from{transform:scaleY(.18)}}
 }
 @media(prefers-reduced-motion:reduce){.na-pop .na-wait .glyph{animation:none}}
 html.still .na-pop .na-wait .glyph{animation:none}
 
 
 /* Plot match. */
-.catalog.na-story .na-summary p{padding-left:1em;border-left:2px solid color-mix(in srgb,var(--accent) 58%,transparent);color:var(--paper)}
 .na-story .na-ask{font-size:clamp(13px,1.07vw,18px);background:transparent;border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
 .na-story .na-ask:hover{background:color-mix(in srgb,var(--accent) 10%,#19191e);border-color:var(--accent)}
 .na-story .na-feature.grid{--print:clamp(180px,19vw,310px);overflow:visible;border:0;border-radius:0;background:none;padding-inline:clamp(14px,2vw,30px) 0;gap:clamp(32px,4.6vw,80px)}

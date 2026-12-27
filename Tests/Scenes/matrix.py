@@ -9,7 +9,7 @@ def bundle(names,suffix,separator):
     return separator.join(src(name+suffix) for name in names.split()
                           if name!='discovery' or (assets/(name+suffix)).is_file())
 style=bundle('app details player source ink stream crunchy cinema advance ratings studio radar welcome scenes discovery','.css','\n')
-js=bundle('catalog taste starters icons discovery guide scenes','.js','\n;\n')
+js=bundle('locale catalog taste starters icons discovery guide scenes','.js','\n;\n')
 app,studio=src('app.js'),src('studio.js')
 extract=lambda body,a,b:body[body.index(a):body.index(b,body.index(a))]
 components='\n'.join([extract(app,'  const el =','  const settle ='),extract(app,'  const btn =','  const isHL ='),
@@ -265,7 +265,7 @@ function run(){
      item:{...item,image:'',title:long&&i===2?'L'.repeat(111):item.title,
        genres:intent==='taste'?['Aventura',...item.genres]:item.genres},
      reason:intent==='search'?(i?'Título relacionado con la búsqueda':'Coincide con tu búsqueda'):
-       intent==='similar'?reasons[i]:intent==='trending'?'Tendencia en AniList · Aventura y fantasía':options[i].reason,
+       intent==='similar'?(long&&i===3?'':reasons[i]):intent==='trending'?'Tendencia en AniList · Aventura y fantasía':options[i].reason,
      trendRank:long||i!==3?[12,1,8,24][i]:undefined
    }))
    const plan={intent,trending:intent==='trending',query}
@@ -306,7 +306,11 @@ function run(){
        check(rank?marker?.textContent==='#'+rank:!marker?.textContent,'Trending rank')
      }
      if(intent==='search')check((card.dataset.match==='exact')===(i===0),'Search match')
-     if(intent==='similar')check(card.querySelector('.mk-branch'),'Recommendation reason')
+     if(intent==='similar'){
+       const marker=card.querySelector('.mk-branch')
+       check(!!marker===!!items[i].reason,'Only annotate existing reasons')
+       if(marker)check(marker.closest('.ns-reason')?.textContent.trim(),'Keep the icon with its reason')
+     }
      if(intent==='compare')check(card.classList.contains('mk-selected')===(i===count-1),'Correct selection')
      if(intent==='time')check(card.querySelector('.mk-budget'),'Available time')
      if(intent==='continue'){
@@ -344,7 +348,7 @@ html='''<!doctype html><html lang="es" class="still"><meta charset="utf-8">
 <style>*{animation:none!important;transition:none!important}'''+style+'''</style>
 <body><div class="ns-studio" style="width:100%;max-width:100%;height:100%;display:block"><div class="ns-answer"></div></div>
 <script>'''+js+'''
-;const T=NekoTaste,icon=nekoIcon,state={likes:[],dislikes:[],conversation:[]},saved=item=>true,cover=item=>"";
+;const uiText=NekoLocale.text,T=NekoTaste,icon=nekoIcon,state={likes:[],dislikes:[],conversation:[]},saved=item=>true,cover=item=>"";
 '''+components+'\n;'+check+'</script></body></html>'
 with tempfile.TemporaryDirectory(prefix='neko-scenes-') as temp:
     (Path(temp)/'matrix.html').write_text(html)

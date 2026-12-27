@@ -40,15 +40,16 @@
         card.prepend(number)
       }else if(view==='connections'){
         const note=text(reason?.textContent)
-        const glyph=/^Del mismo estudio/.test(note)?'studio':/^Comparte el tema/.test(note)?'genre':'related'
+        const glyph=note.startsWith(uiText('Del mismo estudio que'))?'studio':
+          note.startsWith(uiText('Comparte el tema «'))?'genre':'related'
         const link=el('span','mk-branch')
         link.setAttribute('aria-hidden','true')
-        link.append(icon(glyph,16))
-        card.prepend(link)
+        link.append(icon(glyph,14))
         // Omit a repeated title only when the response already identifies the same reference.
         if(query&&text(turn.answer).includes(query)&&note.startsWith(uiText('Comparte '))&&note.endsWith(uiText(' con ')+query)){
           reason.textContent=note.slice(0,-(uiText(' con ')+query).length)
         }
+        if(note)reason.prepend(link)
       }else if(view==='pulse'){
         // Mika's personalized order is independent of AniList rankings.
         const rank=row.trendRank

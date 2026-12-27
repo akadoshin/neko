@@ -1,3 +1,10 @@
+# Neko 10.9.2
+
+- Find your current selection by its checkmark, icon, cover or label in the player, search results, new releases and preferences. Keyboard focus remains separate from selection.
+- Mika now places each match icon next to the reason for recommending a title. Shorter, flatter layouts leave room for the artwork and the response.
+- Watch Together invitations use the two cats and a direct Join action. A check next to the profile name identifies the active member of the household.
+- The language and region menus share a layout on Mac and iPhone. Mika’s accessible viewing schedule follows the interface language.
+
 # Neko 10.9.1
 
 - Open **Mika’s analysis** on a title to see one short reading. Expand **Details** for the rating range, review sample, themes, personal context and analysis source when available.

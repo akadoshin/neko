@@ -285,7 +285,8 @@
 .ne .ne-topics summary::marker{display:none}
 .discovery>.status.ne-similar>.glyph{transform:rotate(-9deg);color:var(--accent)}
 .discovery>.status.ne-similar h2{font:italic 900 clamp(23px,2.05vw,36px)/1.13 "Avenir Next Condensed",sans-serif;text-transform:uppercase}
-.ne .ne-message:not(:empty){padding-inline-start:.86em;border-left:2px solid var(--accent);color:#e2dfe8}
+.ne .ne-message:not([hidden]){display:flex;align-items:flex-start;gap:8px;color:#e2dfe8}
+.ne .ne-message .glyph{margin-top:.09em;flex:none;color:var(--accent)}
 @media(max-width:1010px){
   .ne-decades{padding-left:9px}
   .ne-decades>span{font-size:11px;margin-right:5px}

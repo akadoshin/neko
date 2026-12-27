@@ -107,7 +107,7 @@
         },glyph,20)
         entry.dataset.tab=key
         if(tab===key||key==='manage'&&tab==='edit')entry.setAttribute('aria-current','page')
-        if(key==='chat'&&brain.available())entry.append(el('small','','IA'))
+        if(key==='chat'&&brain.available())entry.append(el('small','',uiText('IA')))
         links.append(entry)
       }
       const group=el('div','ns-switches')

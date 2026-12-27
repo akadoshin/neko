@@ -151,9 +151,10 @@
 .backdrop .ep-problem[hidden] {display:none}
 .backdrop .ep-retry {
   height:38px;display:flex;align-items:center;gap:8px;padding:0 15px;border:1px solid var(--hairline);
-  border-radius:5px;color:var(--paper);background:var(--ink);border-left:3px solid var(--accent);font-size:14px;font-weight:650;box-shadow:0 3px 15px #0007;
+  border-radius:5px;color:var(--paper);background:var(--ink);font-size:14px;font-weight:650;box-shadow:0 3px 15px #0007;
 }
-.backdrop .ep-retry:hover {color:#fff;border-color:var(--accent)}
+.backdrop .ep-retry .glyph {color:var(--accent)}
+.backdrop .ep-retry:is(:hover,:focus-visible) {background:#25242b;border-color:#ffffff59}
 .backdrop .ep-placeholder {user-select:none;pointer-events:none}
 .backdrop .ep-placeholder .chapter-label {color:var(--subtle)}
 .backdrop .ep-placeholder:not(.ep-unavailable) .chapter-image::before {
