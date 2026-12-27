@@ -12,7 +12,7 @@ Si el valor está vacío, la página explica que aún no recibe pagos y muestra 
 
 Para preparar todos los ZIP necesitas Git, Node 22 o posterior y unzip. Si partiste de un archivo de código sin historial, inicializa un repositorio en la carpeta del proyecto, revisa los archivos y registra los cambios antes de generar la web.
 
-Coloca **Neko-10.6-Mac.zip**, **Neko-iPhone.zip** y **Neko-Simulador-arm64.zip** en una carpeta de trabajo `artifacts/`. Ejecuta desde la raíz del repositorio:
+Coloca **Neko-10.7-Mac.zip**, **Neko-iPhone.zip** y **Neko-Simulador-arm64.zip** en una carpeta de trabajo `artifacts/`. Ejecuta desde la raíz del repositorio:
 
 ```sh
 node Tools/site.mjs artifacts dist/web
@@ -46,7 +46,7 @@ En la raíz del repositorio, con los tres ZIP de la versión en `artifacts/` y u
 ```sh
 NEKO_REPO=https://github.com/akadoshin/neko \
 NEKO_SITE=https://neko.akadoshingames.co/ \
-NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.6 \
+NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.7 \
 node Tools/site.mjs artifacts dist/web
 node Deploy/prepare.mjs dist/web
 npm ci --prefix Deploy

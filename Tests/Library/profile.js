@@ -40,7 +40,20 @@ globalThis.checkProfile=async function(){
     for(let n=0;n<40&&q('.ns-studio.thinking');n++)await wait()
     await wait()
   }
+  check('Antes de enviar, Mika explica el uso de modelos en línea junto al campo',
+    [q('.ns-input').getAttribute('aria-describedby'),q('.ns-disclosure small')?.textContent.includes('OpenAI o Anthropic')],
+    ['ns-online-notice',true])
   q('.ns-input').value=draft
+  click('.ns-disclosure button')
+  check('El modo local conserva el borrador y no envía la consulta',
+    [stored().assistantCloud,q('.ns-input').value,!!q('.ns-question'),!!q('.ns-disclosure')],[false,draft,false,false])
+  click('.ns-link[data-tab="profile"]')
+  check('Al desactivar la nube se oculta el cupo y no hay configuración de claves',
+    [q('.ns-quota')?.hidden,!!q('.ns-connect-api')],[true,false])
+  click('.ns-flag[data-key="assistantCloud"]')
+  click('.ns-link[data-tab="chat"]')
+  check('Reactivar el servicio muestra el aviso de privacidad antes del siguiente envío',
+    [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,draft])
   click('.ns-prompts button')
   click('.ns-link[data-tab="chat"]')
   check('Volver a pulsar Mika y escribir durante una respuesta conserva la consulta y el borrador',

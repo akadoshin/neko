@@ -10,7 +10,8 @@
     "api:dev": "wrangler dev --local -c api.jsonc --inspector-port 9404",
     "api:check": "wrangler deploy -c api.jsonc --dry-run",
     "api:test": "node --test tests/*.test.mjs",
-    "api:deploy": "npm run api:build && npm run api:check && wrangler deploy -c api.jsonc"
+    "api:deploy": "npm run api:build && npm run api:check && wrangler deploy -c api.jsonc",
+    "api:live": "node verify-mika.mjs"
   },
   "devDependencies": {
     "wrangler": "4.131.2"

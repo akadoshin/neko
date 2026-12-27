@@ -23,7 +23,7 @@ import WebKit
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.exploreqa."),
-              SecondOpinion.providers.isEmpty, UserDefaults.standard.persistentDomain(forName:domain)?.isEmpty != false else {exit(2)}
+              UserDefaults.standard.persistentDomain(forName:domain)?.isEmpty != false else {exit(2)}
         Task { @MainActor in
             var ok=false
             do {
@@ -101,7 +101,7 @@ import WebKit
     }
     static func run() async throws {
         let profiles=try createProfiles()
-        let b=Browser()
+        let b=Browser(allowCloud:false)
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:805)
         window=ExploreWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
         window.ignoresMouseEvents=true

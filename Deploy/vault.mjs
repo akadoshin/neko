@@ -5,7 +5,7 @@ const maximum=1_500_000
 
 // Only a digest of the authentication capability selects an object. The
 // independent key used to seal its content is never sent to this Worker.
-async function address(header){
+export async function address(header){
   const match=/^Bearer ([a-zA-Z0-9_-]{42}[AEIMQUYcgkosw048])$/.exec(header||'')
   if(!match)return null
   const bytes=new TextEncoder().encode('neko/v1/profile/'+match[1])
@@ -22,6 +22,7 @@ function valid(snapshot){
 }
 
 export class ProfileVault extends DurableObject{
+  exists(){return this.ctx.storage.kv.get('revision')!==undefined}
   async change(action,revision,box){
     const db=this.ctx.storage.kv
     const current=db.get('revision')

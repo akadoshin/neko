@@ -1,3 +1,5 @@
+import {mika} from './mika.mjs'
+export {MikaBudget,MikaRoom} from './mika.mjs'
 import {account} from './vault.mjs'
 import {feed,publish} from './feed.mjs'
 import {catalog} from './catalog.mjs'
@@ -12,6 +14,8 @@ async function route(request,env,ctx){
   if(url.search||request.headers.has('Origin'))return json({error:'unsupported_request'},400)
   const ip=request.headers.get('CF-Connecting-IP')||'local'
   if(!(await env.CLIENT.limit({key:ip})).success)return limit()
+  if(url.pathname==='/v1/mika'||url.pathname==='/v1/mika/usage')
+    return mika(request,env,ip,url.pathname.endsWith('/usage'))
   if(url.pathname==='/v1/account')return account(request,env,ip)
   if(url.pathname==='/v1/publish/calendar'||url.pathname==='/v1/publish/trends')
     return publish(request,env,url.pathname.split('/').pop())

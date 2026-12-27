@@ -116,16 +116,17 @@ extension ExploreModel: CatalogPlanner {}
                 }
             } else if message.name == "secondOpinion" {
                 if input == "connect" {
-                    #if CHECKS || OPINION_TESTS
                     replyHandler("cancel",nil)
+                } else if input == "legacy" {
+                    replyHandler(SecondOpinion.hasLegacy ? "true":"false",nil)
+                } else if input == "providers" || input == "configured" {
+                    #if CHECKS || OPINION_TESTS
+                    replyHandler(input=="providers" ? "[]":"false",nil)
                     #else
-                    Task {replyHandler(await browser.connectMika(object),nil)}
+                    let enabled=browser.externalAllowed
+                    let providers=enabled ? #"["openai","anthropic"]"# : "[]"
+                    replyHandler(input=="providers" ? providers:(enabled ? "true":"false"),nil)
                     #endif
-                } else if input == "providers" {
-                    let data=try? JSONEncoder().encode(SecondOpinion.providers)
-                    replyHandler(data.map {String(decoding:$0,as:UTF8.self)} ?? "[]",nil)
-                } else if input == "configured" {
-                    replyHandler(SecondOpinion.providers.isEmpty ? "false" : "true",nil)
                 } else if input == "forget" {
                     SecondOpinion.forgetCredentials()
                     #if os(iOS)
@@ -138,12 +139,16 @@ extension ExploreModel: CatalogPlanner {}
                     SecondOpinion.cancel()
                     replyHandler("{}",nil)
                 } else {
+                    #if CHECKS || OPINION_TESTS
+                    replyHandler("{}",nil)
+                    #else
                     guard browser.externalAllowed else {replyHandler("{}",nil);return}
                     let generation = SecondOpinion.generation
                     Task {
                         guard generation == SecondOpinion.generation else {replyHandler("{}",nil);return}
-                        replyHandler(await browser.confirmOpinion(input, stamp:object),nil)
+                        replyHandler(await browser.requestMika(input,stamp:object),nil)
                     }
+                    #endif
                 }
             } else if message.name == "trends" {
                 guard ["read","refresh","calendar","catalog"].contains(input), !browser.watching else {
@@ -380,9 +385,11 @@ extension ExploreModel: CatalogPlanner {}
     }
     fileprivate var companionRequests = 0
     private var planningAllowed = false
-    fileprivate var externalAllowed = false
+    private let allowCloud: Bool
+    private(set) var externalAllowed = false
     private var homeLearning = false
     private var homeRemember = false
+    private var ratingsOnline = false
     fileprivate var canPlanCatalog: Bool {
         ready && !watching && activeChannel == nil && companionRequests == 0 && planningAllowed
     }
@@ -390,10 +397,14 @@ extension ExploreModel: CatalogPlanner {}
         let allowed = shelf["assistantAI"] as? Bool != false
         let learning = shelf["learning"] as? Bool != false
         let remember = shelf["remember"] as? Bool != false
+        let ratings = shelf["ratingsOnline"] as? Bool != false
         if !allowed || learning != homeLearning || remember != homeRemember { cancelPlans() }
-        let connected=allowed && shelf["assistantCloud"] as? Bool != false
-        if externalAllowed && !connected {SecondOpinion.cancel()}
+        let connected=allowCloud && allowed && shelf["assistantCloud"] as? Bool != false
+        if externalAllowed && (!connected || learning != homeLearning || remember != homeRemember || ratings != ratingsOnline) {
+            SecondOpinion.reset()
+        }
         externalAllowed=connected
+        ratingsOnline=ratings
         planningAllowed = allowed
         homeLearning = learning
         homeRemember = remember
@@ -410,9 +421,26 @@ extension ExploreModel: CatalogPlanner {}
             guard saveShelf(value,clear:false,verify:true) else { return AccountFailure.storage.result }
             return ["ok":true]
         }
-        return await account.handle(input,profile:profiles.id) { self.ready && self.accepts(input) }
+        let result=await account.handle(input,profile:profiles.id) { self.ready && self.accepts(input) }
+        if result["ok"] as? Bool==true,let action=input["action"] as? String,
+           ["create","link","unlink","erase"].contains(action) {SecondOpinion.reset()}
+        return result
     }
     #endif
+    #if !CHECKS && !OPINION_TESTS
+    fileprivate func requestMika(_ input:String,stamp:[String:Any]) async -> String {
+        guard let window=view.window else {return "{}"}
+        let generation=SecondOpinion.generation
+        func current() -> Bool {
+            !Task.isCancelled && generation==SecondOpinion.generation && view.window===window &&
+              ready && externalAllowed && !watching && activeChannel==nil && accepts(stamp)
+        }
+        guard current() else {return "{}"}
+        let answer=await SecondOpinion.managed(input,profile:profiles.id,account:account,allowRecap:homeRemember && ratingsOnline)
+        return current() ? answer : "{}"
+    }
+    #endif
+
     private var session = UUID().uuidString {
         didSet {
             #if !CHECKS || ACCOUNT_CHECKS
@@ -459,7 +487,8 @@ extension ExploreModel: CatalogPlanner {}
     var strict = true
     let world = WKContentWorld.defaultClient
 
-    override init() {
+    init(allowCloud: Bool = true) {
+        self.allowCloud=allowCloud
         #if CHECKS
         let suite = "local.neko.tests2." + String(ProcessInfo.processInfo.processIdentifier)
         settings = UserDefaults(suiteName:suite)!
@@ -718,6 +747,7 @@ extension ExploreModel: CatalogPlanner {}
         if clear {
             guard (shelf["history"] as? [Any])?.isEmpty == true, shelf["saved"] is [Any], shelf["progressV1"] == nil else { return false }
             cancelPlans()
+            SecondOpinion.reset()
             profiles.clearArchivedProgress()
             onOffline?("clearProgress",nil)
         }

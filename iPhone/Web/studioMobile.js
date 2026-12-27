@@ -11,8 +11,6 @@
   function mobileLabel(value){
     return value.replace(/\bMac\b/g,'iPhone').replace(/\bmacOS\b/g,'iOS')
       .replace('Los perfiles comparten esta sesión de iOS.','Los perfiles se guardan en este iPhone.')
-      .replace('Revisa el archivo o el texto.','Revisa la clave e inténtalo de nuevo.')
-      .replace(' Las del entorno volverán al reiniciar Neko.','')
       .replace('Usa las flechas de Inicio para cambiarlos.','Desliza la portada de Inicio para cambiarlos.')
   }
   function label(element){

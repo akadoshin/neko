@@ -3,7 +3,6 @@ import WebKit
 import AVKit
 
 @main struct NekoPhone: App {
-    init() {PhoneCredentials.importPrivateLaunch()}
     var body: some Scene {
         WindowGroup { PhoneScreen().preferredColorScheme(.dark).tint(.neko) }
     }

@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-for(const f of ['taste','radar'])require('../Resources/'+f+'.js')
+for(const f of ['taste','mika','radar'])require('../Resources/'+f+'.js')
 
 function el(tag,className='',label=''){
   return {tag,className,children:[],isConnected:true,
@@ -38,7 +38,8 @@ function fixture({overrides={},respond=async()=>'{}',active=true}={}){
 test('Mika envía automáticamente solo la ficha pública al profundizar',async()=>{
   const {calls,reader,panel,deepen,find,item,state}=fixture({overrides:{year:'2023'}})
   const before=JSON.stringify({item,state})
-  assert.match(find('').textContent,/Puede generar cargos/)
+  assert.match(find('').textContent,/Mika en línea/)
+  assert.doesNotMatch(find('').textContent,/cargos|clave|cuenta conectada/)
   assert.equal(deepen.textContent.trim(),'Profundizar')
   assert.equal(find('-controls').childElementCount,1)
   assert.deepEqual(calls,[])
@@ -113,4 +114,19 @@ test('El mensajero ignora respuestas que no son datos y protege los mensajes de 
     assert.match(find('-status').textContent,/No pude completar/)
     assert.doesNotMatch(find('-status').textContent,/</)
   }
+})
+test('Desactivar la nube antes de profundizar impide la consulta',async()=>{
+  const {state,calls,deepen}=fixture()
+  state.assistantCloud=false
+  await deepen.onclick()
+  assert.equal(calls.length,0)
+})
+test('El lector conserva el análisis local si la sesión agotó su cupo',async()=>{
+  const error=JSON.stringify({error:'Identificador privado',code:'quota'})
+  const {deepen,find,panel,calls}=fixture({respond:async()=>error})
+  await deepen.onclick()
+  assert.equal(calls.length,1)
+  assert.match(find('-status').textContent,/cupo/)
+  assert.doesNotMatch(find('-status').textContent,/Identificador/)
+  assert.equal(panel.find('nr-line').textContent,local)
 })

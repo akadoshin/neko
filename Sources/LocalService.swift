@@ -31,13 +31,7 @@ import Darwin
     }
     // Una operación a la vez. El propietario de la sesión se ocupa de las cancelaciones.
     private static var request: UUID?
-    static func analyze(_ card:String,key:String) async throws -> String {
-        try await send(card,key:key)
-    }
-    static func direct(_ input:String) async throws -> String {
-        try await send(input,key:nil)
-    }
-    private static func send(_ card:String,key:String?) async throws -> String {
+    static func direct(_ card:String) async throws -> String {
         guard request==nil else {throw Failure.busy}
         let id=UUID()
         request=id
@@ -50,8 +44,7 @@ import Darwin
             worker=instance
         }
         let input=instance.input.fileHandleForWriting,output=instance.output.fileHandleForReading
-        var envelope=["op":key==nil ? "direct":"analyze","card":card]
-        envelope["credential"]=key
+        let envelope=["op":"direct","card":card]
         let payload=try JSONSerialization.data(withJSONObject:envelope)
         guard payload.count<=49152 else {throw Failure.invalid}
         let response:Data
@@ -59,7 +52,7 @@ import Darwin
             response=try await Task.detached(priority:.userInitiated) {
                 try input.write(contentsOf:payload+Data([10]))
                 var out=Data()
-                let deadline=ProcessInfo.processInfo.systemUptime+(key==nil ? 2:36)
+                let deadline=ProcessInfo.processInfo.systemUptime+2
                 while out.count<16384 {
                     let remaining=deadline-ProcessInfo.processInfo.systemUptime
                     guard remaining>0 else {throw Failure.service}
@@ -83,7 +76,7 @@ import Darwin
         guard worker === instance,!Task.isCancelled else {throw Failure.cancelled}
         guard let reply=try? JSONSerialization.jsonObject(with:response) as? [String:String] else {throw Failure.service}
         if let message=reply["error"] {throw Failure(rawValue:message) ?? Failure.service}
-        guard let note=reply["result"],!(key.map{note.contains($0)} ?? false) else {throw Failure.service}
+        guard let note=reply["result"] else {throw Failure.service}
         return note
     }
 }

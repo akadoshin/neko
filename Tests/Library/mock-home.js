@@ -7,7 +7,7 @@ const unexpected=[]
 for(const name of ['homePlan','companion','secondOpinion','trends']){
   webkit.messageHandlers[name]={postMessage:({value})=>{
     // El panel solo pregunta al almacén local si existen credenciales al abrir Mis gustos.
-    if(name==='secondOpinion'&&value==='providers')return '[]'
+    if(name==='secondOpinion'&&value==='legacy')return 'false'
     unexpected.push(name)
     throw Error('La prueba de privacidad no permite consultar '+name)
   }}

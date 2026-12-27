@@ -161,7 +161,12 @@
         api.timeline()
       }
       go(to)
-      if(message&&to==='chat')send(message,reference)
+      if(message&&to==='chat'){
+        if(pane.querySelector('.ns-disclosure')){
+          input.value=message
+          input.nekoReference={message,reference}
+        }else send(message,reference)
+      }
     }
     function close(){
       if(!layer||locked)return
@@ -578,9 +583,8 @@
             if(!state.learning)for(const row of state.history){delete row.leftAt;delete row.seenAt;delete row.engaged}
             dirty=true;brain.forget();update()
           }
-          if(key==='assistantCloud'){brain.forget();dirty=true;updateAccounts()}
+          if(key==='assistantCloud'){informed.delete(book.active);brain.forget();dirty=true}
           if(key==='assistantAI'){
-            updateAccounts()
             dirty=true
             if(!state.assistantAI){radar.forget();dirty=true;call('knowledge','release').catch(()=>{})}
             const label=controls.querySelector('.ns-reference small')
@@ -589,6 +593,7 @@
             })
           }
           persist()
+          if(key==='assistantAI'||key==='assistantCloud')updateQuota()
           side()
         })
         const hint=el('small','',note)
@@ -603,42 +608,57 @@
       }
       flag('learning','Aprender de mi actividad','Usa Mi lista, lo que terminas y los inicios que dejas pendientes. Al apagarlo se borran las señales de abandono.')
       flag('assistantAI','Usar IA en Mika','Interpreta tus preguntas y personaliza el inicio. Apple Intelligence trabaja en tu dispositivo cuando está disponible.')
-      flag('assistantCloud','Análisis con cuentas conectadas','Mika elige automáticamente entre tus modelos para preguntas y fichas públicas. Los proveedores pueden cobrar por el uso. La lista, el progreso y las preferencias se procesan en este dispositivo.')
+      flag('assistantCloud','Análisis en línea','Neko puede enviar tu pregunta y fichas públicas a OpenAI o Anthropic. Mika combina el resultado con tus gustos en este dispositivo.')
+      const usage=el('div','ns-quota')
+      const meter=el('div','ns-ink-meter')
+      const pending=el('div','ns-quota-label')
+      const scope=el('small','')
+      const refreshQuota=iconButton('Actualizar cupo de Mika',updateQuota,'refresh',17)
+      meter.setAttribute('aria-hidden','true')
+      pending.setAttribute('role','status')
+      pending.setAttribute('aria-atomic','true')
+      usage.append(pending,meter,refreshQuota)
+      controls.append(usage)
+      let revision=0
+      async function updateQuota(){
+        const ticket=++revision
+        usage.hidden=!(state.assistantAI&&state.assistantCloud)
+        if(usage.hidden)return
+        refreshQuota.disabled=true
+        meter.hidden=true
+        usage.dataset.status='loading'
+        pending.textContent='Consultando el cupo de Mika…'
+        const result=await call('secondOpinion','usage').then(JSON.parse).catch(()=>null)
+        if(revision!==ticket||!usage.isConnected)return
+        refreshQuota.disabled=false
+        const quota=NekoMika.quota(result)
+        if(!quota){
+          usage.dataset.status='error'
+          pending.textContent=NekoMika.cloudMessage(result?.code)||'No pude consultar el cupo. Mika sigue disponible en este dispositivo.'
+          return
+        }
+        usage.dataset.status=quota.fraction===0?'empty':quota.available?'ready':'paused'
+        const label=quota.available||!quota.fraction?quota.label:'Análisis en línea en pausa · '+quota.label
+        scope.textContent=quota.hint
+        pending.replaceChildren(el('strong','',label),scope)
+        meter.style.setProperty('--remaining',quota.fraction*100+'%')
+        meter.hidden=false
+      }
       flag('rememberChat','Guardar conversación','Conserva los últimos 12 intercambios en el perfil. Al apagarlo se elimina la copia guardada.')
       controls.append(el('p','ns-muted','Actividad y sugerencias de anime. Se excluyen las fichas +18. Al buscar o filtrar, los catálogos reciben el título o los filtros.'))
-      const manage=el('div','ns-api-session')
-      const connectionStatus=el('small','','Comprobando cuentas de Mika…')
-      connectionStatus.setAttribute('role','status')
-      const connect=btn('ns-outline ns-connect-api','Conectar Mika',async()=>{
-        connect.disabled=true
-        try{
-          const value=await call('secondOpinion','connect')
-          if(value==='cancel'||!manage.isConnected)return
-          if(value==='storage'){connectionStatus.textContent='No pude guardar la cuenta en el llavero. Desbloquea el dispositivo e inténtalo de nuevo.';return}
-          if(!['anthropic','openai'].includes(value))throw Error()
-          await updateAccounts()
-        }catch{connectionStatus.textContent='No pude reconocer la clave. Revisa el archivo o el texto.'}
-        finally{connect.disabled=false}
-      },'glint',16)
-      manage.append(connect,connectionStatus)
-      controls.append(manage)
-      function showForget(){
-        if(!controls.isConnected||controls.querySelector('.ns-forget-api'))return
-        controls.querySelector('.ns-session-cleared')?.remove()
-        connect.querySelector('span').textContent='Añadir otra clave'
-        const note=el('small','',globalThis.nekoPhone?'La clave se conserva en el Llavero de este perfil.':'Las cuentas son de este Mac. Al desconectarlas, se desvinculan todos los perfiles. Los archivos originales se conservan.')
+      async function legacyKeys(){
+        const legacy=await call('secondOpinion','legacy').catch(()=>null)
+        if(legacy!=='true'||!controls.isConnected)return
+        const note=el('small','',globalThis.nekoPhone?'Mika ya no usa las claves guardadas en este perfil.':'Mika ya no usa las claves guardadas en este Mac. Se borrarán para todos los perfiles.')
         note.setAttribute('role','status')
-        const forget=btn('ns-outline ns-forget-api','Olvidar claves de IA',async()=>{
+        const forget=btn('ns-outline ns-forget-api','Borrar claves antiguas',async()=>{
           forget.disabled=true
           try{
             if(await call('secondOpinion','forget')!=='true')throw Error()
             radar.forgetReadings?.()
             brain.forget()
             forget.remove()
-            actions.classList.add('ns-session-cleared')
-            connect.querySelector('span').textContent='Conectar Mika'
-            connectionStatus.textContent='Puedes conectar una o ambas cuentas cuando quieras.'
-            note.textContent='Cuentas desconectadas y lecturas borradas. Mika sigue disponible en este dispositivo.'
+            note.textContent='Se borraron las claves antiguas. Tus análisis en línea siguen con la misma configuración.'
           }catch{
             forget.disabled=false
             note.textContent='No se pudieron borrar las claves. Vuelve a intentarlo.'
@@ -646,19 +666,8 @@
         },'remove',16)
         const actions=el('div','ns-api-session')
         actions.append(forget,note)
-        const next=controls.querySelector('.ns-reference')
-        controls.insertBefore(actions,next)
+        controls.insertBefore(actions,controls.querySelector('.ns-reference'))
       }
-      async function updateAccounts(){
-        const ids=await call('secondOpinion','providers').then(JSON.parse).catch(()=>[])
-        if(!connectionStatus.isConnected)return
-        const names=Array.isArray(ids)?['openai','anthropic'].filter(x=>ids.includes(x)).map(x=>x==='openai'?'OpenAI':'Anthropic'):[]
-        connectionStatus.textContent=names.length?
-          names.join(' y ')+' · '+(state.assistantAI&&state.assistantCloud?'Selección automática':'Análisis externo desactivado'):
-          'Mika usa los recursos de este dispositivo. Puedes conectar OpenAI o Anthropic.'
-        if(names.length)showForget()
-      }
-      updateAccounts()
       if(knowledge){
         const local=el('div','ns-reference')
         const version=el('small','','Leyendo índice local…')
@@ -676,6 +685,8 @@
         })
       }
       pane.append(signals,controls)
+      updateQuota()
+      legacyKeys()
     }
     function show(item){
       const from=tab
@@ -711,8 +722,10 @@
       return card
     }
     let feed,input,submit,waiting,clear,mode,latest
+    const informed=new Set()
     function status(){
       if(!state.assistantAI)return 'Catálogo · IA desactivada'
+      if(state.assistantCloud)return 'Tu perfil · Análisis en línea'
       return ({available:'Tu perfil y tus gustos · En este Mac',disabled:'Tu catálogo · IA local desactivada',
         downloading:'Preparando la IA en el Mac',unsupported:'Búsqueda en el catálogo'})[globalThis.companionStatus]||'Tu catálogo'
     }
@@ -776,7 +789,7 @@
       composer.onsubmit=e=>{
         e.preventDefault()
         if(dialog.classList.contains('thinking'))stop()
-        else send(input.value,null,true)
+        else send(input.value,input.nekoReference?.message===input.value?input.nekoReference.reference:null,true)
       }
       const dock=el('div','ns-dock')
       latest=btn('ns-latest','Volver al último mensaje',()=>{
@@ -791,7 +804,29 @@
          ['Mi lista','¿Qué tengo en mi lista?','library'],['Continuar','¿Qué puedo seguir viendo?','history'],['Tendencias','¿Qué está en tendencia?','bolt']]){
         shortcuts.append(btn('',label,()=>send(q),glyph,15))
       }
-      dock.append(latest,shortcuts,composer,el('small','ns-hint',state.rememberChat?'Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.':'Conversación temporal. Se borra al cerrar el panel.'))
+      const hint=el('small','ns-hint',state.rememberChat?'Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.':'Conversación temporal. Se borra al cerrar el panel.')
+      dock.append(latest,shortcuts,composer)
+      if(state.assistantAI&&state.assistantCloud&&!informed.has(book.active)){
+        const disclosure=el('div','ns-disclosure')
+        const note=el('small','','Para analizar tu pregunta, Neko puede enviarla a OpenAI o Anthropic junto con fichas públicas.')
+        note.id='ns-online-notice'
+        input.setAttribute('aria-describedby',note.id)
+        const local=btn('','Solo local',()=>{
+          if(dialog.classList.contains('thinking'))return
+          state.assistantCloud=false
+          dirty=true
+          brain.forget()
+          persist()
+          const pending=input.nekoReference
+          go('chat')
+          input.nekoReference=pending
+          api.notice('Análisis en línea desactivado. Puedes volver a activarlo en Mi perfil.')
+        },'remove',14)
+        local.title='Desactivar los análisis en línea para este perfil'
+        disclosure.append(note,local)
+        dock.append(disclosure)
+      }
+      dock.append(hint)
       pane.append(header,feed,dock)
       clear.disabled=!thread.length
       if(!thread.length){
@@ -871,17 +906,17 @@
       if(route){
         const remote=route.used==='openai'||route.used==='anthropic'
         const apple=route.status==='ok'
-        const name=remote?'Análisis ampliado':apple?'IA local':route.status==='disabled'?'IA desactivada':'Solo catálogo'
+        const name=remote?(route.managed?'Mika en línea':'Análisis ampliado'):apple?'IA local':route.status==='disabled'?'IA desactivada':'Solo catálogo'
         const info=el('div','ns-route-info')
         const model=remote?(route.used==='openai'?'OpenAI':'Anthropic')+' · '+route.version:''
-        const explanation=route.status==='episode'?'Solo se usó la sinopsis del episodio indicado, verificada en MyAnimeList a través de Tenrai.':apple?'Apple Intelligence interpretó tu pregunta en este Mac.':
+        const explanation=route.status==='episode'&&!remote?'Usé el progreso guardado para continuar.':route.status==='episode'?'Solo se usó la sinopsis del episodio indicado, verificada en MyAnimeList a través de Tenrai.':apple?'Apple Intelligence interpretó tu pregunta en este Mac.':
           route.status==='disabled'?'La IA está desactivada en este perfil.':
           route.status==='declined'?'Apple Intelligence declinó esta consulta. Mika usó los datos locales sin reenviarla a otro modelo.':
           route.status==='failed'?'El modelo local no completó la consulta.':'Apple Intelligence no está disponible en este Mac.'
         const trace=({reviewed:'Contrasté las obras candidatas con tu descripción usando el modelo local.',converged:'La propuesta del modelo coincide con el significado de la sinopsis.',translated:'Encontré una coincidencia al consultar sinopsis en inglés.',supported:'Las pistas del catálogo respaldan la propuesta del modelo.',index:'La coincidencia proviene del índice local.',uncertain:'No había suficientes pistas para identificar una obra.'})[route.match]
         const source=({guide:'Usé los ajustes disponibles en esta versión de Neko.',identify:trace||'Contrasté tu descripción con las pistas, los títulos y las ediciones del índice local.',facts:'Los datos proceden del índice de Neko.',ratings:'Neko calculó las notas con las fuentes indicadas.',continue:'Usé el progreso guardado en este perfil.',saved:'Consulté tu lista.',search:'Busqué las fichas en el catálogo.'})[t.route]
         const outcome=remote?(route.cached?'Se recuperó el análisis guardado.':route.status==='episode'?'El historial se quedó en este dispositivo.':'Mika usó tu pregunta y las referencias públicas disponibles.'):
-          route.cloud==='failed'?'No se pudo completar el análisis externo.':route.cloud==='cancelled'?'Se canceló la consulta externa.':''
+          NekoMika.cloudMessage(route.cloud)
         info.append(el('strong','',model||(apple?'Apple Intelligence':'Mika · Catálogo')),el('span','',[explanation,source,route.cross?'También comparé el significado de tus pistas con las sinopsis mediante un índice multilingüe local.':'',t.premises?.length?'Consulté la sinopsis de '+t.premises.join(' y ')+'.':'',outcome].filter(Boolean).join(' ')))
         info.hidden=true
         const toggle=btn('ns-route',name,()=>{
@@ -892,6 +927,7 @@
         toggle.setAttribute('aria-label',name+' · Cómo respondió Mika')
         toggle.title='Cómo respondió Mika'
         turn.dataset.inference=route.used||route.status
+        if(remote)Object.assign(turn.dataset,{managed:String(route.managed===true),model:route.version,cached:String(route.cached===true)})
         if(remote&&route.tokensIn&&route.tokensOut){
           info.append(el('small','ns-context',route.tokensIn+' tokens de entrada · '+route.tokensOut+' de salida'))
         }
@@ -899,11 +935,19 @@
         signature.title=[explanation,model,source,outcome].filter(Boolean).join(' ')
         signature.after(info)
         if(t.insight&&remote)turn.append(el('p','ns-analysis',t.insight))
-        if(route.cloud==='failed')turn.append(el('small','ns-context','Respuesta local · El análisis ampliado no está disponible ahora.'))
+        if(route.cloud&&outcome&&!remote)turn.append(el('small','ns-context',outcome))
       }
       const guide=globalThis.NekoGuide?.render({turn:t,el,btn,icon,state,open:destination=>{
         if(destination==='settings'){close();api.preferences()}
-        else if(['profile','manage'].includes(destination))go(destination)
+        else if(['profile','manage'].includes(destination)){
+          const key=globalThis.NekoGuide.resolve(t.question)?.key
+          go(destination)
+          if(key){
+            const target=pane.querySelector('.ns-flag[data-key="'+key+'"]')
+            target?.focus({preventScroll:true})
+            target?.scrollIntoView({block:'center'})
+          }
+        }
       }})
       const scene=guide||globalThis.NekoScenes?.render({turn:t,el,icon,result,continuing:api.continuing,pic,
         onPace:preview=>{response.textContent=preview||t.answer},
@@ -1012,7 +1056,13 @@
       if(!text||locked||!layer||tab!=='chat'||dialog.classList.contains('thinking'))return
       if(pane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice('Puedes cancelar la lectura antes de seguir.');return}
       if(T.privateMessage(text)){api.notice('Para proteger tus datos, escribe solo el título o tus preferencias.');input.focus();return}
-      if(typed)input.value=draft=''
+      if(typed){input.value=draft='';delete input.nekoReference}
+      const disclosure=pane.querySelector('.ns-disclosure')
+      if(disclosure){
+        informed.add(book.active)
+        disclosure.remove()
+        input.removeAttribute('aria-describedby')
+      }
       const n=++job
       const live=()=>!!layer&&tab==='chat'&&job===n
       thinking(true)

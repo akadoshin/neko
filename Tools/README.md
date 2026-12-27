@@ -1,5 +1,7 @@
 # Índice editorial opcional de Neko
 
+**Solo para mantenedores.** Esta utilidad de preparación por lotes es independiente de [Mika en la app](../Mika.md). Las ejecuciones externas de la utilidad se facturan a la cuenta del operador y quedan fuera del [presupuesto del servicio](../Deploy/Mika.md). Quien usa Neko nunca necesita ejecutarla.
+
 Esta herramienta procesa fichas de anime para público general. Genera una frase breve sobre el atractivo de cada obra y elige hasta cuatro temas del vocabulario de Neko. Ayuda a evaluar si una segunda lectura de las sinopsis aporta algo frente al análisis del Mac. La aplicación puede funcionar sin el archivo.
 
 El proceso se ejecuta en una terminal con Node.js 22 o posterior, sin instalar paquetes ni iniciar un servidor. Los ejemplos parten de la carpeta del proyecto que contiene `Tools` y `Resources`. Mantén ambas carpetas juntas porque el vocabulario procede de `Resources/taste.js`.

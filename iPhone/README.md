@@ -1,4 +1,4 @@
-# Neko para iPhone · 10.6
+# Neko para iPhone · 10.7
 
 El proyecto incluye la app y la extensión **NekoWidget** para iOS 17 o posterior. El mínimo de sistema y la versión de compilación son comunes a ambos destinos. No hace falta una cuenta para iniciar la aplicación.
 
@@ -25,18 +25,13 @@ En **Inicio**, desliza la fila de géneros hacia los lados para ver las demás o
 
 ## Mika desde la primera sesión
 
-Apple Intelligence interpreta las consultas cuando el dispositivo y el idioma son compatibles. El catálogo, los vectores multilingües y el planificador funcionan en el iPhone. OpenAI y Anthropic permiten ampliar los análisis y resolver consultas con pistas. Las cuentas son opcionales y las llamadas pueden generar cargos.
+Mika funciona desde la primera apertura sin registrarte ni introducir claves de API. El catálogo, los vectores multilingües y el planificador funcionan en el iPhone. Apple Intelligence interpreta las consultas cuando el dispositivo y el idioma son compatibles.
 
-Si ya configuraste las cuentas en el Mac y acabas de instalar Neko en tu propio dispositivo de desarrollo, puedes preparar el perfil principal desde el Mac sin teclear claves en el móvil. Identifica tu dispositivo con `xcrun devicectl list devices` o tu simulador con `xcrun simctl list devices booted`. Desde la carpeta del proyecto ejecuta el comando correspondiente reemplazando el identificador del ejemplo.
+**Análisis en línea** viene activo. Si recuerdas una escena y el teléfono necesita más ayuda, el servidor de Neko puede elegir automáticamente un modelo de OpenAI o Anthropic. La pregunta apta y las fichas públicas necesarias viajan por TLS. El servidor y el proveedor pueden leerlas. La app no adjunta al análisis credenciales, chats previos ni el historial de reproducción. Evita escribir datos personales.
 
-```sh
-python3 Tools/ProvisionMika.py --device UDID_DEL_IPHONE
-python3 Tools/ProvisionMika.py --simulator UDID_DEL_SIMULADOR
-```
+Puedes usar hasta 8 análisis al día por instalación invitada o 40 por cuenta vinculada, compartidos con tus demás equipos. El cupo se renueva a medianoche, hora de Colombia. En **Mi perfil → Mika y mi privacidad** puedes pulsar **Actualizar cupo de Mika** para comprobar el saldo. Para conservar la IA local y desactivar los envíos al modelo remoto, apaga **Análisis en línea** y deja activo **Usar IA en Mika**.
 
-Si cambiaste **NEKO_PHONE_ID**, añade `--bundle TU_IDENTIFICADOR` al comando. Usa esta herramienta únicamente para una compilación propia en un dispositivo privado que controles. La herramienta lee las cuentas de Mika del Mac o las variables **OPENAI_API_KEY** y **ANTHROPIC_API_KEY**. También reconoce las variantes con prefijo **NEKO_**. Inicia la app con un entorno de lanzamiento de Xcode y verifica un acuse que sólo enumera proveedores. Al aprovisionar, las claves que ya estaban guardadas se conservan. Para sustituirlas, hazlo desde Preferencias. Las claves se mantienen fuera de los argumentos, el código y los archivos para distribuir.
-
-En **Perfil → Preferencias** también puedes conectar cada proveedor de forma manual. Neko guarda la cuenta en el llavero local de ese perfil en el iPhone y recupera la conexión al reiniciar. **Análisis con cuentas conectadas** controla el envío automático de consultas aptas y fichas públicas. El progreso, las listas y los gustos se procesan en tu dispositivo. **Olvidar claves de IA** las elimina del llavero de ese perfil. Desconéctalas antes de ceder un dispositivo.
+Si aparece **Borrar claves antiguas**, puedes retirar las claves que las versiones anteriores guardaron para ese perfil. [Consulta cómo decide Mika](../Mika.md).
 
 ## Widgets y reproducción
 

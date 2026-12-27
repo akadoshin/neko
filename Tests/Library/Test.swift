@@ -34,7 +34,7 @@ private final class OffscreenWindow:NSWindow {
                     fixtures = ["mock.js","mock-rails.js"]
                     cases = ["rails.js","news.js"]
                 }
-                let bundle=["catalog","routing","plan","icons","platforms","crunchy","grid","cinema","ratings","standby","taste","signals","starters","shortlist","avatars","scenes","knowledge","radar","curator","library","studio","welcome","tuning","home","explore-index","explore","typeahead","autocomplete","journal","app"].map{path+$0+".js"}
+                let bundle=["catalog","routing","plan","icons","platforms","crunchy","grid","cinema","ratings","standby","taste","signals","starters","shortlist","avatars","scenes","knowledge","radar","guide","mika","curator","library","studio","welcome","tuning","home","explore-index","explore","typeahead","autocomplete","journal","app"].map{path+$0+".js"}
                 let js=try (fixtures+bundle+cases).map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                 let cfg=WKWebViewConfiguration()
                 cfg.websiteDataStore = .nonPersistent()

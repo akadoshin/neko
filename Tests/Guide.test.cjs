@@ -101,3 +101,11 @@ test('Las guías del Mac conservan los atajos y controles declarados en Swift',(
     }
   }
 })
+test('La guía lleva al cupo y al control de privacidad en el perfil',()=>{
+  for(const q of ['¿Dónde veo el cupo de Mika?', '¿Cuántos análisis me quedan?', '¿Cómo desactivo los análisis en línea?']){
+    const guide=NekoGuide.resolve(q)
+    assert.equal(guide?.key,'assistantCloud',q)
+    assert.equal(guide.destination,'profile')
+    assert.match(NekoGuide.evidence(guide,{assistantCloud:false}).join(' '),/Desactivado/)
+  }
+})

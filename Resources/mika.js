@@ -31,9 +31,9 @@
     }
     if(r.intent==='identify'&&['ok','ambiguous','empty','declined'].includes(raw.guessStatus))r.guessStatus=raw.guessStatus
     if(providers.includes(raw.used)&&/^(?:gpt-|claude-)[a-z0-9.-]{2,64}$/i.test(raw.version)){
-      Object.assign(r,{used:raw.used,version:raw.version,cached:raw.cached===true})
+      Object.assign(r,{used:raw.used,version:raw.version,cached:raw.cached===true,managed:raw.managed===true})
     }
-    if(['cancelled','failed'].includes(raw.cloud))r.cloud=raw.cloud
+    if(knownCode(raw.cloud))r.cloud=raw.cloud
     return r
   }
   function clues(message,local,rows){
@@ -172,12 +172,47 @@
     return records
   }
   const personalQuestion=message=>/\b(?:mi (?:lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo))\b/.test(folded(message))
+  // La posición de una opción y por qué se eligió solo existen en este perfil.
+  // Las preguntas sobre la obra en sí pueden usar su ficha pública.
+  function choiceReason(message){
+    const q=folded(message)
+    return /^(?:mika )?(?:y )?(?:por que|por que elegiste|por que escogiste|por que seleccionaste|por que (?:me )?(?:recomiendas|sugieres|propusiste)) (?:(?:el|la) (?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|ultim[ao])|es[ae]|est[ae])(?: opcion| titulo| serie| pelicula| anime)?(?: para mi)?$/.test(q)||
+      /\b(?:me (?:la |lo )?(?:recomiendas|sugieres|propusiste)|(?:encaja|va) conmigo|para mis gustos)\b/.test(q)
+  }
+  // El backend decide el proveedor y el modelo. Verificamos lo que se usó
+  // realmente antes de acreditar una respuesta o guardar una lectura.
+  function managedModel(r){
+    if(r?.managed!==true||r.http!==200||!providers.includes(r.provider)||typeof r.model!=='string'||r.model.trim()!==r.model)return false
+    const expected=r.provider==='openai'?/^gpt-(?:6-luna|5\.4-mini)(?:-\d{4}-\d{2}-\d{2})?$/:/^claude-haiku-5-5(?:-\d{8})?$/
+    return expected.test(r.model)
+  }
   function accepted(r){
-    const expected=r?.provider==='openai'?/^gpt-5\.4(?:-\d{4}-\d{2}-\d{2})?$/:/^claude-sonnet-4-6(?:-\d{8})?$/
-    return typeof r?.line==='string'&&!!r.line&&providers.includes(r.provider)&&expected.test(r.model)&&r.http===200
+    return managedModel(r)&&typeof r.line==='string'&&!!r.line
+  }
+  const notices=Object.freeze({
+    quota:'Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.',
+    rate:'Los análisis en línea están en pausa. Inténtalo en un momento.',
+    offline:'Sin conexión con Neko. Mika sigue disponible en este dispositivo.',
+    unauthorized:'No pude verificar tu sesión de Neko. Revisa tu cuenta en el perfil.',
+    unavailable:'El análisis en línea no está disponible ahora.',
+    unsupported:'No encontré suficiente información para respaldar otra lectura.',
+    invalid:'Mika no pudo analizar esta consulta en línea.',
+    cancelled:'Se canceló el análisis en línea.',
+    failed:'No pude completar el análisis en línea.'
+  })
+  const knownCode=code=>typeof code==='string'&&Object.hasOwn(notices,code)
+  const cloudMessage=code=>knownCode(code)?notices[code]:''
+  const failure=r=>knownCode(r?.code)?r.code:r&&typeof r==='object'&&!Object.keys(r).length?'cancelled':'failed'
+  function quota(r){
+    if(!Number.isSafeInteger(r?.limit)||r.limit<1||r.limit>1_000_000||!Number.isSafeInteger(r.remaining)||r.remaining<0||r.remaining>r.limit||
+        !Number.isSafeInteger(r.resetAt)||r.resetAt<1||r.resetAt>8640000000000||typeof r.linked!=='boolean'||typeof r.available!=='boolean')return
+    const reset=new Date(r.resetAt*1000).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+    const scope=r.linked?'Cuenta de Neko':'Este dispositivo'
+    return {label:r.remaining+' de '+r.limit+(r.remaining===1?' análisis disponible':' análisis disponibles'),fraction:r.remaining/r.limit,
+      hint:scope+' · Se renueva el '+reset,available:r.available}
   }
   function credit(routing,r){
-    Object.assign(routing,{used:r.provider,version:r.model,cached:r.cached===true})
+    Object.assign(routing,{used:r.provider,version:r.model,cached:r.cached===true,managed:true})
     if(!r.cached&&Number.isInteger(r.tokensIn)&&Number.isInteger(r.tokensOut)){
       routing.tokensIn=r.tokensIn
       routing.tokensOut=r.tokensOut
@@ -217,9 +252,12 @@
       if(!canRecap()||new Set(editions.map(d=>d.idMal)).size!==1)return turn
       status('Resumiendo solo el episodio '+through+'…')
       const raw=JSON.stringify({mode:'recap',mal:editions[0].idMal,number:through})
-      const reply=JSON.parse(await call('secondOpinion',raw))
-      if(!canRecap()||!accepted(reply)||
-          reply.line.length>210||!safe(T.modelProse(reply.line),225))return turn
+      const reply=await call('secondOpinion',raw).then(JSON.parse).catch(()=>null)
+      if(!canRecap())return turn
+      if(!accepted(reply)||reply.line.length>210||!safe(T.modelProse(reply.line),225)){
+        turn.routing={status:'episode',cloud:failure(reply)}
+        return turn
+      }
       turn.routing={status:'episode'}
       credit(turn.routing,reply)
       turn.orchestrated=true
@@ -231,21 +269,27 @@
     const routing=advice?.routing
     const provider=providers.find(p=>advice?.providers?.includes(p))
     if(!provider||!routing||!live()||!state.assistantAI||state.assistantCloud===false||
-        ['disabled','declined'].includes(routing.status)||routing.guessStatus==='declined'||advice.guesses?.length||
+        routing.cloud||providers.includes(routing.used)||['disabled','declined'].includes(routing.status)||routing.guessStatus==='declined'||advice.guesses?.length||
         message.length<8||message.length>420||!safe(message,420)||personalQuestion(message))return []
     status('Buscando el título a partir de tus pistas…')
     try{
       const reply=JSON.parse(await call('secondOpinion',JSON.stringify({mode:'identify',provider,question:message})))
-      if(!live()||!state.assistantAI||state.assistantCloud===false||
-         !accepted(reply)||reply.line.length>100||!safe(reply.line,100)||/[#{}=\\/]/.test(reply.line))return []
+      if(!live()||!state.assistantAI||state.assistantCloud===false)return []
+      if(!accepted(reply)||reply.line.length>100||!safe(reply.line,100)||/[#{}=\\/]/.test(reply.line)){
+        routing.cloud=failure(reply)
+        return []
+      }
       credit(routing,reply)
       return [reply.line]
-    }catch{return []}
+    }catch{
+      if(live()&&state.assistantAI&&state.assistantCloud!==false)routing.cloud='failed'
+      return []
+    }
   }
   async function reason({provider,routing,turn,message,rows,action,call,live,status,state}){
     if(!routing||!providers.includes(provider)||!live()||!state.assistantAI||state.assistantCloud===false||
-        ['declined','disabled'].includes(routing.status)||T.privateMessage(message))return
-    if(personalQuestion(message))return
+        routing.cloud||providers.includes(routing.used)||['declined','disabled'].includes(routing.status)||!safe(message,420)||message.length>420)return
+    if(personalQuestion(message)||action==='focus'&&choiceReason(message))return
     if(!supportsAnalysis.has(action))return
     const selected=turn.items.length?turn.items:rows
     const input={mode:'reason',provider,question:message,evidence:evidence(selected)}
@@ -254,12 +298,12 @@
     try{r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))}catch{r={error:true}}
     if(!live()||!state.assistantAI||state.assistantCloud===false)return
     if(!accepted(r)||!safe(T.modelProse(r.line),625)||r.line.length>600){
-      routing.cloud=r?.error||r?.line?'failed':'cancelled'
+      routing.cloud=failure(r)
       return
     }
     credit(routing,r)
     if(action==='chat'&&!turn.items.length)turn.answer=r.line
     else turn.insight=r.line
   }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,plan,reason,identify,recap,record,evidence,mentioned,references})
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,plan,reason,identify,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
 })()

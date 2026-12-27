@@ -9,24 +9,9 @@ import Darwin
         guard let envelope = try? JSONSerialization.jsonObject(with:bytes) as? Object,
               let op=envelope["op"] as? String else {return bad}
         if op=="health", envelope.count==1 {return ["service":"NekoService","version":1]}
-        if op=="reset", envelope.count==1 {
-            SecondOpinion.reset()
-            return ["reset":true]
-        }
-        guard let input=envelope["card"] as? String else {return bad}
-        do {
-            if op=="direct", envelope.count==2 { return ["result":try Director.handle(input)] }
-            if op=="lookup", envelope.count==2 {
-                guard let hit=try SecondOpinion.cached(input) else {return ["cached":false]}
-                return ["result":hit]
-            }
-            guard op=="analyze", envelope.count==3,
-                  let key=envelope["credential"] as? String,!key.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return bad}
-            let p=try SecondOpinion.preview(input).provider
-            try SecondOpinion.use(provider:p,key:key)
-            let result=try await SecondOpinion.read(input)
-            return ["result":result]
-        } catch let error as SecondOpinion.Failure { return ["error":error.rawValue] }
+        guard op=="direct", envelope.count==2, let input=envelope["card"] as? String else {return bad}
+        do { return ["result":try Director.handle(input)] }
+        catch let error as SecondOpinion.Failure { return ["error":error.rawValue] }
         catch {return bad}
     }
     @MainActor static func main() async {
@@ -49,6 +34,5 @@ import Darwin
             }
             if pending.count>49152 {exit(65)}
         }
-        SecondOpinion.reset()
     }
 }

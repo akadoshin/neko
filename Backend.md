@@ -33,7 +33,7 @@ La app sigue funcionando sin cuenta y sin acceso al servicio. Conserva los cambi
 | Tendencias y calendario | GitHub Actions genera dos boletines públicos. Dos objetos independientes conservan la última actualización. La caché de borde se renueva en cinco minutos como máximo. |
 | Cuenta privada | Un objeto SQLite de Durable Objects por cuenta. Solo almacena la versión y la última copia cifrada. Las respuestas privadas se marcan para que no se almacenen en la caché HTTP. |
 | Mac y iPhone | El llavero protege la clave. La biblioteca, la búsqueda, la personalización y la combinación de cambios se procesan localmente. |
-| Mika | El servicio local de análisis y las cuentas opcionales de modelos siguen separados del servidor público. No se comparte ninguna clave de proveedor ni se reutilizan conversaciones entre cuentas. |
+| Mika | [El backend de Mika](Deploy/Mika.md) elige el modelo y administra las claves, el consumo y los límites. Las respuestas se aíslan por cuenta o perfil invitado. El servidor y el modelo pueden leer las consultas en línea, por separado de la copia cifrada de sincronización. |
 
 ### Recomendación y búsqueda
 

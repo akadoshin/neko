@@ -19,40 +19,21 @@ extension SecondOpinion {
         }
         func reject(_ extra: Row) throws {
             let raw = try input(extra)
-            precondition((try? preview(raw)) == nil, "Se aceptaron datos privados o inválidos")
+            precondition((try? submission(raw)) == nil, "Se aceptaron datos privados o inválidos")
         }
-        precondition(providers.isEmpty)
-        for provider in ["openai","anthropic"] {
+        for provider in ["mika","openai","anthropic"] {
             let raw = try input(["provider":provider])
-            let checked = try preview(raw)
-            precondition(checked.provider == provider && !checked.model.isEmpty)
-            precondition(Set(checked.data.keys) == ["question","evidence"])
-            let source = (checked.data["evidence"] as! [Row])[0]
+            let checked = try submission(raw)
+            precondition(Set(checked.fields.keys) == ["question","evidence"])
+            let source = (checked.fields["evidence"] as! [Row])[0]
             precondition(source["genres"] as? [String] == ["Comedia","Drama"])
             precondition(source["title"] as? String == item["title"] as? String)
             precondition(source["score"] as? Double == 8.4)
-            let payload = try submission(raw)
-            // Inspeccionar solo el cuerpo preparado, con autenticación vacía y sin enviar nada.
-            let req = try request(payload, encode(checked.data), "")
-            let body = try JSONSerialization.jsonObject(with:req.httpBody!) as! Row
-            let sent: String, format: Row
-            if provider == "openai" {
-                sent = body["input"] as! String
-                format = (body["text"] as! Row)["format"] as! Row
-                precondition(body["store"] as? Bool == false && format["strict"] as? Bool == true)
-            } else {
-                sent = (body["messages"] as! [Row])[0]["content"] as! String
-                format = (body["output_config"] as! Row)["format"] as! Row
-            }
-            let canonical = try encode(checked.data)
-            precondition(sent == canonical && body["model"] as? String == checked.model)
-            let schema = format["schema"] as! Row
-            precondition(schema["required"] as? [String] == ["line"] && schema["additionalProperties"] as? Bool == false)
         }
-        _ = try preview(input(["evidence":[]]))
-        _ = try preview(input(["evidence":Array(repeating:item,count:4),"question":String(repeating:"a",count:420)]))
+        _ = try submission(input(["evidence":[]]))
+        _ = try submission(input(["evidence":Array(repeating:item,count:4),"question":String(repeating:"a",count:420)]))
         for row: Row in [
-            ["provider":"mika"],["mode":"other"],["profile":"privado"],["evidence":NSNull()],
+            ["provider":"other"],["mode":"other"],["profile":"privado"],["evidence":NSNull()],
             ["history":[]],["evidence":Array(repeating:item,count:5)],["question":""],
             ["question":String(repeating:"a",count:421)],["question":"Mira sitio.com"],
             ["question":"Correo de prueba@ejemplo.com"],["question":"Nombre\notra línea"],
@@ -64,7 +45,7 @@ extension SecondOpinion {
             ["summary":"ghp_ejemplo"],["title":"a@b.com"],["title":"El taller +18"],
             ["url":"texto"],["user":"perfil"],["slug":"una-edicion"]
         ] { try reject(["evidence":[item.merging(bad){ _,new in new }]]) }
-        let visible = try preview(input([:])).data
+        let visible = try submission(input([:])).fields
         try validateReason("La nota de 2021 es 8,4/10.",fields:visible)
         try validateReason("La diferencia clave entre los formatos es el canal original de distribución.",fields:visible)
         try validateReason(String(repeating:"a",count:600),fields:visible)
@@ -72,7 +53,6 @@ extension SecondOpinion {
                     "Un dato\notro dato","Año 1999","9,7 sobre 10","alert(1)",String(repeating:"a",count:601)] {
             precondition((try? validateReason(bad,fields:visible)) == nil, "Respuesta no admitida")
         }
-        precondition(providers.isEmpty)
         print("Mika · preguntas, límites, referencias públicas y texto plano validados sin red")
     }
 }

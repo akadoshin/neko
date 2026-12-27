@@ -1,3 +1,11 @@
+# Neko 10.7
+
+- **Mika desde el primer inicio.** El servicio de Neko selecciona automáticamente el modelo para identificar una serie, comparar historias, analizar una ficha o resumir un episodio. Puedes usarlo sin registrarte ni configurar claves de IA.
+- **Tu cupo.** Consulta el saldo en Mi perfil → Mika y mi privacidad. Hay hasta 8 análisis diarios por instalación invitada y 40 por cuenta vinculada entre todos sus equipos. Una respuesta reutilizada no descuenta otro análisis.
+- **Privacidad.** El chat explica qué datos viajan y permite elegir Solo local. Los gustos y el historial se procesan en el dispositivo. La app permite retirar las credenciales de versiones anteriores.
+
+[Cómo funciona Mika](Mika.md) · [Presupuesto y operación del servicio](Deploy/Mika.md)
+
 # Neko 10.6
 
 - **Cuenta Neko.** Abre Preferencias → General → Cuenta y sincronización. Crea una cuenta para el perfil actual y guarda su clave de recuperación para vincular otro Mac o iPhone.

@@ -23,7 +23,7 @@ import WebKit
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.homeqa."),
-              SecondOpinion.providers.isEmpty, UserDefaults.standard.persistentDomain(forName:domain)?.isEmpty != false else {exit(2)}
+              UserDefaults.standard.persistentDomain(forName:domain)?.isEmpty != false else {exit(2)}
         Task { @MainActor in
             var ok=false
             do {
@@ -103,7 +103,7 @@ import WebKit
         let profiles=try createProfiles()
         let coverage=FileManager.default.fileExists(atPath:"coverage.js") ? try String(contentsOfFile:"coverage.js",encoding:.utf8):nil
         let editorial=FileManager.default.fileExists(atPath:"editorial.js") ? try String(contentsOfFile:"editorial.js",encoding:.utf8):nil
-        let b=Browser()
+        let b=Browser(allowCloud:false)
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:805)
         window=HomeWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
         window.ignoresMouseEvents=true

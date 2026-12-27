@@ -49,6 +49,8 @@
     ['Mis géneros','Priorizar'],['Prioridad de los géneros elegidos en las recomendaciones','Guardado automático'])
   guide(/\b(?:aprendizaje|aprender de mi actividad|aprend\w* (?:de|con)|usar mi actividad|personalizacion)\b/,'profile',
     ['Mika y mi privacidad','Aprender de mi actividad'],['Personalización según lista, series terminadas y pendientes','Desactivar el aprendizaje elimina las señales de abandono'],'learning')
+  guide(/\b(?:analisis en linea|ia en (?:linea|la nube)|mika en (?:linea|la nube)|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',
+    ['Mika y mi privacidad','Análisis en línea'],['Neko gestiona el acceso a los modelos en línea','En el perfil puedes consultar los análisis disponibles y cuándo se renuevan, o usar solo las funciones locales'],'assistantCloud')
   guide(/\b(?:conversacion|conversaciones|chat|mensajes)\b/,'profile',
     ['Mika y mi privacidad','Guardar conversación'],['Conservación del chat entre sesiones','Hasta 12 intercambios por perfil. Al desactivar se elimina la copia guardada. Papelera para borrar solo este chat'],'rememberChat')
   guide(/\b(?:ia|inteligencia artificial|apple intelligence|modelo local)\b/,'profile',
@@ -89,6 +91,9 @@
     if(typeof message!=='string'||/[«»“”"]/.test(message))return
     const q=message.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[¿?¡!,.]/g,' ').replace(/\s+/g,' ').trim()
     if(/\b(?:busca|sugiereme|recomiendame|compara|parecid[oa]s? a|como se llama|algo como|nota de|mejor valorad\w*|que (?:animes?|series?|peliculas?)|en mi lista|que (?:podemos|puedo|deberia|me recomiendas) ver|que ver|algo (?:para |que )?ver|de que trata|recomiendas?|sugieres?)\b/.test(q))return
+    if(/\b(?:cupo|limite|cuantos analisis)\b/.test(q)&&/\b(?:mika|analisis|ia|chat)\b/.test(q)){
+      return topics.find(row=>row.key==='assistantCloud')
+    }
     if(helpRequest.test(q)&&!/\bquiero ver (?!juntos|en (?:miniatura|mi tv|la tele|pareja)|sin (?:conexion|internet))/.test(q)){
       const match=manual.find(row=>row.words.test(q))
       if(match)return match

@@ -22,7 +22,7 @@ import AppKit
             let data=try JSONDecoder().decode([String:String].self,from:Data(response.utf8))
             precondition(data==["error":SecondOpinion.Failure.disconnected.rawValue])
             precondition(!response.contains("private-test-session"))
-            precondition(browser.view.window?.attachedSheet==nil && SecondOpinion.providers.isEmpty)
+            precondition(browser.view.window?.attachedSheet==nil)
         }
         print("Mika · sin credenciales, sin diálogos ni solicitudes externas")
     }

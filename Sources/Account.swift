@@ -64,6 +64,13 @@ private struct AccountKey {
 
     var token: String { derive("bearer").withUnsafeBytes { Self.encode(Data($0)) } }
 
+    // Guest usage is charged to this installation. A separate opaque scope
+    // keeps cache entries from crossing local profiles on the same device.
+    var guest: String { derive("mika-guest").withUnsafeBytes { Self.encode(Data($0)) } }
+    func scope(_ profile:String) -> String {
+        derive("mika-scope/"+profile).withUnsafeBytes { Self.encode(Data($0)) }
+    }
+
     private func context(_ revision: Int, _ local: Bool) -> Data {
         Data("Neko.v1.\(local ? "local" : "sync").\(revision)".utf8)
     }
@@ -186,6 +193,33 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 
+    func mika(_ url:URL, auth:String, scope:String?, body:Data?) async throws -> (Int,Data) {
+        var request=URLRequest(url:url, timeoutInterval:24)
+        request.httpMethod=body == nil ? "GET":"POST"
+        request.setValue(auth,forHTTPHeaderField:"Authorization")
+        request.setValue(scope,forHTTPHeaderField:"X-Neko-Scope")
+        request.setValue("application/json",forHTTPHeaderField:"Accept")
+        request.setValue("no-store",forHTTPHeaderField:"Cache-Control")
+        if let body {
+            guard body.count<=16384 else {throw AccountFailure.invalid}
+            request.httpBody=body
+            request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        }
+        let (stream,response)=try await session.bytes(for:request,delegate:self)
+        defer {stream.task.cancel()}
+        guard let reply=response as? HTTPURLResponse,reply.url==url,reply.mimeType=="application/json",
+              reply.expectedContentLength<=16384 else {throw AccountFailure.invalid}
+        var data=Data()
+        for try await byte in stream {
+            guard data.count<16384 else {throw AccountFailure.invalid}
+            data.append(byte)
+        }
+        // Never pass a reflected credential to the presentation layer.
+        guard let token=auth.split(separator:" ").last, data.range(of:Data(token.utf8))==nil,
+              scope.map({ data.range(of:Data($0.utf8))==nil }) ?? true else {throw AccountFailure.invalid}
+        return (reply.statusCode,data)
+    }
+
     struct Reply: Decodable {
         let revision: Int?
         let box: String?
@@ -266,6 +300,37 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         try vault.forget(id)
         if pending?.slot == id { pending = nil }
         defaults.removeObject(forKey:reference(profile))
+    }
+
+    private func guestKey() throws -> AccountKey {
+        let name="mika.installation.v1"
+        if let reference=defaults.string(forKey:name),let id=UUID(uuidString:reference) {
+            return try vault.read(id)
+        }
+        let key=AccountKey()
+        let id=try vault.store(key)
+        defaults.set(id.uuidString,forKey:name)
+        return key
+    }
+
+    func requestMika(_ body:Data?, profile:String) async throws -> (Int,Data) {
+        try Task.checkCancellation()
+        let target=endpoint.deletingLastPathComponent().appendingPathComponent("mika")
+        let url=body == nil ? target.appendingPathComponent("usage") : target
+        let initial=slot(profile)
+        let result:(Int,Data)
+        if let initial {
+            // A revoked or unavailable linked account never becomes a guest implicitly.
+            let key=try vault.read(initial)
+            result=try await AccountTransport.shared.mika(url, auth:"Bearer "+key.token, scope:nil, body:body)
+        } else {
+            let key=try guestKey()
+            result=try await AccountTransport.shared.mika(url, auth:"NekoGuest "+key.guest,
+                scope:key.scope(profile), body:body)
+        }
+        try Task.checkCancellation()
+        guard slot(profile)==initial else {throw AccountFailure.changed}
+        return result
     }
 
     private func status(_ profile: String) -> [String:Any] {

@@ -179,3 +179,73 @@ test('Mika vuelve a validar el historial y los permisos antes de pedir una sinop
     assert.equal(turn.orchestrated,false)
   }
 })
+
+test('Cupo de Mika con estado de cuenta, horario del dispositivo y límites validados',()=>{
+  const usage={limit:6,remaining:3,linked:false,available:true,resetAt:1809234000}
+  const result=NekoMika.quota(usage)
+  assert.equal(result.fraction,.5)
+  assert.match(result.label,/3 de 6/)
+  assert.match(result.hint,/Este dispositivo/)
+  const linked=NekoMika.quota({...usage,remaining:0,linked:true,available:false})
+  assert.equal(linked.fraction,0)
+  assert.match(linked.hint,/Cuenta de Neko/)
+  for(const v of [{remaining:7},{remaining:-1},{limit:0},{limit:1.5},{linked:'true'},{available:1},{resetAt:1e30}]){
+    assert.equal(NekoMika.quota({...usage,...v}),undefined)
+  }
+})
+test('Solo se acreditan modelos autorizados en el canal gestionado',()=>{
+  for(const [provider,model] of [['openai','gpt-6-luna'],['openai','gpt-5.4-mini-2026-03-17'],['anthropic','claude-haiku-5-5']]){
+    const r={provider,model,http:200,managed:true}
+    assert.equal(NekoMika.managedModel(r),true)
+    for(const update of [{provider:'other'},{model:model+' '},{model:model+'-preview'},{managed:false},{http:503}]){
+      assert.equal(NekoMika.managedModel({...r,...update}),false)
+    }
+  }
+})
+test('La pregunta y las fichas no permiten enviar credenciales de sincronización',async()=>{
+  for(const secret of ['neko1-'+'A'.repeat(43),'NekoGuest '+'B'.repeat(43)]){
+    const message='Interpreta esta pista '+secret
+    assert.equal(NekoTaste.privateMessage(message),true)
+    const req={live:()=>true,state:profile,message,advice:{providers:['openai'],routing:{status:'unavailable'}},
+      action:'chat',provider:'openai',routing:{status:'unavailable'},status:assert.fail,call:assert.fail}
+    await NekoMika.reason(req)
+    assert.deepEqual(await NekoMika.identify(req),[])
+    assert.deepEqual(NekoMika.evidence([{item:{title:message,source:'jk',year:2021}}]),[])
+  }
+})
+test('Un fallo de transporte no duplica la consulta y deja intacta la respuesta local',async()=>{
+  const routing={status:'unavailable'},turn={items:[],answer:'Respuesta local'}
+  let calls=0
+  const req={state:profile,turn,live:()=>true,status(){},call:async()=>{calls++;throw Error('offline')},
+    message:'Explica la amistad en esta serie',action:'chat',provider:'openai',routing,rows:[]}
+  await NekoMika.reason(req)
+  await NekoMika.reason({...req,provider:'anthropic'})
+  assert.equal(calls,1)
+  assert.equal(turn.answer,'Respuesta local')
+  assert.equal(routing.cloud,'failed')
+  assert.match(NekoMika.cloudMessage('quota'),/cupo/)
+  for(const code of ['constructor','__proto__','<script>'])assert.equal(NekoMika.cloudMessage(code),'')
+})
+test('Sin cupo no hay otro intento y se conserva el resultado del catálogo',async()=>{
+  const routing={status:'unavailable'},turn={items:[{item:items[0]}],answer:'Resultado del catálogo'}
+  const before=structuredClone(turn),requests=[]
+  const req={state:profile,turn,live:()=>true,status(){},
+    call:async(key,value)=>{requests.push([key,value]);return '{"error":"quota","code":"quota"}'},
+    message:'Explica la amistad en esta serie',action:'focus',provider:'openai',routing,rows:[]}
+  await NekoMika.reason(req)
+  await NekoMika.reason({...req,provider:'anthropic'})
+  assert.equal(requests.length,1)
+  assert.deepEqual(turn,before)
+  assert.deepEqual(NekoMika.record(routing),{status:'unavailable',cloud:'quota'})
+})
+test('La justificación de una selección por posición usa el contexto local y permite analizar la obra',async()=>{
+  const requests=[]
+  const ask=message=>NekoMika.reason({state:profile,action:'focus',message,turn:{items:[{item:items[0]}]},rows:[],
+    routing:{status:'unavailable'},provider:'openai',live:()=>true,status(){},
+    call:async(_,body)=>{requests.push(JSON.parse(body));throw Error('Fin del recorrido antes de inferir')}})
+  for(const q of ['¿Por qué la primera?', '¿Y por qué esa?', '¿Por qué elegiste la segunda opción?', '¿La recomiendas para mis gustos?', '¿Por qué me la sugieres?'])await ask(q)
+  assert.equal(requests.length,0)
+  for(const q of ['¿De qué trata la primera?', '¿Por qué la segunda temporada tiene otro tono?', 'Analiza la narrativa de la obra'])await ask(q)
+  assert.equal(requests.length,3)
+  assert.ok(requests.every(r=>r.evidence.length===1&&r.evidence[0].title===items[0].title))
+})

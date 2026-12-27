@@ -1,4 +1,4 @@
-# Neko 10.6
+# Neko 10.7
 
 [Web de Neko](https://neko.akadoshingames.co/) · [Descargar](https://github.com/akadoshin/neko/releases/latest) · [Informar de un problema](https://github.com/akadoshin/neko/issues/new/choose)
 
@@ -20,11 +20,19 @@ El proyecto de iPhone incluye las fuentes comunes y las adaptaciones táctiles d
 
 En **Preferencias → General → Cuenta y sincronización**, crea una cuenta para el perfil actual. Guarda la clave de recuperación del primer dispositivo y vincula el segundo con ella. La copia se cifra antes de salir del equipo. Consulta la [guía de la API y de la caché compartida](Backend.md) para ver los límites, el modelo de privacidad y la instalación propia.
 
+## Mika desde la primera sesión
+
+Puedes pedirle a Mika que identifique un anime por una escena sin crear una cuenta ni configurar claves de API. El análisis en línea está activo por defecto. Para desactivarlo, abre **Mi perfil → Mika y mi privacidad → Análisis en línea**. El catálogo local sigue disponible.
+
+Cuando hace falta ampliar una consulta apta, Neko transmite la pregunta actual y las fichas públicas necesarias por TLS. El servidor puede leer esos datos y elige automáticamente un modelo de OpenAI o Anthropic. La app no adjunta credenciales al modelo, conversaciones anteriores ni el historial de reproducción. Evita incluir datos personales en la pregunta.
+
+Hay hasta **8 análisis diarios por instalación invitada** o **40 por cuenta vinculada** entre todos sus dispositivos. El cupo se renueva a medianoche, hora de Colombia. Consulta [cómo decide Mika](Mika.md) y la [guía para administrar el servicio](Deploy/Mika.md).
+
 ## Datos y preferencias
 
 - Neko consulta servicios externos para actualizar el catálogo, consultar fichas y reproducir vídeos. El catálogo incluye fuentes de contenido para adultos. Algunos títulos, búsquedas y solicitudes de imágenes se comunican a sus respectivos servicios.
 - Puedes [sincronizar cada perfil](Backend.md) entre el Mac y el iPhone con una clave privada. La función es opcional. Las descargas permanecen en el equipo. Las funciones basadas en Apple Intelligence dependen de la versión del sistema y de los modelos disponibles.
-- Las claves de OpenAI, Anthropic y TMDB son opcionales. Guarda las tuyas fuera del repositorio. Los ejemplos con proveedores reales pueden generar cargos.
+- La credencial de TMDB sigue siendo opcional e independiente de Mika. Guárdala fuera del repositorio.
 - Algunas fuentes imponen restricciones de acceso, disponibilidad regional o suscripción. Usa solo recursos que estés autorizado a consultar o guardar. El código abierto de la aplicación no otorga derechos sobre los vídeos o las marcas de terceros.
 
 ## Documentación

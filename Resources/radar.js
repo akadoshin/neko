@@ -185,7 +185,7 @@
       (delta>=1.5?' y muestran diferencias de criterio.':'.')
   }
   const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
-  const unsafe=/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>@]|https?:|www\.|\/users\/|\/home\/|(?:\d[\s().-]*){7}|18\s*\+|\+\s*18\b|\b(?:sk-|sess-|bearer\s|auth[_ -]?token|api[_ -]?key|private key|secret[_ -]?key)|\b(?:hentai\w*|ecchi|erotic[ao]?|nsfw|adults?|adult[ao]s?|explicit sex|sexo explicito|porn\w*|xxx|r[- ]?18|contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria)\b/u
+  const unsafe=/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>@]|https?:|www\.|\/users\/|\/home\/|(?:\d[\s().-]*){7}|18\s*\+|\+\s*18\b|\b(?:neko1-|nekoguest\s|sk-|sess-|bearer\s|auth[_ -]?token|api[_ -]?key|private key|secret[_ -]?key)|\b(?:hentai\w*|ecchi|erotic[ao]?|nsfw|adults?|adult[ao]s?|explicit sex|sexo explicito|porn\w*|xxx|r[- ]?18|contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria)\b/u
   const safe=(s,min,max)=>typeof s==='string'&&s.length>=min&&s.length<=max&&s===s.trim()&&!unsafe.test(fold(s))
   function publicCard(item){
     if(!T.allowed(item)||item.hidden||item.source==='local')return
@@ -205,7 +205,7 @@
     if(state.assistantCloud===false||state.assistantAI===false||!resolve&&!publicCard(item))return
     const node=el('section','nr-cloud')
     const header=el('div','nr-cloud-head'),intro=el('div','nr-cloud-intro')
-    const caption='Una lectura más a fondo · Puede generar cargos'
+    const caption='Análisis de Mika en línea · Solo se envía la ficha pública a OpenAI o Anthropic.'
     intro.append(el('small','',caption))
     const controls=el('div','nr-cloud-controls'),status=el('div','nr-cloud-status')
     status.setAttribute('role','status')
@@ -213,7 +213,7 @@
     results.setAttribute('aria-live','polite')
     const button=el('button','nr-deepen')
     button.type='button'
-    button.title='Mika enviará solo esta ficha pública a una cuenta conectada. Puede generar cargos.'
+    button.title='Mika analizará solo esta ficha pública a través de Neko.'
     button.append(icon('glint',15),el('span','','Profundizar'))
     controls.append(button)
     header.append(intro,controls)
@@ -232,9 +232,9 @@
       if(sent)call('secondOpinion','stop').catch(()=>{})
     }
     button.onclick=async()=>{
-      if(closed||pending||!line.isConnected||button.disabled)return
+      if(closed||pending||!line.isConnected||button.disabled||state.assistantAI===false||state.assistantCloud===false)return
       const job={sent:false}
-      const valid=()=>pending===job&&!closed&&line.isConnected
+      const valid=()=>pending===job&&!closed&&line.isConnected&&state.assistantAI!==false&&state.assistantCloud!==false
       pending=job
       controls.setAttribute('aria-busy','true')
       button.disabled=true
@@ -256,13 +256,12 @@
         if(!answer||Array.isArray(answer)||typeof answer!=='object'){error=fallback;return}
         if(!Object.keys(answer).length)return
         if(answer.error){
-          error=typeof answer.error==='string'&&/^[\p{L} ,·.]{1,180}$/u.test(answer.error)?answer.error:fallback
+          error=NekoMika.cloudMessage(answer.code)||fallback
           return
         }
         const {line:note,themes,model,provider}=answer
-        const pattern=provider==='openai'?/^gpt-5\.4-nano(?:-\d{4}-\d{2}-\d{2})?$/:/^claude-haiku-5-5(?:-\d{8})?$/
-        if(!['openai','anthropic'].includes(provider)||typeof note!=='string'||note.length>180||!safe(T.modelProse(note),15,180)||/[#{}\[\]|\/\x60]/.test(note)||
-           typeof model!=='string'||model!==model.trim()||!pattern.test(model)||!rows(themes).length||themes.length>4||
+        if(!NekoMika.managedModel(answer)||typeof note!=='string'||note.length>180||!safe(T.modelProse(note),15,180)||/[#{}\[\]|\/\x60]/.test(note)||
+           !rows(themes).length||themes.length>4||
            new Set(themes).size!==themes.length||!themes.every(t=>T.themes.includes(t))){error=fallback;return}
         const block=el('div','nr-cloud-reading'),tags=el('div','nr-tags')
         const evidence=fold([card.summary,...card.genres].join(' '))
@@ -280,14 +279,14 @@
           topic?'El tema «'+topic+'» también aparece en tus elecciones.':
           favorite?'Va con tu interés en '+favorite.toLowerCase()+'.':''
         const meter=Number.isSafeInteger(answer.tokensIn)&&answer.tokensIn>0&&Number.isSafeInteger(answer.tokensOut)&&answer.tokensOut>0
-        Object.assign(block.dataset,{model,provider,cached:String(answer.cached===true)})
+        Object.assign(block.dataset,{model,provider,managed:'true',cached:String(answer.cached===true)})
         if(meter)Object.assign(block.dataset,{tokensIn:String(answer.tokensIn),tokensOut:String(answer.tokensOut)})
         const engine=el('details','nr-engine')
         const origin=answer.cached?'Lectura guardada':'Cómo lo analicé'
         const label=el('summary','',origin)
         const source=provider==='anthropic'?'Anthropic':'OpenAI'
         engine.append(label,el('small','',source+' · '+model+(meter?' · '+answer.tokensIn+' de entrada y '+answer.tokensOut+' de salida':'')+
-          (answer.cached?' · Sin otra consulta':'')+'. La relación con tus gustos se calcula en el Mac.'))
+          (answer.cached?' · Sin otra consulta':'')+'. La relación con tus gustos se calcula en este dispositivo.'))
         block.append(el('div','nr-line',note))
         if(why)block.append(el('div','nr-affinity',why))
         if(supported.length)block.append(tags)

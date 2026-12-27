@@ -1,4 +1,4 @@
-# Neko 10.6 para Mac
+# Neko 10.7 para Mac
 
 [Descargas de la versión](https://github.com/akadoshin/neko/releases/latest) · [Qué ha cambiado](Novedades.md) · [Búfer, saltos y recuperación](Rendimiento.md)
 
@@ -227,23 +227,22 @@ Con **⌘J** pide «Una película de aventura sin terror», pulsa **Comparar** y
 
 ### Decisiones de Mika
 
-1. **Interpretación**. `mika.js` pide una decisión nueva a Apple Intelligence para cada turno del chat si la IA está activa y disponible. `Companion.swift` devuelve intención, nivel de razonamiento y modelo. Los datos personales se tratan en el Mac. En análisis de obras se incorpora la sinopsis pública cuando se identifica la edición. El filtrado de entradas y la cancelación ocurren antes de procesar un mensaje.
-2. **Herramientas**. `Service/Director.swift` contrasta el plan con la pregunta original y las cuentas disponibles. `curator.js` usa el catálogo para calcular cifras, ordenar notas y validar títulos. Solo una orden explícita puede guardar una obra. Pulsa la etiqueta de la respuesta para comprobar qué modelo intervino. Si la IA está apagada o falla, la app identifica el modo de catálogo. Si falta el modelo local y hay una cuenta conectada, Mika puede analizar la pregunta con un proveedor habilitado.
+1. **Interpretación**. `mika.js` pide una decisión nueva a Apple Intelligence para cada turno del chat si la IA está activa y disponible. `Companion.swift` devuelve intención, nivel de razonamiento y modelo. El perfil y su historial se interpretan en el Mac. En análisis de obras se incorpora la sinopsis pública cuando se identifica la edición. El filtrado de entradas y la cancelación ocurren antes de procesar un mensaje.
+2. **Herramientas**. `Service/Director.swift` contrasta el plan con la pregunta original y la configuración de privacidad. `curator.js` usa el catálogo para calcular cifras, ordenar notas y validar títulos. Solo una orden explícita puede guardar una obra. Pulsa la etiqueta de la respuesta para comprobar qué modelo intervino. Si la IA está apagada o falla, la app identifica el modo de catálogo. Si falta el modelo local y está activo el análisis en línea, Mika puede consultar al servidor para las preguntas aptas.
 3. **Vistas adaptativas**. El servidor elige una presentación a partir de la intención y de las fichas elegibles. `scenes.js` valida los datos en el cliente y crea una vista de perfil, búsqueda, similares, comparación, duración, selección, ficha individual, tendencias, guardados o progreso. Los resultados sin coincidencias permiten editar la pregunta. Los modelos no generan código ejecutable.
-4. **Análisis ampliado**. En **Mi perfil → Mika y mi privacidad**, el interruptor **Análisis con cuentas conectadas** permite responder automáticamente con las cuentas disponibles. Al abrir el panel se indica qué proveedores están conectados. Las preguntas y fichas públicas aptas para ese análisis pueden generar cargos. Los favoritos, la actividad, el progreso y el historial de conversación se procesan en el dispositivo. Un rechazo explícito de Apple Intelligence evita transferir la petición a otro modelo.
+4. **Análisis en línea**. Neko puede ampliar una consulta apta desde el primer uso. El servidor elige automáticamente un modelo de OpenAI o Anthropic según la tarea, la complejidad y la disponibilidad. No hace falta registrarte ni configurar claves de API. Un rechazo explícito de Apple Intelligence evita reenviar la petición.
 
-### Claves y datos
+### Privacidad y cupo
 
-- **Conectar Mika** permite pegar una clave en un campo protegido o elegir un archivo local UTF-8 de hasta 1024 bytes con una sola clave. Se rechazan enlaces simbólicos, archivos .env y ubicaciones identificadas como almacenamiento en nube. Al conectar una cuenta se guarda en el Llavero de este Mac y queda disponible para los perfiles de la instalación. En iPhone se separa por perfil. Las claves nunca se guardan en WebKit, en el historial ni en el paquete de la aplicación.
-- También se reconocen las variables de proceso `NEKO_OPENAI_API_KEY` y `NEKO_ANTHROPIC_API_KEY` o sus equivalentes sin prefijo. Una aplicación abierta desde Finder puede tener un entorno distinto al de Terminal. Para utilizar archivos locales ya existentes consulta [las referencias de cuentas de Mika](Mika.md).
-- Las consultas de interpretación y búsqueda por pistas usan `gpt-5.4` o `claude-sonnet-4-6`. Las lecturas de ficha usan `gpt-5.4-nano` o `claude-haiku-5-5`. Neko valida la respuesta, el modelo efectivo y la estructura. Si una cuenta falla por disponibilidad, transporte, saldo, acceso o salida inválida, puede probar la otra una sola vez. Esa consulta también puede generar cargos. Una cancelación o abstención explícita detiene el análisis. Se conservan hasta 32 resultados en memoria. **Olvidar claves de IA** desconecta las referencias, elimina las claves guardadas por Neko, vacía la caché y deja de usar las variables del proceso en esa sesión. Los archivos de origen y las variables del sistema permanecen intactos.
-- Se usa `store: false` con OpenAI. Consulta las políticas de [OpenAI](https://developers.openai.com/api/docs/guides/your-data) y [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) sobre retención. No pegues claves en el chat. El filtrado de texto no garantiza detectar todos los datos privados.
+Abre **Mi perfil → Mika y mi privacidad** con **⌘⇧P**. **Análisis en línea** está activo por defecto. Para usar solo la IA de tu Mac, apágalo y deja activo **Usar IA en Mika**. El catálogo sigue disponible aunque el modelo local sea incompatible o se agote el cupo.
 
-### Servidor de IA en el Mac
+- **Datos enviados.** El servidor de Neko recibe por TLS la pregunta apta del turno actual y las fichas públicas necesarias. El servidor y el proveedor seleccionado pueden leer ese contenido. Neko no incorpora al análisis credenciales personales, conversaciones anteriores, favoritos ni el historial de reproducción. Evita incluir datos personales en la pregunta. [Más sobre privacidad y retención](Mika.md).
+- **Cupo.** Hay hasta 8 análisis diarios por instalación invitada o 40 por cuenta vinculada entre todos sus dispositivos. El cupo se renueva a medianoche, hora de Colombia. Con el análisis en línea activo puedes consultar el saldo y pulsar **Actualizar cupo de Mika**.
+- **Instalaciones anteriores.** Si aparece **Borrar claves antiguas**, puedes eliminar las credenciales locales que usaban versiones previas de Neko. En el Mac esto afecta a todos los perfiles. Los análisis en línea mantienen su configuración.
 
-Al pedir una decisión de Mika, Neko inicia `Contents/Helpers/NekoService` dentro de su paquete firmado. El cliente y el servidor usan canales privados de entrada y salida. El servidor se inicia sin variables de entorno y sin puerto de escucha. Cada mensaje es una línea JSON limitada a 48 KiB. Se admiten `health`, `direct`, `analyze`, `lookup` y `reset`. La operación `direct` funciona sin credenciales. Los modos `route`, `present` y `select` resuelven el contexto de la conversación, la presentación y la selección del modelo respectivamente. La única operación con acceso a las API es `analyze`. Recibe por el canal privado la credencial y los datos autorizados para la ficha o la solicitud de análisis del chat. No pases claves por argumentos ni escribas mensajes de ese canal en logs.
+### Planificación en el Mac
 
-Para lecturas de ficha, `Service/Director.swift` prioriza la caché y las cuentas disponibles. Con ambas cuentas, una sinopsis a partir de 550 unidades UTF-16 o una ficha con cinco o más géneros pasa a Claude Haiku 5.5. Las fichas más breves pasan a GPT-5.4 nano. La etiqueta **Lectura guardada** señala un resultado en caché. La preparación de índices por lotes utiliza [Node.js](Tools/README.md) y almacenamiento separado.
+Neko inicia `Contents/Helpers/NekoService` dentro de su paquete firmado para resolver decisiones locales. El proceso utiliza canales privados de entrada y salida, sin abrir puertos. Acepta `health` y `direct` con mensajes JSON de hasta 48 KiB por línea. El servidor de Neko se encarga del acceso a los proveedores de IA y de validar las respuestas. La preparación de los índices por lotes utiliza [Node.js](Tools/README.md) y almacenamiento separado.
 
 ### Verificar la orquestación de Mika
 
@@ -251,27 +250,16 @@ Desde la raíz del proyecto, compila con `./build.command` y prueba las decision
 
 La instrucción «Guarda la segunda en mi lista» requiere una referencia inequívoca. Se evalúa con la numeración de las opciones y se comprueba antes si el título está guardado. La interpretación del modelo no puede ejecutar esa acción.
 
-### Verificación con servicios reales
+### Comprobar el análisis en línea
 
-**Estas órdenes pueden generar cargos.** Usan preguntas y fichas públicas con cuentas reales. Las pruebas de la interfaz permiten sustituir las variables de entorno por las cuentas conectadas en este Mac añadiendo `--accounts` a `--live both`, `--live routing` o `--live recap`. Úsalas únicamente con una compilación de confianza.
-
-```sh
-./build.command
-python3 Tests/ProvidersLive.py --live --app dist/Neko.app
-python3 Tests/CloudUI/check.py --live both
-python3 Tests/CloudUI/check.py --live routing --shots ../mika-nube
-```
-
-El modo `routing` comprueba el chat con preguntas sobre Frieren y Lain. El modo `recap` comprueba el resumen limitado al primer episodio de Frieren y su reutilización desde la caché.
-
-- El primer verificador abre el servidor de la app compilada, comprueba salud y ausencia de entradas, solicita Haikyuu!! y exige HTTP 200, modelo efectivo, consumo, identificador de la petición y una lectura válida. Comprueba las dos entradas por separado con `lookup` y verifica que `reset` las borra. Usa `--provider openai` o `--provider anthropic` para acotar el gasto.
-- El segundo compila una copia temporal con un dominio propio de preferencias. Comprueba la ruta de WebKit al servidor y los modelos de lectura con Barakamon y Naruto. Verifica que la aplicación no abra cuadros de diálogo y que se reutilicen los resultados sin otro envío.
-- Con `python3 Tests/CloudUI/check.py --manage-keys` se comprueba que dos credenciales del entorno están disponibles y que **Olvidar claves de IA** las desactiva en esa sesión aislada. Sin argumentos se prueba el comportamiento sin cuentas conectadas.
-- La validación de índices se explica en [Tools/README.md](Tools/README.md). Los tiempos y tokens dependen del contenido y el proveedor. Si se interrumpe el proceso tras autorizar un envío, consulta el panel del proveedor antes de repetirlo.
+1. Abre **Mi perfil → Mika y mi privacidad** y comprueba el cupo de invitado. Con una cuenta vinculada, verifica que tanto el Mac como el iPhone muestran el mismo cupo tras pulsar **Actualizar cupo de Mika**.
+2. Pide una lectura de una ficha pública. Revisa la etiqueta de la respuesta y vuelve a abrir la misma ficha. Una lectura reutilizada no requiere otra consulta al modelo.
+3. Desactiva **Análisis en línea** y haz una pregunta nueva sobre tu lista. Comprueba que el catálogo y el análisis local disponible siguen funcionando.
+4. Para comprobar los controles del servidor, ejecuta `npm --prefix Deploy run api:test` con las dependencias instaladas. Las pruebas de contrato no miden la disponibilidad de los modelos. Consulta la [guía de operación de Mika](Deploy/Mika.md) para comprobar el servicio y la [guía de índices](Tools/README.md) para validar el catálogo.
 
 ### Pruebas locales de regresión separadas
 
-La orden `node --test Tests/*.test.cjs Tools/editorial.test.mjs` incluye controles de privacidad, continuidad y tarjetas. `Tests/Reason.command` comprueba la validación de preguntas y respuestas. `Tests/Episode.command` rechaza episodios y ediciones incorrectos, adelantos identificados y fechas futuras. `Tests/Panel/run.sh` verifica la lectura de archivos y las respuestas locales sin credenciales. Las pruebas con las cuentas reales se ejecutan aparte.
+La orden `node --test Tests/*.test.cjs Tools/editorial.test.mjs` incluye controles de privacidad, continuidad y tarjetas. `Tests/Reason.command` comprueba la validación de preguntas y respuestas. `Tests/Episode.command` rechaza episodios y ediciones incorrectos, adelantos identificados y fechas futuras. `Tests/Panel/run.sh` verifica la lectura de archivos y las respuestas locales sin credenciales. Las pruebas con proveedores externos se ejecutan por separado en el servidor.
 
 ## Recomendaciones, análisis y vídeo
 
@@ -293,14 +281,14 @@ Ejecuta `Tests/Atlas.command` para probar caché, caducidad, filtros y límites 
 
 Abre **Mi perfil** con **⌘⇧P** o pulsa tu avatar y elige tu nombre. El perfil principal usa directamente las listas, el progreso, la región y los ajustes que guardaste en versiones anteriores. En **Perfiles** puedes crear hasta ocho perfiles en total, cambiar entre ellos y editar el nombre, avatar y color. Para borrar un perfil secundario, cambia primero a otro, edita el que vas a borrar y confirma la eliminación. El principal siempre se conserva.
 
-Cada perfil mantiene sus propios datos en este usuario de macOS. No hay cuenta en la nube, sincronización entre equipos, contraseña ni PIN. Quien tenga acceso a esta sesión de macOS puede cambiar de perfil. Los datos temporales de WebKit se limpian en cada cambio. El índice público de valoraciones y las cachés de catálogo se pueden reutilizar.
+Cada perfil mantiene sus propios datos en este usuario de macOS. Puedes [sincronizar el perfil](Backend.md) desde **Preferencias → General → Cuenta y sincronización**. Quien tenga acceso a esta sesión de macOS puede cambiar de perfil. Los datos temporales de WebKit se limpian en cada cambio. El índice público de valoraciones y las cachés de catálogo se pueden reutilizar.
 
 - La actividad cuenta los títulos de Mi lista, episodios y películas finalizados, títulos en curso y «Me gusta». Se basa en el historial disponible, incluidos los episodios compactados. Una serie puede tener episodios vistos y seguir en curso. Las estadísticas y Mika excluyen fichas +18. Los ajustes de reproducción y la biblioteca general mantienen su funcionamiento.
 - Elige géneros y usa **Me gusta** o **No me interesa** desde las fichas o las tarjetas de Mika. Cada conjunto conserva hasta 200 elecciones recientes. Puedes revisarlas y quitarlas en **Mi perfil**. Descartar un título lo aparta de las recomendaciones. Sigue disponible al buscarlo y al consultar Mi lista. La fila personalizada aparece en Inicio cuando hay coincidencias.
 - **⌘J** abre Mika. Prueba «Algo como Naruto», «Solo películas», «Otra de menos de dos horas», «Busca Frieren», «Analiza mis gustos» o «¿Qué puedo seguir viendo?». La conversación presenta hasta cuatro coincidencias por turno. Abre una ficha pulsando su portada o título. El botón **Más como este** usa la referencia de la propia ficha.
-- En **Mika y mi privacidad** se pueden apagar por separado el aprendizaje a partir de Mi lista y el progreso, la IA local y el guardado de la conversación. Los tres controles vienen activos. Apagar el aprendizaje conserva las elecciones explícitas. El chat guarda los últimos 12 intercambios del perfil. Desactiva el guardado para eliminar esa copia y pasar a una sesión temporal que se borra al cerrar el panel. Vaciar el chat y borrar el progreso son acciones independientes.
+- En **Mika y mi privacidad** se pueden apagar por separado el aprendizaje a partir de Mi lista y el progreso, el uso de IA, el análisis en línea y el guardado de la conversación. Los cuatro controles vienen activos en perfiles nuevos. Apagar el aprendizaje conserva las elecciones explícitas. El chat guarda los últimos 12 intercambios del perfil. Desactiva el guardado para eliminar esa copia y pasar a una sesión temporal que se borra al cerrar el panel. Vaciar el chat y borrar el progreso son acciones independientes.
 - La inferencia utiliza [Foundation Models de Apple](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) en equipos compatibles con macOS 26 o posterior y Apple Intelligence disponible en español. Si falta el modelo o hay un error, siguen funcionando los comandos, el análisis y la clasificación local en modo catálogo. La barra de cada respuesta identifica el modo que se usó. No hacen falta claves.
-- Apple Intelligence recibe en el Mac la pregunta con contexto breve del perfil y de la conversación. Una consulta externa confirmada incluye la pregunta actual y las referencias públicas mostradas. Neko no adjunta el historial ni el perfil. Para buscar, las fuentes de catálogo pueden recibir un título, filtros de género o formato e identificadores de fichas. Se rechazan algunos patrones de información sensible antes de procesar el mensaje. Evita escribir datos personales en el chat. Una respuesta generada puede equivocarse. Los resultados corresponden a una muestra del catálogo y la disponibilidad de vídeo se comprueba al reproducir.
+- Apple Intelligence recibe en el Mac la pregunta con contexto breve del perfil y de la conversación. Con el análisis en línea activo, Mika puede enviar automáticamente una pregunta apta y las referencias públicas necesarias al servidor de Neko. Neko no adjunta el historial ni el perfil. Para buscar, las fuentes de catálogo pueden recibir un título, filtros de género o formato e identificadores de fichas. Se rechazan algunos patrones de información sensible antes de procesar el mensaje. Evita escribir datos personales en el chat. Una respuesta generada puede equivocarse. Los resultados corresponden a una muestra del catálogo y la disponibilidad de vídeo se comprueba al reproducir.
 
 ### Cómo se personaliza
 

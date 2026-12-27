@@ -28,7 +28,7 @@ import WebKit
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.audit.ui."),
-              ["openai","anthropic","both","preflight","manage","compact","chat","routing","recap"].contains(mode) else { exit(2) }
+              ["status","both","preflight","compact","chat","routing","recap"].contains(mode) else { exit(2) }
         let b=Browser()
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:900)
         window=OffscreenWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
@@ -44,6 +44,9 @@ import WebKit
             b.start()
             var ok=false
             do { ok=try await run(b) } catch {}
+            if !ok && b.ready {
+                _=try? await snapshot(b.view,named:"failure-"+stage)
+            }
             emit(["ok":ok,"stage":stage,"active":active,"consulted":consulted.sorted()])
             UserDefaults.standard.removePersistentDomain(forName:domain)
             UserDefaults.standard.synchronize()
@@ -103,7 +106,6 @@ import WebKit
         try await Task.sleep(for:.milliseconds(400))
         if mode=="recap" {
             stage="episode"
-            guard Set(SecondOpinion.providers)==Set(["anthropic","openai"]) else {throw Problem.unexpected}
             let result=try await js(b,"""
             const item={title:'Sousou no Frieren',slug:'sousou-no-frieren',year:2023,type:'Serie',source:'jk'}
             const state={assistantAI:true,assistantCloud:true,remember:true,ratingsOnline:true,history:[{...item,completed:true,number:'1'}]}
@@ -118,67 +120,72 @@ import WebKit
             const cache=await ask()
             const ids=sent.map(s=>JSON.parse(s))
             const safe=ids.length===2&&ids.every(r=>Object.keys(r).length===3&&r.mode==='recap'&&r.mal===52991&&r.number===1)
-            return {safe,model:first.routing?.version||'',cached:!!cache.routing?.cached,ok:first.answer.length>55&&first.answer.endsWith('episodio 2.')&&first.answer===cache.answer}
+            return {safe,model:first.routing?.version||'',failure:first.routing?.cloud||'',cached:!!cache.routing?.cached,ok:first.routing?.managed===true&&cache.routing?.managed===true&&first.answer.length>55&&first.answer.endsWith('episodio 2.')&&first.answer===cache.answer}
             """) as? [String:Any]
             guard let result else {throw Problem.unexpected}
             emit(result)
             guard result["safe"] as? Bool==true,result["cached"] as? Bool==true,result["ok"] as? Bool==true,
-                  window.attachedSheet==nil,runningService() else {throw Problem.unexpected}
+                  window.attachedSheet==nil else {throw Problem.unexpected}
             stage="complete"
             return true
         }
         if mode=="routing" {
-            guard Set(SecondOpinion.providers)==Set(["anthropic","openai"]) else {throw Problem.unexpected}
             try await js(b,"nekoCommand('mika')")
-            try await until(b,"d('.ns-form input')")
-            // Solo preguntas públicas de este recorrido, una consulta real por proveedor.
+            try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
+            // Solo preguntas públicas de este recorrido, el servidor elige el modelo.
             let prompts=[
-                ("anthropic","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?"),
-                ("openai","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.")
+                ("tiempo","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?"),
+                ("identidad","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.")
             ]
-            for (provider,question) in prompts {
-                stage="question_"+provider
+            for (key,question) in prompts {
+                stage="question_"+key
                 let literal=String(decoding:try JSONEncoder().encode(question),as:UTF8.self)
                 try await js(b,"d('.ns-form input').value=\(literal);d('.ns-form').requestSubmit()")
-                let model=provider=="anthropic" ? "claude-sonnet-4-6":"gpt-5.4"
-                stage="response_"+provider
+                stage="response_"+key
                 let start=Date()
                 try await until(b,"!d('.ns-wait') && d('.ns-answer:last-child')",80)
-                guard window.attachedSheet==nil,consulted.insert(provider).inserted else {throw Problem.unexpected}
+                guard window.attachedSheet==nil else {throw Problem.unexpected}
                 let elapsed=Int(Date().timeIntervalSince(start)*1000)
-                let check=try await js(b,"return d('.ns-answer:last-child')?.dataset.inference||'none'") as? String ?? "none"
-                if check != provider {
-                    let notice=try await js(b,"return d('.ns-answer:last-child .ns-route-info')?.textContent || ''") as? String ?? ""
-                    emit(["used":check,"provider":provider,"status":String(notice.prefix(380))])
-                    throw Problem.unexpected
-                }
                 guard let turn=try await js(b,"""
                   const t=d('.ns-answer:last-child')
                   t.querySelector('.ns-route')?.click()
-                  return {line:t.querySelector('p')?.innerText||'',used:t.dataset.inference||'',details:t.querySelector('.ns-route-info')?.innerText||'',orchestrated:t.dataset.orchestrated}
-                """) as? [String:Any],turn["used"] as? String==provider,turn["orchestrated"] as? String=="true",
-                  let detail=turn["details"] as? String,detail.contains(model),detail.contains("Apple Intelligence"),detail.contains("tokens de entrada"),
-                  let line=turn["line"] as? String,(40...600).contains(line.count),runningService() else {throw Problem.unexpected}
-                emit(["provider":provider,"question":question,"model":model,"elapsed_ms":elapsed,"line":line,"automatic":true,"server":true,"details":detail])
-                stage="capture_"+provider
+                  t.scrollIntoView({block:'nearest'})
+                  return {...t.dataset,line:t.querySelector('.ns-analysis,p')?.innerText||'',details:t.querySelector('.ns-route-info')?.innerText||''}
+                """) as? [String:String],turn["managed"]=="true",
+                  let id=turn["inference"],["openai","anthropic"].contains(id),
+                  let model=turn["model"],let detail=turn["details"],detail.contains(model),
+                  let line=turn["line"],(12...600).contains(line.count) else {
+                    let route=try await js(b,"return d('.ns-answer:last-child')?.dataset.inference || 'none'") as? String ?? "none"
+                    emit(["route":route,"managed":false])
+                    throw Problem.unexpected
+                }
+                consulted.insert(id)
+                emit(["provider":id,"case":key,"model":model,"elapsed_ms":elapsed,"cached":turn["cached"]=="true","managed":true])
+                stage="capture_"+key
                 try await Task.sleep(for:.milliseconds(340))
-                _=try await snapshot(b.view,named:"routing-"+provider)
+                _=try await snapshot(b.view,named:"routing-"+key)
             }
             stage="complete"
-            return consulted.count==2
+            return !consulted.isEmpty
         }
         if mode=="chat" {
             stage="chat_profile"
             try await js(b,"nekoCommand('profile')")
             try await until(b,"d('.ns-chip[data-genre=Deportes]') && d('.ns-link[data-tab=chat]')")
             try await js(b,"d('.ns-chip[data-genre=Deportes]').click();d('.ns-link[data-tab=chat]').click()")
-            try await until(b,"d('.ns-form input')")
+            try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
             for q in ["Busca «Haikyuu!!»","¿Por qué la primera?"] {
                 stage="chat_title"
                 try await js(b,"d('.ns-form input').value='\(q)';d('.ns-form').requestSubmit()")
                 try await until(b,"!d('.ns-wait') && d('.ns-answer:last-child .ns-open strong')?.textContent==='Haikyuu!!'",30)
             }
             try await until(b,"d('.ns-answer:last-child[data-route=focus] .nr-deepen')")
+            stage="choice_context"
+            guard try await js(b,"""
+              const t=d('.ns-answer:last-child')
+              return !t.querySelector('.ns-analysis') && t.dataset.managed!=='true' &&
+                t.querySelector('p')?.textContent.includes('Haikyuu!!')
+            """) as? Bool==true else {throw Problem.unexpected}
             try await js(b,"d('.ns-answer:last-child .nr-deepen').click()")
             stage="chat_result"
             let start=Date()
@@ -186,9 +193,12 @@ import WebKit
             let elapsed=Int(Date().timeIntervalSince(start)*1000)
             guard window.attachedSheet==nil,
               let id=try await js(b,"return d('.nr-cloud-reading')?.dataset.provider") as? String,
-              ["openai","anthropic"].contains(id),consulted.insert(id).inserted else {throw Problem.unexpected}
-            let model=id=="anthropic" ? "claude-haiku-5-5":"gpt-5.4-nano"
-            guard let answer=try await reading(b,label:id,model:model,cached:false),runningService() else {throw Problem.unexpected}
+              ["openai","anthropic"].contains(id),consulted.insert(id).inserted else {
+                let failure=try await js(b,"return d('.nr-cloud-status')?.textContent||''") as? String ?? ""
+                emit(["sent":true,"reason":String(failure.prefix(160))])
+                throw Problem.unexpected
+            }
+            guard let answer=try await reading(b,label:id) else {throw Problem.unexpected}
             let link=try await js(b,"return d('.nr-affinity')?.textContent||''") as? String ?? ""
             let personalized=link.contains("deportes")
             emit(["provider":id,"title":"Haikyuu!!","model":answer.model,"tokens_in":answer.sent,"tokens_out":answer.received,
@@ -197,71 +207,57 @@ import WebKit
             stage="complete"
             return personalized
         }
-        if mode=="manage" {
+        if mode=="preflight" || mode=="status" {
+            try checkHealth()
             stage="open_profile"
-            guard Set(SecondOpinion.providers)==Set(["openai","anthropic"]) else {throw Problem.unexpected}
             try await js(b,"nekoCommand('profile')")
-            try await until(b,"d('.ns-forget-api')",8)
-            try await js(b,"d('.ns-forget-api').scrollIntoView({block:'center'})")
+            try await until(b,"d('.ns-quota') && !d('.ns-connect-api') && d('.ns-flag[data-key=assistantCloud]')?.getAttribute('aria-checked')==='true'")
+            try await until(b,"d('.ns-quota')?.dataset.status!=='loading'",35)
+            let state=try await js(b,"return d('.ns-quota').dataset.status") as? String ?? "unknown"
+            emit(["usage":state,"dialogs":0,"attempted":false])
+            if mode=="status" && !["ready","empty"].contains(state) {throw Problem.unexpected}
+            try await js(b,"d('.ns-quota').scrollIntoView({block:'center'})")
             try await Task.sleep(for:.milliseconds(750))
             _=try await snapshot(b.view,named:"profile")
-            stage="forget"
-            try await js(b,"d('.ns-forget-api').click()")
-            try await until(b,"!d('.ns-forget-api') && d('.ns-session-cleared small')?.textContent.includes('borradas')",5)
-            guard SecondOpinion.providers.isEmpty,!runningService() else {throw Problem.unexpected}
-            emit(["credentialsCleared":true,"attempted":false])
-            try await js(b,"d('.ns-dismiss').click()")
-            try await until(b,"!d('.ns-studio')",5)
-        }
-        let live=mode != "preflight" && mode != "manage"
-        if !live {try checkHealth()}
-        if !live {
-            try await openCard(b,"naruto")
-            try await click(b,label:"Profundizar")
-            stage="credentials"
-            try await until(b,"d('.nr-cloud-controls')?.getAttribute('aria-busy')==='false'",5)
-            guard consulted.isEmpty,window.attachedSheet==nil,SecondOpinion.providers.isEmpty,
-              try await js(b,"return !d('.nr-cloud-reading')") as? Bool==true else {throw Problem.unexpected}
-            emit(["localFallback":true,"attempted":false,"dialogs":0])
+            stage="opt_out"
+            try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            try await until(b,"d('.ns-quota').hidden && d('.ns-flag[data-key=assistantCloud]').getAttribute('aria-checked')==='false'")
+            guard window.attachedSheet==nil,consulted.isEmpty else {throw Problem.unexpected}
+            stage="complete"
+            return true
         } else {
-            var ok=true
-            for (id,slug,title,model) in [("openai","barakamon","Barakamon","gpt-5.4-nano"),("anthropic","naruto","Naruto","claude-haiku-5-5")] {
-                if ![id,"both"].contains(mode) && !(mode=="compact" && id=="openai"){continue}
-                active=id
+            let titles=[("barakamon","Barakamon"),("naruto","Naruto")]
+            for (slug,title) in titles.prefix(mode=="both" ? 2:1) {
+                active=slug
                 try await openCard(b,slug)
                 try await click(b,label:"Profundizar")
                 stage="generation"
                 let start=Date()
                 try await until(b,"d('.nr-cloud-controls')?.getAttribute('aria-busy')==='false'",75)
-                guard window.attachedSheet==nil,consulted.insert(id).inserted else {throw Problem.unexpected}
+                guard window.attachedSheet==nil else {throw Problem.unexpected}
                 let ms=Int(Date().timeIntervalSince(start)*1000)
-                guard let answer=try await reading(b,label:id,model:model,cached:false),runningService() else {
+                guard let id=try await js(b,"return d('.nr-cloud-reading')?.dataset.provider || ''") as? String,
+                      ["openai","anthropic"].contains(id),let answer=try await reading(b,label:id) else {
                     let failure=try await js(b,"return d('.nr-cloud-status')?.textContent||''") as? String ?? ""
-                    emit(["provider":id,"sent":true,"reason":SecondOpinion.Failure(rawValue:failure)?.rawValue ?? "invalid_response"])
-                    ok=false
-                    try await close(b)
-                    continue
+                    emit(["sent":true,"reason":String(failure.prefix(160))])
+                    throw Problem.unexpected
                 }
+                consulted.insert(id)
                 emit(["provider":id,"ok":true,"title":title,"model":answer.model,"tokens_in":answer.sent,
-                      "tokens_out":answer.received,"line":answer.line,"themes":answer.themes,"elapsed_ms":ms,"automatic":true])
+                      "tokens_out":answer.received,"cached":answer.cached,"themes":answer.themes,"elapsed_ms":ms,"automatic":true])
                 try await capture(b,slug+"-"+id)
                 try await close(b)
                 try await openCard(b,slug)
                 let then=Date()
                 try await click(b,label:"Profundizar")
                 stage="cache"
-                for _ in 0..<160 {
-                    guard window.attachedSheet==nil else {throw Problem.unexpected}
-                    if try await js(b,"return d('.nr-cloud-controls')?.getAttribute('aria-busy')==='false'") as? Bool == true {break}
-                    try await Task.sleep(for:.milliseconds(20))
-                }
+                try await until(b,"d('.nr-cloud-controls')?.getAttribute('aria-busy')==='false'",18)
                 let elapsed=Int(Date().timeIntervalSince(then)*1000)
-                let hit=try await reading(b,label:id,model:model,cached:true)
-                guard hit==answer,runningService(),window.attachedSheet==nil else {throw Problem.unexpected}
+                guard let hit=try await reading(b,label:id), hit.cached, hit.model==answer.model,hit.line==answer.line,
+                      hit.themes==answer.themes,window.attachedSheet==nil else {throw Problem.unexpected}
                 emit(["provider":id,"cached":true,"elapsed_ms":elapsed])
                 try await close(b)
             }
-            if !ok{return false}
         }
         stage="complete"
         active=""
@@ -306,7 +302,7 @@ import WebKit
         emit(["health":true,"server":true])
     }
     static func openCard(_ b:Browser,_ slug:String) async throws {
-        stage="naruto"
+        stage=slug
         try await js(b,"""
             nekoCommand("search")
             const q=d("#query")
@@ -338,20 +334,21 @@ import WebKit
         _=try await snapshot(b.view,named:name)
     }
     struct Reading:Equatable {
-        let model:String,sent:Int,received:Int,line:String,themes:[String]
+        let model:String,sent:Int,received:Int,line:String,themes:[String],cached:Bool
     }
-    static func reading(_ b:Browser,label:String,model:String,cached:Bool) async throws ->Reading? {
+    static func reading(_ b:Browser,label:String) async throws ->Reading? {
         let check=try await js(b,"""
             const cards=[...document.querySelectorAll('.nr-cloud-reading')].filter(block=>block.dataset.provider==='\(label)')
             if(cards.length!==1)return []
             const card=cards[0],m=card.dataset,meta=card.querySelector('.nr-engine')
-            if(!d('.nr-cloud-controls button')?.disabled||!meta.textContent.includes(m.model)||meta.open||
+            if(m.managed!=='true'||!d('.nr-cloud-controls button')?.disabled||!meta.textContent.includes(m.model)||meta.open||
                meta.querySelector('summary').textContent!==(m.cached==='true'?'Lectura guardada':'Cómo lo analicé'))return []
-            return [m.model,m.tokensIn,m.tokensOut,m.cached,card.querySelector('.nr-line').textContent,...Array.from(card.querySelectorAll('.nr-tags span'),tag=>tag.textContent)]
+            return [m.model,m.tokensIn||'0',m.tokensOut||'0',m.cached,card.querySelector('.nr-line').textContent,...Array.from(card.querySelectorAll('.nr-tags span'),tag=>tag.textContent)]
             """) as? [String] ?? []
-        guard check.count>=6,check[0]==model || (check[0].hasPrefix(model+"-") && check[0].dropFirst(model.count+1).allSatisfy({$0.isNumber || $0=="-"})),
-              let sent=Int(check[1]),sent>0,let received=Int(check[2]),received>0,check[3]==String(cached),
+        guard check.count>=6,!check[0].isEmpty,
+              let sent=Int(check[1]),let received=Int(check[2]),let cached=Bool(check[3]),
+              cached || (sent>0 && received>0),
               EditorialPolicy.validAssessment(themes:Array(check.dropFirst(5)),line:check[4]) else {return nil}
-        return Reading(model:check[0],sent:sent,received:received,line:check[4],themes:Array(check.dropFirst(5)))
+        return Reading(model:check[0],sent:sent,received:received,line:check[4],themes:Array(check.dropFirst(5)),cached:cached)
     }
 }

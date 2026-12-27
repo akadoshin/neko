@@ -114,3 +114,33 @@ test('The account credential cannot publish or inject a bulletin',async()=>{
   assert.throws(()=>publication('calendar',data,7000))
   assert.throws(()=>publication('calendar',{...data,items:[{name:'<script>',date:2400,episode:4}]},2000))
 })
+
+test('Mika exige identidad y aislamiento por perfil. Las entradas inválidas no consumen análisis',async()=>{
+  const path='mika/usage'
+  const auth={Authorization:'NekoGuest '+identity()}
+  const headers={...auth,'X-Neko-Scope':identity(),'Content-Type':'application/json'}
+  await check(await send(path),401)
+  await check(await send(path,{headers:auth}),401)
+  await check(await send(path+'?id=1',{headers}),400)
+  await check(await send(path,{headers:{...headers,Cookie:'test=1'}}),400)
+  await check(await send(path,{headers:{...headers,Origin:'https://example.org'}}),400)
+  await check(await send('mika',{headers}),405)
+  const status=async()=>check(await send(path,{headers}),200)
+  const before=await status()
+  assert.equal(before.linked,false)
+  assert.deepEqual(Object.keys(before).sort(),['available','limit','linked','remaining','resetAt'])
+  function sendResult(body,extra){
+    return send('mika',{method:'POST',headers:{...headers,...extra},body})
+  }
+  if(before.limit===0){
+    assert.equal(before.available,false)
+    await check(await sendResult('{}',{}),503)
+    return
+  }
+  await check(await send(path,{headers:{Authorization:'Bearer '+identity()}}),401)
+  await check(await sendResult('{}',{'Content-Type':'text/plain'}),415)
+  await check(await sendResult('x'.repeat(16400),{}),413)
+  await check(await sendResult('{"mode":"reason","model":"custom","url":"https://example.org"}',{}),400)
+  await check(await sendResult('{"mode":"identify","question":"¿Qué queda en mi lista?"}',{}),400)
+  assert.equal((await status()).remaining,before.remaining)
+})

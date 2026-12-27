@@ -1,16 +1,31 @@
-# Mika en Neko 10.0
+# Mika en Neko 10.7
 
 La selección de Inicio utiliza el catálogo compatible y las señales permitidas para cada perfil. Si falta la clasificación del proveedor, se puede ofrecer una selección identificada por nota del índice local. En el buscador, los cambios de año y formato invalidan los datos de otra edición. En las consultas por nombre, un alias secundario no debe desplazar una coincidencia del índice principal.
 
 El planificador del servicio y el cliente limitan el análisis externo a consultas aptas, con las condiciones de permiso del perfil. Las preguntas privadas sobre la lista, los gustos o la continuidad quedan protegidas también cuando Apple Intelligence falla. Las fichas de archivos personales no se usan como referencias públicas.
 
-## Cuentas y decisiones automáticas
+## Análisis en línea y privacidad
 
-En **Mi perfil → Mika y mi privacidad** se puede mantener la IA de este dispositivo y apagar solo el análisis externo para ese perfil. Con ambas opciones activadas, la primera pregunta pública de análisis ya puede usar el proveedor conectado. Esto puede tener coste. En el chat, la etiqueta de cada respuesta permite distinguir el catálogo, el modelo local y la cuenta usada. No se cobran consultas por desplazarse entre tarjetas.
+Mika está lista desde la primera sesión, sin registro ni claves de API del usuario. **Análisis en línea** viene activo por defecto en los perfiles nuevos. Para que la IA trabaje solo en el dispositivo, abre **Mi perfil → Mika y mi privacidad**, conserva **Usar IA en Mika** y desactiva **Análisis en línea**. Apaga también **Usar IA en Mika** si prefieres el modo de catálogo. El acceso a fuentes de catálogo y vídeo tiene sus propios ajustes.
 
-Desde Finder, Neko reconoce las cuentas añadidas al Llavero mediante **Conectar Mika**. Una instalación privada también puede registrar referencias a archivos existentes en `~/Library/Application Support/Neko/Mika/accounts.json`. Las claves del diccionario son `openai` y `anthropic`. El valor de cada una es la ruta absoluta a un archivo local con una sola clave o la marca `keychain` que escribe la aplicación al guardar la cuenta. No introduzcas el secreto en el JSON. Usa un directorio de permisos 0700 y archivos 0600 propiedad del usuario. La aplicación no busca credenciales en otros proyectos. Al desconectar las cuentas se eliminan las referencias y las entradas propias del Llavero, sin borrar los archivos originales. No distribuyas ese directorio. En iPhone, las cuentas se guardan en el Llavero de cada perfil.
+Cuando el modelo local no aporta un candidato para una búsqueda por pistas, Mika puede pedir un título al servidor. La app contrasta el resultado con el índice y las pistas de la trama antes de mostrar una ficha. Si el modelo rechaza explícitamente una petición, esa consulta se detiene. La etiqueta de cada respuesta ayuda a distinguir el catálogo, la IA local y el análisis en línea.
 
-Cuando el modelo local no aporta un candidato para una búsqueda por pistas, Mika puede pedir un título al proveedor conectado. Se envía solo la pregunta actual. Para presentar una ficha, el título todavía debe coincidir con el índice y la evidencia de la trama. Un modelo que rechaza explícitamente la petición detiene el envío.
+### Datos que salen del dispositivo
+
+La conexión usa TLS. El servidor de Neko recibe en claro la pregunta apta del turno actual y, según la tarea, los datos públicos necesarios de una obra o episodio. El proveedor elegido también puede leer ese contenido. El cifrado de la copia de sincronización es independiente. La app no adjunta credenciales personales, chats anteriores, gustos, listas ni historial de reproducción al modelo. Las recomendaciones se ajustan al perfil en el dispositivo. Evita incluir información personal en la pregunta, incluso con los filtros de privacidad activos.
+
+El servidor selecciona automáticamente un modelo de OpenAI o Anthropic según la tarea, su complejidad y la disponibilidad. Valida los campos y la estructura de la respuesta antes de entregarla. Una incidencia de acceso o disponibilidad puede provocar un segundo intento con el otro proveedor. Para los plazos de conservación, consulta [OpenAI](https://developers.openai.com/api/docs/guides/your-data) y [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
+
+### Cupo y reutilización
+
+| Acceso | Análisis en línea diarios |
+| --- | --- |
+| Invitado | Hasta 8 por instalación |
+| Cuenta vinculada | Hasta 40 entre todos sus dispositivos |
+
+Con el análisis en línea activo, revisa el saldo en **Mi perfil → Mika y mi privacidad**. Pulsa **Actualizar cupo de Mika** para consultar el uso más reciente. El cupo se renueva a medianoche, hora de Colombia. El servicio también aplica límites de frecuencia y presupuesto compartido. Si se agota el cupo o falla la red, puedes seguir usando el catálogo y las funciones locales disponibles.
+
+El servidor agrupa solicitudes idénticas en curso y reutiliza respuestas validadas en memoria dentro de la misma cuenta o perfil invitado. La caché dura hasta cinco minutos para identificación y análisis de preguntas, y hasta treinta para fichas y resúmenes de episodios. Un acierto de caché evita una llamada al modelo. El índice de catálogo común se gestiona por separado. Consulta la [guía de operación de Mika](Deploy/Mika.md).
 
 ## Recordar sin spoilers
 

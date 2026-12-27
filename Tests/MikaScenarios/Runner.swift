@@ -35,9 +35,11 @@ import WebKit
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.scenarios."),
               ["all","quick","visual","scores","facts","router","identify","recall","batch"].contains(mode) else { exit(2) }
         guard let data=try? Data(contentsOf:URL(fileURLWithPath:"profile.json")),
-              SecondOpinion.providers.isEmpty else {exit(3)}
-        UserDefaults.standard.set(data,forKey:"shelfUnified")
-        let b=Browser()
+              var local=try? JSONSerialization.jsonObject(with:data) as? Obj else {exit(3)}
+        local["assistantCloud"]=false
+        guard let saved=try? JSONSerialization.data(withJSONObject:local) else {exit(3)}
+        UserDefaults.standard.set(saved,forKey:"shelfUnified")
+        let b=Browser(allowCloud:false)
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:805)
         window=OffscreenWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
         window.ignoresMouseEvents=true
@@ -280,7 +282,7 @@ import WebKit
         } else {
             report["profile"]=profile=="main" ? "Deportes y romance":"Cine de ciencia ficción"
         }
-        check(window.attachedSheet==nil && SecondOpinion.providers.isEmpty,"noCloud")
+        check(window.attachedSheet==nil && !b.externalAllowed,"noCloud")
         if turn["orchestrated"] as? Bool == true {routed+=1}
         check(engine != nil,"engine")
         if let engine {

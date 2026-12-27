@@ -221,6 +221,11 @@
 .ns-input::placeholder {color:#a4a3ae}
 .ns-studio .ns-send {width:35px;height:35px;border-radius:8px;background:var(--accent);color:#151318}
 .ns-studio .ns-send:hover {background:#fff;color:#151318}
+.ns-disclosure {grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:7px;justify-content:space-between}
+.ns-disclosure small {color:var(--dim);font-size:12px;line-height:1.35;text-wrap:pretty}
+.ns-studio .ns-disclosure button {flex:none;min-height:32px;color:var(--accent);font-size:12px;gap:4px}
+.ns-studio .ns-disclosure button:hover {color:var(--paper)}
+.ns-disclosure+.ns-hint {display:none}
 .ns-hint {display:block;font-size:11px;text-align:center;margin-top:8px}
 .ns-question {padding:11px 15px;border-radius:12px 12px 3px 12px;background:var(--fog);width:fit-content;margin:0 0 19px auto;max-width:83%}
 .ns-question,.ns-answer p {font-size:15px;line-height:1.5;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
@@ -277,7 +282,17 @@
 .ns-studio .mk-follow>.ns-quiet{color:var(--dim);font-size:12px;min-height:30px;gap:6px;padding:4px 0}
 .ns-studio .mk-follow>.ns-quiet:hover {color:var(--accent)}
 .ns-studio .mk-follow>.nr-cloud{width:100%;min-width:0}
-.ns-studio .ns-connect-api{gap:7px;min-height:34px}
+.ns-studio .ns-controls .ns-flag:has(+ .ns-quota:not([hidden])) {border-bottom:0}
+.ns-quota:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:center;
+  padding:0 0 15px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--dim)}
+.ns-quota-label strong {color:var(--paper);font-variant-numeric:tabular-nums}
+.ns-quota-label small {display:block;margin-top:2px;font-size:12px}
+.ns-quota .ns-icon {grid-area:1/2/3/3;color:var(--accent);width:40px;height:40px}
+.ns-quota .ns-icon:disabled {opacity:.5}
+.ns-ink-meter {height:5px;transform:skew(-22deg);margin:0 2px;
+  background:linear-gradient(to right,var(--accent) var(--remaining),var(--line) var(--remaining));
+  mask-image:repeating-linear-gradient(to right,#000 0 11px,transparent 11px 14px)}
+.ns-quota[data-status="empty"] .ns-ink-meter {background:var(--line)}
 .ns-studio .ns-context{color:#aaa8b0}
 
 @media (max-height:640px){
