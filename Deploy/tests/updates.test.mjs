@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,sign} from 'node:crypto'
-import {validatePhone,validateMac,releaseInfo,downloadBase,requireAdvance} from '../updates.mjs'
+import {checkPublicFeeds,sha256,validatePhone,validateMac,releaseInfo,downloadBase,requireAdvance} from '../updates.mjs'
 
 const {privateKey,publicKey}=generateKeyPairSync('ed25519')
 const info={...releaseInfo(),key:publicKey.export({format:'jwk'}).x}
@@ -49,4 +49,17 @@ test('Only distribution identifiers and the matching phone release are accepted'
   check({})
   check({appStoreID:'1234567890',testFlightCode:'AB12CD34'})
   for(const change of [{version:'1'},{build:0},{minimumOS:'99'},{appStoreID:'https://other'},{testFlightCode:'../bad'}])assert.throws(()=>check(change))
+})
+
+test('Edge checks retry stale files and reject persistent mismatches',async()=>{
+  let calls=0
+  const wait=async()=>{}
+  const expected={'appcast.xml':sha256('xml'),'iphone.json':sha256('json')}
+  const request=async url=>{
+    const type=url.split('.').at(-1)
+    return new Response(++calls<=2?'stale':type,{headers:{'Content-Type':'application/'+type}})
+  }
+  await checkPublicFeeds(expected,request,wait)
+  assert.equal(calls,4)
+  await assert.rejects(checkPublicFeeds({...expected,'iphone.json':sha256('older')},request,wait),/Failed to verify/)
 })

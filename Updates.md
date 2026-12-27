@@ -31,6 +31,8 @@ NEKO_LOCAL_SIGNATURE=1 node Tools/release.mjs prepare
 
 ### Channels and verification
 
+Run `node Tools/release.mjs verify` to recheck the latest version from a clean checkout without deploying. It compares the two public feeds to GitHub release digests, downloads the Mac ZIP and validates both Sparkle signatures. Edge checks retry for about a minute during propagation.
+
 - The signed [Mac appcast](https://neko.akadoshingames.co/updates/appcast.xml) contains a full update for the latest compatible build on Apple silicon. Devices can skip intermediate versions. Maintain backward-compatible migrations. Before increasing the minimum OS, retain the last compatible release in a separate feed or extend the validator to support multiple entries.
 - The [phone notice](https://neko.akadoshingames.co/updates/iphone.json) is a small HTTPS JSON document. The app chooses fixed destinations. Only after distribution is active, build the appropriate channel with `NEKO_PHONE_CHANNEL=appstore` or `testflight` and set `NEKO_STORE_ID` or `NEKO_TESTFLIGHT_CODE` during preparation. Keep these unset for the current local release. Match the notice version to the approved build before enabling a new channel.
 - For web-only changes, [rebuild the website](Web-guide.md) using the existing release ZIPs. The preparer recovers the signed appcast and phone notice from that exact GitHub release. Do not modify signed XML, allow HTML transformations on the feed, or point downloads at a moving latest URL.

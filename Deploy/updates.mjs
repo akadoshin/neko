@@ -2,6 +2,7 @@ import {createHash,createPublicKey,verify} from 'node:crypto'
 import {existsSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {strict as assert} from 'node:assert'
+import {setTimeout as delay} from 'node:timers/promises'
 
 export const homepage = 'https://neko.akadoshingames.co/'
 export const repository = 'https://github.com/akadoshin/neko'
@@ -88,4 +89,24 @@ export function copyUpdates(dest,files) {
   if(!files)return
   mkdirSync(join(dest,'updates'),{recursive:true})
   for(const [name,bytes] of Object.entries(files))writeFileSync(join(dest,'updates',name),bytes)
+}
+
+// Edge locations can briefly disagree as a deployment propagates. Only accept
+// the exact published bytes, even on the final retry.
+export async function checkPublicFeeds(expected,request=fetch,wait=delay) {
+  await Promise.all(['appcast.xml','iphone.json'].map(async name=>{
+    const url=homepage+'updates/'+name
+    for(const pause of [0,1000,2000,4000,8000,15000,30000]){
+      if(pause)await wait(pause)
+      try {
+        const response=await request(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)})
+        const mime=response.headers.get('content-type')?.split(';')[0].trim()
+        if(response.ok && mime===(name.endsWith('xml')?'application/xml':'application/json') &&
+           sha256(Buffer.from(await response.arrayBuffer()))===expected[name])return
+      } catch (error) {
+        if(error.name!=='TypeError' && error.name!=='TimeoutError')throw error
+      }
+    }
+    throw Error('Failed to verify '+url+'. Check propagation with node Tools/release.mjs verify.')
+  }))
 }

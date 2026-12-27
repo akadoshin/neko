@@ -5,11 +5,11 @@ import {copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {downloadBase,homepage,numericVersion,releaseInfo,repository,requireAdvance,sha256,validateMac,validatePhone} from '../Deploy/updates.mjs'
+import {checkPublicFeeds,downloadBase,homepage,numericVersion,releaseInfo,repository,requireAdvance,sha256,validateMac,validatePhone} from '../Deploy/updates.mjs'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const [action,arg,...extra]=process.argv.slice(2)
-assert(['bump','prepare','publish'].includes(action) && !extra.length, 'Usage: node Tools/release.mjs bump VERSION | prepare [signed-mac-directory] | publish')
+assert(['bump','prepare','publish','verify'].includes(action) && !extra.length, 'Usage: node Tools/release.mjs bump VERSION | prepare [signed-mac-directory] | publish | verify')
 const read=path=>readFileSync(path,'utf8')
 const get=(tool,...args)=>execFileSync(tool,args,{encoding:'utf8'}).trim()
 const run=(tool,args,env={})=>execFileSync(tool,args,{stdio:'inherit',env:{...process.env,...env}})
@@ -177,15 +177,31 @@ async function publish() {
   }
   clean()
   website(false)
-  for(const name of ['appcast.xml','iphone.json']){
-    const response=await fetch(homepage+'updates/'+name,{redirect:'error',signal:AbortSignal.timeout(20000)})
-    assert(response.ok && Buffer.from(await response.arrayBuffer()).equals(readFileSync(file(name))),name+' not live yet')
-  }
+  await checkPublicFeeds(JSON.parse(read(receipt)).hashes)
   console.log('Published and verified '+tag)
+}
+
+async function verify() {
+  const remote=api('releases/latest')
+  assert.equal(remote.tag_name,tag)
+  const hashes=Object.fromEntries(remote.assets.map(a=>[a.name,a.digest?.replace(/^sha256:/,'')]))
+  for(const name of files)assert.match(hashes[name],/^[0-9a-f]{64}$/)
+  await checkPublicFeeds(hashes)
+  const getFile=async name=>{
+    const response=await fetch(downloadBase(version)+'/'+name,{signal:AbortSignal.timeout(120000)})
+    assert.equal(response.status,200)
+    const bytes=Buffer.from(await response.arrayBuffer())
+    assert.equal(sha256(bytes),hashes[name])
+    return bytes
+  }
+  validatePhone(await getFile('iphone.json'),info)
+  validateMac(await getFile('appcast.xml'),await getFile(macName),info)
+  console.log('Verified '+tag+' public feeds, download and signatures.')
 }
 
 clean()
 if(action==='bump')bump(arg)
+else if(action==='verify')await verify()
 else {
   assert(releaseText.startsWith('# Neko '+version+'\n') && releaseText.includes('\n- '),'Add release notes first')
   if(action==='prepare')prepare()
