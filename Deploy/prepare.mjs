@@ -1,3 +1,4 @@
+import {renderPublicPages} from './seo.mjs'
 import {statSync,readFileSync,writeFileSync,cpSync,existsSync,rmSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve,join} from 'node:path'
@@ -27,16 +28,7 @@ const films=['es','en'].map(lang=>{
   return path+'\n  X-Video-Bytes: '+statSync(join(dest,path)).size
 })
 writeFileSync(join(dest,'_headers'),readFileSync(join(dir,'_headers'),'utf8')+'\n'+films.join('\n\n')+'\n')
-for(const page of ['index.html','proyecto.html']){
-  const path=page==='index.html'?'':'proyecto'
-  const canonical=new URL(path,home).href
-  const html=readFileSync(join(site,page),'utf8')
-    .replaceAll('href="descargas/','href="'+base.href)
-    .replace('content="assets/cover.webp"', 'content="'+new URL('assets/cover.webp',home).href+'"')
-    .replace('</head>','<link rel="canonical" href="'+canonical+'">\n<meta property="og:url" content="'+canonical+'">\n</head>')
-  writeFileSync(join(dest,page),html)
-}
-writeFileSync(join(dest,'robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+new URL('sitemap.xml',home).href+'\n')
-writeFileSync(join(dest,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['','proyecto'].map(n=>'<url><loc>'+new URL(n,home).href+'</loc></url>').join('')+'</urlset>')
+renderPublicPages({site,dest,cfg,home,base})
+cpSync(join(dir,'404.html'),join(dest,'404.html'))
 writeFileSync(join(dest,'.assetsignore'),'.generated\n')
 writeFileSync(join(dest,'.generated'),'Neko\n')

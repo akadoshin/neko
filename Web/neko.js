@@ -4,13 +4,17 @@
   const all = (s, root = document) => [...root.querySelectorAll(s)]
   const storageKey = 'neko.site.language'
   const valid = code => code === 'en' || code === 'es'
+  const routeLocale = document.documentElement.dataset.siteLang
+  const published = valid(routeLocale)
+  const assets = published?'/assets/':'assets/'
   const linked = new URLSearchParams(location.search).get('lang')
   const browser = /^en(?:-|$)/i.test(navigator.language) ? 'en' : 'es'
   function savedLanguage() {
     try {return localStorage.getItem(storageKey)} catch {return null}
   }
   const preferred=savedLanguage()
-  let language = valid(linked) ? linked : valid(preferred) ? preferred : browser
+  // A public URL always renders its own language. Offline archives follow the saved preference.
+  let language = valid(linked) ? linked : published ? routeLocale : valid(preferred) ? preferred : browser
   const t = (es,en) => language === 'en' ? en : es
   const bindings = []
   function localize(render) {
@@ -21,45 +25,67 @@
   for (const element of all('[data-en]')) {
     const node = [...element.childNodes].find(n=>n.nodeType===Node.TEXT_NODE && n.data.trim())
     if (!node) continue
-    const original = node.data
-    const translated = original.replace(original.trim(),element.dataset.en)
+    const original = node.data.replace(node.data.trim(),()=>element.dataset.es??node.data.trim())
+    const translated = node.data.replace(node.data.trim(),()=>element.dataset.en)
     localize(()=>{node.data=t(original,translated)})
   }
   for (const [suffix,attribute] of [['label','aria-label'],['alt','alt'],['title','title'],['content','content']]) {
     for (const element of all('[data-en-'+suffix+']')) {
-      const original = element.getAttribute(attribute)
+      const original = element.getAttribute('data-es-'+suffix)??element.getAttribute(attribute)
       const translated = element.getAttribute('data-en-'+suffix)
       localize(()=>element.setAttribute(attribute,t(original,translated)))
     }
   }
   const selector = $('.language')
   const buttons = all('[data-lang]',selector)
-  const pageLinks = all('a[href]').filter(a=>/^(?:index|proyecto)\.html(?:#|$)/.test(a.getAttribute('href')))
-  function languageURL(href) {
+  const pageLinks = published ? all('a[data-page]') : all('a[href]').filter(a=>/^(?:index|proyecto)\.html(?:#|$)/.test(a.getAttribute('href')))
+  const currentPage = $('#principal')?'home':'project'
+  function languageURL(href,page=currentPage) {
     const url=new URL(href,location.href)
-    url.searchParams.set('lang',language)
+    if(published){
+      url.pathname=page==='home'?t('/','/en/'):t('/proyecto','/en/project')
+      url.searchParams.delete('lang')
+    }else url.searchParams.set('lang',language)
     return url.href
   }
+  function syncAddress(){
+    // Sandboxed and file-based previews may reject history updates.
+    try {history.replaceState(history.state,'',languageURL(location.href))} catch {}
+  }
+  if(published&&valid(linked))syncAddress()
   localize(()=>{
     document.documentElement.lang=t('es-CO','en')
+    if(published){
+      const canonical=$('link[hreflang="'+language+'"]').href
+      $('link[rel=canonical]').href=canonical
+      $('meta[property="og:url"]').content=canonical
+    }
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===language)))
     for (const link of pageLinks) {
-      if (link.origin===location.origin) link.href=languageURL(link.href)
+      if (link.origin===location.origin) link.href=languageURL(link.href,link.dataset.page)
     }
   })
   function chooseLanguage(code) {
     if (!valid(code)) return
     language=code
     try {localStorage.setItem(storageKey,language)} catch {}
-    // Sandboxed and file-based previews may reject history updates.
-    try {history.replaceState(history.state,'',languageURL(location.href))} catch {}
+    syncAddress()
     bindings.forEach(render=>render())
   }
-  buttons.forEach(b=>b.onclick=()=>chooseLanguage(b.dataset.lang))
+  buttons.forEach(b=>{
+    b.onclick=e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
+      e.preventDefault()
+      chooseLanguage(b.dataset.lang)
+    }
+    if(b.matches('a'))b.onkeydown=e=>{
+      if(e.key===' '){e.preventDefault();b.click()}
+    }
+  })
   selector.hidden=false
   addEventListener('pageshow',e=>{
     const saved=savedLanguage()
-    if(e.persisted && valid(saved) && saved!==language)chooseLanguage(saved)
+    if(!published && e.persisted && valid(saved) && saved!==language)chooseLanguage(saved)
   })
   const config = window.NEKO_SITE || {}
   function https(value) {
@@ -181,6 +207,17 @@
   const tabs=all('.tabs button'), auto=$('#auto'), line=$('.timer b')
   const devices=all('.devices button'), screenshot=$('img',preview)
   const num=n=>String(n).padStart(2,'0')
+  // Native lazy loading can request a large screenshot several screens early.
+  // Keep its space reserved and start loading just before the gallery comes into view.
+  if('IntersectionObserver' in window && location.hash!=='#galeria'){
+    screenshot.hidden=true
+    const nearby=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting))return
+      screenshot.hidden=false
+      nearby.disconnect()
+    },{rootMargin:'64px 0px'})
+    nearby.observe(preview)
+  }
   const params=new URLSearchParams(location.search)
   let index=Math.max(0,scenes.findIndex(([key])=>key===params.get('view')))
   const requestedDevice=params.get('device')
@@ -217,7 +254,7 @@
     const platform=phone?'iPhone':'Mac'
     const title=tabs[index].textContent.trim()
     const name=title+t(' en ',' on ')+platform
-    const path='assets/screens/10.9.3/'+language+'/'+(phone?'ios-':'')+key+'.webp'
+    const path=assets+'screens/10.9.3/'+language+'/'+(phone?'ios-':'')+key+'.webp'
     tabs.forEach((tab,k)=>tab.setAttribute('aria-pressed',String(k===index)))
     devices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.device===platform.toLowerCase())))
     $('#caption-title').textContent=heading
@@ -243,6 +280,7 @@
     }
   }
   function show(n,keepPlaying=false){
+    screenshot.hidden=false
     index=(n+scenes.length)%scenes.length
     if(!keepPlaying)playing=false
     renderScene()
@@ -259,6 +297,7 @@
     onScroll()
   })
   function enlarge(start){
+    screenshot.hidden=false
     playing=start && !reduce.matches
     viewer.showModal()
     renderScene()
@@ -328,7 +367,7 @@
         .catch(()=>{})
     }
   }
-  window.nekoMacGuide?.({config,deviceIsPhone,t,localize,chooseLanguage})
+  window.nekoMacGuide?.({config,deviceIsPhone,t,localize,chooseLanguage,assets})
   const share=$('#share'), shareTarget=home||repo||(/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)?location.href.split('#')[0]:'')
   share.hidden=!shareTarget
   localize(()=>{$('#shared').textContent=''})
@@ -364,6 +403,21 @@
     document.querySelectorAll('.concert,.sticker-stage,.platforms article,.source>div,.coffee-copy,.gallery-copy').forEach(e=>observer.observe(e))
   }
   const shift=document.querySelector('#shift')
+  function loadNight(){
+    if($('.art .night'))return
+    const artwork=$('.support-art').cloneNode()
+    artwork.className='night'
+    artwork.onload=()=>artwork.classList.add('ready')
+    artwork.onerror=()=>{
+      artwork.remove()
+      $('.hero').classList.remove('night-on')
+      updateSceneLabel()
+    }
+    artwork.loading='eager'
+    $('.wind').before(artwork)
+  }
+  shift.addEventListener('pointerenter',loadNight,{once:true})
+  shift.addEventListener('focus',loadNight,{once:true})
   function updateSceneLabel(){
     const night=document.querySelector('.hero').classList.contains('night-on')
     shift.setAttribute('aria-pressed',String(night))
@@ -372,6 +426,7 @@
   }
   localize(updateSceneLabel)
   shift.onclick=()=>{
+    loadNight()
     document.querySelector('.hero').classList.toggle('night-on')
     updateSceneLabel()
     if(!quiet.matches&&shift.animate){

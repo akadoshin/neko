@@ -1,5 +1,5 @@
 'use strict'
-window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage})=>{
+window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=>{
   const dialog=document.querySelector('#mac-guide')
   const find=s=>dialog.querySelector(s)
   const screens=[...dialog.querySelectorAll('[data-screen]')]
@@ -43,7 +43,7 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage})=>{
   let total=0, filming=false,current='verify'
   const offsets=steps.map(({seconds})=>{const start=total; total+=seconds; return start})
   const position=id=>steps.findIndex(step=>step.id===id)
-  const base=()=> 'assets/mac/'+t('es','en')
+  const base=()=> assets+'mac/'+t('es','en')
   function activeChapter(index){
     if(index<0)return
     current=steps[index].id
@@ -129,7 +129,7 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage})=>{
     find('#mg-next').dataset.go=steps[index+1]?.id||'done'
     find('.mg-stop').hidden=!['launch','alert'].includes(id)
     if(!regular){
-      shot.src=id==='done'?'assets/duo-hug.svg':'assets/duo-cry.svg'
+      shot.src=assets+(id==='done'?'duo-hug.svg':'duo-cry.svg')
       shot.alt=''
     }
     find('#mg-enlarge').disabled=!regular

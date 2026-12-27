@@ -1,8 +1,38 @@
 # Neko website
 
-**Web/** contains the HTML, stylesheets, JavaScript and local assets. The production site needs no package manager. Serve it as static files, including under a subdirectory.
+**Web/** contains the bilingual templates, styles, scripts and original assets. The portable build runs from static files or a subdirectory. Production uses a build step to render each language at a separate address. No client framework or rendering service is required.
 
-The language switcher updates the home page, gallery and project page. Use **?lang=en** or **?lang=es** for a direct link. An explicit language in the URL takes precedence over the saved browser preference, then the browser language. The gallery changes the screenshot along with the caption. Use **?lang=en&view=profiles&device=iphone#galeria** to open a specific view. The other device value is **mac**.
+| Page | Spanish | English |
+| --- | --- | --- |
+| Home | [Home](https://neko.akadoshingames.co/) | [Home](https://neko.akadoshingames.co/en/) |
+| Project, privacy and licenses | [Project](https://neko.akadoshingames.co/proyecto) | [Project](https://neko.akadoshingames.co/en/project) |
+
+Public URLs determine the language. Old **?lang=en** and **?lang=es** links still work. The offline archive honors the query, saved preference and browser language in that order. Switching languages preserves gallery and guide state. To link a specific screen use **/en/?view=profiles&device=iphone#galeria** or set **device=mac**.
+
+## Search and sharing
+
+The public build creates localized HTML, reciprocal hreflang links, canonical URLs, social previews, structured data and an XML sitemap. It serves a bilingual 404 for unknown URLs. Keep the domain verification record active and submit **/sitemap.xml** to the matching URL-prefix property in Google Search Console. For a new domain, verify ownership independently. An optional meta token is supported for sites without DNS verification. Check the four URLs with JavaScript disabled before publishing. Do not supply a rating for the client based on ratings of shows.
+
+## Optional website analytics
+
+The production build selects the Neko stream only for its exact HTTPS origin. Forks need their own GA4 property and public measurement ID. Disable enhanced measurement on the web stream. Consent and event configuration must run before tag initialization to prevent automatic page views with query strings. The stream receives a fixed page path without query, fragment or referring address. Do not place credentials or Measurement Protocol secrets in the site.
+
+Visitors can accept, decline or change the choice in Analytics. The choice expires after 180 days. Host-only analytics cookies expire after at most 90 days. Withdrawal clears the site's analytics cookies. Global Privacy Control and Do Not Track disable collection. The desktop and iPhone applications are outside this integration.
+
+| Event | Meaning |
+| --- | --- |
+| page_view | First consented view of the document |
+| download_click | Click on a file link, with download_type mac, phone, sim or source. This is not a completed install. |
+| gallery_open | First interaction with the gallery or tour |
+| install_guide_open, install_video_play | Guide link and tutorial playback |
+| repository_click, support_click | Interest in source code or supporting the project |
+
+Run the following checks with Playwright configured as for the installation guide. The consent suite intercepts the tag instead of recording test traffic. After a release, check the actual collection request and Realtime report in a fresh browser session. A clean session should make no requests to Google before opt-in.
+
+```sh
+node --test Deploy/tests/seo.test.mjs
+node Tests/Web/Metrics.cjs
+```
 
 ## Product screenshots
 
@@ -58,6 +88,8 @@ If your static host accepts the ZIP sizes, deploy the site folder including **de
 | repository | NEKO_REPO | Public repository URL |
 | website | NEKO_SITE | Canonical URL used for sharing |
 | release | NEKO_RELEASE | Base URL for downloadable release assets |
+| measurementId | NEKO_GA_ID | Public GA4 web stream ID. Set to an empty string to disable. |
+| googleVerification | NEKO_GOOGLE_VERIFICATION | Optional public site verification token |
 
 The script writes local files. It leaves accounts, GitHub Pages settings and payment processing untouched.
 
@@ -72,8 +104,8 @@ NEKO_REPO=https://github.com/akadoshin/neko \
 NEKO_SITE=https://neko.akadoshingames.co/ \
 NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.9.3 \
 node Tools/site.mjs artifacts dist/web
-node Deploy/prepare.mjs dist/web
 npm ci --prefix Deploy
+node Deploy/prepare.mjs dist/web
 npm run check --prefix Deploy
 npm run dev --prefix Deploy
 ```

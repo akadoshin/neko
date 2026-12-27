@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#053795">
 <meta name="color-scheme" content="dark">
-<title data-en="Neko — One more before bed. Anime for Mac and iPhone">Neko — Uno más y a dormir. Para Mac y iPhone</title>
+<title data-en="Neko — Anime for Mac and iPhone · One more before bed">Neko — Anime para Mac y iPhone · Uno más y a dormir</title>
 <meta name="description" content="Descubre anime con Mika, guarda episodios y mira en compañía. Descarga Neko para Mac o compila la versión de iPhone. Gratis y de código abierto." data-en-content="Find anime with Mika, save episodes and watch together. Download Neko for Mac or build the iPhone app. Free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Neko — Uno más y a dormir." data-en-content="Neko — One more before bed.">
@@ -15,12 +15,14 @@
 <meta property="og:locale:alternate" content="en_US" data-en-content="es_CO">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="stylesheet" href="neko.css">
+<link rel="stylesheet" href="assets/mac-guide.css">
 <script defer src="assets/glyphs.js"></script>
 <script defer src="config.js"></script>
-<link rel="stylesheet" href="assets/mac-guide.css">
 <script defer src="assets/mac-steps.js"></script>
 <script defer src="assets/mac-guide.js"></script>
+<link rel="stylesheet" href="assets/metrics.css">
 <script defer src="neko.js"></script>
+<script defer src="assets/metrics.js"></script>
 </head>
 <body id="inicio">
 <a class="skip" href="#principal" data-en="Skip to content">Ir al contenido</a>
@@ -44,8 +46,8 @@
     </nav>
     <div class="end">
       <div class="language" role="group" aria-label="Idioma" data-en-label="Language" hidden>
-        <button type="button" lang="es" data-lang="es" aria-label="Español" aria-pressed="true" title="Español">ES</button>
-        <button type="button" lang="en" data-lang="en" aria-label="English" aria-pressed="false" title="English">EN</button>
+        <button type="button" lang="es" data-lang="es" aria-label="ES · Español" aria-pressed="true" title="Español">ES</button>
+        <button type="button" lang="en" data-lang="en" aria-label="EN · English" aria-pressed="false" title="English">EN</button>
       </div>
       <a href="#apoya" class="cup-link" aria-label="Invítame un café" data-en-label="Buy me a coffee"><svg aria-hidden="true"><use href="#cup"/></svg><span data-en="Buy me a coffee">Invítame un café</span></a>
       <button type="button" class="menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="links" data-en-label="Open menu"><i></i><i></i></button>
@@ -56,7 +58,6 @@
 <section class="hero" aria-labelledby="lema">
   <div class="art" aria-hidden="true">
     <picture><source media="(max-width:680px)" srcset="assets/cover-small.webp"><img src="assets/cover.webp" alt="" width="1817" height="866" fetchpriority="high"></picture>
-    <div class="night" aria-hidden="true"></div>
     <svg class="wind" viewBox="0 0 1800 866" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <path d="M775 555Q1251 208 1900 213M620 698Q1056 740 1870 478M830 360Q1456 137 1811 102M720 598Q1355 580 1900 510M725 691Q1320 850 1960 655M815 493Q1650 252 1850 322"/>
     </svg>
@@ -138,10 +139,10 @@
       </div>
       <button type="button" class="zoom" aria-haspopup="dialog" data-en="Expand"><i data-icon="fullscreen"></i>Ampliar</button>
     </div>
-    <button type="button" class="preview" aria-haspopup="dialog" aria-label="Ampliar captura">
+    <button type="button" class="preview" aria-haspopup="dialog" aria-label="Ampliar captura" data-en-label="Enlarge screenshot">
       <img alt="" loading="lazy" decoding="async">
     </button>
-    <noscript><style>.showcase-bar,.preview,.gallery .stepper,.tabs{display:none}</style><img src="assets/screens/10.9.3/es/home.webp" alt="Inicio personalizado de Neko en Mac" loading="lazy" width="1920" height="1263" style="height:auto"></noscript>
+    <noscript><style>.showcase-bar,.preview,.gallery .stepper,.tabs{display:none}</style><img src="assets/screens/10.9.3/es/home.webp" alt="Inicio personalizado de Neko en Mac" data-en-alt="Neko home screen on Mac" loading="lazy" width="1920" height="1263" style="height:auto"></noscript>
   </div>
 </section>
 <section class="party" id="juntos">
@@ -170,7 +171,7 @@
         <a class="mac-guide-link" href="#instalar-mac" aria-haspopup="dialog" hidden data-en="Mac installation guide"><i data-icon="shield"></i>Guía para instalar en Mac<i data-icon="right"></i></a>
         <a class="mac-guide-link" href="#video-mac" aria-haspopup="dialog" hidden data-en="Watch the video guide"><i data-icon="playRing"></i>Ver guía en video</a>
         <small class="mac-sign" data-en="Locally signed. This version has not been notarized by Apple.">Firma local. Apple no ha notarizado esta versión.</small>
-        <noscript><p>Si Apple no puede verificar Neko, consulta la <a href="https://support.apple.com/es-co/102445">guía de Apple</a>.</p></noscript>
+        <noscript><p data-en="If Apple can’t verify Neko, see">Si Apple no puede verificar Neko, consulta la <a href="https://support.apple.com/es-co/102445" data-en="Apple’s guide">guía de Apple</a>.</p></noscript>
       </article>
       <article id="iphone">
         <h3><svg aria-hidden="true"><use href="#phone"/></svg>iPhone</h3>
@@ -199,6 +200,7 @@
   </div>
 </section>
 <section class="support" id="apoya">
+  <img class="support-art" src="assets/night.webp" alt="" width="1881" height="836" loading="lazy" decoding="async">
   <div class="wrap">
     <div class="coffee-copy">
       <p class="eyebrow" data-en="Support Neko"><s></s>Apoya a Neko</p>
@@ -215,6 +217,7 @@
 <footer>
   <div class="wrap"><a href="#inicio" class="logo"><img src="assets/lockup.svg" width="109" height="32" alt="Neko, volver al inicio" data-en-alt="Neko, back to top"></a>
   <p data-en="Independent app. Titles, artwork and availability vary by provider.">Aplicación independiente. Los títulos, las imágenes y la disponibilidad dependen de cada proveedor.</p>
+  <button type="button" data-privacy hidden></button>
   <a href="proyecto.html#privacidad" data-en="Privacy">Privacidad</a><a href="proyecto.html#licencias" data-en="Credits">Créditos</a></div>
 </footer>
 <dialog id="viewer" aria-labelledby="tour-name">

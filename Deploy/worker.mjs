@@ -25,7 +25,7 @@ export default {
     if(found)return found
     const coffee=await sponsorPage(env.SPONSOR_LOGIN)
     const response=Response.json({coffee},{headers:{
-      'Cache-Control':'public, max-age=600', 'X-Content-Type-Options':'nosniff'
+      'Cache-Control':'public, max-age=600', 'X-Robots-Tag':'noindex', 'X-Content-Type-Options':'nosniff'
     }})
     ctx.waitUntil(cache.put(key,response.clone()))
     return response

@@ -10,6 +10,7 @@
   "assets": {
     "directory": "../dist/public",
     "binding": "ASSETS",
+    "not_found_handling": "404-page",
     "run_worker_first": ["/apoyo.json", "/assets/mac/es.mp4", "/assets/mac/en.mp4"]
   }
 }

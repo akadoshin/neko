@@ -27,6 +27,14 @@ cfg.coffee=link(NEKO_CAFE ?? cfg.coffee)
 cfg.repository=link(NEKO_REPO ?? cfg.repository)
 cfg.website=link(NEKO_SITE ?? cfg.website)
 cfg.release=link(NEKO_RELEASE ?? cfg.release)
+// Forks must opt in with their own public measurement ID.
+const official=cfg.website==='https://neko.akadoshingames.co/'
+const publicStream='G-EE137Z535S'
+cfg.measurementId=process.env.NEKO_GA_ID ?? (official?publicStream:'')
+if(cfg.measurementId&&!/^G-[A-Z0-9]{10}$/.test(cfg.measurementId))throw Error('Invalid Google Analytics measurement ID')
+if(!official&&cfg.measurementId===publicStream)throw Error('Use a separate GA4 property for your domain')
+cfg.googleVerification=process.env.NEKO_GOOGLE_VERIFICATION ?? ''
+if(cfg.googleVerification&&!/^[A-Za-z0-9_-]{20,128}$/.test(cfg.googleVerification))throw Error('Invalid verification token')
 const files=cfg.files
 for (const file of Object.values(files)) {
   if (basename(file)!==file || !/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('Invalid download filename')
