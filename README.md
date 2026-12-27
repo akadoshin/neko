@@ -1,0 +1,45 @@
+# Neko 10.5
+
+[Web de Neko](https://neko.akadoshingames.co/) · [Descargar](https://github.com/akadoshin/neko/releases/latest) · [Informar de un problema](https://github.com/akadoshin/neko/issues/new/choose)
+
+[Guía de novedades](Novedades.md) · [iPhone, widgets y actividad en vivo](iPhone/README.md) · [Mika](Mika.md) · [Web y aportes](Web-guide.md)
+
+Neko reúne búsqueda, fichas de series y películas, reproducción, perfiles y recomendaciones en una app para Mac y iPhone. Mika puede identificar obras a partir de pistas y consultar el índice local. Ver juntos permite compartir controles, mensajes y reacciones. Cada persona necesita su propio acceso al vídeo.
+
+## Ejecutar desde el código
+
+| Plataforma | Requisito | Inicio |
+| --- | --- | --- |
+| Mac | Apple Silicon, macOS 14 o posterior y herramientas de desarrollo de Apple | Ejecuta `./build.command` desde esta carpeta y abre `dist/Neko.app`. |
+| iPhone | iOS 17 o posterior y Xcode con el SDK adecuado | Abre `Neko.xcodeproj`, elige el esquema Neko, selecciona un simulador y pulsa ⌘R. Para un teléfono físico selecciona tu equipo en Signing & Capabilities y configura un identificador disponible. |
+| Ver juntos en distintas redes | Node.js 22 o posterior | Sigue la guía del [servidor opcional](Relay/README.md). La conexión entre equipos de una misma red puede funcionar directamente. |
+
+El proyecto de iPhone incluye las fuentes comunes y las adaptaciones táctiles de `iPhone/`. Para regenerarlo se usa `xcodegen generate -s Phone.yml`. La firma local de Mac sirve para desarrollo. La distribución a usuarios finales requiere revisar la firma y la notarización.
+
+## Datos y preferencias
+
+- Neko consulta servicios externos para actualizar el catálogo, consultar fichas y reproducir vídeos. El catálogo incluye fuentes de contenido para adultos. Algunos títulos, búsquedas y solicitudes de imágenes se comunican a sus respectivos servicios.
+- Los perfiles, las listas y las descargas son locales a cada instalación. Las funciones basadas en Apple Intelligence dependen de la versión del sistema y de los modelos disponibles.
+- Las claves de OpenAI, Anthropic y TMDB son opcionales. Guarda las tuyas fuera del repositorio. Los ejemplos con proveedores reales pueden generar cargos.
+- Algunas fuentes imponen restricciones de acceso, disponibilidad regional o suscripción. Usa solo recursos que estés autorizado a consultar o guardar. El código abierto de la aplicación no otorga derechos sobre los vídeos o las marcas de terceros.
+
+## Documentación
+
+- [Manual de Mac](MAC.md) y [diseño de la interfaz](Arte.md)
+- [Mika](Mika.md), [índice local](Tools/ExploreIndex.md) y [modelos multilingües](Tools/Multilingual.md)
+- [Rendimiento](Rendimiento.md) y [catálogo regional](Colombia.md)
+- [Atribuciones, licencias de los datos y recursos externos](THIRD_PARTY.md)
+
+## Comprobar una contribución
+
+Con Node.js 22 o posterior, desde la raíz, ejecuta `node --test Tests/*.test.cjs Tools/editorial.test.mjs`. Las pruebas adicionales de macOS están en `Tests/`. Para iPhone, usa ⌘U en un simulador de prueba. Revisa las instrucciones de cada prueba antes de iniciar las que consultan servicios de terceros.
+
+Describe qué cambió, cómo lo probaste y cuál es la procedencia de cualquier recurso nuevo. Elimina credenciales, datos de perfiles, material privado y enlaces temporales de los informes y capturas que compartas.
+
+## Sitio web
+
+Consulta la [guía de la landing y los aportes](Web-guide.md) para preparar las descargas, configurar tu página de apoyo y montar el sitio.
+
+## Licencia
+
+El código propio de Neko se distribuye bajo la [licencia MIT](LICENSE). Los datos, marcas, tipografías, modelos y recursos de terceros conservan sus condiciones y atribuciones indicadas en [THIRD_PARTY.md](THIRD_PARTY.md). Consulta también la [guía de contribuciones](CONTRIBUTING.md).

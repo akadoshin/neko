@@ -1,0 +1,59 @@
+.nr-source {font-size:12px;color:#c4c0ce;letter-spacing:.01em;margin-left:4px;font-weight:500}
+.nr-hints {display:flex;align-items:center;gap:11px;justify-content:space-between;margin:18px 0 8px;font-size:13px}
+.nr-criteria {color:var(--dim);line-height:1.45}
+.ns-studio .nr-interview {font-size:13px;color:var(--accent);padding:9px 6px;flex:none}
+.ns-studio .nr-interview:hover {color:var(--paper)}
+.ns-opinions .nr-read[aria-expanded=true],.ns-opinions .nr-read svg,.nr-name svg {color:var(--accent)}
+.description .nr-reader {width:100%;grid-column:1/-1;grid-row:5;order:5;flex-basis:100%;margin:7px 0 4px;padding:17px 20px;border-radius:2px 12px 12px 2px;border-left:3px solid var(--accent);background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 10%,transparent),#ffffff05);animation:detailEnter .25s var(--ease)}
+.nr-name,.nr-tags {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.nr-name {font-size:14px;font-weight:650}
+.nr-engine,.nr-reception {font-size:12px;color:#c1bec9;font-weight:480}
+.nr-framing {font-size:16px;font-weight:650;margin-top:10px}
+.description .nr-content .nr-line {font-size:14px;line-height:1.5;margin:6px 0 0;color:#e2dfe6;text-wrap:pretty}
+.nr-tags {margin-top:10px}
+.nr-tags span {display:flex;align-items:center;gap:7px;font-size:12px;padding-block:3px;color:var(--paper)}
+.nr-tags span+span:before {content:"";height:10px;width:2px;transform:skewX(-16deg);background:var(--accent)}
+.description .nr-reader {position:relative;isolation:isolate}
+.description .nr-reader:before {content:"";position:absolute;inset:0 0 0 auto;width:34%;pointer-events:none;z-index:-1;
+  background:radial-gradient(var(--accent) .75px,transparent 1px) 0 0/5px 5px;
+  mask-image:radial-gradient(ellipse at top right,#0007,transparent 70%)}
+.nr-name .neko-avatar {transform:rotate(-4deg)}
+.nr-cloud-head button:focus-visible {outline-offset:3px}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .nr-content .nr-tags:not(:empty) {animation:detailEnter .28s var(--ease) backwards}
+}
+.nr-reception {display:block;margin-top:12px}
+.nr-content :is(.nr-reception,.nr-line,.nr-tags):empty {display:none}
+@media(max-width:1000px){.ns-prompts {gap:4px}.ns-studio .ns-prompts button{padding-inline:7px}.nr-source{font-size:11px}.nr-hints{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.description .nr-reader{animation:none}}
+.nr-reviews {display:block;font-size:12px;color:#c1bec9;margin-top:3px}
+.nr-reviews:empty {display:none}
+.nr-cloud {margin-top:15px;padding-top:12px;border-top:1px solid #ffffff1a}
+.nr-cloud-head,.nr-cloud-controls,.nr-cloud-status,.nr-cloud button {display:flex;align-items:center;gap:7px}
+.nr-cloud-head {justify-content:space-between;flex-wrap:wrap;row-gap:10px}
+.nr-cloud-intro {display:grid;gap:2px;font-size:13px}
+.nr-cloud-intro small,.nr-cloud-status {font-size:12px;color:#c1bec9}
+.nr-cloud button {flex:none;justify-content:center;gap:6px;padding:6px 11px;min-height:32px;font-size:13px;font-weight:600;color:#f4f1fa;transition:color .2s}
+.nr-cloud button svg {color:var(--accent)}
+.nr-cloud button:not(:disabled):hover,.nr-cloud button:focus-visible {color:var(--accent)}
+.nr-cloud button:disabled {cursor:default;color:#c1bec9;border-color:transparent}
+.nr-cloud-controls[aria-busy=true] {opacity:.58}
+.nr-cloud-status {margin-top:10px}
+.nr-cloud-status:empty {display:none}
+.nr-cloud-status>svg {color:var(--accent);flex:none}
+@media(prefers-reduced-motion:no-preference){.nr-cloud-status .glyph-spinner{animation:spin 1s linear infinite}}
+.nr-cloud-status .nr-cloud-stop {margin-left:auto;padding:4px 7px;min-height:28px;font-size:12px}
+.nr-cloud-reading {margin-top:12px;overflow-wrap:anywhere;animation:detailEnter .22s var(--ease)}
+.nr-cloud-reading .nr-engine {color:var(--accent)}
+.nr-cloud-reading .nr-tags {margin-top:6px}
+@media(prefers-reduced-motion:reduce){.nr-cloud-reading{animation:none}.nr-cloud button{transition:none}}
+.nr-cloud-reading details.nr-engine {font-weight:500;color:var(--dim);margin-top:10px}
+.nr-cloud-reading details summary {cursor:pointer;font-size:12px}
+.nr-cloud-reading details summary:hover {color:var(--accent)}
+.nr-cloud-reading details small {display:block;overflow-wrap:anywhere;font-size:12px;margin-top:6px}
+.nr-cloud-reading .nr-affinity {color:var(--accent);margin-top:7px;font-size:14px;line-height:1.45}
+.ns-answer .nr-cloud {margin:14px 0 4px;background:#ffffff04;padding:10px 14px;border:1px solid var(--line);border-radius:10px}
+.ns-answer .nr-cloud .nr-line{font-size:15px;line-height:1.48}
+.ns-answer .nr-cloud .nr-tags{display:flex;flex-wrap:wrap;gap:6px}
+.ns-answer .nr-cloud .nr-cloud-intro{min-width:0;max-width:100%;overflow-wrap:anywhere}
+

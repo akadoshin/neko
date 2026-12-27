@@ -1,0 +1,518 @@
+;(()=>{
+  'use strict'
+  const list=v=>Array.isArray(v)?v:[]
+  const num=n=>/^\d{1,5}(\.\d{1,3})?$/.test(String(n))
+  const id=r=>(r.source||'jk')+'/'+r.slug
+  const clean=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  const text=(s,n=180)=>typeof s==='string'?s.slice(0,n).trim():''
+  const safe=r=>r&&typeof r.slug==='string'&&/[a-z0-9]/i.test(r.slug)&&/^(jk|tio|av|yt)$/.test(r.source||'jk')&&/^[\w.-]{1,290}$/.test(r.slug)&&!!text(r.title)&&!r.isAdult&&!r.adult
+  const stamp=t=>Number.isFinite(t)&&t>0&&t<=Date.now()+3600000?t:0
+  const seconds=n=>Number.isFinite(n)&&n>=0&&n<86400?n:0
+  const two=n=>String(Math.floor(n)).padStart(2,'0')
+  const clock=t=>(t>=3600?Math.floor(t/3600)+':'+two(t/60%60):Math.floor(t/60))+':'+two(t%60)
+  const reduced=r=>({source:r.source||'jk',slug:r.slug,title:text(r.title),type:text(r.type,50),year:text(String(r.year||''),4),genres:list(r.genres).map(s=>text(s,40)).filter(Boolean).slice(0,12),
+    ...(num(r.number)?{number:String(r.number),seconds:seconds(r.seconds),duration:seconds(r.duration),seenAt:stamp(r.seenAt),completed:r.completed===true,next:num(r.next)?String(r.next):''}:{})})
+  const keys=v=>list(v).filter(k=>typeof k==='string'&&/^(jk|tio|av|yt)\/[\w.-]{1,290}$/.test(k)).slice(0,200)
+  function restore(x){
+    return {auto:keys(x?.auto),intros:Object.fromEntries(Object.entries(x?.intros||{}).filter(([k,v])=>keys([k]).length&&Number.isInteger(v)&&v>0&&v<=600).slice(-200)),
+      pins:list(x?.pins).filter(p=>safe(p?.row)&&num(p.row.number)&&seconds(p.time)===p.time).slice(0,300).map(p=>({row:reduced(p.row),time:p.time,label:text(p.label,80)}))}
+  }
+  function subtitles(data){
+    const time=s=>s.replace(',','.').split(':').reduce((a,n)=>a*60+Number(n),0)
+    const cues=[]
+    for(const block of data.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split(/\n[ \t]*\n/)){
+      const parts=block.trim().split('\n')
+      const line=parts.findIndex(s=>s.includes('-->'))
+      if(line<0)continue
+      const range=parts[line].match(/^\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})\s+-->\s+((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})(?:\s.*)?$/)
+      if(!range)continue
+      const start=time(range[1]),end=time(range[2]),value=parts.slice(line+1).join('\n').replace(/<[^>]*>|\{\\[^}]*\}/g,'').slice(0,512).trim()
+      if(value&&end>start&&end<86400)cues.push({start,end,value})
+      if(cues.length===15000)break
+    }
+    return cues.sort((a,b)=>a.start-b.start)
+  }
+  function activeCue(cues,at){
+    let l=0,r=cues.length
+    while(l<r){const m=(l+r)>>1;if(cues[m].start<=at)l=m+1;else r=m}
+    return cues.slice(Math.max(0,l-4),l).filter(c=>c.end>at).map(c=>c.value).join('\n')
+  }
+  function saga(show,index){
+    const root=s=>clean(s.split(/[:：]/)[0]).replace(/\s+(?:\d+(?:st|nd|rd|th)?(?: season)?|season \d+|movie|pelicula|ova|final season|ii|iii|iv)$/,'').trim()
+    const name=root(show.title),byID=new Map(index.map(row=>[id(row),row])),out=new Map()
+    const push=row=>{if(safe(row))out.set(id(row),{...byID.get(id(row)),...row})}
+    if(name.length>=4)for(const row of index)if(root(row.title)===name)push(row)
+    for(const row of list(show.seriesLinks))push(row)
+    push(show)
+    return [...out.values()].sort((a,b)=>(+a.year||9999)-(+b.year||9999)||a.title.localeCompare(b.title,'es',{numeric:true})).slice(0,100)
+  }
+  function yearStats(history,year){
+    const rows=history.filter(h=>stamp(h.seenAt)&&new Date(h.seenAt).getFullYear()===year)
+    const titles=new Map(),genres=new Map()
+    let duration=0,finished=0
+    for(const row of rows){
+      titles.set(id(row),(titles.get(id(row))||0)+1)
+      for(const g of list(row.genres))genres.set(g,(genres.get(g)||0)+1)
+      duration+=Math.min(seconds(row.seconds),seconds(row.duration)||seconds(row.seconds))
+      if(row.completed||row.duration>0&&row.seconds>=Math.max(row.duration-12,row.duration*.85))finished++
+    }
+    return {rows,titles:titles.size,finished,minutes:Math.floor(duration/60),genres:[...genres].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([s])=>s)}
+  }
+  function tonight(rows,budget){
+    let room=budget
+    const result=[],used=new Set()
+    for(const row of rows){
+      const minutes=Math.ceil(row.minutes)
+      if(minutes>room||!(minutes>0)||used.has(id(row)))continue
+      result.push({...row,minutes});used.add(id(row));room-=minutes
+      if(result.length===5)break
+    }
+    return result
+  }
+  function snapshot(state,remember){
+    const valid=row=>safe(row)&&remember(row)
+    const serialize=rows=>list(rows).filter(safe).map(reduced)
+    return {format:'neko-journal-1',date:Date.now(),saved:serialize(state.saved),history:serialize(state.history.filter(valid)),likes:serialize(state.likes),
+      dislikes:serialize(state.dislikes),genres:state.genres,avoidGenres:state.avoidGenres,pins:restore(state.journal).pins.filter(p=>valid(p.row))}
+  }
+  function merge(state,input,remember){
+    if(input?.format!=='neko-journal-1'||!Array.isArray(input.saved)||!Array.isArray(input.history))throw Error('Archivo de perfil incorrecto.')
+    const combine=(a,b,key)=>{
+      const m=new Map(a.map(r=>[key(r),r]))
+      for(const row of b){
+        const old=m.get(key(row))
+        if(!old||stamp(row.seenAt)>stamp(old.seenAt))m.set(key(row),row)
+      }
+      return [...m.values()]
+    }
+    const collect=k=>list(input[k]).slice(0,10000).filter(safe).map(reduced)
+    const next={...state}
+    next.saved=combine(state.saved,collect('saved'),id)
+    const choice=new Set([...state.likes,...state.dislikes].map(id))
+    for(const key of ['likes','dislikes'])next[key]=combine(state[key],collect(key).filter(r=>!choice.has(id(r))),id).slice(0,200)
+    const taken=new Set([...state.genres,...state.avoidGenres])
+    for(const key of ['genres','avoidGenres'])next[key]=[...new Set([...state[key],...list(input[key]).map(x=>text(x,40)).filter(g=>g&&!taken.has(g))])].slice(0,64)
+    next.history=combine(state.history,collect('history').filter(r=>r.number&&remember(r)),r=>id(r)+'/'+r.number).sort((a,b)=>stamp(b.seenAt)-stamp(a.seenAt))
+    const pins=restore({pins:input.pins}).pins.filter(p=>remember(p.row))
+    next.journal={...state.journal,pins:combine(state.journal.pins,pins,p=>id(p.row)+'/'+p.row.number+'/'+p.time).slice(0,300)}
+    if(new TextEncoder().encode(JSON.stringify(next)).length>=5900000)throw Error('El perfil combinado supera el espacio disponible.')
+    return next
+  }
+  function connect(api){
+    const {el,btn,icon,state,pack,persist,pic,cover,remember,sameShow,completed,shelf}=api
+    state.journal??=restore()
+    const enabled=row=>safe(row)&&remember(row)&&!globalThis.nekoLimitPrefetch&&state.journal.auto.includes(id(row))
+    const action=(label,fn,glyph='glint')=>btn('nj-button',label,fn,glyph,18)
+    const hint=s=>el('p','nj-info',s)
+    function modal(title,host=document.body){
+      const d=el('dialog','nj'),head=el('div','nj-head'),body=el('div','nj-body')
+      head.append(icon('mascot',34),el('h2','',title),btn('nj-close','Cerrar',()=>d.close(),'close',19,false))
+      d.setAttribute('aria-label',title)
+      d.append(head,body);host.append(d)
+      d.onclose=()=>d.remove()
+      d.addEventListener('keydown',e=>e.stopPropagation())
+      d.onclick=e=>{if(e.target===d&&e.clientX>=0){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close()}}
+      d.showModal()
+      return {d,head,body}
+    }
+    function picker(accept,limit,fn){
+      const profile=accept.includes('json')
+      const pick=el('label','nj-pick'),file=el('input'),feedback=hint('')
+      file.type='file';file.accept=accept
+      const label=profile?'Importar perfil':'Elegir archivo'
+      file.setAttribute('aria-label',profile?label:'Cargar subtítulos')
+      const fail=reason=>{
+        feedback.classList.add('nj-error')
+        feedback.textContent=reason
+      }
+      pick.append(icon('folder',19),el('span','',label),file)
+      feedback.setAttribute('role','status')
+      let revision=0
+      file.onchange=async()=>{
+        const f=file.files?.[0]
+        if(!f)return
+        const ticket=++revision
+        const current=()=>ticket===revision&&file.isConnected&&file.closest('dialog')?.open
+        file.closest('.nj-body')?.querySelector('.nj-merge')?.remove()
+        file.value=''
+        feedback.classList.remove('nj-error')
+        feedback.textContent=''
+        if(f.size>limit){fail('El archivo es demasiado grande. Máximo '+(limit/1000000).toLocaleString('es-CO')+' MB.');return}
+        try{
+          const value=await f.text()
+          if(current())fn(value,feedback,f.name,fail)
+        }catch{if(current())fail('No pude leer este archivo. Comprueba el formato.')}
+      }
+      return [pick,feedback]
+    }
+    function selectBox(field){
+      const box=el('div','nj-select')
+      box.append(field,icon('down',15))
+      return box
+    }
+    function stepper({label,initial,min,max,unit,apply}){
+      const signed=unit==='delay',step=signed ? 0.1 : 1
+      const box=el('div','nj-step'),input=el('input'),warning=el('p','nj-warning')
+      warning.setAttribute('role','alert')
+      input.type='text';input.inputMode=signed?'decimal':'numeric'
+      input.setAttribute('aria-label',label)
+      input.setAttribute('aria-description',signed?'Los valores positivos retrasan los subtítulos y los negativos los adelantan.':'Escribe minutos y segundos separados por dos puntos o el total en segundos.')
+      input.placeholder=signed?'0,0':'m:ss'
+      input.maxLength=9
+      const format=n=>signed?n.toFixed(1).replace('.',','):clock(n)
+      function read(){
+        const raw=input.value.trim()
+        if(!raw)return NaN
+        if(signed)return /^[+-]?(?:\d+(?:[.,]\d?)?|[.,]\d)$/.test(raw)?Number(raw.replace(',','.')):NaN
+        const parts=raw.match(/^(\d{1,2}):([0-5]\d)$/)
+        return parts?+parts[1]*60+Number(parts[2]):/^\d+$/.test(raw)?+raw:NaN
+      }
+      const valid=n=>Number.isFinite(n)&&n>=min&&n<=max
+      function write(n){
+        input.value=valid(n)?format(n):''
+        input.removeAttribute('aria-invalid')
+        warning.textContent=''
+      }
+      function commit(){
+        const n=read()
+        if(!valid(n)){
+          input.setAttribute('aria-invalid','true')
+          warning.textContent=signed?'Indica un desfase entre −300 y 300 s, con un decimal como máximo.':'Escribe un tiempo de 0:01 a '+clock(max)+' o el total en segundos.'
+          return null
+        }
+        write(n)
+        apply?.(n)
+        return n
+      }
+      function move(direction){
+        const n=read()
+        const value=valid(n)?n:(valid(initial)?initial:0)
+        write(Math.min(max,Math.max(min,Math.round((value+direction*step)*10)/10)))
+        commit()
+      }
+      const less=btn('nj-nudge',signed?'Adelantar 0,1 segundos':'Restar un segundo',()=>move(-1),'remove',16,false)
+      const more=btn('nj-nudge',signed?'Retrasar 0,1 segundos':'Sumar un segundo',()=>move(1),'plus',16,false)
+      input.onkeydown=e=>{
+        if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?1:-1)}
+        if(signed&&e.key==='Enter'){e.preventDefault();if(commit()!==null)input.blur()}
+      }
+      input.oninput=()=>{input.removeAttribute('aria-invalid');warning.textContent=''}
+      input.onchange=commit
+      input.onfocus=()=>input.select()
+      box.append(less,input,more)
+      write(initial)
+      return {box,warning,commit,input}
+    }
+    const known=()=>NekoExplore.index().filter(safe)
+    function open(show=null,ctx=null){
+      const {d,body}=modal(show?'Ruta de saga':'Mi bitácora')
+      const tabs=el('div','nj-tabs'),content=el('section','nj-page')
+      tabs.setAttribute('role','group')
+      tabs.setAttribute('aria-label',show?'Secciones de la saga':'Secciones de la bitácora')
+      globalThis.NekoWelcome?.navigate(tabs)
+      body.before(tabs)
+      body.append(content)
+      let revision=0,budget=60
+      function tab(label,draw,glyph){
+        const b=action(label,()=>{
+          for(const c of tabs.children)c.setAttribute('aria-pressed',String(c===b))
+          body.scrollTop=0
+          content.setAttribute('aria-label',label)
+          content.replaceChildren()
+          draw(++revision)
+        },glyph)
+        tabs.append(b)
+      }
+      function card(row,subtitle,run){
+        const b=el('button','nj-card'),col=el('span','')
+        b.type='button';col.append(el('strong','',row.title),el('small','',subtitle))
+        if(row.slug)b.append(pic(cover(row),'',true))
+        b.append(col,icon(run?'play':'right',20))
+        b.onclick=()=>{d.close();if(run)run();else api.details(row)}
+        content.append(b)
+      }
+      const index=known(),byID=new Map(index.map(r=>[id(r),r]))
+      const tracked=[...state.saved,...state.history].filter(safe)
+      if(show){
+        tab('Versiones',()=>{
+          const list=saga(show,index)
+          content.append(hint('Por año de estreno. Las películas y otras adaptaciones se muestran por separado. Puedes elegir por dónde seguir.'))
+          const rows=state.history.filter(r=>sameShow(r,show)&&remember(r))
+          const done=rows.filter(completed)
+          if(rows.length){
+            const next=api.preferred(show)
+            content.append(el('strong','nj-stat',done.length+(done.length===1?' episodio completo':' episodios completos')+(next?(next.seconds?' · Retoma el ':' · Sigue el ')+next.number:'')))
+            if(state.assistantAI&&done.length){
+              const nums=done.map(r=>+r.number).sort((a,b)=>a-b)
+              let through=0
+              for(const n of nums)if(n===through+1)through++
+              if(through&&NekoTaste.format(show)==='series'&&safe(show))content.append(action('Recordar sin spoilers',()=>{
+                d.close()
+                const following=ctx.episodes().some(row=>Number(row.number)===through+1)
+                api.ask('Recuerda lo ocurrido en «'+show.title+'» hasta el episodio '+through+', sin spoilers.',
+                  {...pack(show),recap:{through,following}})
+              }))
+            }
+          }
+          for(const r of list){
+            const status=sameShow(show,r)?'En pantalla':api.preferred(r)?'Continuar':state.history.some(x=>sameShow(x,r)&&completed(x))?'Con progreso':''
+            card(r,[r.year,r.type||'Edición',status].filter(Boolean).join(' · '))
+          }
+        },'related')
+        if(remember(show))tab('Avance',()=>{
+          const episodes=ctx.episodes().filter(r=>num(r.number))
+          if(!episodes.length){content.append(hint('Espera a que se carguen los episodios y vuelve a abrir la ficha.'));return}
+          const field=el('select','nj-file')
+          field.setAttribute('aria-label','Último episodio visto')
+          for(const r of episodes)field.add(new Option('Episodio '+r.number,r.number))
+          field.value=String(api.preferred(show)?.number||episodes[0].number)
+          content.append(hint('Marca los episodios anteriores y el que elijas. Puedes deshacerlo antes de cerrar.'),selectBox(field))
+          const save=action('Marcar hasta aquí',()=>{
+            const end=episodes.findIndex(r=>r.number===field.value)
+            if(end<0)return
+            const before=state.history.slice()
+            const keys=new Set(episodes.slice(0,end+1).map(r=>String(r.number)))
+            const others=before.filter(h=>!keys.has(String(h.number))||!sameShow(h,show))
+            const next=episodes.slice(0,end+1).reverse().map(r=>({...api.historyRecord(r),seenAt:Date.now(),completed:true,dismissed:false}))
+            if(new TextEncoder().encode(JSON.stringify([...next,...others])).length>5000000){content.append(hint('No hay espacio suficiente para este cambio.'));return}
+            const update=rows=>{shelf.reset(rows);persist();api.refresh();ctx.refresh()}
+            update([...next,...others]);field.disabled=true
+            save.replaceWith(action('Deshacer',()=>{update(before);tabs.children[1].click()},'history'))
+            content.append(hint('Marcados hasta el episodio '+field.value+'.'))
+          },'check')
+          content.append(save)
+        },'eye')
+        if(safe(show)&&remember(show))tab('Descargas',()=>{
+          const draw=()=>{
+            const active=state.journal.auto.includes(id(show))
+            content.replaceChildren(hint('Al reproducir un episodio de esta serie en una red sin restricciones, Neko guardará automáticamente el archivo directo si la fuente lo permite. No se incluyen canales externos ni vídeos protegidos. Usa esta opción solo para copias autorizadas.'),
+              action(active?'Desactivar para esta serie':'Guardar al reproducir',()=>{
+                state.journal.auto=active?state.journal.auto.filter(k=>k!==id(show)):[id(show),...state.journal.auto].slice(0,200)
+                persist();draw()
+              },active?'check':'download'))
+          };draw()
+        },'download')
+      }else{
+        tab('Esta noche',()=>{
+          const plan=el('div','nj-input')
+          const slider=el('input'),label=el('output')
+          slider.type='range';slider.min=10;slider.max=240;slider.step=5;slider.value=budget;slider.setAttribute('aria-label','Tiempo disponible en minutos')
+          const candidates=[],seen=new Set()
+          for(const r of [...api.continuing(),...state.saved,...index.filter(r=>state.genres?.some(g=>r.genres?.includes(g))&&!state.avoidGenres?.some(g=>r.genres?.includes(g)))]){
+            if(!safe(r)||seen.has(id(r))||!r.number&&state.history.some(h=>id(h)===id(r)&&completed(h))||state.dislikes.some(h=>id(h)===id(r)))continue
+            seen.add(id(r))
+            const meta={...byID.get(id(r)),...r}
+            const minutes=r.duration>0?(r.duration-(r.seconds||0))/60:NekoTaste.runtime(meta)
+            if(minutes>0)candidates.push({...meta,minutes})
+            if(candidates.length>=120)break
+          }
+          const draw=()=>{
+            slider.style.setProperty('--budget',((slider.value-slider.min)/(slider.max-slider.min))*100+'%')
+            budget=+slider.value;label.textContent=budget+' min'
+            slider.setAttribute('aria-valuetext',budget+' minutos')
+            while(content.lastChild&&content.lastChild!==plan)content.lastChild.remove()
+            const rows=tonight(candidates,budget)
+            content.append(hint(rows.length?'Un episodio o película por título. El cálculo usa el tiempo restante o la duración de la ficha.':'Prueba con más tiempo o guarda títulos con duración en Mi lista.'))
+            for(const r of rows)card(r,(r.number?'Episodio '+r.number+' · ':'')+r.minutes+' min',r.number?()=>api.play(r):null)
+          }
+          slider.oninput=draw;plan.append(label,slider);content.append(plan);draw()
+        },'clock')
+        tab('Calendario',async ticket=>{
+          const last=api.now().filter(safe)
+          function recent(){
+            if(last.length)content.append(el('h3','','Recién publicados'))
+            for(const row of last.slice(0,16))card(row,[row.date,row.number?'Episodio '+row.number:''].filter(Boolean).join(' · '))
+          }
+          const info=hint(state.ratingsOnline?'Consultando emisiones…':'Las consultas en línea están desactivadas.')
+          content.append(info)
+          if(!state.ratingsOnline){recent();return}
+          try{
+            const events=JSON.parse(await window.webkit.messageHandlers.trends.postMessage({value:'calendar',profileID:globalThis.profileBook?.active,session:globalThis.nekoSession}))
+            if(revision!==ticket||!d.open)return
+            const upcoming=list(events).filter(row=>row.date*1000>Date.now())
+            info.textContent=upcoming.length?'Próximas emisiones en tu hora local · AniList. La disponibilidad puede variar.':'No hay próximas emisiones confirmadas.'
+            const matches=new Map([...index,...tracked].map(r=>[clean(r.title),r]))
+            let day=''
+            for(const row of upcoming){
+              const when=new Date(row.date*1000),key=when.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})
+              if(day!==key){day=key;content.append(el('h3','',key))}
+              const item=matches.get(clean(row.name))
+              const sub=when.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})+' · Ep. '+row.episode
+              card(item||{title:row.name},sub+(item&&tracked.includes(item)?' · En tu perfil':''),item?null:()=>api.search(row.name))
+            }
+          }catch{if(revision!==ticket)return;info.textContent='Sin conexión al calendario. Puedes consultar los últimos estrenos.'}
+          recent()
+        },'year')
+        tab('Escenas',()=>{
+          const pins=state.journal.pins.filter(p=>remember(p.row))
+          if(!pins.length)content.append(hint('En los ajustes del reproductor, guarda una escena para volver aquí.'))
+          for(const [index,p] of pins.entries()){
+            card(p.row,NekoCinema.part(p.row)+' · '+clock(p.time)+' · '+p.label,()=>api.play({...p.row,jumpTime:p.time}))
+            const cardNode=content.lastElementChild,line=el('div','nj-pin')
+            const remove=action('Quitar escena',()=>{
+              state.journal.pins=state.journal.pins.filter(x=>x!==p)
+              persist()
+              const next=(line.nextElementSibling||line.previousElementSibling)?.querySelector('.nj-card')
+              line.remove()
+              if(!next)tabs.children[2].click()
+              ;(next||tabs.children[2]).focus()
+            },'clear')
+            remove.setAttribute('aria-label','Quitar escena '+(index+1)+' · '+p.row.title+' · '+p.label)
+            remove.title='Quitar escena'
+            cardNode.replaceWith(line)
+            line.append(cardNode,remove)
+          }
+        },'bookmark')
+        tab('Mi año',()=>{
+          const years=[...new Set([new Date().getFullYear(),...state.history.filter(h=>safe(h)&&remember(h)&&stamp(h.seenAt)).map(h=>new Date(h.seenAt).getFullYear())])]
+          const select=el('select','nj-file')
+          select.setAttribute('aria-label','Año')
+          for(const y of years)select.add(new Option(y,y))
+          const yearBox=selectBox(select)
+          content.append(yearBox)
+          const draw=()=>{
+            const stats=yearStats(state.history.filter(h=>safe(h)&&remember(h)),+select.value)
+            while(content.lastChild!==yearBox)content.lastChild.remove()
+            content.append(el('strong','nj-stat',stats.titles+(stats.titles===1?' título':' títulos')+' · '+stats.finished+(stats.finished===1?' reproducción completa':' reproducciones completas')),hint('Progreso acumulado en el historial con fecha, '+stats.minutes+' min. '+stats.genres.join(' · ')))
+            const used=new Set()
+            for(const row of stats.rows)if(!used.has(id(row))){used.add(id(row));card(row,[row.year,row.type].filter(Boolean).join(' · '))}
+          }
+          select.onchange=draw;draw()
+        },'history')
+        tab('Sincronizar',()=>{
+          content.append(el('h3','','Tu perfil en otro dispositivo'),hint('Exporta un archivo privado con tu progreso, lista, escenas y gustos. Al importarlo, puedes revisar el resumen antes de combinar los perfiles. Se conserva el progreso más reciente.'),hint('El archivo contiene datos personales. Excluye claves, conversaciones, vídeos y títulos para adultos.'),
+            action('Exportar perfil',()=>api.export(JSON.stringify(snapshot(state,remember))),'download'),
+            ...picker('.json,application/json',6000000,(str,feedback)=>{
+              const input=JSON.parse(str),next=merge(state,input,remember)
+              const saved=next.saved.length,history=next.history.length
+              feedback.textContent='Al combinar tendrás '+saved+(saved===1?' título guardado':' títulos guardados')+' y '+history+(history===1?' registro de progreso.':' registros de progreso.')
+              const confirm=action('Combinar con este perfil',()=>{
+                Object.assign(state,next);shelf.reset(next.history);persist();api.refresh();d.close();api.notice('Perfil combinado')
+              },'check')
+              confirm.classList.add('nj-merge');content.append(confirm)
+            }))
+        },'history')
+      }
+      tabs.firstChild.click()
+    }
+    function sceneEditor(body,d,row,instant,length){
+      const rail=el('div','nj-timeline')
+      rail.append(icon('clock',18),el('strong','',clock(instant)))
+      if(length){
+        const track=el('span','nj-track')
+        track.style.setProperty('--position',Math.min(100,instant/length*100)+'%')
+        rail.append(track,el('span','',clock(length)))
+      }
+      const scene=el('form','nj-scene')
+      const input=el('input','nj-file')
+      input.placeholder='Nombre (opcional)'
+      input.maxLength=80
+      input.setAttribute('aria-label','Nombre de la escena')
+      const save=action('Guardar escena',()=>{
+        state.journal.pins.unshift({row:reduced(row),time:instant,label:input.value.trim()||'Escena'})
+        state.journal.pins.length=Math.min(300,state.journal.pins.length)
+        persist();d.close();api.notice('Escena guardada')
+      },'bookmark')
+      save.classList.add('nj-primary')
+      scene.onsubmit=e=>{e.preventDefault();save.click()}
+      scene.append(input,save)
+      body.append(rail,scene)
+    }
+    function introEditor(body,d,row,instant,length,refresh){
+      const max=length?Math.min(600,Math.ceil(length)-1):600
+      if(max<1)return
+      const key=id(row),saved=state.journal.intros[key]
+      const intro=el('section','nj-section'),title=el('h3'),rowBox=el('div','nj-choices')
+      title.append(icon('next',20),el('span','','Fin de la apertura'))
+      const timer=stepper({label:'Fin de la apertura en segundos',initial:saved??instant,min:1,max})
+      const save=action(saved?'Actualizar salto':'Usar este punto',()=>{
+        const value=timer.commit()
+        if(value===null){timer.input.focus();return}
+        state.journal.intros[key]=value
+        persist();refresh();d.close()
+      },'check')
+      timer.input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save.click()}})
+      rowBox.append(timer.box,save)
+      if(saved){
+        const remove=action('Quitar salto',()=>{
+          delete state.journal.intros[key];persist();refresh();d.close()
+        },'clear')
+        remove.classList.add('nj-remove')
+        rowBox.append(remove)
+      }
+      intro.append(title,hint('El salto se aplica a cada episodio de esta edición.'),rowBox,timer.warning)
+      body.append(intro)
+    }
+    function playback(row){
+      return {mount:({panel,player,seek,time,duration,close,offline})=>{
+        const canMark=safe(row)&&remember(row)&&num(row.number)
+        const overlay=el('div','nj-subtitle'),skip=action('Saltar apertura',()=>seek(state.journal.intros[id(row)]),'next')
+        skip.classList.add('nj-skip');skip.hidden=true;overlay.hidden=true
+        player.append(overlay,skip)
+        let cues=[],offset=0,filename=''
+        const update=t=>{
+          const value=cues.length?activeCue(cues,t-offset):''
+          if(value!==overlay.textContent)overlay.textContent=value
+          overlay.hidden=!value
+          const end=canMark?state.journal.intros[id(row)]:0
+          skip.hidden=!(t>=0&&end>t+1&&end<duration()&&!globalThis.nekoMini)
+        }
+        const title=canMark?'Escenas y subtítulos':'Subtítulos'
+        const toggle=btn('np-button nj-button nj-launch',title,()=>{
+          close()
+          const {body,d,head}=modal(title,player)
+          d.classList.add('nj-editor')
+          if(canMark){
+            const instant=Math.floor(seconds(time())),length=seconds(duration())
+            const subtitle=el('small','nj-context'),part=NekoCinema.part(row)
+            subtitle.append(el('span','',row.title))
+            if(part)subtitle.append(el('span','',' · '+part))
+            subtitle.title=subtitle.textContent
+            head.querySelector('h2').append(subtitle)
+            sceneEditor(body,d,row,instant,length)
+            if(!NekoCinema.solo(NekoCinema.format(row)))introEditor(body,d,row,instant,length,()=>update(time()))
+          }
+          const section=el('section','nj-section'),line=el('div','nj-import'),details=el('div','nj-details')
+          const heading=el('h3'),name=hint(''),tools=el('div','nj-offset')
+          heading.append(icon('subtitles',20),el('span','','Subtítulos locales'))
+          const delay=stepper({label:'Desfase en segundos',initial:offset,min:-300,max:300,unit:'delay',
+            apply:n=>{offset=n;update(time())}})
+          const remove=action('Quitar subtítulos',()=>{
+            cues=[];filename='';offset=0;update(time());d.close()
+          },'clear')
+          remove.classList.add('nj-remove')
+          const draw=()=>{
+            name.textContent=filename||'SRT o WebVTT'
+            name.title=filename
+            pick.querySelector('span').textContent=filename?'Cambiar archivo':'Elegir archivo'
+            pick.querySelector('input').setAttribute('aria-label',filename?'Cambiar subtítulos':'Cargar subtítulos')
+            tools.hidden=!cues.length
+          }
+          const [pick,status]=picker('.srt,.vtt,text/vtt,text/plain',2500000,(str,out,file,fail)=>{
+            const next=subtitles(str)
+            if(!next.length){
+              fail('No encontré subtítulos válidos.'+(cues.length?' Se mantiene el archivo anterior.':''))
+              return
+            }
+            cues=next
+            filename=file
+            draw();update(time())
+            out.textContent=cues.length+(cues.length===1?' subtítulo cargado.':' subtítulos cargados.')
+          })
+          details.append(heading,name);line.append(details,pick)
+          const group=el('div','nj-choices')
+          group.append(delay.box,remove)
+          tools.append(hint('Desfase en segundos · − adelanta, + retrasa'),group,delay.warning)
+          draw()
+          section.append(line,status,tools)
+          body.append(section)
+        },'subtitles',20)
+        toggle.append(icon('right',15))
+        panel.append(toggle)
+        return {update,auto:()=>!offline&&enabled(row)}
+      }}
+    }
+    return {open,playback,auto:enabled}
+  }
+  globalThis.NekoJournal=Object.freeze({connect,restore,subtitles,activeCue,yearStats,saga,tonight,snapshot,merge})
+})()

@@ -1,0 +1,142 @@
+import SwiftUI
+import WidgetKit
+
+@main struct NekoWidgets:WidgetBundle {
+    var body:some Widget {
+        Pocket()
+        WatchPanel()
+    }
+}
+
+extension Color {
+    static let neko = Color(red:1,green:0.47,blue:0.30)
+    static let paper = Color(red:1,green:0.97,blue:0.94)
+    static let ink = Color(red:0.07,green:0.065,blue:0.09)
+}
+
+struct Cat:View {
+    var size:CGFloat = 32
+    var body:some View {
+        Image("Logo").resizable().scaledToFit().frame(width:size,height:size).accessibilityHidden(true)
+    }
+}
+
+struct Lines:View {
+    var body:some View {
+        GeometryReader {reader in
+            ZStack {
+                Color.ink
+                Path { p in
+                    let w=reader.size.width,h=reader.size.height
+                    p.move(to:CGPoint(x:w*0.91,y:0))
+                    p.addLine(to:CGPoint(x:w*0.49,y:h))
+                    p.addLine(to:CGPoint(x:w,y:h))
+                    p.addLine(to:CGPoint(x:w,y:0))
+                    p.closeSubpath()
+                }.fill(Color.neko.opacity(0.09))
+                Canvas { canvas,size in
+                    for row in 0..<8 {
+                        for col in 0..<(10-row) {
+                            let r=CGFloat(11-row-col)*0.15
+                            let point=CGRect(x:size.width-7-CGFloat(col*6),y:CGFloat(6+row*6),width:r*2,height:r*2)
+                            canvas.fill(Path(ellipseIn:point),with:.color(Color.neko.opacity(0.68)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PocketTime:TimelineEntry {
+    let date:Date
+    var dayPart:String {
+        switch Calendar.current.component(.hour,from:date) {
+        case 5..<12:"Esta mañana"
+        case 12..<18:"Esta tarde"
+        default:"Esta noche"
+        }
+    }
+}
+
+private struct Schedule:TimelineProvider {
+    func placeholder(in context:Context)->PocketTime {PocketTime(date:Date())}
+    func getSnapshot(in context:Context,completion:@escaping (PocketTime)->Void) {
+        completion(placeholder(in:context))
+    }
+    func getTimeline(in context:Context,completion:@escaping (Timeline<PocketTime>)->Void) {
+        let now = Date()
+        let later = [5,12,18].compactMap { Calendar.current.nextDate(after:now, matching:DateComponents(hour:$0,minute:0),matchingPolicy:.nextTime) }.min()
+        completion(Timeline(entries:[PocketTime(date:now)],policy:.after(later ?? now.addingTimeInterval(3600))))
+    }
+}
+
+private struct Launcher:View {
+    @Environment(\.widgetFamily) private var family
+    let entry:PocketTime
+    private var compact:some View {
+        VStack(alignment:.leading,spacing:2) {
+            HStack(spacing:3) {
+                Cat(size:29)
+                Text("neko").font(.system(size:22,weight:.black)).italic().tracking(-1)
+            }
+            Spacer(minLength:2)
+            Text(entry.dayPart.uppercased()).font(.system(size:10,weight:.heavy)).tracking(1).foregroundStyle(Color.neko)
+            Text("Continuar").font(.system(size:23,weight:.black)).italic().tracking(-0.8)
+                .minimumScaleFactor(0.65).lineLimit(1)
+            Rectangle().fill(Color.neko).frame(width:41,height:3).rotationEffect(.degrees(-3)).accessibilityHidden(true)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+    }
+    private func link(_ route:PocketLink,_ name:String,_ glyph:PocketMark.Symbol) -> some View {
+        Link(destination:route.url) {
+            HStack(spacing:6) {
+                PocketMark(symbol:glyph).frame(width:17,height:17).foregroundStyle(Color.neko)
+                Text(name).font(.system(size:14,weight:.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength:0)
+            }.frame(maxHeight:.infinity).contentShape(Rectangle())
+        }
+    }
+    var body:some View {
+        Group {
+            switch family {
+            case .accessoryCircular:
+                ZStack {AccessoryWidgetBackground();Cat(size:40)}
+                    .accessibilityLabel("Continuar viendo en Neko")
+            case .accessoryRectangular:
+                HStack(spacing:6) {
+                    Cat(size:32)
+                    VStack(alignment:.leading) {
+                        Text("Neko").font(.headline)
+                        Text("Continuar").font(.subheadline)
+                    }
+                }
+            case .systemMedium:
+                HStack(spacing:12) {
+                    compact
+                    Divider().background(Color.neko.opacity(0.54))
+                    VStack(spacing:0) {
+                        link(.mika,"Mika",.mika)
+                        link(.explore,"Explorar",.explore)
+                        link(.downloads,"Descargas",.download)
+                    }
+                }
+            default:compact
+            }
+        }
+        .foregroundStyle(Color.paper)
+        .containerBackground(for:.widget) {
+            if family == .systemSmall || family == .systemMedium {Lines()}
+        }
+        .widgetURL(PocketLink.resume.url)
+    }
+}
+
+struct Pocket:Widget {
+    let kind = "NekoPocket"
+    var body:some WidgetConfiguration {
+        StaticConfiguration(kind:kind,provider:Schedule()) {entry in Launcher(entry:entry)}
+            .configurationDisplayName("Un toque y seguimos")
+            .description("Abre tu último episodio o ve a tu lista. El formato mediano también incluye Mika, Explorar y Descargas.")
+            .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+    }
+}

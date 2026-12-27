@@ -1,0 +1,10 @@
+[
+{"id":"s1","topic":"Recuerdo","q":"Niña rara conectada al internet mundo alterno, que serie es?","route":"identify","first":"serial experiments lain","view":"clues","shot":true},
+{"id":"s2","topic":"Fragmento","q":"Niña rara conectada al internet mundo alterno","route":"identify","first":"serial experiments lain","view":"clues","shot":true},
+{"id":"s3","topic":"Fragmento","q":"escolar introvertida y una red digital que se mezcla con la realidad","route":"identify","first":"serial experiments lain","view":"clues","shot":true},
+{"id":"s4","topic":"Pistas","q":"como se llama el anime donde una chica recibe un correo de una compañera muerta y se mete en una red?","route":"identify","first":"serial experiments lain","view":"clues","shot":true},
+{"id":"s5","topic":"Fragmento","q":"pelado capa amarilla mata monstruos de un puñetazo","route":"identify","first":"one punch man","view":"clues"},
+{"id":"s6","topic":"Fragmento","q":"el man del cuaderno que mata al escribir tu nombre, cuál era?","route":"identify","first":"death note","view":"clues"},
+{"id":"s7","topic":"Distinguir","q":"Recomiéndame animes sobre internet y mundos alternos","view":["selection","affinity","connections",""],"route":["recommend","search","profile"]},
+{"id":"s8","topic":"Otra obra","q":"q anime era el de la cantante de pop azul en un mundo virtual con un dragón","view":"clues","route":"identify","first":"belle|ryuu to|ryu to"}
+]

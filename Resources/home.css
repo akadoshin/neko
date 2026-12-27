@@ -1,0 +1,85 @@
+.nh-personal .hero-copy{width:51vw}
+.slide .hero-copy .nh-why{max-width:100%;color:var(--accent);letter-spacing:0;pointer-events:auto}
+.nh-why .neko-avatar{flex:none;border-radius:8px;transform:rotate(-5deg)}
+.nh-why span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 4px #101013}
+.nh-why b{flex:none}
+.nh-personal .actions .circle{border:1px solid #ffffff4d;border-radius:7px;background:#16161a70;backdrop-filter:blur(14px);color:var(--paper);flex:none}
+.nh-personal .actions .circle:hover,.nh-personal .actions .circle:focus-visible,.nh-personal .actions .circle.added{background:var(--paper);color:var(--bg)}
+.nh-controls{position:relative;margin:0 var(--side) clamp(18px,1.7vw,32px);display:flex;align-items:center;gap:20px;min-height:42px;border-bottom:1px solid #ffffff1c}
+.nh-lenses{display:flex;min-width:0;align-items:stretch;flex-wrap:wrap;gap:4px clamp(12px,1.45vw,36px);scrollbar-width:none}
+.nh-index {display:flex;min-width:0;flex:1;align-items:center}
+.nh-index .nh-lenses {flex:1;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain}
+.nh-index .nh-step {display:none;justify-content:center;width:30px;color:var(--paper)}
+.nh-index.overflows .nh-step {display:inline-flex}
+.nh-index .nh-step:not(:disabled):hover .glyph {color:var(--accent)}
+.nh-index.overflows .nh-lenses {
+  --start:0px;--end:0px;
+  mask-image:linear-gradient(to right,transparent,#000 var(--start),#000 calc(100% - var(--end)),transparent)
+}
+.nh-index .nh-lenses.has-before {--start:20px}
+.nh-index .nh-lenses.has-after {--end:20px}
+.nh-index .nh-lenses:focus-within {mask-image:none}
+.nh-controls button,.nh-intro{display:inline-flex;flex:none;gap:7px;align-items:center;position:relative;font-weight:610;font-size:clamp(13px,1.1vw,19px);letter-spacing:-.01em;color:#bdbbc5;min-height:44px;white-space:nowrap;transition:color .18s var(--ease)}
+.nh-controls button:hover,.nh-intro,.nh-scope[aria-pressed=true]{color:var(--paper)}
+.nh-controls button:focus-visible{outline-offset:-2px;border-radius:4px}
+.nh-scope[aria-pressed=true] .glyph,.nh-adjust:hover .glyph,.nh-intro .glyph{color:var(--accent)}
+.nh-controls .nh-scope {
+  padding:0 3px;gap:.45em;min-height:clamp(40px,3.2vw,56px);font-weight:625;
+  border:0;background:none;box-shadow:none;transition:color .16s;max-width:100%
+}
+.nh-scope span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nh-scope .glyph {width:1.36em;height:1.36em;color:#a6a4b0}
+.nh-scope .glyph-mascot {width:1.52em;height:1.52em}
+.nh-controls .nh-scope[aria-pressed=true] {font-weight:760;color:var(--paper)}
+.nh-controls .nh-scope:is(:focus-visible,:hover,[aria-pressed=true]) .glyph {color:var(--accent)}
+.nh-scope:after{
+  content:'';position:absolute;inset:auto 0 1px;height:clamp(5px,.43vw,8px);transform-origin:5% 50%;
+  transform:scaleX(0);clip-path:var(--ink-line);background:var(--accent);pointer-events:none
+}
+.nh-scope[aria-pressed=true]:after{transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .nh-scope[aria-pressed=true]:after{animation:nhBrush .28s var(--ease) both}
+  html:not(.still) .nh-scope .glyph{transition:transform .22s var(--ease),color .15s}
+  html:not(.still) .nh-scope[aria-pressed=false]:hover .glyph{transform:translateY(-1px) rotate(-7deg)}
+}
+@keyframes nhBrush{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-contrast:more){.nh-controls .nh-scope,.nh-scope .glyph{color:white}}
+@media(forced-colors:active){.nh-scope[aria-pressed=true] span{text-decoration:underline}}
+.nh-controls .nh-adjust{margin-left:auto;font-size:clamp(12px,1vw,17px);font-weight:550}
+.nh-controls .nh-intro+.nh-adjust{color:var(--accent)}
+.nh-shelf h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:75vw}
+.nh-shelf .strip .poster-why{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:1040px),(max-height:650px){
+  .nh-controls{min-height:36px;margin-bottom:15px}
+  .nh-controls button,.nh-intro{min-height:36px}
+  .nh-why .neko-avatar{width:22px;height:22px}
+  .nh-personal .actions{--h:38px;gap:8px}
+  .nh-personal .actions .action{padding:0 13px;gap:7px;font-size:14px}
+  .nh-personal .actions .glyph{width:19px;height:19px}
+  .nh-personal .hero-copy .summary{-webkit-line-clamp:2;margin-top:8px}
+  .nh-personal .hero-copy .hero-title .title-letters{font-size:min(5.85vw,9.2vh)}
+  .nh-personal .hero-copy .hero-title.long .title-letters{font-size:min(4.05vw,6.6vh)}
+  .nh-personal .hero-copy .hero-title.extra .title-letters{font-size:min(3.5vw,6vh)}
+}
+
+.nh-personal .meta{max-width:100%}
+.nh-personal .meta span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nh-personal .hero-art::after{background:linear-gradient(0deg,var(--bg),#101013da 9%,#10101342 25%,transparent 42%),linear-gradient(90deg,#101013 10%,#101013d4 32%,#10101391 44%,transparent 62%),linear-gradient(#10101391,transparent 27%)}
+.hero-art .scene .nh-upright{object-fit:contain;object-position:46% 45%}
+.hero-art .scene .nh-still{animation:nhStill .35s var(--ease) both}
+@keyframes nhStill{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hero-art .scene .nh-still{animation:none}}
+
+.nh-controls{gap:clamp(14px,1.7vw,30px)}
+.nh-controls .nh-refresh{margin-left:auto;color:var(--paper);font-size:clamp(12px,1vw,17px);font-weight:550}
+.nh-controls .nh-refresh+.nh-adjust{margin-left:0}
+.nh-controls .nh-refresh .glyph,.nh-shelf .nh-all .glyph{color:var(--accent)}
+.nh-controls .nh-refresh:hover .glyph{transform:rotate(-12deg)}
+.nh-shelf .more-link{white-space:nowrap;flex:none}
+.nh-shelf .rail-head h2{min-width:0}
+.nh-general{display:flex;align-items:center;gap:10px;margin:30px var(--side) 24px;color:var(--accent);font-size:clamp(13px,1.12vw,20px);font-weight:720}
+.nh-general:after{content:"";height:1px;flex:1;margin-left:12px;background:linear-gradient(90deg,#ffffff40,transparent)}
+@media(max-width:1000px){.nh-controls .nh-scope{min-height:36px}.nh-lenses{column-gap:10px}}
+
+.nh-offline{display:flex;align-items:center;gap:10px;margin:22px var(--side);font-size:14px;color:#bdbbc5}
+.nh-offline button{color:var(--accent);padding:6px}

@@ -1,0 +1,8 @@
+[
+  {"id":"qaLain","topic":"Identificar por un recuerdo","q":"Niña rara conectada al internet mundo alterno, que serie es?","route":"identify","first":"serial experiments lain","view":"clues","has":"1998","shot":true},
+  {"id":"qaBrothers","topic":"Distinguir adaptaciones","q":"hay una serie de dos hermanos que son alquimistas, como se llama?","route":"identify","first":"fullmetal alchemist|hagane no renkin","view":"clues","has":["2003","2009","brotherhood"],"min":2,"shot":true},
+  {"id":"qaCount","topic":"Recuento de emisiones","q":"cual es la serie que mas capitulos tiene?","route":"facts","view":"ranking","has":"episodios|emisiones","min":1,"shot":true},
+  {"id":"qaGenres","topic":"Valoraciones de los géneros del perfil","q":"cual es la serie mejor calificada de los generos que me gusta?","route":"ratings","view":"leaderboard","min":1,"has":["romance","deportes","/10","anilist|myanimelist"],"shot":true},
+  {"id":"qaTitle","topic":"Recuperar referencia","q":"Busca Sousou no Frieren","route":"search","view":"index","first":"^sousou no frieren$"},
+  {"id":"qaHigher","topic":"Comparar con la referencia del turno anterior","q":"que series hay mejor calificadas que esa?","route":"ratings","view":"benchmark","has":["sousou no frieren","/10","anilist|myanimelist"],"follow":true,"shot":true}
+]

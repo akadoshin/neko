@@ -1,0 +1,3218 @@
+[
+  {
+    "id": "m001",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos episodios tiene Bleach?",
+    "view": "profile",
+    "has": [
+      "bleach",
+      "episodios?"
+    ],
+    "values": [
+      366
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach"
+  },
+  {
+    "id": "m002",
+    "topic": "Recuento de capítulos",
+    "q": "Mika, ¿cuántos capítulos hay de Samurai Champloo?",
+    "view": "profile",
+    "has": [
+      "samurai\\W*champloo",
+      "episodios?"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "samurai\\W*champloo"
+  },
+  {
+    "id": "m003",
+    "topic": "Recuento de capítulos",
+    "q": "¿Y para Naruto Shippuuden?",
+    "view": "profile",
+    "has": [
+      "naruto\\W*shippuuden",
+      "episodios?"
+    ],
+    "follow": true,
+    "values": [
+      500
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "naruto\\W*shippuuden"
+  },
+  {
+    "id": "m004",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos capítulos son de Fullmetal Alchemist?",
+    "view": "profile",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "episodios?"
+    ],
+    "values": [
+      51
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist"
+  },
+  {
+    "id": "m005",
+    "topic": "Recuento de capítulos",
+    "q": "¿Y de Fullmetal Alchemist: Brotherhood?",
+    "view": "profile",
+    "has": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "episodios?"
+    ],
+    "follow": true,
+    "values": [
+      64
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist\\W*brotherhood"
+  },
+  {
+    "id": "m006",
+    "topic": "Recuento de capítulos",
+    "q": "Steins;Gate, ¿cuántos episodios tiene?",
+    "view": "profile",
+    "has": [
+      "steins\\W*gate",
+      "episodios?"
+    ],
+    "values": [
+      24
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "steins\\W*gate"
+  },
+  {
+    "id": "m007",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos episodios tuvo Hajime no Ippo?",
+    "view": "profile",
+    "has": [
+      "hajime\\W*no\\W*ippo",
+      "episodios?"
+    ],
+    "values": [
+      75
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "hajime\\W*no\\W*ippo"
+  },
+  {
+    "id": "m008",
+    "topic": "Recuento de capítulos",
+    "q": "Oye Mika, ¿cuántos capítulos lleva One Piece hasta ahora?",
+    "view": "profile",
+    "has": [
+      "one\\W*piece",
+      "episodios?",
+      "indice"
+    ],
+    "values": [
+      1168
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece"
+  },
+  {
+    "id": "m009",
+    "topic": "Recuento de capítulos",
+    "q": "¿Y Meitantei Conan?",
+    "view": "profile",
+    "has": [
+      "meitantei\\W*conan",
+      "episodios?",
+      "emision"
+    ],
+    "follow": true,
+    "values": [
+      1205
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "meitantei\\W*conan"
+  },
+  {
+    "id": "m010",
+    "topic": "Recuento de capítulos",
+    "q": "cuantos eps tiene Trigun",
+    "view": "profile",
+    "has": [
+      "trigun",
+      "episodios?"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "trigun"
+  },
+  {
+    "id": "m011",
+    "topic": "Recuento de capítulos",
+    "q": "Dime cuántos capítulos en total tiene Eyeshield 21",
+    "view": "profile",
+    "has": [
+      "eyeshield\\W*21",
+      "episodios?"
+    ],
+    "values": [
+      145
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "eyeshield\\W*21"
+  },
+  {
+    "id": "m012",
+    "topic": "Recuento de capítulos",
+    "q": "¿Me puedes decir cuántos episodios tiene Dragon Ball GT?",
+    "view": "profile",
+    "has": [
+      "dragon\\W*ball\\W*gt",
+      "episodios?"
+    ],
+    "values": [
+      64
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "dragon\\W*ball\\W*gt"
+  },
+  {
+    "id": "m013",
+    "topic": "Recuento de capítulos",
+    "q": "¿Sabes cuántos capítulos tiene Hellsing?",
+    "view": "profile",
+    "has": [
+      "hellsing",
+      "episodios?"
+    ],
+    "values": [
+      13
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "hellsing"
+  },
+  {
+    "id": "m014",
+    "topic": "Recuento de capítulos",
+    "q": "Quisiera saber cuántos episodios tiene Your Lie in April",
+    "view": "profile",
+    "has": [
+      "shigatsu\\W*wa\\W*kimi",
+      "episodios?"
+    ],
+    "values": [
+      22
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "shigatsu\\W*wa\\W*kimi"
+  },
+  {
+    "id": "m015",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos caps tiene Haikyuu!!?",
+    "view": "profile",
+    "has": [
+      "haikyuu",
+      "episodios?"
+    ],
+    "values": [
+      25
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu"
+  },
+  {
+    "id": "m016",
+    "topic": "Recuento de capítulos",
+    "q": "Mika, ¿cuántos episodios tiene «Mob Psycho 100»?",
+    "view": "profile",
+    "has": [
+      "mob\\W*psycho\\W*100",
+      "episodios?"
+    ],
+    "values": [
+      12
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mob\\W*psycho\\W*100"
+  },
+  {
+    "id": "m017",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos capítulos tiene la serie Slam Dunk?",
+    "view": "profile",
+    "has": [
+      "slam\\W*dunk",
+      "episodios?"
+    ],
+    "values": [
+      101
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "slam\\W*dunk"
+  },
+  {
+    "id": "m018",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos episodios tiene el anime Demon Slayer?",
+    "view": "profile",
+    "has": [
+      "kimetsu\\W*no\\W*yaiba",
+      "episodios?"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "kimetsu\\W*no\\W*yaiba"
+  },
+  {
+    "id": "m019",
+    "topic": "Recuento de capítulos",
+    "q": "¿Cuántos episodios de Serial Experiments Lain?",
+    "view": "profile",
+    "has": [
+      "serial\\W*experiments\\W*lain",
+      "episodios?"
+    ],
+    "values": [
+      13
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "serial\\W*experiments\\W*lain"
+  },
+  {
+    "id": "m020",
+    "topic": "Recuento de capítulos",
+    "q": "¿Death Note cuántos capítulos tiene?",
+    "view": "profile",
+    "has": [
+      "death\\W*note",
+      "episodios?"
+    ],
+    "values": [
+      37
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note"
+  },
+  {
+    "id": "m021",
+    "topic": "Comprobación de cifras",
+    "q": "¿Es cierto que Death Note tiene 36 episodios?",
+    "view": "profile",
+    "has": [
+      "death\\W*note",
+      "episodios?",
+      "no,"
+    ],
+    "values": [
+      37
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note"
+  },
+  {
+    "id": "m022",
+    "topic": "Comprobación de cifras",
+    "q": "¿Haikyuu!! tiene exactamente 25 capítulos?",
+    "view": "profile",
+    "has": [
+      "haikyuu",
+      "episodios?",
+      "si,"
+    ],
+    "values": [
+      25
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu"
+  },
+  {
+    "id": "m023",
+    "topic": "Comprobación de cifras",
+    "q": "¿One Piece lleva 900 episodios?",
+    "view": "profile",
+    "has": [
+      "one\\W*piece",
+      "episodios?",
+      "no,",
+      "indice"
+    ],
+    "values": [
+      1168
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece"
+  },
+  {
+    "id": "m024",
+    "topic": "Comprobación de cifras",
+    "q": "¿Es verdad que Sousou no Frieren tiene 30 episodios?",
+    "view": "profile",
+    "has": [
+      "sousou\\W*no\\W*frieren",
+      "episodios?",
+      "no,"
+    ],
+    "values": [
+      28
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sousou\\W*no\\W*frieren"
+  },
+  {
+    "id": "m025",
+    "topic": "Comprobación de cifras",
+    "q": "¿Sword Art Online tuvo 25 episodios?",
+    "view": "profile",
+    "has": [
+      "sword\\W*art\\W*online",
+      "episodios?",
+      "si,"
+    ],
+    "values": [
+      25
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sword\\W*art\\W*online"
+  },
+  {
+    "id": "m026",
+    "topic": "Comprobación de cifras",
+    "q": "¿Neon Genesis Evangelion tiene 26 episodios?",
+    "view": "profile",
+    "has": [
+      "shinseiki\\W*evangelion",
+      "episodios?",
+      "si,"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "shinseiki\\W*evangelion"
+  },
+  {
+    "id": "m027",
+    "topic": "Comprobación de cifras",
+    "q": "¿Es cierto que Samurai Champloo tiene 13 capítulos?",
+    "view": "profile",
+    "has": [
+      "samurai\\W*champloo",
+      "episodios?",
+      "no,"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "samurai\\W*champloo"
+  },
+  {
+    "id": "m028",
+    "topic": "Comprobación de cifras",
+    "q": "Dragon Ball GT tiene 64 capítulos, ¿verdad?",
+    "view": "profile",
+    "has": [
+      "dragon\\W*ball\\W*gt",
+      "episodios?",
+      "si,"
+    ],
+    "values": [
+      64
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "dragon\\W*ball\\W*gt"
+  },
+  {
+    "id": "m029",
+    "topic": "Comprobación de cifras",
+    "q": "¿Bleach tuvo exactamente 365 episodios?",
+    "view": "profile",
+    "has": [
+      "bleach",
+      "episodios?",
+      "no,"
+    ],
+    "values": [
+      366
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach"
+  },
+  {
+    "id": "m030",
+    "topic": "Comprobación de cifras",
+    "q": "¿Es verdad que Psycho-Pass tiene 22 capítulos?",
+    "view": "profile",
+    "has": [
+      "psycho\\W*pass",
+      "episodios?",
+      "si,"
+    ],
+    "values": [
+      22
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "psycho\\W*pass"
+  },
+  {
+    "id": "m031",
+    "topic": "Años de estreno y alias",
+    "q": "¿De qué año es la película Akira?",
+    "view": "calendar",
+    "has": [
+      "akira",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1988
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "akira",
+    "body": [
+      "akira",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m032",
+    "topic": "Años de estreno y alias",
+    "q": "¿Y Mononoke Hime?",
+    "view": "calendar",
+    "has": [
+      "mononoke\\W*hime",
+      "estreno|estrenada"
+    ],
+    "follow": true,
+    "values": [
+      1997
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mononoke\\W*hime",
+    "body": [
+      "mononoke\\W*hime",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m033",
+    "topic": "Años de estreno y alias",
+    "q": "¿En qué año se estrenó El viaje de Chihiro?",
+    "view": "calendar",
+    "has": [
+      "sen\\W*to\\W*chihiro",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2001
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sen\\W*to\\W*chihiro",
+    "body": [
+      "sen\\W*to\\W*chihiro",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m034",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuándo salió Mi vecino Totoro?",
+    "view": "calendar",
+    "has": [
+      "tonari\\W*no\\W*totoro",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1988
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "tonari\\W*no\\W*totoro",
+    "body": [
+      "tonari\\W*no\\W*totoro",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m035",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuándo empezó Fullmetal Alchemist?",
+    "view": "calendar",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2003
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist",
+    "body": [
+      "fullmetal\\W*alchemist",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m036",
+    "topic": "Años de estreno y alias",
+    "q": "¿Y con Fullmetal Alchemist Brotherhood?",
+    "view": "calendar",
+    "has": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "estreno|estrenada"
+    ],
+    "follow": true,
+    "values": [
+      2009
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist\\W*brotherhood",
+    "body": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m037",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuándo se emitió Steins;Gate?",
+    "view": "calendar",
+    "has": [
+      "steins\\W*gate",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2011
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "steins\\W*gate",
+    "body": [
+      "steins\\W*gate",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m038",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuándo comenzó la serie One Piece?",
+    "view": "calendar",
+    "has": [
+      "one\\W*piece",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1999
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece",
+    "body": [
+      "one\\W*piece",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m039",
+    "topic": "Años de estreno y alias",
+    "q": "¿De cuándo es Evangelion?",
+    "view": "calendar",
+    "has": [
+      "shinseiki\\W*evangelion",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1995
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "shinseiki\\W*evangelion",
+    "body": [
+      "shinseiki\\W*evangelion",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m040",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuál es el año de estreno de Your Name?",
+    "view": "calendar",
+    "has": [
+      "kimi\\W*no\\W*na",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2016
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "kimi\\W*no\\W*na",
+    "body": [
+      "kimi\\W*no\\W*na",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m041",
+    "topic": "Años de estreno y alias",
+    "q": "Fecha de estreno de A Silent Voice",
+    "view": "calendar",
+    "has": [
+      "koe\\W*no\\W*katachi",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2016
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "koe\\W*no\\W*katachi",
+    "body": [
+      "koe\\W*no\\W*katachi",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m042",
+    "topic": "Años de estreno y alias",
+    "q": "¿En qué año salió Bleach?",
+    "view": "calendar",
+    "has": [
+      "bleach",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2004
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach",
+    "body": [
+      "bleach",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m043",
+    "topic": "Años de estreno y alias",
+    "q": "Quiero saber en qué año se estrenó Tokyo Ghoul",
+    "view": "calendar",
+    "has": [
+      "tokyo\\W*ghoul",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2014
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "tokyo\\W*ghoul",
+    "body": [
+      "tokyo\\W*ghoul",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m044",
+    "topic": "Años de estreno y alias",
+    "q": "¿De qué año es la serie Cardcaptor Sakura?",
+    "view": "calendar",
+    "has": [
+      "cardcaptor\\W*sakura",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1998
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "cardcaptor\\W*sakura",
+    "body": [
+      "cardcaptor\\W*sakura",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m045",
+    "topic": "Años de estreno y alias",
+    "q": "¿En qué año se emitió Sailor Moon?",
+    "view": "calendar",
+    "has": [
+      "bishoujo\\W*senshi\\W*sailor",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1992
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bishoujo\\W*senshi\\W*sailor",
+    "body": [
+      "bishoujo\\W*senshi\\W*sailor",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m046",
+    "topic": "Años de estreno y alias",
+    "q": "Mika, ¿de cuándo es Spirited Away?",
+    "view": "calendar",
+    "has": [
+      "sen\\W*to\\W*chihiro",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2001
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sen\\W*to\\W*chihiro",
+    "body": [
+      "sen\\W*to\\W*chihiro",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m047",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuándo se estrenó «Serial Experiments Lain»?",
+    "view": "calendar",
+    "has": [
+      "serial\\W*experiments\\W*lain",
+      "estreno|estrenada"
+    ],
+    "values": [
+      1998
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "serial\\W*experiments\\W*lain",
+    "body": [
+      "serial\\W*experiments\\W*lain",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m048",
+    "topic": "Años de estreno y alias",
+    "q": "¿Cuál es la fecha de estreno de Psycho-Pass?",
+    "view": "calendar",
+    "has": [
+      "psycho\\W*pass",
+      "estreno|estrenada"
+    ],
+    "values": [
+      2012
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "psycho\\W*pass",
+    "body": [
+      "psycho\\W*pass",
+      "estreno|estrenada"
+    ]
+  },
+  {
+    "id": "m049",
+    "topic": "Metraje de películas",
+    "q": "¿Cuánto dura Akira?",
+    "view": "profile",
+    "has": [
+      "akira",
+      "min|hora"
+    ],
+    "values": [
+      124
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "akira"
+  },
+  {
+    "id": "m050",
+    "topic": "Metraje de películas",
+    "q": "¿Cuántos minutos dura Mi vecino Totoro?",
+    "view": "profile",
+    "has": [
+      "tonari\\W*no\\W*totoro",
+      "min|hora"
+    ],
+    "values": [
+      86
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "tonari\\W*no\\W*totoro"
+  },
+  {
+    "id": "m051",
+    "topic": "Metraje de películas",
+    "q": "¿Duración de El viaje de Chihiro?",
+    "view": "profile",
+    "has": [
+      "sen\\W*to\\W*chihiro",
+      "min|hora"
+    ],
+    "values": [
+      124
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sen\\W*to\\W*chihiro"
+  },
+  {
+    "id": "m052",
+    "topic": "Metraje de películas",
+    "q": "Mika, ¿cuánto dura la película Mononoke Hime?",
+    "view": "profile",
+    "has": [
+      "mononoke\\W*hime",
+      "min|hora"
+    ],
+    "values": [
+      133
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mononoke\\W*hime"
+  },
+  {
+    "id": "m053",
+    "topic": "Metraje de películas",
+    "q": "¿Cuánto dura «A Silent Voice» en total?",
+    "view": "profile",
+    "has": [
+      "koe\\W*no\\W*katachi",
+      "min|hora"
+    ],
+    "values": [
+      130
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "koe\\W*no\\W*katachi"
+  },
+  {
+    "id": "m054",
+    "topic": "Metraje de películas",
+    "q": "Duración de Your Name",
+    "view": "profile",
+    "has": [
+      "kimi\\W*no\\W*na",
+      "min|hora"
+    ],
+    "values": [
+      106
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "kimi\\W*no\\W*na"
+  },
+  {
+    "id": "m055",
+    "topic": "Metraje de películas",
+    "q": "¿Cuántos minutos dura Howl no Ugoku Shiro?",
+    "view": "profile",
+    "has": [
+      "howl\\W*no\\W*ugoku",
+      "min|hora"
+    ],
+    "values": [
+      119
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "howl\\W*no\\W*ugoku"
+  },
+  {
+    "id": "m056",
+    "topic": "Metraje de películas",
+    "q": "¿Cuánto dura Cowboy Bebop: Tengoku no Tobira?",
+    "view": "profile",
+    "has": [
+      "cowboy\\W*bebop\\W*tengoku",
+      "min|hora"
+    ],
+    "values": [
+      115
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "cowboy\\W*bebop\\W*tengoku"
+  },
+  {
+    "id": "m057",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuánto dura un episodio de Your Lie in April?",
+    "view": "profile",
+    "has": [
+      "shigatsu\\W*wa\\W*kimi",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      22
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "shigatsu\\W*wa\\W*kimi"
+  },
+  {
+    "id": "m058",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuántos minutos dura cada capítulo de Evangelion?",
+    "view": "profile",
+    "has": [
+      "shinseiki\\W*evangelion",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      24
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "shinseiki\\W*evangelion"
+  },
+  {
+    "id": "m059",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuánto dura Serial Experiments Lain por episodio?",
+    "view": "profile",
+    "has": [
+      "serial\\W*experiments\\W*lain",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      23
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "serial\\W*experiments\\W*lain"
+  },
+  {
+    "id": "m060",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuánto dura cada capítulo de Hellsing?",
+    "view": "profile",
+    "has": [
+      "hellsing",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      23
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "hellsing"
+  },
+  {
+    "id": "m061",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Y Bleach?",
+    "view": "profile",
+    "has": [
+      "bleach",
+      "min|hora",
+      "por episodio"
+    ],
+    "follow": true,
+    "values": [
+      24
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach"
+  },
+  {
+    "id": "m062",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuánto dura un capítulo de One Piece?",
+    "view": "profile",
+    "has": [
+      "one\\W*piece",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      24
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece"
+  },
+  {
+    "id": "m063",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuánto dura el episodio de Samurai Champloo?",
+    "view": "profile",
+    "has": [
+      "samurai\\W*champloo",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      24
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "samurai\\W*champloo"
+  },
+  {
+    "id": "m064",
+    "topic": "Tiempo por capítulo",
+    "q": "¿Cuántos minutos dura la serie Slam Dunk por capítulo?",
+    "view": "profile",
+    "has": [
+      "slam\\W*dunk",
+      "min|hora",
+      "por episodio"
+    ],
+    "values": [
+      23
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "slam\\W*dunk"
+  },
+  {
+    "id": "m065",
+    "topic": "Maratón completa",
+    "q": "¿Cuánto tardo en ver Death Note?",
+    "view": "runtime",
+    "has": [
+      "death\\W*note",
+      "sin pausas",
+      "14 h"
+    ],
+    "values": [
+      851
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note",
+    "body": [
+      "death\\W*note",
+      "sin pausas",
+      "14 h"
+    ]
+  },
+  {
+    "id": "m066",
+    "topic": "Maratón completa",
+    "q": "¿Cuántas horas necesito para ver Bleach?",
+    "view": "runtime",
+    "has": [
+      "bleach",
+      "sin pausas",
+      "146 h"
+    ],
+    "values": [
+      8784
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach",
+    "body": [
+      "bleach",
+      "sin pausas",
+      "146 h"
+    ]
+  },
+  {
+    "id": "m067",
+    "topic": "Maratón completa",
+    "q": "¿Cuántas horas lleva ver Dragon Ball GT?",
+    "view": "runtime",
+    "has": [
+      "dragon\\W*ball\\W*gt",
+      "sin pausas",
+      "25 h"
+    ],
+    "values": [
+      1536
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "dragon\\W*ball\\W*gt",
+    "body": [
+      "dragon\\W*ball\\W*gt",
+      "sin pausas",
+      "25 h"
+    ]
+  },
+  {
+    "id": "m068",
+    "topic": "Maratón completa",
+    "q": "¿Cuánto demoraría en ver Psycho-Pass sin pausas?",
+    "view": "runtime",
+    "has": [
+      "psycho\\W*pass",
+      "sin pausas",
+      "8 h"
+    ],
+    "values": [
+      506
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "psycho\\W*pass",
+    "body": [
+      "psycho\\W*pass",
+      "sin pausas",
+      "8 h"
+    ]
+  },
+  {
+    "id": "m069",
+    "topic": "Maratón completa",
+    "q": "¿Cuánto tardaría en ver Fullmetal Alchemist de principio a fin?",
+    "view": "runtime",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "sin pausas",
+      "20 h"
+    ],
+    "values": [
+      1224
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist",
+    "body": [
+      "fullmetal\\W*alchemist",
+      "sin pausas",
+      "20 h"
+    ]
+  },
+  {
+    "id": "m070",
+    "topic": "Maratón completa",
+    "q": "¿Y Fullmetal Alchemist: Brotherhood?",
+    "view": "runtime",
+    "has": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "sin pausas",
+      "25 h"
+    ],
+    "follow": true,
+    "values": [
+      1536
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist\\W*brotherhood",
+    "body": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "sin pausas",
+      "25 h"
+    ]
+  },
+  {
+    "id": "m071",
+    "topic": "Maratón completa",
+    "q": "¿Cuántas horas tomaría ver Haikyuu!! completo?",
+    "view": "runtime",
+    "has": [
+      "haikyuu",
+      "sin pausas",
+      "10 h"
+    ],
+    "values": [
+      600
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu",
+    "body": [
+      "haikyuu",
+      "sin pausas",
+      "10 h"
+    ]
+  },
+  {
+    "id": "m072",
+    "topic": "Maratón completa",
+    "q": "¿Cuántas horas dura Mob Psycho 100?",
+    "view": "runtime",
+    "has": [
+      "mob\\W*psycho\\W*100",
+      "sin pausas",
+      "4 h"
+    ],
+    "values": [
+      288
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mob\\W*psycho\\W*100",
+    "body": [
+      "mob\\W*psycho\\W*100",
+      "sin pausas",
+      "4 h"
+    ]
+  },
+  {
+    "id": "m073",
+    "topic": "Maratón completa",
+    "q": "¿Cuántas horas tardaría en ver Steins;Gate?",
+    "view": "runtime",
+    "has": [
+      "steins\\W*gate",
+      "sin pausas",
+      "9 h"
+    ],
+    "values": [
+      576
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "steins\\W*gate",
+    "body": [
+      "steins\\W*gate",
+      "sin pausas",
+      "9 h"
+    ]
+  },
+  {
+    "id": "m074",
+    "topic": "Maratón completa",
+    "q": "¿Cuánto tardo en ver Clannad After Story completa?",
+    "view": "runtime",
+    "has": [
+      "clannad\\W*after\\W*story",
+      "sin pausas",
+      "9 h"
+    ],
+    "values": [
+      576
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "clannad\\W*after\\W*story",
+    "body": [
+      "clannad\\W*after\\W*story",
+      "sin pausas",
+      "9 h"
+    ]
+  },
+  {
+    "id": "m075",
+    "topic": "Maratón completa",
+    "q": "¿Cuánto tardaría en ver la serie Slam Dunk?",
+    "view": "runtime",
+    "has": [
+      "slam\\W*dunk",
+      "sin pausas",
+      "38 h"
+    ],
+    "values": [
+      2323
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "slam\\W*dunk",
+    "body": [
+      "slam\\W*dunk",
+      "sin pausas",
+      "38 h"
+    ]
+  },
+  {
+    "id": "m076",
+    "topic": "Maratón completa",
+    "q": "¿Cuál es la duración total de Trigun?",
+    "view": "runtime",
+    "has": [
+      "trigun",
+      "sin pausas",
+      "10 h"
+    ],
+    "values": [
+      624
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "trigun",
+    "body": [
+      "trigun",
+      "sin pausas",
+      "10 h"
+    ]
+  },
+  {
+    "id": "m077",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio produjo A Silent Voice?",
+    "view": "profile",
+    "has": [
+      "koe\\W*no\\W*katachi",
+      "kyoto animation"
+    ],
+    "values": [
+      2016
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "koe\\W*no\\W*katachi",
+    "shot": true
+  },
+  {
+    "id": "m078",
+    "topic": "Estudios de animación",
+    "q": "¿Quién animó Psycho-Pass?",
+    "view": "profile",
+    "has": [
+      "psycho\\W*pass",
+      "production"
+    ],
+    "values": [
+      2012
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "psycho\\W*pass"
+  },
+  {
+    "id": "m079",
+    "topic": "Estudios de animación",
+    "q": "¿Quién produjo Fullmetal Alchemist?",
+    "view": "profile",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "bones"
+    ],
+    "values": [
+      2003
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "fullmetal\\W*alchemist"
+  },
+  {
+    "id": "m080",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio realizó El viaje de Chihiro?",
+    "view": "profile",
+    "has": [
+      "sen\\W*to\\W*chihiro",
+      "ghibli"
+    ],
+    "values": [
+      2001
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "sen\\W*to\\W*chihiro"
+  },
+  {
+    "id": "m081",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio hizo la serie One Piece?",
+    "view": "profile",
+    "has": [
+      "one\\W*piece",
+      "toei"
+    ],
+    "values": [
+      1999
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece"
+  },
+  {
+    "id": "m082",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio de animación hizo Samurai Champloo?",
+    "view": "profile",
+    "has": [
+      "samurai\\W*champloo",
+      "manglobe"
+    ],
+    "values": [
+      2004
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "samurai\\W*champloo"
+  },
+  {
+    "id": "m083",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio animó Steins;Gate?",
+    "view": "profile",
+    "has": [
+      "steins\\W*gate",
+      "white fox"
+    ],
+    "values": [
+      2011
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "steins\\W*gate"
+  },
+  {
+    "id": "m084",
+    "topic": "Estudios de animación",
+    "q": "Mika, ¿qué estudio produjo Naruto Shippuuden?",
+    "view": "profile",
+    "has": [
+      "naruto\\W*shippuuden",
+      "pierrot"
+    ],
+    "values": [
+      2007
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "naruto\\W*shippuuden"
+  },
+  {
+    "id": "m085",
+    "topic": "Estudios de animación",
+    "q": "¿Qué estudio animó Kimetsu no Yaiba?",
+    "view": "profile",
+    "has": [
+      "kimetsu\\W*no\\W*yaiba",
+      "ufotable"
+    ],
+    "values": [
+      2019
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "kimetsu\\W*no\\W*yaiba"
+  },
+  {
+    "id": "m086",
+    "topic": "Géneros indexados",
+    "q": "¿Qué géneros tiene Death Note?",
+    "view": "profile",
+    "has": [
+      "death\\W*note",
+      "misterio"
+    ],
+    "values": [
+      2006
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note"
+  },
+  {
+    "id": "m087",
+    "topic": "Géneros indexados",
+    "q": "¿De qué género es Mi vecino Totoro?",
+    "view": "profile",
+    "has": [
+      "tonari\\W*no\\W*totoro",
+      "fantasia"
+    ],
+    "values": [
+      1988
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "tonari\\W*no\\W*totoro"
+  },
+  {
+    "id": "m088",
+    "topic": "Géneros indexados",
+    "q": "¿Qué género es Eyeshield 21?",
+    "view": "profile",
+    "has": [
+      "eyeshield\\W*21",
+      "deportes"
+    ],
+    "values": [
+      2005
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "eyeshield\\W*21"
+  },
+  {
+    "id": "m089",
+    "topic": "Géneros indexados",
+    "q": "¿De qué género es Haikyuu!!?",
+    "view": "profile",
+    "has": [
+      "haikyuu",
+      "deportes"
+    ],
+    "values": [
+      2014
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu"
+  },
+  {
+    "id": "m090",
+    "topic": "Géneros indexados",
+    "q": "¿Qué géneros tiene la película Your Name?",
+    "view": "profile",
+    "has": [
+      "kimi\\W*no\\W*na",
+      "romance"
+    ],
+    "values": [
+      2016
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "kimi\\W*no\\W*na"
+  },
+  {
+    "id": "m091",
+    "topic": "Géneros indexados",
+    "q": "¿De qué género es Psycho-Pass?",
+    "view": "profile",
+    "has": [
+      "psycho\\W*pass",
+      "ciencia ficcion"
+    ],
+    "values": [
+      2012
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "psycho\\W*pass"
+  },
+  {
+    "id": "m092",
+    "topic": "Estado en el índice",
+    "q": "¿Ya terminó Death Note?",
+    "view": "profile",
+    "has": [
+      "death\\W*note",
+      "finalizada"
+    ],
+    "values": [
+      2006
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note"
+  },
+  {
+    "id": "m093",
+    "topic": "Estado en el índice",
+    "q": "¿One Piece sigue en emisión?",
+    "view": "profile",
+    "has": [
+      "one\\W*piece",
+      "emision"
+    ],
+    "values": [
+      1999
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "one\\W*piece"
+  },
+  {
+    "id": "m094",
+    "topic": "Estado en el índice",
+    "q": "¿Está en emisión Meitantei Conan?",
+    "view": "profile",
+    "has": [
+      "meitantei\\W*conan",
+      "emision"
+    ],
+    "values": [
+      1996
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "meitantei\\W*conan"
+  },
+  {
+    "id": "m095",
+    "topic": "Estado en el índice",
+    "q": "¿Está terminada Trigun?",
+    "view": "profile",
+    "has": [
+      "trigun",
+      "finalizada"
+    ],
+    "values": [
+      1998
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "trigun"
+  },
+  {
+    "id": "m096",
+    "topic": "Estado en el índice",
+    "q": "¿Clannad After Story ya terminó?",
+    "view": "profile",
+    "has": [
+      "clannad\\W*after\\W*story",
+      "finalizada"
+    ],
+    "values": [
+      2008
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "clannad\\W*after\\W*story"
+  },
+  {
+    "id": "m097",
+    "topic": "Estado en el índice",
+    "q": "¿Está finalizada Mob Psycho 100?",
+    "view": "profile",
+    "has": [
+      "mob\\W*psycho\\W*100",
+      "finalizada"
+    ],
+    "values": [
+      2016
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mob\\W*psycho\\W*100"
+  },
+  {
+    "id": "m098",
+    "topic": "Ritmo diario",
+    "q": "¿Y si veo dos capítulos al día?",
+    "view": "pace",
+    "has": [
+      "mob\\W*psycho\\W*100",
+      "6 dias?",
+      "2 episodios? al dia"
+    ],
+    "follow": true,
+    "values": [
+      12
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mob\\W*psycho\\W*100",
+    "body": [
+      "mob\\W*psycho\\W*100",
+      "6 dias?",
+      "2 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m099",
+    "topic": "Ritmo diario",
+    "q": "¿Y si ahora miro cinco episodios por día?",
+    "view": "pace",
+    "has": [
+      "mob\\W*psycho\\W*100",
+      "3 dias?",
+      "5 episodios? al dia"
+    ],
+    "follow": true,
+    "values": [
+      12
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "mob\\W*psycho\\W*100",
+    "body": [
+      "mob\\W*psycho\\W*100",
+      "3 dias?",
+      "5 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m100",
+    "topic": "Ritmo diario",
+    "q": "¿Cuántos días me toma ver Death Note si veo tres episodios diarios?",
+    "view": "pace",
+    "has": [
+      "death\\W*note",
+      "13 dias?",
+      "3 episodios? al dia"
+    ],
+    "values": [
+      37
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note",
+    "body": [
+      "death\\W*note",
+      "13 dias?",
+      "3 episodios? al dia"
+    ],
+    "shot": true
+  },
+  {
+    "id": "m101",
+    "topic": "Ritmo diario",
+    "q": "¿Y con uno al día?",
+    "view": "pace",
+    "has": [
+      "death\\W*note",
+      "37 dias?",
+      "1 episodios? al dia"
+    ],
+    "follow": true,
+    "values": [
+      37
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "death\\W*note",
+    "body": [
+      "death\\W*note",
+      "37 dias?",
+      "1 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m102",
+    "topic": "Ritmo diario",
+    "q": "Si veo 4 capítulos al día, ¿cuánto tardo en terminar Dragon Ball GT?",
+    "view": "pace",
+    "has": [
+      "dragon\\W*ball\\W*gt",
+      "16 dias?",
+      "4 episodios? al dia"
+    ],
+    "values": [
+      64
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "dragon\\W*ball\\W*gt",
+    "body": [
+      "dragon\\W*ball\\W*gt",
+      "16 dias?",
+      "4 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m103",
+    "topic": "Ritmo diario",
+    "q": "¿En cuántos días termino Samurai Champloo viendo tres capítulos por día?",
+    "view": "pace",
+    "has": [
+      "samurai\\W*champloo",
+      "9 dias?",
+      "3 episodios? al dia"
+    ],
+    "values": [
+      26
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "samurai\\W*champloo",
+    "body": [
+      "samurai\\W*champloo",
+      "9 dias?",
+      "3 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m104",
+    "topic": "Ritmo diario",
+    "q": "¿Cuánto tardaría en ver Naruto Shippuuden a dos episodios diarios?",
+    "view": "pace",
+    "has": [
+      "naruto\\W*shippuuden",
+      "250 dias?",
+      "2 episodios? al dia"
+    ],
+    "values": [
+      500
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "naruto\\W*shippuuden",
+    "body": [
+      "naruto\\W*shippuuden",
+      "250 dias?",
+      "2 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m105",
+    "topic": "Ritmo diario",
+    "q": "Si miro ocho capítulos cada día, ¿en cuántos días veo Bleach?",
+    "view": "pace",
+    "has": [
+      "bleach",
+      "46 dias?",
+      "8 episodios? al dia"
+    ],
+    "values": [
+      366
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "bleach",
+    "body": [
+      "bleach",
+      "46 dias?",
+      "8 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m106",
+    "topic": "Ritmo diario",
+    "q": "¿Cuánto tardaría en ver Haikyuu!! con 6 episodios al día?",
+    "view": "pace",
+    "has": [
+      "haikyuu",
+      "5 dias?",
+      "6 episodios? al dia"
+    ],
+    "values": [
+      25
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu",
+    "body": [
+      "haikyuu",
+      "5 dias?",
+      "6 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m107",
+    "topic": "Ritmo diario",
+    "q": "¿Y si veo 25 episodios cada día?",
+    "view": "pace",
+    "has": [
+      "haikyuu",
+      "1 dias?",
+      "25 episodios? al dia"
+    ],
+    "follow": true,
+    "values": [
+      25
+    ],
+    "route": "facts",
+    "min": 1,
+    "max": 1,
+    "first": "haikyuu",
+    "body": [
+      "haikyuu",
+      "1 dias?",
+      "25 episodios? al dia"
+    ]
+  },
+  {
+    "id": "m108",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuál tiene más episodios, Fullmetal Alchemist o Fullmetal Alchemist: Brotherhood?",
+    "view": "duel",
+    "has": [
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "fullmetal\\W*alchemist",
+      "13 episodios mas"
+    ],
+    "values": [
+      64,
+      51
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m109",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuál de las dos tiene menos capítulos?",
+    "view": "duel",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "13 episodios menos"
+    ],
+    "follow": true,
+    "values": [
+      51,
+      64
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m110",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Bleach tiene más episodios que Naruto Shippuuden?",
+    "view": "duel",
+    "has": [
+      "naruto\\W*shippuuden",
+      "bleach",
+      "134 episodios mas"
+    ],
+    "values": [
+      500,
+      366
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m111",
+    "topic": "Capítulos frente a frente",
+    "q": "Compara los capítulos de Samurai Champloo y Trigun",
+    "view": "duel",
+    "has": [
+      "samurai\\W*champloo",
+      "trigun",
+      "empatan"
+    ],
+    "values": [
+      26,
+      26
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m112",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuál tiene menos episodios, Haikyuu o Sword Art Online?",
+    "view": "duel",
+    "has": [
+      "haikyuu",
+      "sword\\W*art\\W*online",
+      "empatan"
+    ],
+    "values": [
+      25,
+      25
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m113",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Qué serie tiene más episodios, Dragon Ball GT o Bleach?",
+    "view": "duel",
+    "has": [
+      "bleach",
+      "dragon\\W*ball\\W*gt",
+      "302 episodios"
+    ],
+    "values": [
+      366,
+      64
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m114",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuántos capítulos tienen Death Note y Evangelion?",
+    "view": "duel",
+    "has": [
+      "death\\W*note",
+      "shinseiki\\W*evangelion",
+      "11 episodios mas"
+    ],
+    "values": [
+      37,
+      26
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m115",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Qué anime tiene más episodios, Eyeshield 21 o Slam Dunk?",
+    "view": "duel",
+    "has": [
+      "eyeshield\\W*21",
+      "slam\\W*dunk",
+      "44 episodios mas"
+    ],
+    "values": [
+      145,
+      101
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m116",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuál tiene más episodios, Meitantei Conan o One Piece?",
+    "view": "duel",
+    "has": [
+      "meitantei\\W*conan",
+      "one\\W*piece",
+      "indice"
+    ],
+    "values": [
+      1205,
+      1168
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m117",
+    "topic": "Capítulos frente a frente",
+    "q": "Compara los capítulos de «Trigun», «Hellsing» y «Evangelion»",
+    "view": "comparison",
+    "has": [
+      "trigun",
+      "shinseiki\\W*evangelion",
+      "hellsing"
+    ],
+    "values": [
+      26,
+      26,
+      13
+    ],
+    "route": "facts",
+    "min": 3,
+    "max": 3
+  },
+  {
+    "id": "m118",
+    "topic": "Capítulos frente a frente",
+    "q": "¿Cuántos episodios tienen «Bleach», «Fullmetal Alchemist», «Fullmetal Alchemist: Brotherhood» y «Serial Experiments Lain»?",
+    "view": "comparison",
+    "has": [
+      "bleach",
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "fullmetal\\W*alchemist",
+      "serial\\W*experiments\\W*lain"
+    ],
+    "values": [
+      366,
+      64,
+      51,
+      13
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4
+  },
+  {
+    "id": "m119",
+    "topic": "Cronología comparada",
+    "q": "¿Cuál se estrenó primero, Fullmetal Alchemist o Fullmetal Alchemist: Brotherhood?",
+    "view": "duel",
+    "has": [
+      "fullmetal\\W*alchemist",
+      "fullmetal\\W*alchemist\\W*brotherhood",
+      "6 anos antes"
+    ],
+    "values": [
+      2003,
+      2009
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2,
+    "shot": true
+  },
+  {
+    "id": "m120",
+    "topic": "Cronología comparada",
+    "q": "¿Qué película se estrenó primero, «Akira» o «Mi vecino Totoro»?",
+    "view": "duel",
+    "has": [
+      "akira",
+      "tonari\\W*no\\W*totoro",
+      "mismo ano"
+    ],
+    "values": [
+      1988,
+      1988
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m121",
+    "topic": "Cronología comparada",
+    "q": "¿Cuál es más antigua, Bleach o One Piece?",
+    "view": "duel",
+    "has": [
+      "one\\W*piece",
+      "bleach",
+      "5 anos antes"
+    ],
+    "values": [
+      1999,
+      2004
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m122",
+    "topic": "Cronología comparada",
+    "q": "¿Cuál es la película más reciente entre «Chihiro», «Your Name» y «Mononoke Hime»?",
+    "view": "comparison",
+    "has": [
+      "kimi\\W*no\\W*na",
+      "sen\\W*to\\W*chihiro",
+      "mononoke\\W*hime"
+    ],
+    "values": [
+      2016,
+      2001,
+      1997
+    ],
+    "route": "facts",
+    "min": 3,
+    "max": 3
+  },
+  {
+    "id": "m123",
+    "topic": "Comparar duración",
+    "q": "¿Cuál dura menos, Your Name o A Silent Voice?",
+    "view": "duel",
+    "has": [
+      "kimi\\W*no\\W*na",
+      "koe\\W*no\\W*katachi",
+      "24 min menos"
+    ],
+    "values": [
+      106,
+      130
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m124",
+    "topic": "Comparar duración",
+    "q": "¿Cuál dura más, Akira o El viaje de Chihiro?",
+    "view": "duel",
+    "has": [
+      "sen\\W*to\\W*chihiro",
+      "akira",
+      "empatan"
+    ],
+    "values": [
+      124,
+      124
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m125",
+    "topic": "Comparar duración",
+    "q": "¿Qué película dura más entre «Mononoke Hime», «Akira» y «Mi vecino Totoro»?",
+    "view": "comparison",
+    "has": [
+      "mononoke\\W*hime",
+      "akira",
+      "tonari\\W*no\\W*totoro"
+    ],
+    "values": [
+      133,
+      124,
+      86
+    ],
+    "route": "facts",
+    "min": 3,
+    "max": 3
+  },
+  {
+    "id": "m126",
+    "topic": "Comparar duración",
+    "q": "¿Cuánto dura cada episodio de «Slam Dunk» y «Your Lie in April»?",
+    "view": "duel",
+    "has": [
+      "slam\\W*dunk",
+      "shigatsu\\W*wa\\W*kimi",
+      "por episodio"
+    ],
+    "values": [
+      23,
+      22
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m127",
+    "topic": "Comparar maratones",
+    "q": "¿Cuántas horas tomaría ver «Samurai Champloo» o «Hellsing»?",
+    "view": "duel",
+    "has": [
+      "samurai\\W*champloo",
+      "hellsing"
+    ],
+    "values": [
+      624,
+      299
+    ],
+    "route": "facts",
+    "min": 2,
+    "max": 2
+  },
+  {
+    "id": "m128",
+    "topic": "Comparar maratones",
+    "q": "¿Cuánto tardo en ver «Dragon Ball GT», «Trigun» y «Psycho-Pass» por separado?",
+    "view": "comparison",
+    "has": [
+      "dragon\\W*ball\\W*gt",
+      "trigun",
+      "psycho\\W*pass"
+    ],
+    "values": [
+      1536,
+      624,
+      506
+    ],
+    "route": "facts",
+    "min": 3,
+    "max": 3
+  },
+  {
+    "id": "m129",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es el donghua con más capítulos?",
+    "view": "ranking",
+    "has": [
+      "daomei\\W*xiansheng"
+    ],
+    "values": [
+      1664,
+      1483,
+      1000,
+      800
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "daomei\\W*xiansheng"
+  },
+  {
+    "id": "m130",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la serie japonesa finalizada con más episodios?",
+    "view": "ranking",
+    "has": [
+      "oyako\\W*club"
+    ],
+    "values": [
+      1818,
+      1787,
+      1717,
+      1565
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "oyako\\W*club"
+  },
+  {
+    "id": "m131",
+    "topic": "Récords y extremos",
+    "q": "¿Qué anime tiene más capítulos en emisión?",
+    "view": "ranking",
+    "has": [
+      "sazae\\W*san"
+    ],
+    "values": [
+      2858,
+      2527,
+      1800,
+      1768
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "sazae\\W*san"
+  },
+  {
+    "id": "m132",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la película japonesa más antigua?",
+    "view": "ranking",
+    "has": [
+      "katsudou\\W*shashin"
+    ],
+    "values": [
+      1907,
+      1917,
+      1917,
+      1917
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "katsudou\\W*shashin"
+  },
+  {
+    "id": "m133",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la película más corta del índice?",
+    "view": "ranking",
+    "has": [
+      "animated\\W*self\\W*portraits"
+    ],
+    "values": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "animated\\W*self\\W*portraits"
+  },
+  {
+    "id": "m134",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie tiene más episodios de cualquier país?",
+    "view": "ranking",
+    "has": [
+      "lan\\W*mao"
+    ],
+    "values": [
+      3000,
+      2858,
+      2527,
+      1818
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "lan\\W*mao"
+  },
+  {
+    "id": "m135",
+    "topic": "Récords y extremos",
+    "q": "¿Qué película de comedia es la más larga?",
+    "view": "ranking",
+    "has": [
+      "suzumiya\\W*haruhi\\W*no"
+    ],
+    "values": [
+      161,
+      155,
+      141,
+      136
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "suzumiya\\W*haruhi\\W*no"
+  },
+  {
+    "id": "m136",
+    "topic": "Récords y extremos",
+    "q": "¿Qué anime de deportes tiene más capítulos?",
+    "view": "ranking",
+    "has": [
+      "yu\\W*gi\\W*oh"
+    ],
+    "values": [
+      224,
+      182,
+      178,
+      163
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "yu\\W*gi\\W*oh"
+  },
+  {
+    "id": "m137",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie de ciencia ficción tiene más episodios?",
+    "view": "ranking",
+    "has": [
+      "doraemon\\W*1979"
+    ],
+    "values": [
+      1787,
+      837,
+      526,
+      358
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "doraemon\\W*1979"
+  },
+  {
+    "id": "m138",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la serie de misterio más antigua?",
+    "view": "ranking",
+    "has": [
+      "tobidase\\W*bacchiri"
+    ],
+    "values": [
+      1966,
+      1967,
+      1968,
+      1968
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "tobidase\\W*bacchiri"
+  },
+  {
+    "id": "m139",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie de 1998 tuvo más capítulos?",
+    "view": "ranking",
+    "has": [
+      "ojarumaru"
+    ],
+    "values": [
+      1768,
+      77,
+      70,
+      52
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "ojarumaru"
+  },
+  {
+    "id": "m140",
+    "topic": "Récords y extremos",
+    "q": "¿Y en 2014?",
+    "view": "ranking",
+    "has": [
+      "gudetama"
+    ],
+    "follow": true,
+    "values": [
+      1717,
+      214,
+      148,
+      140
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "gudetama"
+  },
+  {
+    "id": "m141",
+    "topic": "Récords y extremos",
+    "q": "¿Y de cualquier origen?",
+    "view": "ranking",
+    "has": [
+      "gudetama"
+    ],
+    "follow": true,
+    "values": [
+      1717,
+      237,
+      214,
+      182
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "gudetama"
+  },
+  {
+    "id": "m142",
+    "topic": "Récords y extremos",
+    "q": "¿Qué película de 2001 tiene más minutos?",
+    "view": "ranking",
+    "has": [
+      "sen\\W*to\\W*chihiro"
+    ],
+    "values": [
+      124,
+      115,
+      107,
+      105
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "sen\\W*to\\W*chihiro"
+  },
+  {
+    "id": "m143",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la película más larga del estudio Ghibli?",
+    "view": "ranking",
+    "has": [
+      "kaguya\\W*hime\\W*no",
+      "ghibli"
+    ],
+    "values": [
+      137,
+      133,
+      124,
+      124
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "kaguya\\W*hime\\W*no"
+  },
+  {
+    "id": "m144",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie tiene más episodios del estudio Madhouse?",
+    "view": "ranking",
+    "has": [
+      "manga\\W*sekai\\W*mukashibanashi",
+      "madhouse"
+    ],
+    "values": [
+      127,
+      124,
+      117,
+      104
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "manga\\W*sekai\\W*mukashibanashi"
+  },
+  {
+    "id": "m145",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie de la primavera de 2019 tuvo más episodios?",
+    "view": "ranking",
+    "has": [
+      "holo\\W*no\\W*graffiti",
+      "primavera"
+    ],
+    "values": [
+      372,
+      52,
+      52,
+      51
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "holo\\W*no\\W*graffiti"
+  },
+  {
+    "id": "m146",
+    "topic": "Récords y extremos",
+    "q": "¿Qué serie de verano de 2024 tuvo más capítulos?",
+    "view": "ranking",
+    "has": [
+      "ohayou\\W*unko\\W*sensei",
+      "verano"
+    ],
+    "values": [
+      50,
+      26,
+      24,
+      22
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "ohayou\\W*unko\\W*sensei"
+  },
+  {
+    "id": "m147",
+    "topic": "Récords y extremos",
+    "q": "¿Qué película de otoño de 2016 es la más larga?",
+    "view": "ranking",
+    "has": [
+      "zegapain\\W*adp",
+      "otono"
+    ],
+    "values": [
+      117,
+      102,
+      97,
+      96
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "zegapain\\W*adp"
+  },
+  {
+    "id": "m148",
+    "topic": "Récords y extremos",
+    "q": "¿Cuál es la serie de invierno de 2023 con más episodios?",
+    "view": "ranking",
+    "has": [
+      "hirogaru\\W*sky\\W*precure",
+      "invierno"
+    ],
+    "values": [
+      50,
+      33,
+      30,
+      28
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "hirogaru\\W*sky\\W*precure"
+  },
+  {
+    "id": "m149",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series de exactamente 26 episodios?",
+    "view": "ranking",
+    "has": [
+      "hack\\W*roots",
+      "exactamente 26"
+    ],
+    "values": [
+      26,
+      26,
+      26,
+      26
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "hack\\W*roots"
+  },
+  {
+    "id": "m150",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series de acción con menos de 10 capítulos?",
+    "view": "ranking",
+    "has": [
+      "tales\\W*of\\W*luminaria",
+      "hasta 9 episodios"
+    ],
+    "values": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "tales\\W*of\\W*luminaria"
+  },
+  {
+    "id": "m151",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Qué series tienen más de 1800 episodios?",
+    "view": "ranking",
+    "has": [
+      "sazae\\W*san",
+      "al menos 1[.]?801"
+    ],
+    "values": [
+      2858,
+      2527,
+      1818
+    ],
+    "route": "facts",
+    "min": 3,
+    "max": 3,
+    "first": "sazae\\W*san"
+  },
+  {
+    "id": "m152",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series con hasta 8 capítulos?",
+    "view": "ranking",
+    "has": [
+      "arknights\\W*perish\\W*in",
+      "hasta 8"
+    ],
+    "values": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "arknights\\W*perish\\W*in"
+  },
+  {
+    "id": "m153",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series de deportes con al menos 100 episodios?",
+    "view": "ranking",
+    "has": [
+      "yu\\W*gi\\W*oh",
+      "al menos 100"
+    ],
+    "values": [
+      224,
+      182,
+      178,
+      163
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "yu\\W*gi\\W*oh"
+  },
+  {
+    "id": "m154",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Qué series de romance tienen como máximo 13 capítulos?",
+    "view": "ranking",
+    "has": [
+      "oshi\\W*no\\W*ko",
+      "hasta 13"
+    ],
+    "values": [
+      13,
+      13,
+      13,
+      13
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "oshi\\W*no\\W*ko"
+  },
+  {
+    "id": "m155",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series de misterio de entre 12 y 24 episodios?",
+    "view": "ranking",
+    "has": [
+      "blue\\W*reflection\\W*ray",
+      "entre 12 y 24"
+    ],
+    "values": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "blue\\W*reflection\\W*ray",
+    "shot": true
+  },
+  {
+    "id": "m156",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Cuáles son las series de 2010 que tienen entre 30 y 50 capítulos?",
+    "view": "ranking",
+    "has": [
+      "battle\\W*spirits\\W*brave",
+      "entre 30 y 50"
+    ],
+    "values": [
+      50,
+      50,
+      50,
+      50
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "battle\\W*spirits\\W*brave"
+  },
+  {
+    "id": "m157",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Qué series tienen más episodios que Bleach?",
+    "view": "ranking",
+    "has": [
+      "sazae\\W*san"
+    ],
+    "values": [
+      2858,
+      2527,
+      1818,
+      1800
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "sazae\\W*san"
+  },
+  {
+    "id": "m158",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Hay series con más capítulos que Meitantei Conan?",
+    "view": "ranking",
+    "has": [
+      "sazae\\W*san"
+    ],
+    "values": [
+      2858,
+      2527,
+      1818,
+      1800
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "sazae\\W*san"
+  },
+  {
+    "id": "m159",
+    "topic": "Límites inclusivos y exclusivos",
+    "q": "¿Qué series tienen menos episodios que Trigun?",
+    "view": "ranking",
+    "has": [
+      "escha\\W*chron"
+    ],
+    "values": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "route": "facts",
+    "min": 4,
+    "max": 4,
+    "first": "escha\\W*chron"
+  },
+  {
+    "id": "m160",
+    "topic": "Límites de los datos",
+    "q": "¿Cuántas temporadas tiene One Piece?",
+    "view": "",
+    "has": [
+      "dato verificado"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m161",
+    "topic": "Límites de los datos",
+    "q": "¿Cuántos capítulos de Naruto son de relleno?",
+    "view": "",
+    "has": [
+      "dato verificado"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m162",
+    "topic": "Límites de los datos",
+    "q": "¿Quién dirigió la película Akira?",
+    "view": "",
+    "has": [
+      "dato verificado"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m163",
+    "topic": "Límites de los datos",
+    "q": "¿Cuánto costó un episodio de Naruto?",
+    "view": "",
+    "has": [
+      "presupuesto"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m164",
+    "topic": "Límites de los datos",
+    "q": "¿Qué serie tiene más premios?",
+    "view": "",
+    "has": [
+      "dato verificado"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m165",
+    "topic": "Límites de los datos",
+    "q": "¿Cuántos episodios tiene «El robot de la aldea de cristal inexistente»?",
+    "view": "",
+    "has": [
+      "no pude identificar"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m166",
+    "topic": "Límites de los datos",
+    "q": "¿Cuántos episodios tiene la segunda opción?",
+    "view": "",
+    "has": [
+      "de que titulo"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m167",
+    "topic": "Límites de los datos",
+    "q": "¿Qué serie tiene más de 99999 episodios?",
+    "view": "",
+    "has": [
+      "no encontre"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m168",
+    "topic": "Límites de los datos",
+    "q": "¿Hay series de exactamente 0 capítulos?",
+    "view": "",
+    "has": [
+      "no encontre"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m169",
+    "topic": "Límites de los datos",
+    "q": "¿Qué serie de 1901 tuvo más episodios?",
+    "view": "",
+    "has": [
+      "no encontre"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m170",
+    "topic": "Límites de los datos",
+    "q": "¿Qué series tienen entre 25 y 10 episodios?",
+    "view": "",
+    "has": [
+      "intervalo|limite|rango"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  },
+  {
+    "id": "m171",
+    "topic": "Límites de los datos",
+    "q": "¿Cuándo se estrena el próximo episodio de One Piece?",
+    "view": "",
+    "has": [
+      "dato verificado"
+    ],
+    "not": [
+      "En tu perfil"
+    ],
+    "route": "facts",
+    "max": 0
+  }
+]

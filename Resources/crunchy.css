@@ -1,0 +1,30 @@
+.roll-rail .rail-head h2 {display:flex;align-items:center;gap:10px}
+.roll-rail .roll-country {font:650 12px/1.2 -apple-system,sans-serif;letter-spacing:.015em;color:#ffb188;padding:2px 0 2px 12px;border-left:1px solid #fff4;pointer-events:auto;transform:none}
+.roll-tag {position:absolute;top:9px;left:9px;z-index:3;display:flex;align-items:center;gap:5px;padding:5px 8px 5px 7px;background:#100e13e6;color:#fff8ef;font:700 12px/1 -apple-system,sans-serif;clip-path:polygon(0 0,100% 0,calc(100% - 4px) 100%,0 100%);padding-right:12px;transition:opacity .2s}
+.roll-tag .glyph,.roll-rail h2>.glyph {color:var(--accent)}
+.roll-tag b {font-weight:720}
+.tile:is(:hover,:focus-within) .roll-tag {opacity:0}
+.backdrop .detail-copy .roll-open {background:#251c1ae8;box-shadow:inset 0 0 0 1px #ff946580;color:#ffba90;gap:8px;padding:0 16px;border-radius:7px;transition:color .22s,background .22s,box-shadow .22s}
+.backdrop .detail-copy .roll-open:hover {background:#4e2a1e;color:#fff0df;box-shadow:inset 0 0 0 1px #ff9465}
+.backdrop .detail-copy .roll-open .glyph {order:2;width:17px;height:17px;transition:transform .22s var(--ease)}
+.backdrop .detail-copy .roll-open:hover .glyph {transform:translate(2px,-2px)}
+.backdrop .detail-copy .roll-open.primary-out {background:var(--accent);color:#160e0c}
+.backdrop .detail-copy .roll-open.primary-out:hover {background:#ff956b}
+.backdrop .detail-copy .actions {flex-wrap:wrap}
+.roll-empty.status {min-height:180px;padding:22px 16px 24px}
+.roll-empty.status h2 {font-size:22px}
+.roll-empty.status p {max-width:450px}
+.roll-empty.status>.glyph {display:none}
+.roll-empty.status .action {height:36px;background:#fff1;color:var(--paper);font-size:14px}
+.settings .roll-location {display:flex;align-items:center;gap:10px;padding:6px 3px;color:var(--paper);font-size:14px;font-weight:570}
+.roll-region {max-width:60%;padding:6px 8px;font:560 13px -apple-system;border-radius:6px;background:#ffffff0e;color:var(--paper);border:1px solid #ffffff21;margin-left:auto;cursor:pointer}
+.roll-region:focus-visible {outline:2px solid var(--accent)}
+.roll-credit {margin:6px 3px 10px 32px;color:#bbb9c3;font:400 12px/1.45 -apple-system,sans-serif}
+.roll-credit img {display:block;width:76px;height:auto;margin:8px 0}
+.roll-outside {color:#ffd5be}
+@media(max-width:960px){
+  .backdrop .detail-copy .actions {gap:8px}
+  .backdrop .detail-copy .action {padding-inline:14px}
+  .backdrop .detail-copy .roll-open {padding-inline:12px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.backdrop .detail-copy .roll-open:hover .glyph {transform:none}}

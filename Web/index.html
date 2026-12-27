@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#053795">
+<meta name="color-scheme" content="dark">
+<title>Neko — Uno más y a dormir. Para Mac y iPhone</title>
+<meta name="description" content="Descubre anime con Mika, guarda episodios y mira en compañía. Descarga Neko para Mac o compila la versión de iPhone. Gratis y de código abierto.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Neko — Uno más y a dormir.">
+<meta property="og:description" content="Anime para Mac y iPhone. Con recomendaciones de Mika, sesiones en pareja y descargas.">
+<meta property="og:image" content="assets/portada.webp">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="stylesheet" href="neko.css">
+<script defer src="assets/glyphs.js"></script>
+<script defer src="config.js"></script>
+<script defer src="neko.js"></script>
+</head>
+<body id="inicio">
+<a class="skip" href="#principal">Ir al contenido</a>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.6 1a5.4 5.4 0 0 1-1.26 3.9 4.58 4.58 0 0 1-3.61 1.73 5.04 5.04 0 0 1 1.28-3.75A5.57 5.57 0 0 1 16.6 1Zm3.94 7.75a5.17 5.17 0 0 0-2.56 4.32 5 5 0 0 0 3.07 4.55c-.28.97-.98 2.47-1.94 3.76-.85 1.17-1.72 2.4-3.13 2.4-1.37 0-1.83-.77-3.49-.77-1.7 0-2.22.75-3.5.8-1.34.05-2.38-1.33-3.24-2.51C3.95 18.73 2.53 14 3.8 10.8c.91-2.33 2.86-3.93 5.07-3.97 1.35-.02 2.69.89 3.56.89.85 0 2.41-1.09 4.04-1 .7.04 2.7.27 4.07 2.03Z" transform="translate(0 -1)"/></symbol>
+<symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .45a11.75 11.75 0 0 0-3.71 22.9c.59.1.8-.26.8-.57v-2.2c-3.27.71-3.96-1.38-3.96-1.38-.53-1.35-1.31-1.71-1.31-1.71-1.07-.73.08-.72.08-.72 1.18.08 1.8 1.21 1.8 1.21 1.05 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.75-1.58-2.61-.29-5.35-1.3-5.35-5.8 0-1.28.46-2.33 1.21-3.15-.12-.29-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2.95-.26 1.95-.39 2.94-.39s2 .13 2.94.39c2.24-1.52 3.23-1.2 3.23-1.2.64 1.61.24 2.81.12 3.1.75.82 1.2 1.87 1.2 3.15 0 4.51-2.74 5.51-5.35 5.8.42.37.8 1.08.8 2.18v3.22c0 .32.22.69.81.57A11.75 11.75 0 0 0 12 .45Z"/></symbol>
+<symbol id="cup" viewBox="0 0 28 28"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 9.5 20.3 9l-.8 7.4a6.2 6.2 0 0 1-5.9 5.1h-4a6 6 0 0 1-5.9-5.6L3 9.5ZM20 10.8l2.5-.2c5.4 0 4.4 7.4-3 7M2 25l20-.8M7 6q-1.9-1.3.5-4.1M12 5.8q-1.6-1.5.7-4.3M17 5.7q-1.5-1.2.5-3.6"/></g><path d="M11.6 18.8 8 15.5c-1.8-2.3 1.7-4.4 3.4-2.1 1.6-2.6 5.2-.6 3.6 1.9Z" fill="currentColor"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5.4" y="1.4" width="13.2" height="21.2" rx="3.3"/><path d="M10.1 4h3.8M10.4 19.5h3.2"/></g></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" d="M7 6 1.8 12 7 18m10-12 5.2 6L17 18m-3-15-4 18"/></symbol>
+</svg>
+<header id="header">
+  <div class="wrap bar">
+    <a href="#inicio" class="logo" aria-label="Neko, inicio"><img src="assets/lockup.svg" width="137" height="41" alt="Neko"></a>
+    <nav id="links" aria-label="Secciones">
+      <a href="#inicio" aria-current="location">Inicio</a>
+      <a href="#funciones">Funciones</a>
+      <a href="#descargas">Descargas</a>
+      <a href="#codigo"><svg aria-hidden="true"><use href="#terminal"/></svg>Código abierto</a>
+    </nav>
+    <div class="end">
+      <a href="#apoya" class="cup-link"><svg aria-hidden="true"><use href="#cup"/></svg>Invítame un café</a>
+      <button type="button" class="menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="links"><i></i><i></i></button>
+    </div>
+  </div>
+</header>
+<main id="principal">
+<section class="hero" aria-labelledby="lema">
+  <div class="art" aria-hidden="true">
+    <picture><source media="(max-width:680px)" srcset="assets/portada-s.webp"><img src="assets/portada.webp" alt="" width="1817" height="866" fetchpriority="high"></picture>
+    <div class="night" aria-hidden="true"></div>
+    <svg class="wind" viewBox="0 0 1800 866" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M775 555Q1251 208 1900 213M620 698Q1056 740 1870 478M830 360Q1456 137 1811 102M720 598Q1355 580 1900 510M725 691Q1320 850 1960 655M815 493Q1650 252 1850 322"/>
+    </svg>
+  </div>
+  <div class="wrap hero-box">
+    <div class="copy">
+      <p class="platform-note"><svg aria-hidden="true" viewBox="0 0 48 23"><path fill="currentColor" d="M21 1 14 10l8 1-16 12 5-10L0 12zM43 0 35 9l10 1-17 13 5-10-11-1z"/></svg>Anime para Mac y iPhone</p>
+      <h1 id="lema"><span>Uno más</span> <span>y a dormir<span class="dot">.</span></span>
+        <svg class="spark" aria-hidden="true" viewBox="0 0 82 78"><path fill="currentColor" d="M7 46Q22 23 26 0L39 5Q18 41 7 46M19 54Q43 31 67 19L76 32Q54 37 19 54M25 65L80 52L78 66Z"/></svg>
+      </h1>
+      <p class="lead">Encuentra tu próximo anime con Mika, guarda episodios para el viaje y dale al play con quien quieras, aunque esté lejos.</p>
+      <div class="actions">
+        <div class="get">
+          <a class="primary" id="quick" href="descargas/Neko-10.5-Mac.zip" download data-file="mac"><svg aria-hidden="true"><use href="#apple"/></svg><span>Descargar para Mac</span></a>
+          <button type="button" aria-label="Otras descargas" id="choose" aria-expanded="false" aria-controls="options"><i data-icon="down"></i></button>
+          <div id="options" hidden>
+            <a href="descargas/Neko-10.5-Mac.zip" data-file="mac" download><svg aria-hidden="true"><use href="#apple"/></svg>Mac <small>Apple Silicon</small></a>
+            <a href="#iphone"><svg aria-hidden="true"><use href="#phone"/></svg>iPhone <small>Proyecto Xcode</small></a>
+            <a href="#codigo"><svg aria-hidden="true"><use href="#terminal"/></svg>Código fuente</a>
+          </div>
+        </div>
+        <a class="watch" href="#galeria" data-tour><i data-icon="play"></i>Ver Neko</a>
+      </div>
+      <p class="meta" id="meta">Versión 10.5 <b>·</b> macOS 14+ <b>·</b> Apple Silicon</p>
+    </div>
+  </div>
+  <button id="shift" type="button" aria-pressed="false" aria-label="Ver la portada de noche" title="Ver la portada de noche">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M19 2C2 1-1 22 11 28c8 4 18-1 19-10-10 9-22-4-11-16Z"/><path fill="#ffac45" d="m23 4 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7" fill="#ffac45"/><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M16 1v4m0 22v4M1 16h4m22 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"/></svg>
+  </button>
+  <div class="rail" aria-hidden="true">
+    <svg viewBox="0 0 1020 78" width="1020" height="78">
+      <defs><g id="car"><path fill="#0f1424" d="M0 67V16Q0 6 9 6H241Q250 6 250 16V67ZM35 6V1H75V6M160 6V1H200V6M12 64h43v11H12m190-11h36v11h-36Z"/>
+      <path stroke="#ff7444" stroke-width="4" d="M0 49H250M4 12H246"/>
+      <path fill="#ffe5a9" d="M9 21h26v19H9zm71 0h26v19H80zm31 0h26v19h-26zm31 0h26v19h-26zm72 0h26v19h-26Z"/>
+      <path stroke="#ffcca4" stroke-width="2" fill="#131c38" d="M43 18h28v44H43zM178 18h28v44h-28z"/>
+      <path stroke="#ffb57c" stroke-width="6" d="M51 22v18m12 0V22m123 0v18m12 0V22"/>
+      <path fill="#111526" d="M89 41l1-11 5 4 6-4 1 11zm33 0q-6-7 1-11 9-1 5 8l3 3zm102 0q-8-3-5-9l6-4 3 3-1 6 6 4z"/></g></defs>
+      <use href="#car"/><use href="#car" x="255"/><use href="#car" x="510"/><use href="#car" x="765"/>
+    </svg>
+  </div>
+  <a class="continue" href="#funciones" aria-label="Explorar funciones"><i data-icon="down"></i></a>
+</section>
+<section class="features" id="funciones" aria-label="Funciones destacadas">
+  <div class="strip wrap"><a href="#galeria" data-show="2">Pídeselo a Mika</a><i data-icon="mascot"></i><a href="#juntos">Ver juntos</a><i data-icon="mascot"></i><a href="#galeria" data-show="4">Sin conexión</a><i data-icon="mascot"></i><a href="#galeria" data-show="5">En pantalla grande</a></div>
+</section>
+<section id="galeria" class="gallery wrap">
+  <div class="gallery-copy">
+    <p class="eyebrow"><s></s>Recorrido</p>
+    <h2>Neko por dentro</h2>
+    <div class="tabs" aria-label="Capturas de la aplicación">
+      <button type="button" data-show="0" aria-pressed="true"><i data-icon="home"></i>Inicio</button>
+      <button type="button" data-show="1" aria-pressed="false"><i data-icon="compass"></i>Explorar</button>
+      <button type="button" data-show="2" aria-pressed="false"><i data-icon="glint"></i>Mika</button>
+      <button type="button" data-show="3" aria-pressed="false"><i data-icon="duo"></i>Ver juntos</button>
+      <button type="button" data-show="4" aria-pressed="false"><i data-icon="download"></i>Descargas</button>
+      <button type="button" data-show="5" aria-pressed="false"><i data-icon="play"></i>Reproductor</button>
+      <button type="button" data-show="6" aria-pressed="false"><i data-icon="year"></i>Bitácora</button>
+      <button type="button" data-show="7" aria-pressed="false"><i data-icon="episodes"></i>Sagas</button>
+    </div>
+    <div aria-live="polite" aria-atomic="true" class="caption">
+      <h3 id="caption-title">Tu portada cambia contigo</h3>
+      <p id="caption-text">Elige los géneros y las series que te gustan. Cada perfil tiene su propia selección, su lista y su historial.</p>
+    </div>
+    <div class="stepper">
+      <button type="button" data-step="-1" aria-label="Vista anterior"><i data-icon="right"></i></button>
+      <span class="counter">01 / 08</span>
+      <button type="button" data-step="1" aria-label="Vista siguiente"><i data-icon="right"></i></button>
+    </div>
+  </div>
+  <button type="button" class="preview" aria-label="Ampliar capturas de Inicio">
+    <img class="desk" src="assets/inicio.webp" alt="Inicio personalizado de Neko en Mac" loading="lazy" width="1280" height="805">
+    <img class="mobile" src="assets/ios-Inicio2.webp" alt="Inicio en iPhone" loading="lazy" width="670" height="1458">
+    <span class="zoom"><i data-icon="fullscreen"></i></span>
+  </button>
+</section>
+<section class="party" id="juntos">
+  <div class="wrap">
+    <div class="concert">
+      <p class="eyebrow">Ver juntos</p><h2>¿Le damos<br>al play?</h2>
+      <p>Armen una sala privada. Si alguien pausa, se pausa para los dos. Cada uno reproduce su copia y elige si quiere pasar al siguiente episodio en pareja.</p>
+      <a class="button paper" href="#galeria" data-show="3"><i data-icon="duo"></i>Ver la sala</a>
+    </div>
+    <div class="sticker-stage">
+      <div id="burst"><img class="duo-art" src="assets/duo.svg" width="256" height="168" loading="lazy" alt="Dos gatos de Neko"/></div>
+      <p id="try">Prueba una reacción</p>
+      <div class="emotes" role="group" aria-labelledby="try"><button type="button" aria-label="Me encanta" data-sticker="heart"><img src="assets/duo-heart.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Qué risa" data-sticker="laugh"><img src="assets/duo-laugh.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Increíble" data-sticker="wow"><img src="assets/duo-wow.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Estoy llorando" data-sticker="cry"><img src="assets/duo-cry.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Un abrazo" data-sticker="hug"><img src="assets/duo-hug.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Épico" data-sticker="fire"><img src="assets/duo-fire.svg" width="80" height="80" loading="lazy" alt=""></button></div>
+    </div>
+  </div>
+</section>
+<section class="downloads" id="descargas">
+  <div class="wrap">
+    <p class="eyebrow"><s></s>Versión 10.5</p>
+    <h2>Descarga Neko</h2>
+    <div class="platforms">
+      <article id="mac">
+        <h3><svg aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
+        <p>macOS 14 o posterior · Apple Silicon</p>
+        <a class="button orange" data-file="mac" href="descargas/Neko-10.5-Mac.zip" download><i data-icon="download"></i>Descargar para Mac <small data-size="mac"></small></a>
+        <details><summary>Cómo instalar en Mac</summary>
+          <p>Descomprime el ZIP y mueve Neko a Aplicaciones. Esta compilación tiene firma local y no está notarizada por Apple. Si macOS impide abrirla, puedes compilarla desde el <a href="#codigo">código fuente</a>.</p>
+        </details>
+      </article>
+      <article id="iphone">
+        <h3><svg aria-hidden="true"><use href="#phone"/></svg>iPhone</h3>
+        <p>iOS 17 o posterior · Requiere Xcode en Mac</p>
+        <a class="button paper" data-file="phone" href="descargas/Neko-iPhone.zip" download><i data-icon="download"></i>Proyecto para iPhone <small data-size="phone"></small></a>
+        <details><summary>Cómo instalar en iPhone</summary>
+          <p>Abre Neko.xcodeproj en Xcode, selecciona tu iPhone, elige tu equipo en <b>Signing &amp; Capabilities</b> y pulsa ⌘R. El ZIP contiene el proyecto para compilar y firmar. Aún no hay una descarga de App Store.</p>
+          <a data-file="sim" href="descargas/Neko-Simulador-arm64.zip" download>Descargar para Simulator en Mac con Apple Silicon</a>
+        </details>
+      </article>
+    </div>
+    <a class="checks" href="descargas/SHA256SUMS.txt" data-file="hashes"><i data-icon="shield"></i>Ver sumas de verificación SHA-256</a>
+  </div>
+</section>
+<section id="codigo" class="source wrap">
+  <div>
+    <p class="eyebrow"><s></s>Código abierto</p>
+    <h2>Abierto de<br>oreja a oreja.</h2>
+  </div>
+  <div class="source-info">
+    <p>Puedes estudiar el código, modificarlo o aportar una mejora. El código propio de Neko se comparte bajo la <a href="LICENSE.txt" target="_blank" rel="noopener">licencia MIT</a>. Los datos y recursos externos conservan sus licencias.</p>
+    <div class="row">
+      <a class="button paper" id="repo" href="descargas/Neko-Fuente.zip" data-file="source" download><svg aria-hidden="true"><use href="#terminal"/></svg><span>Descargar código</span></a>
+      <a class="text-link" id="read" href="proyecto.html">Cómo contribuir<i data-icon="right"></i></a>
+    </div>
+  </div>
+</section>
+<section class="support" id="apoya">
+  <div class="wrap">
+    <div class="coffee-copy">
+      <p class="eyebrow"><s></s>Apoya a Neko</p>
+      <h2>¿Un café<br>para mañana?</h2>
+      <p>Neko es gratis. Si te acompaña en tus maratones, un café ayuda a mantener el proyecto y a preparar la próxima versión.</p>
+      <a id="give" class="button orange" href="#estado-apoyo"><svg aria-hidden="true"><use href="#cup"/></svg>Invítame un café</a>
+      <p id="estado-apoyo" class="fallback">Los aportes económicos todavía no están activos. También puedes ayudar compartiendo Neko o contribuyendo al código.</p>
+      <button type="button" id="share" class="text-link"><i data-icon="external"></i>Compartir</button>
+      <span role="status" id="shared"></span>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap"><a href="#inicio" class="logo"><img src="assets/lockup.svg" width="109" height="32" alt="Neko, volver al inicio"></a>
+  <p>Aplicación independiente. Los títulos, las imágenes y la disponibilidad dependen de cada proveedor.</p>
+  <a href="proyecto.html#privacidad">Privacidad</a><a href="proyecto.html#licencias">Créditos</a></div>
+</footer>
+<dialog id="viewer" aria-labelledby="tour-name">
+  <div class="viewer-head">
+    <span id="tour-name">Neko · Inicio</span>
+    <button type="button" class="dismiss" aria-label="Cerrar recorrido"><i data-icon="close"></i></button>
+  </div>
+  <div class="frame"><img id="large" alt=""></div>
+  <div class="timer"><b></b></div>
+  <div class="viewer-foot">
+    <button type="button" class="device" hidden></button>
+    <div class="stepper">
+      <button type="button" data-step="-1" aria-label="Vista anterior"><i data-icon="right"></i></button>
+      <button type="button" id="auto" aria-label="Pausar recorrido"><i data-icon="pause"></i></button>
+      <button type="button" data-step="1" aria-label="Vista siguiente"><i data-icon="right"></i></button>
+      <span class="counter" aria-live="polite"></span>
+    </div>
+  </div>
+</dialog>
+<dialog id="tip" aria-labelledby="tip-title">
+  <button type="button" class="dismiss" aria-label="Cerrar"><i data-icon="close"></i></button>
+  <svg aria-hidden="true"><use href="#cup"/></svg>
+  <h2 id="tip-title">Gracias por apoyar</h2>
+  <p>Mientras se habilitan los aportes, puedes darle una estrella al proyecto o contar qué mejorarías.</p>
+  <a class="button orange" href="proyecto.html">Cómo contribuir</a>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,946 @@
+import SwiftUI
+import WebKit
+import Network
+
+private struct RatingsRequest: Decodable {
+    enum Provider: String, Decodable { case mal, imdb }
+    let provider: Provider
+    let anilist: Int
+    let mal: Int
+    let movie: Bool
+
+    static func parse(_ message: Any) -> Self? {
+        guard let raw = message as? String, raw.utf8.count <= 180,
+              let query = try? JSONDecoder().decode(Self.self, from: Data(raw.utf8)),
+              (0...9_999_999).contains(query.mal), (0...9_999_999).contains(query.anilist),
+              query.mal > 0 || (query.anilist > 0 && query.provider == .imdb) else { return nil }
+        return query
+    }
+}
+
+@MainActor private protocol CatalogPlanner: AnyObject {
+    var generation: Int { get }
+    func cancel()
+    func plan(_ raw: String, generation: Int?) async -> String
+}
+extension HomeModel: CatalogPlanner {}
+extension ExploreModel: CatalogPlanner {}
+
+@MainActor final class Channel: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
+    weak var browser: Browser?
+
+    private func trusted(_ message: WKScriptMessage) -> Bool {
+        let origin = message.frameInfo.securityOrigin
+        guard let browser else { return false }
+        return message.frameInfo.isMainFrame && message.webView === browser.view
+            && origin.protocol == "https" && origin.host == Source.url.host && (origin.port == 0 || origin.port == 443)
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard trusted(message), message.name == "neko",
+              let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
+        guard let browser else { return }
+        if ["persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
+            guard browser.accepts(object) else { return }
+        }
+        browser.handle(action, value: object["value"])
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
+        if trusted(message), ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"].contains(message.name),
+           let browser, let object = message.body as? [String:Any],
+           let input = object["value"] as? String, browser.accepts(object), browser.ready {
+            if message.name == "homePlan" || message.name == "explorePlan" {
+                let exploring = message.name == "explorePlan"
+                let model: any CatalogPlanner = exploring ? browser.exploreModel : browser.homeModel
+                model.cancel()
+                guard input != "stop", browser.canPlanCatalog, input.utf8.count <= (exploring ? 8192 : 24_576),
+                      exploring || !browser.exploreModel.busy else {
+                    replyHandler(HomeModel.stopped, nil)
+                    return
+                }
+                if exploring { browser.homeModel.cancel() }
+                let stamp = model.generation
+                Task {
+                    @MainActor func current() -> Bool {
+                        browser.canPlanCatalog && browser.accepts(object) && model.generation == stamp &&
+                            (exploring || !browser.exploreModel.busy)
+                    }
+                    guard current() else { replyHandler(HomeModel.stopped, nil); return }
+                    let result = await model.plan(input, generation:stamp)
+                    replyHandler(current() ? result : HomeModel.stopped, nil)
+                }
+            } else if message.name == "leaderboard" {
+                #if CHECKS
+                replyHandler(nil,"La clasificación requiere una sesión en línea.")
+                #else
+                guard !browser.watching, input.utf8.count<=4096 else {replyHandler("{}",nil);return}
+                Task {
+                    guard browser.ready,!browser.watching,browser.accepts(object) else {replyHandler("{}",nil);return}
+                    do {
+                        let op=(try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any])?["op"] as? String
+                        let snapshot:String
+                        if op=="reviews" {snapshot=try await ReviewSample.shared.handle(input)}
+                        else {snapshot=try await Reception.shared.handle(input)}
+                        guard browser.ready,!browser.watching,browser.accepts(object) else {throw CancellationError()}
+                        replyHandler(snapshot,nil)
+                    } catch {replyHandler(nil,"No pude consultar las valoraciones.")}
+                }
+                #endif
+            } else if message.name == "knowledge" {
+                if input=="release" {
+                    Task {await Knowledge.shared.releaseVectors();replyHandler("{}",nil)}
+                    return
+                }
+                guard !browser.watching, input.utf8.count<=60000 else { replyHandler("{}",nil);return }
+                Task {
+                    guard browser.ready,!browser.watching,browser.accepts(object) else {replyHandler("{}",nil);return}
+                    let response=try? await Knowledge.shared.handle(input)
+                    guard browser.ready,!browser.watching,browser.accepts(object) else {replyHandler("{}",nil);return}
+                    replyHandler(response ?? "{}",nil)
+                }
+            } else if message.name == "secondOpinion" {
+                if input == "connect" {
+                    #if CHECKS || OPINION_TESTS
+                    replyHandler("cancel",nil)
+                    #else
+                    Task {replyHandler(await browser.connectMika(object),nil)}
+                    #endif
+                } else if input == "providers" {
+                    let data=try? JSONEncoder().encode(SecondOpinion.providers)
+                    replyHandler(data.map {String(decoding:$0,as:UTF8.self)} ?? "[]",nil)
+                } else if input == "configured" {
+                    replyHandler(SecondOpinion.providers.isEmpty ? "false" : "true",nil)
+                } else if input == "forget" {
+                    SecondOpinion.forgetCredentials()
+                    #if os(iOS)
+                    guard PhoneCredentials.lastForgetSucceeded else {replyHandler("false",nil);return}
+                    #elseif !CHECKS && !OPINION_TESTS
+                    guard MikaCredentials.lastForgetSucceeded else {replyHandler("false",nil);return}
+                    #endif
+                    replyHandler("true",nil)
+                } else if input == "stop" {
+                    SecondOpinion.cancel()
+                    replyHandler("{}",nil)
+                } else {
+                    guard browser.externalAllowed else {replyHandler("{}",nil);return}
+                    let generation = SecondOpinion.generation
+                    Task {
+                        guard generation == SecondOpinion.generation else {replyHandler("{}",nil);return}
+                        replyHandler(await browser.confirmOpinion(input, stamp:object),nil)
+                    }
+                }
+            } else if message.name == "trends" {
+                guard ["read","refresh","calendar"].contains(input), !browser.watching else {
+                    replyHandler(nil,"Tendencias no disponibles.")
+                    return
+                }
+                Task {
+                    do {
+                        let json = try await (input=="calendar" ? Atlas.shared.calendar() : Atlas.shared.snapshot(waitForFresh:input=="refresh"))
+                        guard browser.ready, browser.accepts(object) else { throw CancellationError() }
+                        replyHandler(json,nil)
+                    } catch { replyHandler(nil,"No se pudieron actualizar las tendencias.") }
+                }
+            } else if message.name == "profiles" {
+                do { replyHandler(try browser.changeProfile(input),nil) }
+                catch { replyHandler(nil,error.localizedDescription) }
+            } else if input == "stop" {
+                Companion.cancel()
+                replyHandler("{}",nil)
+            } else if input == "prewarm" {
+                if !browser.watching && browser.activeChannel == nil {
+                    browser.cancelPlans()
+                    Companion.prewarm()
+                }
+                replyHandler("{}",nil)
+            } else if input == "status" {
+                replyHandler(Companion.status,nil)
+            } else if !browser.watching {
+                browser.cancelPlans()
+                browser.companionRequests += 1
+                Task {
+                    defer { browser.companionRequests -= 1 }
+                    do {
+                        guard browser.ready, !browser.watching, browser.accepts(object) else { throw CancellationError() }
+                        let response:String
+                        #if !CHECKS && !OPINION_TESTS
+                        if let fields=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
+                            let mode=fields["mode"] as? String,["route","present","consensus"].contains(mode),
+                            fields["stage"] as? String != "planner" {
+                            response=try await LocalService.direct(input)
+                        } else {
+                            response=try await Companion.ask(input)
+                        }
+                        #else
+                        response=try await Companion.ask(input)
+                        #endif
+                        guard browser.ready, !browser.watching, browser.accepts(object) else { throw CancellationError() }
+                        replyHandler(response,nil)
+                    } catch { replyHandler(nil,"La IA local no pudo responder.") }
+                }
+            } else { replyHandler(nil,"Ya hay un vídeo abierto.") }
+            return
+        }
+        if trusted(message), message.name == "ratings", let q = RatingsRequest.parse(message.body) {
+            Task {
+                do {
+                    switch q.provider {
+                    case .imdb: replyHandler(try await IMDb.lookup(anilist:q.anilist, mal:q.mal, movie:q.movie), nil)
+                    case .mal: replyHandler(try await MyAnimeList.lookup(mal:q.mal), nil)
+                    }
+                } catch { replyHandler(nil, "Valoración no disponible.") }
+            }
+            return
+        }
+        if trusted(message), message.name=="availability", let request=message.body as? String {
+            Task {
+                do { replyHandler(try await Availability.lookup(request),nil) }
+                catch { replyHandler(nil,"Sin confirmación regional.") }
+            }
+            return
+        }
+        if trusted(message),message.name=="platforms",let title=message.body as? String {
+            Task {
+                do { replyHandler(try await Platforms.search(title),nil) }
+                catch { replyHandler(nil,"No se pudieron consultar otras plataformas.") }
+            }
+            return
+        }
+        guard trusted(message), message.name == "nekoCatalog",
+              let url = SecondaryCatalog.resolve(message.body) else {
+            replyHandler(nil, "Ruta de catálogo no válida.")
+            return
+        }
+        Task {
+            do { replyHandler(try await SecondaryCatalog.fetch(url), nil) }
+            catch { replyHandler(nil, "No se pudo consultar este catálogo.") }
+        }
+    }
+}
+
+@MainActor final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    let view: WKWebView
+    let offline=OfflineScheme()
+    var onOffline:((String,Any?)->Void)?
+    var libraryProfile:String {profiles.id}
+    var libraryName:String {profiles.activeName}
+    @Published private(set) var error: String?
+    @Published private(set) var ready = false
+    @Published private(set) var watching = false
+    @Published private(set) var mini = false
+    private var miniAfterExit = false
+    @Published private(set) var wireless = false
+    @Published private(set) var supportsAirPlay = false
+    @Published private(set) var presenting = false
+    enum DisplayEvent {case open, restore, stop}
+    var onDisplay:((DisplayEvent)->Void)?
+    func presentationChanged(_ active:Bool){
+        guard presenting != active else{return}
+        presenting=active
+        if ready {sendWeb(active ? "tvOn":"tvOff")}
+    }
+    private func resetWireless(){
+        if wireless {wireless=false}
+        if supportsAirPlay {supportsAirPlay=false}
+    }
+    let desk = PlaybackDesk()
+    private var sleepTask:Task<Void,Never>?
+    func setMini(_ enabled:Bool) {
+#if os(macOS)
+        miniAfterExit=false
+        if enabled {
+            guard ready, watching else { return }
+            onDisplay?(.restore)
+            if let window=view.window, window.styleMask.contains(.fullScreen) {
+                miniAfterExit=true
+                window.toggleFullScreen(nil)
+                return
+            }
+        }
+        guard mini != enabled else {return}
+        mini=enabled
+        guard ready else {return}
+        view.callAsyncJavaScript("""
+            if (globalThis.nekoSession!==stamp) return;
+            document.body.classList.toggle('mini', small);
+            window.dispatchEvent(new Event('neko-mini'));
+            """,arguments:["small":enabled,"stamp":session],in:nil,in:world,completionHandler:nil)
+#else
+        if enabled, ready, watching { phoneControl("phonePiP") }
+#endif
+    }
+
+    #if os(iOS)
+    private func publishSleep() {
+        guard ready,watching,activeChannel == nil else {return}
+        let state:[String:Any] = ["minutes":desk.sleep,"deadline":(desk.deadline?.timeIntervalSince1970 ?? 0)*1000]
+        view.callAsyncJavaScript("""
+            if (globalThis.nekoSession === stamp) window.dispatchEvent(new CustomEvent('nekoSleep',{detail:state}))
+            """, arguments:["state":state,"stamp":session],in:nil,in:world,completionHandler:nil)
+    }
+    #endif
+
+    func setSleep(_ minutes:Int) {
+        guard minutes==0 || ready && watching && [-1,15,30,45,60].contains(minutes) else { return }
+        sleepTask?.cancel()
+        sleepTask=nil
+        let previous=desk.sleep
+        desk.sleep=minutes
+        desk.deadline=minutes>0 ? Date().addingTimeInterval(Double(minutes)*60) : nil
+        if previous == -1 || minutes == -1 {
+            if ready { sendWeb(minutes == -1 ? "sleepEnd":"sleepOff") }
+        }
+        #if os(iOS)
+        publishSleep()
+        #endif
+        guard minutes>0 else {return}
+        sleepTask=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(minutes*60))}catch{return}
+            guard let self,!Task.isCancelled else{return}
+            self.expireSleep()
+        }
+    }
+
+    func expireSleep() {
+        guard desk.sleep>0 else{return}
+        setSleep(0)
+        if watching {
+            if activeChannel==nil && desk.current==nil {sendWeb("pauseWhenReady")}
+            else {command("pause")}
+        }
+    }
+
+    var onDuo:((String,Any?)->Void)?
+    func duoEvent(_ info:[String:Any]){
+        guard ready else{return}
+        view.callAsyncJavaScript("if(globalThis.nekoSession===stamp)globalThis.nekoDuo?.(packet)",
+            arguments:["stamp":session,"packet":info],in:nil,in:world,completionHandler:nil)
+    }
+    private func resetPlayback(clearResume:Bool=false) {
+        onDisplay?(.stop)
+        offline.revoke()
+        onOffline?("stopped",nil)
+        resetWireless()
+        onDuo?(clearResume ? "reset":"screen",nil)
+        setMini(false)
+        setSleep(0)
+        desk.current=nil
+        if clearResume { desk.resume=nil }
+    }
+    struct ChannelRequest: Identifiable {
+        let id = UUID()
+        let url: URL
+        let title: String
+        let token: String
+        let resume: Int
+        let startPaused: Bool
+
+        init?(_ value: Any?) {
+            let record = value as? [String:Any]
+            guard let raw = (record?["url"] as? String) ?? (value as? String),
+                  let url = Platforms.url(raw),
+                  ["www.youtube.com","youtube.com"].contains(url.host),
+                  url.path == "/watch" || url.path == "/playlist",
+                  !raw.hasSuffix("/") else { return nil }
+            self.url = url
+            let title = (record?["title"] as? String) ?? ""
+            self.title = String(title.prefix(240)).trimmingCharacters(in:.whitespacesAndNewlines)
+            let token = (record?["token"] as? String) ?? UUID().uuidString
+            guard !token.isEmpty, token.utf8.count <= 256 else { return nil }
+            self.token = token
+            let position = (record?["resume"] as? NSNumber)?.doubleValue ?? 0
+            self.startPaused = url.path == "/watch" && record?["startPaused"] as? Bool == true
+            self.resume = url.path == "/watch" && position.isFinite && (0...86_400).contains(position) ? Int(position) : 0
+        }
+    }
+    @Published private(set) var activeChannel: ChannelRequest?
+    private var channelSeconds = 0.0
+    private var channelDuration = 0.0
+    fileprivate let homeModel = HomeModel()
+    fileprivate let exploreModel = ExploreModel()
+    fileprivate func cancelPlans() {
+        homeModel.cancel()
+        exploreModel.cancel()
+    }
+    fileprivate var companionRequests = 0
+    private var planningAllowed = false
+    fileprivate var externalAllowed = false
+    private var homeLearning = false
+    private var homeRemember = false
+    fileprivate var canPlanCatalog: Bool {
+        ready && !watching && activeChannel == nil && companionRequests == 0 && planningAllowed
+    }
+    private func applyPlanningPermissions(_ shelf: [String:Any]) {
+        let allowed = shelf["assistantAI"] as? Bool != false
+        let learning = shelf["learning"] as? Bool != false
+        let remember = shelf["remember"] as? Bool != false
+        if !allowed || learning != homeLearning || remember != homeRemember { cancelPlans() }
+        let connected=allowed && shelf["assistantCloud"] as? Bool != false
+        if externalAllowed && !connected {SecondOpinion.cancel()}
+        externalAllowed=connected
+        planningAllowed = allowed
+        homeLearning = learning
+        homeRemember = remember
+    }
+    private let settings: UserDefaults
+    private let profiles: ProfileStore
+    private var session = UUID().uuidString
+    func accepts(_ object: [String:Any]) -> Bool {
+        object["session"] as? String == session && object["profileID"] as? String == profiles.id
+    }
+    func changeProfile(_ input: String) throws -> String {
+        guard ready, !configuring, !watching, activeChannel == nil else {
+            throw NSError(domain:"Neko.Profile", code:1, userInfo:[NSLocalizedDescriptionKey:
+                configuring ? "Espera a que se aplique el filtro e inténtalo de nuevo." : "Vuelve al inicio para cambiar de perfil."])
+        }
+        let previous = profiles.id
+        let result = try profiles.change(input)
+        if let request=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
+           request["action"] as? String=="delete",let removed=request["id"] as? String {
+            onOffline?("deleted",removed)
+            #if os(iOS)
+            PhoneCredentials.remove(removed)
+            #endif
+        }
+        if profiles.id != previous {
+            onOffline?("switch",profiles.id)
+            SecondOpinion.reset()
+            #if os(iOS)
+            PhoneCredentials.activate(profiles.id)
+            #endif
+            Task {await Knowledge.shared.releaseVectors()}
+            strict = !settings.bool(forKey: profiles.key("compatibility"))
+            start(force:true)
+        }
+        return result
+    }
+    private var configuring = false
+    private var booting = false
+    private var startupNavigation: WKNavigation?
+    private var startupTimer: Task<Void, Never>?
+    private let channel = Channel()
+    private let pathMonitor = NWPathMonitor()
+    private var limitPrefetch = false
+    var strict = true
+    let world = WKContentWorld.defaultClient
+
+    override init() {
+        #if CHECKS
+        let suite = "local.neko.tests2." + String(ProcessInfo.processInfo.processIdentifier)
+        settings = UserDefaults(suiteName:suite)!
+        settings.removePersistentDomain(forName:suite)
+        #else
+        settings = .standard
+        #endif
+        profiles = ProfileStore(settings)
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(offline,forURLScheme:OfflineScheme.scheme)
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.preferences.isElementFullscreenEnabled = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsAirPlayForMediaPlayback = true
+        #if os(iOS)
+        config.allowsInlineMediaPlayback = true
+        config.allowsPictureInPictureMediaPlayback = true
+        #endif
+        config.suppressesIncrementalRendering = false
+        view = WKWebView(frame:.zero, configuration:config)
+        super.init()
+        strict = !settings.bool(forKey:profiles.key("compatibility"))
+        #if os(iOS)
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.bounces = false
+        view.scrollView.keyboardDismissMode = .interactive
+        view.backgroundColor = UIColor(red:0.067, green:0.063, blue:0.09, alpha:1)
+        view.underPageBackgroundColor = view.backgroundColor
+        #else
+        view.underPageBackgroundColor = NSColor(white:0.045, alpha:1)
+        #endif
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.allowsBackForwardNavigationGestures = false
+        view.allowsLinkPreview = false
+        channel.browser = self
+        config.userContentController.add(channel, contentWorld:world, name:"neko")
+        config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"nekoCatalog")
+        config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"platforms")
+        config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"availability")
+        config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"ratings")
+        for name in ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"] {
+            config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:name)
+        }
+        // currentPath puede aparecer sin conexión antes del primer aviso.
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let limited = path.isConstrained || path.isExpensive || path.status == .unsatisfied
+            MainActor.assumeIsolated {
+                guard let self, self.limitPrefetch != limited else { return }
+                self.limitPrefetch = limited
+                self.onOffline?("networkLimit",limited)
+                self.syncNetworkPolicy()
+            }
+        }
+        pathMonitor.start(queue:.main)
+    }
+
+    deinit { pathMonitor.cancel() }
+
+    private func syncNetworkPolicy() {
+        guard ready else { return }
+        view.callAsyncJavaScript("""
+            if (globalThis.nekoSession !== session || globalThis.nekoLimitPrefetch === limited) return;
+            globalThis.nekoLimitPrefetch = limited;
+            window.dispatchEvent(new Event('neko-network-policy'));
+            """, arguments:["session":session,"limited":limitPrefetch], in:nil, in:world, completionHandler:nil)
+    }
+
+    private func endStartup(_ issue: String? = nil) {
+        startupTimer?.cancel()
+        startupTimer = nil
+        startupNavigation = nil
+        booting = false
+        ready = issue == nil
+        error = issue
+        if issue != nil {
+            SecondOpinion.cancel()
+            Companion.cancel()
+            cancelPlans()
+            session = UUID().uuidString
+            activeChannel = nil
+            watching = false
+            resetPlayback(clearResume:true)
+        }
+    }
+
+    func start(force:Bool = false) {
+        guard (!ready || force), !configuring else { return }
+        configuring = true
+        SecondOpinion.cancel()
+        Companion.cancel()
+        cancelPlans()
+        session = UUID().uuidString
+        error = nil
+        activeChannel = nil
+        ready = false
+        watching = false
+        resetPlayback(clearResume:true)
+        Task {
+            defer { configuring = false }
+            do {
+                if force {
+                    view.stopLoading()
+                    _ = try? await view.callAsyncJavaScript("""
+                        document.querySelectorAll('iframe').forEach(frame => frame.remove())
+                        try { sessionStorage.clear() } catch {}
+                        """, arguments:[:], in:nil, contentWorld:world)
+                    let store = view.configuration.websiteDataStore
+                    await store.removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince:.distantPast)
+                }
+                let rules = try await Rules.read().compile(strict:strict)
+                let controller = view.configuration.userContentController
+                controller.removeAllContentRuleLists()
+                controller.add(rules)
+                controller.removeAllUserScripts()
+                let frameCSS = String(decoding:try JSONEncoder().encode(Assets.read("embedded.css")), as:UTF8.self)
+                let embed = """
+                (() => {
+                  if (window === window.top || window.parent !== window.top || !['jkanime.net','www.jkanime.net'].includes(location.hostname)) return;
+                  document.documentElement.classList.add('neko-embedded');
+                  const css = document.createElement('style');
+                  css.textContent = \(frameCSS);
+                  document.documentElement.appendChild(css);
+                  addEventListener('DOMContentLoaded', () => {
+                    document.querySelectorAll('#jk_thread,#jkcomments,iframe[src*="/api/comentarios"]').forEach(n=>n.remove());
+                  }, {once:true});
+                })()
+                """
+                let hosts = String(decoding:try JSONEncoder().encode(Source.hosts), as:UTF8.self)
+                controller.addUserScript(WKUserScript(source:try Assets.read("guard.js"),injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
+                controller.addUserScript(WKUserScript(source:embed,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
+                var helper = try "globalThis.nekoHosts=\(hosts);\n" + Assets.read("remote.js")
+                #if CHECKS
+                helper = "globalThis.testing=true;\n" + helper
+                #endif
+                controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
+                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css"].map(Assets.read).joined(separator:"\n")
+                var script = try ["base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                #if os(iOS)
+                let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
+                let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
+                script = "globalThis.nekoPhone=true;\n" + script + "\n;" + phone
+                #else
+                let css = sharedCSS
+                #endif
+                #if CHECKS
+                script = "globalThis.testing = true;\n" + script
+                #endif
+                @MainActor func seed(_ key: String) throws -> String {
+                    String(decoding:try JSONEncoder().encode(profiles.startingData(key)), as:UTF8.self)
+                }
+                let editorial = await Task.detached(priority:.utility){ Editorial.load() }.value
+                let shelf = profiles.startingData("shelfUnified")
+                applyPlanningPermissions((try? JSONSerialization.jsonObject(with:Data(shelf.utf8)) as? [String:Any]) ?? [:])
+                let boot = """
+                  if (location.origin !== "https://\(Source.url.host!)") throw new Error("Origen incorrecto");
+                  globalThis.getHL = path => window.webkit.messageHandlers.nekoCatalog.postMessage(path);
+                  globalThis.requestCatalog = (source,path) => window.webkit.messageHandlers.nekoCatalog.postMessage({source,path});
+                  globalThis.nekoHosts = \(hosts);
+                  globalThis.nekoEditorial = JSON.parse(\(String(decoding:try JSONEncoder().encode(editorial),as:UTF8.self)));
+                  globalThis.nekoSession = "\(session)";
+                  globalThis.nekoLimitPrefetch = \(limitPrefetch);
+                  globalThis.profileBook = JSON.parse(\(String(decoding:try JSONEncoder().encode(profiles.snapshot()), as:UTF8.self)));
+                  globalThis.companionStatus = "\(Companion.status)";
+                  globalThis.initialState = JSON.parse(\(String(decoding:try JSONEncoder().encode(shelf),as:UTF8.self)));
+                  globalThis.serverStats = JSON.parse(\(try seed("serverStats")));
+                  globalThis.nekoImport = JSON.parse(\(String(decoding:try JSONEncoder().encode(profiles.archiveForImport()),as:UTF8.self)));
+                  globalThis.strictMode = \(strict);
+                  globalThis.tmdbConfigured = \(Availability.configured);
+                  \(script)
+                """
+                controller.addUserScript(WKUserScript(source:boot,injectionTime:.atDocumentEnd,forMainFrameOnly:true,in:world))
+                var shell = try Assets.read("shell.html")
+                #if os(iOS)
+                shell = shell.replacingOccurrences(of:"width=device-width, initial-scale=1",with:"width=device-width, initial-scale=1, viewport-fit=cover")
+                #endif
+                let markup = try shell.replacingOccurrences(of:"{{css}}",with:css)
+                    .replacingOccurrences(of:"{{brand}}",with:Assets.read("lockup.svg"))
+                    .replacingOccurrences(of:"{{frames}}",with:Source.frames)
+                    .replacingOccurrences(of:"{{images}}",with:Source.images)
+                booting = true
+                guard let navigation = view.loadHTMLString(markup,baseURL:Source.url) else {
+                    endStartup("No pudimos abrir Neko.")
+                    return
+                }
+                startupNavigation = navigation
+                startupTimer = Task { [weak self] in
+                    do { try await Task.sleep(for:.seconds(12)) } catch { return }
+                    guard let self, !Task.isCancelled, !ready else { return }
+                    endStartup("La interfaz de Neko tardó demasiado en iniciarse.")
+                    view.stopLoading()
+                }
+            } catch {
+                NSLog("Neko %@", String(describing:error))
+                endStartup("No se pudo iniciar la protección de Neko.")
+            }
+        }
+    }
+
+    func channelEvent(_ request:ChannelRequest, type:String, seconds:Double, duration:Double) {
+        guard activeChannel?.id == request.id, ready else { return }
+        if request.url.path == "/watch", seconds.isFinite, duration.isFinite,
+           duration > 0, duration <= 86_400, seconds >= 0, seconds <= duration+1 {
+            channelDuration = duration
+            channelSeconds = type == "ended" ? duration : min(seconds,duration)
+        }
+        if var item=desk.current {
+            if type=="progress" || type=="playing" { item.paused=false }
+            if ["paused","pause","ended","failed"].contains(type){item.paused=true}
+            item.seconds=channelSeconds
+            item.duration=channelDuration
+            desk.current=item
+        }
+        let event:[String:Any] = ["type":type,"token":request.token,"url":request.url.absoluteString,
+                                  "seconds":channelSeconds,"duration":channelDuration]
+        view.callAsyncJavaScript("globalThis.nekoChannel?.(event)",arguments:["event":event],in:nil,in:world,completionHandler:nil)
+    }
+
+    func closeChannel(_ request:ChannelRequest) {
+        guard activeChannel?.id == request.id else { return }
+        channelEvent(request,type:"closed",seconds:channelSeconds,duration:channelDuration)
+        activeChannel = nil
+        watching = false
+        resetPlayback()
+        #if os(macOS)
+        view.window?.makeFirstResponder(view)
+        #endif
+        command("providerClosed")
+    }
+
+    private func openProvider(_ url:URL) {
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        UIApplication.shared.open(url)
+        #endif
+    }
+    private func togglePlayer() {
+        #if os(macOS)
+        view.window?.toggleFullScreen(nil)
+        #else
+        if watching {phoneControl("phoneFull")}
+        #endif
+    }
+    func handle(_ action: String, value: Any?) {
+        switch action {
+        case "ready":
+            guard startupNavigation != nil, !booting else { return }
+            endStartup()
+            onOffline?("networkLimit",limitPrefetch)
+            onOffline?("sync",nil)
+            // La red puede haber cambiado entre la creación del script y su ejecución.
+            syncNetworkPolicy()
+            #if os(macOS)
+            view.window?.makeFirstResponder(view)
+            if view.window?.styleMask.contains(.fullScreen) == true { command("entered") }
+            #endif
+        case "downloads","localPlay","localProgress","localClosed":
+            if ready {onOffline?(action,value)}
+        case "exportJournal":
+            guard ready, !watching, let content=value as? String, content.utf8.count<6_000_000,
+                  content.hasPrefix("{\"format\":\"neko-journal-1\"") else{return}
+            exportJournal(content)
+        case "playbackBusy":
+            if ready && watching && activeChannel==nil,let busy=value as? Bool {onOffline?("playbackBusy",busy)}
+        case "automaticDownload":
+            if ready && watching && activeChannel==nil && !limitPrefetch { onOffline?(action,value) }
+        case "download":
+            if ready && watching && activeChannel==nil {onOffline?(action,value)}
+        case "cast": if ready && watching {onDisplay?(.open)}
+        case "airplay":
+            guard ready,watching,activeChannel==nil,let info=value as? [String:Any],
+                  let active=info["active"] as? Bool,let capable=info["compatible"] as? Bool else{return}
+            if active && presenting {onDisplay?(.restore)}
+            if wireless != active {wireless=active}
+            if supportsAirPlay != capable {supportsAirPlay=capable}
+        case "mini": if watching {setMini(!mini)}
+        case "duo","duoAction","duoError": if ready {onDuo?(action,value)}
+        case "pulse":
+            guard ready,watching,activeChannel==nil else{return}
+            desk.current=PlaybackDesk.Item(value)
+            onDuo?("pulse",value)
+        case "deskResume":
+            let item=PlaybackDesk.Item(value)
+            if desk.resume != item {desk.resume=item}
+        #if os(iOS)
+        case "phoneSleep":
+            guard ready,watching,activeChannel == nil else {return}
+            if let minutes=value as? Int,[-1,0,15,30,45,60].contains(minutes) {
+                setSleep(minutes)
+            } else {publishSleep()}
+        #endif
+        case "sleepDone":
+            if desk.sleep == -1 {setSleep(0)}
+        case "screen":
+            watching = activeChannel != nil || (value as? String) == "player"
+            if !watching { resetPlayback() }
+            else if activeChannel==nil {resetWireless();desk.current=nil;onDuo?("screen",nil)}
+            if watching { cancelPlans();Companion.cancel();SecondOpinion.cancel();Task { await Knowledge.shared.releaseVectors() } }
+        case "provider":
+            if let address = value as? String, let url = Platforms.url(address),
+               ["crunchyroll.com","www.crunchyroll.com"].contains(url.host) { openProvider(url) }
+        case "searchCrunchyroll":
+            if let title=value as? String,let url=Platforms.crunchyrollSearch(title) { openProvider(url) }
+        case "watchProvider":
+            guard !watching || activeChannel != nil, let request = ChannelRequest(value) else { return }
+            resetWireless()
+            onDuo?("screen",nil)
+            channelSeconds = Double(request.resume)
+            channelDuration = 0
+            onOffline?("playbackBusy",true)
+            activeChannel = request
+            desk.current=PlaybackDesk.Item(["title":request.title.isEmpty ? "Canal de vídeo":request.title,"mode":"channel","seconds":Double(request.resume),"paused":request.startPaused])
+            cancelPlans()
+            watching = true
+        case "closeChannel":
+            if let request = activeChannel, request.token == value as? String { closeChannel(request) }
+        case "serverStats":
+            if let json=value as? String,json.utf8.count<120_000,let data=json.data(using:.utf8),
+               (try? JSONSerialization.jsonObject(with:data)) is [String:Any] {
+                settings.set(data,forKey:profiles.key("serverStats"))
+            }
+        case "persist", "clearProgress":
+            if let string=value as? String,string.utf8.count>=6_000_000 {
+                sendWeb("storageFull")
+                return
+            }
+            if let string = value as? String,
+               let data = string.data(using:.utf8),
+               let shelf = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] {
+                if action == "clearProgress" {
+                    guard (shelf["history"] as? [Any])?.isEmpty == true, shelf["saved"] is [Any], shelf["progressV1"] == nil else { return }
+                    cancelPlans()
+                    profiles.clearArchivedProgress()
+                    onOffline?("clearProgress",nil)
+                }
+                applyPlanningPermissions(shelf)
+                settings.set(data,forKey:profiles.key("shelfUnified"))
+            }
+        case "fullscreen":
+            if presenting {onDisplay?(.restore)} else if mini {setMini(false)} else {togglePlayer()}
+        case "filter":
+            guard let on = value as? Bool, !configuring else { return }
+            configuring = true
+            Task {
+                defer { configuring = false }
+                do {
+                    let rules = try await Rules.read().compile(strict:on)
+                    let controller = view.configuration.userContentController
+                    controller.removeAllContentRuleLists()
+                    controller.add(rules)
+                    strict = on
+                    settings.set(!on,forKey:profiles.key("compatibility"))
+                    command(on ? "strictOn":"strictOff")
+                } catch { command("filterError") }
+            }
+        default: break
+        }
+    }
+
+    func command(_ key:String) {
+        guard ready else { return }
+        if key=="downloads" {onOffline?("downloads",nil);return}
+        if key=="download" {
+            if watching && activeChannel==nil {sendWeb(key)}
+            else {onOffline?("downloads",nil)}
+            return
+        }
+        if key=="cast" {if watching {onDisplay?(.open)};return}
+        if presenting && ["fullscreen","entered"].contains(key){onDisplay?(.restore);return}
+        if key=="pickAirPlay" {
+            if watching && activeChannel==nil && (wireless || supportsAirPlay) {sendWeb(key)}
+            return
+        }
+        if key=="mini" { setMini(!mini);return }
+        if key=="exited" && miniAfterExit {setMini(true)}
+        if key=="fullscreen" && mini {setMini(false);return}
+        if ["toggle","rewind","forward","pause","next","previous"].contains(key) {
+            guard watching else{return}
+            if activeChannel != nil {
+                NotificationCenter.default.post(name:Notification.Name("NekoTransport"),object:key)
+            } else {sendWeb(key)}
+            return
+        }
+        if key=="settings" && mini { setMini(false) }
+        if let request = activeChannel {
+            if key == "back" { closeChannel(request) }
+            if key == "fullscreen" { togglePlayer() }
+            return
+        }
+        sendWeb(key)
+    }
+    func offlineEvent(_ info:[String:Any]){
+        guard ready else{return}
+        view.callAsyncJavaScript("if(globalThis.nekoSession===stamp)globalThis.nekoOffline?.(packet)",
+            arguments:["stamp":session,"packet":info],in:nil,in:world,completionHandler:nil)
+    }
+    private func sendWeb(_ key:String) {
+        view.callAsyncJavaScript("if(globalThis.nekoSession===stamp)globalThis.nekoCommand?.(key)",arguments:["key":key,"stamp":session], in:nil, in:world, completionHandler:nil)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let frame = action.targetFrame, let target = action.request.url, !action.shouldPerformDownload else {
+            decisionHandler(.cancel); return
+        }
+        if frame.isMainFrame {
+            let allow = booting && target == Source.url
+            if allow { booting = false }
+            decisionHandler(allow ? .allow:.cancel)
+            return
+        }
+        let schemeOK = ["https","about","blob","data"].contains(target.scheme)
+        let comments = target.path.lowercased().contains("comentario") || target.host == "login.jkanime.net"
+        let parentOK = !action.sourceFrame.isMainFrame || Source.permits(target) || target.scheme == "about"
+        decisionHandler(schemeOK && !comments && parentOK ? .allow:.cancel)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(response.canShowMIMEType ? .allow:.cancel)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard let navigation, navigation === startupNavigation else { return }
+        endStartup("No pudimos abrir Neko.")
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard let navigation, navigation === startupNavigation else { return }
+        endStartup("No pudimos abrir Neko.")
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        endStartup("La aplicación dejó de responder.")
+    }
+}
+
+@MainActor final class PlaybackDesk:ObservableObject {
+    struct Item:Equatable {
+        let title:String
+        let label:String
+        let mode:String
+        let next:Bool
+        let previous:Bool
+        let speed:Double
+        let waiting:Bool
+        var seconds:Double
+        var duration:Double
+        var paused:Bool
+        init?(_ value:Any?) {
+            guard let data=value as? [String:Any],let raw=data["title"] as? String,!raw.isEmpty,raw.utf8.count<=1024 else{return nil}
+            func clean(_ text:String)->String {
+                String(text.prefix(150)).components(separatedBy:.controlCharacters).joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines)
+            }
+            func number(_ key:String,_ max:Double,_ fallback:Double=0)->Double{
+                guard let n=(data[key] as? NSNumber)?.doubleValue,n.isFinite,(0...max).contains(n) else{return fallback}
+                return n
+            }
+            title=clean(raw)
+            label=clean(data["label"] as? String ?? "")
+            mode=data["mode"] as? String ?? "resume"
+            next=data["next"] as? Bool ?? false
+            previous=data["previous"] as? Bool ?? false
+            paused=data["paused"] as? Bool ?? true
+            waiting=data["waiting"] as? Bool ?? false
+            duration=number("duration",86400)
+            seconds=number("seconds",86400)
+            speed=max(0.5,number("speed",2,1))
+        }
+    }
+    @Published var current:Item?
+    @Published var resume:Item?
+    @Published var sleep=0
+    @Published var deadline:Date?
+}
+
+import UniformTypeIdentifiers
+extension Browser {
+    #if os(macOS)
+    func webView(_ webView:WKWebView,runOpenPanelWith parameters:WKOpenPanelParameters,
+                 initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame,webView === view,ready,let window=view.window else {completionHandler(nil);return}
+        let panel=NSOpenPanel()
+        panel.canChooseDirectories=false
+        panel.allowsMultipleSelection=false
+        panel.allowedContentTypes=[.json, .plainText]+["srt","vtt"].compactMap { UTType(filenameExtension:$0) }
+        panel.beginSheetModal(for:window) { response in completionHandler(response == .OK ? panel.urls:nil) }
+    }
+    #endif
+    fileprivate func exportJournal(_ content:String) {
+        let data=Data(content.utf8)
+        #if os(macOS)
+        guard let window=view.window else{return}
+        let panel=NSSavePanel()
+        panel.allowedContentTypes=[.json]
+        panel.nameFieldStringValue="Neko.json"
+        panel.beginSheetModal(for:window) { r in
+            guard r == .OK,let url=panel.url else{return}
+            do {try data.write(to:url,options:.atomic)}
+            catch {NSAlert(error:error).runModal()}
+        }
+        #else
+        guard var controller=view.window?.rootViewController else{return}
+        while let presented=controller.presentedViewController {controller=presented}
+        let file=FileManager.default.temporaryDirectory.appendingPathComponent("Neko-\(UUID().uuidString).json")
+        do {try data.write(to:file,options:[.atomic,.completeFileProtection])} catch {return}
+        let share=UIActivityViewController(activityItems:[file],applicationActivities:nil)
+        share.completionWithItemsHandler={_,_,_,_ in try? FileManager.default.removeItem(at:file)}
+        controller.present(share,animated:true)
+        #endif
+    }
+}

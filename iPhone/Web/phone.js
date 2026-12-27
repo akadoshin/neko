@@ -1,0 +1,39 @@
+(() => {
+  'use strict'
+  const bar=document.getElementById('bar'), tools=bar.querySelector('.tools')
+  const input=document.getElementById('query'), search=document.getElementById('search')
+  input.setAttribute('autocorrect','off')
+  input.setAttribute('autocapitalize','none')
+  input.spellcheck=false
+  input.enterKeyHint='search'
+  input.setAttribute('aria-label','Buscar por título, trama o enlace')
+  search.title='Buscar'
+  const button=(id,label)=>{
+    const el=document.createElement('button')
+    el.id=id;el.type='button';el.setAttribute('aria-label',label)
+    return el
+  }
+  const close=button('phone-close-search','Cancelar búsqueda')
+  close.textContent='Cancelar'
+  close.addEventListener('click',()=>{
+    if (input.value) document.getElementById('clear').click()
+    if (document.getElementById('searchbox').classList.contains('expanded')) search.click()
+    input.blur()
+  })
+  tools.append(close)
+  const duo=button('phone-duo','Ver juntos')
+  duo.append(globalThis.nekoIcon('duo',23))
+  duo.addEventListener('click',()=>window.webkit.messageHandlers.neko.postMessage({
+    action:'duo',session:globalThis.nekoSession,profileID:globalThis.profileBook?.active
+  }))
+  tools.insertBefore(duo,document.getElementById('askMika'))
+  const root=document.getElementById('main')
+  bar.querySelector('nav').addEventListener('click',event=>{
+    const tab=event.target.closest('button[aria-current]')
+    if (!tab||document.getElementById('searchbox').classList.contains('expanded')) return
+    event.stopPropagation()
+    const instant=document.documentElement.classList.contains('still')||
+      matchMedia('(prefers-reduced-motion: reduce)').matches||root.scrollTop>root.clientHeight*5
+    root.scrollTo({top:0,behavior:instant?'instant':'smooth'})
+  },true)
+})()

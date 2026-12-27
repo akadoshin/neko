@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>Neko · Transmitir a la TV</title>
+<style>
+*{box-sizing:border-box}
+:root{--orange:#ff895e;--mint:#67ebd3;--quiet:#c6c5d0;--line:#ffffff22}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#111116;color:#fffbf4;font:16px/1.5 system-ui,-apple-system,sans-serif}
+[hidden]{display:none!important}
+main{width:min(94vw,1040px);padding:35px 3vw}
+header,.actions,button,summary{display:flex;align-items:center;gap:.7em}
+header{font-size:21px;font-weight:900;letter-spacing:-.045em;padding-bottom:18px;border-bottom:1px solid var(--line)}
+header span{margin-left:auto;color:var(--quiet);font-size:14px;font-weight:500;letter-spacing:normal}
+header svg{width:36px;height:36px}
+.grid{display:grid;grid-template-columns:1.07fr 1fr;gap:6%;align-items:center;padding:7vh 0 4vh}
+.stage{aspect-ratio:16/10;border-radius:20px;background:#08080c;position:relative;overflow:hidden;display:grid;place-items:center}
+.art{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#ea846a44 1px,transparent 1px) center / 9px 9px,linear-gradient(145deg,#352127,transparent 70%)}
+.art svg{width:80%;height:85%}
+video{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;background:#000}
+small{display:block;color:var(--orange);font-weight:780;letter-spacing:.12em;font-size:13px}
+h1{font-size:clamp(29px,3.55vw,50px);line-height:1.02;letter-spacing:-.05em;margin:14px 0}
+p{color:var(--quiet);margin:13px 0}
+strong{color:#fffbf4}
+.actions{flex-wrap:wrap;margin-top:24px}
+button{font:inherit;color:#151316;background:var(--orange);font-weight:750;padding:12px 18px;border:0;border-radius:13px;cursor:pointer;justify-content:center}
+button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.64;cursor:wait}
+button svg{height:22px;width:22px}
+#clean{background:var(--mint)}
+#stop{background:#34232b;color:#ffc3b6}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+details{padding:18px 0;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:620}
+summary::before{content:'+';color:var(--mint);font-size:21px}
+details[open] summary::before{content:'−'}
+#status{font-weight:600;color:var(--mint);margin-bottom:0}
+#status:empty{display:none}
+body.clean{overflow:hidden;background:#000;cursor:none}
+.clean .stage{position:fixed;inset:0;z-index:1;aspect-ratio:auto;border-radius:0}
+.clean main,.clean .grid{display:block;padding:0}
+.clean header,.clean details,.clean .copy>:not(.actions){display:none}
+.clean .actions{position:fixed;z-index:2;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;justify-content:center;margin:0}
+.clean:not(.awake) .actions:not(:focus-within){opacity:0;pointer-events:none}
+.clean.awake{cursor:auto}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:24px;padding:27px 0}main{padding:20px 3vw}header span{font-size:12px}button{font-size:14px;padding:10px 12px}}
+@media(prefers-reduced-motion:no-preference){button,.clean .actions{transition:opacity .2s,filter .15s}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg viewBox="0 0 152 152" aria-hidden="true"><path fill="#ff784c" fill-rule="evenodd" d="M8 84 17 17Q18 5 29 11L58 29Q76 25 94 29L123 11Q134 5 135 17L144 84Q145 91 144 97L128 101L141 106C131 126 99 140 76 140S21 126 11 106L24 101L8 97ZM29 66Q33 95 63 88Q59 69 29 66ZM123 66Q119 95 89 88Q93 69 123 66ZM60 100C59 115 71 114 76 109C81 114 93 115 92 100Q84 108 76 100Q68 108 60 100Z"/></svg>
+Neko <span>Google Cast · Desde Chrome</span>
+</header>
+<div class="grid">
+<div class="stage">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 320 210" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#ff895e"><rect x="90" y="24" width="209" height="126" rx="16" fill="#17151a"/><path d="M199 150v17m-25 0h51"/></g>
+<path d="M147 50l27 16q20-6 40 0l27-16 6 48c4 51-110 51-106 0z" fill="#ff895e" stroke="#ff895e"/>
+<path d="M162 97q7-16 15 0m34 0q7-16 15 0" stroke="#17151a"/>
+<path d="M191 108l5 3 5-3" stroke="#17151a" stroke-width="5"/>
+<rect x="19" y="104" width="108" height="77" rx="10" stroke="#67ebd3" fill="#17151a"/>
+<path d="M11 189h124M46 160a3 3 0 1 1 0 .1m0-20a21 21 0 0 1 21 20m-21-38a39 39 0 0 1 39 38" stroke="#67ebd3"/>
+</svg>
+</div>
+<video id="picture" muted playsinline disablepictureinpicture hidden aria-label="Vista previa de la ventana seleccionada"></video>
+</div>
+<div class="copy">
+<div id="intro">
+<small>01 / VENTANA</small>
+<h1>Elige la ventana de Neko</h1>
+<p>Abre el vídeo en Neko. Elige <strong>Ventana</strong> en el selector de Chrome y comprueba la vista previa antes de enviarla a la TV.</p>
+<p>Todo lo que abras en esa ventana será visible. La página no guarda grabaciones. <strong>El sonido queda en el Mac.</strong></p>
+</div>
+<div id="preview" hidden>
+<small>02 / TELEVISOR</small>
+<h1>Transmite esta pestaña</h1>
+<p>Comprueba que la imagen sea la de Neko. La vista previa sigue en este Mac.</p>
+<p>En Chrome, elige <strong>⋮ → Transmitir, guardar y compartir → Transmitir… → Fuentes → Transmitir pestaña</strong>. Selecciona tu TV en la misma red Wi-Fi.</p>
+<p>Activa <strong>Solo imagen</strong> para ocultar los controles. Mueve el puntero para verlos o pulsa Esc para detener la captura. El audio sigue en el Mac.</p>
+</div>
+<div class="actions">
+<button type="button" id="pick">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V5h18v14h-7M3 12a7 7 0 0 1 7 7m-7-3a3 3 0 0 1 3 3"/></svg>
+<span>Elegir ventana</span>
+</button>
+<button type="button" id="clean" hidden>Solo imagen</button>
+<button type="button" id="stop" hidden>Detener captura</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+</div>
+</div>
+<details id="help">
+<summary>¿Falta la TV o el selector de ventanas?</summary>
+<p>Usa Chrome actualizado y conecta los dos equipos a la misma red Wi-Fi. Si macOS lo pide, revisa los permisos de grabación de pantalla de Chrome y, desde macOS 15, su acceso a la red local en Privacidad y seguridad. Algunos vídeos protegidos pueden verse en negro.</p>
+<p>También puedes compartir el escritorio desde Chrome con <strong>⋮ → Transmitir, guardar y compartir → Transmitir… → Fuentes → Transmitir pantalla</strong>. Elige el televisor y vuelve a Neko. Se verá la pantalla completa, incluidas notificaciones y otras ventanas. El audio puede quedar en el Mac.</p>
+<p>Para desconectar el televisor, usa <strong>Detener transmisión</strong> en Chrome. Detener la captura aquí solo retira la imagen de esta pestaña.</p>
+</details>
+</main>
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+const picture=get('picture'), pick=get('pick'), clean=get('clean'), stop=get('stop')
+let stream=null, revision=0, idle=0, monitor=0
+const endTracks=source=>source?.getTracks().forEach(t=>t.stop())
+function valid(source){
+  const tracks=source?.getTracks()||[]
+  const t=tracks[0]
+  return tracks.length===1&&t.kind==='video'&&t.readyState==='live'&&t.getSettings?.().displaySurface==='window'
+}
+function wake(){
+  if(!document.body.classList.contains('clean'))return
+  clearTimeout(idle)
+  document.body.classList.add('awake')
+  idle=setTimeout(()=>document.body.classList.remove('awake'),1800)
+}
+function mode(on){
+  clearTimeout(idle)
+  document.body.classList.remove('awake')
+  document.body.classList.toggle('clean',on)
+  clean.textContent=on?'Mostrar guía':'Solo imagen'
+  if(on){clean.blur();wake()}
+}
+function reset(message=''){
+  revision++
+  clearInterval(monitor)
+  const current=stream
+  stream=null
+  endTracks(current)
+  picture.pause()
+  picture.srcObject=null
+  mode(false)
+  picture.hidden=clean.hidden=stop.hidden=get('preview').hidden=true
+  pick.disabled=pick.hidden=get('intro').hidden=false
+  get('status').textContent=message
+  if(message)pick.focus({preventScroll:true})
+}
+const done='Captura detenida. Si estás transmitiendo, pulsa Detener transmisión en Chrome para desconectar la TV.'
+const wrong='Elige la opción Ventana y selecciona Neko. Se descartó la captura.'
+async function select(){
+  if(stream||pick.disabled)return
+  const request=++revision
+  pick.disabled=true
+  get('status').textContent='Esperando tu elección…'
+  try{
+    const source=await navigator.mediaDevices.getDisplayMedia({
+      video:{displaySurface:'window',frameRate:{ideal:30,max:60}},
+      audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',
+      surfaceSwitching:'exclude',systemAudio:'exclude'
+    })
+    if(request!==revision){endTracks(source);return}
+    stream=source
+    if(!valid(source)){reset(wrong);return}
+    const check=()=>{if(stream===source&&!valid(source))reset(done)}
+    source.getTracks()[0].addEventListener('ended',check,{once:true})
+    source.addEventListener('addtrack',check)
+    source.addEventListener('removetrack',check)
+    monitor=setInterval(check,1000)
+    picture.srcObject=source
+    await picture.play()
+    if(request!==revision)return
+    if(!valid(source)){reset(done);return}
+    get('help').open=false
+    pick.hidden=get('intro').hidden=true
+    picture.hidden=clean.hidden=stop.hidden=get('preview').hidden=false
+    get('status').textContent=''
+    clean.focus({preventScroll:true})
+  }catch(e){
+    if(request!==revision)return
+    const cancelled=e.name==='NotAllowedError'||e.name==='AbortError'
+    reset(cancelled?'Se canceló la selección o Chrome no tiene permiso. Puedes volver a intentarlo.':'No pudimos mostrar la ventana. Revisa los permisos de Chrome o prueba la alternativa de abajo.')
+  }
+}
+pick.addEventListener('click',select)
+stop.addEventListener('click',()=>reset(done))
+clean.addEventListener('click',()=>mode(!document.body.classList.contains('clean')))
+picture.addEventListener('error',()=>{if(stream)reset(done)})
+window.addEventListener('pointermove',wake)
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&stream)reset(done)})
+window.addEventListener('pagehide',()=>{if(stream||pick.disabled)reset()})
+if(!isSecureContext||typeof navigator.mediaDevices?.getDisplayMedia!=='function'){
+  pick.hidden=true
+  get('help').open=true
+  get('status').textContent='Este navegador no permite elegir una ventana. Prueba compartir pantalla desde Chrome.'
+}
+</script>
+</body>
+</html>

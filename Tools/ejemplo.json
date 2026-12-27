@@ -1,0 +1,16 @@
+[
+  {
+    "title": "El taller de los cometas",
+    "year": 2022,
+    "type": "serie",
+    "summary": "Una aprendiz de mecánica y su hermano construyen pequeños robots para reparar naves. Cada encargo los acerca al sueño de abrir un taller propio en la estación espacial.",
+    "genres": ["Aventura", "Ciencia ficción"]
+  },
+  {
+    "title": "Los domingos del equipo azul",
+    "year": 2023,
+    "type": "película",
+    "summary": "Las jugadoras de un equipo de voleibol escolar descubren cuánto dependen unas de otras mientras entrenan para su primer torneo regional.",
+    "genres": ["Deportes", "Drama"]
+  }
+]

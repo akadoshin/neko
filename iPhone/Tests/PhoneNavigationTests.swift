@@ -1,0 +1,140 @@
+import XCTest
+
+final class PhoneNavigationTests: XCTestCase {
+    @MainActor func testNavigationAndRotation() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("El recorrido automático usa un perfil de prueba en el simulador.")
+        #else
+        continueAfterFailure=false
+        let device=XCUIDevice.shared
+        device.orientation = .portrait
+        defer {device.orientation = .portrait}
+        let app=XCUIApplication()
+        app.launch()
+        let web=app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout:20))
+        let skip=web.buttons["Omitir"].firstMatch
+        if skip.waitForExistence(timeout:7) {
+            XCTAssertTrue(skip.wait(for:\.isHittable,toEqual:true,timeout:5))
+            capture("Bienvenida")
+            skip.tap()
+            XCTAssertTrue(skip.waitForNonExistence(timeout:5),"La bienvenida no se cerró")
+        }
+        func tap(_ text:String) {
+            let button=web.buttons[text].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout:12),"Falta \(text)")
+            XCTAssertTrue(button.isHittable,"No se puede tocar \(text)")
+            button.tap()
+        }
+        func capture(_ name:String) {
+            Thread.sleep(forTimeInterval:0.65)
+            let item=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+            item.name=name
+            item.lifetime = .keepAlways
+            add(item)
+        }
+        func selectJournal(_ name:String) {
+            let tab=web.switches[name].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout:6))
+            XCTAssertTrue(tab.wait(for:\.isHittable,toEqual:true,timeout:5))
+            tab.tap()
+            XCTAssertEqual(tab.value as? String,"1")
+        }
+        tap("Ver juntos")
+        XCTAssertTrue(app.navigationBars["Ver juntos"].waitForExistence(timeout:6))
+        let local=app.buttons["Misma red Wi-Fi"].firstMatch
+        let away=app.buttons["A distancia"].firstMatch
+        XCTAssertTrue(local.waitForExistence(timeout:5))
+        XCTAssertTrue(local.isSelected)
+        XCTAssertTrue(app.buttons["Crear invitación"].firstMatch.isHittable)
+        capture("Sala local")
+        away.tap()
+        XCTAssertTrue(away.isSelected)
+        let relay=app.textFields.firstMatch
+        XCTAssertTrue(relay.waitForExistence(timeout:5))
+        XCTAssertTrue(relay.isHittable)
+        XCTAssertFalse(app.buttons["Crear invitación"].firstMatch.isEnabled)
+        capture("Sala a distancia")
+        app.buttons["Unirme"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Unirme"].firstMatch.isSelected)
+        let invitation=app.secureTextFields.firstMatch
+        XCTAssertTrue(invitation.waitForExistence(timeout:5))
+        XCTAssertTrue(invitation.isHittable)
+        XCTAssertFalse(app.buttons["Unirme a la sala"].firstMatch.isEnabled)
+        capture("Unirme")
+        app.buttons["Listo"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Ver juntos"].waitForNonExistence(timeout:6))
+        tap("Buscar")
+        let cancel=web.buttons["Cancelar búsqueda"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout:5))
+        cancel.tap()
+        tap("Explorar")
+        tap("Novedades")
+        tap("Mi lista")
+        tap("Mi bitácora")
+        selectJournal("Calendario")
+        capture("Calendario vertical")
+        device.orientation = .landscapeLeft
+        XCTAssertTrue(web.wait(for:\.isHittable,toEqual:true,timeout:5))
+        selectJournal("Escenas")
+        capture("Bitácora horizontal")
+        selectJournal("Sincronizar")
+        XCTAssertTrue(web.buttons["Exportar perfil"].firstMatch.waitForExistence(timeout:4))
+        capture("Sincronizar horizontal")
+        tap("Cerrar")
+        device.orientation = .portrait
+        let downloads=web.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Descargas'")).firstMatch
+        XCTAssertTrue(downloads.waitForExistence(timeout:8))
+        downloads.tap()
+        XCTAssertTrue(app.navigationBars["Descargas"].waitForExistence(timeout:6))
+        app.buttons["Listo"].firstMatch.tap()
+        device.orientation = .landscapeLeft
+        XCTAssertTrue(web.wait(for:\.isHittable,toEqual:true,timeout:5))
+        XCTAssertGreaterThan(web.frame.width,web.frame.height)
+        tap("Inicio")
+        capture("Inicio horizontal")
+        tap("Explorar")
+        capture("Explorar horizontal")
+        tap("Preguntar a Mika")
+        capture("Mika horizontal")
+        device.orientation = .portrait
+        XCTAssertTrue(web.wait(for:\.isHittable,toEqual:true,timeout:5))
+        XCTAssertLessThan(web.frame.width,web.frame.height)
+        capture("Mika vertical")
+        #endif
+    }
+}
+
+extension PhoneNavigationTests {
+    @MainActor func testWidgetLinks() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Los enlaces se prueban en el simulador.")
+        #else
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout:20))
+        let omit=web.buttons["Omitir"].firstMatch
+        if omit.waitForExistence(timeout:5) {
+            XCTAssertTrue(omit.wait(for:\.isHittable,toEqual:true,timeout:5))
+            omit.tap()
+            XCTAssertTrue(omit.waitForNonExistence(timeout:6))
+        }
+        app.terminate()
+        func open(_ route:String) {
+            app.open(URL(string:"neko-pocket://" + route)!)
+        }
+        open("mika")
+        XCTAssertTrue(web.buttons["Enviar mensaje"].firstMatch.waitForExistence(timeout:15))
+        open("explore")
+        XCTAssertTrue(web.buttons["Combinar filtros"].firstMatch.waitForExistence(timeout:8))
+        open("downloads")
+        XCTAssertTrue(app.navigationBars["Descargas"].waitForExistence(timeout:8))
+        app.buttons["Listo"].firstMatch.tap()
+        open("resume")
+        let downloads=web.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Descargas'")).firstMatch
+        XCTAssertTrue(downloads.waitForExistence(timeout:8))
+        #endif
+    }
+}

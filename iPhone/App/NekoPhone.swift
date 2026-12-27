@@ -1,0 +1,272 @@
+import SwiftUI
+import WebKit
+import AVKit
+
+@main struct NekoPhone: App {
+    init() {PhoneCredentials.importPrivateLaunch()}
+    var body: some Scene {
+        WindowGroup { PhoneScreen().preferredColorScheme(.dark).tint(.neko) }
+    }
+}
+
+extension Color {
+    static let neko = Color(red:1,green:0.47,blue:0.30)
+}
+
+struct PhoneInkAction: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    private struct Print: Shape {
+        func path(in rect: CGRect) -> Path {
+            let w=rect.width, h=rect.height
+            var ink=Path()
+            ink.move(to: CGPoint(x:0,y:5))
+            ink.addLines([CGPoint(x:5,y:0),CGPoint(x:w,y:0),CGPoint(x:w,y:h-11),
+                          CGPoint(x:w-11,y:h),CGPoint(x:0,y:h)])
+            ink.closeSubpath()
+            return ink
+        }
+    }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal,16).padding(.vertical,6).frame(minHeight:48)
+            .foregroundStyle(enabled ? Color.black : .white.opacity(0.7))
+            .background(enabled ? Color.neko : .white.opacity(0.12),in:Print())
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed && !reduce ? 0.98 : 1)
+            .animation(reduce ? nil : .easeOut(duration:0.12),value:configuration.isPressed)
+    }
+}
+
+struct PhoneWeb: UIViewRepresentable {
+    let web: WKWebView
+    func makeUIView(context:Context) -> WKWebView {web}
+    func updateUIView(_ uiView:WKWebView,context:Context) {}
+}
+
+private struct PhoneScreen: View {
+    @StateObject private var browser = Browser()
+    @StateObject private var downloads = OfflineController()
+    @StateObject private var duo = PhoneRooms()
+    @StateObject private var watching = NowWatching()
+    @State private var requested: PocketLink?
+    @State private var started = false
+    @State private var chooseOutput = false
+    @State private var roomHeight:PresentationDetent = .large
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction
+
+    private var provider: Binding<Browser.ChannelRequest?> {
+        Binding(get:{browser.activeChannel},set:{ if $0 == nil, let request=browser.activeChannel {browser.closeChannel(request)} })
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color("Ink").ignoresSafeArea()
+                PhoneWeb(web:browser.view).ignoresSafeArea()
+                if !browser.ready {
+                    VStack(spacing:22) {
+                        Image("Logo").resizable().scaledToFit().frame(width:84,height:84).accessibilityLabel("Neko")
+                        if let error=browser.error {
+                            Text(error).multilineTextAlignment(.center)
+                            Button("Volver a intentar") {browser.start(force:true)}
+                                .buttonStyle(PhoneInkAction())
+                        } else {ProgressView().tint(.neko).accessibilityLabel("Abriendo Neko")}
+                    }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity)
+                        .background(Color("Ink").ignoresSafeArea())
+                }
+            }
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
+            .onChange(of:geometry.safeAreaInsets) { _, inset in sync(inset) }
+            .onChange(of:typeSize) {_,_ in sync(geometry.safeAreaInsets)}
+            .onChange(of:browser.ready,initial:true) {_, ready in
+                if ready {
+                    sync(geometry.safeAreaInsets)
+                    route()
+                }
+            }
+        }
+        .ignoresSafeArea(.keyboard)
+        .onAppear {
+            guard !started else {return}
+            started = true
+            PhoneCredentials.activate(browser.libraryProfile)
+            downloads.attach(browser)
+            duo.attach(browser)
+            watching.attach(to:browser)
+            browser.onDisplay = {event in if case .open = event { chooseOutput = true } }
+            browser.start()
+        }
+        .onOpenURL {url in
+            guard let link=PocketLink(url:url) else {return}
+            requested = link
+            route()
+        }
+        .onChange(of:browser.watching) { _,watching in
+            if !watching {UIApplication.shared.isIdleTimerDisabled = false;self.watching.finish()}
+            if watching {
+                try? AVAudioSession.sharedInstance().setCategory(.playback,mode:.moviePlayback,options:[])
+            } else {
+                chooseOutput = false
+                try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+            }
+        }
+        .onReceive(browser.desk.$current) { item in
+            if browser.watching {watching.refresh(item)}
+            UIApplication.shared.isIdleTimerDisabled = browser.watching && item?.paused == false
+        }
+        .onChange(of:phase) { _,state in
+            if state == .active && browser.watching {watching.refresh(browser.desk.current)}
+            if state == .background {
+                Task {await Knowledge.shared.releaseVectors()}
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            Task {await Knowledge.shared.releaseVectors()}
+        }
+        .sheet(isPresented:$downloads.showing,onDismiss:{downloads.dismissProposal()}) {
+            if let shelf=downloads.shelf {
+                PhoneDownloads(controller:downloads,shelf:shelf)
+            } else {
+                ContentUnavailableView("Descargas no disponibles",systemImage:"externaldrive.badge.xmark",description:Text(downloads.error))
+            }
+        }
+        .sheet(isPresented:$duo.showing,onDismiss:{roomHeight = .large}) {
+            PhoneTogether(room:duo.room)
+                .presentationDetents([.medium,.large],selection:$roomHeight)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented:$chooseOutput) {
+            VStack(spacing:14) {
+                Text("AirPlay").font(.title2.bold())
+                Text("Toca el símbolo para elegir una pantalla o un altavoz cercano.")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                PhoneOutput().frame(width:60,height:60)
+            }.padding().presentationDetents([.height(248)]).presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(item:provider) { request in
+            if let video=ChannelVideo(request.url) {
+                PhoneProvider(browser:browser,request:request,video:video)
+                    .id(request.id)
+            } else {
+                Button("Volver a Neko") { browser.closeChannel(request) }
+            }
+        }
+    }
+
+    private func route() {
+        guard browser.ready, let requested else {return}
+        self.requested = nil
+        guard !browser.watching, browser.activeChannel == nil else {return}
+        if duo.showing {duo.showing = false}
+        if downloads.showing {downloads.showing = false}
+        switch requested {
+        case .mika:browser.command("mika")
+        case .explore:browser.command("browse")
+        case .downloads:browser.command("downloads")
+        case .resume:browser.command(browser.desk.resume == nil ? "saved" : "deskResume")
+        case .playing:break
+        }
+    }
+
+    private func sync(_ inset:EdgeInsets) {
+        guard browser.ready else {return}
+        let rtl = direction == .rightToLeft
+        let scale = UIFont.preferredFont(forTextStyle:.body).pointSize / 17
+        let values = ["sat":inset.top,"sab":inset.bottom,"sal":rtl ? inset.trailing:inset.leading,
+                      "sar":rtl ? inset.leading:inset.trailing,"scale":scale]
+        browser.view.callAsyncJavaScript("""
+            for(const [key,value] of Object.entries(values)) {
+              document.documentElement.style.setProperty('--native-'+key, value+(key==='scale'?'':'px'));
+            }
+            window.dispatchEvent(new Event('neko-insets'))
+            """,arguments:["values":values],in:nil,in:browser.world,completionHandler:nil)
+    }
+}
+
+struct PhoneOutput:UIViewRepresentable {
+    func makeUIView(context:Context) -> AVRoutePickerView {
+        let view=AVRoutePickerView()
+        view.prioritizesVideoDevices=true
+        view.tintColor = .white
+        view.activeTintColor = UIColor(Color.neko)
+        return view
+    }
+    func updateUIView(_ uiView:AVRoutePickerView,context:Context) {}
+}
+
+private struct PhoneProvider: View {
+    let browser:Browser
+    let request:Browser.ChannelRequest
+    @StateObject private var session:ChannelSession
+    init(browser:Browser,request:Browser.ChannelRequest,video:ChannelVideo) {
+        self.browser=browser
+        self.request=request
+        _session=StateObject(wrappedValue:ChannelSession(video,resume:request.resume,startPaused:request.startPaused) { [weak browser] type,seconds,duration in
+            browser?.channelEvent(request,type:type,seconds:seconds,duration:duration)
+        })
+    }
+    var body:some View {
+        VStack(spacing:0) {
+            HStack(spacing:12) {
+                Button { browser.closeChannel(request) } label:{
+                    Image(systemName:"chevron.down").frame(width:44,height:44)
+                }.accessibilityLabel("Cerrar vídeo")
+                Text(request.title).lineLimit(1).font(.headline)
+                Spacer()
+                ChannelTimer(browser:browser,desk:browser.desk,playlist:session.video.playlist)
+                PhoneOutput().frame(width:44,height:44)
+            }.padding(.horizontal,10)
+            ZStack {
+                PhoneWeb(web:session.view)
+                if session.phase == .waiting {ProgressView().allowsHitTesting(false)}
+                if session.phase == .failed {
+                    VStack(spacing:20) {
+                        Text("El canal no pudo abrir el vídeo.")
+                        Button("Reintentar") {session.load()}.buttonStyle(PhoneInkAction())
+                    }.frame(maxWidth:.infinity,maxHeight:.infinity).background(.black)
+                }
+            }
+        }.background(.black)
+        .onReceive(NotificationCenter.default.publisher(for:Notification.Name("NekoTransport"))) { note in
+            guard browser.activeChannel?.id == request.id, let command=note.object as? String else {return}
+            session.transport(command)
+        }
+        .onAppear {if session.generation == 0 {session.load()}}
+        .onDisappear {session.stop()}
+    }
+}
+
+private struct ChannelTimer:View {
+    let browser:Browser
+    @ObservedObject var desk:PlaybackDesk
+    let playlist:Bool
+
+    var body:some View {
+        Menu {
+            if let deadline=desk.deadline {
+                Text("Pausa a las \(deadline.formatted(date:.omitted,time:.shortened))")
+            }
+            ForEach([15,30,45,60],id:\.self) { minutes in
+                Button("En \(minutes) minutos"){browser.setSleep(minutes)}
+            }
+            if !playlist {
+                Button("Al terminar este vídeo"){browser.setSleep(-1)}
+            }
+            if desk.sleep != 0 {
+                Button("Cancelar temporizador"){browser.setSleep(0)}
+            }
+        } label:{
+            Image(systemName:desk.sleep == 0 ? "moon":"moon.zzz.fill")
+                .frame(width:44,height:44)
+        }
+        .accessibilityLabel("Temporizador")
+        .accessibilityValue(desk.sleep == 0 ? "Desactivado" : desk.sleep == -1 ? "Al terminar" : "Pausa programada")
+    }
+}

@@ -1,0 +1,372 @@
+[
+  {
+    "id": "t001",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Death Note» en Neko",
+    "view": "index",
+    "route": "search",
+    "first": "^death note$"
+  },
+  {
+    "id": "t002",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Cowboy Bebop»",
+    "view": "index",
+    "route": "search",
+    "first": "cowboy bebop"
+  },
+  {
+    "id": "t003",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Neon Genesis Evangelion»",
+    "view": "index",
+    "route": "search",
+    "first": "evangelion"
+  },
+  {
+    "id": "t004",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Encuentra «Mob Psycho 100»",
+    "view": "index",
+    "route": "search",
+    "first": "mob psycho",
+    "shot": true
+  },
+  {
+    "id": "t005",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Kimi no Na wa.»",
+    "view": "index",
+    "route": "search",
+    "first": "kimi no na wa"
+  },
+  {
+    "id": "t006",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Haikyuu!!»",
+    "view": "index",
+    "route": "search",
+    "first": "haikyuu"
+  },
+  {
+    "id": "t007",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca Shingeki no Kyojin",
+    "view": "index",
+    "route": "search",
+    "first": "^shingeki no kyojin$"
+  },
+  {
+    "id": "t008",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «SPY×FAMILY»",
+    "view": "index",
+    "route": "search",
+    "first": "^spy.*family$"
+  },
+  {
+    "id": "t009",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Toradora!»",
+    "view": "index",
+    "route": "search",
+    "first": "toradora"
+  },
+  {
+    "id": "t010",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca Hunter x Hunter",
+    "view": "index",
+    "route": "search",
+    "first": "hunter"
+  },
+  {
+    "id": "t011",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Bleach»",
+    "view": "index",
+    "route": "search",
+    "first": "bleach"
+  },
+  {
+    "id": "t012",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Violet Evergarden»",
+    "view": "index",
+    "route": "search",
+    "first": "violet evergarden"
+  },
+  {
+    "id": "t013",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Bocchi the Rock!»",
+    "view": "index",
+    "route": "search",
+    "first": "bocchi"
+  },
+  {
+    "id": "t014",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Steins;Gate»",
+    "view": "index",
+    "route": "search",
+    "first": "steins"
+  },
+  {
+    "id": "t015",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Vinland Saga»",
+    "view": "index",
+    "route": "search",
+    "first": "vinland saga"
+  },
+  {
+    "id": "t016",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Dr. Stone»",
+    "view": "index",
+    "route": "search",
+    "first": "^dr.? stone$"
+  },
+  {
+    "id": "t017",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Encuentra «Koe no Katachi»",
+    "view": "index",
+    "route": "search",
+    "first": "koe no katachi"
+  },
+  {
+    "id": "t018",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Black Clover»",
+    "view": "index",
+    "route": "search",
+    "first": "black clover"
+  },
+  {
+    "id": "t019",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Fullmetal Alchemist: Brotherhood»",
+    "view": "index",
+    "route": "search",
+    "first": "brotherhood"
+  },
+  {
+    "id": "t020",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Chainsaw Man»",
+    "view": "index",
+    "route": "search",
+    "first": "chainsaw man"
+  },
+  {
+    "id": "t021",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Dungeon Meshi»",
+    "view": "index",
+    "route": "search",
+    "first": "dungeon meshi"
+  },
+  {
+    "id": "t022",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Jujutsu Kaisen»",
+    "view": "index",
+    "route": "search",
+    "first": "jujutsu kaisen"
+  },
+  {
+    "id": "t023",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Odd Taxi»",
+    "view": "index",
+    "route": "search",
+    "first": "odd taxi"
+  },
+  {
+    "id": "t024",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «One Punch Man»",
+    "view": "index",
+    "route": "search",
+    "first": "^one punch man$"
+  },
+  {
+    "id": "t025",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Akira»",
+    "view": "index",
+    "route": "search",
+    "first": "akira"
+  },
+  {
+    "id": "t026",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Perfect Blue»",
+    "view": "index",
+    "route": "search",
+    "first": "perfect blue"
+  },
+  {
+    "id": "t027",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Pluto»",
+    "view": "index",
+    "route": "search",
+    "first": "pluto"
+  },
+  {
+    "id": "t028",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Oshi no Ko»",
+    "view": "index",
+    "route": "search",
+    "first": "oshi no ko\\]?$"
+  },
+  {
+    "id": "t029",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Boku no Hero Academia»",
+    "view": "index",
+    "route": "search",
+    "first": "^boku no hero academia$"
+  },
+  {
+    "id": "t030",
+    "topic": "Títulos, siglas y puntuación",
+    "q": "Busca «Dandadan»",
+    "view": "index",
+    "route": "search",
+    "first": "dan.*dan"
+  },
+  {
+    "id": "t031",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Your Name»",
+    "view": "index",
+    "route": "search",
+    "first": "kimi no na wa|your name"
+  },
+  {
+    "id": "t032",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Attack on Titan»",
+    "view": "index",
+    "route": "search",
+    "first": "shingeki no kyojin|attack on titan"
+  },
+  {
+    "id": "t033",
+    "topic": "Títulos internacionales",
+    "q": "Busca «A Silent Voice»",
+    "view": "index",
+    "route": "search",
+    "first": "koe no katachi|silent voice"
+  },
+  {
+    "id": "t034",
+    "topic": "Títulos internacionales",
+    "q": "Busca «My Neighbor Totoro»",
+    "view": "index",
+    "route": "search",
+    "first": "totoro",
+    "shot": true
+  },
+  {
+    "id": "t035",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Frieren: Beyond Journey’s End»",
+    "view": "index",
+    "route": "search",
+    "first": "frieren"
+  },
+  {
+    "id": "t036",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Demon Slayer»",
+    "view": "index",
+    "route": "search",
+    "first": "kimetsu no yaiba|demon slayer"
+  },
+  {
+    "id": "t037",
+    "topic": "Títulos internacionales",
+    "q": "Busca «My Hero Academia»",
+    "view": "index",
+    "route": "search",
+    "first": "no hero academia|my hero academia"
+  },
+  {
+    "id": "t038",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Delicious in Dungeon»",
+    "view": "index",
+    "route": "search",
+    "first": "dungeon meshi|delicious in dungeon"
+  },
+  {
+    "id": "t039",
+    "topic": "Títulos internacionales",
+    "q": "Busca «Howl’s Moving Castle»",
+    "view": "index",
+    "route": "search",
+    "first": "howl|hauru"
+  },
+  {
+    "id": "t040",
+    "topic": "Títulos internacionales",
+    "q": "Busca «The Promised Neverland»",
+    "view": "index",
+    "route": "search",
+    "first": "neverland"
+  },
+  {
+    "id": "t041",
+    "topic": "Cambios de herramienta",
+    "q": "Busca «Naruto»",
+    "view": "index",
+    "first": "^naruto$",
+    "route": "search"
+  },
+  {
+    "id": "t042",
+    "topic": "Cambios de herramienta",
+    "q": "¿Quién produjo la primera serie, qué estudio?",
+    "follow": true,
+    "view": "profile",
+    "body": "pierrot"
+  },
+  {
+    "id": "t043",
+    "topic": "Cambios de herramienta",
+    "q": "Busca «Sousou no Frieren 2nd Season»",
+    "view": "index",
+    "first": "frieren 2nd"
+  },
+  {
+    "id": "t044",
+    "topic": "Cambios de herramienta",
+    "q": "¿En qué año se estrenó la primera opción?",
+    "follow": true,
+    "view": "calendar",
+    "has": "2026"
+  },
+  {
+    "id": "t045",
+    "topic": "Cambios de herramienta",
+    "q": "Busca «Zzzquimera del faro índigo 404»",
+    "view": "",
+    "route": "search",
+    "body": "no encontre"
+  },
+  {
+    "id": "t046",
+    "topic": "Cambios de herramienta",
+    "q": "Busca «ZxCiudadImaginaria404»",
+    "view": "",
+    "route": "search",
+    "max": 0,
+    "body": "no encontre"
+  }
+]

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; media-src neko-media:; frame-src {{frames}}; img-src {{images}} data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Neko</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header id="bar">
+  <button class="brand" aria-label="Neko · Inicio" data-route="home">{{brand}}</button>
+  <nav aria-label="Secciones">
+    <button data-route="home">Inicio</button>
+    <button data-route="browse">Explorar</button>
+    <button data-route="news">Novedades</button>
+    <button data-route="saved">Mi lista</button>
+    <i class="nav-line" aria-hidden="true"></i>
+  </nav>
+  <div class="tools">
+    <div id="searchbox" role="search">
+      <button id="search" title="Buscar (⌘K)" aria-label="Buscar"></button>
+      <input type="search" id="query" autocomplete="off" maxlength="400" placeholder="Buscar anime" aria-label="Buscar anime">
+      <button id="clear" aria-label="Borrar búsqueda"></button>
+    </div>
+    <button id="shuffle" aria-label="Sorpréndeme" title="Sorpréndeme · Descubrir un título según tus gustos"></button>
+    <button id="resumeQuick" aria-label="Continuar viendo" hidden></button>
+    <button id="askMika" aria-label="Preguntar a Mika"></button>
+    <button id="profile" aria-label="Preferencias" aria-expanded="false" title="Preferencias (⌘,)"></button>
+  </div>
+</header>
+<main id="main"></main>
+<div id="overlays"></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<div id="splash" aria-hidden="true"><div>{{brand}}</div></div>
+</body>
+</html>

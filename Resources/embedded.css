@@ -1,0 +1,19 @@
+html.neko-embedded, html.neko-embedded body {
+  background: #000 !important; margin: 0 !important; padding: 0 !important;
+  width: 100vw !important; height: 100vh !important; overflow: hidden !important;
+  scroll-behavior: auto !important; overscroll-behavior: none;
+}
+.neko-embedded body *:not(:has(#video_box)):not(#video_box):not(#video_box *) {
+  display: none !important;
+}
+.neko-embedded body *:has(#video_box) {
+  display: contents !important; position: static !important; transform: none !important;
+  overflow: visible !important; margin: 0 !important; padding: 0 !important;
+}
+html.neko-embedded body div#video_box, html.neko-embedded body div#video_box iframe.player_conte {
+  display: block !important; position: fixed !important; inset: 0 !important; max-width:none !important;
+  width: 100vw !important; height: 100vh !important; aspect-ratio: auto !important;
+  border: none !important; border-radius: 0 !important; z-index: 2147483646 !important;
+  margin: 0 !important; padding: 0 !important; background: #000 !important;
+}
+html.neko-embedded #video_box > :not(iframe.player_conte), #jk_thread, #jkcomments, iframe[src*="/api/comentarios"] {display:none!important}

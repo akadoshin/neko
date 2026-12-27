@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>es</string>
+	<key>CFBundleDisplayName</key>
+	<string>Neko</string>
+	<key>CFBundleExecutable</key>
+	<string>Neko</string>
+	<key>CFBundleIconFile</key>
+	<string>Neko</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.neko.jkanime</string>
+	<key>CFBundleName</key>
+	<string>Neko</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>10.5</string>
+	<key>CFBundleVersion</key>
+	<string>53</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.entertainment</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Neko usa tu red local cuando te conectas a otra pantalla o a un segundo Mac en «Ver juntos».</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>

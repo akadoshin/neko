@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.bin binary
+*.icns binary
+*.png binary
+*.sqlite binary
+Resources/*LICENSE -text
+Resources/*-data.js linguist-generated=true
+Resources/explore-index.js linguist-generated=true
+Resources/plot-words.js linguist-generated=true
+Resources/roof.css linguist-generated=true
+Resources/story-prior.js linguist-generated=true
+Resources/story-tags.js linguist-generated=true
+Resources/story-terms.js linguist-generated=true
+Resources/story-supplement.js linguist-generated=true

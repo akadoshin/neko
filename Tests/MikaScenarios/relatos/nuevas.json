@@ -1,0 +1,82 @@
+[
+  {
+    "id":"n001","topic":"Suspenso médico",
+    "q":"neurocirujano japonés en Alemania, salva al niño Johan en vez de operar al alcalde y años después lo persigue",
+    "route":"identify","view":"clues","first":"^monster(?: \\(tv\\))?$","has":["2004"],"min":1,"max":1,"shot":true
+  },
+  {
+    "id":"n002","topic":"Cazarrecompensas espaciales",
+    "q":"el man del pelo verde que se llamaba Spike, viajaba por el espacio con Jet cazando criminales y tenían un perrito corgi",
+    "route":"identify","view":"clues","first":"^cowboy bebop(?: \\(tv\\))?$","has":["1998"],"min":1,"max":1
+  },
+  {
+    "id":"n003","topic":"Amistad y punk",
+    "q":"dos peladas con el mismo nombre se conocen en el tren a Tokio, una canta punk y terminan compartiendo el apartamento 707",
+    "route":"identify","view":"clues","first":"^nana(?: \\(tv\\))?$","has":["2006"],"min":1,"max":1
+  },
+  {
+    "id":"n004","topic":"Mitología urbana",
+    "q":"un dios sin santuario, cobra cinco yenes por los encargos y una estudiante se sale del cuerpo después de intentar salvarlo, cuál era",
+    "route":"identify","view":"clues","first":"^noragami(?: \\(tv\\))?$","has":["2014"],"min":1,"max":1
+  },
+  {
+    "id":"n005","topic":"Fantasía oscura",
+    "q":"tipo con cabeza de lagarto que mete la cabeza de los hechiceros en su boca para que el hombre que vive adentro los reconozca, le encantan las gyozas",
+    "route":"identify","view":"clues","first":"^dorohedoro(?: \\(tv\\))?$","has":["2020"],"min":1,"max":1,"shot":true
+  },
+  {
+    "id":"n006","topic":"Comedia escolar",
+    "q":"exlíder de una pandilla de motociclistas, 22 años, acaba de profe del salón que hacía renunciar a todos los maestros",
+    "route":"identify","view":"clues","first":"^(?:great teacher onizuka|gto)(?: \\(tv\\))?$","has":["1999"],"min":1,"max":1
+  },
+  {
+    "id":"n007","topic":"Misterios de la corte",
+    "q":"la chica pecosa que sabía de venenos y hierbas, la venden al palacio imperial y termina probando la comida de una concubina",
+    "route":"identify","view":"clues","first":"^(?:kusuriya no hitorigoto|the apothecary diaries)(?: \\(tv\\))?$","has":["2023"],"min":1,"max":1
+  },
+  {
+    "id":"n008","topic":"Competición culinaria",
+    "q":"pelado que cocina en el restaurante de su papá, lo mandan a la academia Totsuki donde arreglan todo con duelos de cocina",
+    "route":"identify","view":"clues","first":"^(?:shokugeki no sou?ma|food wars!?\\W*shokugeki no sou?ma)(?: \\(tv\\))?$","has":["2015"],"min":1,"max":1
+  },
+  {
+    "id":"n009","topic":"Robots y aventura",
+    "q":"Simón cavando túneles bajo tierra, un taladro diminuto que sirve de llave y una cabeza de robot que se combina con el de Kamina",
+    "route":"identify","view":"clues","first":"^(?:tengen toppa )?gurren lagann(?: \\(tv\\))?$","has":["2007"],"min":1,"max":1
+  },
+  {
+    "id":"n010","topic":"Pintura y vocación",
+    "q":"estudiante juicioso pero desmotivado, pinta Shibuya al amanecer todo en azul y se obsesiona con entrar a la universidad de artes de Tokio",
+    "route":"identify","view":"clues","first":"^blue period(?: \\(tv\\))?$","has":["2021"],"min":1,"max":1
+  },
+  {
+    "id":"n011","topic":"Navidad en la ciudad",
+    "q":"nochebuena en Tokio, tres personas sin hogar encuentran una bebé entre la basura y se ponen a buscar a la mamá, qué peli es",
+    "route":"identify","view":"clues","first":"^tokyo godfathers$","has":["2003"],"min":1,"max":1,"shot":true
+  },
+  {
+    "id":"n012","topic":"Crianza y naturaleza",
+    "q":"mamá viuda se va al campo a criar sola a dos hijos que se transforman en lobos, los nombres de los niños significan lluvia y nieve",
+    "route":"identify","view":"clues","first":"^(?:oo?kami kodomo no ame to yuki|wolf children)$","has":["2012"],"min":1,"max":1
+  },
+  {
+    "id":"n013","topic":"Leyenda japonesa",
+    "q":"peli dibujada como con acuarelas, un cortador de bambú encuentra una princesita diminuta en un tallo brillante y luego vienen de la luna a buscarla",
+    "route":"identify","view":"clues","first":"^(?:kaguya\\W*hime no monogatari|the tale of (?:the )?princess kaguya)$","has":["2013"],"min":1,"max":1
+  },
+  {
+    "id":"n014","topic":"Drama romántico",
+    "q":"un muchacho encuentra un diario en la sala de espera del hospital y descubre que su compañera Sakura tiene una enfermedad terminal del páncreas",
+    "route":"identify","view":"clues","first":"^(?:kimi no suizou? (?:wo|o) tabetai|i want to eat your pancreas)$","has":["2018"],"min":1,"max":1
+  },
+  {
+    "id":"n015","topic":"Recuerdo insuficiente",
+    "q":"un chico y una chica en el colegio, qué anime era ese",
+    "route":"identify","view":"","has":["otra pista|recuerdas|algun detalle|mas pistas|mas detalles"],"max":0,"shot":true
+  },
+  {
+    "id":"n016","topic":"Recuerdo insuficiente",
+    "q":"una pelada de pelo largo, no me acuerdo de nada más, cómo se llamaba esa serie",
+    "route":"identify","view":"","has":["otra pista|recuerdas|algun detalle|mas pistas|mas detalles"],"max":0
+  }
+]

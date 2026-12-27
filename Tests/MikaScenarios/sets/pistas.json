@@ -1,0 +1,1611 @@
+[
+  {
+    "id": "p001",
+    "topic": "Juego de mesa",
+    "q": "Me acuerdo de un anime de un jugador profesional de shogi que conoce a las tres hermanas Kawamoto.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^3-gatsu no lion$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p002",
+    "topic": "Juego de mesa",
+    "q": "¿Cómo se llamaba esa serie donde Hikaru encuentra un tablero en el ático y aparece el fantasma de un maestro?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^hikaru no go$",
+    "min": 1,
+    "has": [
+      "2001"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p003",
+    "topic": "Juego de mesa",
+    "q": "¿Te suena el anime de una estudiante que descubre el karuta por Arata y quiere ser la mejor jugadora?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^chihayafuru$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p004",
+    "topic": "Juego de mesa",
+    "q": "En qué anime sale un faraón del antiguo Egipto que juega duelos de cartas de monstruos?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^yu☆gi☆oh! duel monsters$",
+    "min": 1,
+    "has": [
+      "2000"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p005",
+    "topic": "Música y creación",
+    "q": "Busco el anime de una chica muy tímida que toca la guitarra y entra en una banda con Nijika",
+    "route": "identify",
+    "view": "clues",
+    "first": "^bocchi the rock!$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p006",
+    "topic": "Música y creación",
+    "q": "¿Cuál era el nombre de la serie del prodigio del piano que conoce a la violinista Kaori?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^shigatsu wa kimi no uso$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p007",
+    "topic": "Música y creación",
+    "q": "No recuerdo el nombre del anime en que Aono era violinista y su padre también lo era.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ao no orchestra$",
+    "min": 1,
+    "has": [
+      "2023"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p008",
+    "topic": "Música y creación",
+    "q": "¿Qué anime es el de una idol embarazada de gemelos y un ginecólogo llamado Gorou?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:\\[oshi no ko\\]|oshi no ko)$",
+    "min": 1,
+    "has": [
+      "2023"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p009",
+    "topic": "Música y creación",
+    "q": "¿Cómo se titula el anime sobre una aprendiz de rakugo cuyo padre fue expulsado tras un examen?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^akane-banashi$",
+    "min": 1,
+    "has": [
+      "2026"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p010",
+    "topic": "Música y creación",
+    "q": "Identifica esta serie. Cinco chicas persiguen sus sueños en la industria de la producción de anime.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^shirobako$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p011",
+    "topic": "Música y creación",
+    "q": "No me acuerdo del título de la película donde la presidenta del club literario Tooko quiere comer novelas como merienda",
+    "route": "identify",
+    "view": "clues",
+    "first": "^\"bungaku shoujo\" movie$",
+    "min": 1,
+    "has": [
+      "2010"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p012",
+    "topic": "Deportes de equipo",
+    "q": "Anime donde un chico bajito llamado Kurumatani se encuentra un club de baloncesto lleno de delincuentes",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ahiru no sora$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p013",
+    "topic": "Deportes de equipo",
+    "q": "¿En qué serie aparece Ashito de Ehime haciendo pruebas para un equipo de fútbol juvenil en Tokio?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ao ashi$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p014",
+    "topic": "Deportes de equipo",
+    "q": "¿Qué anime tiene un estudiante de bádminton enamorado de una jugadora de baloncesto llamada Chinatsu?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ao no hako$",
+    "min": 1,
+    "has": [
+      "2024"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p015",
+    "topic": "Deportes de equipo",
+    "q": "Se me olvidó el nombre del anime de una especie de prisión para crear al mejor delantero de fútbol de Japón",
+    "route": "identify",
+    "view": "clues",
+    "first": "^blue lock$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p016",
+    "topic": "Deportes de equipo",
+    "q": "¿Cómo se llama la serie donde Haiji recluta a diez personas para correr el Hakone Ekiden?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^kaze ga tsuyoku fuiteiru$",
+    "min": 1,
+    "has": [
+      "2018"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p017",
+    "topic": "Deportes de equipo",
+    "q": "¿Cuál era la serie donde estaba el sexto miembro de la generación de los milagros jugando en Seirin?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^kuroko no basket$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p018",
+    "topic": "Deportes de equipo",
+    "q": "¿Qué anime era ese del pitcher Tokuchi y un contrato inusual de béisbol con los Lycaons?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^one outs$",
+    "min": 1,
+    "has": [
+      "2008"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p019",
+    "topic": "Deportes de equipo",
+    "q": "Busco la serie en la que Hanamichi Sakuragi entra al club de baloncesto para impresionar a una chica",
+    "route": "identify",
+    "view": "clues",
+    "first": "^slam dunk$",
+    "min": 1,
+    "has": [
+      "1993"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p020",
+    "topic": "Artes marciales y competición",
+    "q": "¿Cómo se llama el anime donde Takamura defiende a un chico de los abusones y le enseña boxeo?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^hajime no ippo$",
+    "min": 1,
+    "has": [
+      "2000"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p021",
+    "topic": "Artes marciales y competición",
+    "q": "¿En qué anime dos amigos de la infancia apodados Peco y Smile juegan tenis de mesa?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ping pong the animation$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p022",
+    "topic": "Artes marciales y competición",
+    "q": "Vi una serie en la que un niño de la isla Ballena quería ser cazador para encontrar a su padre. Era la de 1999.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^hunter x hunter$",
+    "min": 1,
+    "has": [
+      "1999"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p023",
+    "topic": "Vida cotidiana",
+    "q": "¿Cómo se llamaba la serie de Raidou y una compañera de clase que no entiende la distancia personal?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^aharen-san wa hakarenai$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p024",
+    "topic": "Vida cotidiana",
+    "q": "Era un anime de un profesor de matemáticas viudo que aprende a cocinar con su hija Tsumugi",
+    "route": "identify",
+    "view": "clues",
+    "first": "^amaama to inazuma$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p025",
+    "topic": "Vida cotidiana",
+    "q": "Recuerdo una serie donde un miembro de la yakuza llamado Nitta acaba viviendo con Hina, una niña con poderes",
+    "route": "identify",
+    "view": "clues",
+    "first": "^hinamatsuri$",
+    "min": 1,
+    "has": [
+      "2018"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p026",
+    "topic": "Vida cotidiana",
+    "q": "¿Cómo se llama el anime del estudiante que oculta sus piercings y un tatuaje y conoce a Hori?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^horimiya$",
+    "min": 1,
+    "has": [
+      "2021"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p027",
+    "topic": "Vida cotidiana",
+    "q": "¿Te suena la serie de una chica con problemas de comunicación que intenta hacer cien amigos con Tadano?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^komi-san wa, comyushou desu\\.$",
+    "min": 1,
+    "has": [
+      "2021"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p028",
+    "topic": "Vida cotidiana",
+    "q": "¿Qué anime era ese en el que una estudiante becada rompe un jarrón y trabaja en un club para pagar la deuda?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ouran koukou host club$",
+    "min": 1,
+    "has": [
+      "2006"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p029",
+    "topic": "Vida cotidiana",
+    "q": "Hay una serie donde Daikichi va al funeral del abuelo y decide cuidar de su hija ilegítima, ¿cómo se llama?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^usagi drop$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p030",
+    "topic": "Intriga escolar",
+    "q": "¿Cuál es el anime en el que el estudiante transferido Sakakibara se topa con Misaki, una chica con parche?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^another$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p031",
+    "topic": "Intriga escolar",
+    "q": "Cómo se llama el anime de los estudiantes que deben matar a una criatura que ha destruido la luna a cambio de una recompensa",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ansatsu kyoushitsu$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p032",
+    "topic": "Intriga escolar",
+    "q": "¿En qué serie aparecen Otosaka y Tomori con adolescentes que desarrollan habilidades especiales?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^charlotte$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p033",
+    "topic": "Intriga escolar",
+    "q": "Serie donde los detectives tienen poderes y nombres de escritores japoneses como Osamu Dazai, ¿qué título tenía? ¿Cómo se llama?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^bungou stray dogs$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p034",
+    "topic": "Intriga escolar",
+    "q": "¿Qué anime es el de un director que lucha contra un ciervo y además sale una chica robot en la escuela?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^nichijou$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p035",
+    "topic": "Intriga escolar",
+    "q": "¿Cómo se llama el anime del hogar Grace Field donde los niños viven felices con una madre sin ser hermanos de sangre?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^yakusoku no neverland$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p036",
+    "topic": "Misterio y memoria",
+    "q": "No recuerdo el nombre del anime en que Otonashi no tiene recuerdos de su vida anterior y lucha contra un ángel",
+    "route": "identify",
+    "view": "clues",
+    "first": "^angel beats!$",
+    "min": 1,
+    "has": [
+      "2010"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p037",
+    "topic": "Misterio y memoria",
+    "q": "¿Qué serie era esa del fantasma de Menma que hace que se reúnan unos amigos de la infancia?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ano hi mita hana no namae wo bokutachi wa mada shiranai\\.$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p038",
+    "topic": "Misterio y memoria",
+    "q": "Busco la serie donde Satoru Fujinuma regresa atrás en el tiempo antes de que ocurra algo peligroso",
+    "route": "identify",
+    "view": "clues",
+    "first": "^boku dake ga inai machi$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p039",
+    "topic": "Misterio y memoria",
+    "q": "¿Cómo se llamaba la serie del camarero llamado Dekim que hace de juez y emite un veredicto tras un juego?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^death parade$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p040",
+    "topic": "Misterio y memoria",
+    "q": "¿En qué anime aparece un grupo llamado Sphinx que organiza un ataque terrorista con bomba en Tokio?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^zankyou no terror$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p041",
+    "topic": "Misterio y memoria",
+    "q": "Vi un anime en el que una doctora resuelve misterios en el departamento de diagnóstico del hospital, ¿cómo se llama?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ameku takao no suiri karte$",
+    "min": 1,
+    "has": [
+      "2025"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p042",
+    "topic": "Sobrenatural",
+    "q": "¿Cómo se llama el anime del hijo de Satanás que acaba como exorcista y hay dos dimensiones, Assiah y Gehenna?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^ao no exorcist$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p043",
+    "topic": "Sobrenatural",
+    "q": "En qué anime aparece un estudiante llamado Ichigo que ve fantasmas y recibe poderes de Rukia para combatir a los Hollows?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^bleach$",
+    "min": 1,
+    "has": [
+      "2004"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p044",
+    "topic": "Sobrenatural",
+    "q": "¿Qué anime es ese de una familia cuyos miembros se transforman en animales del zodiaco chino al ser abrazados? Era la versión de 2001.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^fruits basket$",
+    "min": 1,
+    "has": [
+      "2001"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p045",
+    "topic": "Sobrenatural",
+    "q": "Busco la serie donde Kagome viaja en el tiempo por un pozo y busca fragmentos de la perla de Shikon",
+    "route": "identify",
+    "view": "clues",
+    "first": "^inuyasha$",
+    "min": 1,
+    "has": [
+      "2000"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p046",
+    "topic": "Sobrenatural",
+    "q": "¿Cuál es el anime de un ninja de Iwagakure condenado a muerte que piensa en su esposa, creo que se llamaba Gabimaru?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^jigokuraku$",
+    "min": 1,
+    "has": [
+      "2023"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p047",
+    "topic": "Sobrenatural",
+    "q": "¿En qué serie aparece Jonathan Joestar y una misteriosa máscara de piedra vinculada a Brando?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^jojo no kimyou na bouken \\(tv\\)$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p048",
+    "topic": "Sobrenatural",
+    "q": "¿Cómo se llama la serie en la que un estudiante consume una parte del cuerpo del demonio Sukuna y entra en una escuela de hechiceros?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^jujutsu kaisen(?: \\(tv\\))?$",
+    "min": 1,
+    "has": [
+      "2020"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p049",
+    "topic": "Sobrenatural",
+    "q": "¿Qué anime era ese de un viajero que investiga formas de vida llamadas mushi y fenómenos paranormales?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^mushishi$",
+    "min": 1,
+    "has": [
+      "2005"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p050",
+    "topic": "Sobrenatural",
+    "q": "¿Cómo se llama el anime de comedia sobre un psíquico con telepatía que intenta mantener en secreto sus habilidades y es amigo de Nendou?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^saiki kusuo no ψ-nan$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p051",
+    "topic": "Sobrenatural",
+    "q": "Era una serie de un universitario llamado Kaneki, un trasplante lo convierte en un híbrido y solo puede comer carne humana",
+    "route": "identify",
+    "view": "clues",
+    "first": "^tokyo ghoul$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p052",
+    "topic": "Pactos y transformaciones",
+    "q": "No encuentro el nombre del anime de Asta y Yuno, criados en una iglesia en un mundo de magia",
+    "route": "identify",
+    "view": "clues",
+    "first": "^black clover(?: \\(tv\\))?$",
+    "min": 1,
+    "has": [
+      "2017"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p053",
+    "topic": "Pactos y transformaciones",
+    "q": "¿Qué anime es el de una niña que libera unas cartas Clow de un libro por accidente y tiene que sellarlas con Kerberos?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^cardcaptor sakura$",
+    "min": 1,
+    "has": [
+      "1998"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p054",
+    "topic": "Pactos y transformaciones",
+    "q": "Estoy buscando el anime donde el imperio de Britannia conquista Japón y Lelouch quiere vengar a su madre",
+    "route": "identify",
+    "view": "clues",
+    "first": "^code geass: hangyaku no lelouch$",
+    "min": 1,
+    "has": [
+      "2006"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p055",
+    "topic": "Pactos y transformaciones",
+    "q": "¿Cómo se titula la serie de una criatura llamada Kyubee que ofrece un deseo a cambio de un contrato para luchar contra brujas?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^mahou shoujo madoka★magica$",
+    "min": 1,
+    "has": [
+      "2011"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p056",
+    "topic": "Pactos y transformaciones",
+    "q": "¿En qué anime un chico mantiene ocultos sus poderes psíquicos y explota cuando alcanza su límite emocional?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^mob psycho 100$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p057",
+    "topic": "Mundos fantásticos",
+    "q": "¿Cómo se llama el anime del enano Senshi que enseña a cocinar monstruos a un grupo en una mazmorra para salvar a Falin?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^dungeon meshi$",
+    "min": 1,
+    "has": [
+      "2024"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p058",
+    "topic": "Mundos fantásticos",
+    "q": "Hay un anime en el que una esfera inmortal toma la forma de una roca, luego musgo y un lobo en la tundra. ¿Cuál es el título?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^fumetsu no anata e$",
+    "min": 1,
+    "has": [
+      "2021"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p059",
+    "topic": "Mundos fantásticos",
+    "q": "¿Cuál es el anime en el que un chico busca a Rachel y debe superar desafíos en cada piso de una torre?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^kami no tou$",
+    "min": 1,
+    "has": [
+      "2020"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p060",
+    "topic": "Mundos fantásticos",
+    "q": "¿Te suena la serie de una aprendiz de bruja llamada Akko que se inscribe en la academia Luna Nova por Shiny Chariot?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^little witch academia \\(tv\\)$",
+    "min": 1,
+    "has": [
+      "2017"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p061",
+    "topic": "Mundos fantásticos",
+    "q": "¿Cómo se llama la serie de una huérfana que baja con un robot a las profundidades de un abismo en busca de su madre?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^made in abyss$",
+    "min": 1,
+    "has": [
+      "2017"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p062",
+    "topic": "Mundos fantásticos",
+    "q": "No recuerdo el título de una serie sobre seis héroes elegidos pero se presentan siete y hay sospechas de un impostor",
+    "route": "identify",
+    "view": "clues",
+    "first": "^rokka no yuusha$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p063",
+    "topic": "Mundos fantásticos",
+    "q": "¿Qué anime era ese de cuatro héroes cardinales donde a Naofumi le toca el escudo y lo traicionan?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^tate no yuusha no nariagari$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p064",
+    "topic": "Mundos fantásticos",
+    "q": "¿Cómo se llama el anime en el que Satoru Mikami muere y despierta como un monstruo de limo en un mundo de fantasía?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^tensei shitara slime datta ken$",
+    "min": 1,
+    "has": [
+      "2018"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p065",
+    "topic": "Tecnología y sociedad",
+    "q": "¿Qué serie es esa de robots que siguen trabajando en un hotel de Ginza después de que desapareció la humanidad?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^apocalypse hotel$",
+    "min": 1,
+    "has": [
+      "2025"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p066",
+    "topic": "Tecnología y sociedad",
+    "q": "¿Cuál es el nombre del anime en el que toda la humanidad se convierte en piedra y Senku reconstruye la civilización con ciencia?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^dr\\. stone$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p067",
+    "topic": "Tecnología y sociedad",
+    "q": "¿Cómo se llama la serie del asalariado mayor con cáncer que recibe poderes en un accidente junto al estudiante Shishigami?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^inuyashiki$",
+    "min": 1,
+    "has": [
+      "2017"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p068",
+    "topic": "Tecnología y sociedad",
+    "q": "Busco el anime donde una empresa tiene un servicio para recuperar androides Giftia que han superado su vida útil",
+    "route": "identify",
+    "view": "clues",
+    "first": "^plastic memories$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p069",
+    "topic": "Tecnología y sociedad",
+    "q": "Cómo se llamaba esa serie de un futuro donde se puede medir el estado mental para combatir el crimen y sale el agente Kougami",
+    "route": "identify",
+    "view": "clues",
+    "first": "^psycho-pass$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p070",
+    "topic": "Tecnología y sociedad",
+    "q": "No sé cómo se llama el anime de una chica solitaria apellidada Iwakura que se introduce en una red llamada Wired",
+    "route": "identify",
+    "view": "clues",
+    "first": "^serial experiments lain$",
+    "min": 1,
+    "has": [
+      "1998"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p071",
+    "topic": "Tecnología y sociedad",
+    "q": "Era una serie de un juego online multijugador del que no se puede escapar, había un castillo flotante llamado Aincrad y una guerrera llamada Asuna",
+    "route": "identify",
+    "view": "clues",
+    "first": "^sword art online$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p072",
+    "topic": "Viajes temporales",
+    "q": "¿En qué anime una estudiante llamada Naho recibe una carta del futuro sobre un chico transferido que se llama Kakeru?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^orange$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p073",
+    "topic": "Viajes temporales",
+    "q": "¿Qué anime es el de Subaru Natsuki en un mundo alternativo que vuelve atrás en el tiempo cada vez que muere?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^re:zero kara hajimeru isekai seikatsu$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p074",
+    "topic": "Viajes temporales",
+    "q": "Busco el anime del desempleado Kaizaki que toma una pastilla para volver a ser adolescente e ir al instituto",
+    "route": "identify",
+    "view": "clues",
+    "first": "^relife$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p075",
+    "topic": "Viajes temporales",
+    "q": "¿Te suena el anime donde Takemichi viaja al pasado para salvar a su novia Hinata de la banda Tokyo Manji?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^tokyo revengers$",
+    "min": 1,
+    "has": [
+      "2021"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p076",
+    "topic": "Viajes y aventuras",
+    "q": "¿Cómo se llamaba el anime donde Mugen y otro espadachín ayudan a una mesera a buscar al samurái que huele a girasoles?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^samurai champloo$",
+    "min": 1,
+    "has": [
+      "2004"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p077",
+    "topic": "Viajes y aventuras",
+    "q": "¿En qué anime cuatro chicas de instituto, entre ellas Shirase e Hinata, viajan al polo sur?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^sora yori mo tooi basho$",
+    "min": 1,
+    "has": [
+      "2018"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p078",
+    "topic": "Viajes y aventuras",
+    "q": "No me acuerdo del nombre de la serie de un pistolero pacifista apodado la Estampida que es perseguido por dos empleadas de seguros",
+    "route": "identify",
+    "view": "clues",
+    "first": "^trigun$",
+    "min": 1,
+    "has": [
+      "1998"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p079",
+    "topic": "Viajes y aventuras",
+    "q": "¿Qué anime es ese sobre vikingos en que Thorfinn busca venganza por el asesinato de su padre?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^vinland saga$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p080",
+    "topic": "Viajes y aventuras",
+    "q": "¿Cómo se llama la serie de las muñecas de memoria automáticas que ayudan a las personas a escribir cartas?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^violet evergarden$",
+    "min": 1,
+    "has": [
+      "2018"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p081",
+    "topic": "Cine fantástico",
+    "q": "Busco la película de una cabra y un lobo llamado Gabu que se hacen amigos pese a ser enemigos naturales",
+    "route": "identify",
+    "view": "clues",
+    "first": "^arashi no yoru ni$",
+    "min": 1,
+    "has": [
+      "2005"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p082",
+    "topic": "Cine fantástico",
+    "q": "¿Cuál es la película donde un niño solitario de Tokio cruza la frontera a otro mundo y conoce a Kumatetsu?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^bakemono no ko$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p083",
+    "topic": "Cine fantástico",
+    "q": "¿Cómo se llamaba la película donde un pececito atrapado en un frasco quiere convertirse en humana y está con Sousuke?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^gake no ue no ponyo$",
+    "min": 1,
+    "has": [
+      "2008"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p084",
+    "topic": "Cine fantástico",
+    "q": "¿Qué película es la de Sophie, una sombrerera bajo una maldición, un castillo ambulante y un demonio de fuego?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^howl no ugoku shiro$",
+    "min": 1,
+    "has": [
+      "2004"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p085",
+    "topic": "Cine fantástico",
+    "q": "¿Cómo se llama la película de una aprendiz de bruja que hace entregas en escoba con un gato negro?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^majo no takkyuubin$",
+    "min": 1,
+    "has": [
+      "1989"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p086",
+    "topic": "Cine fantástico",
+    "q": "Vi una película en que Ashitaka busca una cura para la maldición de su brazo y queda atrapado entre una ciudad de hierro y los espíritus del bosque",
+    "route": "identify",
+    "view": "clues",
+    "first": "^mononoke hime$",
+    "min": 1,
+    "has": [
+      "1997"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p087",
+    "topic": "Cine fantástico",
+    "q": "¿En qué película una estudiante tiene que cerrar puertas en ruinas abandonadas por todo Japón y un gato convierte a Souta en silla?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^suzume no tojimari$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p088",
+    "topic": "Cine fantástico",
+    "q": "¿Cómo se llama la película donde en Tokio no paran las lluvias y una chica llamada Hina reza para despejar el cielo?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^tenki no ko$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p089",
+    "topic": "Cine fantástico",
+    "q": "No recuerdo el título de la película en que una estudiante llamada Makoto descubre tras ir al laboratorio que puede dar saltos temporales",
+    "route": "identify",
+    "view": "clues",
+    "first": "^toki wo kakeru shoujo$",
+    "min": 1,
+    "has": [
+      "2006"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p090",
+    "topic": "Cine y sociedad",
+    "q": "Busco la película donde hay bandas de motociclistas en Tokio y Tetsuo consigue poderes psíquicos y su amigo Kaneda intenta detenerlo",
+    "route": "identify",
+    "view": "clues",
+    "first": "^akira$",
+    "min": 1,
+    "has": [
+      "1988"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p091",
+    "topic": "Cine y sociedad",
+    "q": "¿Cómo se llama la peli de Takaki y Akari, dos amigos de la infancia que se separan y siguen en contacto a distancia?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^byousoku 5 centimeter$",
+    "min": 1,
+    "has": [
+      "2007"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p092",
+    "topic": "Cine y sociedad",
+    "q": "¿Qué película era esa de un chico que escribe haikus y una influencer que oculta sus brackets con una mascarilla y buscan un disco de vinilo?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^cider no you ni kotoba ga wakiagaru$",
+    "min": 1,
+    "has": [
+      "2021"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p093",
+    "topic": "Cine y sociedad",
+    "q": "¿Cuál es la película en la que los hermanos Seita y Setsuko sobreviven a un bombardeo durante la Segunda Guerra Mundial?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^hotaru no haka$",
+    "min": 1,
+    "has": [
+      "1988"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p094",
+    "topic": "Cine y sociedad",
+    "q": "¿Qué película es la de un chico que quiere pedir perdón a una chica sorda llamada Shoko por burlarse de ella en clase?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^koe no katachi$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p095",
+    "topic": "Cine y sociedad",
+    "q": "No recuerdo el título de la película donde un aprendiz de zapatero llamado Takao conoce a una mujer en un jardín los días de lluvia",
+    "route": "identify",
+    "view": "clues",
+    "first": "^kotonoha no niwa$",
+    "min": 1,
+    "has": [
+      "2013"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p096",
+    "topic": "Cine y sociedad",
+    "q": "¿Cómo se titula la película del genio de las matemáticas Kenji que va al cumpleaños de la bisabuela de Natsuki y acaba salvando un mundo virtual?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^summer wars$",
+    "min": 1,
+    "has": [
+      "2009"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p097",
+    "topic": "Pistas en inglés",
+    "q": "What is the anime with Edward and Alphonse Elric searching for the Philosopher's Stone? Two brothers practising alchemy.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^fullmetal alchemist$",
+    "min": 2,
+    "has": [
+      "2003",
+      "brotherhood",
+      "2009"
+    ],
+    "max": 2
+  },
+  {
+    "id": "p098",
+    "topic": "Pistas en inglés",
+    "q": "Looking for an anime where Light Yagami writes names in a notebook and people die.",
+    "route": "identify",
+    "view": "clues",
+    "first": "^death note$",
+    "min": 1,
+    "has": [
+      "2006"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p099",
+    "topic": "Pistas en inglés",
+    "q": "What’s that anime with Senku bringing science back after everyone turned to stone?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^dr\\. stone$",
+    "min": 1,
+    "has": [
+      "2019"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p100",
+    "topic": "Pistas en inglés",
+    "q": "What's the anime where Luffy wants to become king of the pirates?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^one piece$",
+    "min": 1,
+    "has": [
+      "1999",
+      "24 min"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p101",
+    "topic": "Pistas en inglés",
+    "q": "What is the anime about a ninja who dreams of becoming Hokage and has a fox sealed inside?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^naruto$",
+    "min": 1,
+    "has": [
+      "2002"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p102",
+    "topic": "Pistas en inglés",
+    "q": "What's the show about a bald superhero named Saitama who wins fights in a single punch?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^one punch man$",
+    "min": 1,
+    "has": [
+      "2015"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p103",
+    "topic": "Pistas en inglés",
+    "q": "What was the anime about humanity living behind walls to survive attacks from Titans?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^shingeki no kyojin$",
+    "min": 1,
+    "has": [
+      "2013"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p104",
+    "topic": "Pistas en inglés",
+    "q": "What's the anime with a spy who marries an assassin and adopts a telepath?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^spy x family$",
+    "min": 1,
+    "has": [
+      "2022"
+    ],
+    "max": 1,
+    "shot": true
+  },
+  {
+    "id": "p105",
+    "topic": "Pistas en inglés",
+    "q": "What is the movie where Mitsuha and Taki keep switching bodies and a comet appears?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^kimi no na wa\\.$",
+    "min": 1,
+    "has": [
+      "2016"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p106",
+    "topic": "Faltas de ortografía",
+    "q": "como se yama la serie d dos ermanos alkímistas que buscan la piedra filosofal",
+    "route": "identify",
+    "view": "clues",
+    "first": "^fullmetal alchemist$",
+    "min": 2,
+    "has": [
+      "2003",
+      "brotherhood",
+      "2009"
+    ],
+    "max": 2
+  },
+  {
+    "id": "p107",
+    "topic": "Faltas de ortografía",
+    "q": "Busco la serie de un chico bajito d voley que admiraba al pekeño gigante, salía Kageyama",
+    "route": "identify",
+    "view": "clues",
+    "first": "^haikyuu!!$",
+    "min": 1,
+    "has": [
+      "2014"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p108",
+    "topic": "Faltas de ortografía",
+    "q": "No recuerdo el nombre del anime del cuaderno que mata si escrives nombres y sale un shinigami",
+    "route": "identify",
+    "view": "clues",
+    "first": "^death note$",
+    "min": 1,
+    "has": [
+      "2006"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p109",
+    "topic": "Pistas progresivas",
+    "q": "¿Cómo se llama esa película que vi de pequeña?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p110",
+    "topic": "Pistas progresivas",
+    "q": "Otra pista: dos hermanas se mudan al campo y hay un espíritu del bosque llamado Totoro",
+    "follow": true,
+    "route": "identify",
+    "view": "clues",
+    "first": "^tonari no totoro$",
+    "min": 1,
+    "has": [
+      "1988"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p111",
+    "topic": "Pistas progresivas",
+    "q": "¿Te suena un anime de un chico de pelo azul?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0,
+    "shot": true
+  },
+  {
+    "id": "p112",
+    "topic": "Pistas progresivas",
+    "q": "Me acuerdo de la generación de los milagros, Tetsuya jugaba al baloncesto en Seirin",
+    "follow": true,
+    "route": "identify",
+    "view": "clues",
+    "first": "^kuroko no basket$",
+    "min": 1,
+    "has": [
+      "2012"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p113",
+    "topic": "Pistas progresivas",
+    "q": "¿Cómo se llama el anime de dos hermanos?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p114",
+    "topic": "Pistas progresivas",
+    "q": "Uno de ellos era una armadura y hacían alquimia",
+    "follow": true,
+    "route": "identify",
+    "view": "clues",
+    "first": "^fullmetal alchemist$",
+    "min": 2,
+    "has": [
+      "2003",
+      "brotherhood",
+      "2009"
+    ],
+    "max": 2
+  },
+  {
+    "id": "p115",
+    "topic": "Pistas progresivas",
+    "q": "¿Y la de 2009?",
+    "follow": true,
+    "route": "identify",
+    "view": "clues",
+    "first": "^fullmetal alchemist: brotherhood$",
+    "min": 1,
+    "has": [
+      "2009"
+    ],
+    "max": 1
+  },
+  {
+    "id": "p116",
+    "topic": "Detalles insuficientes",
+    "q": "¿Cuál era el nombre de esa serie que vi hace años?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p117",
+    "topic": "Detalles insuficientes",
+    "q": "¿Cómo se llama el anime de un chico fuerte?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p118",
+    "topic": "Detalles insuficientes",
+    "q": "¿Te suena una serie de una chica con magia?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p119",
+    "topic": "Detalles insuficientes",
+    "q": "¿Cómo se llama la peli de una familia?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p120",
+    "topic": "Detalles insuficientes",
+    "q": "¿Qué anime es el de un estudiante de instituto?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p121",
+    "topic": "Historias incompatibles",
+    "q": "¿En qué serie un panadero en Neptuno repara submarinos de chocolate con un yunque flotante?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p122",
+    "topic": "Historias incompatibles",
+    "q": "¿Cómo se llama la peli en la que un koala de mármol colecciona paraguas electromagnéticos en una aduana lunar?",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p123",
+    "topic": "Historias incompatibles",
+    "q": "Busco el anime donde una impresora de nubes se convierte en ministra de ballenas de porcelana en Plutón",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  },
+  {
+    "id": "p124",
+    "topic": "Historias incompatibles",
+    "q": "No recuerdo el nombre de una película de un ascensor con alas de granito y un pianista que vende jirafas holográficas en Marte",
+    "route": "identify",
+    "view": "",
+    "has": [
+      "otra pista"
+    ],
+    "max": 0
+  }
+]

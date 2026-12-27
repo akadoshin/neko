@@ -1,0 +1,571 @@
+[
+  {
+    "id": "x001",
+    "topic": "Fragmento digital",
+    "q": "pelada callada, uniforme de colegio, cables por todo el cuarto y correos de una compañera que ya murió",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:serial\\W*experiments\\W*lain)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1998"
+    ],
+    "min": 1,
+    "shot": true
+  },
+  {
+    "id": "x002",
+    "topic": "Fragmento digital",
+    "q": "peli de una pelada con pecas que canta en un universo virtual gigante y se acerca a un dragón",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:ryuu\\W*to\\W*sobakasu\\W*no\\W*hime|belle)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2021"
+    ],
+    "min": 1,
+    "shot": true
+  },
+  {
+    "id": "x003",
+    "topic": "Fragmento digital",
+    "q": "gafas de realidad aumentada, una pandilla de niños y un perrito digital perdido en la ciudad",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:dennou\\W*coil|denno[uh]?\\W*coil)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2007"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x004",
+    "topic": "Fragmento digital",
+    "q": "una psiquiatra se mete en los sueños con un aparato robado, hay un desfile rarísimo de objetos, era película",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:paprika)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2006"
+    ],
+    "min": 1,
+    "shot": true
+  },
+  {
+    "id": "x005",
+    "topic": "Fragmento digital",
+    "q": "película noventera, policía cyborg de la sección 9 persigue a un hacker al que llaman el titiritero",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:koukaku\\W*kidoutai|ghost\\W*in\\W*the\\W*shell)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1995"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x006",
+    "topic": "Fragmento digital",
+    "q": "videojuego online de espadas sin botón de salir, cien pisos y si te matan ahí mueres en la vida real",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:sword\\W*art\\W*online)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2012"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x007",
+    "topic": "Memoria visual",
+    "q": "dos muchachas en una especie de moto con orugas atravesando una ciudad en ruinas, casi no había nadie",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:shoujo\\W*shuumatsu\\W*ryokou|girls\\W*last\\W*tour)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2017"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x008",
+    "topic": "Memoria visual",
+    "q": "principito sordo con una corona enorme y una sombra negra que se vuelve su amiga",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:ousama\\W*ranking|ranking\\W*of\\W*kings)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2021"
+    ],
+    "min": 1,
+    "shot": true
+  },
+  {
+    "id": "x009",
+    "topic": "Memoria visual",
+    "q": "aviador italiano con cabeza de marrano, hidroavión rojo y piratas del Adriático, peli",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:kurenai\\W*no\\W*buta|porco\\W*rosso)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1992"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x010",
+    "topic": "Memoria visual",
+    "q": "niña que cae despacito del cielo por un collar azul y una isla flotante con robots, película",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:tenkuu\\W*no\\W*shiro\\W*laputa|(?:laputa\\W*)?castle\\W*in\\W*the\\W*sky)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1986"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x011",
+    "topic": "Memoria visual",
+    "q": "un glóbulo rojo que se pierde repartiendo oxígeno y un glóbulo blanco todo salpicado, serie",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:hataraku\\W*saibou|cells\\W*at\\W*work)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2018"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x012",
+    "topic": "Memoria visual",
+    "q": "una motera sin cabeza con casco amarillo y gente chateando en Ikebukuro",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:durarara)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2010"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x013",
+    "topic": "Búsqueda coloquial",
+    "q": "ese señor gordito que atiende una tiendita y antes era el sicario más temido, cómo era que se llamaba la serie?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:sakamoto\\W*days)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2025"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x014",
+    "topic": "Búsqueda coloquial",
+    "q": "parce cuál es la de unos manes que recogen basura espacial en órbita como si fuera un trabajo de oficina",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:planetes)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2003"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x015",
+    "topic": "Búsqueda coloquial",
+    "q": "la del pelao que les devuelve los nombres a los espíritus con un libro de la abuela y lo sigue un gato gordo, título?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:natsume\\W*yuujinchou|natsume\\W*s\\W*book\\W*of\\W*friends)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2008"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x016",
+    "topic": "Búsqueda coloquial",
+    "q": "me ayudan con una serie? una chica nace de un capullo, le salen alas grises y le ponen una aureola",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:haibane\\W*renmei)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2002"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x017",
+    "topic": "Búsqueda coloquial",
+    "q": "ella va a declarársele al chico y el man le firma un autógrafo y termina de ayudante en su manga romántico jajaja cómo se llamaba eso",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:gekkan\\W*shoujo\\W*nozaki\\W*kun|monthly\\W*girls\\W*nozaki\\W*kun)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2014"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x018",
+    "topic": "Búsqueda coloquial",
+    "q": "el del barco lleno de deudores jugando piedra papel tijera con cartas y estrellas, ¿nombre del anime?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:gyakkyou\\W*burai\\W*kaiji\\W*ultimate\\W*survivor|(?:kaiji\\W*ultimate\\W*survivor|kaiji))\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2007"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x019",
+    "topic": "Búsqueda coloquial",
+    "q": "cómo se llamaba el de un calígrafo que le pega al señor de la exposición y lo mandan a una isla llena de niños?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:barakamon)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2014"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x020",
+    "topic": "Búsqueda coloquial",
+    "q": "un papá le esconde a su hijita que dibuja mangas subidos de tono para ganarse la vida, alguien se acuerda del título?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:kakushigoto)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2020"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x021",
+    "topic": "Escenas sin nombres",
+    "q": "sube una loma cantando la canción de su anime favorito en una bici de señora y lo fichan para ciclismo, qué serie era",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:yowamushi\\W*pedal)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2013"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x022",
+    "topic": "Escenas sin nombres",
+    "q": "patinador japonés imita la rutina de su ídolo ruso, se filtra el video y el ruso llega a entrenarlo, cual es?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:yuri\\W*on\\W*ice)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2016"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x023",
+    "topic": "Escenas sin nombres",
+    "q": "el de la banda donde el pelao carga la guitarra con cuerdas rotas del novio que murió y otro chico le enseña a tocar, ¿qué anime es?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:given)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2019"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x024",
+    "topic": "Escenas sin nombres",
+    "q": "en todas las fichas de préstamo de la biblioteca salía el mismo nombre y la chica conoce a un aprendiz de lutier, peli?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:mimi\\W*wo\\W*sumaseba|whisper\\W*of\\W*the\\W*heart)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1995"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x025",
+    "topic": "Escenas sin nombres",
+    "q": "me acuerdo de un bosque, un espíritu con máscara de zorro que desaparece si lo toca un humano y una niña que vuelve cada verano. película?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:hotarubi\\W*no\\W*mori\\W*e|into\\W*the\\W*forest\\W*of\\W*fireflies\\W*light)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2011"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x026",
+    "topic": "Escenas sin nombres",
+    "q": "un chico que quiere ahorrar energía termina en el club de literatura clásica con una chica que vive diciendo que tiene curiosidad, qué serie es",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:hyouka)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2012"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x027",
+    "topic": "Escenas sin nombres",
+    "q": "esa serie del estudiante de ciudad que se mete a un colegio agrícola en Hokkaido y le pone nombre de comida a un cerdito",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:gin\\W*no\\W*saji|silver\\W*spoon)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2013"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x028",
+    "topic": "Escenas sin nombres",
+    "q": "la monita que en realidad era una pata y bailaba ballet para recuperar pedacitos del corazón de un príncipe, ¿cómo se llama el anime?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:princess\\W*tutu)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2002"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x029",
+    "topic": "Pistas cruzadas",
+    "q": "era de mandar mensajes al pasado con un microondas y los plátanos quedaban como gelatina, no de viajar en un carro. cuál es?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:steins\\W*gate)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2011"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x030",
+    "topic": "Pistas cruzadas",
+    "q": "la que escanea a la gente para medir qué tan criminal es y el arma decide si te deja disparar, es una serie, me dicen el nombre?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:psycho\\W*pass)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2012"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x031",
+    "topic": "Pistas cruzadas",
+    "q": "anime viejo como de finales de los 90, ella ve otra versión de sí misma en la red, usaba una computadora Navi y pijama de oso, cuál era?",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:serial\\W*experiments\\W*lain)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1998"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x032",
+    "topic": "Pistas cruzadas",
+    "q": "la peli donde una colegiala salva a un gato de un camión y quieren casarla con el príncipe de los gatos, no la del castillo",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:neko\\W*no\\W*ongaeshi|the\\W*cat\\W*returns)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2002"
+    ],
+    "min": 1
+  },
+  {
+    "id": "x033",
+    "topic": "Aclaración en dos turnos",
+    "q": "se me fue el nombre de una serie de un estudiante, te acuerdas cuál era?",
+    "route": [
+      "identify",
+      "clarify"
+    ],
+    "view": "",
+    "body": [
+      "\\?"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x034",
+    "topic": "Aclaración en dos turnos",
+    "q": "tenía un cuaderno para decidir quién moría y el monstruo que lo seguía era adicto a las manzanas",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:death\\W*note)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "2006"
+    ],
+    "min": 1,
+    "follow": true,
+    "shot": true
+  },
+  {
+    "id": "x035",
+    "topic": "Aclaración en dos turnos",
+    "q": "busco una peli que vi hace resto, era de una muchacha. ¿sabes cuál puede ser?",
+    "route": [
+      "identify",
+      "clarify"
+    ],
+    "view": "",
+    "body": [
+      "\\?"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x036",
+    "topic": "Aclaración en dos turnos",
+    "q": "en la biblioteca un muchacho se adelantaba a sacar todos los libros que le gustaban a ella, y el abuelo tenía una tienda de antigüedades con un gato de traje",
+    "route": "identify",
+    "view": "clues",
+    "first": "^(?:mimi\\W*wo\\W*sumaseba|whisper\\W*of\\W*the\\W*heart)\\W*(?:\\(tv\\))?$",
+    "has": [
+      "1995"
+    ],
+    "min": 1,
+    "follow": true
+  },
+  {
+    "id": "x037",
+    "topic": "Pistas insuficientes",
+    "q": "¿cuál es ese anime que pasan por la noche? solo sé que pelean",
+    "route": [
+      "identify",
+      "clarify"
+    ],
+    "view": "",
+    "body": [
+      "\\?"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x038",
+    "topic": "Pistas insuficientes",
+    "q": "me dicen el nombre de la serie que tenía una chica de pelo largo? no recuerdo más",
+    "route": [
+      "identify",
+      "clarify"
+    ],
+    "view": "",
+    "body": [
+      "\\?"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x039",
+    "topic": "Pedir opciones",
+    "q": "Recomiéndame series de ciencia ficción sobre internet y mundos virtuales",
+    "route": "recommend",
+    "view": "selection",
+    "min": 1
+  },
+  {
+    "id": "x040",
+    "topic": "Pedir opciones",
+    "q": "Dame opciones de misterio con estudiantes en un colegio, quiero descubrir algo nuevo",
+    "route": "recommend",
+    "view": "selection",
+    "min": 1
+  },
+  {
+    "id": "x041",
+    "topic": "Pedir opciones",
+    "q": "Qué me recomiendas de deportes para ver después de entrenar",
+    "route": "recommend",
+    "view": "selection",
+    "min": 1
+  },
+  {
+    "id": "x042",
+    "topic": "Pedir opciones",
+    "q": "Me provocan películas de fantasía con magia, recomiéndame varias",
+    "route": "recommend",
+    "view": "selection",
+    "min": 1
+  },
+  {
+    "id": "x043",
+    "topic": "Consultar episodios",
+    "q": "La serie «Serial Experiments Lain», ¿cuántos capítulos son en total?",
+    "route": "facts",
+    "view": "profile",
+    "first": "^serial experiments lain$",
+    "values": [
+      13
+    ],
+    "min": 1,
+    "max": 1
+  },
+  {
+    "id": "x044",
+    "topic": "Consultar episodios",
+    "q": "¿Cuántos episodios hay en la serie de televisión «Planetes»?",
+    "route": "facts",
+    "view": "profile",
+    "first": "^planetes$",
+    "values": [
+      26
+    ],
+    "min": 1,
+    "max": 1
+  },
+  {
+    "id": "x045",
+    "topic": "Preguntar por personajes",
+    "q": "¿Cómo se llama la protagonista de Serial Experiments Lain?",
+    "route": "chat",
+    "view": "",
+    "body": [
+      "\\blain\\b"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x046",
+    "topic": "Preguntar por personajes",
+    "q": "Quién es el protagonista de One Punch Man, ¿cómo se llama?",
+    "route": "chat",
+    "view": "",
+    "body": [
+      "\\bsaitama\\b"
+    ],
+    "max": 0
+  },
+  {
+    "id": "x047",
+    "topic": "Buscar un título literal",
+    "q": "Encuéntrame «Serial Experiments Lain» en el catálogo",
+    "route": "search",
+    "view": "index",
+    "first": "^serial experiments lain$",
+    "min": 1
+  },
+  {
+    "id": "x048",
+    "topic": "Buscar un título literal",
+    "q": "Mika, busca la serie «Sword Art Online»",
+    "route": "search",
+    "view": "index",
+    "first": "^sword art online$",
+    "min": 1
+  }
+]

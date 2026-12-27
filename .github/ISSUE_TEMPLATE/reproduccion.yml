@@ -1,0 +1,36 @@
+name: Problema de reproducción
+description: Un capítulo incorrecto, una pausa o un salto que no termina
+title: "[Vídeo] "
+body:
+  - type: markdown
+    attributes:
+      value: "Este informe es público. Omite historial, credenciales, enlaces de vídeo, datos de perfiles y códigos de salas."
+  - type: input
+    id: entorno
+    attributes:
+      label: Versión de Neko y del sistema
+      placeholder: Neko 10.5 en macOS 15
+    validations:
+      required: true
+  - type: input
+    id: obra
+    attributes:
+      label: Título, episodio e idioma si quieres compartirlos
+  - type: dropdown
+    id: problema
+    attributes:
+      label: Cuándo ocurre
+      options:
+        - Al abrir el vídeo
+        - Al adelantar o retroceder
+        - Durante la reproducción
+        - Al cambiar de episodio
+        - En una descarga
+        - En una sala o pantalla externa
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo y qué ocurre
+      description: Si puedes, incluye el minuto del salto y los valores de resolución, búfer y cortes que muestra el reproductor.
+    validations:
+      required: true

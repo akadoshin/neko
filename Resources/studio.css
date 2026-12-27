@@ -1,0 +1,437 @@
+.neko-avatar {display:block;flex:none}
+#bar #profile {background:transparent}
+#bar #profile .neko-avatar {width:100%;height:100%;border-radius:9px}
+#askMika {display:flex;align-items:center;gap:5px;color:var(--paper);font-weight:710;letter-spacing:-.025em;font-size:14px;padding:6px 4px}
+#askMika .glyph,.ns-curated .glyph-glint {color:var(--accent)}
+#askMika:hover {color:var(--accent)}
+#askMika:hover .glyph {animation:inkSnap .4s var(--ease)}
+.ns-settings-user,.ns-settings-links,.ns-settings-links button,.ns-opinions,.ns-opinions button {display:flex;align-items:center}
+.ns-settings-user {width:100%;gap:12px;padding:11px 1px}
+.ns-settings-user span,.ns-id>div {display:grid;gap:2px;min-width:0;flex:1}
+.ns-settings-user strong,.ns-id strong,.ns-switch span,.ns-title,.ns-face span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ns-settings-user small,.ns-id small {font-size:12px;color:#bbb9c2}
+.ns-settings-user:hover,.ns-settings-links button:hover {color:var(--accent)}
+.ns-settings-links {gap:7px;margin-block:1px 7px}
+.ns-settings-links button {background:#ffffff0d;border:1px solid #ffffff12;gap:7px;justify-content:center;border-radius:7px;height:34px;flex:1;font-size:13px;font-weight:600}
+.ns-settings-links .glyph {color:var(--accent)}
+.ns-opinions {grid-column:1/-1;grid-row:4;order:4;gap:19px;flex-wrap:wrap;margin-top:11px}
+.ns-opinions button {gap:6px;color:#c5c4cc;font-size:12px;font-weight:580;line-height:26px}
+.ns-opinions button:hover,.ns-vote[aria-pressed=true],.ns-opinions .ns-similar .glyph,.ns-studio .ns-save[aria-pressed=true] {color:var(--accent)}
+.ns-shade {position:fixed;inset:0;background:#05050abf;display:grid;place-items:center;z-index:99;backdrop-filter:blur(10px);animation:detailVeil .2s ease-out}
+.ns-studio {
+  --dim:#b3b0bd;--line:#ffffff19;--fog:color-mix(in srgb,var(--accent) 11%,transparent);--space:clamp(26px,3.1vw,46px);
+  width:min(955px,93vw);height:min(714px,90vh);position:relative;display:grid;grid-template-columns:clamp(190px,18vw,232px) minmax(0,1fr);
+  color:#fffaf6;background:#16161b;box-shadow:0 0 0 1px #fff2,0 28px 120px #0009;
+  border-radius:19px;overflow:hidden;animation:detailLift .32s var(--ease)
+}
+.ns-leaving .ns-studio {opacity:.25;transition:opacity .2s}
+.ns-studio button:where(:not(.ns-face):not(.ns-open)) {display:flex;align-items:center;gap:9px;justify-content:center;font-weight:600}
+.ns-studio button:focus-visible,.ns-flag:focus-visible {outline-color:var(--accent);outline-offset:2px}
+.ns-studio .ns-icon {width:32px;height:32px;border-radius:50%;color:var(--dim);flex:none}
+.ns-studio .ns-icon:hover {color:#fff;background:#ffffff17}
+.ns-studio .ns-dismiss {position:absolute;right:17px;top:17px;color:#fffaf1;background:#ffffff0d;z-index:1}
+.ns-studio .ns-dismiss:hover {transform:rotate(8deg)}
+.ns-side {min-height:0;display:flex;flex-direction:column;background:#101014;border-right:1px solid var(--line);padding:26px 15px 17px}
+.ns-id,.ns-row-title,.ns-cover,.ns-stat,.ns-overview,.ns-fields,.ns-actions,.ns-colors,.ns-data-row,.ns-speaker,.ns-chat-head,.ns-form,.ns-prompts,.ns-pick,.ns-pick-actions,.ns-confirm,.ns-wait {display:flex;align-items:center}
+.ns-id {gap:12px;padding:0 9px 25px}
+.ns-id strong {font-size:15px;letter-spacing:-.03em}
+.ns-nav {border-block:1px solid var(--line);padding-block:17px;margin-bottom:17px;display:grid;gap:5px}
+.ns-studio .ns-side .ns-link,.ns-studio .ns-side .ns-switch {justify-content:flex-start;gap:12px;padding:0 12px;color:#ceccd4;min-height:42px;width:100%;border-radius:8px;font-size:14px;min-width:0}
+.ns-studio .ns-link[aria-current] {color:var(--accent);background:var(--fog)}
+.ns-studio .ns-side .ns-link:hover,.ns-studio .ns-switch:hover {color:white;background:#ffffff0c}
+.ns-studio .ns-link small {font-size:10px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);padding:2px 6px;border-radius:6px;color:var(--accent);margin-left:auto}
+.ns-switches {min-height:0;overflow:auto;flex:1}
+.ns-switches .ns-eyebrow {display:block;margin:5px 12px 9px;color:var(--dim)}
+.ns-studio .ns-side .ns-add {color:var(--accent);font-size:13px}
+.ns-studio .ns-side .ns-switch .neko-avatar {border-radius:7px}
+.ns-prefs {margin-top:12px;flex:none}
+.ns-pane {
+  --edge:var(--gutter,56px);
+  padding:var(--space) var(--edge) var(--space) var(--space);
+  overflow:auto;min-height:0;min-width:0;scroll-padding:22px;scrollbar-color:#ffffff33 transparent
+}
+.ns-pane>*,.ns-question,.ns-answer {animation:detailEnter .3s var(--ease) backwards}
+.ns-pane h2 {font-size:clamp(29px,3vw,41px);letter-spacing:-.05em;line-height:1.06;overflow-wrap:anywhere;max-width:95%;text-wrap:balance}
+.ns-pane h3 {font-size:17px;letter-spacing:-.025em}
+.ns-eyebrow {font-size:10px;line-height:1.35;letter-spacing:.115em;font-weight:770;color:var(--accent);text-transform:uppercase;margin-bottom:9px}
+.ns-muted {font-size:13px;line-height:1.5;color:var(--dim);margin-top:10px;max-width:55ch}
+.ns-cover {gap:26px;min-height:176px;isolation:isolate;position:relative;padding:calc(var(--space) - 8px) var(--space);margin:calc(-1 * var(--space)) calc(-1 * var(--space)) 0;background:linear-gradient(110deg,var(--fog) 10%,#16161b 78%);overflow:hidden}
+.ns-cover::before,.ns-hello::before {
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(color-mix(in srgb,var(--accent) 43%,transparent) 1px,transparent 1.1px) 0 0/6px 6px;
+  mask-image:linear-gradient(120deg,#000,transparent 42%,transparent 70%,#000)
+}
+.ns-cover::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(125deg,transparent 70%,var(--fog) 70% 73%,transparent 73% 74%,var(--fog) 74% 87%,transparent 87%)}
+.ns-cover>.neko-avatar {transform:rotate(-5deg);filter:drop-shadow(0 7px 8px #0003)}
+.ns-welcome {min-width:0;flex:1;padding-right:31px}
+.ns-profile-actions {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:13px}
+.ns-studio .ns-outline {padding:7px 12px;border-radius:7px;border:1px solid #ffffff40;font-size:12px}
+.ns-outline:hover,.ns-quiet:hover {background:#ffffff10}
+.ns-stats {display:flex;align-items:center;padding-block:19px;gap:8px;border-block:1px solid var(--line)}
+.ns-stat {flex:1;display:grid;grid-template-columns:18px 1fr;gap:2px 5px;align-items:center;border-right:1px solid var(--line);padding-left:12px}
+.ns-stat:first-child {padding:0}
+.ns-stat:last-child {border:0}
+.ns-stat svg {color:var(--accent)}
+.ns-stat b {font-size:24px;letter-spacing:-.04em}
+.ns-stat span {font-size:12px;color:var(--dim);grid-column:1/-1}
+.ns-overview {color:#e5e3e7;font-size:13.5px;line-height:1.47;gap:10px;margin:14px 0 19px;flex-wrap:wrap;min-height:35px}
+.ns-overview p {flex:1 1 170px;overflow-wrap:anywhere;text-wrap:pretty}
+.ns-overview>svg,.ns-studio .ns-more {color:var(--accent);flex:none}
+.ns-overview .ns-more {font-size:12px;margin-left:auto;gap:4px}
+.ns-studio .ns-overview :is(.ns-apply,.ns-undo) {font-size:12px;gap:6px;color:var(--accent);padding:7px 5px;animation:detailEnter .22s var(--ease)}
+.ns-studio .ns-overview :is(.ns-apply,.ns-undo):hover {color:var(--paper)}
+.ns-overview .ns-more:hover {color:#fff}
+.ns-row-title {justify-content:space-between;gap:9px 12px;margin-bottom:11px;flex-wrap:wrap}
+.ns-row-title small {font-size:11px;color:var(--dim)}
+.ns-row-title.ns-formats {margin-bottom:15px}
+/* Los grupos de selección conservan su ancho al cambiar de estado. */
+.ns-segment {display:flex;gap:4px}
+.ns-studio .ns-segment button {padding:8px 10px;color:#c4c1cd;gap:5px;font-size:13px}
+.ns-studio .ns-segment button:is(:hover,[aria-pressed=true]) {color:var(--paper)}
+.ns-segment [aria-pressed=true] svg {color:var(--accent)}
+:is(.ns-segment,.nw-formats,.nj-tabs,.nw-choices) button {position:relative}
+:is(.ns-segment,.nw-formats,.nj-tabs,.nw-choices) button::after {
+  content:"";position:absolute;inset:auto 7% 0;height:5px;pointer-events:none;
+  background:var(--accent);clip-path:var(--ink-line);transform-origin:left;transform:scaleX(0)
+}
+:is(.ns-segment,.nw-formats,.nj-tabs,.nw-choices) button[aria-pressed=true]::after {transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) :is(.ns-segment,.nw-formats,.nj-tabs,.nw-choices) button::after {transition:transform .27s var(--ease)}
+}
+.ns-tags {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));
+  gap:0 12px;container:nsgenres / inline-size
+}
+@container nsgenres (min-width:264px) {
+  .ns-tags [data-genre="Recuentos de la vida"] {grid-column:span 2}
+}
+@container nsgenres (min-width:540px) and (max-width:677px) {
+  .ns-tags [data-genre="Ciencia ficción"] {grid-column:span 2}
+}
+.ns-studio .ns-tags .ns-chip {
+  gap:8px;min-width:0;min-height:39px;justify-content:flex-start;padding:7px 3px;
+  text-align:left;font-size:13px;font-weight:580
+}
+.ns-chip svg {display:none}
+.ns-chip[data-choice=genres] .glyph-check,.ns-chip[data-choice=avoidGenres] .glyph-eyeOff {display:block}
+.ns-studio .ns-chip .nw-emblem {display:block}
+.ns-studio .ns-chip:is([data-choice=genres],[data-choice=avoidGenres]) .nw-emblem {display:none}
+.ns-pane .nr-hints {margin-top:13px;font-size:12px}
+.ns-pane .nr-hints small {flex:none;color:var(--dim);font-size:11px}
+.ns-pane .nr-criteria {overflow-wrap:anywhere}
+@media(max-width:930px){
+  .ns-studio .ns-segment button {font-size:12px;padding:7px 8px}
+  .ns-studio .ns-overview {font-size:13px}
+  .ns-studio .ns-profile-actions button {font-size:12px;padding:7px 9px;gap:5px}
+}
+.ns-signals:not(:empty),.ns-controls {margin-top:26px}
+.ns-data {border-top:1px solid var(--line)}
+.ns-data summary {cursor:pointer;padding-block:11px;font-size:14px;display:flex;gap:9px;align-items:center;list-style:none}
+.ns-data summary svg {color:var(--accent)}
+.ns-data summary svg:last-child {margin-left:auto}
+.ns-data[open] summary svg:last-child {transform:rotate(180deg)}
+.ns-data-row {justify-content:space-between;color:var(--dim);font-size:13px;padding-left:22px}
+.ns-title:hover {color:var(--paper)}
+.ns-controls h3 {margin-bottom:7px}
+.ns-studio .ns-controls .ns-flag {width:100%;justify-content:space-between;text-align:left;gap:24px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ns-flag small {display:block;color:var(--dim);font-weight:410;font-size:12px;margin-top:4px}
+.ns-flag i {width:33px;height:19px;display:block;padding:2px;background:#61606a;border-radius:20px;flex:none}
+.ns-flag i::after {content:'';display:block;border-radius:50%;width:15px;height:15px;background:white;transition:transform .21s}
+.ns-flag[aria-checked=true] i {background:var(--accent)}
+.ns-flag[aria-checked=true] i::after {transform:translateX(14px);background:#18161d}
+.ns-people {display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:26px 0 18px}
+.ns-person {position:relative;min-width:0}
+.ns-person>.ns-icon {position:absolute;top:5px;right:5px}
+.ns-face,.ns-create {display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:13px;gap:4px;padding:20px 8px 16px;background:#ffffff04;border:1px solid var(--line);width:100%;height:100%;min-height:150px}
+.ns-face[aria-pressed=true] {background:var(--fog);border-color:var(--accent)}
+.ns-face span {max-width:100%;font-size:15px;font-weight:650;margin-top:6px}
+.ns-face small {color:var(--dim);font-size:12px}
+.ns-face:hover,.ns-create:hover {background:#ffffff12;transform:translateY(-2px)}
+.ns-create {font-size:14px;color:var(--accent);border-style:dashed}
+.ns-editor {margin-top:25px}
+.ns-fields {gap:21px}
+.ns-name-field {font-size:14px;font-weight:600;flex:1;min-width:0}
+.ns-name {padding:11px 14px;margin-top:6px;border-radius:8px;display:block;width:100%;border:1px solid #fff3;background:#101014;font-weight:500;font-size:16px}
+.ns-editor h3 {margin:23px 0 13px;font-size:15px}
+.ns-avatars,.ns-colors {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.ns-avatars button {border:2px solid transparent;border-radius:13px;padding:4px}
+.ns-avatars .neko-avatar {width:100%;height:auto}
+.ns-avatars button[aria-pressed=true] {border-color:var(--accent)}
+.ns-avatars button:hover,.ns-colors button:hover {transform:translateY(-3px)}
+.ns-colors button {background:var(--tone);margin:auto;width:31px;height:31px;border-radius:50%;color:#17141f}
+.ns-colors button[aria-pressed=true] {outline:2px solid var(--tone);outline-offset:3px}
+.ns-error {color:#ffad98;margin-block:19px;font-size:14px}
+.ns-error:empty {display:none}
+.ns-actions {margin-top:32px;justify-content:flex-end;gap:12px}
+.ns-primary,.ns-quiet,.ns-danger {min-height:38px;padding:8px 16px;border-radius:8px;font-size:13px}
+.ns-primary {background:var(--accent);color:#17131c;clip-path:var(--cut)}
+.ns-primary:hover {filter:brightness(1.1)}
+.ns-danger {color:#ff9789}
+.ns-danger:hover {background:#ff766612}
+.ns-removal {margin-top:20px;padding-top:13px;border-top:1px solid var(--line);font-size:14px}
+.ns-removal button {display:inline-flex!important}
+.ns-studio[data-page=chat] .ns-pane {display:flex;flex-direction:column;overflow:hidden;padding:0}
+.ns-chat-head {min-height:79px;gap:12px;padding:13px 64px 13px 24px;border-bottom:1px solid var(--line)}
+.ns-chat-head h2 {font-size:21px;margin-bottom:3px}
+.ns-chat-head small,.ns-hint,.ns-speaker small {font-size:12px;color:var(--dim)}
+.ns-chat-head .ns-icon {margin-left:auto}
+.ns-studio[data-page=chat] .ns-dismiss {top:23px;right:22px}
+.ns-confirm {gap:7px;padding:10px 22px;border-bottom:1px solid var(--line);font-size:14px;background:#211c21}
+.ns-confirm span {flex:1}
+.ns-studio .ns-feed {position:relative;min-height:0;overflow:auto;flex:1;padding:22px var(--space);scrollbar-color:#fff3 transparent;overscroll-behavior:contain}
+.ns-feed:has(.ns-hello) {padding-block:0;background:radial-gradient(ellipse at 50% 20%,var(--fog),transparent 64%)}
+.ns-hello {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;min-height:100%;text-align:center;padding-block:22px;isolation:isolate}
+.ns-hello::before {opacity:.45;mask-image:linear-gradient(145deg,black,transparent 35%,transparent 75%,black)}
+
+.ns-hello .ns-eyebrow {margin:9px 0 0}
+.ns-hello h2 {font-size:clamp(26px,2.65vw,38px);margin-bottom:5px}
+.ns-examples {width:min(380px,100%);text-align:left}
+.ns-studio .ns-examples button {width:100%;justify-content:space-between;padding:10px 5px;color:#dfdce4;font-weight:520;font-size:14px}
+.ns-examples button+button {border-top:1px solid var(--line)}
+.ns-examples button:hover {color:var(--accent);transform:translateX(4px)}
+.ns-examples .glyph {color:var(--accent)}
+.ns-dock {position:relative;padding:13px var(--space) 16px;box-shadow:0 -12px 26px #16161b55}
+.ns-studio .ns-feed:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.ns-studio .ns-latest {position:absolute;right:var(--space);bottom:calc(100% + 10px);z-index:1;gap:6px;min-height:36px;padding:6px 13px;background:#23232c;border-left:3px solid var(--accent);box-shadow:0 4px 16px #0007;color:var(--paper);font-size:12px;border-radius:3px}
+.ns-latest .glyph {color:var(--accent)}
+.ns-studio .ns-latest:hover {background:var(--accent);color:#151419}
+.ns-latest:hover .glyph {color:inherit}
+@media(min-width:840px) and (hover:hover){
+  .ns-dock {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .ns-dock .ns-prompts {grid-area:1/1}
+  .ns-dock .ns-form,.ns-dock .ns-hint {grid-column:1/-1}
+  .ns-studio .ns-latest {position:static;grid-area:1/2;align-self:start;margin:0 0 10px 8px;width:34px;min-height:31px;padding:4px;border:0;box-shadow:none;border-radius:4px}
+  .ns-latest span {display:none}
+}
+.ns-prompts {gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.ns-studio .ns-prompts button {
+  position:relative;gap:6px;padding:6px 10px;min-height:32px;
+  font-weight:560;font-size:13px;color:#d9d6e2
+}
+.ns-prompts button+button::before {
+  content:"";position:absolute;left:-3px;width:1px;height:14px;background:var(--line);transform:skewX(-13deg)
+}
+.ns-studio .ns-prompts button:is(:hover,:focus-visible) {color:var(--paper)}
+.ns-prompts button:enabled:hover svg {transform:rotate(-9deg) translateY(-2px)}
+.ns-prompts button svg {transition:transform .23s var(--ease)}
+.ns-prompts svg {color:var(--accent)}
+.ns-form {padding:7px 8px 7px 16px;border-radius:13px;gap:10px;background:#25252d;box-shadow:inset 0 0 0 1px #ffffff29}
+.ns-form:focus-within {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 76%,transparent)}
+.ns-input {flex:1;min-width:0;outline:none!important;height:36px;font-size:15px;caret-color:var(--accent)}
+.ns-input::placeholder {color:#a4a3ae}
+.ns-studio .ns-send {width:35px;height:35px;border-radius:8px;background:var(--accent);color:#151318}
+.ns-studio .ns-send:hover {background:#fff;color:#151318}
+.ns-hint {display:block;font-size:11px;text-align:center;margin-top:8px}
+.ns-question {padding:11px 15px;border-radius:12px 12px 3px 12px;background:var(--fog);width:fit-content;margin:0 0 19px auto;max-width:83%}
+.ns-question,.ns-answer p {font-size:15px;line-height:1.5;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.ns-answer {margin:0 0 25px}
+.ns-answer p {white-space:pre-wrap;color:#e8e7ef}
+.ns-speaker {gap:9px;margin-bottom:10px}
+.ns-speaker .neko-avatar {border-radius:6px}
+.ns-wait {color:var(--dim);gap:9px;font-size:14px}
+.ns-wait .glyph {color:var(--accent)}
+.ns-picks {display:grid;gap:8px;margin-top:14px}
+.ns-pick {background:#ffffff05;border:1px solid var(--line);border-radius:10px;gap:7px;padding:8px;transition:background .2s,border-color .2s}
+.ns-pick:hover {background:#ffffff09;border-color:#fff3}
+.ns-open {flex:1;display:flex;align-items:center;text-align:left;gap:13px;min-width:0}
+.ns-open>span {display:grid;gap:3px;min-width:0}
+.ns-open strong {font-size:15px;line-height:1.22;letter-spacing:-.02em;overflow-wrap:anywhere}
+.ns-open small {font-size:12px;color:var(--dim)}
+.ns-open img {width:51px;height:72px;flex:none;border-radius:5px;object-fit:contain;background:var(--fog)}
+.ns-open:hover strong {color:var(--accent)}
+.ns-reason {font-size:12px;color:var(--dim)}
+.ns-curated .rail-head h2 {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ns-curated .more-link {flex:none}
+.ns-studio .ns-icon[aria-pressed=true] {color:var(--accent)}
+.ns-pick:has([data-vote=dislikes][aria-pressed=true]) .ns-open img {opacity:.48}
+@media(max-width:1160px){#bar:has(#searchbox:is(.expanded,:focus-within)) #askMika {display:none}}
+@media(max-width:1030px){
+  #bar #askMika span {display:none}
+  .ns-pick-actions {display:grid;grid-template-columns:1fr 1fr}
+  .ns-cover {min-height:143px}
+  .ns-cover>.neko-avatar {width:89px;height:89px}
+}
+@media(max-height:670px){
+  .ns-studio {height:94vh}
+  .ns-hello {gap:6px;padding-block:12px}
+  .ns-hello .neko-avatar {width:59px;height:59px}
+  .ns-examples button {padding-block:7px!important}
+  .ns-dock {padding-block:9px}
+  .ns-chat-head {min-height:62px;padding-block:9px}
+  .ns-studio[data-page=chat] .ns-dismiss {top:15px}
+  .ns-stats {padding-block:10px}
+  .ns-id {padding-bottom:14px}
+  .ns-nav {padding-block:9px;margin-bottom:10px}
+}
+.still .ns-studio *,.still .ns-shade {animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.ns-studio *,.ns-shade {animation:none!important;transition:none!important}}
+.ns-reference{display:flex;align-items:center;gap:13px;color:var(--dim);margin-top:16px;padding:14px 0 2px;border-top:1px solid var(--line);line-height:1.45}
+.ns-reference svg{flex:none;color:var(--accent)}
+.ns-speaker{flex-wrap:wrap}
+.ns-speaker .ns-evidence{font-size:12px;color:var(--accent)}
+.ns-speaker .ns-evidence::before{content:' · ';margin-right:4px}
+.ns-api-session {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.ns-api-session small {color:var(--dim);font-size:12px;line-height:1.45;flex:1 1 220px}
+.ns-studio .ns-forget-api {gap:7px;min-height:34px}
+.ns-studio .mk-follow {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:9px}
+.ns-studio .mk-follow>.ns-quiet{color:var(--dim);font-size:12px;min-height:30px;gap:6px;padding:4px 0}
+.ns-studio .mk-follow>.ns-quiet:hover {color:var(--accent)}
+.ns-studio .mk-follow>.nr-cloud{width:100%;min-width:0}
+.ns-studio .ns-connect-api{gap:7px;min-height:34px}
+.ns-studio .ns-context{color:#aaa8b0}
+
+@media (max-height:640px){
+  .ns-studio:has(.ns-answer:last-child .mk-ratings) .ns-prompts {display:none}
+  .ns-studio:has(.ns-answer:last-child .mk-ratings) .ns-dock {padding-block:8px}
+  .ns-feed .ns-question:has(+.ns-answer:last-child .mk-ratings) {margin-bottom:10px;padding-block:8px}
+  .ns-feed .ns-answer:last-child:has(.mk-ratings) .ns-speaker {margin-bottom:5px}
+  .ns-feed .ns-answer:last-child:has(.mk-ratings) p {font-size:14px;line-height:1.4}
+}
+
+.ns-speaker .ns-route {display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:11px;line-height:1.4;padding:5px 3px;cursor:pointer}
+.ns-speaker .ns-route:is(:hover,[aria-expanded=true]) {color:var(--accent)}
+.ns-route:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.ns-route-info:not([hidden]) {display:grid;gap:4px;padding:11px 14px;margin:5px 0 14px;border-radius:10px;background:var(--fog);font-size:13px;line-height:1.45}
+.ns-route-info strong {color:var(--accent)}
+.ns-answer .ns-analysis {margin:12px 0;padding-inline-start:12px;border-left:2px solid var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .ns-route-info:not([hidden]) {animation:mk-reveal .18s var(--ease) backwards}
+}
+
+/* La cabecera conserva la identidad de cada perfil, incluso cuando cambia de sección. */
+.ns-studio {--ink:#111117;--letter:"Avenir Next Condensed",sans-serif;--dim:#c1beca;--line:#ffffff20;
+  width:min(1030px,94vw);height:min(748px,92vh);border-radius:16px;background:#16161b}
+.ns-side {background:linear-gradient(153deg,var(--fog),transparent 25%),var(--ink)}
+.ns-studio .ns-side .ns-link[aria-current] {
+  background:linear-gradient(97deg,var(--accent) 0 3px,var(--fog) 3px,transparent);color:var(--paper);border-radius:2px
+}
+.ns-id strong {font-size:17px}
+.ns-id .neko-avatar {transform:rotate(-4deg)}
+.ns-side .ns-link[aria-current] .glyph {color:var(--accent)}
+.ns-side .ns-switch .neko-avatar,.ns-face .neko-avatar {transition:transform .26s var(--ease)}
+.ns-side .ns-switch:hover .neko-avatar,.ns-face:is(:hover,:focus-visible) .neko-avatar {transform:rotate(-6deg) scale(1.07)}
+.ns-cover {margin-right:calc(-1 * var(--edge));background:linear-gradient(105deg,var(--fog),transparent 49%),#15141a}
+.ns-cover:after {content:none}
+.ns-cover:before {mask-image:linear-gradient(110deg,#000,transparent 26%,transparent 64%,#000)}
+.ns-cover .neko-avatar {flex:none}
+.ns-crest {position:absolute;right:0;top:0;bottom:0;width:37%;z-index:-1;overflow:hidden;
+  clip-path:polygon(25% 0,100% 0,100% 100%,0 100%);pointer-events:none;
+  background:linear-gradient(110deg,transparent 22%,var(--accent) 23%,var(--fog) 24%)}
+.ns-crest .neko-avatar {width:110%;height:auto;position:absolute;left:0;top:50%;transform:translateY(-52%) rotate(-12deg);opacity:.7;filter:grayscale(1) contrast(1.35)}
+.ns-crest:after {content:"";position:absolute;inset:0;background:
+  linear-gradient(103deg,#15141a,transparent 72%,#15141a5c),
+  radial-gradient(#15141ab0 1px,transparent 1.3px) 0 0/4px 4px,var(--fog)}
+.ns-cover>.neko-avatar {box-shadow:0 0 0 3px #fffaee,5px 7px 0 1px #0d0c12;border-radius:18%;transform:rotate(-4deg)}
+.ns-welcome {padding-right:20%;overflow-wrap:anywhere}
+.ns-welcome h2 {font-size:clamp(31px,3.35vw,51px);line-height:1.12}
+.ns-stat {gap:1px 7px;padding-left:14px;grid-template-columns:20px 1fr}
+.ns-stat b {font:italic 900 29px/1.15 var(--letter);font-variant-numeric:tabular-nums}
+.ns-stat .glyph {width:18px;height:18px}
+.ns-overview .ns-more {min-height:30px}
+.ns-overview .ns-more .glyph {order:1}
+.ns-people {gap:16px}
+.ns-face {overflow:hidden;isolation:isolate;position:relative;background:#1d1d23}
+.ns-face:before {content:"";position:absolute;inset:0;z-index:-1;transform:translateY(5px);
+  background:linear-gradient(155deg,transparent 28%,color-mix(in srgb,var(--person) 16%,transparent) 28% 53%,transparent 53%),
+    radial-gradient(color-mix(in srgb,var(--person) 35%,transparent) .75px,transparent 1px) 0 0/5px 5px;
+  mask-image:linear-gradient(#000,transparent 80%);transition:transform .3s var(--ease)}
+.ns-face:is(:hover,:focus-visible):before {transform:translateY(-4px)}
+.ns-face .neko-avatar {transform:rotate(-3deg);filter:drop-shadow(0 4px 3px #08070c7a)}
+.ns-person .ns-icon {color:var(--paper);background:#13131685;width:29px;height:29px}
+.ns-studio .ns-person .ns-icon:hover {background:var(--paper);color:var(--ink)}
+.ns-face[aria-pressed=true] small {color:var(--accent);font-weight:650}
+.ns-studio[data-page=edit] .ns-pane {background:linear-gradient(128deg,color-mix(in srgb,var(--accent) 14%,transparent),transparent 44%);transition:background .24s}
+.ns-studio[data-page=edit] .ns-pane,.ns-studio[data-page=manage] .ns-pane {position:relative;isolation:isolate}
+.ns-studio:is([data-page=edit],[data-page=manage]) .ns-pane:before {
+  content:"";position:absolute;right:0;top:0;width:50%;height:40%;pointer-events:none;z-index:-1;
+  background:radial-gradient(color-mix(in srgb,var(--accent) 38%,transparent) 1px,transparent 1.2px) 0 0/5px 5px;
+  mask-image:radial-gradient(ellipse at top right,#000,transparent 68%)}
+.ns-preview .neko-avatar {border-radius:18%;transform:rotate(-4deg);box-shadow:0 0 0 2px var(--paper),4px 6px 0 #121119}
+.ns-editor .ns-name {border-radius:7px;background:#131217;caret-color:var(--accent)}
+.ns-editor .ns-name:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.ns-editor .ns-name[aria-invalid=true] {border-color:#ffad98;outline-color:#ffad98}
+.ns-fields .ns-error:not(:empty) {display:block;margin:6px 0 0;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.ns-editor .ns-colors button:focus-visible {outline:2px solid var(--paper);outline-offset:5px}
+.ns-studio .ns-face:focus-visible {outline-offset:-4px}
+.ns-studio .ns-switches {scroll-padding-block:10px}
+.ns-studio .ns-pane {overscroll-behavior:contain}
+.ns-studio .ns-flag {transition:color .18s,background .18s}
+.ns-studio .ns-flag:hover {color:var(--accent)}
+.ns-controls .ns-flag i {transition:background .18s}
+.ns-studio .ns-flag small {line-height:1.35}
+/* Una sola ilustración continua en la bienvenida de Mika. */
+.ns-feed:has(.ns-hello) {background:#15141b}
+.ns-hello {padding:0 0 24px;gap:12px;align-items:center;justify-content:flex-start}
+.ns-hello:before {content:none}
+.ns-night {position:relative;display:grid;place-items:center;width:calc(100% + 2 * var(--space));
+  height:clamp(163px,26vh,226px);isolation:isolate;color:var(--accent);
+  background:radial-gradient(ellipse 33% 96% at 50% 68%,color-mix(in srgb,var(--accent) 40%,transparent),transparent 95%),
+    linear-gradient(180deg,#181727,#323049 65%,#15141b);overflow:hidden}
+.ns-night::before {content:'';position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(#faf3df 1px,transparent 1.25px) 5px 7px/91px 58px,radial-gradient(#f8f4ff99 .65px,transparent 1px) 14px 3px/53px 41px;
+  mask-image:linear-gradient(#000,transparent 95%)}
+.ns-skyline {position:absolute;z-index:-1;inset:auto 0 0;width:100%;height:100%;min-width:100%}
+.ns-night .neko-avatar {width:clamp(91px,15vh,133px);height:auto;border-radius:18%;
+  box-shadow:0 0 0 3px var(--paper),5px 7px 0 #11101c;transform:rotate(-5deg);animation:none;filter:none}
+.ns-hello h2 {margin-top:1vh;position:relative;z-index:1;font-weight:780;font-size:clamp(29px,2.8vw,42px)}
+.ns-examples {width:min(430px,96%)}
+.ns-studio .ns-examples button {gap:14px;font-size:15px;padding-block:clamp(13px,2vh,18px);text-align:left;font-weight:550}
+.ns-examples button span {flex:1}
+.ns-studio .ns-examples .glyph-right {color:var(--dim);transition:transform .2s}
+.ns-studio .ns-examples button:hover {transform:none}
+.ns-examples button:hover .glyph-right {color:var(--accent);transform:translateX(3px)}
+.ns-studio[data-page=profile] .ns-dismiss {background:#121119cc;box-shadow:0 0 0 1px #fff3}
+.ns-studio[data-page=profile] .ns-dismiss:hover {background:#151419}
+.ns-chat-head {background:linear-gradient(105deg,var(--fog),transparent 58%);min-height:74px}
+.ns-chat-head .neko-avatar {transform:rotate(-4deg)}
+.ns-chat-head .ns-icon:disabled {visibility:hidden}
+.ns-form {border-radius:10px;background:#24242c}
+.ns-form:focus-within {box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--fog)}
+.ns-studio .ns-form .ns-send {color:#111018;width:38px;height:36px;clip-path:var(--cut);border-radius:5px}
+.ns-studio .ns-form .ns-send:focus-visible,.ns-studio .ns-primary:focus-visible {outline:2px solid #171421;outline-offset:-4px}
+.ns-studio .ns-dock {background:linear-gradient(0deg,#131319,#16161b);box-shadow:0 -8px 22px #10101752}
+.ns-answer .ns-speaker strong {letter-spacing:-.02em}
+.ns-speaker .neko-avatar {transform:rotate(-4deg)}
+.ns-question {background:linear-gradient(120deg,var(--fog),color-mix(in srgb,var(--accent) 15%,transparent));border-radius:12px 12px 2px 12px}
+.ns-sound {display:flex;height:22px;align-items:center;gap:3px;margin-inline:4px}
+.ns-sound i {display:block;width:3px;height:40%;background:var(--accent);border-radius:2px}
+.ns-sound i:nth-child(2n){height:70%;animation-delay:-.21s}
+.ns-sound i:nth-child(3){height:100%;animation-delay:-.52s}
+@media (max-width:1030px) {
+  .ns-crest {width:30%}
+  .ns-welcome {padding-right:14%}
+  .ns-studio .ns-prompts button {font-size:12px;padding-inline:7px}
+  .ns-welcome h2 {max-width:90%}
+}
+@media (max-height:690px) {
+  .ns-studio {height:94vh}
+  .ns-hello {padding-bottom:8px;gap:6px}
+  .ns-night {height:clamp(115px,24vh,157px)}
+  .ns-night .neko-avatar {width:clamp(56px,13vh,79px)}
+  .ns-hello h2 {font-size:26px;margin-top:-.6em}
+  .ns-studio .ns-examples button {font-size:14px}
+  .ns-chat-head {min-height:62px}
+  .ns-editor {margin-top:17px}
+  .ns-editor h3 {margin:15px 0 10px}
+  .ns-actions {margin-top:19px}
+  .ns-people {gap:10px;margin:14px 0 6px}
+  .ns-face,.ns-create {padding:10px 8px;min-height:128px}
+  .ns-cover {padding-block:15px;min-height:130px}
+  .ns-overview {margin:10px 0}
+  .ns-stat b {font-size:24px}
+  .ns-studio .ns-tags .ns-chip {font-size:12.5px;padding-block:6px;min-height:35px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .ns-preview .neko-avatar {animation:nsFlash .28s var(--ease)}
+  html:not(.still) .ns-night .neko-avatar {animation:nsFlash .45s var(--ease) backwards}
+  html:not(.still) .ns-night .ns-star {animation:nsBlink 1.6s ease-in-out 2 alternate}
+  html:not(.still) .ns-sound i {animation-name:nsThink;animation-duration:.64s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+  html:not(.still) .ns-people>* {animation:detailEnter .32s var(--ease) backwards}
+  html:not(.still) .ns-people>:nth-child(2) {animation-delay:.04s}
+  html:not(.still) .ns-people>:nth-child(3) {animation-delay:.08s}
+  html:not(.still) .ns-people>:nth-child(n+4) {animation-delay:.12s}
+  @keyframes nsFlash {from {transform:rotate(-13deg) scale(.84);opacity:0}}
+  @keyframes nsThink {from{transform:scaleY(.4)}to{transform:scaleY(1.12)}}
+  @keyframes nsBlink {from{opacity:.3}to{opacity:1}}
+}
+

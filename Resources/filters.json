@@ -1,0 +1,32 @@
+{
+    "scriptsPermitidos": [
+        "jkanime.net", "cdn.jkdesa.com", "cdnjs.cloudflare.com",
+        "cdn.jsdelivr.net", "challenges.cloudflare.com", "www.gstatic.com",
+        "www.google.com", "www.recaptcha.net", "cdn.dotanborito.net", "ssl.p.jwpcdn.com",
+        "cdn.jwplayer.com", "content.jwplatform.com"
+    ],
+    "dominiosBloqueados": [
+        "agl003.com", "eruptcapone.com", "ufouxbwn.com", "adangle.com",
+        "adsterra.com", "adsterra.net", "adsterratools.com", "revenuecpmgate.com",
+        "highperformanceformat.com", "highcpmrevenuegate.com", "effectivegatecpm.com",
+        "profitablecpmrate.com", "profitableratecpm.com", "popads.net",
+        "popcash.net", "propellerads.com", "onclickads.net", "onclickperformance.com",
+        "onclkds.com", "pushground.com", "pushpushgo.com", "pushwelcome.com",
+        "pushwoosh.com", "ad-maven.com", "admanmedia.com", "breakingfeedz.com",
+        "clickadu.com", "exoclick.com", "exosrv.com", "juicyads.com", "adnxs.com",
+        "hilltopads.net", "hilltopads.com", "monetag.com", "a-ads.com",
+        "adskeeper.com", "trafficjunky.net", "trafficstars.com", "adform.net",
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "googletagservices.com", "googletagmanager.com", "google-analytics.com",
+        "kami.jkdesa.com", "mgid.com", "outbrain.com", "taboola.com", "criteo.com",
+        "imasdk.googleapis.com", "adtng.com", "tsyndicate.com", "exoclick.net",
+        "exdynsrv.com", "tsyndicate.net", "adsterra.org"
+    ],
+    "ocultar": [
+        "iframe[title^='Ads ']", "ins[data-cp-host]", "ins[data-cp-domain]", "ins.adsbygoogle",
+        "[id^='adangle-']", "html body div#jk_thread > #adangle-pop-iframe-container",
+        "[id^='div-gpt-ad']", "[id^='google_ads_iframe_']", "iframe[title='Advertisement']",
+        "[data-ad-slot]", "[data-ad-client]", ".ad-banner", ".ad-container", ".adsbox",
+        ".publicidad", ".popunder", "a[href*='eruptcapone.com/']"
+    ]
+}
