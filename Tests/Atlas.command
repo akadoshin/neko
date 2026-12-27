@@ -80,7 +80,7 @@ private final class Fixture:URLProtocol {
     static func main() async throws {
         var count=0
         func check(_ valid:Bool,_ label:String) {
-            if !valid { print("FALLO",label); exit(1) }
+            if !valid { print("FAIL",label); exit(1) }
             count+=1
             print("OK",label)
         }
@@ -97,37 +97,37 @@ private final class Fixture:URLProtocol {
         async let second=a.snapshot()
         let fresh=try await parse(first)
         let same=try await parse(second)
-        check(Fixture.count==1 && items(same).count==items(fresh).count,"Una consulta para dos lectores")
-        check(fresh["fetchedAt"] as? Int==1_800_000_000 && fresh["stale"] as? Bool==false,"Marca temporal en segundos")
-        check(items(fresh).count==1,"Elimina duplicados y excluye adultos, manga y futuros estrenos")
+        check(Fixture.count==1 && items(same).count==items(fresh).count,"One query for two readers")
+        check(fresh["fetchedAt"] as? Int==1_800_000_000 && fresh["stale"] as? Bool==false,"Timestamp in seconds")
+        check(items(fresh).count==1,"Deduplicate and exclude mature titles, manga and upcoming releases")
         let row=items(fresh)[0]
         check(row["id"] as? Int==7 && row["idMal"] as? Int==23 && row["title"] as? String=="Luna" &&
-              row["aliases"] as? [String]==["Moon"],"Identificadores y nombres sin duplicados")
-        check(row["score"] as? Int==76 && row["trend"] as? Int==455 && row["votes"] as? Int==25,"Actividad distinta de votos y puntuación")
-        check(row["studio"] as? String=="Astro" && row["year"] as? Int==2008 && row["format"] as? String=="TV","Estudio y año de estreno")
-        check(row["summary"] as? String=="Una noche & otra.","Descripción sin HTML")
-        check(row["tags"] as? [String]==["Time","Space"],"Descarta etiquetas menos fiables, adultas y con spoilers")
+              row["aliases"] as? [String]==["Moon"],"Identifiers and names without duplicates")
+        check(row["score"] as? Int==76 && row["trend"] as? Int==455 && row["votes"] as? Int==25,"Activity remains distinct from votes and scores")
+        check(row["studio"] as? String=="Astro" && row["year"] as? Int==2008 && row["format"] as? String=="TV","Studio and release year")
+        check(row["summary"] as? String=="Una noche & otra.","Description without HTML")
+        check(row["tags"] as? [String]==["Time","Space"],"Discard less reliable, adult and spoiler labels")
         let disk=try String(contentsOf:file,encoding:.utf8)
-        check(!disk.contains("scoreDistribution") && !disk.contains("Hidden") && !disk.contains("Private"),"Disco solo con datos públicos seleccionados")
+        check(!disk.contains("scoreDistribution") && !disk.contains("Hidden") && !disk.contains("Private"),"Disk only with selected public data")
         clock.add(3599)
         let b=make(clock)
         let warm=try await parse(b.snapshot())
-        check(Fixture.count==1 && warm["stale"] as? Bool==false,"Reinicio con caché fresca")
+        check(Fixture.count==1 && warm["stale"] as? Bool==false,"Restart with fresh cache")
         clock.add(1)
         Fixture.mode("update")
         let old=try await parse(b.snapshot())
-        check(old["stale"] as? Bool==true && items(old)[0]["id"] as? Int==7,"La respuesta vencida está etiquetada")
+        check(old["stale"] as? Bool==true && items(old)[0]["id"] as? Int==7,"The expired response is labeled")
         let refreshed=try await parse(b.snapshot(waitForFresh:true))
-        check(Fixture.count==2 && refreshed["stale"] as? Bool==false && items(refreshed)[0]["id"] as? Int==99,"Revalidación compartida completa")
+        check(Fixture.count==2 && refreshed["stale"] as? Bool==false && items(refreshed)[0]["id"] as? Int==99,"Complete shared revalidation")
         clock.add(3600)
         Fixture.mode("outage")
         let offline=try await parse(b.snapshot())
         let missed=try? await b.snapshot(waitForFresh:true)
         let stale=try await parse(b.snapshot())
-        check(missed==nil && Fixture.count==3 && offline["stale"] as? Bool==true && stale["stale"] as? Bool==true,"503 conserva la última copia con aviso")
+        check(missed==nil && Fixture.count==3 && offline["stale"] as? Bool==true && stale["stale"] as? Bool==true,"HTTP 503 preserves latest copy with warning")
         clock.add(82_800)
         let expired=try? await b.snapshot()
-        check(expired==nil && !FileManager.default.fileExists(atPath:file.path),"A las 24 h deja de servir y elimina el archivo")
+        check(expired==nil && !FileManager.default.fileExists(atPath:file.path),"Stop serving after 24 hours and remove the file")
         for mode in ["ratelimit","outage"] {
             Fixture.mode(mode)
             let timer=Clock()
@@ -136,38 +136,38 @@ private final class Fixture:URLProtocol {
             Fixture.mode("ok")
             timer.add(119)
             let paused=try? await c.snapshot()
-            check(paused==nil && Fixture.count==start+1,"Espera Retry-After y X-RateLimit-Reset ante \(mode)")
+            check(paused==nil && Fixture.count==start+1,"Respect Retry-After and X-RateLimit-Reset for \(mode)")
             timer.add(1)
             _=try await c.snapshot()
-            check(Fixture.count==start+2,"Recuperación ante \(mode)")
+            check(Fixture.count==start+2,"Recovery after \(mode)")
             try FileManager.default.removeItem(at:file)
         }
         Fixture.mode("nostore")
         let noStore=make(clock)
         _=try await noStore.snapshot()
         let reuse=try? await noStore.snapshot()
-        check(reuse==nil && !FileManager.default.fileExists(atPath:file.path),"No guarda respuestas no-store")
+        check(reuse==nil && !FileManager.default.fileExists(atPath:file.path),"Never cache no-store responses")
         for mode in ["html","oversize","errors","empty","toomany","private"] {
             Fixture.mode(mode)
             let bad=try? await make(clock).snapshot()
-            check(bad==nil && !FileManager.default.fileExists(atPath:file.path),"Rechaza \(mode) sin contaminar la caché")
+            check(bad==nil && !FileManager.default.fileExists(atPath:file.path),"Refuses \(mode) without polluting the cache")
         }
         Fixture.mode("invalid")
         try Data("archivo roto".utf8).write(to:file)
         let fixed=try await parse(make(clock).snapshot())
         let result=items(fixed)[0]
         check(result["score"]==nil && result["votes"]==nil && result["summary"]==nil && result["trend"]==nil,
-              "Repara datos corruptos y descarta estadísticas inválidas y texto con spoilers")
+              "Repair corrupt data and discard invalid statistics and text with spoilers")
         if ProcessInfo.processInfo.environment["NEKO_ATLAS_LIVE"]=="1" {
             let live=Atlas(file:dir.appendingPathComponent("live.json"))
             let liveResult=try await parse(live.snapshot())
             let rows=items(liveResult)
-            check((1...24).contains(rows.count) && liveResult["stale"] as? Bool==false,"AniList respondió con \(rows.count) títulos aptos")
-            check(rows.contains { $0["score"] != nil && $0["votes"] != nil && $0["trend"] != nil && $0["tags"] != nil },"Hay señales reales de actividad, género y valoraciones")
+            check((1...24).contains(rows.count) && liveResult["stale"] as? Bool==false,"AniList responded with \(rows.count) suitable titles")
+            check(rows.contains { $0["score"] != nil && $0["votes"] != nil && $0["trend"] != nil && $0["tags"] != nil },"Real activity, genre and rating signals")
             let liveSecond=try await parse(live.snapshot())
-            check(items(liveSecond).count==rows.count && liveResult["fetchedAt"] as? Int==liveSecond["fetchedAt"] as? Int,"Siguiente lectura inmediata del índice")
+            check(items(liveSecond).count==rows.count && liveResult["fetchedAt"] as? Int==liveSecond["fetchedAt"] as? Int,"Immediate subsequent index read")
         }
-        print("Pruebas de Atlas superadas \(count)")
+        print("Atlas checks passed \(count)")
     }
 }
 SWIFT

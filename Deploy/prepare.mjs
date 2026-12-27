@@ -8,14 +8,14 @@ const dest=resolve(dir,'../dist/public')
 const settings={window:{}}
 runInNewContext(readFileSync(join(site,'config.js'),'utf8'),settings,{timeout:200})
 const cfg=settings.window.NEKO_SITE
-if(!cfg.website||!cfg.repository||!cfg.release)throw Error('Faltan las direcciones públicas de la web, el proyecto o las descargas.')
+if(!cfg.website||!cfg.repository||!cfg.release)throw Error('Provide public URLs for the site, repository, and downloads.')
 const home=new URL(cfg.website)
 const base=new URL(cfg.release.replace(/\/?$/,'/'))
 for(const u of [home,base,new URL(cfg.repository)]){
-  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('La dirección pública debe ser HTTPS.')
+  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Public URLs must use HTTPS.')
 }
 if(existsSync(dest)){
-  if(!existsSync(join(dest,'.generated')))throw Error('El destino contiene archivos ajenos a esta herramienta.')
+  if(!existsSync(join(dest,'.generated')))throw Error('The destination contains files that this tool did not generate.')
   rmSync(dest,{recursive:true})
 }
 mkdirSync(dest,{recursive:true})
@@ -26,7 +26,7 @@ for(const page of ['index.html','proyecto.html']){
   const canonical=new URL(path,home).href
   const html=readFileSync(join(site,page),'utf8')
     .replaceAll('href="descargas/','href="'+base.href)
-    .replace('content="assets/portada.webp"', 'content="'+new URL('assets/portada.webp',home).href+'"')
+    .replace('content="assets/cover.webp"', 'content="'+new URL('assets/cover.webp',home).href+'"')
     .replace('</head>','<link rel="canonical" href="'+canonical+'">\n<meta property="og:url" content="'+canonical+'">\n</head>')
   writeFileSync(join(dest,page),html)
 }

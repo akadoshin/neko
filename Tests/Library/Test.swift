@@ -63,10 +63,10 @@ private final class OffscreenWindow:NSWindow {
                     try await Task.sleep(for:.milliseconds(75))
                 }
                 let result=try await view.callAsyncJavaScript("return await runAll()",arguments:[:],in:nil,contentWorld:.page)
-                window.orderOut(nil);print(result ?? "Sin resultados")
+                window.orderOut(nil);print(result ?? "No results")
                 let rows=(result as? String ?? "").split(separator:"\n")
                 let good=rows.filter{$0.hasPrefix("OK ")}.count
-                print("Pruebas superadas \(good)/\(rows.count). Navegaciones externas bloqueadas \(guardrail.blocked).")
+                print("Tests passed \(good)/\(rows.count). External navigations blocked \(guardrail.blocked).")
                 guard !rows.isEmpty,good==rows.count,guardrail.blocked==0 else { exit(1) }
                 exit(0)
             }catch{print((error as NSError).userInfo);exit(2)}

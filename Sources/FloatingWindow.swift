@@ -1,6 +1,6 @@
 import SwiftUI
 
-// La ventana y sus dos posibles superficies de vídeo conservan su identidad.
+// Keep the window and both possible video surfaces alive across mode changes.
 struct FloatingWindow: NSViewRepresentable {
     let mini: Bool
     let channel: Bool
@@ -95,7 +95,7 @@ struct FloatingWindow: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in self?.enforceLimits() }
         }
 
-        // SwiftUI recalcula ambos límites al cambiar el contenido o la barra de título.
+        // SwiftUI recalculates both bounds when the content or title bar changes.
         @objc private func enforceLimits() {
             guard saved != nil, mini, !changing, let w=window else { return }
             let minimum=FloatingWindow.minimum(channel:channel)
@@ -112,7 +112,7 @@ struct FloatingWindow: NSViewRepresentable {
         @objc private func reconcile() {
             guard !pending else { return }
             pending=true
-            // Esperar a que SwiftUI aplique el tamaño mínimo del nuevo modo.
+            // Wait for SwiftUI to apply the new mode's minimum size.
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.pending=false

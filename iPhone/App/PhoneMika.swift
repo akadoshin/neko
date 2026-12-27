@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 import Security
 
-// iOS ejecuta la misma planificación de Neko en el proceso de la app.
+// iOS runs the same Neko planner in the app process.
 enum LocalService {
     static func direct(_ input: String) async throws -> String {
         try Task.checkCancellation()
@@ -18,7 +18,7 @@ enum LocalService {
     private static var profile = "main"
     private(set) static var lastForgetSucceeded = true
 
-    // Una cuenta por proveedor y perfil. Los secretos no pasan por WebKit ni el respaldo de preferencias.
+    // One account per provider and profile. Keep secrets out of WebKit and preference backups.
     private static func identity(_ provider:String, for id:String) -> [String:Any] {
         [kSecClass as String:kSecClassGenericPassword,
          kSecAttrService as String:service,

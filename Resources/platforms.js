@@ -212,7 +212,7 @@
     const playable=found.map(result=>result.value).filter(Boolean)
     if(failed&&!playable.length)throw new Error('No se pudieron comprobar los episodios.')
     if(restoring&&playable.length>1){
-      // Dos ediciones completas se resuelven juntas solo con identidad, año y formato concordantes.
+      // Resolve two complete editions together only if identity, year, and format agree.
       const first=describe(playable[0])
       if(!first.date||!first.kind||!playable.every((show,i)=>{
         const candidate=describe(show)

@@ -9,7 +9,7 @@ const genres=[...new Set(rows.flatMap(row=>row.genres))].sort()
 const themes=[...new Set(rows.flatMap(row=>row.themes))].sort()
 const types={series:'Serie',movie:'Película',ova:'OVA',ona:'ONA',special:'Especial'}
 const periods=['winter','spring','summer','fall']
-test('Cada combinación coincide con el conjunto de datos completo', t=>{
+test('Each combination matches the complete dataset', t=>{
   let checked=0,nonempty=0
   const index=E.collect([],{})
   function check(query,condition){
@@ -44,7 +44,7 @@ test('Cada combinación coincide con el conjunto de datos completo', t=>{
   t.diagnostic(JSON.stringify({checked,nonempty,titles:rows.length}))
 })
 
-test('Los límites se aplican a datos conocidos y conservan los extremos',()=>{
+test('Bounds include endpoints for known values',()=>{
   const make=(slug,extra={})=>({slug,title:slug,source:'jk',type:'Serie',...extra})
   const exact=make('exact',{year:'2020',genres:['Fantasía'],total:12,runtime:'24 min',reception:{score:8}})
   const unknown=make('unknown')
@@ -71,7 +71,7 @@ test('Los límites se aplican a datos conocidos y conservan los extremos',()=>{
   }
 })
 
-test('El plan conserva rangos, negaciones y filtros explícitos aunque la propuesta se contradiga',()=>{
+test('The plan preserves ranges, negations and explicit filters despite conflicting suggestions',()=>{
   const prompt='Series de acción y fantasía sin romance de 2017 a 2023 con máximo 12 episodios'
   const expected={format:'series',include:['Acción','Fantasía'],exclude:['Romance'],from:2017,to:2023,maxEpisodes:12}
   assert.deepEqual(E.interpret(prompt),expected)
@@ -96,9 +96,9 @@ for(const [text,expected] of [
   ['Series de más de 12 episodios',{format:'series',minEpisodes:13}],
   ['Series de menos de 12 episodios',{format:'series',maxEpisodes:11}],
   ['Series de 12 episodios',{format:'series',minEpisodes:12,maxEpisodes:12}]
-])test('Interpreta '+text,()=>assert.deepEqual(E.interpret(text),expected))
+])test('Interprets '+text,()=>assert.deepEqual(E.interpret(text),expected))
 
-test('Al combinar y quitar etiquetas se conservan las condiciones no relacionadas',()=>{
+test('Adding or removing tags preserves independent criteria',()=>{
   const existing={from:2010,to:2025,include:['Romance'],exclude:['Fantasía'],themes:['Magia']}
   const merged=E.combine(existing,E.interpret('Series de fantasía sin romance'))
   assert.deepEqual(merged,{format:'series',from:2010,to:2025,include:['Fantasía'],exclude:['Romance'],themes:['Magia']})
@@ -112,14 +112,14 @@ test('Al combinar y quitar etiquetas se conservan las condiciones no relacionada
   assert.equal(full.include.length,2)
 })
 
-test('Al restaurar se eliminan duplicados, parámetros inválidos y campos ajenos',()=>{
+test('Restoration removes duplicates, invalid parameters and unrelated fields',()=>{
   assert.deepEqual(E.clean({include:['Romance','Inexistente'],exclude:['Romance'],sort:'__proto__',notAFilter:'x',
     from:1899,to:2100,minEpisodes:-4,maxMinutes:999,score:11,letter:'abc'}),{exclude:['Romance']})
   assert.deepEqual(E.restore([null,{},false,{to:2020},{to:2020,unknown:true},{from:2020,to:2019}]),[{to:2020}])
   assert.equal(E.restore(Array.from({length:25},(_,i)=>({from:1980+i}))).length,8)
 })
 
-test('Las fichas en vivo conservan portada, título, edición y metadatos del índice sin duplicarse',()=>{
+test('Live cards preserve indexed covers, titles, editions and metadata without duplicates',()=>{
   const slug='sousou-no-frieren'
   const live={slug,source:'jk',title:'Frieren',poster:'https://example.invalid/cover.jpg'}
   const index=E.collect([live,live],{})
@@ -135,7 +135,7 @@ test('Las fichas en vivo conservan portada, título, edición y metadatos del í
   assert.equal(E.collect([live],{},x=>x,true).query({}).length,1)
 })
 
-test('Se aíslan progreso, lista y rechazos en cada perfil',()=>{
+test('Progress, lists and dismissals stay isolated by profile',()=>{
   const naruto=bySlug.get('naruto'),black=bySlug.get('black-clover-tv'),frieren=bySlug.get('sousou-no-frieren')
   const first=E.collect([],{genres:['Fantasía'],likes:[frieren],saved:[black],dislikes:[naruto],
     history:[{...frieren,seconds:540,duration:1400}]})
@@ -149,7 +149,7 @@ test('Se aíslan progreso, lista y rechazos en cada perfil',()=>{
   assert.ok(!personal.some(r=>r.slug===naruto.slug))
 })
 
-test('Nunca sustituye silenciosamente el título ni relaja las exclusiones',()=>{
+test('Titles and exclusions cannot change silently',()=>{
   const index=E.collect([],{})
   const typo={title:'Freiren',format:'series',exclude:['Romance']}
   assert.deepEqual(index.query(typo),[])
@@ -168,12 +168,12 @@ test('Nunca sustituye silenciosamente el título ni relaja las exclusiones',()=>
     assert.ok(count)
   }
 })
-test('Las búsquedas por décadas y las cotas de minutos tienen límites exactos',()=>{
+test('Decade searches and runtime bounds have exact limits',()=>{
   assert.deepEqual(E.interpret('Series de los años 90'),{format:'series',from:1990,to:1999})
   assert.deepEqual(E.interpret('Películas de la década de 2000'),{format:'movie',from:2000,to:2009})
   assert.deepEqual(E.interpret('Películas de menos de 100 minutos'),{format:'movie',maxMinutes:99})
 })
-test('La métrica de la tarjeta corresponde al criterio de ordenación',()=>{
+test('Card metrics match the sort criterion',()=>{
   const index=E.collect([],{})
   for(const [sort,kind] of Object.entries({rating:'rating',long:'episodes',short:'episodes',brief:'minutes',yearAsc:'year',yearDesc:'year'})){
     const found=index.query({sort})
@@ -181,7 +181,7 @@ test('La métrica de la tarjeta corresponde al criterio de ordenación',()=>{
     if(sort==='rating')assert.ok(found.every(item=>item.exploreMetric.text===item.reception.score.toFixed(2).replace('.',',')))
   }
 })
-test('La misma ruta con otro año o formato no hereda datos de una edición distinta',()=>{
+test('Equal paths with different years or formats keep edition data separate',()=>{
   const archived=bySlug.get('sousou-no-frieren')
   for(const change of [{year:'2006'},{type:'Película'}]){
     const live={source:'jk',slug:archived.slug,title:'Otra edición',...change}

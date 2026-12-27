@@ -42,6 +42,6 @@ import NaturalLanguage
             }
         }
         try data.write(to:output,options:.atomic)
-        print(count,"obras",dim,"dimensiones",model.revision,"revisión",data.count,"bytes")
+        print(count,"titles",dim,"dimensions",model.revision,"revision",data.count,"bytes")
     }
 }

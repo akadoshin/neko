@@ -1,57 +1,59 @@
-# Neko 10.7
+# Neko 10.8
 
-[Web de Neko](https://neko.akadoshingames.co/) · [Descargar](https://github.com/akadoshin/neko/releases/latest) · [Informar de un problema](https://github.com/akadoshin/neko/issues/new/choose)
+[Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
-[Guía de novedades](Novedades.md) · [iPhone, widgets y actividad en vivo](iPhone/README.md) · [Mika](Mika.md) · [Web y aportes](Web-guide.md)
+[Release notes](Release-notes.md) · [iPhone, widgets and Live Activities](iPhone/README.md) · [Mika](Mika.md) · [Website and donations](Web-guide.md)
 
-Neko reúne búsqueda, fichas de series y películas, reproducción, perfiles y recomendaciones en una app para Mac y iPhone. Mika puede identificar obras a partir de pistas y consultar el índice local. Ver juntos permite compartir controles, mensajes y reacciones. Cada persona necesita su propio acceso al vídeo.
+Neko brings anime search, series and movie details, playback, profiles and recommendations to Mac and iPhone. Mika can identify a title from clues and search the local index. Watch Together lets people share controls, messages and reactions. Each participant needs their own access to the video.
 
-## Ejecutar desde el código
+Choose **English**, **Español** or **System default** on the welcome screen or in **Preferences → General → App language**. The choice stays on that device. Neko follows English or Spanish system preferences and uses Spanish for other system languages. Your saved titles, watch history and conversations stay intact.
 
-| Plataforma | Requisito | Inicio |
+## Build from source
+
+| Platform | Requirements | Getting started |
 | --- | --- | --- |
-| Mac | Apple Silicon, macOS 14 o posterior y herramientas de desarrollo de Apple | Ejecuta `./build.command` desde esta carpeta y abre `dist/Neko.app`. |
-| iPhone | iOS 17 o posterior y Xcode con el SDK adecuado | Abre `Neko.xcodeproj`, elige el esquema Neko, selecciona un simulador y pulsa ⌘R. Para un teléfono físico selecciona tu equipo en Signing & Capabilities y configura un identificador disponible. |
-| Ver juntos en distintas redes | Node.js 22 o posterior | Sigue la guía del [servidor opcional](Relay/README.md). La conexión entre equipos de una misma red puede funcionar directamente. |
+| Mac | Apple silicon, macOS 14 or later and Apple developer tools | Run `./build.command` from this directory and open `dist/Neko.app`. |
+| iPhone | iOS 17 or later and Xcode with the corresponding SDK | Open `Neko.xcodeproj`, choose the Neko scheme, select a simulator and press ⌘R. For a physical device, select your team under Signing & Capabilities and set an available bundle identifier. |
+| Watch Together across networks | Node.js 22 or later | Follow the [optional relay guide](Relay/README.md). Devices on the same network can also connect directly. |
 
-El proyecto de iPhone incluye las fuentes comunes y las adaptaciones táctiles de `iPhone/`. Para regenerarlo se usa `xcodegen generate -s Phone.yml`. La firma local de Mac sirve para desarrollo. La distribución a usuarios finales requiere revisar la firma y la notarización.
+The iPhone project includes shared sources and the touch interface in `iPhone/`. Regenerate it with `xcodegen generate -s Phone.yml`. The local Mac signature is suitable for development. Review signing and notarization before distributing the app.
 
-## Cuenta y sincronización
+## Account and sync
 
-En **Preferencias → General → Cuenta y sincronización**, crea una cuenta para el perfil actual. Guarda la clave de recuperación del primer dispositivo y vincula el segundo con ella. La copia se cifra antes de salir del equipo. Consulta la [guía de la API y de la caché compartida](Backend.md) para ver los límites, el modelo de privacidad y la instalación propia.
+Under **Preferences → General → Account and sync**, create an account for the current profile. Save the recovery key from the first device and use it to link the second. Neko encrypts the snapshot before it leaves the device. See the [API and shared cache guide](Backend.md) for limits, privacy and self-hosting.
 
-## Mika desde la primera sesión
+## Getting started with Mika
 
-Puedes pedirle a Mika que identifique un anime por una escena sin crear una cuenta ni configurar claves de API. El análisis en línea está activo por defecto. Para desactivarlo, abre **Mi perfil → Mika y mi privacidad → Análisis en línea**. El catálogo local sigue disponible.
+Ask Mika to identify an anime from a scene without signing up or configuring API keys. Online analysis is on by default. To turn it off, go to **My profile → Mika and my privacy → Online analysis**. The local catalog stays available.
 
-Cuando hace falta ampliar una consulta apta, Neko transmite la pregunta actual y las fichas públicas necesarias por TLS. El servidor puede leer esos datos y elige automáticamente un modelo de OpenAI o Anthropic. La app no adjunta credenciales al modelo, conversaciones anteriores ni el historial de reproducción. Evita incluir datos personales en la pregunta.
+For eligible requests that need more context, Neko sends the current question and relevant public metadata over TLS. The server can read this data and automatically selects a model from OpenAI or Anthropic. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
 
-Hay hasta **8 análisis diarios por instalación invitada** o **40 por cuenta vinculada** entre todos sus dispositivos. El cupo se renueva a medianoche, hora de Colombia. Consulta [cómo decide Mika](Mika.md) y la [guía para administrar el servicio](Deploy/Mika.md).
+Guests get up to **8 analyses per installation per day**. A linked account gets up to **40 per day** across all devices. Quotas reset at midnight in Colombia. See [how Mika works](Mika.md) and the [service operations guide](Deploy/Mika.md).
 
-## Datos y preferencias
+## Data and preferences
 
-- Neko consulta servicios externos para actualizar el catálogo, consultar fichas y reproducir vídeos. El catálogo incluye fuentes de contenido para adultos. Algunos títulos, búsquedas y solicitudes de imágenes se comunican a sus respectivos servicios.
-- Puedes [sincronizar cada perfil](Backend.md) entre el Mac y el iPhone con una clave privada. La función es opcional. Las descargas permanecen en el equipo. Las funciones basadas en Apple Intelligence dependen de la versión del sistema y de los modelos disponibles.
-- La credencial de TMDB sigue siendo opcional e independiente de Mika. Guárdala fuera del repositorio.
-- Algunas fuentes imponen restricciones de acceso, disponibilidad regional o suscripción. Usa solo recursos que estés autorizado a consultar o guardar. El código abierto de la aplicación no otorga derechos sobre los vídeos o las marcas de terceros.
+- Neko contacts external services to refresh the catalog, retrieve title details and play videos. The catalog includes adult content sources. Some titles, searches and image requests go to the corresponding services.
+- You can optionally [sync each profile](Backend.md) between Mac and iPhone using a private key. Downloads stay on the device. Apple Intelligence features depend on the operating system and available models.
+- TMDB credentials are optional and independent of Mika. Keep them outside the repository.
+- Some sources restrict access by region or subscription. Only access or save material you have permission to use. The app's open source license grants no rights to third-party videos or trademarks.
 
-## Documentación
+## Documentation
 
-- [Manual de Mac](MAC.md) y [diseño de la interfaz](Arte.md)
-- [Mika](Mika.md), [índice local](Tools/ExploreIndex.md) y [modelos multilingües](Tools/Multilingual.md)
-- [Rendimiento](Rendimiento.md) y [catálogo regional](Colombia.md)
-- [Atribuciones, licencias de los datos y recursos externos](THIRD_PARTY.md)
+- [Mac manual](MAC.md) and [interface design](Design.md)
+- [Mika](Mika.md), [local index](Tools/ExploreIndex.md) and [multilingual models](Tools/Multilingual.md)
+- [Performance](Performance.md) and [regional catalog](Colombia.md)
+- [Credits, data licenses and external resources](THIRD_PARTY.md)
 
-## Comprobar una contribución
+## Check your contribution
 
-Con Node.js 22 o posterior, desde la raíz, ejecuta `node --test Tests/*.test.cjs Tools/editorial.test.mjs`. Las pruebas adicionales de macOS están en `Tests/`. Para iPhone, usa ⌘U en un simulador de prueba. Revisa las instrucciones de cada prueba antes de iniciar las que consultan servicios de terceros.
+From the repository root, run `node --test Tests/*.test.cjs Tools/editorial.test.mjs` with Node.js 22 or later. Additional macOS tests are in `Tests/`. For iPhone, press ⌘U with a test simulator selected. Read the instructions before running tests that contact third parties.
 
-Describe qué cambió, cómo lo probaste y cuál es la procedencia de cualquier recurso nuevo. Elimina credenciales, datos de perfiles, material privado y enlaces temporales de los informes y capturas que compartas.
+Describe the change, how you tested it and the source of any new assets. Remove credentials, profile data, private material and temporary URLs from shared reports and screenshots.
 
-## Sitio web
+## Website
 
-Consulta la [guía de la landing y los aportes](Web-guide.md) para preparar las descargas, configurar tu página de apoyo y montar el sitio.
+See the [website and donations guide](Web-guide.md) to prepare downloads, set up a support page and build the site.
 
-## Licencia
+## License
 
-El código propio de Neko se distribuye bajo la [licencia MIT](LICENSE). Los datos, marcas, tipografías, modelos y recursos de terceros conservan sus condiciones y atribuciones indicadas en [THIRD_PARTY.md](THIRD_PARTY.md). Consulta también la [guía de contribuciones](CONTRIBUTING.md).
+Neko's original code is available under the [MIT license](LICENSE). Third-party data, trademarks, fonts, models and assets retain the terms and credits listed in [THIRD_PARTY.md](THIRD_PARTY.md). See also the [contributing guide](CONTRIBUTING.md).

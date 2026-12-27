@@ -9,7 +9,7 @@ function open(initial={}){
   globalThis.initialState=initial
   return NekoLibrary.open()
 }
-test('El historial antiguo se conserva y el archivo se restaura sin perder fracciones, datos ni orden',()=>{
+test('Restore legacy archives with data, order and fractional positions intact',()=>{
   for(const length of [0,199,200,201,10000]){
     const history=Array.from({length},(_,i)=>episode(length-i+.5,i%2?'jk':'av'))
     const shelf=open({history}),encoded=shelf.encode(),stored=JSON.parse(encoded)
@@ -22,7 +22,7 @@ test('El historial antiguo se conserva y el archivo se restaura sin perder fracc
     assert.deepEqual(open(stored).state.history,history)
   }
 })
-test('Reanudar, editar y desmarcar una edición preserva las demás y actualiza el índice',()=>{
+test('Resuming, editing and unmarking one edition updates the index and preserves others',()=>{
   const shelf=open({history:[...Array.from({length:220},(_,i)=>episode(i+2)),episode(1),episode(1,'av')]})
   const one=episode(1)
   assert.equal(shelf.episodes(1).length,2)
@@ -34,14 +34,14 @@ test('Reanudar, editar y desmarcar una edición preserva las demás y actualiza 
   shelf.replace(one,null,same)
   assert.deepEqual(open(JSON.parse(shelf.encode())).episodes(1),[episode(1,'av')])
 })
-test('El cambio de alias elimina duplicados únicamente en la misma edición',()=>{
+test('Alias changes deduplicate within the same edition only',()=>{
   const row=episode(12.5)
   const shelf=open({history:[row,{...row,slug:'alias'},episode(12.5,'av'),episode(12)]})
   assert.equal(shelf.replace(row,{...row,seconds:120},(a,b)=>a.source===b.source&&a.title===b.title),false)
   assert.equal(shelf.episodes(12.5).length,2)
   assert.equal(shelf.episodes(12)[0].number,'12')
 })
-test('No se recuperan datos de aprendizaje revocados ni episodios borrados',()=>{
+test('Revoked learning data and deleted episodes stay removed',()=>{
   const shelf=open({history:Array.from({length:300},(_,i)=>episode(i))})
   shelf.encode()
   for(const row of shelf.state.history){delete row.leftAt; delete row.seenAt; delete row.engaged}
@@ -53,7 +53,7 @@ test('No se recuperan datos de aprendizaje revocados ni episodios borrados',()=>
   assert.ok(!('progressV1' in stored))
   assert.deepEqual(open(JSON.parse(next.encode(true))).state.history,[])
 })
-test('Los fragmentos dañados se omiten sin invalidar el resto de la biblioteca',()=>{
+test('Skip corrupt fragments without invalidating the library',()=>{
   const history=[episode(1)]
   const progressV1={titles:[episode(2),{slug:'../fuera'}],episodes:[[],[0,null],[1,{}],[-1,{}],[0,[]],[0,{}]]}
   assert.deepEqual(open({history,progressV1}).state.history,[episode(1),episode(2)])

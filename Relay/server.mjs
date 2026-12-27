@@ -18,7 +18,7 @@ const bucket = (capacity, perSecond) => {
 
 export function createRelay({ path = '/', maxRooms = 64, wait = 600_000, life = 28_800_000, heartbeat = 25_000 } = {}) {
   if (!/^\/[a-zA-Z0-9._~/-]*$/.test(path) || path.includes('//') || path.split('/').some(p => p === '.' || p === '..')) {
-    throw Error('Ruta del relevo inválida')
+    throw Error('Invalid relay path')
   }
   const rooms = new Map()
   const upgrades = bucket(60, 15)
@@ -104,7 +104,7 @@ export function createRelay({ path = '/', maxRooms = 64, wait = 600_000, life = 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 8787)
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Puerto inválido')
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid port')
   const relay = createRelay({ path:process.env.NEKO_PATH ?? '/' })
   relay.server.listen(port, '127.0.0.1', () => {
     console.log('Neko Duo · 127.0.0.1:' + relay.server.address().port)

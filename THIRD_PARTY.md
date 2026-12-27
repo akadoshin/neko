@@ -1,26 +1,26 @@
-# Datos, modelos y recursos de terceros
+# Third-party data, models and assets
 
-La licencia del código original cubre únicamente el código del proyecto sobre el que sus contribuidores puedan otorgar esos permisos. Conserva por separado los avisos y las condiciones de los recursos externos. El nombre y los símbolos de Neko identifican el proyecto. Las marcas de otros servicios pertenecen a sus titulares.
+The license for original code applies only to project code for which the contributors can grant those rights. Keep third-party notices and terms separate. The Neko name and symbols identify this project. Other services' trademarks belong to their respective owners.
 
-## Índices
+## Indexes
 
-- [NekoIndex.LICENSE](Resources/NekoIndex.LICENSE) incluye las atribuciones, la Open Database License 1.0 y la Database Contents License 1.0 para los conjuntos allí descritos. Los datos de anime-offline-database y Anime Dataset 2023 se transformaron en tablas de búsqueda, vocabulario y etiquetas. Los procesos de transformación y sus entradas se describen en Tools.
-- [NekoMulti.LICENSE](Resources/NekoMulti.LICENSE) identifica por separado los pesos y el tokenizador reducidos de Model2Vec bajo MIT, la selección de subpalabras del español bajo CC BY-SA 4.0 y los vectores de documentos con las atribuciones ODbL y DbCL. Conserva ambos archivos de licencia al redistribuir los recursos correspondientes.
-- La [selección de Explorar](Tools/ExploreIndex.md), las fichas iniciales, los [términos](Tools/plot_words.py) y las [proyecciones en español](Tools/PlotVectors.md) utilizan también datos del directorio de JKAnime. Sus referencias de catálogo y las condiciones de los servicios externos tienen una procedencia separada del código. Para redistribuir u operar una instancia propia, comprueba los derechos sobre cada fuente, sustituye las que lo requieran y conserva sus avisos. Los generadores admiten entradas locales.
+- [NekoIndex.LICENSE](Resources/NekoIndex.LICENSE) includes credits, the Open Database License 1.0 and the Database Contents License 1.0 for the datasets it describes. Data from anime-offline-database and Anime Dataset 2023 was transformed into lookup tables, vocabulary and tags. Tools documents the transformations and inputs.
+- [NekoMulti.LICENSE](Resources/NekoMulti.LICENSE) separately identifies the reduced Model2Vec weights and tokenizer under MIT, the Spanish subword selection under CC BY-SA 4.0 and the document vectors with ODbL and DbCL attribution. Keep both license files when redistributing the corresponding resources.
+- The [Explore selection](Tools/ExploreIndex.md), initial title cards, [terms](Tools/plot_words.py) and [Spanish projections](Tools/PlotVectors.md) also use JKAnime directory data. Catalog references and external service terms have a separate origin from the code. Before redistribution or self-hosting, check the rights for each source, replace sources where necessary and retain their notices. The generators accept local inputs.
 
-## Servicios e identidad visual
+## Services and visual identity
 
-- Los nombres de obras, identificadores, enlaces, portadas, imágenes y vídeos de los catálogos corresponden a sus respectivos titulares. Los proveedores de vídeo no respaldan necesariamente este cliente. Los términos y la disponibilidad de cada servicio pueden cambiar.
-- La integración opcional con TMDB usa su distintivo de atribución en el recurso de disponibilidad regional. This product uses the TMDB API but is not endorsed or certified by TMDB.
-- El servidor opcional de Ver juntos declara la dependencia ws con licencia MIT en [su archivo de bloqueo](Relay/package-lock.json). El código de esa dependencia se obtiene por separado.
-- Las aplicaciones usan bibliotecas y herramientas del sistema de Apple. Este árbol de fuentes no incluye sus SDK.
+- Catalog titles, IDs, links, cover art, images and videos belong to their respective owners. Video providers do not necessarily endorse this client. Each service's terms and availability can change.
+- The optional TMDB integration displays its attribution badge in the regional availability view. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- The optional Watch Together relay lists the MIT-licensed ws dependency in [its lockfile](Relay/package-lock.json). Its source is obtained separately.
+- The apps use Apple system libraries and tools. This source tree excludes Apple SDKs.
 
-Para conservar las huellas de los índices y los pesos, no normalices los binarios ni los sustituyas por punteros de descarga al empaquetar una versión.
+Keep binary indexes and weights intact during packaging to preserve their checksums. Avoid normalization or substitution with download pointers.
 
-## Sitio promocional
+## Promotional site
 
-Las fuentes [Lilita One](Web/assets/Lilita-LICENSE.txt), [Barlow Condensed](Web/assets/Barlow-LICENSE.txt) e [Inter](Web/assets/Inter-LICENSE.txt) se distribuyen bajo SIL Open Font License 1.1. Las capturas de Neko muestran títulos, carátulas y fotogramas de sus respectivos titulares. La cabecera es una ilustración original generada para el proyecto. El logo de Neko identifica a la app. Las marcas de Apple y GitHub identifican las plataformas compatibles. La licencia MIT del código no supone una licencia de los catálogos o contenidos de terceros.
+[Lilita One](Web/assets/Lilita-LICENSE.txt), [Barlow Condensed](Web/assets/Barlow-LICENSE.txt) and [Inter](Web/assets/Inter-LICENSE.txt) are distributed under the SIL Open Font License 1.1. Neko screenshots show titles, cover art and stills belonging to their respective owners. The header is an original illustration generated for the project. Neko's logo identifies the app. Apple and GitHub trademarks identify the supported platforms. Third-party catalogs and content remain outside the code's MIT license.
 
-## Materiales incluidos en la interfaz
+## Materials in the interface
 
-Los archivos `Resources/explore-index.js`, `Resources/data.js`, `Resources/plot-words.js` y `Resources/NekoPlots.bin` usan referencias del directorio de [JKAnime](https://jkanime.net/) además de las entradas descritas en las herramientas. La imagen incorporada en `Resources/roof.css` y las capturas en `Web/assets/` se incluyen como parte de la presentación de la aplicación. Las portadas y los fotogramas que aparecen en ellas pertenecen a sus titulares y quedan fuera de la licencia MIT del código.
+`Resources/explore-index.js`, `Resources/data.js`, `Resources/plot-words.js` and `Resources/NekoPlots.bin` use directory references from [JKAnime](https://jkanime.net/) alongside the inputs described in the tools. The image embedded in `Resources/roof.css` and screenshots in `Web/assets/` present the application. The covers and stills shown belong to their owners and fall outside the code's MIT license.

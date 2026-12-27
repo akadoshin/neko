@@ -14,7 +14,7 @@ const refused=data=>assert.throws(()=>prepare(data),{code:'unsupported'})
 const invalid=(request,answer)=>assert.throws(()=>validateAnswer(prepare(request),answer),{code:'response'})
 
 // Only boundary tests. Provider verification is a separate end-to-end operation.
-test('El servidor acepta únicamente las cuatro tareas de Mika y minimiza las fichas',()=>{
+test('The server accepts only the four Mika tasks and minimizes entry data',()=>{
   assert.deepEqual(prepare(editorial),{task:'editorial',fields:{
     title:'La isla',type:'Película',summary:editorial.summary,genres:['Aventura','Misterio']}})
   assert.deepEqual(prepare({...editorial,provider:'anthropic',year:null}),prepare({...editorial,provider:'openai'}))
@@ -27,7 +27,7 @@ test('El servidor acepta únicamente las cuatro tareas de Mika y minimiza las fi
     {...reason,tools:[]}, {...editorial,profile:'Lina'}, {...identify,apiKey:'propia'},
     JSON.parse('{"mode":"identify","question":"Dos hermanos","__proto__":{}}')])refused(data)
 })
-test('Descripciones, años, géneros, notas y tamaños se acotan antes de reservar gasto',()=>{
+test('Checks descriptions, years, genres, scores, and sizes before reserving funds',()=>{
   const entry=reason.evidence[0]
   for(const data of [{...identify,question:'hola'}, {...reason,question:'s'.repeat(421)},
     {...episode,synopsis:'escuela'}, {...episode,synopsis:'t'.repeat(3201)},
@@ -41,7 +41,7 @@ test('Descripciones, años, géneros, notas y tamaños se acotan antes de reserv
     {...entry,genres:Array(15).fill('Drama')},{...entry,link:'ruta'},{title:'Eco',genres:[]}])
     refused({...reason,evidence:[example]})
 })
-test('El mismo filtro evita enviar material privado en preguntas, títulos, sinopsis y géneros',()=>{
+test('The same filter protects private data in questions, titles, synopses, and genres',()=>{
   for(const value of ['mi número es 123 456 789','me llamo Ana','un usuario','correo de prueba',
     'NekoGuest abcdefg','B'.repeat(43),'neko1-'+'q'.repeat(43),'BEARER pasajero','ｎｅｋｏ１－'+ 'z'.repeat(43),
     'api_key guardada', 'una contraseña','Persona＠example.net','https://example.org','casa.dev','asunto.edu',
@@ -56,7 +56,7 @@ test('El mismo filtro evita enviar material privado en preguntas, títulos, sino
     assert.throws(()=>prepare(data),e=>!e.message.includes(value))
   }
 })
-test('La reserva contempla las instrucciones, el esquema y los bytes del texto',()=>{
+test('The reservation accounts for instructions, schema, and input bytes',()=>{
   for(const request of [editorial,reason,episode,identify]){
     const p=prepare(request),size=inputReserve(p)
     assert.ok(size>Buffer.byteLength(JSON.stringify(p.fields))+512)
@@ -65,7 +65,7 @@ test('La reserva contempla las instrucciones, el esquema y los bytes del texto',
   assert.equal(inputReserve(prepare({...identify,question:'君'.repeat(8)}))-
     inputReserve(prepare({...identify,question:'U'.repeat(8)})),16)
 })
-test('La frontera exige resultados editoriales originales y temas válidos',()=>{
+test('The response validator requires original editorial content and valid themes',()=>{
   const answer={line:'Un viaje marítimo en el que los vínculos importan tanto como el rumbo.',themes:['Familia']}
   assert.deepEqual(validateAnswer(prepare(editorial),answer),answer)
   for(const themes of [[],['Familia','Familia'],['Otro'],['Familia','Rivalidad','Espacio','Cocina','Magia']]){
@@ -75,7 +75,7 @@ test('La frontera exige resultados editoriales originales y temas válidos',()=>
   invalid(editorial,{...answer,line:'Ellas hallan un mapa perdido y emprenden otra travesía.'})
   invalid(editorial,{...answer,secret:true})
 })
-test('Los datos cuantitativos y el formato de texto se cotejan con la evidencia',()=>{
+test('Checks quantitative claims against evidence and validates text formatting',()=>{
   const answer={line:'La diferencia clave está en el ritmo de esta obra de 2019, con 8,5/10.'}
   assert.deepEqual(validateAnswer(prepare(reason),answer),answer)
   for(const line of ['La serie es de 2017.', 'Su nota es 7.4 sobre diez.', 'Tiene una nota de 8 de 10.',
@@ -86,7 +86,7 @@ test('Los datos cuantitativos y el formato de texto se cotejan con la evidencia'
   invalid(identify,{line:'z'.repeat(101)})
   invalid(identify,{line:'Título',url:'ruta'})
 })
-test('Un resumen requiere una cita contigua y ningún anticipo',()=>{
+test('A recap requires a contiguous quote and cannot reveal later events',()=>{
   const answer={line:'Las hermanas buscaron pistas sobre el cartógrafo entre la gente del puerto.',
     quote:'the two sisters asked a captain'}
   assert.deepEqual(validateAnswer(prepare(episode),answer),answer)
@@ -97,7 +97,7 @@ test('Un resumen requiere una cita contigua y ningún anticipo',()=>{
   invalid(episode,{...answer,quote:'sisters asked a captain about the destination'})
   invalid(episode,{line:answer.line})
 })
-test('Las opciones sin proveedor, fuera de política o sin credencial no originan inferencia',async()=>{
+test('Skips inference when a provider is missing, disallowed, or has no credential',async()=>{
   const base={provider:'openai',model:'gpt-6-luna',maxTokens:180}
   for(const input of [{...base,provider:'unapproved'},{...base,model:'other'},{...base,maxTokens:513},
     {...base,maxTokens:1},{...base,maxTokens:'200'}]){
@@ -105,14 +105,14 @@ test('Las opciones sin proveedor, fuera de política o sin credencial no origina
   }
   await assert.rejects(infer(prepare(reason),base),{code:'denied'})
 })
-test('Las preguntas sobre datos del perfil permanecen locales también con clientes alternativos',()=>{
+test('Questions about profile data remain local even with alternate clients',()=>{
   for(const question of ['¿Qué tengo pendiente en mi lista?', '¿Qué recomiendas según mi historial?',
     'Analiza mi perfil y mis gustos', '¿Dónde me quedé?', 'What is in my watchlist?']){
     assert.throws(()=>prepare({...identify,question}))
     assert.throws(()=>prepare({...reason,question}))
   }
 })
-test('Sinopsis sin espacio entre oraciones conserva los filtros de privacidad',()=>{
+test('Privacy filters cover synopses with no space between sentences',()=>{
   const sample='El artista vuelve a la isla.En el puerto lo esperan sus vecinos.'
   assert.equal(prepare({...editorial,summary:sample}).fields.summary,sample.replace('.En','. En'))
   for(const site of ['ejemplo.com','ejemplo.tv','intranet.dev','https://ejemplo.com.En esta isla']){

@@ -40,7 +40,7 @@
         for(const k of ['genres','themes'])if(!old[k]?.length&&row[k]?.length)old[k]=row[k]
       }
     }
-    // El directorio conserva el formato y los géneros cuando la portada solo indica el episodio.
+    // The directory retains format and genres when the cover lists only the episode.
     for(const item of starters)put(item,false)
     for(const item of [...trending,...popular,...feed]){
       const id=(item?.source||'jk')+':'+item?.slug
@@ -99,16 +99,16 @@
       const score=match+coverage*7+known+affinity*(mode==='related'?3:1.18)+
         Math.max(popularity,row.homeRank?7/Math.sqrt(row.homeRank):0)+publicScore+current-
         (continuation?5:0)+(kind==='series'&&data.format==='any'?3.5:0)
-      // Solo las posiciones actuales de Atlas se identifican como tendencia.
+      // Only current Atlas positions qualify as trending.
       const subtitle=watched?'Ya la viste':mode==='related'&&reason?reason:
         hits[0]||reason||(trend?'En tendencia':bookmarked?'En tu lista':g[0]||format[kind]||'Del catálogo')
       pool.push({item:row,score,hits,subtitle,trend,watched,kind,family:family(row)})
     }
-    // Si se conocen coincidencias, no rellenar una petición concreta con otros géneros.
+    // When matches exist, avoid padding a specific request with other genres.
     const focused=matchGenre.size&&pool.some(r=>r.hits.length)&&mode==='mix'
     const eligible=focused?pool.filter(r=>r.hits.length):pool
-    // Al descubrir una saga, favorecer la serie anterior a sus películas. Solo
-    // comparar candidatas válidas de la misma familia, sin imponer un catálogo.
+    // For a new franchise, favor the series that precedes its movies. Only
+    // compare valid candidates from the same family, without forcing a catalog.
     if(data.format==='any'&&mode==='mix'){
       const firstYear=new Map()
       for(const r of eligible){

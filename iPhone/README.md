@@ -1,51 +1,52 @@
-# Neko para iPhone · 10.7
+# Neko for iPhone · 10.8
 
-El proyecto incluye la app y la extensión **NekoWidget** para iOS 17 o posterior. El mínimo de sistema y la versión de compilación son comunes a ambos destinos. No hace falta una cuenta para iniciar la aplicación.
+The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
-## Continuar en otro dispositivo
+Choose English or Spanish on the welcome screen or in **Preferences → General → App language**. Each device remembers its own choice. Live Activities use the language of the app when playback starts.
 
-En **Preferencias → General → Cuenta y sincronización**, crea la cuenta en el primer equipo. En **Ver clave privada**, guarda una copia en tu gestor de contraseñas. En el segundo equipo abre el perfil que quieres conectar y selecciona **Ya tengo una clave**. Revisa el aviso antes de combinar las bibliotecas. Una cuenta corresponde a un perfil.
+## Continue on another device
 
-La app conserva la clave en el llavero y cifra tu copia antes de enviarla. Sin la clave ni un equipo vinculado no se puede recuperar. Desconectar mantiene la copia local. Borrar la cuenta elimina la copia activa del servidor y deja las bibliotecas locales. Las búsquedas se comparan en el dispositivo con los datos públicos de Neko. [Cómo funciona el servicio](https://github.com/akadoshin/neko/blob/main/Backend.md).
+Under **Preferences → General → Account and sync**, create an account on the first device. Choose **Show private key** and save a copy in your password manager. On the second device, open the profile to connect and choose **I already have a key**. Review the notice before merging libraries. Each account corresponds to one profile.
 
-En **Inicio**, desliza la fila de géneros hacia los lados para ver las demás opciones. La marca de tinta señala la selección. En **Ver juntos**, elige Crear sala o Unirme. Antes de crear una invitación, elige Misma red Wi-Fi o A distancia.
+The app stores the key in Keychain and encrypts the snapshot before sending it. Recovery requires the key or a linked device. Disconnecting keeps the local copy. Deleting an account removes the active server copy and leaves local libraries intact. The device matches searches against Neko's public data. See [how the service works](https://github.com/akadoshin/neko/blob/main/Backend.md).
 
-## Compilar e instalar
+On **Home**, swipe across the genre row to reveal more options. The ink mark shows the selection. Under **Watch Together**, choose Create room or Join. Before creating an invitation, select Same Wi-Fi or Remote.
 
-1. Abre **Neko.xcodeproj** en Xcode. El esquema **Neko** ejecuta la app y copia su extensión. Para probarla en el simulador elige un iPhone y pulsa **⌘R**. El paquete independiente **Neko-Simulador-arm64.zip** se descomprime y se arrastra a Simulator en un Mac con Apple Silicon.
-2. Para un iPhone propio, conecta el teléfono al Mac, desbloquéalo y elígelo como destino. Elige tu equipo de firma en **Signing & Capabilities** tanto para **Neko** como para **NekoWidget**. Si Xcode pide otro identificador, cambia el ajuste de proyecto **NEKO_PHONE_ID** en **Build Settings**, por ejemplo a un identificador de tu equipo. La extensión añade automáticamente el sufijo `.widget`.
-3. Pulsa **⌘R** y sigue las indicaciones de confianza y modo de desarrollador. El ZIP del simulador no se instala en un teléfono físico. La firma de desarrollo depende de tu cuenta de Apple.
-4. Para compilar después de cambiar la estructura de carpetas puedes regenerar el proyecto con **xcodegen generate --spec Phone.yml**. Guarda antes los ajustes locales de firma.
+## Build and install
 
-## Recorrer la biblioteca
+1. Open **Neko.xcodeproj** in Xcode. The **Neko** scheme runs the app and embeds its extension. Select an iPhone simulator and press **⌘R**. To use the standalone **Neko-Simulador-arm64.zip**, extract the app and drag it into Simulator on an Apple silicon Mac.
+2. For a physical iPhone, connect the phone to the Mac, unlock it and select it as the destination. Select your signing team under **Signing & Capabilities** for both **Neko** and **NekoWidget**. If Xcode requests another identifier, change the project-level **NEKO_PHONE_ID** in **Build Settings** to an ID available to your team. The extension automatically adds the `.widget` suffix.
+3. Press **⌘R** and follow the trust and Developer Mode prompts. The simulator ZIP runs only in Simulator. Development signing depends on your Apple account.
+4. After changing the folder structure, regenerate the project with `xcodegen generate --spec Phone.yml` if needed. Save local signing settings first.
 
-- En **Inicio**, mantén pulsada una portada para abrir su ficha rápida. Desliza sobre la ficha hacia los lados para seguir en la fila o hacia arriba y abajo para recorrer la página. Toca de nuevo la pestaña activa para volver al principio.
-- En **Mi lista → Mi bitácora**, desliza la fila de secciones para llegar a **Mi año** y **Sincronizar**. La fila permanece a la vista mientras recorres el calendario. Desde la ficha de una obra puedes consultar la **Ruta de saga**.
-- Dentro de un chat con Mika, si estás leyendo una respuesta anterior, el botón **Ir al final** te lleva a la conversación más reciente.
+## Browse the library
 
-## Mika desde la primera sesión
+- On **Home**, touch and hold a cover to open a quick preview. Swipe horizontally over it to continue along the row or vertically to scroll the page. Tap the active tab again to return to the top.
+- Under **My list → My journal**, swipe the section row to reach **My year** and **Sync**. The row stays visible while you browse the calendar. Open a title's details to see its **Saga guide**.
+- While reading an older reply in Mika's chat, tap **Jump to end** to return to the latest messages.
 
-Mika funciona desde la primera apertura sin registrarte ni introducir claves de API. El catálogo, los vectores multilingües y el planificador funcionan en el iPhone. Apple Intelligence interpreta las consultas cuando el dispositivo y el idioma son compatibles.
+## Using Mika from the first launch
 
-**Análisis en línea** viene activo. Si recuerdas una escena y el teléfono necesita más ayuda, el servidor de Neko puede elegir automáticamente un modelo de OpenAI o Anthropic. La pregunta apta y las fichas públicas necesarias viajan por TLS. El servidor y el proveedor pueden leerlas. La app no adjunta al análisis credenciales, chats previos ni el historial de reproducción. Evita escribir datos personales.
+Mika works immediately without registration or API keys. The catalog, multilingual vectors and planner run on the iPhone. Apple Intelligence interprets requests on supported devices and in supported languages.
 
-Puedes usar hasta 8 análisis al día por instalación invitada o 40 por cuenta vinculada, compartidos con tus demás equipos. El cupo se renueva a medianoche, hora de Colombia. En **Mi perfil → Mika y mi privacidad** puedes pulsar **Actualizar cupo de Mika** para comprobar el saldo. Para conservar la IA local y desactivar los envíos al modelo remoto, apaga **Análisis en línea** y deja activo **Usar IA en Mika**.
+**Online analysis** is enabled by default. If you remember a scene and the phone needs help, Neko's server can automatically select a model from OpenAI or Anthropic. Eligible questions and relevant public title details travel over TLS. The server and provider can read them. The app keeps credentials, previous chats and viewing history out of the analysis. Avoid entering personal data.
 
-Si aparece **Borrar claves antiguas**, puedes retirar las claves que las versiones anteriores guardaron para ese perfil. [Consulta cómo decide Mika](../Mika.md).
+Guests receive up to 8 analyses per installation each day. Linked accounts receive up to 40 across their devices. Quotas reset at midnight in Colombia. Under **My profile → Mika and my privacy**, tap **Refresh Mika quota** to see your balance. To retain local AI while disabling remote analysis, turn off **Online analysis** and leave **Use AI in Mika** on.
 
-## Widgets y reproducción
+If **Delete old keys** appears, use it to remove keys earlier versions stored for that profile. See [how Mika makes decisions](../Mika.md).
 
-- Tras abrir Neko, añade su widget a la pantalla de inicio o de bloqueo. **Continuar** abre tu último episodio o tu lista si aún no hay progreso. El tamaño mediano también lleva a Mika, Explorar y Descargas. Los atajos usan el perfil activo y mantienen la biblioteca dentro de la app.
-- Durante la reproducción compatible con duración conocida, Neko muestra una actividad en directo con avance, pausa y reanudación si el sistema lo permite. En iPhone compatibles también aparece en la Dynamic Island. Toca la actividad para volver. El título de un archivo personal se sustituye por **Vídeo privado**.
-- En **Reproducción → Temporizador**, programa una pausa en 15, 30, 45 o 60 minutos. Si prefieres terminar el capítulo actual, elige **Al terminar** para evitar que empiece el siguiente. La hora programada se conserva al pasar de episodio y el temporizador se cancela al cerrar el reproductor. En los canales integrados, utiliza la luna junto a AirPlay. Las listas de reproducción de esos canales solo admiten la pausa por tiempo.
-- En **Mi lista → Descargas** importa archivos MP4, M4V o MOV. Los proveedores externos pueden limitar la descarga, AirPlay o la imagen dentro de imagen. Para compartir controles y reacciones abre **Ver juntos**. Ambos participantes necesitan su propio acceso al contenido.
-- En los ajustes del reproductor, abre **Escenas y subtítulos** para cargar un archivo SRT o WebVTT desde Archivos. Ajusta el desfase en décimas de segundo. Si guardas el progreso de la serie, puedes marcar una escena y fijar el fin de la apertura.
-- En **Mi lista → Mi bitácora → Sincronizar** puedes importar un perfil JSON de Neko. Revisa el resumen antes de combinarlo con el perfil activo.
-- La sincronización es opcional e independiente por perfil. El contenido de las descargas queda en cada dispositivo. El catálogo incluye fuentes para adultos. Al navegar se consultan servicios externos. El código original se distribuye bajo MIT y los datos conservan sus licencias de origen en **Resources**.
+## Widgets and playback
 
-## Pruebas
+- After opening Neko, add its widget to the Home Screen or Lock Screen. **Continue** opens your latest episode or your list if you have no progress. The medium widget also links to Mika, Explore and Downloads. Shortcuts use the active profile and keep the library inside the app.
+- When playback supports it and duration is known, Neko displays a Live Activity with progress, pause and resume when the system permits. Compatible iPhones also show it in the Dynamic Island. Tap the activity to return. Personal files appear as **Private video**.
+- In **Playback → Timer**, schedule a pause after 15, 30, 45 or 60 minutes. Choose **At the end** to finish the current episode without starting the next. Timed pauses carry over across episodes. Closing the player cancels the timer. On integrated channels, tap the moon beside AirPlay. Channel playlists support timed pauses only.
+- Under **My list → Downloads**, import MP4, M4V or MOV files. External providers may restrict downloads, AirPlay or Picture in Picture. Open **Watch Together** to share controls and reactions. Both participants need their own access.
+- In player settings, open **Scenes and subtitles** to load SRT or WebVTT files from Files. Adjust the offset in tenths of a second. If progress tracking is enabled, you can bookmark a scene and set the end of the opening.
+- Under **My list → My journal → Sync**, import a Neko JSON profile. Review the summary before merging with the active profile.
+- Sync is optional and independent for each profile. Downloads remain on the device. The catalog includes adult sources. Browsing contacts external services. The original code is available under MIT. The data retains the licenses listed in **Resources**.
 
-Con el esquema **Neko** y un simulador de pruebas vacío, pulsa **⌘U**. Las pruebas recorren las pestañas, la búsqueda, Ver juntos, el calendario, las escenas, Descargas, Mika, los enlaces del widget y la rotación. Las pruebas automáticas de navegación no requieren conectar proveedores de pago.
+## Tests
 
+With the **Neko** scheme and an empty test simulator, press **⌘U**. Tests cover tabs, search, Watch Together, the calendar, scenes, Downloads, Mika, widget links and rotation. Automated navigation tests run without connecting paid providers.
 
-En el repositorio completo, ejecuta `node Tests/Playback/PhoneControls.cjs` con Playwright y WebKit instalados. Las variables `NEKO_PLAYWRIGHT` y `NEKO_WEBKIT` admiten rutas personalizadas. El recorrido usa cinco tamaños de ventana, una pista simulada y mensajes locales para comprobar el temporizador, su continuidad al cambiar de capítulo, los controles de miniatura y el doble toque en pausa. El envío a una TV y la miniatura del sistema requieren comprobación en hardware compatible.
+In the full repository, run `node Tests/Playback/PhoneControls.cjs` with Playwright and WebKit installed. `NEKO_PLAYWRIGHT` and `NEKO_WEBKIT` accept custom paths. The test uses five viewport sizes, a simulated track and local messages to verify the timer, persistence across episodes, miniature player controls and double tapping while paused. Casting and system Picture in Picture require verification on compatible hardware.

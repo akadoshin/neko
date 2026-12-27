@@ -1,6 +1,6 @@
 import Foundation
 
-// La planificación y la presentación son locales. Esta capa no conoce claves ni llama a la red.
+// Planning and presentation run locally. This layer has no access to keys or the network.
 enum Director {
     typealias Object=[String:Any]
     static func handle(_ text:String) throws -> String {
@@ -78,8 +78,8 @@ enum Director {
         else if flag("trending") && !literal {action="trending"}
         else if flag("useProfile") && !literal {action="profile"}
         else if !literal && has(#"^(?:hola|hola mika|mika|buenas|buenas mika|buenas noches|buenos dias|ayuda|que puedes hacer|como me ayudas|como puedes ayudarme(?: a elegir que ver)?|como me puedes ayudar|gracias|muchas gracias|gracias mika)$"#) {action="hello"}
-        // La interpretación solo puede seleccionar herramientas de lectura. Guardar y
-        // las referencias posicionales se autorizan exclusivamente por el texto original.
+        // The model can choose only read-only tools. Only the original request
+        // can authorize saving or referring to an item by position.
         if action=="chat" && !flag("conversation") && !literal && flag("localEnabled"),
            let proposed, ["saved","continue","taste","recommend"].contains(proposed) {
             action=proposed
@@ -107,8 +107,8 @@ enum Director {
         default:steps=["index","catalog","rank"]
         }
         var result:Object=["route":action,"refs":Array(refs.prefix(4)),"engine":interpret ? "apple":"catalog","steps":steps]
-        // Una caída del modelo local no amplía los tipos de consulta que se
-        // pueden proponer a una cuenta externa.
+        // If the local model fails, keep the same restrictions on what
+        // can be submitted to an external account.
         let eligible=["chat","focus","compare","recommend","related","ratings","similar"].contains(action)
         let personal=has(#"\b(?:mi (?:lista|perfil|biblioteca|historial|progreso)|mis (?:gustos|preferencias|favoritos|generos)|donde (?:me )?quede)\b"#)
         if eligible && !personal && flag("analysis") && !cloud.isEmpty {

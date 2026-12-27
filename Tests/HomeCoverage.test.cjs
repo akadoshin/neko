@@ -10,7 +10,7 @@ const render=(state,options={})=>H.compose(H.prepare({state,home:offline,...opti
 const output=p=>[...p.slides,...p.shelves.flatMap(s=>s.cards)]
 const slug=r=>(r.source||'jk')+':'+r.slug
 const series=items=>items.filter(r=>T.format(r)==='series')
-test('El índice nuevo conserva cobertura en todos los géneros sin depender de la portada en red',t=>{
+test('The new index covers all genres independently of network covers',t=>{
   const report={}
   for(const genre of T.genres){
     const focus=render({genres:[genre],assistantAI:true},{scope:genre})
@@ -29,7 +29,7 @@ test('El índice nuevo conserva cobertura en todos los géneros sin depender de 
   }
   t.diagnostic('homeCoverage='+JSON.stringify(report))
 })
-test('El perfil más amplio conserva sus catorce opciones y una fila precisa por género',()=>{
+test('The broadest profile keeps all fourteen options and one matching row per genre',()=>{
   const p=render({genres:[...T.genres].reverse()})
   assert.deepEqual(p.modes,[...T.genres].reverse())
   const cards=output(p)
@@ -40,7 +40,7 @@ test('El perfil más amplio conserva sus catorce opciones y una fila precisa por
   }
   assert.equal(new Set(cards.map(slug)).size,cards.length)
 })
-test('Otra selección renueva las propuestas sin perder filtros ni modificar el perfil',()=>{
+test('Refreshing picks preserves filters and profile state',()=>{
   for(const genre of ['Música','Deportes','Fantasía']){
     const state={genres:[genre],avoidGenres:['Terror'],learning:true}
     const original=JSON.stringify(state)
@@ -58,19 +58,19 @@ test('Otra selección renueva las propuestas sin perder filtros ni modificar el 
     assert.equal(JSON.stringify(state),original)
   }
 })
-test('Se reconocen equivalencias de saga solo en Inicio, conservando ambas ediciones en el índice',()=>{
+test('Home recognizes franchise aliases while the index retains both editions',()=>{
   const p=render({genres:['Deportes']})
   const editions=r=>/gatsu no lion/i.test(r.title)
   assert.ok(directory.filter(editions).length>=2)
   assert.equal(p.items.filter(editions).length,1)
   assert.equal(p.items.filter(r=>/^Initial D .* Stage$/i.test(r.title)).length,1)
 })
-test('Sin adaptador activo, una ficha local no se hace pasar por contenido de esa fuente',()=>{
+test('Local cards never impersonate inactive sources',()=>{
   const row={source:'av',title:'Viento',slug:'viento',genres:['Aventura'],year:'2025',type:'Serie'}
   const p=render({genres:['Aventura']},{home:{directorySources:['av'],latest:[row]}})
   assert.deepEqual(p.items.map(slug),['av:viento'])
 })
-test('El menú usa también rutas públicas de la sesión, sin actividad al pausar el aprendizaje',()=>{
+test('The menu includes public session paths without activity when learning is paused',()=>{
   const state={genres:['Música'],learning:true},recent=NekoKnowledge.liveIndex(state)
   const item={source:'av',title:'Un piano en el andén',slug:'un-piano',genres:['Música'],year:'2024',type:'Serie'}
   recent.add([item,{...item,source:'ht'}])
@@ -83,7 +83,7 @@ test('El menú usa también rutas públicas de la sesión, sin actividad al paus
   recent.clear()
   assert.equal(recent.size,0)
 })
-test('Las semillas sin etiquetas recuperan géneros por edición, nunca por un año incompatible',()=>{
+test('Untagged seeds recover genres by compatible edition and year',()=>{
   const {source,slug,title,year}=directory.find(r=>r.genres.includes('Deportes')&&r.type==='Serie')
   const options={learning:true,likes:[{source,slug,title,year}]}
   const p=render(options)
@@ -93,7 +93,7 @@ test('Las semillas sin etiquetas recuperan géneros por edición, nunca por un a
   assert.equal(mismatch.personal,false)
   assert.equal(render({learning:false,history:options.likes}).personal,false)
 })
-test('Los datos que interpreta el modelo permanecen dentro del contrato al ampliar el directorio',()=>{
+test('Directory expansion preserves the model input contract',()=>{
   const p=render({genres:T.genres,assistantAI:true})
   const data=JSON.stringify(p.input)
   assert.ok(Buffer.byteLength(data)<24576)
@@ -102,7 +102,7 @@ test('Los datos que interpreta el modelo permanecen dentro del contrato al ampli
   assert.equal(p.input.genres.length,14)
 })
 
-test('Colecciones locales y cruces con rotación, afinidad y sin repetir la portada',()=>{
+test('Local collections rotate related picks without repeating the featured title',()=>{
   for(const genres of [['Romance','Comedia'],['Fantasía','Aventura','Acción'],['Misterio','Suspenso']]){
     const p=render({genres,avoidGenres:['Terror'],assistantAI:false})
     const c=p.collection
@@ -122,7 +122,7 @@ test('Colecciones locales y cruces con rotación, afinidad y sin repetir la port
     assert.ok(next.collection.cards.every(a=>!c.cards.some(b=>slug(b)===slug(a))))
   }
 })
-test('Una colección del modelo se reserva antes de componer las filas y se conserva en caché',async()=>{
+test('Model collections reserve slots before row composition and remain cached',async()=>{
   const plan=H.prepare({state:{genres:['Música'],assistantAI:true},home:offline,scope:'Música'})
   const valid={title:'Música en cada paso',picks:[2,3,4]}
   const result={lead:1,status:'ok',picks:[1,2,3,4],collection:valid}
@@ -142,14 +142,14 @@ test('Una colección del modelo se reserva antes de componer las filas y se cons
   scheduler.clear()
   assert.equal(scheduler.read('a'),null)
 })
-test('Los cruces solo se muestran si hay suficientes coincidencias verificables',()=>{
+test('Crossovers require enough verified matches',()=>{
   const plan=render({genres:['Comedia','Fantasía','Aventura'],assistantAI:false})
   assert.ok(plan.shelves.find(s=>s.key==='blend')?.cards.length>=8)
   const sparse=H.compose(H.prepare({state:{genres:['Terror']},starters:directory.filter(r=>r.genres.includes('Terror')).slice(0,8),home:{}}))
   assert.ok(!sparse.collection)
   assert.ok(!sparse.shelves.some(s=>s.key==='blend'))
 })
-test('El podio alternativo se mantiene sin el feed, acata el directorio elegido y prioriza notas válidas',()=>{
+test('Fallback rankings work without the feed, respect the directory and prefer valid ratings',()=>{
   const rows=Array.from({length:18},(_,i)=>({
     source:'jk',slug:'serie-'+i,title:'Obra '+String.fromCharCode(65+i),year:'2020',type:'Serie',
     genres:[i===17?'Terror':'Aventura'],reception:{score:5+i*.25}

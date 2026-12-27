@@ -10,83 +10,83 @@ async function ensure(cond,why,ms=1600){
     assert(false,why)
 }
 async function ready(name){
-    await ensure(()=>mode()==='media'&&server()===name&&media()?.dataset.host===name,'No arrancó '+name)
-    assert(hidden(),'Menú inesperado')
-    assert(media().muted,'El medio simulado no se silenció')
+    await ensure(()=>mode()==='media'&&server()===name&&media()?.dataset.host===name,'Failed to start '+name)
+    assert(hidden(),'Unexpected Menu')
+    assert(media().muted,'Simulated media not muted')
 }
 async function test(name,fn){
     const before=errors.length
     try{
         await fn()
-        assert(errors.length===before,'Error en la interfaz')
+        assert(errors.length===before,'Interface Error')
         lines.push('OK     '+name+' | '+report())
-    }catch(err){lines.push('FALLO  '+name+' | '+String(err))}
+    }catch(err){lines.push('FAIL  '+name+' | '+String(err))}
     finally{dispose?.();dispose=null}
 }
 function automaticOnly(){
-    assert(!q('[data-group=servers],.np-other-players'),'Selector o proveedor visible')
-    assert(!options().some(t=>['Manual','A','B','C','D'].includes(t)),'Selección manual visible')
-    assert(!q('.np-panel').innerText.includes('proveedor'),'Proveedor visible')
-    assert(q('[data-group=priority]').querySelectorAll('button').length===3,'Prioridades incorrectas')
+    assert(!q('[data-group=servers],.np-other-players'),'Selector or provider visible')
+    assert(!options().some(t=>['Manual','A','B','C','D'].includes(t)),'Visible manual selection')
+    assert(!q('.np-panel').innerText.includes('proveedor'),'Visible provider')
+    assert(q('[data-group=priority]').querySelectorAll('button').length===3,'Wrong priorities')
 }
 async function runAll(){
-    await test('Inicio sin historial',async()=>{
+    await test('Startup without history',async()=>{
         run();await ready('A')
-        assert(!clicks.length,'Cambio innecesario')
+        assert(!clicks.length,'Unnecessary change')
     })
-    await test('La mejor opción del idioma actual se abre sola',async()=>{
+    await test('Open the best current-language option automatically',async()=>{
         run({A:[720,5],B:[1080,2],C:[2160,1]});await ready('B')
-        assert(clicks.join()==='B','Cambios incorrectos')
+        assert(clicks.join()==='B','Incorrect changes')
     })
-    await test('Un servidor inestable cede el paso al estable',async()=>{
+    await test('Unstable servers yield to stable ones',async()=>{
         run({A:[1080,9,28],B:[720,1]});await ready('B')
     })
-    await test('Cambiar sin abrir menús, recuperar posición y no volver atrás al agotarse las opciones',async()=>{
+    await test('Switch without menus, restore position and stop when options run out',async()=>{
         run();await ready('A')
         media().currentTime=51
         media().dispatchEvent(new Event('timeupdate'))
         fail();await ready('B')
-        assert(Math.abs(media().currentTime-51)<.1,'Cambio sin conservar punto de reproducción')
+        assert(Math.abs(media().currentTime-51)<.1,'Switch lost playback position')
         fail()
         await delay(380)
-        assert(clicks.join()==='B'&&mode()==='error'&&hidden(),'Se repitió una ruta o se abrió un selector')
+        assert(clicks.join()==='B'&&mode()==='error'&&hidden(),'A route was repeated or a selector opened')
     })
-    await test('Fallo de la mejor opción vuelve a la opción original',async()=>{
+    await test('Failure of the best option returns to the original',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         fail();await ready('A')
-        assert(clicks.join()==='B,A','Cambios incorrectos')
+        assert(clicks.join()==='B,A','Incorrect changes')
     })
-    await test('Las preferencias nunca abren una lista de servidores',async()=>{
+    await test('Preferences never open a server list',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         q('.np-settings').click()
         for(const preference of ['Calidad','Fluidez','Auto']){
             clickChoice(preference);automaticOnly()
-            assert(q('[data-group=priority] button[aria-pressed=true]')?.innerText.trim()===preference,'La preferencia no se seleccionó')
+            assert(q('[data-group=priority] button[aria-pressed=true]')?.innerText.trim()===preference,'Preference not selected')
         }
         q('.np-close').click()
         fail();await ready('A')
-        assert(clicks.join()==='B,A','Se interrumpió el cambio automático')
+        assert(clicks.join()==='B,A','Automatic switching interrupted')
     })
-    await test('Sin opción activa, se pulsa una opción compatible',async()=>{
+    await test('Select a compatible option when none is active',async()=>{
         run({A:[720,4],B:[1080,2]},{defaultActive:false});await ready('B')
     })
-    await test('Recuperar un arranque bloqueado con un servidor fiable',async()=>{
+    await test('Recover blocked startup with a reliable server',async()=>{
         run({A:[1080,2],B:[720,4]},{stuck:'A'})
-        await ensure(()=>media()?.dataset.host==='A','Falta el vídeo simulado inicial')
+        await ensure(()=>media()?.dataset.host==='A','Missing initial simulated video')
         await delay(170)
         tick(19200)
         await ready('B')
-        assert(clicks.join()==='B','Recuperación no prevista')
+        assert(clicks.join()==='B','Unanticipated recovery')
     })
-    await test('Evitar el cambio precipitado a un servidor desconocido',async()=>{
+    await test('Avoid premature switching to unknown servers',async()=>{
         run({A:[1080,2]},{stuck:'A'})
-        await ensure(()=>media()?.dataset.host==='A','Falta la muestra de vídeo')
+        await ensure(()=>media()?.dataset.host==='A','Missing Video Sample')
         await delay(170)
         tick(19200)
         await delay(130)
-        assert(clicks.length===0&&hidden(),'Se eligió una opción desconocida antes de tiempo')
+        assert(clicks.length===0&&hidden(),'An unknown option was chosen ahead of time')
     })
-    await test('Una interrupción sostenida conserva el segundo de reproducción',async()=>{
+    await test('Sustained stalls preserve playback time',async()=>{
         run({A:[1080,2],B:[720,4]})
         await ready('A')
         const v=media()
@@ -95,9 +95,9 @@ async function runAll(){
         v.dispatchEvent(new Event('waiting'))
         tick(13500)
         await ready('B')
-        assert(Math.abs(media().currentTime-86)<.1,'No se conservó la posición')
+        assert(Math.abs(media().currentTime-86)<.1,'Position not retained')
     })
-    await test('Cambiar a Fluidez sin perder la reproducción actual',async()=>{
+    await test('Switch to Smoothness without interrupting playback',async()=>{
         run({A:[1080,8],B:[720,1]},{priority:'quality'})
         await ready('A')
         const current=media()
@@ -106,62 +106,62 @@ async function runAll(){
         clickChoice('Fluidez')
         q('.np-close').click()
         await ready('A')
-        assert(media()===current&&media().currentTime===53&&!clicks.length,'Se reinició el vídeo al cambiar la preferencia')
-        assert(nekoRoutes.priority==='smooth','No se conservó la preferencia')
+        assert(media()===current&&media().currentTime===53&&!clicks.length,'The video was restarted by changing the preference')
+        assert(nekoRoutes.priority==='smooth','Preference not retained')
         run({A:[1080,8],B:[720,1]},{priority:nekoRoutes.priority,number:4})
         await ready('B')
     })
-    await test('Cambiar de prioridad o audio retira la reserva anterior sin perder la posición',async()=>{
+    await test('Priority or audio changes clear previous standby and preserve position',async()=>{
         let discarded=0
         run({},{handleLanguage:true,discard:()=>{discarded++}})
         await ready('A')
         media().currentTime=35
         q('.np-settings').click()
         clickChoice('Fluidez')
-        assert(discarded===1&&media().currentTime===35,'La prioridad no liberó la reserva obsoleta')
+        assert(discarded===1&&media().currentTime===35,'Priority change retained stale standby')
         clickChoice('Fluidez')
-        assert(discarded===1,'Se descartó la reserva sin cambiar la prioridad')
+        assert(discarded===1,'Standby discarded without priority change')
         clickChoice('Doblado')
         await ready('C')
-        assert(discarded===2&&media().currentTime===35,'Se perdió la posición o no se actualizó la reserva de idioma')
+        assert(discarded===2&&media().currentTime===35,'Lost position or stale language reservation')
         q('.np-settings').click()
         clickChoice('Subtítulos')
         await ready('A')
     })
-    await test('La apertura del monitor mediante indicador no se cierra instantáneamente',async()=>{
+    await test('Opening the monitor via its indicator keeps it open',async()=>{
         run();await ready('A')
         q('.np-quality').click()
         await delay(120)
-        assert(!hidden(),'Se cerró el monitor')
+        assert(!hidden(),'Monitor closed')
     })
-    await test('Auto está seleccionado al inicio y la conexión no revela el nombre del proveedor',async()=>{
+    await test('Auto starts selected and connection details hide provider names',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         q('.np-settings').click()
         automaticOnly()
-        assert(q('[data-group=priority] button[aria-pressed=true]')?.innerText.trim()==='Auto','Falta Auto como opción inicial')
-        assert(q('.np-route-summary strong')?.textContent==='Automática','Se mostró el servidor activo')
+        assert(q('[data-group=priority] button[aria-pressed=true]')?.innerText.trim()==='Auto','Auto missing as initial option')
+        assert(q('.np-route-summary strong')?.textContent==='Automática','Active server shown')
     })
-    await test('Panel de señal indica geometría y mantiene los controles de ajuste',async()=>{
+    await test('Signal panel shows geometry and retains adjustment controls',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         q('.np-quality').click()
-        assert(!hidden(),'No abre calidad')
-        assert(q('.np-quality').innerText.includes('1080p'),'Indicador de resolución incorrecto')
-        assert(q('.np-health').innerText.includes('1080p'),'Indicador de resolución incorrecto en el panel')
-        assert(['Auto','Calidad','Fluidez'].every(t=>options().includes(t)),'Filtros incompletos')
-        assert(!!q('[data-group=speed]'),'Falta velocidad')
-        assert(!q('[data-group=servers]'),'Menú de servidores no solicitado')
+        assert(!hidden(),'Quality panel did not open')
+        assert(q('.np-quality').innerText.includes('1080p'),'Incorrect resolution indicator')
+        assert(q('.np-health').innerText.includes('1080p'),'Incorrect resolution indicator in the panel')
+        assert(['Auto','Calidad','Fluidez'].every(t=>options().includes(t)),'Incomplete filters')
+        assert(!!q('[data-group=speed]'),'Missing speed control')
+        assert(!q('[data-group=servers]'),'Unrequested Server Menu')
     })
-    await test('La recuperación conserva la velocidad elegida',async()=>{
+    await test('Recovery preserves playback speed',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         q('.np-settings').click()
         clickChoice('1,5×')
         q('.np-close').click()
         fail();await ready('A')
-        assert(media().playbackRate===1.5,'Se perdió la velocidad de reproducción')
+        assert(media().playbackRate===1.5,'The playback speed was lost')
         q('.np-settings').click()
         clickChoice('1×')
     })
-    await test('El idioma elegido se recuerda al cambiar de episodio',async()=>{
+    await test('Language persists across episodes',async()=>{
         run({A:[720,5],B:[1080,2]},{handleLanguage:true});await ready('B')
         q('.np-settings').click()
         clickChoice('Doblado')
@@ -171,76 +171,76 @@ async function runAll(){
         clickChoice('Subtítulos')
         await ready('B')
     })
-    await test('Un externo no medido queda fuera de la recuperación automática',async()=>{
+    await test('Unmeasured external players cannot join automatic recovery',async()=>{
         run({A:[720,5],B:[1080,2]},{hasExternal:true});await ready('B')
         fail();await ready('A')
         fail();await delay(320)
-        assert(mode()==='error'&&clicks.join()==='B,A','Se escogió el externo o se repitió un intento')
-        assert(transitions.length===0,'Menú o controles externos inesperados durante el cambio')
+        assert(mode()==='error'&&clicks.join()==='B,A','External player chosen or attempt repeated')
+        assert(transitions.length===0,'Unexpected external menu or controls during the change')
     })
-    await test('Un duplicado del mismo idioma solo se intenta una vez',async()=>{
+    await test('Same-language duplicates are tried once',async()=>{
         run({A:[720,5],B:[1080,2]},{duplicate:true});await ready('B')
         fail();await ready('A')
         fail();await delay(130)
-        assert(mode()==='error'&&clicks.join()==='B,A','Se volvió a intentar un duplicado')
+        assert(mode()==='error'&&clicks.join()==='B,A','A duplicate was tried again')
     })
-    await test('La segunda fuente arranca con la mejor opción y cambia al fallar',async()=>{
+    await test('The second source starts with its best option and switches on failure',async()=>{
         run({A:[720,5],B:[1080,2]},{hl:true})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','No arrancó B de la segunda fuente')
-        assert(hidden()&&hosts.join()==='B','Se abrió un selector o cargó un medio innecesario')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','Failed to start B on second source')
+        assert(hidden()&&hosts.join()==='B','Picker opened or unnecessary media loaded')
         sendSynthetic(ep,'error')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','No recuperó con A de la segunda fuente')
-        assert(hidden()&&hosts.join()==='B,A','Se abrió un selector o se repitió la carga')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','Recovery with A on second source failed')
+        assert(hidden()&&hosts.join()==='B,A','Picker opened or repeated load')
         sendSynthetic(ep,'error')
         await delay(240)
-        assert(mode()==='error'&&hidden()&&hosts.join()==='B,A','Bucle al agotar la segunda fuente')
+        assert(mode()==='error'&&hidden()&&hosts.join()==='B,A','Unable to open message')
     })
-    await test('Un nativo sin historial sustituye a un externo activo sin historial',async()=>{
+    await test('An unmeasured native route replaces an unmeasured external player',async()=>{
         run({},{hasExternal:true,onlyNativeA:true,initial:'D',lockExternal:true})
         await ready('A')
-        assert(hosts.join()==='D,A'&&clicks.join()==='A'&&transitions.length===0,'Selección o transición incorrecta frente a un externo activo')
+        assert(hosts.join()==='D,A'&&clicks.join()==='A'&&transitions.length===0,'Wrong selection or transition from active external player')
     })
-    await test('Un nativo de 720p sustituye al externo activo con historial de 1080p',async()=>{
+    await test('Native 720p replaces an active external player with recorded 1080p',async()=>{
         run({A:[720,3],D:[1080,2]},{hasExternal:true,onlyNativeA:true,initial:'D',lockExternal:true})
         await ready('A')
-        assert(hosts.join()==='D,A'&&clicks.join()==='A'&&transitions.length===0,'Se priorizó el historial del externo')
+        assert(hosts.join()==='D,A'&&clicks.join()==='A'&&transitions.length===0,'External history took priority')
     })
-    await test('Una opción nativa única conserva la prioridad y oculta los controles ajenos',async()=>{
+    await test('A sole native option retains priority and hides external controls',async()=>{
         run({},{hasExternal:true,onlyNativeA:true,initial:'D',lockExternal:true})
         await ready('A')
         q('.np-settings').click()
         automaticOnly()
         q('.np-close').click()
         fail();await delay(150)
-        assert(clicks.join()==='A'&&mode()==='error','Se recurrió al externo')
+        assert(clicks.join()==='A'&&mode()==='error','External resource')
     })
-    await test('La ruta ganadora en un episodio no se impone al siguiente',async()=>{
+    await test('Winning routes are reassessed for each episode',async()=>{
         run({A:[720,5],B:[1080,2]});await ready('B')
         run({A:[1080,1],B:[720,2]},{number:4});await ready('A')
         q('.np-settings').click()
         automaticOnly()
     })
-    await test('Con solo un externo en JK, Auto informa sin abrir controles ajenos ni selector',async()=>{
+    await test('A sole external JK route shows Auto status without external controls or selectors',async()=>{
         run({},{hasExternal:true,noNative:true,initial:'D',lockExternal:true})
-        await ensure(()=>server()==='D'&&q('#video_box iframe',q('.np-episode').contentDocument),'No llegó el externo')
+        await ensure(()=>server()==='D'&&q('#video_box iframe',q('.np-episode').contentDocument),'External player missing')
         await delay(160)
         tick(4000)
-        await ensure(()=>mode()==='error','No se muestra el error controlado')
-        assert(hidden()&&transitions.length===0&&clicks.length===0,'Se activó un selector o un externo')
+        await ensure(()=>mode()==='error','Controlled error not shown')
+        assert(hidden()&&transitions.length===0&&clicks.length===0,'Selector or external player activated')
     })
-    await test('HL conectado sin vídeo pasa al servidor alternativo aunque no haya historial',async()=>{
+    await test('Connected HL without video tries another server even without history',async()=>{
         run({},{hl:true,connectedOnly:'A'})
         const ep=q('.np-episode')
-        await ensure(()=>ep.dataset.testHost==='A'&&q('.np-player').dataset.connected==='yes','No se confirmó la conexión inicial')
+        await ensure(()=>ep.dataset.testHost==='A'&&q('.np-player').dataset.connected==='yes','Initial connection not confirmed')
         await delay(80)
-        assert(mode()==='loading'&&hidden()&&!transitions.length,'Se activó un selector o externo al conectar')
+        assert(mode()==='loading'&&hidden()&&!transitions.length,'Selector or external player activated on connection')
         tick(25200)
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','No se recuperó en B al superar los 24 s')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','Recovery on B failed after 24 s')
         await delay(100)
-        assert(hidden()&&!transitions.length&&hosts.join()==='A,B','Se mostró el selector o el externo al recuperar')
+        assert(hidden()&&!transitions.length&&hosts.join()==='A,B','Selector or external player visible during recovery')
     })
-    await test('La recuperación entre catálogos conserva el idioma y la posición reales',async()=>{
+    await test('Cross-catalog recovery preserves actual language and position',async()=>{
         const requests=[]
         run({},{hasExternal:true,onlyNativeA:true,handleLanguage:true,fallback:(...args)=>{requests.push(args);return false}})
         await ready('A')
@@ -250,25 +250,25 @@ async function runAll(){
         media().currentTime=121
         media().dispatchEvent(new Event('timeupdate'))
         fail();await delay(125)
-        assert(requests.length===1&&requests[0].join()==='121,false,DUB','Se perdió el idioma o la posición')
-        assert(nekoRoutes.language==='DUB'&&mode()==='error','No se guardó la preferencia o se cambió el idioma')
+        assert(requests.length===1&&requests[0].join()==='121,false,DUB','Language or position lost')
+        assert(nekoRoutes.language==='DUB'&&mode()==='error','Preference was not kept or language changed')
         q('.np-settings').click()
         clickChoice('Subtítulos')
         await ready('A')
     })
-    await test('El error sin alternativas tampoco muestra controles ajenos',async()=>{
+    await test('Errors with no fallback hide third-party controls',async()=>{
         run({},{hasExternal:true,noNative:true,initial:'D',lockExternal:true})
-        await ensure(()=>server()==='D'&&q('#video_box iframe',q('.np-episode').contentDocument),'No llegó el externo')
+        await ensure(()=>server()==='D'&&q('#video_box iframe',q('.np-episode').contentDocument),'External player missing')
         await delay(160)
         tick(4000)
-        await ensure(()=>mode()==='error','No se muestra el error controlado')
+        await ensure(()=>mode()==='error','Controlled error not shown')
         q('.np-settings').click()
         automaticOnly()
-        assert(!clicks.length,'Se hizo una selección externa')
+        assert(!clicks.length,'External selection made')
     })
-    await test('Restaurar la posición sin recibir fotogramas no anula el plazo de recuperación',async()=>{
+    await test('Restoring position without frames keeps the recovery deadline',async()=>{
         run({A:[1080,2],B:[720,4]},{stuck:'A',resume:57})
-        await ensure(()=>media()?.dataset.host==='A','Falta vídeo inicial')
+        await ensure(()=>media()?.dataset.host==='A','Initial video missing')
         const v=media()
         v.readyState=1
         v.dispatchEvent(new Event('loadedmetadata'))
@@ -276,9 +276,9 @@ async function runAll(){
         v.dispatchEvent(new Event('timeupdate'))
         tick(26000)
         await ready('B')
-        assert(media().currentTime===57,'El cambio perdió el segundo de reanudación')
+        assert(media().currentTime===57,'Switch lost resume position')
     })
-    await test('Volver al segundo cero y cambiar de servidor conserva la posición',async()=>{
+    await test('Seeking to zero and switching servers preserves position',async()=>{
         const log=[]
         run({A:[1080,2],B:[720,4]},{report:t=>log.push(t)})
         await ready('A')
@@ -288,64 +288,64 @@ async function runAll(){
         const p=q('.np-progress')
         p.value=0;p.dispatchEvent(new Event('input'))
         p.dispatchEvent(new Event('change'))
-        assert(v.currentTime===0&&log.join()==='66,0','El reinicio explícito no se guardó una sola vez')
+        assert(v.currentTime===0&&log.join()==='66,0','Explicit restart was not saved once')
         fail()
         await ready('B')
-        assert(media().currentTime===0,'Salto al punto anterior al volver a cero')
+        assert(media().currentTime===0,'Jumped back to previous point after seeking to zero')
     })
-    await test('Cerrar ajustes en Auto tras un error de vídeo recupera la reproducción',async()=>{
+    await test('Closing Auto settings after video failure restores playback',async()=>{
         run({A:[1080,2],B:[720,4]});await ready('A')
         q('.np-settings').click()
         fail()
-        assert(!hidden()&&server()==='A','Se interrumpió la interacción con el panel')
-        // El usuario espera en el panel. El nuevo intento aún no se ha creado.
+        assert(!hidden()&&server()==='A','Interaction with the panel was interrupted')
+        // The user waits in the panel before a new attempt exists.
         tick(45000)
-        assert(!hidden()&&server()==='A','La espera cerró el panel de ajustes')
+        assert(!hidden()&&server()==='A','Waiting closed the settings panel')
         q('.np-close').click()
         await ready('B')
     })
-    await test('La recuperación entre catálogos respeta la pausa hasta que yo reanude',async()=>{
+    await test('Cross-catalog recovery stays paused until manual resume',async()=>{
         const requests=[]
         run({},{onlyNativeA:true,fallback:(...args)=>{requests.push(args);return false}})
         await ready('A')
         media().currentTime=134
         media().dispatchEvent(new Event('timeupdate'))
         q('.np-play').click()
-        assert(media().paused,'No quedó pausado el episodio original')
+        assert(media().paused,'The original episode was not paused')
         fail()
-        await ensure(()=>mode()==='error','No se intentó recuperar en otro catálogo')
-        assert(requests.length===1&&requests[0].join()==='134,true,SUB','Se perdió la pausa al pedir otra copia')
+        await ensure(()=>mode()==='error','No attempt was made to recover in another catalogue')
+        assert(requests.length===1&&requests[0].join()==='134,true,SUB','Requesting another copy lost pause')
         const [resume,startPaused]=requests[0],log=[]
         run({},{resume,startPaused,report:t=>log.push(t)})
         await ready('A')
-        assert(media().paused&&media().currentTime===134&&!log.length,'La nueva copia arrancó sola o perdió la posición')
+        assert(media().paused&&media().currentTime===134&&!log.length,'New copy started automatically or lost position')
         window.dispatchEvent(new CustomEvent('neko-transport',{detail:'forward'}))
-        assert(media().paused&&log.join()==='144','No se conservó el avance manual mientras seguía en pausa')
+        assert(media().paused&&log.join()==='144','Manual seek while paused lost')
         q('.np-play').click()
-        assert(!media().paused,'No se pudo reanudar tras recuperar en pausa')
+        assert(!media().paused,'Could not resume after paused recovery')
     })
-    await test('Una copia integrada en pausa rechaza el arranque tardío del visor',async()=>{
+    await test('Paused integrated copies reject late viewer starts',async()=>{
         run({},{hl:true,source:'av',resume:134,startPaused:true})
-        await ensure(()=>mode()==='media','No se montó la copia integrada')
+        await ensure(()=>mode()==='media','Missing integrated copy')
         const frame=q('.np-episode'),requests=[]
         frame.contentWindow.postMessage=packet=>requests.push(packet.type)
         sendSynthetic(frame,'playing',{currentTime:134})
-        assert(requests.join()==='pause','El visor integrado arrancó sin autorización')
+        assert(requests.join()==='pause','Integrated viewer started without permission')
         sendSynthetic(frame,'pause',{currentTime:134,paused:true})
         q('.np-play').click()
-        assert(requests.join()==='pause,play','No se reanudó el visor integrado')
+        assert(requests.join()==='pause,play','Integrated viewer failed to resume')
     })
-    await test('La recuperación automática conserva la pausa y permite reanudar',async()=>{
+    await test('Automatic recovery preserves pause and supports resume',async()=>{
         run({A:[1080,2],B:[720,4]});await ready('A')
         q('.np-play').click()
-        assert(media().paused,'No pausado')
+        assert(media().paused,'Not paused')
         fail()
         await ready('B')
-        assert(media().paused,'Se deshizo la pausa')
+        assert(media().paused,'Pause undone')
         q('.np-play').click()
-        assert(!media().paused,'No se pudo reproducir después del cambio')
+        assert(!media().paused,'Playback failed after switching')
     })
-    await test('Continuar tras waiting con timeupdate limpia el bloqueo si no llega otro playing',async()=>{
+    await test('A timeupdate after waiting clears the stall without another playing event',async()=>{
         run({A:[1080,2],B:[720,4]});await ready('A')
         const v=media()
         v.readyState=2
@@ -354,36 +354,36 @@ async function runAll(){
         v.currentTime+=1; v.readyState=4
         v.dispatchEvent(new Event('timeupdate'))
         await delay(420)
-        assert(!q('.np-player').classList.contains('np-wait'),'Se mantiene el indicador de espera')
+        assert(!q('.np-player').classList.contains('np-wait'),'Waiting indicator stuck')
     })
-    await test('Un episodio nuevo no puede heredar los números de anterior y siguiente del viejo',async()=>{
+    await test('New episodes never inherit previous and next numbers',async()=>{
         run({}, {info:{prev:'2',next:'4'}});await ready('A')
         q('.np-next').click()
-        assert(config.dest.number==='4'&&!config.dest.next&&!config.dest.prev,'Navegación obsoleta '+JSON.stringify(config.dest))
+        assert(config.dest.number==='4'&&!config.dest.next&&!config.dest.prev,'Stale navigation '+JSON.stringify(config.dest))
     })
-    await test('Cambiar la preferencia en un fallo aplazado no interrumpe la recuperación',async()=>{
+    await test('Changing preferences during a deferred failure preserves recovery',async()=>{
         run();await ready('A')
         q('.np-settings').click()
         fail()
         clickChoice('Calidad')
-        assert(!hidden()&&server()==='A','Se cerraron los ajustes prematuramente')
+        assert(!hidden()&&server()==='A','Settings closed prematurely')
         q('.np-close').click()
         await ready('B')
         fail()
         await delay(110)
-        assert(mode()==='error'&&clicks.join()==='B','Se repitió una opción fallida')
+        assert(mode()==='error'&&clicks.join()==='B','A failed option was repeated')
     })
-    await test('Un fallo con la ventana oculta se recupera al volver',async()=>{
+    await test('Hidden window failures recover on return',async()=>{
         run();await ready('A')
         config.hidden=true
         document.dispatchEvent(new Event('visibilitychange'))
         fail()
-        assert(server()==='A'&&mode()!=='error','Se intentó cambiar estando oculto')
+        assert(server()==='A'&&mode()!=='error','Automatic change attempted while hidden')
         config.hidden=false
         document.dispatchEvent(new Event('visibilitychange'))
         await ready('B')
     })
-    await test('Una posición cero transitoria no borra el progreso',async()=>{
+    await test('Transient zero positions preserve progress',async()=>{
         const log=[]
         run({},{report:t=>log.push(t)})
         await ready('A')
@@ -393,38 +393,38 @@ async function runAll(){
         v.currentTime=0
         fail()
         await ready('B')
-        assert(media().currentTime===18&&!log.includes(0),'Se perdió el progreso pese a no haber solicitado el reinicio')
+        assert(media().currentTime===18&&!log.includes(0),'Lost progress without explicit restart')
     })
-    await test('Un fallo confirmado antes de recibir metadatos activa la alternativa inmediata',async()=>{
+    await test('Confirmed failures before metadata trigger immediate fallback',async()=>{
         run({},{hl:true,connectedOnly:'A'})
         const frame=q('.np-episode')
-        await ensure(()=>q('.np-player').dataset.connected==='yes','Falta el saludo inicial')
+        await ensure(()=>q('.np-player').dataset.connected==='yes','Initial greeting missing')
         const unavailable={duration:NaN,readyState:0,currentTime:0}
         sendSynthetic(frame,'error',{...unavailable,token:'obsoleto'})
-        assert(hosts.join()==='A','Se aceptó un error ajeno al intento activo')
+        assert(hosts.join()==='A','Accepted unrelated failure')
         sendSynthetic(frame,'error',unavailable)
-        await ensure(()=>mode()==='media'&&frame.dataset.testHost==='B','No recuperó el vídeo')
-        assert(hidden()&&!transitions.length&&hosts.join()==='A,B','Apertura inesperada o reintentos adicionales')
+        await ensure(()=>mode()==='media'&&frame.dataset.testHost==='B','Video did not recover')
+        assert(hidden()&&!transitions.length&&hosts.join()==='A,B','Unexpected opening or additional retry')
     })
-    await test('Una pausa prolongada no obliga a cambiar de vídeo',async()=>{
+    await test('Long pauses do not force a video change',async()=>{
         run();await ready('A')
         tick(800)
         q('.np-play').click()
         tick(45000)
-        assert(media().paused&&server()==='A'&&mode()==='media','Una pausa se interpretó como un bloqueo')
+        assert(media().paused&&server()==='A'&&mode()==='media','Pause treated as a stall')
         q('.np-play').click()
-        assert(!media().paused,'No reanudó el episodio')
+        assert(!media().paused,'Episode failed to resume')
     })
-    await test('Una imagen congelada sin evento de espera se recupera una sola vez',async()=>{
+    await test('Frozen frames without a waiting event recover once',async()=>{
         run();await ready('A')
         media().currentTime=47
         media().dispatchEvent(new Event('timeupdate'))
         tick(1000)
         tick(14500)
         await ready('B')
-        assert(clicks.join()==='B'&&media().currentTime===47,'Se perdió el segundo o se repitió la recuperación')
+        assert(clicks.join()==='B'&&media().currentTime===47,'Position lost or recovery repeated')
     })
-    await test('Un salto sin respuesta tiene plazo propio y conserva el último destino',async()=>{
+    await test('Unresponsive seeks have a dedicated deadline and retain the latest target',async()=>{
         run()
         await ready('A')
         const v=media()
@@ -435,12 +435,12 @@ async function runAll(){
         v.currentTime=96
         v.dispatchEvent(new Event('seeking'))
         tick(12000)
-        assert(!clicks.length,'Se usó el reloj del primer salto')
+        assert(!clicks.length,'Used first seek timer')
         tick(6500)
         await ready('B')
-        assert(media().currentTime===96&&clicks.join()==='B','No se recuperó el último destino')
+        assert(media().currentTime===96&&clicks.join()==='B','Last destination not recovered')
     })
-    await test('La tercera espera reciente permite antes una alternativa probada',async()=>{
+    await test('Three recent waits allow earlier proven fallback',async()=>{
         run({A:[1080,1],B:[720,2]})
         await ready('A')
         const v=media()
@@ -454,9 +454,9 @@ async function runAll(){
         v.dispatchEvent(new Event('waiting'))
         tick(4700)
         await ready('B')
-        assert(media().currentTime===124&&clicks.join()==='B','La alternativa no conservó el segundo')
+        assert(media().currentTime===124&&clicks.join()==='B','Fallback lost position')
     })
-    await test('Una alternativa sin evidencia no se elige por tres cortes breves',async()=>{
+    await test('Three brief stalls never select unverified alternatives',async()=>{
         run()
         await ready('A')
         const v=media()
@@ -467,94 +467,94 @@ async function runAll(){
             v.currentTime++
             v.dispatchEvent(new Event('playing'))
         }
-        assert(!clicks.length,'Se interrumpió para probar una ruta desconocida')
+        assert(!clicks.length,'Interrupted playback for untested route')
     })
-    await test('La conexión sin fotogramas tiene un plazo y una alternativa automática',async()=>{
+    await test('Connections without frames have a deadline and automatic fallback',async()=>{
         run({},{hl:true,source:'av',connectedOnly:'A'})
         const ep=q('.np-episode')
-        await ensure(()=>q('.np-player').dataset.connected==='yes','Falta la conexión inicial')
+        await ensure(()=>q('.np-player').dataset.connected==='yes','Initial connection missing')
         tick(7000)
-        assert(hosts.join()==='A','Se agotó el intento demasiado pronto')
+        assert(hosts.join()==='A','The attempt ran out too soon')
         tick(3600)
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','No se inició la alternativa')
-        assert(hidden()&&hosts.join()==='A,B'&&!transitions.length,'Apareció un selector o se cargó dos veces')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','The alternative was not initiated')
+        assert(hidden()&&hosts.join()==='A,B'&&!transitions.length,'Picker appeared or duplicate load')
     })
-    await test('Una copia repetida y un enlace no autorizado se descartan antes de navegar',async()=>{
+    await test('Reject duplicate copies and unauthorized links before navigation',async()=>{
         const link={url:'https://a.invalid/embed/demo'}
         const embeds={SUB:[{url:'https://notallowed.invalid/embed/video'},link,{url:link.url+'#fragment'},{url:'https://b.invalid/embed/demo'}]}
         run({},{hl:true,source:'tio',embeds})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','No se inició el primer vídeo válido')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','The first valid video was not started')
         sendSynthetic(ep,'error')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','No arrancó la alternativa independiente')
-        assert(hosts.join()==='A,B','Se abrió una dirección no admitida o repetida')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='B','Independent fallback failed to start')
+        assert(hosts.join()==='A,B','Unsupported or repeated address opened')
     })
-    await test('El idioma efectivo de una copia prevalece y se conserva en un solo reintento',async()=>{
+    await test('Honor effective language and preserve it across a single retry',async()=>{
         const requests=[]
         run({},{hl:true,source:'av',info:{preferredLanguage:'DUB'},fallback:(...args)=>{requests.push(args);return true}})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='C','No se montó la pista solicitada')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='C','The requested track was not set up')
         sendSynthetic(ep,'timeupdate',{currentTime:61})
         sendSynthetic(ep,'error')
         sendSynthetic(ep,'error')
         tick(45000)
-        assert(hosts.join()==='C'&&requests.length===1&&requests[0].join()==='61,false,DUB','Reintento repetido o pérdida de audio')
+        assert(hosts.join()==='C'&&requests.length===1&&requests[0].join()==='61,false,DUB','Repeated retrying or loss of audio')
     })
-    await test('Cambiar el idioma en una copia actualiza la preferencia de anime y la recuperación',async()=>{
+    await test('Changing copy language updates anime preference and recovery',async()=>{
         const requests=[]
         run({},{hl:true,source:'av',fallback:(...args)=>{requests.push(args);return false}})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','No arrancó el episodio')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','Episode failed to start')
         q('.np-settings').click()
         clickChoice('Doblado')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='C','No se seleccionó Doblado')
-        assert(nekoRoutes.language==='DUB'&&nekoRoutes.trackFor('tio')==='DUB'&&nekoRoutes.trackFor('hl')==='SUB','Se mezclaron preferencias')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='C','Dubbed audio not selected')
+        assert(nekoRoutes.language==='DUB'&&nekoRoutes.trackFor('tio')==='DUB'&&nekoRoutes.trackFor('hl')==='SUB','Preferences mixed')
         sendSynthetic(ep,'error')
-        assert(requests[0]?.[2]==='DUB'&&hosts.join()==='A,C','Se recuperó en otro idioma')
+        assert(requests[0]?.[2]==='DUB'&&hosts.join()==='A,C','Recovered in a different language')
     })
-    await test('El vídeo integrado no ofrece abrir una página externa ni cede los ajustes',async()=>{
-        run({},{hl:true,source:'ht',openOriginal:()=>{throw Error('Enlace ajeno')}})
+    await test('Integrated video keeps settings and offers no external page',async()=>{
+        run({},{hl:true,source:'ht',openOriginal:()=>{throw Error('Unrelated link')}})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','No se conectó el vídeo integrado')
+        await ensure(()=>mode()==='media'&&ep.dataset.testHost==='A','The integrated video was not connected')
         q('.np-settings').click()
         automaticOnly()
-        assert(!q('.np-player a,.np-player [title*="navegador"]'),'Se ofreció abrir un navegador')
+        assert(!q('.np-player a,.np-player [title*="navegador"]'),'Offered to open a browser')
     })
-    await test('Las métricas del fotograma remoto solo se guardan tras reproducir',async()=>{
+    await test('Save remote frame measurements only after playback',async()=>{
         run({},{hl:true})
         const ep=q('.np-episode')
-        await ensure(()=>mode()==='media','No se inició el vídeo')
-        assert(!nekoRoutes.read('hl/sub/a.invalid'),'Se infirió la calidad antes de reproducir')
+        await ensure(()=>mode()==='media','The video was not started')
+        assert(!nekoRoutes.read('hl/sub/a.invalid'),'Quality inferred before playback')
         sendSynthetic(ep,'timeupdate',{frames:400,dropped:16,currentTime:21})
         tick(4500)
         dispose();dispose=null
         const result=nekoRoutes.read('hl/sub/a.invalid')
-        assert(result?.mean===720&&Math.abs(result.loss-.04)<.001,'No se registró la resolución o la pérdida de fotogramas')
+        assert(result?.mean===720&&Math.abs(result.loss-.04)<.001,'Resolution or frame loss not recorded')
     })
-    await test('Película sin episodios, atajos de navegación ni avance por datos erróneos',async()=>{
+    await test('Movies omit episode navigation, shortcuts and erroneous auto-advance',async()=>{
         const info={presentation:'film',type:'Película',year:'2016'}
-        assert(nekoLoader(nekoIcon,info).textContent==='Cargando película…','El inicio previo a la consulta usa lenguaje de serie')
-        assert(!/episodio/i.test(nekoLoader(nekoIcon,{}).textContent),'Se anuncia un episodio sin datos')
+        assert(nekoLoader(nekoIcon,info).textContent==='Cargando película…','Startup used series terminology before lookup')
+        assert(!/episodio/i.test(nekoLoader(nekoIcon,{}).textContent),'An episode without data is announced')
         run({},{autoplay:true,number:1,info,metadata:item=>Object.assign(item,{next:'2',prev:'3',title:'Título actualizado'})})
         await ready('A')
-        assert(q('.np-title span').textContent==='Película · 2016','Falta el formato y año')
-        assert(q('.np-episode').title==='Título actualizado · Película · 2016','Título accesible incorrecto')
-        assert(q('.np-details .glyph-cinema')&&q('.np-details').title==='Ver ficha','Falta el acceso a la ficha')
-        assert(!q('.np-prev,.np-next,.np-outside-next,.np-outside-prev'),'Controles de episodios en una película')
+        assert(q('.np-title span').textContent==='Película · 2016','Missing format and year')
+        assert(q('.np-episode').title==='Título actualizado · Película · 2016','Wrong accessible title')
+        assert(q('.np-details .glyph-cinema')&&q('.np-details').title==='Ver ficha','Missing details control')
+        assert(!q('.np-prev,.np-next,.np-outside-next,.np-outside-prev'),'Episode controls shown for a movie')
         for(const key of ['n','p'])window.dispatchEvent(new KeyboardEvent('keydown',{key}))
-        assert(!config.dest,'El teclado abrió otra parte')
+        assert(!config.dest,'The keyboard opened another part')
         q('.np-details').click()
-        assert(config.opened?.number==='1','El reproductor no abrió la ficha correcta')
+        assert(config.opened?.number==='1','Player opened wrong details')
         media().dispatchEvent(new Event('ended'))
-        assert(!q('.np-countdown,.np-number')&&q('.np-credits')&&!config.dest,'Hubo cuenta atrás o fin episódico')
-        assert(!/episodio|capítulo/i.test(q('.np-player').textContent),'Aparece texto de una serie')
+        assert(!q('.np-countdown,.np-number')&&q('.np-credits')&&!config.dest,'Unexpected countdown or episodic ending')
+        assert(!/episodio|capítulo/i.test(q('.np-player').textContent),'Text from a series appears')
     })
-    await test('Fin de la película con título largo, repetición y vuelta a la ficha',async()=>{
+    await test('Long movie titles at completion, replay and return to details',async()=>{
         const reports=[]
         run({},{number:1,resume:830,info:{presentation:'film',title:'Una historia con un título especialmente largo para la pantalla final de una película'},report:t=>reports.push(t)})
-        assert(q('.np-loading span').textContent==='Retomando la película…','Etiqueta de reanudación incorrecta')
+        assert(q('.np-loading span').textContent==='Retomando la película…','Wrong resume label')
         await ready('A')
-        assert(media().currentTime===830,'No se retomó el minuto correcto')
+        assert(media().currentTime===830,'Wrong resume time')
         const finish=()=>{
             media().currentTime=media().duration
             media().ended=true
@@ -562,69 +562,69 @@ async function runAll(){
         }
         finish()
         const box=q('.np-credits')?.getBoundingClientRect()
-        assert(box?.top>=q('.np-top').getBoundingClientRect().bottom&&box?.bottom<=innerHeight,'El título y las acciones se salen del espacio disponible')
-        assert(document.activeElement===q('.np-finale .np-primary'),'El botón principal no recibe el foco')
-        assert(q('.np-kicker').textContent==='Fin de la película'&&reports.at(-1)===1410,'Fin o progreso incorrectos')
+        assert(box?.top>=q('.np-top').getBoundingClientRect().bottom&&box?.bottom<=innerHeight,'Title and actions overflow')
+        assert(document.activeElement===q('.np-finale .np-primary'),'The main button does not receive the focus')
+        assert(q('.np-kicker').textContent==='Fin de la película'&&reports.at(-1)===1410,'Wrong end or progress')
         q('.np-credits .np-secondary').click()
-        assert(mode()==='media'&&media().currentTime===0&&reports.at(-1)===0,'No volvió al principio')
+        assert(mode()==='media'&&media().currentTime===0&&reports.at(-1)===0,'Failed to return to start')
         finish()
         q('.np-credits .np-primary').click()
-        assert(config.opened?.presentation==='film','La acción principal no abre la ficha')
+        assert(config.opened?.presentation==='film','Primary action does not open details')
     })
-    await test('La hora estimada se adapta a la pausa, velocidad y posición',async()=>{
+    await test('Estimated finish time adjusts to pause, speed and position',async()=>{
         run({},{info:{presentation:'film'}})
         await ready('A')
         const label=()=>q('.np-estimate').textContent
         const initial=label()
-        assert(/^Termina (mañana )?a las \d\d:\d\d$/.test(initial),'No se muestra la hora prevista')
+        assert(/^Termina (mañana )?a las \d\d:\d\d$/.test(initial),'Missing estimated finish time')
         q('.np-play').click()
-        assert(label()==='Quedan 24 min','Tiempo incorrecto en pausa')
+        assert(label()==='Quedan 24 min','Incorrect pause time')
         q('.np-settings').click()
         clickChoice('2×')
-        assert(nekoPlaybackSpeed()===2&&label()==='Quedan 12 min','La estimación no se adapta a la velocidad')
+        assert(nekoPlaybackSpeed()===2&&label()==='Quedan 12 min','The estimate does not match the speed')
         clickChoice('1×')
         q('.np-close').click()
         q('.np-progress').value='1359'
         q('.np-progress').dispatchEvent(new Event('input'))
-        assert(label()==='Queda 1 min','La estimación no sigue la búsqueda en la línea de tiempo')
+        assert(label()==='Queda 1 min','Estimate ignores timeline seek')
         q('.np-play').click()
-        assert(label().startsWith('Termina ')&&label()!==initial,'No reaparece la hora tras reanudar')
+        assert(label().startsWith('Termina ')&&label()!==initial,'Finish time absent after resuming')
     })
-    await test('Especial unitario en un visor integrado sin enlaces de capítulo',async()=>{
+    await test('Standalone special in an integrated viewer without episode links',async()=>{
         run({},{hl:true,source:'ht',connectedOnly:'A',autoplay:true,info:{presentation:'single',type:'OVA',prev:'2',next:'4'}})
-        await ensure(()=>mode()==='external','El visor no se integró')
-        assert(!q('.np-outside-next,.np-outside-prev,.np-prev,.np-next')&&q('.np-outside-full'),'Controles del visor incorrectos')
-        assert(q('.np-title span').textContent==='OVA'&&!/episodio/i.test(q('.np-player').textContent),'Etiqueta incorrecta en la OVA')
+        await ensure(()=>mode()==='external','The viewer was not integrated')
+        assert(!q('.np-outside-next,.np-outside-prev,.np-prev,.np-next')&&q('.np-outside-full'),'Incorrect viewer controls')
+        assert(q('.np-title span').textContent==='OVA'&&!/episodio/i.test(q('.np-player').textContent),'Wrong label in OVA')
         const frame=q('.np-episode')
         sendSynthetic(frame,'playing')
         sendSynthetic(frame,'ended',{ended:true,paused:true,currentTime:1240})
-        assert(q('.np-credits')&&!q('.np-countdown,.np-number')&&!config.dest,'Pasó a otro vídeo')
-        assert(q('.np-kicker').textContent==='Fin de la OVA','El cierre no refleja el formato especial')
+        assert(q('.np-credits')&&!q('.np-countdown,.np-number')&&!config.dest,'Advanced to another video')
+        assert(q('.np-kicker').textContent==='Fin de la OVA','The closure does not reflect the special format')
     })
-    await test('Las películas divididas conservan las partes reales y terminan sin contar episodios',async()=>{
+    await test('Multipart movies keep actual parts and finish without episode counts',async()=>{
         run({},{number:1,info:{presentation:'parts',next:'2'}})
         await ready('A')
-        assert(q('.np-title span').textContent==='Parte 1'&&q('.np-details').title==='Ver partes','No se presenta como parte')
-        assert(q('.np-next').title==='Siguiente parte (N)'&&!/episodio/i.test(q('.np-player').textContent),'Avance incorrecto')
+        assert(q('.np-title span').textContent==='Parte 1'&&q('.np-details').title==='Ver partes','Not presented as a part')
+        assert(q('.np-next').title==='Siguiente parte (N)'&&!/episodio/i.test(q('.np-player').textContent),'Incorrect progress')
         media().dispatchEvent(new Event('ended'))
-        assert(q('.np-kicker').textContent==='Siguiente parte'&&q('.np-number').textContent==='02','No se indica la parte siguiente')
+        assert(q('.np-kicker').textContent==='Siguiente parte'&&q('.np-number').textContent==='02','Missing next part indicator')
         q('.np-primary').click()
-        assert(config.dest?.presentation==='parts'&&config.dest?.number==='2','Destino incorrecto')
+        assert(config.dest?.presentation==='parts'&&config.dest?.number==='2','Incorrect destination')
         run({},{number:2,info:{presentation:'parts',prev:'1'},autoplay:true})
         await ready('A')
         media().dispatchEvent(new Event('ended'))
-        assert(q('.np-credits')&&q('.np-kicker').textContent==='Fin de la película'&&!q('.np-countdown,.np-number'),'La última parte no llega al fin de la película')
-        assert(q('.np-secondary').textContent==='Repetir parte','La repetición de la parte se anuncia como película completa')
+        assert(q('.np-credits')&&q('.np-kicker').textContent==='Fin de la película'&&!q('.np-countdown,.np-number'),'Final part failed to reach movie end')
+        assert(q('.np-secondary').textContent==='Repetir parte','Part replay announced as full movie')
     })
-    await test('Un episodio terminado con la ventana oculta espera la decisión del usuario',async()=>{
+    await test('Episodes ending in hidden windows await user choice',async()=>{
         run({},{autoplay:true,info:{next:'4'}})
         await ready('A')
         config.hidden=true
         document.dispatchEvent(new Event('visibilitychange'))
         media().dispatchEvent(new Event('ended'))
-        assert(mode()==='ended'&&!q('.np-countdown')&&!config.dest,'Avanzó en segundo plano')
+        assert(mode()==='ended'&&!q('.np-countdown')&&!config.dest,'Advanced in background')
         q('.np-finale .np-primary').click()
-        assert(config.dest?.number==='4','Falta el botón para continuar')
+        assert(config.dest?.number==='4','Missing button to continue')
     })
     const atEnd=(left=5.75)=>{
         const video=media()
@@ -639,177 +639,177 @@ async function runAll(){
     }
     const transport=detail=>window.dispatchEvent(new CustomEvent('neko-transport',{detail}))
     const esc=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}))
-    await test('La ventana flotante conserva el mismo documento y ofrece regreso por teclado',async()=>{
+    await test('Floating windows retain their document and support keyboard return',async()=>{
         run({},{autoplay:true,info:{next:'4'}})
         await ready('A')
         const v=media(),frame=q('.np-episode')
         try{
             v.currentTime=197.5
             q('.np-mini').click()
-            assert(document.body.classList.contains('mini')&&q('.np-outside-mini .glyph-expandVideo'),'No se activó la miniatura')
-            assert(q('.np-outside-mini').offsetWidth&&!q('.np-mini').offsetWidth,'Falta el botón de regreso')
+            assert(document.body.classList.contains('mini')&&q('.np-outside-mini .glyph-expandVideo'),'Floating player inactive')
+            assert(q('.np-outside-mini').offsetWidth&&!q('.np-mini').offsetWidth,'Missing Return button')
             q('.np-settings').click()
             esc()
-            assert(hidden()&&document.body.classList.contains('mini'),'Escape no cerró solo el panel')
+            assert(hidden()&&document.body.classList.contains('mini'),'Escape closed more than the panel')
             esc()
-            assert(!document.body.classList.contains('mini')&&v===media()&&frame===q('.np-episode'),'Se volvió a crear el visor')
-            assert(!v.paused&&v.currentTime===197.5&&!clicks.length,'Se reinició el vídeo en la transición')
+            assert(!document.body.classList.contains('mini')&&v===media()&&frame===q('.np-episode'),'Recreated the viewer')
+            assert(!v.paused&&v.currentTime===197.5&&!clicks.length,'Transition restarted video')
             q('.np-mini').click()
             atEnd(5)
-            assert(!q('.np-cancel').hasAttribute('aria-keyshortcuts'),'Cancelar anuncia un atajo ocupado')
+            assert(!q('.np-cancel').hasAttribute('aria-keyshortcuts'),'Cancel announces a conflicting shortcut')
             esc()
-            assert(q('.np-cancel')?.getAttribute('aria-keyshortcuts')==='Escape','El regreso perdió el aviso o su atajo')
+            assert(q('.np-cancel')?.getAttribute('aria-keyshortcuts')==='Escape','Return lost prompt or shortcut')
             q('.np-cancel').click()
             ended()
-            assert(!config.dest,'Cancelar no detuvo el avance')
+            assert(!config.dest,'Cancel failed to stop advance')
         }finally{document.body.classList.remove('mini')}
     })
-    await test('El mando controla el vídeo activo y se desconecta al cerrarlo',async()=>{
+    await test('Remote controls the active video and disconnects on close',async()=>{
         run({},{info:{next:'4',prev:'2'}})
         await ready('A')
         const v=media()
         v.currentTime=22.5
         transport('rewind')
-        assert(v.currentTime===12.5,'Retroceso incorrecto')
+        assert(v.currentTime===12.5,'Incorrect rewind')
         transport('forward')
-        assert(v.currentTime===22.5,'Avance incorrecto')
+        assert(v.currentTime===22.5,'Incorrect progress')
         transport('pause')
         transport('pause')
-        assert(v.paused,'Dos pausas lo reiniciaron')
+        assert(v.paused,'Pausing twice restarted playback')
         transport('toggle')
-        assert(!v.paused,'No se reanudó')
+        assert(!v.paused,'It did not resume')
         transport('previous')
-        assert(config.dest.number==='2','Falta el episodio anterior')
+        assert(config.dest.number==='2','Missing the previous episode')
         transport('next')
-        assert(config.dest.number==='4','Falta el episodio siguiente')
+        assert(config.dest.number==='4','Next episode missing')
         dispose()
         transport('previous')
-        assert(config.dest.number==='4','Respondió un reproductor cerrado')
+        assert(config.dest.number==='4','Closed player responded')
     })
-    await test('Los estados de la barra se limitan a 1 Hz durante la reproducción',async()=>{
+    await test('Status bar updates stay at 1 Hz during playback',async()=>{
         const pulses=[]
         run({},{pulse:x=>pulses.push(x)})
         await ready('A')
-        assert(pulses.at(-1).mode==='media'&&!pulses.at(-1).paused,'Falta el estado de reproducción')
+        assert(pulses.at(-1).mode==='media'&&!pulses.at(-1).paused,'Playback status missing')
         const count=pulses.length
         for(let i=0;i<12;i++)atEnd(200-i)
-        assert(pulses.length===count,'Se repitieron mensajes sin cambios')
+        assert(pulses.length===count,'Messages were repeated unchanged')
         tick(1020)
         atEnd(170)
-        assert(pulses.length===count+1&&pulses.at(-1).seconds===1240&&pulses.at(-1).duration===1410,'Posición o frecuencia incorrecta')
+        assert(pulses.length===count+1&&pulses.at(-1).seconds===1240&&pulses.at(-1).duration===1410,'Wrong position or frequency')
         transport('pause')
-        assert(pulses.at(-1).paused,'Falta el cambio de estado inmediato')
+        assert(pulses.at(-1).paused,'Lack of immediate change of state')
         transport('rewind')
         media().dispatchEvent(new Event('seeked'))
-        assert(pulses.at(-1).paused&&pulses.at(-1).seconds===1230,'Falta la posición elegida en pausa')
+        assert(pulses.at(-1).paused&&pulses.at(-1).seconds===1230,'The chosen pause position is missing')
         transport('toggle')
         ended()
-        assert(pulses.at(-1).mode==='ended'&&pulses.at(-1).paused,'Falta el estado del final')
+        assert(pulses.at(-1).mode==='ended'&&pulses.at(-1).paused,'The state of the end is missing')
     })
-    await test('El temporizador de un episodio se consume después de decidir el avance',async()=>{
+    await test('Episode timer clears after the advance decision',async()=>{
         let finished=0
         run({},{autoplay:false,info:{next:'4'},finished:()=>{finished++;config.autoplay=true}})
         await ready('A')
         atEnd(4)
         ended()
         ended()
-        assert(finished===1&&!config.dest&&mode()==='ended','Se avanzó tras consumir el temporizador o se avisó dos veces')
+        assert(finished===1&&!config.dest&&mode()==='ended','Advanced after timer elapsed or notified twice')
     })
-    await test('El aviso conserva el foco, sigue al vídeo y solo confirma una reserva lista',async()=>{
+    await test('Prompts retain focus, follow playback and confirm only ready standby',async()=>{
         run({},{autoplay:true,info:{next:'4'}})
         await ready('A')
         const player=q('.np-player')
         const test=nekoAdvance({player,icon:nekoIcon,next:()=>'4',parts:false,cancel(){test.hide()}})
         player.focus()
         test.update(7,false)
-        assert(!q('.np-countdown'),'Aviso prematuro')
+        assert(!q('.np-countdown'),'Premature warning')
         test.update(5.8,false)
-        assert(q('.np-prepared').hidden&&document.activeElement===player,'Reserva incompleta o foco robado')
+        assert(q('.np-prepared').hidden&&document.activeElement===player,'Incomplete reservation or stolen focus')
         const stop=q('.np-cancel')
         stop.focus()
         test.update(2.3,true)
-        assert(!q('.np-prepared').hidden&&q('.np-countdown [role=timer]').textContent==='3 s','La reserva no actualizó el estado')
-        assert(document.activeElement===stop&&document.querySelectorAll('.np-countdown').length===1,'Se duplicó el aviso o se perdió el foco')
+        assert(!q('.np-prepared').hidden&&q('.np-countdown [role=timer]').textContent==='3 s','Standby did not update status')
+        assert(document.activeElement===stop&&document.querySelectorAll('.np-countdown').length===1,'Doubled the warning or lost focus')
         const rect=stop.getBoundingClientRect()
-        assert(rect.top>=q('.np-top').getBoundingClientRect().bottom-1&&rect.bottom<innerHeight/2&&rect.right<=innerWidth,'El botón tapa otros controles o queda fuera de vista')
+        assert(rect.top>=q('.np-top').getBoundingClientRect().bottom-1&&rect.bottom<innerHeight/2&&rect.right<=innerWidth,'The button covers other controls or is out of sight')
         stop.click()
-        assert(!q('.np-countdown')&&document.activeElement===player,'No se devolvió el foco')
+        assert(!q('.np-countdown')&&document.activeElement===player,'No focus returned')
     })
-    await test('Ocultar la ventana durante el aviso cancela el avance de este episodio',async()=>{
+    await test('Hiding a window during the prompt cancels advance for that episode',async()=>{
         run({},{autoplay:true,info:{next:'4'}})
         await ready('A')
         atEnd()
-        assert(q('.np-countdown'),'Faltó el contador inicial')
+        assert(q('.np-countdown'),'The initial counter failed')
         config.hidden=true
         document.dispatchEvent(new Event('visibilitychange'))
-        assert(!q('.np-countdown')&&!config.dest,'El contador sigue activo')
+        assert(!q('.np-countdown')&&!config.dest,'The counter is still active')
         config.hidden=false
         document.dispatchEvent(new Event('visibilitychange'))
         atEnd(1)
         ended()
-        assert(mode()==='ended'&&!config.dest,'Avanzó al recuperar la ventana')
+        assert(mode()==='ended'&&!config.dest,'Advanced when window returned')
     })
-    await test('En primer plano el aviso precede al final y el siguiente episodio se inicia en ended',async()=>{
+    await test('Foreground prompts precede completion and the next episode starts on ended',async()=>{
         run({},{autoplay:true,info:{next:'4'}})
         await ready('A')
         atEnd(8)
-        assert(!q('.np-countdown')&&!config.dest,'El aviso apareció antes de los últimos seis segundos')
+        assert(!q('.np-countdown')&&!config.dest,'The warning appeared before the last six seconds')
         atEnd()
-        assert(q('.np-countdown [role=timer]')?.textContent==='6 s'&&q('.np-countdown b')?.textContent==='Episodio 4','Falta el aviso previo con el número correcto')
+        assert(q('.np-countdown [role=timer]')?.textContent==='6 s'&&q('.np-countdown b')?.textContent==='Episodio 4','Missing advance notice with the correct number')
         atEnd(.18)
-        assert(!config.dest&&mode()==='media','Se omitió el final del vídeo')
+        assert(!config.dest&&mode()==='media','The end of the video was omitted')
         ended()
-        assert(config.dest?.number==='4'&&!q('.np-countdown'),'Se añadió una espera después de ended')
+        assert(config.dest?.number==='4'&&!q('.np-countdown'),'Added a wait after ended')
     })
     for(const method of ['clic','Esc']){
-        await test('Cancelar con '+method+' conserva el final y permite avanzar a mano',async()=>{
+        await test('Cancel with '+method+' preserves the ending and allows manual advance',async()=>{
             run({},{autoplay:true,info:{next:'4'}})
             await ready('A')
             atEnd(3)
             if(method==='clic')q('.np-cancel').click()
             else window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}))
             atEnd(1)
-            assert(!q('.np-countdown')&&!config.dest,'Se reactivó un aviso cancelado')
+            assert(!q('.np-countdown')&&!config.dest,'A cancelled notice was reactivated')
             ended()
-            assert(mode()==='ended'&&!config.dest,'Se ignoró la cancelación')
+            assert(mode()==='ended'&&!config.dest,'Cancellation ignored')
             q('.np-finale .np-primary').click()
-            assert(config.dest?.number==='4','No permite avanzar a mano')
+            assert(config.dest?.number==='4','Manual advance unavailable')
         })
     }
-    await test('Con el avance desactivado no se muestra un aviso ni se elige otro vídeo',async()=>{
+    await test('Disabled auto-advance shows no prompt and selects no new video',async()=>{
         run({},{autoplay:false,info:{next:'4'}})
         await ready('A')
         atEnd()
-        assert(!q('.np-countdown'),'Se ofreció avanzar con el ajuste apagado')
+        assert(!q('.np-countdown'),'Offered to advance with setting off')
         ended()
-        assert(mode()==='ended'&&!config.dest,'Cambió de episodio')
+        assert(mode()==='ended'&&!config.dest,'Episode changed')
     })
-    await test('Una película en varias partes conserva el número de parte hasta el final real',async()=>{
+    await test('Multipart movies retain the part number until the actual end',async()=>{
         run({},{autoplay:true,number:1,info:{next:'2',presentation:'parts'}})
         await ready('A')
         atEnd()
-        assert(q('.np-countdown b')?.textContent==='Parte 2'&&!config.dest,'Falta el aviso de continuación de la película')
+        assert(q('.np-countdown b')?.textContent==='Parte 2'&&!config.dest,'Missing movie continuation notice')
         ended()
-        assert(config.dest?.number==='2','No pasó a la segunda parte')
+        assert(config.dest?.number==='2','Did not advance to part two')
     })
-    await test('El vídeo actual tiene prioridad si quedan pocos datos en el búfer',async()=>{
+    await test('Low buffer prioritizes current video',async()=>{
         const intents=[]
         run({},{autoplay:true,info:{next:'4'},prepare:(number,buffer)=>{intents.push([number,buffer]);return buffer}})
         await ready('A')
         atEnd(65)
-        assert(!intents.length,'La precarga empezó demasiado pronto')
+        assert(!intents.length,'The preload started too soon')
         atEnd(31)
-        assert(!intents.length,'Se pidieron enlaces con el búfer vacío')
+        assert(!intents.length,'Links requested with empty buffer')
         media().buffered.end=()=>media().currentTime+5
         atEnd(30)
-        assert(intents.length===1&&intents[0][0]==='4'&&!intents[0][1],'Se pidió vídeo sin margen')
+        assert(intents.length===1&&intents[0][0]==='4'&&!intents[0][1],'Video not requested despite buffer headroom')
         media().buffered.end=()=>media().duration
         atEnd(23)
-        assert(intents.at(-1)[1]&&!q('.np-countdown'),'Faltó la preparación silenciosa')
+        assert(intents.at(-1)[1]&&!q('.np-countdown'),'Silent preparation failed')
         atEnd()
-        assert(q('.np-prepared')?.hidden===false,'No se indicó que el vídeo estaba listo')
+        assert(q('.np-prepared')?.hidden===false,'The video was not indicated to be ready')
     })
-    await test('Se retira la reserva antes del corte y solo vuelve al cubrir el final',async()=>{
+    await test('Standby stops before stalls and resumes once the ending is covered',async()=>{
         let loading=false,removed=0,starts=0,margin=13
         run({},{autoplay:true,info:{next:'4'},prepare:(_,video)=>{
             if(video&&!loading){starts++;loading=true}
@@ -818,39 +818,39 @@ async function runAll(){
         await ready('A')
         media().buffered.end=()=>media().currentTime+margin
         atEnd(36)
-        assert(loading,'No empezó la reserva en una conexión holgada')
+        assert(loading,'Standby failed to start with spare bandwidth')
         margin=9
         atEnd(31)
-        assert(!loading&&removed===1,'Siguió cargando a pesar de la caída sostenida')
+        assert(!loading&&removed===1,'Kept loading despite sustained drop')
         margin=17
         atEnd(28)
         atEnd(25)
-        assert(starts===1,'Osciló la descarga sin cubrir el tramo pendiente')
+        assert(starts===1,'Download oscillated without covering remaining playback')
         atEnd(17)
-        assert(loading&&starts===2,'Faltó la reserva al completarse el final')
+        assert(loading&&starts===2,'Standby not restored after buffering to end')
         media().dispatchEvent(new Event('seeking'))
-        assert(!loading&&removed===2,'El salto mantuvo una carga anterior')
+        assert(!loading&&removed===2,'Seek retained previous load')
         atEnd(8)
         media().pause()
-        assert(!loading&&removed===3,'La pausa no retiró la carga')
+        assert(!loading&&removed===3,'Pause did not cancel load')
     })
-    await test('La restricción de macOS detiene solo la precarga y mantiene el avance automático',async()=>{
+    await test('macOS restrictions stop preloading without disabling auto-advance',async()=>{
         let active=false
         run({},{autoplay:true,info:{next:'4'},prepare:(_,v)=>active=v,discard:()=>{active=false}})
         await ready('A')
         media().buffered.end=()=>media().duration
         atEnd()
-        assert(active&&!q('.np-prepared').hidden,'No se informó de la preparación')
+        assert(active&&!q('.np-prepared').hidden,'No preparation reported')
         try{
             globalThis.nekoLimitPrefetch=true
             window.dispatchEvent(new Event('neko-network-policy'))
             atEnd(4)
-            assert(!active&&q('.np-prepared').hidden&&!media().paused,'No se respetó la red restringida')
+            assert(!active&&q('.np-prepared').hidden&&!media().paused,'Restricted network not respected')
             ended()
-            assert(config.dest?.number==='4','Se impidió avanzar al episodio solicitado')
+            assert(config.dest?.number==='4','Requested episode failed to advance')
         }finally{globalThis.nekoLimitPrefetch=false}
     })
-    await test('Abrir ajustes no hace pasar una reserva sin iniciar por activa',async()=>{
+    await test('Opening settings cannot mark unstarted standby as active',async()=>{
         let loading=false,margin=15
         run({},{autoplay:true,info:{next:'4'},prepare:(_,v)=>loading=v})
         await ready('A')
@@ -860,12 +860,12 @@ async function runAll(){
         margin=8
         q('.np-close').click()
         atEnd(35)
-        assert(!loading,'Se usó el umbral de mantenimiento para empezar')
+        assert(!loading,'Maintenance threshold used for startup')
         margin=14
         atEnd(34)
-        assert(loading,'No se recuperó la oportunidad de precarga')
+        assert(loading,'The preload opportunity was not recovered')
     })
-    await test('A 2× el panel y la reserva cuentan los segundos efectivos',async()=>{
+    await test('At 2× the panel and standby report effective seconds',async()=>{
         const intents=[]
         run({},{autoplay:true,info:{next:'4'},prepare:(_,v)=>{intents.push(v);return v}})
         await ready('A')
@@ -873,16 +873,16 @@ async function runAll(){
             media().buffered.end=()=>media().currentTime+18
             q('.np-settings').click()
             clickChoice('2×')
-            assert(q('.np-health').innerText.includes('9,0 s'),'Se indicó el margen sin ajustar a 2×')
+            assert(q('.np-health').innerText.includes('9,0 s'),'The unadjusted margin was indicated at 2×')
             q('.np-close').click()
             atEnd(60)
-            assert(intents.length===1&&!intents[0],'Se precargó con solo 9 segundos efectivos')
+            assert(intents.length===1&&!intents[0],'Preloaded with only 9 seconds effective')
         }finally{
             if(hidden())q('.np-settings').click()
             clickChoice('1×')
         }
     })
-    await test('Salir y reanudar conserva el documento y la posición fraccionaria',async()=>{
+    await test('Leaving and resuming preserves document and fractional position',async()=>{
         let held
         const cache=NekoStandby.create(document.body)
         const row={slug:'local',source:'jk',number:'3'}
@@ -894,30 +894,30 @@ async function runAll(){
         const frame=q('.np-episode'),old=media(),doc=frame.contentDocument
         old.currentTime=51.73
         old.dispatchEvent(new Event('timeupdate'))
-        assert(dispose(true),'No se conservó la sesión')
+        assert(dispose(true),'Session not retained')
         dispose=null
-        assert(frame.isConnected&&old.paused&&old.muted&&!q('.np-episode')&&q('#host').inert,'Siguió activo al salir')
+        assert(frame.isConnected&&old.paused&&old.muted&&!q('.np-episode')&&q('#host').inert,'Active after exit')
         held=cache.claim(row,51)
-        assert(held?.transport?.frame===frame&&!cache.busy(),'Se perdió la reserva')
+        assert(held?.transport?.frame===frame&&!cache.busy(),'Standby lost')
         run({},{transport:held.transport,resume:51})
         await ready('A')
-        assert(media()===old&&frame.contentDocument===doc&&media().currentTime===51.73&&!hosts.length,'Se recargó o reposicionó el vídeo')
-        assert(!media().paused&&!q('#host').inert,'Reanudación bloqueada')
+        assert(media()===old&&frame.contentDocument===doc&&media().currentTime===51.73&&!hosts.length,'The video was re-loaded or repositioned')
+        assert(!media().paused&&!q('#host').inert,'Resumption blocked')
         tick(4200)
         dispose();dispose=null
         const sample=nekoRoutes.read('jk/1/a')
-        assert(sample?.mean===720&&sample.load===null,'La reanudación sesgó la latencia del servidor')
+        assert(sample?.mean===720&&sample.load===null,'Resumption skewed server latency')
     })
-    await test('La conexión fallida durante la preparación queda disponible como último recurso',async()=>{
+    await test('Failed preparation leaves the connection available as a last resort',async()=>{
         const failedPreparation=new Set(['jk/1/a'])
         run({},{failedPreparation})
         await ready('B')
         run({},{failedPreparation,onlyNativeA:true})
         await ready('A')
     })
-    await test('Dejar el arranque en segundo plano no consume el plazo de recuperación',async()=>{
+    await test('Background startup preserves the recovery deadline',async()=>{
         run({A:[1080,1],B:[720,1]},{stuck:'A'})
-        await ensure(()=>media()?.dataset.host==='A','No se inició la primera conexión')
+        await ensure(()=>media()?.dataset.host==='A','The first connection was not started')
         config.hidden=true
         document.dispatchEvent(new Event('visibilitychange'))
         tick(30000)
@@ -925,130 +925,130 @@ async function runAll(){
         document.dispatchEvent(new Event('visibilitychange'))
         tick(80)
         await delay(170)
-        assert(server()==='A'&&!clicks.length&&mode()==='loading','Se penalizó la suspensión de WebKit')
+        assert(server()==='A'&&!clicks.length&&mode()==='loading','WebKit suspension penalized')
         tick(24500)
         await ready('B')
     })
-    await test('El evento canplay permite enlazar un visor remoto antes de su primer fotograma',async()=>{
+    await test('Canplay links remote viewers before their first frame',async()=>{
         run({},{hl:true,connectedOnly:'A'})
-        await ensure(()=>q('.np-player')?.dataset.connected,'No se conectó el visor')
+        await ensure(()=>q('.np-player')?.dataset.connected,'Viewer not connected')
         const frame=q('.np-episode')
         sendSynthetic(frame,'canplay',{currentTime:0,paused:false})
-        await ensure(()=>mode()==='media','Se ignoró la única señal de vídeo listo')
+        await ensure(()=>mode()==='media','The only video signal ready was ignored')
     })
     const row={source:'jk',slug:'local',number:'4'}
     const reserve=NekoStandby.create(document.body)
     let takes=0
     globalThis.NekoPlan={open:()=>({take:async()=>{takes++;return row}})}
-    await test('Una sola preparación en pausa y promoción sin recargar el visor',async()=>{
+    await test('One paused preparation promotes without reloading',async()=>{
         config={};takes=0;hosts=[];seen=[]
         globalThis.nekoRoutes=NekoRouting.book()
         for(let i=0;i<12;i++)reserve.prepare(row,0,'next')
-        await ensure(()=>reserve.ready(),'No se preparó el episodio en pausa')
+        await ensure(()=>reserve.ready(),'No paused episode prepared')
         const slot=reserve.claim(row,0)
         const {transport}=slot
         const {host,frame,media:old}=transport
         try{
-            assert(old.paused&&old.muted&&host.inert&&host.getAttribute('aria-hidden')==='true','Reserva audible o seleccionable')
-            assert(takes===1&&hosts.length===1,'Preparaciones repetidas')
+            assert(old.paused&&old.muted&&host.inert&&host.getAttribute('aria-hidden')==='true','Standby audible or selectable')
+            assert(takes===1&&hosts.length===1,'Repeated preparations')
             run({},{number:4,transport})
             await ready('A')
-            assert(frame===q('.np-episode')&&media()===old&&!old.paused&&!hosts.length,'Se duplicó la carga')
+            assert(frame===q('.np-episode')&&media()===old&&!old.paused&&!hosts.length,'Doubled the load')
         }finally{dispose?.();dispose=null;host.remove()}
     })
-    await test('Retirar el visor reutiliza el plan incluso si la selección aún no terminó',async()=>{
+    await test('Removing the viewer reuses the plan while selection is pending',async()=>{
         config={};hosts=[];seen=[];takes=0
         globalThis.nekoRoutes=NekoRouting.book()
         try{
             reserve.prepare(row,0,'next')
             reserve.withdraw()
             await delay(80)
-            assert(!q('.neko-buffer')&&reserve.busy(),'Un resultado tardío reactivó la reserva')
+            assert(!q('.neko-buffer')&&reserve.busy(),'Late result reactivated standby')
             reserve.prepare(row,0,'next')
-            await ensure(()=>reserve.ready(),'No se reutilizó el plan al recuperar margen')
+            await ensure(()=>reserve.ready(),'Plan not reused after buffer recovery')
             const child=q('.neko-buffer').contentDocument.querySelector('#video_box iframe')
             const prepared=child.contentDocument.querySelector('video')
             prepared.buffered.end=()=>prepared.currentTime+.4
-            assert(!reserve.ready(),'Listo con cuatro décimas de vídeo')
+            assert(!reserve.ready(),'Marked ready with 0.4 seconds of video')
             reserve.withdraw()
             const slot=reserve.claim(row,0)
-            assert(takes===1&&slot.current===row&&!slot.transport,'Se repitió la selección o quedó un visor activo')
+            assert(takes===1&&slot.current===row&&!slot.transport,'Repeated selection or active viewer left behind')
         }finally{reserve.clear()}
     })
-    await test('Una señal nativa revoca la reserva en curso y evita nuevas descargas',async()=>{
+    await test('Native signals revoke standby and stop new downloads',async()=>{
         config={};hosts=[];seen=[];takes=0
         globalThis.nekoRoutes=NekoRouting.book()
         try{
             reserve.prepare(row,0,'next')
-            await ensure(()=>reserve.ready(),'Falta la reserva')
+            await ensure(()=>reserve.ready(),'Missing standby')
             globalThis.nekoLimitPrefetch=true
             window.dispatchEvent(new Event('neko-network-policy'))
             reserve.prepare(row,0,'resume')
-            assert(!reserve.busy()&&!q('.neko-buffer')&&takes===1,'Quedó precarga activa')
+            assert(!reserve.busy()&&!q('.neko-buffer')&&takes===1,'Active preloading remained')
         }finally{globalThis.nekoLimitPrefetch=false;reserve.clear()}
     })
-    await test('Si una conexión no entrega metadatos se prepara una alternativa en la misma reserva',async()=>{
+    await test('Missing metadata triggers fallback within the same reservation',async()=>{
         config={stuck:'A'};hosts=[];seen=[];takes=0
         const now=Date.now
         try{
             reserve.prepare(row,0,'next')
-            await ensure(()=>seen.includes('A'),'No se intentó la primera copia')
+            await ensure(()=>seen.includes('A'),'The first copy was not attempted')
             await delay(260)
-            assert(!reserve.ready(),'Indicador listo sin datos')
+            assert(!reserve.ready(),'Ready indicator without data')
             Date.now=()=>now()+15000
-            await ensure(()=>reserve.ready(),'No se intentó la alternativa')
+            await ensure(()=>reserve.ready(),'No alternative was attempted')
             const slot=reserve.claim(row,0)
             try{
-                assert(takes===1&&hosts.join(',')==='A,B'&&slot.transport.media.dataset.host==='B','Se repitió o mezcló la preparación')
-                assert(slot.transport.media.paused&&slot.transport.media.muted,'Se reprodujo antes de tiempo')
+                assert(takes===1&&hosts.join(',')==='A,B'&&slot.transport.media.dataset.host==='B','The preparation was repeated or mixed')
+                assert(slot.transport.media.paused&&slot.transport.media.muted,'Playback started early')
             }finally{slot?.transport?.host.remove()}
         }finally{Date.now=now;config={};reserve.clear()}
     })
-    await test('Una reserva con metadatos sin fotogramas también intenta la siguiente alternativa',async()=>{
+    await test('Metadata without frames also triggers standby fallback',async()=>{
         config={stuck:'A'};hosts=[];seen=[];takes=0
         globalThis.nekoRoutes=NekoRouting.book()
         const now=Date.now
         try{
             reserve.prepare(row,0,'next')
-            await ensure(()=>seen.includes('A'),'No llegó el vídeo de prueba')
+            await ensure(()=>seen.includes('A'),'The test video did not arrive')
             const doc=q('.neko-buffer').contentDocument
             q('video',q('#video_box iframe',doc).contentDocument).readyState=1
             await delay(260)
             Date.now=()=>now()+15000
-            await ensure(()=>reserve.ready(),'La conexión que solo aportó metadatos bloqueó la reserva')
+            await ensure(()=>reserve.ready(),'Metadata-only connection blocked standby')
             const slot=reserve.claim(row,0)
-            try{assert(takes===1&&hosts.join(',')==='A,B'&&slot.transport.media.paused,'Hubo solicitudes repetidas o audio')}
+            try{assert(takes===1&&hosts.join(',')==='A,B'&&slot.transport.media.paused,'There were repeated requests or audio')}
             finally{slot?.transport?.host.remove()}
         }finally{Date.now=now;config={};reserve.clear()}
     })
-    await test('Una reserva de otro identificador se descarta aunque coincidan ruta y número',async()=>{
+    await test('Different identifiers invalidate standby even with matching path and number',async()=>{
         const item={...row,id:'123',episodeId:'9'}
         config={};hosts=[];seen=[];takes=0
         globalThis.nekoRoutes=NekoRouting.book()
         reserve.prepare(item,0,'next')
-        await ensure(()=>reserve.ready(),'No quedó lista la reserva')
+        await ensure(()=>reserve.ready(),'Standby not ready')
         const slot=reserve.claim({...item,episodeId:'10'},0)
-        try{assert(!slot&&!q('.neko-buffer'),'Se recuperó el documento de otro episodio')}
+        try{assert(!slot&&!q('.neko-buffer'),'Recovered another episode document')}
         finally{slot?.transport?.host.remove();reserve.clear()}
     })
-    await test('No se promociona una reserva que perdió el documento de vídeo',async()=>{
+    await test('Standby without its video document cannot be promoted',async()=>{
         globalThis.nekoRoutes=NekoRouting.book()
         config={};hosts=[];seen=[];takes=0
         reserve.prepare(row,0,'next')
-        await ensure(()=>reserve.ready(),'No se inició la reserva')
+        await ensure(()=>reserve.ready(),'Standby not started')
         const frame=q('.neko-buffer')
         q('#video_box iframe',frame.contentDocument).remove()
-        assert(!reserve.ready(),'Se indicó listo en un documento descartado')
+        assert(!reserve.ready(),'Discarded document marked ready')
         const slot=reserve.claim(row,0)
         try{
-            assert(!slot?.transport&&slot?.current===row&&takes===1,'Se conservó el marco obsoleto o se perdió el plan ya preparado')
+            assert(!slot?.transport&&slot?.current===row&&takes===1,'Stale frame retained or prepared plan lost')
         }finally{slot?.transport?.host.remove();reserve.clear()}
     })
-    await test('Tras fallar una reserva, la nueva ruta sí conserva el arranque en frío',async()=>{
+    await test('New routes retain cold startup after standby failure',async()=>{
         config={};hosts=[];seen=[]
         globalThis.nekoRoutes=NekoRouting.book()
         reserve.prepare(row,0,'next')
-        await ensure(()=>reserve.ready(),'No se preparó el episodio')
+        await ensure(()=>reserve.ready(),'The episode was not prepared')
         const {transport}=reserve.claim(row,0)
         try{
             run({},{number:4,transport})
@@ -1058,34 +1058,34 @@ async function runAll(){
             tick(4800)
             dispose();dispose=null
             const a=nekoRoutes.read('jk/1/a'),b=nekoRoutes.read('jk/1/b')
-            assert(a?.cooling&&b?.mean===1080&&Number.isFinite(b.load),'No se distinguió la reserva fallida del arranque nuevo')
+            assert(a?.cooling&&b?.mean===1080&&Number.isFinite(b.load),'Failed standby indistinguishable from fresh startup')
         }finally{dispose?.();dispose=null;transport.host.remove()}
     })
-    await test('Un fallo de red en la reserva no produce reintentos en bucle',async()=>{
+    await test('Standby network failure cannot cause retry loops',async()=>{
         takes=0;hosts=[]
         reserve.prepare(row,0,'next')
-        await ensure(()=>reserve.ready(),'No se cargó la reserva para la prueba de error')
+        await ensure(()=>reserve.ready(),'No standby loaded for failure test')
         const frame=q('.neko-buffer')
         q('video',q('#video_box iframe',frame.contentDocument).contentDocument).dispatchEvent(new Event('error'))
         for(let i=0;i<20;i++)reserve.prepare(row,0,'next')
         await delay(80)
-        assert(takes===1&&!q('.neko-buffer')&&!reserve.ready(),'Se recreó un visor averiado')
+        assert(takes===1&&!q('.neko-buffer')&&!reserve.ready(),'Broken viewer recreated')
         const slot=reserve.claim(row,0)
-        assert(slot?.current===row&&!slot.transport,'Se descartaron los enlaces obtenidos')
+        assert(slot?.current===row&&!slot.transport,'The links obtained were discarded')
     })
-    await test('Reanudar exige posición y episodio correctos. Ocultar libera la reserva',async()=>{
+    await test('Resume verifies position and episode and releases standby when hidden',async()=>{
         takes=0;hosts=[]
         reserve.prepare(row,12,'resume')
-        await ensure(()=>reserve.ready(),'No se adelantó el salto al segundo guardado')
-        assert(!reserve.claim(row,31)&&!q('.neko-buffer'),'Se usó una posición incorrecta')
+        await ensure(()=>reserve.ready(),'Saved position seek not prepared')
+        assert(!reserve.claim(row,31)&&!q('.neko-buffer'),'Wrong position used')
         reserve.prepare(row,0,'next')
-        await ensure(()=>reserve.ready(),'No se volvió a preparar el episodio')
-        assert(!reserve.claim({...row,number:'7'},0)&&!q('.neko-buffer'),'Se reprodujo otro episodio')
+        await ensure(()=>reserve.ready(),'The episode was not re-prepared')
+        assert(!reserve.claim({...row,number:'7'},0)&&!q('.neko-buffer'),'Played a different episode')
         reserve.prepare(row,0,'next')
         config.hidden=true
         document.dispatchEvent(new Event('visibilitychange'))
         await delay(80)
-        assert(!reserve.busy()&&!q('.neko-buffer'),'Un resultado tardío reactivó la carga')
+        assert(!reserve.busy()&&!q('.neko-buffer'),'A late result reactivated the load')
         config.hidden=false
     })
     reserve.clear()

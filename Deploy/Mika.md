@@ -1,54 +1,56 @@
-# Operar Mika en Neko
+# Operating Mika in Neko
 
-La app oficial usa el servicio compartido desde el primer inicio. Quien instala Neko no necesita una cuenta de OpenAI o Anthropic. [La guía de Mika](../Mika.md) explica los permisos y dónde se ve el saldo. Los pasos de despliegue de esta página son para quien **administra otra instalación del backend**.
+The official app connects to the shared service on first launch. People who install Neko do not need an OpenAI or Anthropic account. [Mika’s guide](../Mika.md) explains permissions and where to check the remaining allowance. The deployment steps here are for people who **run their own backend**.
 
-## Cuánto se puede gastar
+The optional top-level `language` parameter of a Mika request accepts `en` or `es`. Omitting it uses Spanish and retains compatibility with existing clients. The validated value controls the response language and separates cached results. Public title names, theme identifiers and verbatim quotations remain unchanged. Both languages draw from the same account and service budgets.
 
-El [presupuesto de producción](api.jsonc) cubre las llamadas de todos los clientes, incluidos los invitados y las pruebas contra producción. El día y el mes naturales empiezan a medianoche en Bogotá (UTC−5).
+## Spending limits
 
-| Control | Valor de producción |
+The [production budget](api.jsonc) covers calls from all clients, including guests and tests against production. Calendar days and months start at midnight in Bogotá (UTC−5).
+
+| Control | Production value |
 | --- | --- |
-| Presupuesto de modelos por mes | US$30,00 en total |
-| Presupuesto de modelos por día | US$1,25, sujeto al saldo del mes |
-| Reserva de seguridad | 15 % sobre la tarifa de entrada y salida, con redondeo hacia arriba |
-| Cuenta vinculada | 40 análisis diarios en todos sus equipos, hasta 8 con el modelo de comparación |
-| Invitado | 8 diarios por instalación, hasta 2 con el modelo de comparación |
-| Red de origen | 40 análisis de invitados y 200 totales por día, agrupados por IPv4 o prefijo IPv6 /64 |
-| Picos | 6 envíos por identidad y 30 solicitudes por red cada minuto y ubicación del servicio perimetral |
-| Concurrencia | Hasta 12 reservas simultáneas en el servicio y una por identidad |
+| Monthly model budget | US$30.00 total |
+| Daily model budget | US$1.25, subject to the remaining monthly balance |
+| Safety margin | 15% on input and output rates, rounded up |
+| Linked account | 40 analyses per day across all devices, up to 8 with the comparison model |
+| Guest | 8 per day per installation, up to 2 with the comparison model |
+| Source network | 40 guest analyses and 200 total per day, grouped by IPv4 address or IPv6 /64 prefix |
+| Bursts | 6 submissions per identity and 30 requests per network per minute at each edge location |
+| Concurrency | Up to 12 simultaneous reservations across the service and one per identity |
 
-Los límites se combinan. El saldo personal indica cuántos análisis le quedan a esa identidad. Una solicitud grande puede no caber en el saldo global aunque queden consultas personales. Un invitado tiene una identidad aleatoria que se puede reemplazar al reinstalar. También es posible crear varias cuentas. Por eso hay límites de red y un presupuesto común que se comprueba en cada reserva. Varias personas detrás del mismo router comparten el límite de red.
+All limits apply together. The personal balance shows how many analyses remain for that identity. A large request may exceed the global balance even when the user has analyses left. Reinstalling the app can replace a guest's random identity. People can also create multiple accounts. Network limits and the shared budget check on every reservation account for both cases. People behind the same router share a network limit.
 
-En [el contador](ledger.mjs), una transacción de SQLite aparta el coste de cada intento **antes** de llamar al proveedor. Se estiman los tokens de entrada con el tamaño en bytes de instrucciones, datos y esquema más una reserva de protocolo. Se suma la salida máxima de la tarea. Si no cabe, se prueba una ruta más barata o se rechaza. Una vez recibida la medición se sustituye la reserva por el coste de los tokens declarados, con margen y sin descontar promociones. Si la respuesta no permite medir el uso, se conserva la reserva máxima incluso al caducar el turno. La caducidad a los 90 segundos libera capacidad de ejecución.
+The [ledger](ledger.mjs) reserves the cost of each attempt in a SQLite transaction **before** calling the provider. It estimates input tokens from the byte size of the instructions, data and schema plus a protocol allowance. It then adds the task's maximum output. If the balance cannot cover the reservation, the service tries a cheaper route or declines the request. When the provider reports usage, the ledger replaces the reservation with the cost of the reported tokens, including the margin and ignoring promotional discounts. If usage cannot be measured, the ledger keeps the maximum reservation even after the turn expires. Expiration after 90 seconds frees execution capacity.
 
-Un error transitorio de acceso o de disponibilidad puede dar lugar a **un** segundo intento con el otro proveedor. Si ocurre, hay dos reservas financieras y un solo análisis personal. Los fallos después de reservar también cuentan para el cupo. Los periodos de espera del proveedor son de un minuto o diez minutos si deniega el acceso. Una entrada rechazada antes de reservar o una respuesta desde memoria no descuenta análisis. Los límites por minuto siguen protegiendo el acceso.
+A temporary access or availability error may trigger **one** retry with the other provider. This requires two spending reservations and counts as one personal analysis. Failures after a reservation also count toward the allowance. Provider cooldowns last one minute, or ten minutes for access denials. Requests rejected before a reservation and in-memory cache hits leave the personal allowance unchanged. Per-minute rate limits still apply.
 
-El presupuesto no es un límite contractual de facturación. Cubre las llamadas que pasan por este servicio con las tarifas configuradas. Los impuestos, el alojamiento, las llamadas directas de otras herramientas y otros proyectos que usen las mismas cuentas quedan fuera. Usa proyectos y claves exclusivos para esta instalación cuando sea posible. Revisa tarifas y facturas ante cambios de modelo. En el mes de lanzamiento se apartaron además US$0,25 para las pruebas aisladas del 27 de diciembre de 2026. Es una reserva única, no una medición de su coste.
+The budget covers calls made through this service at the configured rates. It cannot guarantee a ceiling on the provider's invoice. Taxes, hosting, direct calls from other tools and other projects that use the same accounts are outside its scope. Use dedicated projects and keys for this deployment whenever possible. Review rates and invoices when models change. During the launch month, the ledger set aside an additional US$0.25 for the isolated tests on December 27, 2026. This one-time reservation does not measure their actual cost.
 
-## Selección de modelos
+## Model selection
 
-El servidor controla el destino, los modelos, las instrucciones, la longitud y el esquema. El campo de compatibilidad de proveedor del cliente no determina el enrutamiento. No se aceptan URLs, claves, herramientas, instrucciones del sistema ni modelos elegidos por el cliente. La respuesta pasa controles de estructura y contenido antes de guardarse en memoria.
+The server controls the destination, models, instructions, length and schema. It ignores the client's legacy provider field for routing. The service rejects client-supplied URLs, keys, tools, system instructions and model choices. Responses pass structural and content checks before the service caches them in memory.
 
-| Tarea | Primera opción | Entrada y salida en USD por millón de tokens |
+| Task | First choice | Input and output in USD per million tokens |
 | --- | --- | --- |
-| Identificar por pistas y explicar conceptos | Claude Haiku 5.5 | 0,10 y 0,50 |
-| Analizar una ficha o resumir un episodio | GPT‑6 Luna | 0,10 y 0,50 |
-| Contrastar varias fichas o interpretar una pregunta compleja | GPT‑5.4 mini | 0,75 y 4,50 |
+| Identify a title from clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
+| Analyze a title or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
+| Compare multiple titles or interpret a complex question | GPT‑5.4 mini | 0.75 and 4.50 |
 
-Al llegar al 80 % del día, al 85 % del mes o al límite individual de análisis complejos, el servicio deja de seleccionar mini. Haiku y Luna pueden sustituirse si el otro proveedor está indisponible. La salida queda acotada entre 160 y 480 tokens según la tarea. Revisa [los precios configurados](costs.mjs), [OpenAI](https://developers.openai.com/api/docs/pricing), [GPT‑5.4 mini](https://openai.com/index/introducing-gpt-5-4-mini-and-nano/) y [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). Antes de cambiar de modelo actualiza también el contrato de respuestas en el cliente y prueba ambas plataformas.
+The service stops selecting mini at 80% of the daily budget, 85% of the monthly budget or the user's limit for complex analyses. Haiku and Luna can substitute for each other when a provider is unavailable. The maximum output ranges from 160 to 480 tokens depending on the task. Check [configured rates](costs.mjs), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT‑5.4 mini](https://openai.com/index/introducing-gpt-5-4-mini-and-nano/) and [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing). Before switching models, update the client's response contract and test both platforms.
 
-## Datos y aislamiento
+## Data and isolation
 
-- La API solo expone `GET /v1/mika/usage` y `POST /v1/mika` para Mika. Exige identidad y rechaza cookies, orígenes de navegador y parámetros de consulta. Las cuentas usan su autorización de sincronización y el servidor comprueba que sigan activas. Los invitados tienen identificador de instalación y un ámbito por perfil. El proveedor no recibe estos identificadores.
-- La app comprueba los permisos y procesa en el equipo los gustos y el historial. El Worker y el proveedor pueden leer la pregunta apta y las fichas públicas necesarias para esa tarea. Los filtros reducen envíos accidentales de información personal, pero no detectan todos los datos sensibles. La copia cifrada de la biblioteca va por una ruta independiente. OpenAI recibe `store: false`. Consulta la [política de datos de OpenAI](https://developers.openai.com/api/docs/guides/your-data/) y la [conservación en Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
-- El catálogo público se comparte. [Las respuestas de Mika](mika.mjs) se aíslan por cuenta o perfil invitado. La caché HTTP se desactiva. El servidor agrupa consultas idénticas en curso y mantiene hasta 24 resultados por ámbito en memoria. Reutiliza preguntas e identificaciones durante cinco minutos y fichas y episodios durante treinta. Al vencer dejan de servirse y se eliminan al consultar de nuevo o al liberar la instancia. Un reinicio puede vaciar la caché antes.
-- La base de consumo guarda contadores, no textos de preguntas ni respuestas. Las referencias a identidad y red se calculan con HMAC y cambian cada día. Caducan al día siguiente. Las estadísticas globales diarias y mensuales caducan a los 32 y 92 días de cerrar cada periodo. La limpieza de registros caducados se ejecuta por lotes al reservar. Las trazas y los registros de invocación están desactivados.
+- The API exposes only `GET /v1/mika/usage` and `POST /v1/mika` for Mika. It requires an identity and rejects cookies, browser origins and query parameters. Accounts use their sync authorization, and the server checks that each account is still active. Guests have an installation ID and a separate scope for each profile. These identifiers stay out of provider requests.
+- The app checks permissions and processes preferences and history on the device. The Worker and provider can read eligible questions and the public title details needed for the task. Filters reduce accidental disclosure of personal information but cannot detect all sensitive data. The encrypted library copy travels through a separate endpoint. OpenAI receives `store: false`. See [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data/) and [Anthropic’s retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
+- Clients share the public catalog. The service isolates [Mika’s responses](mika.mjs) by account or guest profile. HTTP caching is disabled. The server combines identical requests in flight and keeps up to 24 results per scope in memory. It reuses answers and title identifications for five minutes, and title and episode analyses for thirty minutes. Expired results immediately become ineligible for reuse. The next lookup or instance eviction removes them. A restart may clear the cache sooner.
+- The usage database stores counters and excludes question and response text. HMAC-derived identity and network references rotate daily and expire the following day. Daily and monthly global statistics expire 32 and 92 days after their respective periods close. The ledger cleans up expired records in batches during reservations. Tracing and invocation logs are disabled.
 
-## Despliegue propio y verificación
+## Self-hosting and verification
 
-1. Configura tu dominio con la [guía de despliegue](../Backend.md). Conserva las migraciones existentes. Para una instancia nueva elimina `MIKA_TEST_DAY` y elige presupuestos en centavos. Los ajustes inválidos de gasto cierran el acceso de pago. El código limita el mes a 3000 centavos y el día a 150 incluso si la configuración pide más.
-2. Guarda los [secretos de Workers](https://developers.cloudflare.com/workers/configuration/secrets/) desde el panel de Cloudflare o por entrada interactiva. Usa una cadena aleatoria privada de al menos 32 bytes para `MIKA_PEPPER`, independiente de las claves de proveedores. Instala al menos un proveedor. Nunca distribuyas estos valores en las apps, en Git ni en archivos de la web.
-3. Desde `Deploy` puedes configurar cada secreto por separado.
+1. Configure your domain using the [deployment guide](../Backend.md). Keep existing migrations. For a new instance, remove `MIKA_TEST_DAY` and set budgets in cents. Invalid spending settings block paid access. The code enforces caps of 3,000 cents per month and 150 cents per day, even if the configuration specifies higher amounts.
+2. Store [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/) in the Cloudflare dashboard or through the interactive prompt. For `MIKA_PEPPER`, use a private random string of at least 32 bytes, independent of provider keys. Configure at least one provider. Never distribute these values in apps, Git or website files.
+3. Set each secret separately from `Deploy`.
 
 ```sh
 npx wrangler secret put MIKA_PEPPER -c api.jsonc
@@ -56,19 +58,19 @@ npx wrangler secret put MIKA_OPENAI -c api.jsonc
 npx wrangler secret put MIKA_ANTHROPIC -c api.jsonc
 ```
 
-4. Con el servidor local activo en el puerto 8753, ejecuta `npm run api:test`. Las pruebas ejercitan el contador SQLite, la validación y las rutas HTTP sin enviar consultas de pago. `npm run api:live` solo verifica el saldo. La opción explícita `npm run api:live -- --live` hace cinco análisis reales con una identidad invitada temporal. Comprueba dos perfiles, una solicitud concurrente duplicada, la identificación de un título, una ficha, una comparación y un episodio. Para verificar la instalación oficial se admite `NEKO_TEST_API=https://neko-api.akadoshingames.co`. El script únicamente acepta ese host o el servidor de desarrollo.
-5. Para suspender el gasto, publica `MIKA_ENABLED` en `0` en la configuración del Worker. Esto impide nuevos análisis en línea y mantiene cuentas y catálogo. Sustituye secretos comprometidos y revócalos en el proveedor. Cambiar el secreto de identificación renueva los identificadores de los límites diarios y la caché, manteniendo los contadores financieros globales.
+4. Start the local server on port 8753 and run `npm run api:test`. The tests exercise the SQLite ledger, validation and HTTP endpoints without making paid requests. `npm run api:live` checks only the balance. The explicit command `npm run api:live -- --live` runs five real analyses using a temporary guest identity. It checks two profiles, a duplicate concurrent request, a title identification, a title analysis, a comparison and an episode. To verify the official deployment, set `NEKO_TEST_API=https://neko-api.akadoshingames.co`. The script accepts only this host or the development server.
+5. To suspend spending, deploy the Worker configuration with `MIKA_ENABLED` set to `0`. This blocks new online analyses and keeps accounts and the catalog available. Replace compromised secrets and revoke them at the provider. Rotating the identity secret renews the identifiers used for daily quotas and caching while preserving global spending counters.
 
-## Revisar el consumo
+## Review usage
 
-Abre [Data Studio de Cloudflare](https://developers.cloudflare.com/durable-objects/observability/data-studio/) en el objeto `MikaBudget` de nombre `neko-global`. Esta consulta muestra los importes conservadores del servicio. Las vistas por modelo, día y mes se superponen. No sumes las tres.
+Open [Cloudflare Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/) for the `MikaBudget` object named `neko-global`. This query shows the service's conservative spending estimates. The model, daily and monthly views overlap. Do not add the three together.
 
 ```sql
 SELECT bucket, requests, failures, input, output,
-       micros / 1000000.0 AS usd_con_margen
+       micros / 1000000.0 AS usd_with_margin
 FROM usage
 WHERE bucket LIKE 'month:%' OR bucket LIKE 'day:%' OR bucket LIKE 'model:%'
 ORDER BY bucket DESC
 ```
 
-El control global usa [transacciones síncronas de SQLite](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). Los [límites de frecuencia del perímetro](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) son aproximados y locales a cada ubicación. La comprobación financiera se mantiene en un único contador transaccional.
+Global enforcement uses [synchronous SQLite transactions](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). [Edge rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) are approximate and specific to each location. A single transactional ledger enforces spending limits.

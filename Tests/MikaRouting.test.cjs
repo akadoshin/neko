@@ -12,10 +12,10 @@ for(const [text,field] of [
   ['¿Qué diferencia hay entre una película y una serie?','explain'],[literal,'explain'],
   ['Contrasta dos hipótesis sobre la identidad de Lain','explain'],
   ['Buenas, Mika','greeting'],['¿Por qué la segunda?','referring']
-])test('Señales previas a la clasificación · '+text,()=>{
+])test('Signals before classification · '+text,()=>{
   assert.equal(clues(text,NekoTaste.plan(text),[{item:items[0]}])[field],true)
 })
-test('Las fichas públicas no contienen estado personal, marcas, identificadores ni canales',()=>{
+test('Public cards exclude personal state, markers, IDs and channels',()=>{
   const item={...items[0],summary:'Una sinopsis de prueba\ncon un salto de línea.',seenAt:42,number:'8',completed:true}
   const rows=evidence([{item,score:8.8,reason:'Marcado en mi perfil',affinity:9}])
   assert.equal(rows.length,1)
@@ -23,19 +23,19 @@ test('Las fichas públicas no contienen estado personal, marcas, identificadores
   assert.equal(rows[0].summary,'Una sinopsis de prueba con un salto de línea.')
   assert.equal(evidence([{item:{...item,hidden:true}},{item:{...item,source:'hl'}},{item:{...item,source:'ht'}}]).length,0)
 })
-test('Las sinopsis con enlaces o datos privados quedan fuera del análisis',()=>{
+test('Analysis skips synopses containing links or private data',()=>{
   for(const summary of ['Correo contacto@ejemplo.net','https://example.org','Mi contraseña es privada']){
     assert.equal(evidence([{item:{...items[1],summary}}])[0].summary,undefined)
   }
 })
-test('La mención de un título inequívoco recupera su ficha sin mezclar secuelas',()=>{
+test('Unambiguous titles retrieve the right card without mixing sequels',()=>{
   const frieren=items.find(x=>x.title==='Sousou no Frieren')
   const sequel={...frieren,slug:'otra',title:frieren.title+' 2nd Season'}
   assert.deepEqual(mentioned(literal,[frieren,sequel]).map(r=>r.item.title),[frieren.title])
   assert.deepEqual(mentioned('¿Qué significa un OVA?',items),[])
 })
-test('La evidencia no puede provenir de otra conversación ni de un chat cancelado',async()=>{
-  const fail=()=>assert.fail('Se accedió a un proveedor tras cancelar')
+test('Evidence cannot come from other conversations or canceled chats',async()=>{
+  const fail=()=>assert.fail('Provider accessed after cancellation')
   assert.deepEqual(await NekoMika.references({message:literal,rows:[],clues:{explain:true},live:()=>false,known:fail,detail:fail,browse:fail}),[])
   for(const [enabled,active] of [[false,true],[true,false]]){
     const {routing}=await plan({call:fail,live:()=>active,state:{assistantAI:enabled}})
@@ -43,7 +43,7 @@ test('La evidencia no puede provenir de otra conversación ni de un chat cancela
     assert.equal(routing.used,undefined)
   }
 })
-test('No hay inferencia declarada cuando no hay modelo en el equipo',async()=>{
+test('Devices lacking models never claim inference',async()=>{
   globalThis.companionStatus='unavailable'
   const calls=[]
   const result=await plan({state:profile,message:literal,rows:[],status:()=>{},live:()=>true,
@@ -53,7 +53,7 @@ test('No hay inferencia declarada cuando no hay modelo en el equipo',async()=>{
   assert.equal(result.routing.used,undefined)
   assert.equal(result.remoteFallback,false)
 })
-test('Los errores de inferencia dejan la herramienta disponible sin inventar confirmación',async()=>{
+test('Inference failures preserve tool access without fabricating confirmation',async()=>{
   globalThis.companionStatus='available'
   const response=await plan({state:profile,message:literal,rows:[],status:()=>{},live:()=>true,
     call:async(_,value)=>{if(value==='providers')return '[]';throw new Error('cancelled')}})
@@ -61,22 +61,22 @@ test('Los errores de inferencia dejan la herramienta disponible sin inventar con
   assert.equal(response.routing.used,undefined)
   assert.equal(record({status:'ok',intent:'chat',model:'apple'}),undefined)
 })
-test('El perfil desactivado y las preguntas privadas no se envían a un modelo',async()=>{
-  const fail=()=>assert.fail('No se esperaba ninguna salida')
+test('Disabled profiles and private questions never reach models',async()=>{
+  const fail=()=>assert.fail('Unexpected output')
   const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),call:fail,continuing:()=>[],persist:fail})
   assert.equal(await brain.ask('mi correo es persona@example.org',[],()=>true,()=>{}),undefined)
   await NekoMika.reason({state:{assistantAI:false},live:()=>true,call:fail,provider:'anthropic',routing:{}})
 })
-test('La biblioteca de archivos personales queda fuera de las referencias y del contexto de análisis',async()=>{
+test('Personal files stay out of references and analysis context',async()=>{
   const item={...items[0],source:'local',slug:'archivo-123',title:'Video doméstico ficticio'}
   const rows=[{item,score:8.9}]
-  const fail=()=>assert.fail('No se debe consultar un archivo personal')
+  const fail=()=>assert.fail('Personal files must not be queried')
   assert.deepEqual(evidence(rows),[])
   assert.deepEqual(mentioned(item.title,[item]),[])
   assert.deepEqual(await NekoMika.references({message:'¿Qué opinas de esa?',clues:{explain:true,referring:true},
     rows,live:()=>true,known:()=>[],detail:fail,browse:fail}),[])
 })
-test('Un plan externo inesperado no activa la consulta para las acciones locales del perfil',async()=>{
+test('Unexpected external plans cannot trigger queries for local profile actions',async()=>{
   for(const action of ['saved','continue','save','skip','taste','profile','guide','facts','hello']){
     let requested=false
     await NekoMika.reason({action,provider:'openai',state:profile,message:'Consulta de prueba',routing:{},
@@ -84,7 +84,7 @@ test('Un plan externo inesperado no activa la consulta para las acciones locales
     assert.equal(requested,false,action)
   }
 })
-test('Al comparar el tiempo de visionado, la interpretación de la medida conserva la ruta de datos',async()=>{
+test('Watch time comparisons preserve the data route when interpreting metrics',async()=>{
   require('../Resources/identify.js')
   globalThis.companionStatus='available'
   for(const [text,hint] of [
@@ -98,7 +98,7 @@ test('Al comparar el tiempo de visionado, la interpretación de la medida conser
       call:async(_,input)=>{
         if(input==='providers')return '[]'
         request=JSON.parse(input)
-        throw new Error('Detener al recibir la petición de planificación')
+        throw new Error('Stop on planning request')
       }})
     await brain.ask(text,[],()=>!request,()=>{})
     assert.equal(request?.hint,hint,text)
@@ -106,7 +106,7 @@ test('Al comparar el tiempo de visionado, la interpretación de la medida conser
   }
 })
 
-test('El análisis remoto respeta los ajustes del perfil y los datos privados aunque el orquestador proponga usarlo',async()=>{
+test('Remote analysis respects privacy and profile settings despite orchestration suggestions',async()=>{
   let calls=0
   const req={call:()=>{calls++},provider:'openai',action:'chat',state:profile,routing:{status:'unavailable'},
     turn:{items:[]},rows:[],status(){},live:()=>true,message:'Analiza los temas de esta serie'}
@@ -117,7 +117,7 @@ test('El análisis remoto respeta los ajustes del perfil y los datos privados au
   }
   assert.equal(calls,0)
 })
-test('Una pista privada, un rechazo del modelo local o la desactivación de nube nunca se convierten en una hipótesis externa',async()=>{
+test('Private clues, local refusals and disabled cloud access prevent remote guesses',async()=>{
   let calls=0
   const advice={routing:{status:'unavailable'},providers:['openai']}
   const req={advice,message:'Una estudiante viaja en el tiempo',call:()=>{calls++},state:profile,status(){},live:()=>true}
@@ -127,7 +127,7 @@ test('Una pista privada, un rechazo del modelo local o la desactivación de nube
   }
   assert.equal(calls,0)
 })
-test('Al resumir una historia solo se aceptan episodios consecutivos, completos y de una edición inequívoca',async()=>{
+test('Recaps require complete consecutive episodes from one unambiguous edition',async()=>{
   const row={source:'jk',title:'Sousou no Frieren',slug:'sousou-no-frieren',year:2023,type:'Serie'}
   const reference={...row,recap:{through:2,following:true}}
   const history=['1','2'].map(number=>({...row,number,completed:true}))
@@ -155,7 +155,7 @@ test('Al resumir una historia solo se aceptan episodios consecutivos, completos 
     assert.deepEqual(seen.map(a=>a[0]),['secondOpinion','knowledge'])
   }
 })
-test('Mika vuelve a validar el historial y los permisos antes de pedir una sinopsis',async()=>{
+test('Mika rechecks history and permissions before requesting a synopsis',async()=>{
   const row={source:'jk',title:'Sousou no Frieren',slug:'sousou-no-frieren',year:2023,type:'Serie'}
   const edition={...row,idMal:52991,sources:4,exact:true}
   const reference={...row,recap:{through:2,following:true}}
@@ -172,7 +172,7 @@ test('Mika vuelve a validar el historial y los permisos antes de pedir una sinop
         if(stage===pending)change(state)
         if(stage==='providers')return '["openai"]'
         if(stage==='knowledge')return JSON.stringify({matches:[[edition]]})
-        throw Error('Se intentó enviar un episodio después del cambio')
+        throw Error('Episode sent after switching')
       }})
     assert.deepEqual(requests,pending==='providers'?['providers']:['providers','knowledge'])
     assert.equal(turn.routing,undefined)
@@ -180,7 +180,7 @@ test('Mika vuelve a validar el historial y los permisos antes de pedir una sinop
   }
 })
 
-test('Cupo de Mika con estado de cuenta, horario del dispositivo y límites validados',()=>{
+test('Mika quota validates account state, device time and limits',()=>{
   const usage={limit:6,remaining:3,linked:false,available:true,resetAt:1809234000}
   const result=NekoMika.quota(usage)
   assert.equal(result.fraction,.5)
@@ -193,7 +193,7 @@ test('Cupo de Mika con estado de cuenta, horario del dispositivo y límites vali
     assert.equal(NekoMika.quota({...usage,...v}),undefined)
   }
 })
-test('Solo se acreditan modelos autorizados en el canal gestionado',()=>{
+test('Only authorized managed models receive attribution',()=>{
   for(const [provider,model] of [['openai','gpt-6-luna'],['openai','gpt-5.4-mini-2026-03-17'],['anthropic','claude-haiku-5-5']]){
     const r={provider,model,http:200,managed:true}
     assert.equal(NekoMika.managedModel(r),true)
@@ -202,7 +202,7 @@ test('Solo se acreditan modelos autorizados en el canal gestionado',()=>{
     }
   }
 })
-test('La pregunta y las fichas no permiten enviar credenciales de sincronización',async()=>{
+test('Questions and cards reject synchronization credentials',async()=>{
   for(const secret of ['neko1-'+'A'.repeat(43),'NekoGuest '+'B'.repeat(43)]){
     const message='Interpreta esta pista '+secret
     assert.equal(NekoTaste.privateMessage(message),true)
@@ -213,7 +213,7 @@ test('La pregunta y las fichas no permiten enviar credenciales de sincronizació
     assert.deepEqual(NekoMika.evidence([{item:{title:message,source:'jk',year:2021}}]),[])
   }
 })
-test('Un fallo de transporte no duplica la consulta y deja intacta la respuesta local',async()=>{
+test('Transport failures avoid duplicate requests and preserve local responses',async()=>{
   const routing={status:'unavailable'},turn={items:[],answer:'Respuesta local'}
   let calls=0
   const req={state:profile,turn,live:()=>true,status(){},call:async()=>{calls++;throw Error('offline')},
@@ -226,7 +226,7 @@ test('Un fallo de transporte no duplica la consulta y deja intacta la respuesta 
   assert.match(NekoMika.cloudMessage('quota'),/cupo/)
   for(const code of ['constructor','__proto__','<script>'])assert.equal(NekoMika.cloudMessage(code),'')
 })
-test('Sin cupo no hay otro intento y se conserva el resultado del catálogo',async()=>{
+test('Exhausted quota preserves catalog results without retrying',async()=>{
   const routing={status:'unavailable'},turn={items:[{item:items[0]}],answer:'Resultado del catálogo'}
   const before=structuredClone(turn),requests=[]
   const req={state:profile,turn,live:()=>true,status(){},
@@ -238,11 +238,11 @@ test('Sin cupo no hay otro intento y se conserva el resultado del catálogo',asy
   assert.deepEqual(turn,before)
   assert.deepEqual(NekoMika.record(routing),{status:'unavailable',cloud:'quota'})
 })
-test('La justificación de una selección por posición usa el contexto local y permite analizar la obra',async()=>{
+test('Position-based selections use local context for explanations and allow title analysis',async()=>{
   const requests=[]
   const ask=message=>NekoMika.reason({state:profile,action:'focus',message,turn:{items:[{item:items[0]}]},rows:[],
     routing:{status:'unavailable'},provider:'openai',live:()=>true,status(){},
-    call:async(_,body)=>{requests.push(JSON.parse(body));throw Error('Fin del recorrido antes de inferir')}})
+    call:async(_,body)=>{requests.push(JSON.parse(body));throw Error('End run before inference')}})
   for(const q of ['¿Por qué la primera?', '¿Y por qué esa?', '¿Por qué elegiste la segunda opción?', '¿La recomiendas para mis gustos?', '¿Por qué me la sugieres?'])await ask(q)
   assert.equal(requests.length,0)
   for(const q of ['¿De qué trata la primera?', '¿Por qué la segunda temporada tiene otro tono?', 'Analiza la narrativa de la obra'])await ask(q)

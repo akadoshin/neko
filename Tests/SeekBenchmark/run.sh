@@ -8,7 +8,7 @@ if [[ ! "$laps" =~ ^[1-9][0-9]*$ || ( -n "$baseline" && ! "$baseline" =~ ^[a-fA-
   exit 2
 fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/neko-seek.XXXXXXXX")
-echo "Resultados en $out"
+echo "Results in $out"
 cd "$out"
 ffmpeg -nostdin -v warning -f lavfi -i 'testsrc2=size=960x540:rate=24:duration=150' \
   -vf 'noise=alls=2:all_seed=104:allf=u' -an -c:v libx264 -threads 2 -preset superfast \
@@ -28,4 +28,4 @@ for rev in "$baseline" work; do
   PAIR=1 node "$bench/measure.cjs" "$rev" 1
 done
 node "$bench/summarize.cjs" "$laps" "$baseline" >results.json
-echo "Medianas y muestras en $out/results.json"
+echo "Medians and samples in $out/results.json"

@@ -3,19 +3,25 @@ import Foundation
 @MainActor
 enum SecondOpinion {
     enum Failure: String, LocalizedError {
-        case invalid = "Esta ficha no cumple los requisitos para una lectura externa."
-        case question = "Revisa la pregunta y sus referencias. Evita datos personales, enlaces o claves."
-        case disconnected = "Esta lectura no está disponible. Mika sigue usando la información local."
-        case unsupported = "Mika no pudo fundamentar la respuesta con los datos disponibles."
-        case offline = "No se pudo consultar al proveedor. Revisa la conexión."
-        case response = "La respuesta del proveedor no superó la validación."
-        case service = "El servicio local de Neko no pudo completar la solicitud."
-        case unavailable = "El proveedor no está disponible en este momento."
-        case model = "El proveedor no reconoce el modelo o la configuración."
-        case empty = "La sinopsis no aporta evidencia suficiente para otra lectura."
-        case busy = "Ya hay una lectura en curso."
-        case cancelled = "Se canceló la lectura."
-        var errorDescription: String? { rawValue }
+        case invalid = "This title does not qualify for an online analysis."
+        case question = "Check the question and its references. Leave out personal details, links, and keys."
+        case disconnected = "Online analysis is unavailable. Mika can still use local information."
+        case unsupported = "Mika could not verify an answer from the available information."
+        case offline = "Could not reach the provider. Check your connection."
+        case response = "The provider’s response failed validation."
+        case service = "Neko’s local service could not complete the request."
+        case unavailable = "The provider is currently unavailable."
+        case model = "The provider did not recognize the model or its configuration."
+        case empty = "The synopsis does not offer enough evidence for another interpretation."
+        case busy = "An analysis is already running."
+        case cancelled = "Analysis canceled."
+        var errorDescription: String? {
+            #if NEKO_SERVICE || CHECKS || OPINION_TESTS
+            return rawValue
+            #else
+            return NekoLanguage.text(rawValue)
+            #endif
+        }
     }
 
     #if !NEKO_SERVICE
@@ -150,11 +156,11 @@ enum SecondOpinion {
         let markup = #"[#{}\[\]|\\\x60*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\("#
         guard line.utf16.count<=600,publicText(prose(line),1...625),line.range(of:#"\b(?:evidence|JSON|system prompt)\b"#,options:[.caseInsensitive,.regularExpression])==nil,
               line.range(of:markup, options:.regularExpression) == nil else { throw Failure.response }
-        // No aceptar años ni puntuaciones que no aparezcan en las referencias.
+        // Only accept years and scores supported by the supplied references.
         let evidence = fields["evidence"] as? [Object] ?? []
         let years = Set(evidence.compactMap { $0["year"] as? Int })
         let scores = Set(evidence.compactMap { $0["score"] as? Double })
-        let numbers = try NSRegularExpression(pattern:#"\b((?:19|20)[0-9]{2})\b|\b([0-9]{1,2}(?:[.,][0-9]+)?)\s*(?:/\s*10|sobre (?:diez|10)|de 10)\b"#)
+        let numbers = try NSRegularExpression(pattern:#"\b((?:19|20)[0-9]{2})\b|\b([0-9]{1,2}(?:[.,][0-9]+)?)\s*(?:/\s*10|sobre (?:diez|10)|de 10|out of (?:ten|10))\b"#)
         for match in numbers.matches(in:line,range:NSRange(line.startIndex...,in:line)) {
             if let range = Range(match.range(at:1), in:line), let year = Int(line[range]), !years.contains(year) {
                 throw Failure.response
@@ -196,7 +202,7 @@ enum SecondOpinion {
                 guard let quote=review["quote"] as? String,(14...520).contains(quote.count),tokens(quote).split(separator:" ").count>=4,
                       let synopsis=value.fields["synopsis"] as? String,tokens(synopsis).contains(tokens(quote)),
                       (20...210).contains(line.count),!synopsis.contains(line),
-                      EditorialPolicy.fold(line).range(of:#"\d|\b(?:spoilers?|proxim[oa]|siguiente|episodio|capitulo|despues|futur[oa]|temporada|avance|pronto|mas adelante|veremos|ocurrira|pasara)\b"#,options:.regularExpression)==nil
+                      EditorialPolicy.fold(line).range(of:#"\d|\b(?:spoilers?|proxim[oa]|siguiente|episodio|capitulo|despues|futur[oa]|temporada|avance|pronto|mas adelante|veremos|ocurrira|pasara|next|episode|chapter|future|season|preview|upcoming|will happen|later on)\b"#,options:.regularExpression)==nil
                   else {throw Failure.response}
             }
             if value.task=="identify" {
@@ -246,15 +252,15 @@ enum SecondOpinion {
     private static func failure(_ reason: String, retry: Int? = nil, reset: Int? = nil) -> String {
         let info:(String,String)
         switch reason {
-        case "invalid":info=("invalid","Revisa la pregunta y evita datos personales, enlaces o claves.")
-        case "quota":info=("quota","Se alcanzó el límite de análisis de Mika. Puedes seguir usando las funciones locales.")
-        case "rate":info=("rate","Espera un momento antes de volver a consultar a Mika.")
-        case "unauthorized":info=("unauthorized","Revisa la vinculación de tu cuenta Neko en Preferencias.")
-        case "unsupported":info=("unsupported","Con estas pistas no pude fundamentar otra lectura.")
-        case "offline":info=("offline","No pude conectar con Mika. Puedes seguir usando las funciones locales.")
-        default:info=("unavailable","El análisis en línea de Mika no está disponible en este momento.")
+        case "invalid":info=("invalid","Check your question and remove any personal details, links, or keys.")
+        case "quota":info=("quota","You’ve reached Mika’s analysis limit. Local features are still available.")
+        case "rate":info=("rate","Wait a moment before asking Mika again.")
+        case "unauthorized":info=("unauthorized","Check your linked Neko account in Preferences.")
+        case "unsupported":info=("unsupported","I could not support another interpretation with these clues.")
+        case "offline":info=("offline","I couldn’t connect to Mika. Local features are still available.")
+        default:info=("unavailable","Mika’s online analysis is currently unavailable.")
         }
-        var answer:Object=["code":info.0,"error":info.1]
+        var answer:Object=["code":info.0,"error":NekoLanguage.text(info.1)]
         if let retry,(1...604800).contains(retry){answer["retryAfter"]=retry}
         if let reset,reset>0{answer["resetAt"]=reset}
         return (try? encode(answer)) ?? "{}"
@@ -276,6 +282,7 @@ enum SecondOpinion {
         let value=try submission(encode(card))
         var outgoing=value.fields
         outgoing["provider"]=card["provider"]
+        if NekoLanguage.isEnglish { outgoing["language"]="en" }
         if value.isQuestion {
             outgoing.removeValue(forKey:"task")
             outgoing["mode"]=value.task
@@ -317,7 +324,7 @@ enum SecondOpinion {
         let usageOnly=raw=="usage"
         let prepared=usageOnly ? nil : try await prepare(raw,allowRecap:allowRecap)
         try Task.checkCancellation()
-        let key=try prepared.map { CacheKey(profile:profile,task:$0.0.task,fields:try encode($0.0.fields)) }
+        let key=prepared.map { CacheKey(profile:profile,task:$0.0.task,fields:String(decoding:$0.1,as:UTF8.self)) }
         if let key,let hit=local[key],(0..<300).contains(Date().timeIntervalSince(hit.time)),
            var response=try JSONSerialization.jsonObject(with:Data(hit.result.utf8)) as? Object {
             response["cached"]=true

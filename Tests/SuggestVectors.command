@@ -52,29 +52,29 @@ import Foundation
             let ids=rows.compactMap{$0["id"] as? Int}
             try check(Set(ids).count==rows.count && rows.count<=35,"identidad "+text)
             let scores=rows.compactMap{$0["score"] as? Double}
-            try check(scores.count==rows.count && scores==scores.sorted(by:>),"orden "+text)
+            try check(scores.count==rows.count && scores==scores.sorted(by:>),"order "+text)
             for row in rows {signals.formUnion(row["signals"] as? [String] ?? [])}
         }
-        try check(signals==["spanish","multilingual","words","topics"],"Fusión de señales")
+        try check(signals==["spanish","multilingual","words","topics"],"Signal fusion")
         for (text,format,allowed) in [("viajes en el tiempo sin terror","series",["TV","ONA"]),("viajes en el tiempo","movie",["MOVIE"]),("comedia romántica","series",["TV","ONA"])] {
             let (rows,_,ms)=try await request(text,format)
             warm.append(ms)
             try check(!rows.isEmpty && rows.allSatisfy{allowed.contains($0["type"] as? String ?? "")},"formato "+format)
-            if text.contains("sin terror"){try check(rows.allSatisfy{($0["genres"] as? [String])?.contains("Terror") != true},"exclusión")}
+            if text.contains("sin terror"){try check(rows.allSatisfy{($0["genres"] as? [String])?.contains("Terror") != true},"exclusion")}
         }
         for text in [""," ",String(repeating:"a",count:641),"no","quiero ver","nombre de una serie","qwertyui sdfghjkl","zzqwertrsas","zzzzzzzz","1234567","https://example.invalid/lain","correo prueba@example.invalid","teléfono 12345678","clave\0privada"] {
             let (rows,semantic,_)=try await request(text)
-            try check(rows.isEmpty && !semantic,"abstención o privacidad")
+            try check(rows.isEmpty && !semantic,"abstention or privacy")
         }
         let disabled=try await request(questions[0].0,enabled:false)
-        try check(disabled.rows.isEmpty && !disabled.semantic,"IA desactivada")
+        try check(disabled.rows.isEmpty && !disabled.semantic,"AI disabled")
         let unknown=try await request(questions[0].0,"unknown")
-        try check(unknown.rows.isEmpty,"Formato desconocido")
+        try check(unknown.rows.isEmpty,"Unknown format")
         await engine.releaseVectors()
         let reloaded=try await request(questions[0].0)
         try check(reloaded.semantic && reloaded.rows.first?["title"] as? String==questions[0].1,"recarga")
-        print("Mediana en caliente",String(format:"%.2f ms",warm.sorted()[warm.count/2]))
-        print("Comprobaciones de búsqueda semántica superadas",checks)
+        print("Warm median",String(format:"%.2f ms",warm.sorted()[warm.count/2]))
+        print("Semantic search checks passed",checks)
     }
 }
 SWIFT

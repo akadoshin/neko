@@ -15,8 +15,8 @@
   const romaji=s=>s.replace(/ou|oo/g,'o').replace(/uu/g,'u')
   const format=s=>({tv:'series',serie:'series',series:'series',anime:'series',tvanime:'series',tvshort:'series',movie:'movie',pelicula:'movie',film:'movie',especial:'special',special:'special',tvspecial:'special',ova:'ova',ona:'ona'})[compact(fold(s))]
   const aliases=r=>[r.title,r.originalTitle,...array(r.aliases),...array(r.synonyms)]
-  // Prefiltro necesario, nunca suficiente. Un bit por clase de carácter conserva
-  // las transposiciones, el romaji y los candidatos con una o dos ediciones.
+  // This prefilter is necessary but insufficient. One bit per character class
+  // preserves transpositions, romaji, and candidates one or two edits away.
   function mask(text){
     let bits=0
     for(let i=0;i<text.length;i++)bits|=1<<(text.charCodeAt(i)&31)
@@ -37,8 +37,8 @@
     return {item,names,bits,studio,studioKey:compact(studio),kind:format(item.format||item.type),public:safe(item),sequel}
   }
 
-  // El servidor aporta referencias entre ediciones y nombres, jamás URLs ni
-  // fichas ejecutables. Solo se enlazan las entradas presentes en este cliente.
+  // The server supplies cross-references between editions and names. Reject
+  // URLs and executable entries. Only link entries available on this client.
   let graphRows=new Map(),graphBuild=''
   const graph=Object.freeze({
     get build(){return graphBuild},
@@ -81,7 +81,7 @@
     }
   })
 
-  // Distancia acotada al prefijo. El intercambio de dos letras contiguas cuesta una edición.
+  // Bounded prefix distance. Transposing adjacent letters costs one edit.
   function near(a,b,room,i=0,j=0){
     while(i<a.length&&a[i]===b[j]){i++;j++}
     if(i===a.length)return true
@@ -138,7 +138,7 @@
     return best>0?{item:record.item,match,label:label===record.item.title?'':label,score:best}:null
   }
 
-  // Las señales personales solo desempatan. Se reconstruyen al consultar el perfil activo.
+  // Personal signals only break ties. Rebuild them when reading the active profile.
   function affinity(state={}){
     const weights=new Map(),genres=new Set(array(state.genres)),avoid=new Set(array(state.avoidGenres))
     function weigh(rows,weight){
@@ -177,7 +177,7 @@
       if(!Number.isInteger(id)||!title||!/^[a-z0-9][a-z0-9._-]*$/i.test(slug)||!year)continue
       const route='jk:'+slug,name=compact(fold(title))
       if(!base.has(route)){
-        // El catálogo nuevo prevalece cuando una ruta de la instantánea antigua cambió.
+        // The new catalog takes precedence when a route in the older snapshot changes.
         const edition=[name,year,kind].join(':')
         if(editions.has(edition))continue
         editions.add(edition)
@@ -263,7 +263,7 @@
       return finish(head,limit)
     }
 
-    // Una idea semántica solo se puede abrir con una edición verificable del catálogo.
+    // A semantic suggestion needs a verifiable catalog edition before it can open.
     let lookup
     function index(map,record){
       if(!record.public)return

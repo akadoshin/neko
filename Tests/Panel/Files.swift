@@ -1,5 +1,5 @@
 #if !OPINION_TESTS || CHECKS
-#error("La prueba requiere OPINION_TESTS")
+#error("Test requires OPINION_TESTS")
 #endif
 @MainActor final class Browser {
     static func fromFile(_ file: URL) async -> String? { await opinionKey(at:file) }
@@ -39,6 +39,6 @@
         try await verify("enlace.txt",nil)
         try FileManager.default.createDirectory(at:base.appendingPathComponent("carpeta"), withIntermediateDirectories:false)
         try await verify("carpeta",nil)
-        print("Archivos", count, "comprobaciones")
+        print("File checks passed", count)
     }
 }

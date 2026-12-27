@@ -4,7 +4,7 @@ import Foundation
     static var total=0
     static let fm=FileManager.default
     static func check(_ test:Bool,_ text:String){
-        guard test else{print("FALLO",text);exit(1)}
+        guard test else{print("FAIL",text);exit(1)}
         total+=1;print("OK",text)
     }
     static func until(_ label:String,_ test:()->Bool) async throws {
@@ -21,12 +21,12 @@ import Foundation
                      "https://cdn.example.com/","https://cdn.example.com/index.m3u8/segment",
                      "https://cdn.example.com/watch?type=hls","https://cdn.example.com/play?format=DASH&quality=720",
                      "https://cdn.example.com/v?path=main%2Em3u8","https://cdn.example.com/page.html?file=test.mp4"] {
-            check(!OfflineTransfer.allowed(URL(string:link)!),"Descartar dirección ajena a la descarga \(total+1)")
+            check(!OfflineTransfer.allowed(URL(string:link)!),"Reject non-download address \(total+1)")
         }
         for media in ["clip.mp4","movie.mov","e1.m4v","watch?example=A%2FB"] {
-            check(OfflineTransfer.allowed(URL(string:"https://cdn.example.com/"+media)!),"Formato público \(media)")
+            check(OfflineTransfer.allowed(URL(string:"https://cdn.example.com/"+media)!),"Public format \(media)")
         }
-        print("Validación de producción · \(total) comprobaciones superadas")
+        print("Production validation · \(total) checks passed")
         #else
         let root=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         func local(_ path:String)->URL {root.appendingPathComponent(path)}
@@ -46,57 +46,57 @@ import Foundation
         try original.write(to:orphan)
         try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:-172800)],ofItemAtPath:orphan.path)
         job.start(address("slow"),to:target)
-        try await until("Primer progreso de red"){progress.last ?? 0 > 0}
-        check(!fm.fileExists(atPath:orphan.path),"Limpiar residuos antiguos de una interrupción")
-        check(!fm.fileExists(atPath:target.path) && partial() != nil,"No publicar el archivo en curso")
-        check(expected==Int64(original.count),"Longitud comunicada al usuario")
+        try await until("First network progress"){progress.last ?? 0 > 0}
+        check(!fm.fileExists(atPath:orphan.path),"Clean stale files after interruption")
+        check(!fm.fileExists(atPath:target.path) && partial() != nil,"Do not publish the current file")
+        check(expected==Int64(original.count),"Length communicated to the user")
         job.pause()
         try await Task.sleep(for:.milliseconds(160))
         let pending=try partial()!.resourceValues(forKeys:[.fileSizeKey]).fileSize
         let previous=progress.count
         try await Task.sleep(for:.milliseconds(340))
         let unchanged=try partial()!.resourceValues(forKeys:[.fileSizeKey]).fileSize
-        check(pending==unchanged && pending != original.count && progress.count==previous && result==nil,"La pausa también detiene las escrituras en disco")
+        check(pending==unchanged && pending != original.count && progress.count==previous && result==nil,"Pause also stops writing to disk")
         job.resume()
-        try await until("Finalizar tras reanudar"){result != nil}
+        try await until("Finish after resume"){result != nil}
         let output=try result!.get()
         let saved=try Data(contentsOf:output)
-        check(saved==original && output==target && completions==1,"Vídeo H.264 íntegro publicado una sola vez")
-        check(abs(job.duration-5)<0.1 && progress==progress.sorted() && progress.last==Int64(original.count),"Duración y progreso finales")
-        check(partial()==nil,"Sin archivo temporal tras publicar")
+        check(saved==original && output==target && completions==1,"Full H.264 video published once")
+        check(abs(job.duration-5)<0.1 && progress==progress.sorted() && progress.last==Int64(original.count),"Final duration and progress")
+        check(partial()==nil,"No temporary file after publication")
         result=nil
         job.start(address("video"),to:target)
-        try await until("Rechazar un destino ocupado"){result != nil}
+        try await until("Reject occupied destination"){result != nil}
         let stillPresent=try Data(contentsOf:output)
-        check((try? result!.get())==nil && stillPresent==original,"Se conserva la copia anterior")
+        check((try? result!.get())==nil && stillPresent==original,"The previous copy is retained")
         try fm.removeItem(at:output)
         result=nil
         job.start(address("signed?example=A%2FB&n=7"),to:target)
-        try await until("Ruta directa con parámetros codificados"){result != nil}
-        check((try? result!.get())==target,"El servidor confirmó la ruta original sin cookies")
+        try await until("Direct path with encoded parameters"){result != nil}
+        check((try? result!.get())==target,"The server confirmed the original path without cookies")
         try fm.removeItem(at:target)
         result=nil
         progress=[]
         let count=completions
         job.start(address("slow"),to:target)
-        try await until("Descarga cancelable"){progress.count>0}
+        try await until("Cancelable download"){progress.count>0}
         job.pause()
         job.cancel()
-        try await until("Cancelar en pausa borra la copia parcial"){partial()==nil}
+        try await until("Canceling a paused download removes the partial copy"){partial()==nil}
         try await Task.sleep(for:.milliseconds(125))
-        check(count==completions && result==nil && !fm.fileExists(atPath:target.path),"Cancelación silenciosa y sin archivos finales")
+        check(count==completions && result==nil && !fm.fileExists(atPath:target.path),"Silent cancellation and no final files")
         for bad in ["failed","redirect","hls","partial","html","fake","truncated","broken","audio","huge","ambiguous","unsized","encoded"]{
             result=nil
             job.start(address(bad+"?example=NO-MOSTRAR"),to:target)
-            try await until("Respuesta de prueba \(bad)"){result != nil}
-            guard case .failure(let error)=result else{print("FALLO se guardó",bad);exit(1)}
-            check(partial()==nil && !fm.fileExists(atPath:target.path) && !error.localizedDescription.contains("NO-MOSTRAR"),"Rechazo limpio de \(bad)")
+            try await until("Test Response \(bad)"){result != nil}
+            guard case .failure(let error)=result else{print("FAIL saved",bad);exit(1)}
+            check(partial()==nil && !fm.fileExists(atPath:target.path) && !error.localizedDescription.contains("NO-MOSTRAR"),"Clean rejection of \(bad)")
         }
         let alias=local("link.mp4")
         try fm.createSymbolicLink(at:alias,withDestinationURL:local("fixture.mp4"))
         let invalid=try? await OfflineTransfer.validateFile(alias)
-        check(invalid==nil,"Rechazo de enlace simbólico en importación")
-        print("Descarga local · \(total) comprobaciones superadas")
+        check(invalid==nil,"Rejection of symbolic link on import")
+        print("Local download · \(total) checks passed")
         #endif
     }
 }

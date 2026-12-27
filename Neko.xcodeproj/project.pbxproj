@@ -26,8 +26,10 @@
 		17524D0000170873D48B3CE8 /* cinema.js in Resources */ = {isa = PBXBuildFile; fileRef = 357670D329B4BA9086919881 /* cinema.js */; };
 		1C52322257B502DF5E3FD471 /* guide.js in Resources */ = {isa = PBXBuildFile; fileRef = 131E2CF95F7C7E9E9FBBCD5E /* guide.js */; };
 		1D63FD89824D7CC39602D2F2 /* duo-laugh.svg in Resources */ = {isa = PBXBuildFile; fileRef = D02DD29BF2EB9A7B186AADEF /* duo-laugh.svg */; };
+		20591DF30F7F19DFB073E4CF /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BF0CF21F61E56695D66EE92C /* Localizable.strings */; };
 		21B3AC02986666E849D174D8 /* press.css in Resources */ = {isa = PBXBuildFile; fileRef = 3EDE2ED401BD09A97262DD46 /* press.css */; };
 		2507DEE9627C75CFDE1572C4 /* autocomplete.css in Resources */ = {isa = PBXBuildFile; fileRef = A8D914A7200BB2BB81484F71 /* autocomplete.css */; };
+		294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
 		29729626F458D25534704BC2 /* menu.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3D5D8A6665A2A203781DEC26 /* menu.svg */; };
 		2D7122FF41BAE8AB253D8B07 /* Pocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE2175717BA5EE32C78E30B /* Pocket.swift */; };
 		311E4857B7B8E169FB168491 /* OfflineScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */; };
@@ -100,6 +102,7 @@
 		AAA7897403702EA5804F3021 /* colombia.js in Resources */ = {isa = PBXBuildFile; fileRef = E60297E379B085D39537FAB5 /* colombia.js */; };
 		AAFA0090A7F3D70AEA8E11D3 /* plot-words.js in Resources */ = {isa = PBXBuildFile; fileRef = 16F8F8E6F64805A2A2BF74D0 /* plot-words.js */; };
 		AB343ADC854978FD3D86DD39 /* discovery.css in Resources */ = {isa = PBXBuildFile; fileRef = B41DEB1BE307FB41DC2A54E4 /* discovery.css */; };
+		ABC56194AD48CB78AF126C00 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4F007EA8266F9188DFFA03C3 /* InfoPlist.strings */; };
 		AD66F4066E4183AF69151FED /* PhoneNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86A456CA57581233EBD53629 /* PhoneNavigationTests.swift */; };
 		AF5247ED191B2FC615552A19 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1347FE43BE43DB51704D327 /* Companion.swift */; };
 		B0F8D95FB42BEC626A2AAD5C /* ExploreModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78E67F45A2B296494AF16E5 /* ExploreModel.swift */; };
@@ -113,6 +116,7 @@
 		BC146601D030FD07F3AC2B7A /* base.js in Resources */ = {isa = PBXBuildFile; fileRef = 95D747E0333734C59BACD9BA /* base.js */; };
 		BC8C084B1391D3D0F7171022 /* data.js in Resources */ = {isa = PBXBuildFile; fileRef = 6FC1383F593847C1CDE38C23 /* data.js */; };
 		BD1B684E2540C85BD64A7FA9 /* radar.css in Resources */ = {isa = PBXBuildFile; fileRef = 621BCC2251C3579BE10E4936 /* radar.css */; };
+		BD310DABC635AFEAB6B9D8FE /* locale.js in Resources */ = {isa = PBXBuildFile; fileRef = F60D490F7DEAD75154B977C9 /* locale.js */; };
 		BD4876907E06C98F609397FA /* catalogMobile.js in Resources */ = {isa = PBXBuildFile; fileRef = BD348C8FBFC2568B36AD0434 /* catalogMobile.js */; };
 		BD51B06A68C3FACD8ABCF7BF /* explore.js in Resources */ = {isa = PBXBuildFile; fileRef = 27694D5133A6255AC0B6B87A /* explore.js */; };
 		BD775008070FBDFB116CD2E0 /* DuoLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5AB10E6D5990B124EAB7170 /* DuoLink.swift */; };
@@ -151,6 +155,7 @@
 		E5AE9737C67A08977F6E5588 /* DuoLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3458F9080D59A810B1C1FFD /* DuoLocal.swift */; };
 		E65A52B0B2D976EF20D6A58C /* player.js in Resources */ = {isa = PBXBuildFile; fileRef = 45B52CD7A5E7C2D1FBCBAAAB /* player.js */; };
 		E84965A74D468F18C3ECAB90 /* ratings.js in Resources */ = {isa = PBXBuildFile; fileRef = 95B4358107696984FC4DCE60 /* ratings.js */; };
+		E858A33B6AC777AD98C2E79A /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
 		EB7F0F7C25948B8B6E7CC6E9 /* explore.css in Resources */ = {isa = PBXBuildFile; fileRef = A978BE709128EA227F3FBE5C /* explore.css */; };
 		EC3CC44E91B555CC3B37E344 /* PhoneTogether.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC78C77989A90407ADB95909 /* PhoneTogether.swift */; };
 		ED028878634F90E23176B8B4 /* filters.json in Resources */ = {isa = PBXBuildFile; fileRef = 871F940607E6E78C48BE3E60 /* filters.json */; };
@@ -166,6 +171,7 @@
 		FC0C031E6F4D66572A565731 /* OfflineTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF262C7CC4D6632AAD433BB9 /* OfflineTransfer.swift */; };
 		FCB0B6C3B33FC66D9238F1F3 /* grid.js in Resources */ = {isa = PBXBuildFile; fileRef = EE2D31B4021B42474FD36E93 /* grid.js */; };
 		FD6D5664ACFC9BB8618CB4E8 /* crunchy.js in Resources */ = {isa = PBXBuildFile; fileRef = F371334839EAE8C59244591D /* crunchy.js */; };
+		FE1C360E53D3CE15FBA59B20 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BF0CF21F61E56695D66EE92C /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -201,6 +207,7 @@
 
 /* Begin PBXFileReference section */
 		008407C07AC9301E35CB7DD0 /* Browser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
+		00ED3F11238E16C951147352 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		064FEAE51E56A1B1FD1AB76E /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
 		06F968099943DDAAD92D5F5E /* starters.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = starters.js; sourceTree = "<group>"; };
 		092157016C90B1A6CB9F14DB /* scenes.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = scenes.js; sourceTree = "<group>"; };
@@ -222,8 +229,10 @@
 		2F7A0957D5884C9EF6F949D9 /* details.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = details.css; sourceTree = "<group>"; };
 		31E7D69CBF39ABE443E78A40 /* duo.svg */ = {isa = PBXFileReference; path = duo.svg; sourceTree = "<group>"; };
 		323C4072E80C3A453F7B2A1F /* studio.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = studio.js; sourceTree = "<group>"; };
+		354641A4E2D15094CB8047E8 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		357670D329B4BA9086919881 /* cinema.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = cinema.js; sourceTree = "<group>"; };
 		3580863672E01DCC0702DCE9 /* PlotVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlotVectors.swift; sourceTree = "<group>"; };
+		35843E19D2E2E27D03F2DD92 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		35D90F96FB832831FAF36F80 /* studio.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = studio.css; sourceTree = "<group>"; };
 		39864350CE0808398E244F6A /* MyAnimeList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyAnimeList.swift; sourceTree = "<group>"; };
 		3A91E604598BD271055FBBED /* autocomplete.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = autocomplete.js; sourceTree = "<group>"; };
@@ -345,15 +354,18 @@
 		E8944501CF09EC331C535E77 /* PhoneDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDownloads.swift; sourceTree = "<group>"; };
 		E94AA2115AAEDE3D6A46D6D4 /* NekoPlots.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = NekoPlots.bin; sourceTree = "<group>"; };
 		EB3377445773B28EF411078E /* editorial.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = editorial.css; sourceTree = "<group>"; };
+		EB4EF8558A78EC20F6C8E959 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		ECBB38B510554760850A89CB /* story-match.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-match.js"; sourceTree = "<group>"; };
 		EE2D31B4021B42474FD36E93 /* grid.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = grid.js; sourceTree = "<group>"; };
 		EF262C7CC4D6632AAD433BB9 /* OfflineTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineTransfer.swift; sourceTree = "<group>"; };
 		EF65086162ED1FB47C24BCD4 /* clues.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = clues.js; sourceTree = "<group>"; };
+		EF68626DE849850E9A9E1511 /* NekoLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NekoLanguage.swift; sourceTree = "<group>"; };
 		F0493225850CEDAB92FFB827 /* curator.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = curator.js; sourceTree = "<group>"; };
 		F2B0F86FD83907C6D2965B60 /* scenes.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = scenes.css; sourceTree = "<group>"; };
 		F2E902C868C352E23556F4C2 /* duo-fire.svg */ = {isa = PBXFileReference; path = "duo-fire.svg"; sourceTree = "<group>"; };
 		F371334839EAE8C59244591D /* crunchy.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = crunchy.js; sourceTree = "<group>"; };
 		F4623784776EB4DE000FEE4D /* Leaderboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Leaderboard.swift; sourceTree = "<group>"; };
+		F60D490F7DEAD75154B977C9 /* locale.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = locale.js; sourceTree = "<group>"; };
 		F78E67F45A2B296494AF16E5 /* ExploreModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreModel.swift; sourceTree = "<group>"; };
 		F95DAD0BF37DF33B17A4E234 /* standby.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = standby.js; sourceTree = "<group>"; };
 		F9C13D6419CAC7F15D5698E8 /* roof.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = roof.css; sourceTree = "<group>"; };
@@ -418,6 +430,7 @@
 		2967D4AB5E6226096A85C8C8 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				4F007EA8266F9188DFFA03C3 /* InfoPlist.strings */,
 				5188D4F62310D1FE36B34DF9 /* account.js */,
 				B107C7D5E6B19501A468F44E /* advance.css */,
 				E120E4FC91B06AFE0CE5986D /* advance.js */,
@@ -472,6 +485,7 @@
 				D521E65F48420E522AAC96B3 /* knowledge.js */,
 				B0EC4C684D20E0305E5827AE /* latest.css */,
 				B746479810F124D64B2592C8 /* library.js */,
+				F60D490F7DEAD75154B977C9 /* locale.js */,
 				4CAB90315E81B724054CE62E /* lockup.svg */,
 				83870B2E6AD0E0E3B466CAD2 /* mark.svg */,
 				3D5D8A6665A2A203781DEC26 /* menu.svg */,
@@ -551,6 +565,7 @@
 		BC6E6E9C7A25007AC63ABA34 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				BF0CF21F61E56695D66EE92C /* Localizable.strings */,
 				3BCCCC7D65149BE29EC2955B /* Watching.swift */,
 			);
 			path = Shared;
@@ -579,6 +594,7 @@
 				F4623784776EB4DE000FEE4D /* Leaderboard.swift */,
 				847EE4F2BAA3E63F8332AB73 /* Multilingual.swift */,
 				39864350CE0808398E244F6A /* MyAnimeList.swift */,
+				EF68626DE849850E9A9E1511 /* NekoLanguage.swift */,
 				BA3D944E197F67DDC84CF273 /* OfflineController.swift */,
 				A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */,
 				B9839EE12728A373AE8AB81C /* OfflineShelf.swift */,
@@ -694,6 +710,7 @@
 			knownRegions = (
 				Base,
 				en,
+				es,
 			);
 			mainGroup = 82003B18DFBB1FC38BC2F37F;
 			minimizedProjectReferenceProxies = 1;
@@ -715,6 +732,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B1E8A37D2435ACFF0D0B4DA7 /* Assets.xcassets in Resources */,
+				20591DF30F7F19DFB073E4CF /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -723,6 +741,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				F4F863FD9702B8363B52FE13 /* Assets.xcassets in Resources */,
+				ABC56194AD48CB78AF126C00 /* InfoPlist.strings in Resources */,
+				FE1C360E53D3CE15FBA59B20 /* Localizable.strings in Resources */,
 				5BD9024710FC54B585D76CAB /* NekoIndex.LICENSE in Resources */,
 				F90AD8BDDC2B376045371F0C /* NekoIndex.sqlite in Resources */,
 				DAEF6E5D97196321544FB79D /* NekoMulti.LICENSE in Resources */,
@@ -785,6 +805,7 @@
 				495DC7743B44C183C35D3498 /* knowledge.js in Resources */,
 				5B94425BBE131D45FA54C5B8 /* latest.css in Resources */,
 				7291417D310AD56EC3779E25 /* library.js in Resources */,
+				BD310DABC635AFEAB6B9D8FE /* locale.js in Resources */,
 				896DB4EA47448AE1190A49CB /* lockup.svg in Resources */,
 				438BA4A07580D7D4E0F9C337 /* mark.svg in Resources */,
 				29729626F458D25534704BC2 /* menu.svg in Resources */,
@@ -843,6 +864,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C8C2E2BA6E4CEB1FF317A84F /* Marks.swift in Sources */,
+				E858A33B6AC777AD98C2E79A /* NekoLanguage.swift in Sources */,
 				2D7122FF41BAE8AB253D8B07 /* Pocket.swift in Sources */,
 				1604C8C8B26CFFB2B1B7B534 /* Watching.swift in Sources */,
 				0B27FC0BED50CE10E783D8B5 /* WatchingPanel.swift in Sources */,
@@ -875,6 +897,7 @@
 				CF219B5395EA13DD85272F7C /* Leaderboard.swift in Sources */,
 				E0E0E1A600B3447E1FDF8EC9 /* Multilingual.swift in Sources */,
 				CF1ADB83F670B2C614250D69 /* MyAnimeList.swift in Sources */,
+				294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */,
 				15D5014879E2CAC69AA32A7F /* NekoPhone.swift in Sources */,
 				5AA8F7C2281E74A9B32F94AB /* NowWatching.swift in Sources */,
 				42F93B2A19054584B94E7684 /* OfflineController.swift in Sources */,
@@ -920,6 +943,27 @@
 			targetProxy = D97CABC90B6ABE628BD9A9D5 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		4F007EA8266F9188DFFA03C3 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				EB4EF8558A78EC20F6C8E959 /* en */,
+				354641A4E2D15094CB8047E8 /* es */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		BF0CF21F61E56695D66EE92C /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				00ED3F11238E16C951147352 /* en */,
+				35843E19D2E2E27D03F2DD92 /* es */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		01A0A53BBC98E7EE0A8866E8 /* Release */ = {
@@ -973,7 +1017,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -987,7 +1031,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.7;
+				MARKETING_VERSION = 10.8;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;
@@ -1073,7 +1117,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1093,7 +1137,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.7;
+				MARKETING_VERSION = 10.8;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;

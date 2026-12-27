@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/neko-stories.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-# El índice portátil tiene su propio modelo y puede usarse sin NLEmbedding.
+# The portable index has its own model and works without NLEmbedding.
 cp Resources/{NekoMulti.bin,NekoIndex.sqlite} "$scratch/"
 cat > "$scratch/Test.swift" <<'SWIFT'
 import Foundation
@@ -43,7 +43,7 @@ async function ask(text,status='unavailable'){
     live:()=>true,status:()=>{},routing:{status}})
 }
 async function verify(){
-  const corpus=require('./Tests/MikaScenarios/relatos/core.json')
+  const corpus=require('./Tests/MikaScenarios/stories/core.json')
   for(const test of corpus.filter(t=>['s1','s2','s6'].includes(t.id))){
     const turn=await ask(test.q)
     assert.match(turn.items[0]?.item.title,new RegExp(test.first,'i'))
@@ -60,7 +60,7 @@ async function verify(){
   const count=queries
   assert.deepEqual((await ask(query,'disabled')).items,[])
   assert.equal(queries,count)
-  console.log('Mika · Identificación local sin modelo de español ni conexión externa verificada')
+  console.log('Mika · local identification verified without a Spanish model or external connection')
 }
 verify().catch(e=>{console.error(e);process.exitCode=1})
 JS

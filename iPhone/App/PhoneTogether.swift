@@ -55,17 +55,17 @@ struct PhoneTogether:View {
                     if room.phase == .paired {conversation}
                 }
             }.background(Color("Ink"))
-            .navigationTitle("Ver juntos").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(NekoLanguage.text("Watch Together")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement:.confirmationAction) {Button("Listo"){dismiss()}}
+                ToolbarItem(placement:.confirmationAction) {Button(NekoLanguage.text("Done")){dismiss()}}
                 if room.phase == .paired {
                     ToolbarItem(placement:.cancellationAction) {
-                        Button("Salir",role:.destructive){confirmExit=true}
+                        Button(NekoLanguage.text("Leave"),role:.destructive){confirmExit=true}
                     }
                 }
             }
-            .confirmationDialog("¿Salir de la sala?",isPresented:$confirmExit,titleVisibility:.visible) {
-                Button("Cerrar sala",role:.destructive){room.leave();dismiss()}
+            .confirmationDialog(NekoLanguage.text("Leave the room?"),isPresented:$confirmExit,titleVisibility:.visible) {
+                Button(NekoLanguage.text("Close room"),role:.destructive){room.leave();dismiss()}
             }
             .onChange(of:room.phase) {_,next in
                 if next != .idle {code="";address=""}
@@ -86,50 +86,50 @@ struct PhoneTogether:View {
                 }
             }
             HStack(spacing:20) {
-                mode("Crear sala",joining:false)
-                mode("Unirme",joining:true)
+                mode(NekoLanguage.text("Create room"),joining:false)
+                mode(NekoLanguage.text("Join"),joining:true)
             }
             .frame(maxWidth:.infinity,alignment:.leading)
             .background(alignment:.bottom) {Divider()}
             .accessibilityElement(children:.contain)
-            .accessibilityLabel("Sala")
+            .accessibilityLabel(NekoLanguage.text("Room"))
             if join {
                 HStack(spacing:6) {
                     field(.invitation,icon:"ticket.fill") {
-                        SecureField("Invitación de Neko",text:$code,prompt:prompt("Invitación de Neko")).autocorrectionDisabled()
+                        SecureField(NekoLanguage.text("Neko invitation"),text:$code,prompt:prompt(NekoLanguage.text("Neko invitation"))).autocorrectionDisabled()
                             .textInputAutocapitalization(.never).submitLabel(.done)
                             .onSubmit {focused=nil}
                             .onChange(of:code) {_,value in if value.utf8.count>1800 {code=""}}
                     }
                     PasteButton(payloadType:String.self) {values in code=values.first ?? ""}
-                        .labelStyle(.iconOnly).controlSize(.large).accessibilityLabel("Pegar invitación")
+                        .labelStyle(.iconOnly).controlSize(.large).accessibilityLabel(NekoLanguage.text("Paste invitation"))
                 }
                 if let preview {
-                    Text("Te conectarás a \(preview.address). Acepta solo invitaciones de confianza.").font(.callout)
+                    Text((NekoLanguage.isEnglish ? "You'll connect to \(preview.address). Only accept invitations you trust." : "Te conectarás a \(preview.address). Acepta solo invitaciones de confianza.")).font(.callout)
                 } else {
-                    Text(code.isEmpty ? "Pega el código privado de la sala. La invitación dura diez minutos." : "Revisa el código. Puede estar incompleto o haber caducado.").foregroundStyle(.secondary)
+                    Text(code.isEmpty ? NekoLanguage.text("Paste the private room code. The invitation lasts ten minutes.") : NekoLanguage.text("Check the code. It may be incomplete or expired.")).foregroundStyle(.secondary)
                 }
-                action("Unirme a la sala","person.2.fill"){room.join(code.trimmingCharacters(in:.whitespacesAndNewlines))}
+                action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code.trimmingCharacters(in:.whitespacesAndNewlines))}
                     .disabled(preview==nil)
             } else {
                 VStack(spacing:2) {
-                    connection("Misma red Wi-Fi",icon:"wifi",remote:false)
-                    connection("A distancia",icon:"globe.americas.fill",remote:true)
+                    connection(NekoLanguage.text("Same Wi-Fi network"),icon:"wifi",remote:false)
+                    connection(NekoLanguage.text("Remote connection"),icon:"globe.americas.fill",remote:true)
                 }
                 .accessibilityElement(children:.contain)
-                .accessibilityLabel("Conexión")
+                .accessibilityLabel(NekoLanguage.text("Connection"))
                 if remote {
                     field(.server,icon:"network") {
-                        TextField("Dirección del servidor",text:$address,prompt:prompt("wss://tu-dominio/duo")).keyboardType(.URL)
+                        TextField(NekoLanguage.text("Server address"),text:$address,prompt:prompt("wss://tu-dominio/duo")).keyboardType(.URL)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .submitLabel(.done)
                             .onSubmit {focused=nil}
                     }
-                    Text("Introduce el servidor de enlace de Neko que comparten los dos dispositivos.").font(.callout).foregroundStyle(.secondary)
+                    Text(NekoLanguage.text("Enter the Neko relay shared by both devices.")).font(.callout).foregroundStyle(.secondary)
                 } else {
-                    Text("Conecten sus Mac o iPhone a la misma red. Cada persona abre su vídeo y los dos controlan la reproducción.").font(.callout).foregroundStyle(.secondary)
+                    Text(NekoLanguage.text("Connect both Macs or iPhones to the same network. Each person opens their video and both control playback.")).font(.callout).foregroundStyle(.secondary)
                 }
-                action("Crear invitación","ticket.fill"){room.create(address:remote ? address:"")}.disabled(remote && !DuoRelay.valid(address))
+                action(NekoLanguage.text("Create invitation"),"ticket.fill"){room.create(address:remote ? address:"")}.disabled(remote && !DuoRelay.valid(address))
             }
         }
     }
@@ -205,61 +205,61 @@ struct PhoneTogether:View {
     }
     private var invitationTitle:some View {
         VStack(alignment:.leading,spacing:4){
-            Text("Sala para dos").font(.title2.weight(.heavy)).tracking(-0.6)
-            Label("Chat cifrado",systemImage:"lock.fill").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Text(NekoLanguage.text("Room for two")).font(.title2.weight(.heavy)).tracking(-0.6)
+            Label(NekoLanguage.text("Encrypted chat"),systemImage:"lock.fill").font(.callout.weight(.medium)).foregroundStyle(.secondary)
         }
     }
     private var invite:some View {
         VStack(alignment:.leading,spacing:16) {
             if room.invitation.isEmpty {
-                ProgressView("Conectando con la sala…")
+                ProgressView(NekoLanguage.text("Connecting to the room…"))
             } else {
                 DuoBadge().frame(width:112,height:74)
-                Text("Invita a tu pareja").font(.title2.bold())
-                Text("Comparte la invitación en privado. En el otro dispositivo, abre Ver juntos y elige Unirme.")
+                Text(NekoLanguage.text("Invite your partner")).font(.title2.bold())
+                Text(NekoLanguage.text("Share the invitation privately. On the other device, open Watch Together and choose Join."))
                 ShareLink(item:room.invitation) {
-                    Label("Compartir invitación",systemImage:"square.and.arrow.up").frame(maxWidth:.infinity,minHeight:40)
+                    Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up").frame(maxWidth:.infinity,minHeight:40)
                 }.buttonStyle(PhoneInkAction())
                 if let link=DuoInvitation.parse(room.invitation) {
                     HStack {
-                        Text("La invitación caduca en")
+                        Text(NekoLanguage.text("Invitation expires in"))
                         Text(Date(timeIntervalSince1970:Double(link.expires)),style:.timer).monospacedDigit()
                     }.font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Button("Cancelar",role:.destructive){room.leave()}
+            Button(NekoLanguage.text("Cancel"),role:.destructive){room.leave()}
         }
     }
     @ViewBuilder private var session:some View {
         HStack {
             DuoBadge().frame(width:71,height:48)
-            Text(room.remote ? "A distancia":"Red local").foregroundStyle(.mint).bold()
+            Text(room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")).foregroundStyle(.mint).bold()
             if let latency=room.latency {Text("\(latency) ms").font(.caption).foregroundStyle(.secondary)}
             Spacer()
             Button {room.muted.toggle()} label:{Image(systemName:room.muted ? "bell.slash":"bell").frame(width:44,height:44)}
-                .accessibilityLabel(room.muted ? "Activar reacciones":"Silenciar reacciones")
+                .accessibilityLabel(room.muted ? NekoLanguage.text("Enable reactions"):NekoLanguage.text("Mute reactions"))
         }
         if room.advancing || room.ended {
             DuoNextWait(room:room)
         } else if let movie=room.offer {
-            Text(verbatim:[movie.title,movie.part].filter{!$0.isEmpty}.joined(separator:" · ")).font(.headline)
+            Text(verbatim:[movie.displayTitle,movie.part].filter{!$0.isEmpty}.joined(separator:" · ")).font(.headline)
             if room.matches {
                 syncControls
                 DuoNextSwitch(room:room)
             } else if room.wrongCut {
-                Text("Las duraciones difieren. Busquen la misma edición.")
+                Text(NekoLanguage.text("The runtimes differ. Find the same edition."))
             } else if room.canOpen {
-                action("Abrir en este iPhone","play.fill"){room.openOffer();dismiss()}
-            } else {Text("Abre el mismo vídeo en tu iPhone para sincronizar.")}
-            if room.host {Button("Retirar propuesta") {room.withdraw()}}
+                action(NekoLanguage.text("Open on this iPhone"),"play.fill"){room.openOffer();dismiss()}
+            } else {Text(NekoLanguage.text("Open the same video on your iPhone to sync."))}
+            if room.host {Button(NekoLanguage.text("Withdraw proposal")) {room.withdraw()}}
         } else if room.host {
             if let movie=room.current {
-                Text(verbatim:movie.title).font(.headline)
-                Text(movie.shareable ? "Se compartirá la ficha y el episodio." : "El título será privado. Ambos deben abrir el mismo archivo.").font(.footnote)
-                action("Compartir y pausar","person.2.fill"){room.propose()}
-            } else {Text("Abre un vídeo en Neko para proponerlo aquí.")}
-            Button("Pasar el turno a mi pareja"){room.passTurn()}
-        } else {Text("Tu pareja está eligiendo el vídeo.")}
+                Text(verbatim:movie.displayTitle).font(.headline)
+                Text(movie.shareable ? NekoLanguage.text("The title and episode will be shared.") : NekoLanguage.text("The title stays private. Both of you must open the same file.")).font(.footnote)
+                action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
+            } else {Text(NekoLanguage.text("Open a video in Neko to share it here."))}
+            Button(NekoLanguage.text("Pass the turn to my partner")){room.passTurn()}
+        } else {Text(NekoLanguage.text("Your partner is choosing the video."))}
         Divider()
         ForEach(room.messages.suffix(60)) {note in
             HStack {
@@ -270,7 +270,7 @@ struct PhoneTogether:View {
                         Text(verbatim:note.text)
                     }
                     if let at=note.at,room.canReturn(to:note) {
-                        Button(String(format:"Volver a %d:%02d",at/60,at%60)){room.returnTo(note)}.font(.footnote)
+                        Button(String(format:NekoLanguage.text("Return to %d:%02d"),at/60,at%60)){room.returnTo(note)}.font(.footnote)
                     }
                 }.padding(12).background(note.mine ? Color.neko.opacity(0.19) : Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:14))
                 if !note.mine {Spacer(minLength:24)}
@@ -279,16 +279,16 @@ struct PhoneTogether:View {
     }
     @ViewBuilder private var syncControls:some View {
         if room.active {
-            if room.peerWaiting || room.stalled {Text("Esperando a que carguen ambos vídeos…")}
+            if room.peerWaiting || room.stalled {Text(NekoLanguage.text("Waiting for both videos to load…"))}
             HStack {
-                Button(room.paused ? "Reproducir":"Pausa",systemImage:room.paused ? "play.fill":"pause.fill"){room.togglePlayback()}
+                Button(room.paused ? NekoLanguage.text("Play"):NekoLanguage.text("Pause"),systemImage:room.paused ? "play.fill":"pause.fill"){room.togglePlayback()}
                 Spacer(minLength:6)
-                Button("Sincronizar",systemImage:"arrow.triangle.2.circlepath"){room.resync()}
+                Button(NekoLanguage.text("Sync"),systemImage:"arrow.triangle.2.circlepath"){room.resync()}
             }.buttonStyle(.borderless).font(.headline).frame(minHeight:44)
-            Button("Pedir una pausa"){room.takeBreak()}.frame(minHeight:44)
+            Button(NekoLanguage.text("Ask for a break")){room.takeBreak()}.frame(minHeight:44)
         } else {
-            Text(room.peerReady ? "Tu pareja está lista" : "Esperando a tu pareja…").font(.callout)
-            action(room.countdown>0 ? "Empieza en \(room.countdown) · Cancelar":room.meReady ? "Cancelar":"Estoy listo",
+            Text(room.peerReady ? NekoLanguage.text("Your partner is ready") : NekoLanguage.text("Waiting for your partner…")).font(.callout)
+            action(room.countdown>0 ? (NekoLanguage.isEnglish ? "Starting in \(room.countdown) · Cancel" : "Empieza en \(room.countdown) · Cancelar"):room.meReady ? NekoLanguage.text("Cancel"):NekoLanguage.text("I'm ready"),
                    room.meReady ? "xmark":"checkmark"){room.toggleReady()}
         }
     }
@@ -301,11 +301,11 @@ struct PhoneTogether:View {
             }
             HStack {
                 field(.message,icon:"bubble.left") {
-                    TextField("Mensaje",text:$message,prompt:prompt("Mensaje")).submitLabel(.send).onSubmit(send)
+                    TextField(NekoLanguage.text("Message"),text:$message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
                         .onChange(of:message) {_,text in if text.count>240 {message=String(text.prefix(240))}}
                 }
                 Button(action:send) {Image(systemName:"paperplane.fill").frame(width:44,height:44)}
-                    .disabled(message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityLabel("Enviar")
+                    .disabled(message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityLabel(NekoLanguage.text("Send"))
             }
         }.padding(.horizontal,16).padding(.bottom,6).background(.ultraThinMaterial)
     }

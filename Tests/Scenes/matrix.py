@@ -1,7 +1,4 @@
-"""Prueba visual de fuentes, imágenes y acciones de Mika en WebKit.
-Ejecutar con python3 -B Tests/Scenes/matrix.py en macOS.
-Usa títulos del catálogo y cifras de prueba para medir los controles. No llama a ningún modelo o servicio.
-"""
+"""Visual test for Mika fonts, images and actions in WebKit. Run python3 -B Tests/Scenes/matrix.py on macOS. Uses catalog titles and sample values to measure controls without model or service requests."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -32,17 +29,17 @@ function run(){
  let pages=0,cards=0,buttons=0
  function checkView(scene,view,check){
    const actual=scene?.dataset.view
-   check(actual===view,'Vista recibida '+actual)
+   check(actual===view,'Received view '+actual)
    views[actual]=(views[actual]||0)+1
  }
  function checkButtons(card,box,check){
    const bounds=[]
    for(const button of card.querySelectorAll('button')){
      const r=button.getBoundingClientRect()
-     check(within(r,box)&&within(r,card.getBoundingClientRect()),'Botón fuera de límites')
-     check(r.width>=24&&r.height>=24,'Botón demasiado pequeño '+button.className+' '+r.width+'×'+r.height)
-     check(button.getAttribute('aria-label')?.trim(),'Etiqueta accesible')
-     check(bounds.every(other=>separate(r,other)),'Botones superpuestos')
+     check(within(r,box)&&within(r,card.getBoundingClientRect()),'Button out of bounds')
+     check(r.width>=24&&r.height>=24,'Button too small '+button.className+' '+r.width+'×'+r.height)
+     check(button.getAttribute('aria-label')?.trim(),'Accessible label')
+     check(bounds.every(other=>separate(r,other)),'Buttons overlap')
      bounds.push(r)
      buttons++
    }
@@ -77,47 +74,47 @@ function run(){
   const check=(condition,field)=>{if(!condition)failures.push([mode,count,expanded,field])}
   checkView(root.querySelector('.mk-ratings'),view,check)
   if(turn.ratings.byGenre){
-    check(root.querySelectorAll('.mk-feature').length===1,'Primera por nota pública')
+    check(root.querySelectorAll('.mk-feature').length===1,'First by public rating')
     const labels=[...root.querySelectorAll('.mk-preference')]
-    check(labels.length===turn.ratings.profileGenres.length&&labels.every(n=>n.dataset.genre===n.textContent&&n.scrollWidth<=n.clientWidth+1),'Géneros completos')
+    check(labels.length===turn.ratings.profileGenres.length&&labels.every(n=>n.dataset.genre===n.textContent&&n.scrollWidth<=n.clientWidth+1),'Complete genres')
   }
-  check((count+(['higher','tied'].includes(mode)||single&&!count?1:0))===items.length,'número de títulos')
-  check(root.scrollWidth<=root.clientWidth+1,'desborde horizontal')
+  check((count+(['higher','tied'].includes(mode)||single&&!count?1:0))===items.length,'title count')
+  check(root.scrollWidth<=root.clientWidth+1,'horizontal overflow')
   for(const card of items){
-   check(card.querySelector('.ns-open img'),'Abrir con foto')
+   check(card.querySelector('.ns-open img'),'Open with image')
    const sources=card.querySelector('.mk-sources'), summary=sources.querySelector('summary')
-   check(sources.open===expanded&&!!summary&&summary.offsetHeight>=24&&!!summary.getAttribute('aria-label'),'Fuentes')
-   check(card.querySelectorAll('.mk-source-row[data-used="true"]').length===2,'Fuentes usadas')
-   check(card.querySelectorAll('.mk-source-row[data-used="false"]').length===2,'Fuentes de consulta')
-   check(card.querySelector('.mk-credit'),'Atribución')
-   check(card.querySelector('.mk-review-panel'),'Muestra')
-   check(card.querySelector('.mk-affinity'),'Afinidad')
+   check(sources.open===expanded&&!!summary&&summary.offsetHeight>=24&&!!summary.getAttribute('aria-label'),'Sources')
+   check(card.querySelectorAll('.mk-source-row[data-used="true"]').length===2,'Included sources')
+   check(card.querySelectorAll('.mk-source-row[data-used="false"]').length===2,'Reference sources')
+   check(card.querySelector('.mk-credit'),'Attribution')
+   check(card.querySelector('.mk-review-panel'),'Sample')
+   check(card.querySelector('.mk-affinity'),'Affinity')
    const sample=card.querySelector('.mk-review-sample')
-   check(!!sample===(mode==='reviews'),'Muestra por intención')
+   check(!!sample===(mode==='reviews'),'Sample by intent')
    if(sample){
-     check(sample.scrollWidth<=sample.clientWidth+1,'Desborde de temas')
+     check(sample.scrollWidth<=sample.clientWidth+1,'Theme overflow')
      const topics=[...sample.querySelectorAll('.mk-sample-topic')]
-     check(topics.map(t=>t.dataset.count).join(',')==='17,12,10','Menciones en orden')
-     check(topics.every(t=>t.getBoundingClientRect().width>0&&t.scrollWidth<=t.clientWidth+1),'Temas visibles')
-     check(sample.querySelector('.mk-sample-median').textContent.includes('8,5'),'Mediana')
+     check(topics.map(t=>t.dataset.count).join(',')==='17,12,10','Ordered mentions')
+     check(topics.every(t=>t.getBoundingClientRect().width>0&&t.scrollWidth<=t.clientWidth+1),'Visible themes')
+     check(sample.querySelector('.mk-sample-median').textContent.includes('8,5'),'Median')
    }
    if(expanded)for(const row of card.querySelectorAll('.mk-source-row')){
      const label=row.querySelector('.mk-source-title').getBoundingClientRect(),grade=row.querySelector('.mk-source-value').getBoundingClientRect()
      const nVotes=row.querySelector('.mk-source-votes').getBoundingClientRect()
-     check(separate(label,grade),'desborde del nombre de fuente')
-     check(separate(grade,nVotes),'solapamiento de votos y fuente')
-     check(row.scrollWidth<=row.clientWidth+1,'desborde de fuente')
+     check(separate(label,grade),'source name overflow')
+     check(separate(grade,nVotes),'votes overlap source')
+     check(row.scrollWidth<=row.clientWidth+1,'source overflow')
    }
    check(card.querySelectorAll('.ns-pick-actions button').length===4,'4 acciones')
    const control=card.querySelector('.ns-open').getBoundingClientRect()
    const actions=card.querySelector('.ns-pick-actions').getBoundingClientRect()
    const grade=card.querySelector('.mk-score').getBoundingClientRect()
-   check(separate(control,grade),'nota superpuesta al título')
-   check(separate(grade,actions),'nota superpuesta a acciones')
-   check(within(grade,box)&&fits(card.querySelector('.mk-score')),'nota fuera del cuadro')
-   check(card.querySelector('.ns-open').getAttribute('aria-description')?.includes('sobre diez en Nota Neko'),'nota accesible')
-   check(separate(control,actions),'botones superpuestos')
-   check(card.scrollWidth<=card.clientWidth+1,'tarjeta recortada')
+   check(separate(control,grade),'rating overlaps title')
+   check(separate(grade,actions),'rating overlaps actions')
+   check(within(grade,box)&&fits(card.querySelector('.mk-score')),'rating out of bounds')
+   check(card.querySelector('.ns-open').getAttribute('aria-description')?.includes('sobre diez en Nota Neko'),'accessible rating')
+   check(separate(control,actions),'overlapping buttons')
+   check(card.scrollWidth<=card.clientWidth+1,'clipped card')
    checkButtons(card,box,check)
    cards++
   }
@@ -127,23 +124,23 @@ function run(){
    const down=card.querySelector('.mk-pace-down'),up=card.querySelector('.mk-pace-up')
    function at(n){
      const days=Math.ceil(count/n)
-     check(card.querySelector('.mk-pace-rate').textContent===String(n),'Ritmo diario')
-     check(card.querySelector('.mk-pace-days').dataset.days===String(days),'Total de días')
-     check(down.disabled===(n===1)&&up.disabled===(n===Math.min(999,Math.max(initial,count))),'Límites del control')
+     check(card.querySelector('.mk-pace-rate').textContent===String(n),'Daily pace')
+     check(card.querySelector('.mk-pace-days').dataset.days===String(days),'Total days')
+     check(down.disabled===(n===1)&&up.disabled===(n===Math.min(999,Math.max(initial,count))),'Control bounds')
      const cells=[...card.querySelectorAll('.mk-day')]
-     check(cells.length===Math.min(days,7),'Días de la primera semana')
-     check(cells.every(cell=>fits(cell)&&cell.getAttribute('aria-label')),'Detalle de cada día')
-     check(card.scrollWidth<=card.clientWidth+1,'Desborde al ajustar el ritmo')
+     check(cells.length===Math.min(days,7),'Days in first week')
+     check(cells.every(cell=>fits(cell)&&cell.getAttribute('aria-label')),'Daily detail')
+     check(card.scrollWidth<=card.clientWidth+1,'Overflow after pace adjustment')
    }
    at(initial)
    const more=!up.disabled
    const change=more?up:down,reset=more?down:up
    change.click()
    at(initial+(more?1:-1))
-   check(updates.length===1&&updates[0],'Respuesta actualizada')
+   check(updates.length===1&&updates[0],'Updated response')
    reset.click()
    at(initial)
-   check(updates.length===2&&updates[1]==='','Restaurar respuesta original')
+   check(updates.length===2&&updates[1]==='','Restore original response')
  }
  const cases=[]
  for(const direction of ['asc','desc']){
@@ -181,48 +178,48 @@ function run(){
    const box=root.getBoundingClientRect(),items=root.querySelectorAll('.ns-pick')
    const check=(condition,field)=>{if(!condition)failures.push([view,count,metric,direction,format,byDay||attribute,indexFirst,field])}
    checkView(root.querySelector('.mk-scene.mk-facts'),view,check)
-   check(items.length===count,'Número de resultados')
-   check(root.querySelectorAll('.mk-spot').length===Number(view==='ranking'),'Vista destacada')
-   check(root.scrollWidth<=root.clientWidth+1,'Desborde de lista')
+   check(items.length===count,'Result count')
+   check(root.querySelectorAll('.mk-spot').length===Number(view==='ranking'),'Featured view')
+   check(root.scrollWidth<=root.clientWidth+1,'List overflow')
    if(view==='duel'){
-     check(root.querySelector('.mk-versus'),'Cabecera del duelo')
-     check(!!root.querySelector('.mk-gap')===(metric!=='episodes'||!indexFirst),'Diferencia solo entre medidas comparables')
+     check(root.querySelector('.mk-versus'),'Head-to-head header')
+     check(!!root.querySelector('.mk-gap')===(metric!=='episodes'||!indexFirst),'Differences between comparable measurements only')
    }
-   if(view==='comparison')check(root.querySelector('.mk-chart-heading'),'Cabecera de comparación')
-   if(view==='runtime')check(root.querySelector('.mk-runtime-sum'),'Cálculo de duración total')
-   if(attribute)check(root.querySelector('.mk-attribute-value')?.textContent,'Dato solicitado')
+   if(view==='comparison')check(root.querySelector('.mk-chart-heading'),'Comparison header')
+   if(view==='runtime')check(root.querySelector('.mk-runtime-sum'),'Total runtime calculation')
+   if(attribute)check(root.querySelector('.mk-attribute-value')?.textContent,'Requested metric')
    items.forEach((card,i)=>{
      const face=card.querySelector('.ns-open'),stat=card.querySelector('.mk-fact-stat')
      const action=card.querySelector('.mk-fact-search,.ns-pick-actions')
      const a=face.getBoundingClientRect(),b=stat.getBoundingClientRect(),c=action.getBoundingClientRect()
-     check(card.dataset.value===String(observations[i].value),'Valor exacto')
-     check(face.querySelector('strong').textContent===observations[i].item.title,'Título y orden')
+     check(card.dataset.value===String(observations[i].value),'Exact value')
+     check(face.querySelector('strong').textContent===observations[i].item.title,'Title and order')
      const segmented=observations[i].multiSegment
      const unit=stat.querySelector('.mk-fact-unit').textContent
-     if(metric==='episodes')check(unit===(segmented?'emisiones':'episodios'),'Unidad de recuento')
-     if(metric==='minutes')check(unit===(movie?'min':segmented?'min por emisión':'min por episodio'),'Unidad de duración')
-     check(card.scrollWidth<=card.clientWidth+1,'Desborde de tarjeta')
-     check(separate(a,b),'Título superpuesto a cifra')
-     check(separate(a,c),'Título superpuesto a acción')
-     check(separate(b,c),'Cifra superpuesta a acción')
-     check(within(b,box)&&fits(stat)&&b.width>0&&b.height>0,'Cifra incompleta '+stat.scrollWidth+'×'+stat.scrollHeight+
+     if(metric==='episodes')check(unit===(segmented?'emisiones':'episodios'),'Count unit')
+     if(metric==='minutes')check(unit===(movie?'min':segmented?'min por emisión':'min por episodio'),'Duration unit')
+     check(card.scrollWidth<=card.clientWidth+1,'Card overflow')
+     check(separate(a,b),'Title overlaps figure')
+     check(separate(a,c),'Title overlaps action')
+     check(separate(b,c),'Figure overlaps action')
+     check(within(b,box)&&fits(stat)&&b.width>0&&b.height>0,'Incomplete figure '+stat.scrollWidth+'×'+stat.scrollHeight+
        ' en '+stat.clientWidth+'×'+stat.clientHeight+' con '+stat.querySelector('.mk-fact-value').textContent)
      checkButtons(card,box,check)
      if(byDay)checkPace(card,observations[i].episodes,byDay,updates,check)
      const controls=card.querySelectorAll('button').length-(byDay?2:0)
      if(observations[i].item.source==='index'){
-       check(face.querySelector('img'),'Imagen de índice')
+       check(face.querySelector('img'),'Index image')
        const initial=face.querySelector('.mk-fact-art')
-       check(initial.offsetWidth===0,'Reserva de portada oculta')
+       check(initial.offsetWidth===0,'Hidden cover placeholder')
        face.querySelector('img').dispatchEvent(new Event('error'))
-       check(initial.offsetWidth>30&&initial.offsetHeight>48,'Reserva tras fallo de imagen')
-       check(card.scrollWidth<=card.clientWidth+1,'Desborde sin imagen')
-       check(controls===1&&action.classList.contains('mk-fact-search'),'Acción de índice')
+       check(initial.offsetWidth>30&&initial.offsetHeight>48,'Fallback after image failure')
+       check(card.scrollWidth<=card.clientWidth+1,'Overflow without image')
+       check(controls===1&&action.classList.contains('mk-fact-search'),'Index action')
        action.click()
-       check(searched===observations[i].item,'Acción sobre edición correcta')
+       check(searched===observations[i].item,'Action on correct edition')
      }else{
-       check(controls===5,'Acciones de catálogo')
-       check(face.querySelector('img'),'Imagen de la ficha')
+       check(controls===5,'Catalog actions')
+       check(face.querySelector('img'),'Card image')
      }
      cards++
    })
@@ -238,18 +235,18 @@ function run(){
    const check=(ok,label)=>{if(!ok)failures.push(['clues',indexed,long,count,label])}
    checkView(root.querySelector('.mk-scene'),'clues',check)
    const rows=[...root.querySelectorAll('.ns-pick')]
-   check(rows.length===count,'Tarjetas')
+   check(rows.length===count,'Cards')
    const box=root.getBoundingClientRect()
    rows.forEach((card,i)=>{
      const face=card.querySelector('.ns-open'),actions=card.querySelector('.mk-fact-search,.ns-pick-actions')
-     check(face.querySelector('strong').textContent===items[i].item.title,'Título')
+     check(face.querySelector('strong').textContent===items[i].item.title,'Title')
      check(face.querySelector('small').textContent.includes(items[i].item.year),'Año')
-     check(face.querySelectorAll('img').length===1,'Portada')
-     check([card,face,actions].every(n=>n.scrollWidth<=n.clientWidth+1),'Desborde')
-     check(separate(face.getBoundingClientRect(),actions.getBoundingClientRect()),'Colisión')
+     check(face.querySelectorAll('img').length===1,'Cover')
+     check([card,face,actions].every(n=>n.scrollWidth<=n.clientWidth+1),'Overflow')
+     check(separate(face.getBoundingClientRect(),actions.getBoundingClientRect()),'Collision')
      if(indexed){
        actions.click()
-       check(selected===items[i].item&&!card.querySelector('.ns-save'),'Abrir referencia')
+       check(selected===items[i].item&&!card.querySelector('.ns-save'),'Open reference')
      }
      checkButtons(card,box,check)
      cards++
@@ -280,41 +277,41 @@ function run(){
    const box=root.getBoundingClientRect(),rows=root.querySelectorAll('.ns-pick')
    const check=(condition,field)=>{if(!condition)failures.push([view,count,long,field])}
    checkView(root.querySelector('.mk-scene'),view,check)
-   check(root.scrollWidth<=root.clientWidth+1,'Desborde de lista')
-   check(root.querySelectorAll('.mk-spot').length===Number(intent==='recommend'),'Destacado de recomendación')
-   check(rows.length===count,'Número de títulos')
+   check(root.scrollWidth<=root.clientWidth+1,'List overflow')
+   check(root.querySelectorAll('.mk-spot').length===Number(intent==='recommend'),'Featured recommendation')
+   check(rows.length===count,'Number of titles')
    if(intent==='recommend'&&count>1){
      const toggle=root.querySelector('.mk-arrange')
-     check(toggle&&toggle.getAttribute('aria-label'),'Control para alternar portadas')
+     check(toggle&&toggle.getAttribute('aria-label'),'Cover toggle')
      toggle.click()
-     check(root.querySelector('.mk-scene').dataset.display==='covers','Galería')
-     check(root.scrollWidth<=root.clientWidth+1,'Ancho de galería')
+     check(root.querySelector('.mk-scene').dataset.display==='covers','Gallery')
+     check(root.scrollWidth<=root.clientWidth+1,'Gallery width')
      rows.forEach(card=>checkButtons(card,box,check))
      toggle.click()
-     check(root.querySelector('.mk-scene').dataset.display==='list','Lista')
+     check(root.querySelector('.mk-scene').dataset.display==='list','List')
    }
-   if(intent==='taste'&&count>1)check(root.querySelector('.mk-signal-map'),'Intereses comunes')
-   if(intent==='focus')check(root.querySelector('.mk-inspect .mk-chip'),'Detalle de selección')
+   if(intent==='taste'&&count>1)check(root.querySelector('.mk-signal-map'),'Common interests')
+   if(intent==='focus')check(root.querySelector('.mk-inspect .mk-chip'),'Selection details')
    rows.forEach((card,i)=>{
      const face=card.querySelector('.ns-open'),actions=card.querySelector('.ns-pick-actions')
-     check(face.querySelector('strong').textContent===items[i].item.title,'Título y orden')
-     check(card.scrollWidth<=card.clientWidth+1,'Desborde de tarjeta')
-     check(actions.scrollWidth<=actions.clientWidth+1,'Desborde de acciones')
-     check(face.scrollWidth<=face.clientWidth+1,'Desborde de título o portada')
-     check(face.querySelectorAll('img').length===1,'Una portada por título')
-     check(actions.querySelectorAll('button').length===4,'Acciones de catálogo')
-     check(separate(face.getBoundingClientRect(),actions.getBoundingClientRect()),'Título superpuesto a acciones')
+     check(face.querySelector('strong').textContent===items[i].item.title,'Title and order')
+     check(card.scrollWidth<=card.clientWidth+1,'Card overflow')
+     check(actions.scrollWidth<=actions.clientWidth+1,'Action overflow')
+     check(face.scrollWidth<=face.clientWidth+1,'Title or cover overflow')
+     check(face.querySelectorAll('img').length===1,'One cover per title')
+     check(actions.querySelectorAll('button').length===4,'Catalog actions')
+     check(separate(face.getBoundingClientRect(),actions.getBoundingClientRect()),'Title overlaps actions')
      if(intent==='trending'){
        const rank=items[i].trendRank,marker=card.querySelector('.mk-trend-rank')
-       check(rank?marker?.textContent==='#'+rank:!marker?.textContent,'Puesto de tendencia')
+       check(rank?marker?.textContent==='#'+rank:!marker?.textContent,'Trending rank')
      }
-     if(intent==='search')check((card.dataset.match==='exact')===(i===0),'Coincidencia de la búsqueda')
-     if(intent==='similar')check(card.querySelector('.mk-branch'),'Motivo de la recomendación')
-     if(intent==='compare')check(card.classList.contains('mk-selected')===(i===count-1),'Selección correcta')
-     if(intent==='time')check(card.querySelector('.mk-budget'),'Tiempo disponible')
+     if(intent==='search')check((card.dataset.match==='exact')===(i===0),'Search match')
+     if(intent==='similar')check(card.querySelector('.mk-branch'),'Recommendation reason')
+     if(intent==='compare')check(card.classList.contains('mk-selected')===(i===count-1),'Correct selection')
+     if(intent==='time')check(card.querySelector('.mk-budget'),'Available time')
      if(intent==='continue'){
        card.querySelector('.mk-go').click()
-       check(played===pending[i],'Reanudar la ficha correcta')
+       check(played===pending[i],'Resume correct entry')
      }
      checkButtons(card,box,check)
      cards++
@@ -334,10 +331,10 @@ function run(){
     root.replaceChildren(scene)
     checkView(scene,'guide',check)
     checkButtons(scene,root.getBoundingClientRect(),check)
-    check(scene.scrollWidth<=scene.clientWidth+1,'Desbordamiento')
-    check(scene.querySelectorAll('li').length===config.steps.length+1,'Pasos')
+    check(scene.scrollWidth<=scene.clientWidth+1,'Overflow')
+    check(scene.querySelectorAll('li').length===config.steps.length+1,'Steps')
     scene.querySelector('button').click()
-    check(opened===destination,'Destino')
+    check(opened===destination,'Destination')
     pages++
  }
  return JSON.stringify({width:innerWidth,panel:root.clientWidth,pages,cards,buttons,views,count:failures.length,failures:failures.slice(0,8)})

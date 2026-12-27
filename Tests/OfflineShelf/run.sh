@@ -11,7 +11,7 @@ cleanup(){
   rm -rf -- "$workdir"
 }
 trap cleanup EXIT
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS Sources/{OfflineTransfer,OfflineShelf}.swift Tests/OfflineShelf/Test.swift -o "$workdir/test"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS Sources/{NekoLanguage,OfflineTransfer,OfflineShelf}.swift Tests/OfflineShelf/Test.swift -o "$workdir/test"
 ffmpeg -nostdin -v error -f lavfi -i 'testsrc2=size=480x270:rate=24:duration=30' -an -c:v libx264 -preset ultrafast -g 24 -pix_fmt yuv420p -movflags +faststart "$workdir/original.mp4"
 python3 -B -u - "$workdir/original.mp4" > "$workdir/port" <<'PY' &
 import http.server,sys,os,time

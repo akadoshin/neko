@@ -1,5 +1,5 @@
 #if CHECKS || OPINION_TESTS
-#error("La prueba exige la implementación de producción")
+#error("Test requires production implementation")
 #endif
 import Cocoa
 import WebKit
@@ -184,8 +184,8 @@ import WebKit
     static func storedTitles()->[String] {
         (shelf()["saved"] as? [Obj] ?? []).compactMap{$0["title"] as? String}
     }
-    // Se comprueba la decisión previa de cada mensaje por separado del motor
-    // que finalmente calcula los datos o redacta la respuesta.
+    // Test the initial decision for each message independently from the engine
+    // that eventually computes the data or writes the answer.
     static func validateRouting(_ turn:Obj,report:inout Obj,elapsed:Int) {
         let route=turn["routing"] as? Obj ?? [:]
         let enabled=shelf()["assistantAI"] as? Bool != false
@@ -576,7 +576,7 @@ import WebKit
     }
 
     static func identifyJourney(_ b:Browser) async throws {
-        // El año y el número de capítulos se contrastan por separado con SQLite.
+        // Check year and episode count against SQLite separately.
         let prompts=[
             ("iBrothers","hay una serie de dos hermanos que son alquimistas, como se llama?"),
             ("iSecond","¿Cuántos episodios tiene la segunda?"),
@@ -998,7 +998,7 @@ import WebKit
         return obj
     }
 
-    // Se cotejan las fuentes del turno persistido con los controles que se abren en WebKit.
+    // Match saved turn sources with controls opened in WebKit.
     static func sourceDOM(_ b:Browser,_ expanded:Bool) async throws -> [Obj] {
         let raw=try await js(b,"""
         const root=d('.ns-answer:last-child .mk-ratings')
@@ -1039,8 +1039,8 @@ import WebKit
         var cards=rows
         if let reference,["higher","tied"].contains(kind) {cards.insert(reference,at:0)}
         if ["higher","reviews","compareScores"].contains(id) {
-            // Las portadas de este primer bloque están dentro de la ventana.
-            // Las que queden fuera en listas largas siguen su carga diferida.
+            // Covers in the first block are inside the viewport.
+            // Offscreen covers in long lists remain lazy-loaded.
             _=try await js(b,"""
             const covers=[...document.querySelectorAll('.ns-answer:last-child .mk-ratings .ns-open img')]
             const pending=covers.slice(0,\(id=="compareScores" ? 2 : 1)).map(img=>img.decode())
@@ -1056,8 +1056,8 @@ import WebKit
         let initiallyLoaded=display.filter{$0["loaded"] as? Bool==true}.count
         var finalLoaded=initiallyLoaded
         if initiallyLoaded<display.count {
-            // Desplaza la lista como lo haría el usuario. La medición de tiempo
-            // del turno ya terminó antes de las comprobaciones de imágenes.
+            // Scroll as a user would. Turn timing
+            // ends before image checks begin.
             finalLoaded=try await js(b,"""
             const feed=d('.ns-feed'),position=feed.scrollTop
             const cards=[...document.querySelectorAll('.ns-answer:last-child .mk-ratings .ns-open img')]

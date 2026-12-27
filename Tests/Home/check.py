@@ -1,4 +1,4 @@
-"""Verifica Inicio en la app nativa con perfiles desechables y un catálogo real."""
+"""Verify Home in the native app with disposable profiles and a real catalog."""
 import argparse
 import json
 import os
@@ -177,31 +177,31 @@ def run():
     p.add_argument('output',type=Path)
     p.add_argument('--source',type=Path,default=here.parents[1])
     p.add_argument('--profiles',nargs='+')
-    p.add_argument('--prepare',action='store_true',help='Solo compila los ejecutables Swift para --runtime')
-    p.add_argument('--runtime',type=Path,help='Reutilizar el ejecutable si las fuentes Swift no cambiaron')
-    p.add_argument('--require-apple',action='store_true',help='Exigir confirmación de Apple Intelligence en todos los perfiles con preferencias y la IA habilitada')
+    p.add_argument('--prepare',action='store_true',help='Only compile the Swift executables for --runtime')
+    p.add_argument('--runtime',type=Path,help='Reuse the executable if Swift sources are unchanged')
+    p.add_argument('--require-apple',action='store_true',help='Require Apple Intelligence confirmation for all profiles with preferences and AI enabled')
     p.add_argument('--baseline',action='store_true')
-    p.add_argument('--coverage',action='store_true',help='Recorrer los géneros de cuatro perfiles en dos anchos')
-    p.add_argument('--editorial',action='store_true',help='Probar portada, colección, vista rápida y Novedades en dos anchos')
-    p.add_argument('--shelves',action='store_true',help='Mi lista y Preferencias con un perfil aislado')
+    p.add_argument('--coverage',action='store_true',help='Visit genre filters for four profiles at two widths')
+    p.add_argument('--editorial',action='store_true',help='Check the hero, collection, quick view and new releases at two widths')
+    p.add_argument('--shelves',action='store_true',help='My List and Preferences in an isolated profile')
     args=p.parse_args()
-    if args.prepare and not args.runtime:p.error('--prepare requiere --runtime')
+    if args.prepare and not args.runtime:p.error('--prepare requires --runtime')
     if args.shelves:
         args.editorial=True
         args.profiles=['shelf']
     if args.editorial:
-        if args.baseline or args.coverage:p.error('--editorial es un recorrido independiente')
+        if args.baseline or args.coverage:p.error('--editorial runs independently')
         if not args.profiles:args.profiles=['fantasia','local']
-        if set(args.profiles).intersection({'nuevo','pausa'}):p.error('La prueba editorial requiere perfiles con preferencias activas')
+        if set(args.profiles).intersection({'nuevo','pausa'}):p.error('The editorial test requires profiles with active preferences')
     os.umask(0o077)
     source=args.source.resolve()
     dest=args.output.resolve()
-    if dest.is_relative_to(source):p.error('Los resultados deben quedar fuera del proyecto.')
+    if dest.is_relative_to(source):p.error('Keep output outside the project.')
     dest.mkdir(mode=0o700,parents=True,exist_ok=False)
     environment={k:os.environ[k] for k in ('PATH','HOME','TMPDIR','LANG','LC_ALL','USER','LOGNAME','DEVELOPER_DIR','SDKROOT') if k in os.environ}
     selected=profiles(source,args.coverage,args.shelves)
     if args.profiles:selected=[r for r in selected if r['key'] in args.profiles]
-    if not selected or args.profiles and len(selected)!=len(args.profiles):p.error('Perfiles inválidos')
+    if not selected or args.profiles and len(selected)!=len(args.profiles):p.error('Invalid profiles')
     def save(name,data):
         (dest/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
     save('profiles.json',selected)
@@ -225,7 +225,7 @@ def run():
         cache=None
         if args.runtime:
             runtime=args.runtime.resolve()
-            if runtime.is_relative_to(source):p.error('La caché debe quedar fuera del proyecto')
+            if runtime.is_relative_to(source):p.error('Keep the cache outside the project')
             runtime.mkdir(mode=0o700,parents=True,exist_ok=True)
             fingerprint=sorted((k,v) for k,v in manifest.items() if not k.startswith('Resources/'))
             compiler=subprocess.check_output(['xcrun','swiftc','--version'],env=environment)

@@ -1,7 +1,8 @@
 ;(()=>{
   'use strict'
-  // Solo este esquema viaja entre equipos. Las opciones de privacidad, las rutas de vídeo
-  // y las credenciales no forman parte de él, tampoco en una migración de otro cliente.
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
+  // Only this schema travels between devices. It excludes privacy settings, video paths
+  // and credentials, even when migrating data from another client.
   const format='neko-account-1'
   const list=x=>Array.isArray(x)?x:[]
   const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):''
@@ -38,7 +39,7 @@
   const filters=values=>globalThis.NekoExplore?.restore(list(values).filter(v=>!v?.title&&!v?.studio))||[]
   const privateProgress=['history','pins','intros']
   const error=(code,message)=>Object.assign(new Error(message),{code})
-  const invalid=()=>error('invalid','Neko no reconoce esta versión de la copia. Actualiza la app antes de sincronizar.')
+  const invalid=()=>error('invalid',uiText('Neko no reconoce esta versión de la copia. Actualiza la app antes de sincronizar.'))
   function capture(state){
     const journal=state.journal||{}
     const remember=state.remember!==false
@@ -55,7 +56,7 @@
         /^(jk|av|tio|yt)\/[\w.-]{1,290}$/.test(k)&&Number.isInteger(v)&&v>0&&v<=600).sort(([a],[b])=>a.localeCompare(b))):{}
     }
   }
-  // El historial conserva episodios individuales y comparte metadatos de una misma edición.
+  // History keeps individual episodes and shares metadata across the same edition.
   function encode(profile){
     const {history,pins,intros,...common}=profile
     const shows=[],index=new Map(),episodes=[]
@@ -66,7 +67,7 @@
     }
     const value={...common,shows,episodes,pins,intros}
     if(new TextEncoder().encode(JSON.stringify(value)).length>1100000)
-      throw error('limit','Esta copia supera 1,1 MB. Tu biblioteca local sigue intacta. Puedes exportarla como archivo.')
+      throw error('limit',uiText('Esta copia supera 1,1 MB. Tu biblioteca local sigue intacta. Puedes exportarla como archivo.'))
     return value
   }
   function decode(value){
@@ -83,8 +84,8 @@
     if(clean.history.length!==history.length||['saved','likes','dislikes','pins'].some(k=>clean[k].length!==value[k].length))throw invalid()
     return clean
   }
-  // Ante una baja concurrente gana la baja. Un salto hacia atrás con fecha más reciente
-  // es una acción de la persona y prevalece sobre la posición numéricamente mayor.
+  // Deletion wins concurrent edits. A more recent backward seek reflects the viewer's
+  // intent and takes precedence over a numerically higher position.
   function rows(base,local,remote,key,choose=(a,b)=>a,equal=same){
     const map=xs=>new Map(xs.map(r=>[key(r),r]))
     const old=map(base),here=map(local),there=map(remote)
@@ -109,7 +110,7 @@
       const resolved=rows(votes(base),votes(local),votes(remote),v=>key(v.row),a=>a,(a,b)=>a?.positive===b?.positive)
       out[positive]=resolved.filter(v=>v.positive).map(v=>v.row)
       out[negative]=resolved.filter(v=>!v.positive).map(v=>v.row)
-      if(out[positive].length>limit||out[negative].length>limit)throw error('limit','Hay demasiadas valoraciones para combinar los perfiles.')
+      if(out[positive].length>limit||out[negative].length>limit)throw error('limit',uiText('Hay demasiadas valoraciones para combinar los perfiles.'))
     }
     pair('genres','avoidGenres',g=>g,64)
     pair('likes','dislikes',id,200)
@@ -119,7 +120,7 @@
     out.pins=join('pins',pinKey)
     out.intros=object(rows(...[base,local,remote].map(x=>Object.entries(x.intros)),x=>x[0]).sort(([a],[b])=>a.localeCompare(b)))
     if(out.pins.length>300||Object.keys(out.intros).length>200||out.exploreSaved.length>8)
-      throw error('limit','La combinación supera el límite de escenas, aperturas o filtros guardados. Revisa tu bitácora y vuelve a intentarlo.')
+      throw error('limit',uiText('La combinación supera el límite de escenas, aperturas o filtros guardados. Revisa tu bitácora y vuelve a intentarlo.'))
     return out
   }
   const ordered=x=>({...capture({}),...x})
@@ -128,8 +129,8 @@
     const merged=ordered(combine(base,local,remote,first))
     const next={...merged},anchor={...merged},original={...local}
     if(state.remember===false){
-      // No importamos ni borramos el historial en pausa. El ancla permanece en la
-      // última versión realmente leída para que al reactivar se reconozcan las bajas.
+      // While history is paused, neither import nor delete it. Keep the anchor at the
+      // last version actually read, so deletions can be recognized when history resumes.
       for(const k of privateProgress){
         merged[k]=remote[k]
         next[k]=local[k]
@@ -141,8 +142,8 @@
       merged.history=merged.history.map(h=>{
         const r=last.get(episode(h))
         const previous=prior.get(episode(h))
-        // Una revocación quita las señales ya presentes en este equipo. Las de
-        // una reproducción ajena más reciente nunca se importan sin permiso.
+        // Revoking permission removes signals already on this device. Never import signals
+        // from a more recent playback on another device without permission.
         const revoke=previous&&(previous.engaged||previous.leftAt)&&same(previous,r)
         return r&&!revoke&&same(progress(r,false),progress(h,false))?r:progress(h,false)
       })
@@ -150,7 +151,7 @@
     }
     return {local,merged,next,anchor,original}
   }
-  // Reconstruir portadas desde identificadores conocidos evita importar URLs de otro equipo.
+  // Rebuild covers from known identifiers to avoid importing URLs from another device.
   function artwork(row){
     if(row.source==='yt')return globalThis.ChannelCatalog?.find(row.slug)?.poster
     if(!/^[1-9]\d{0,9}$/.test(row.id))return
@@ -158,7 +159,7 @@
     if(row.source==='tio')return 'https://tioanime.com/uploads/portadas/'+row.id+'.jpg'
   }
   function apply(state,next,shelf){
-    // Mantén las portadas, relaciones y datos locales excluidos del formato de red.
+    // Keep covers, relationships and local data out of the network format.
     const overlay=(rows,updates,key,valid,progressRows=false)=>{
       const saved=new Map(rows.filter(valid).map(row=>[key(row),row]))
       const updated=updates.map(row=>{
@@ -173,7 +174,7 @@
     for(const k of ['preferredFormat','autoNext','prioritizeCR','genres','avoidGenres'])replacement[k]=next[k]
     for(const k of ['saved','likes','dislikes'])replacement[k]=overlay(state[k],next[k],id,safe)
     replacement.exploreSaved=[...next.exploreSaved,...list(state.exploreSaved).filter(f=>f.title||f.studio)]
-    if(replacement.exploreSaved.length>8)throw error('limit','No hay espacio para más filtros. Quita uno de Explorar y vuelve a intentarlo.')
+    if(replacement.exploreSaved.length>8)throw error('limit',uiText('No hay espacio para más filtros. Quita uno de Explorar y vuelve a intentarlo.'))
     if(state.remember!==false){
       const existing=new Map(list(state.journal?.pins).map(p=>[pinKey(p),p]))
       const pins=next.pins.map(p=>{
@@ -189,7 +190,7 @@
     const value=shelf.encode()
     if(new TextEncoder().encode(value).length>=6000000){
       set(previous)
-      throw error('limit','El perfil combinado supera el espacio local disponible.')
+      throw error('limit',uiText('El perfil combinado supera el espacio local disponible.'))
     }
     return {value,rollback:()=>set(previous)}
   }
@@ -208,13 +209,13 @@
       for(const listener of listeners)listener(info)
     }
     async function send(action,fields={}){
-      const check=()=>{if(!current()||disposed)throw error('changed','El perfil cambió. Vuelve a abrir tu bitácora.')}
+      const check=()=>{if(!current()||disposed)throw error('changed',uiText('El perfil cambió. Vuelve a abrir tu bitácora.'))}
       check()
       let result
       try{result=await bridge.postMessage({session,profileID,action,...fields})}
-      catch{throw error('offline','No pude conectar con Neko. Los cambios locales se conservan.')}
+      catch{throw error('offline',uiText('No pude conectar con Neko. Los cambios locales se conservan.'))}
       check()
-      if(!result?.ok)throw error(result?.code||'invalid',result?.message||'No se pudo completar la operación.')
+      if(!result?.ok)throw error(result?.code||'invalid',result?.message||uiText('No se pudo completar la operación.'))
       return result
     }
     function plan(ms){
@@ -246,8 +247,8 @@
           }
         }
         if(at!==generation||!available()){
-          // Entre la subida y el acuse, pudo llegar una edición, una reproducción
-          // o un cambio de permisos. La próxima fusión parte de lo que se envió.
+          // Edits, playback or permission changes may occur between upload and acknowledgment.
+          // The next merge starts from what was sent.
           if(push)await send('accept',{revision,data:encode(tx.original)})
           return false
         }
@@ -280,12 +281,12 @@
         if(action!=='sync'){
           const result=await send(action,fields)
           if(action==='reveal')return result.key
-          if(action==='copy'){notify({message:'Clave copiada. Guárdala en un lugar privado.'});return}
+          if(action==='copy'){notify({message:uiText('Clave copiada. Guárdala en un lugar privado.')});return}
           notify({linked:result.linked===true,updated:result.updated||0,ready:true})
           if(!info.linked){
             dirty=pendingSave=checked=false
             if(action==='erase'||action==='unlink')
-              notify({message:action==='erase'?'Cuenta eliminada. Tu biblioteca local se conserva.':'Perfil desconectado. Tu biblioteca local se conserva.'})
+              notify({message:action==='erase'?uiText('Cuenta eliminada. Tu biblioteca local se conserva.'):uiText('Perfil desconectado. Tu biblioteca local se conserva.')})
             return
           }
           if(action==='status'){next=1200;return}
@@ -293,16 +294,16 @@
         if(!info.linked)return
         if(!available()||!(await reconcile(automatic))){
           next=3500
-          notify({message:'Hay cambios pendientes. Se sincronizarán cuando esté disponible.'})
+          notify({message:uiText('Hay cambios pendientes. Se sincronizarán cuando esté disponible.')})
           return
         }
         failures=0
-        notify({updated:Date.now(),message:action==='create'?'Cuenta creada. Guarda tu clave para conectar otro equipo.':action==='link'?'Perfil vinculado y sincronizado.':''})
+        notify({updated:Date.now(),message:action==='create'?uiText('Cuenta creada. Guarda tu clave para conectar otro equipo.'):action==='link'?uiText('Perfil vinculado y sincronizado.'):''})
         if(dirty)next=3000
       }catch(e){
         next=Math.min(900000,15000*2**Math.min(failures++,6))
         if(['rate','limit','missing','revoked','invalid','storage'].includes(e.code))next=900000
-        notify({code:e.code||'invalid',message:e.code?e.message:'No pude actualizar la copia. Revisa tu conexión y vuelve a intentarlo.'})
+        notify({code:e.code||'invalid',message:e.code?e.message:uiText('No pude actualizar la copia. Revisa tu conexión y vuelve a intentarlo.')})
       }finally{
         notify({busy:false})
         plan(next)

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const list=x=>Array.isArray(x)?x:[]
   const text=x=>typeof x==='string'?x.trim():''
   const fold=x=>text(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')
@@ -34,8 +35,8 @@
   const sports=Object.freeze(Object.keys(sportWords))
   const sportsIn=desc=>sports.filter(k=>sportWords[k].test(desc))
   const otherSport=/\b(?:tennis|tenis|boxeo|boxing|natacion|swimming|badminton|cycling|ciclismo|golf|skating|patinaje|ping pong|hockey|rugby|futbol americano|american football|danza|baile|bailando|bailarin\w*|porristas?|animadoras?|cheerleading|vitores)\b/
-  // Señales corroboradas por palabras de las sinopsis, independientes de
-  // las etiquetas del catálogo. Las palabras no conservan el orden original.
+  // Synopsis words support these signals independently of catalog
+  // tags. The words do not retain their original order.
   const specific={
     'Hermanos':/\b(?:herman[ao]s?|gemel[oa]s?|melliz[oa]s?)\b/,
     'Otros mundos':/\b(?:isekai|reencarn\w*|tensei|invocad[ao]s?)\b/,
@@ -65,8 +66,8 @@
   function sportsOf(item) {
     const title=plain(item?.title),summary=plain(item?.summary)
     if(otherSport.test(title))return []
-    // «Basket» también puede ser una cesta. Las etiquetas de deportes
-    // necesitan contexto si la palabra es ambigua o el deporte es incidental.
+    // “Basket” may also mean a container. Sports tags need context
+    // if a word is ambiguous or the sport is incidental.
     const tagged=canonical(item?.genres).includes('Deportes')
     const direct=sportsIn(tagged?title:title.replace(/\bbasket\b/g,' '))
     if(direct.length)return direct
@@ -133,8 +134,8 @@
     .replace(/\b(\d+)(?:st|nd|rd|th|a)? (?:season|temporada)\b/g,'season $1')
     .replace(/\b(?:season|temporada|t|s) ?(\d+)\b/g,'season $1')
     .replace(/\b(?:parte?|cour) ?(\d+)\b/g,'part $1')
-  // Solo para diversificar propuestas. La identidad, el progreso y los alias
-  // siguen distinguiendo las temporadas, las partes y el formato de la obra.
+  // Use only to diversify suggestions. Identity, progress, and aliases
+  // still distinguish seasons, parts, and formats.
   function familyName(row,normalized){
     const title=text(row?.title)
     const root=title.split(/[:：]\s+|!!+\s+|\s+[–—]\s+/u)[0]
@@ -149,7 +150,7 @@
       id:identity(row),private:adult(row),editions:list(row.editions),
       aliases:[row.originalTitle,...list(row.aliases),...list(row.synonyms)].map(key).filter(x=>x.length>=3)}
   }
-  // La caché vive solo durante este análisis. Ninguna señal queda en el módulo al cambiar de perfil.
+  // Cache only during this analysis. No signals persist in the module across profile changes.
   function matching(directory){
     const memo=new WeakMap()
     function info(row){
@@ -170,7 +171,7 @@
       if(x.season!==y.season||x.part!==y.part)return false
       return !!x.name&&(x.name===y.name||!!a.year&&!!b.year&&(x.aliases.includes(y.name)||y.aliases.includes(x.name)))
     }
-    // La clave limita el grupo a comparar. same sigue resolviendo temporada, año y formato.
+    // The key limits the comparison set. same still resolves season, year, and format.
     function keys(row){
       const x=info(row)
       if(!x.keys){
@@ -211,7 +212,7 @@
   function watched(state){
     return matching().index(state.remember===false?[]:list(state.history).filter(row=>allowed(row)&&validProgress(row))).has
   }
-  const both=words=>words.length<2?words.join(''):words.slice(0,-1).join(', ')+' y '+words.at(-1)
+  const both=words=>words.length<2?words.join(''):words.slice(0,-1).join(', ')+uiText(' y ')+words.at(-1)
   function profile(state,index){
     const distinct=rows=>{
       const out=[],seen=index()
@@ -250,7 +251,7 @@
     for(const row of likes)learn(row,6)
     if(state.learning!==false){
       for(const row of saved)learn(row,3)
-      // Ver muchos episodios de una serie no equivale a elegir muchas series del mismo género.
+      // Watching many episodes of one series is a single choice of genre.
       for(const row of latest){
         if(early(row,now)&&!learned.has(row)&&!blocked(row)){
           for(const g of canonical(row.genres))add(faded,g,1)
@@ -263,10 +264,10 @@
     }
     const sorted=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])
     const favorites=sorted(weights).map(([name,weight])=>({name,weight}))
-    const favoritesText=both(favorites.slice(0,3).map(g=>g.name.toLowerCase()))
-    const summary=(!favoritesText&&ignored.size?'Prefieres evitar '+both([...ignored].map(g=>g.toLowerCase()))+'. ':'')+(favoritesText?'En tu perfil '+(favorites.length===1?'destaca ':'destacan ')+favoritesText+'.':
-      seeds.length?'Puedo partir de '+both(seeds.slice(0,2).map(row=>row.title))+'. Elige géneros para afinar las sugerencias.':
-      'Elige tus géneros favoritos o marca una serie que te guste para personalizar las recomendaciones.')
+    const favoritesText=both(favorites.slice(0,3).map(g=>uiText(g.name).toLowerCase()))
+    const summary=(!favoritesText&&ignored.size?uiText('Prefieres evitar ')+both([...ignored].map(g=>uiText(g).toLowerCase()))+'. ':'')+(favoritesText?(globalThis.NekoLocale?.english?'Your top '+(favorites.length===1?'genre is ':'genres are '):'En tu perfil '+(favorites.length===1?'destaca ':'destacan '))+favoritesText+'.':
+      seeds.length?uiText('Puedo partir de ')+both(seeds.slice(0,2).map(row=>row.title))+uiText('. Elige géneros para afinar las sugerencias.'):
+      uiText('Elige tus géneros favoritos o marca una serie que te guste para personalizar las recomendaciones.'))
     const cooled=sorted(faded).filter(([g,n])=>n>=2&&!ignored.has(g)&&!canonical(state.genres).includes(g)&&!likes.some(row=>canonical(row.genres).includes(g))).map(([g])=>g)
     return {saved,latest,likes,analysis:{genres:favorites,cooled,topics:sorted(topicWeights).map(([name])=>name).slice(0,6),studios:sorted(studios).map(([studio])=>studio),seeds,
       saved:saved.length,finished,inProgress:pending.length,likes:likes.length,dislikes:hidden.length,summary}}
@@ -311,9 +312,9 @@
     return {minutes,minMinutes,exclusive}
   }
   const timeLimit=q=>bounds(q).minutes
-  // Una búsqueda remota debe tener un título explícito. Una petición abierta nunca se usa como consulta.
+  // Remote searches require an explicit title. Never use an open-ended request as a query.
   const modelProse=value=>text(value).replace(/\b(diferencia|distinción|elemento|papel|aspecto|punto|idea|tema|parte|factor|rasgo|momento|es|son|resulta|pieza|rol|dato|concepto) clave\b(?!\s*(?:de (?:la )?api|[:=]))/gi,'$1 central').replace(/\bla clave (?:está|estaba|reside) en\b/gi,'el centro está en')
-  const privateMessage=value=>/\b(?:contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria)\b/.test(plain(value).replace(/\bun correo (?:de|del|con|que|misterioso|anonimo)\b/g,''))||
+  const privateMessage=value=>/\b(?:contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria|my name is|my phone|my address|my account|passphrase|security code|credit card|bank account)\b/.test(plain(value).replace(/\bun correo (?:de|del|con|que|misterioso|anonimo)\b/g,''))||
     /@|https?:\/\/|(?:\d[\s.-]*){7}|\b(?:neko1-[a-z0-9_-]{12,}|nekoguest\s+\S+|sk-[a-z0-9_-]{12,}|sess-[a-z0-9_-]{12,}|bearer\s+\S+|(?:neko_)?(?:openai|anthropic)_api_key\b|(?:api|secret|private)[_ -]?key\s*[=:])/i.test(text(value))
   function identificationFormat(input){
     const q=plain(input)
@@ -354,7 +355,7 @@
       .replace(/(?:\s+(?:por favor|en (?:mi lista|neko|el cat[aá]logo)|pero|sin violencia|de (?:menos de|hasta|m[aá]s de)|que (?:sea|tenga|dure))\b|[,?¿¡\n]|;\s+).*$/is,'')
       .replace(/\.+$/,'').trim()
     if(!quotes){
-      // Preservar signos propios de títulos como Steins;Gate o Haikyuu!!
+      // Preserve punctuation in titles like Steins;Gate or Haikyuu!!
       for(const m of query.matchAll(/\s+(?:con|sin|excepto|evitando)\s+/gi)){
         const suffix=plain(query.slice(m.index+m[0].length))
         if(suffix.match(findGenres)||themes.some(k=>topics[k].test(suffix))||sportsIn(suffix).length){
@@ -382,21 +383,21 @@
   }
   const removeGenre=new RegExp('\\bsin (?:filtrar|limitar) por (?:el genero )?('+findGenres.source+')','g')
   function criteriaText(sentence,released){
-    // Las referencias al contexto de reproducción no son temas de la trama.
-    return plain(sentence.replace(/[,;]\s*(?=(?:(?:solo|unicamente) )?(?:una?|otras?) (?:pel[ií]cula|peli|serie|anime)\b)/g,' con '))
+    // References to playback context are separate from plot themes.
+    return plain(sentence.replace(/[,;]\s*(?=(?:(?:solo|unicamente) )?(?:una?|otras?) (?:pel[ií]cula|peli|serie|anime)\b)/g,uiText(' con ')))
       .replace(/\b(?:algo|ver|tarde|noche) entre amig[oa]s\b/g,' ')
       .replace(/\b(?:con|en|para|junto a) (?:(?:mis?|la|los|las|toda la) )?(?:amig[oa]s|familia|herman[ao]s)\b/g,' ')
       .replace(/\b(?:del|al|despues del|antes del) trabajo\b/g,' ')
       .replace(/\b(?:sin (?:limite|restriccion) de (?:tiempo|duracion)|sin (?:spoilers?|anuncios?|comentarios?|publicidad)|no importa (?:el genero|la duracion|cuanto dure)|no (?:mas|menos) de|al menos|como m(?:in|ax)imo|no solo|no me importa)\b/g,' ')
       .replace(removeGenre,(_,tag)=>{released.add(genre(tag));return ' '})
       .replace(/\b(?:romcoms?|rom coms?)\b/g,'comedia romantica')
-      .replace(/\b(?:en|para) (?:formato )?(?=(?:(?:una?|unas?) )?(?:peliculas?|pelis?|series?|capitulos?|episodios?)\b)/g,' con ')
+      .replace(/\b(?:en|para) (?:formato )?(?=(?:(?:una?|unas?) )?(?:peliculas?|pelis?|series?|capitulos?|episodios?)\b)/g,uiText(' con '))
       .replace(/\b(?:no quiero (?:nada )?con|que no tenga(?: nada)? de|que no incluya|que no sea|nada de|cero|libre de|fuera de|a (?:excepcion|exclusion) de|en vez de|sin que (?:sea|tenga)|mejor no|no me (?:gustan?|interesa\w*)|no soporto|no quiero|no busco|prefiero evitar|evit(?:a|ar|ando|ame|emos)|no pongas|exclu(?:ye|ir)|descarta|quita|excepto|odio|detesto|menos(?! de )|ni|sin|no)\b/g,' sin ')
-      .replace(/\b(?:que (?:sea|tenga|incluya)|prefiero|busco|quiero|pero|mejor|dame|muestrame|recomiendame|en cambio|con|incluye|anade|me gustan?|me encantan?|si quiero|si que tenga|si de)\b/g,' con ')
+      .replace(/\b(?:que (?:sea|tenga|incluya)|prefiero|busco|quiero|pero|mejor|dame|muestrame|recomiendame|en cambio|con|incluye|anade|me gustan?|me encantan?|si quiero|si que tenga|si de)\b/g,uiText(' con '))
   }
-  // Una restricción explícita manda sobre el contexto y se arrastra solo en repreguntas.
+  // An explicit constraint overrides context and carries over only to follow-up questions.
   function plan(message,previous=''){
-    const input=text(message).slice(0,420).normalize('NFC')
+    const input=text(globalThis.NekoLocale?.intent(message)??message).slice(0,420).normalize('NFC')
     if(identify(input))return {intent:'identify',query:'',genres:[],avoid:[],minutes:0,reply:'',format:identificationFormat(input)}
     const title=titleFrom(input)
     const sentence=fold(title?input.replace(title.query,' '):input)
@@ -422,7 +423,7 @@
       for(const sport of foundSports)sportsAsked.set(sport,!omit)
       const foundThemes=themes.filter(k=>topics[k].test(part))
       for(const topic of foundThemes){
-        // «Sin fútbol» sigue admitiendo voleibol y otros deportes.
+        // “Sin fútbol” still allows volleyball and other sports.
         if(topic==='Deportes de equipo'&&foundSports.length&&!/\bdeportes? (?:de|en) equipo\b/.test(part))continue
         topicsAsked.set(topic,!omit)
       }
@@ -471,7 +472,7 @@
     else if(!follow&&!include.length&&!avoid.length&&!minutes&&!minimum&&!formats.size&&!tags.length&&!banned.length&&!sport.length&&!skip.length&&!/\b(?:recom\w+|elige|sug\w+|algo|ver|veo|mirar|miro|sorprendeme|anime[s]?|descubrir|busca\w*|opciones|similar|para mi|como)\b/.test(q)&&
       !/\b(?:me (?:gustaria|apetece)|quisiera|quiero|necesito|tengo ganas de|busco)\s+(?:poder |volver a |un poco de )?(?:reir\w*|sonreir\w*|divertir\w*|alegrar\w*|animar\w*|llorar|emocionar\w*|desconectar|relajar\w*|sentir\w*|distraer\w*|reflexionar|asustar\w*|carcajadas)\b/.test(q)){
       result.intent='chat'
-      result.reply='Puedo recomendarte una serie, buscar un título o analizar tus gustos. Prueba con «algo como Naruto» o «una película de misterio».'
+      result.reply=uiText('Puedo recomendarte una serie, buscar un título o analizar tus gustos. Prueba con «algo como Naruto» o «una película de misterio».')
     }
     return result
   }
@@ -489,7 +490,7 @@
     return globalThis.Catalog?.runtimeMinutes?.(item.duration)||timeLimit(plain(item.duration))
   }
 
-  // La misma comprobación se aplica al índice, al catálogo y a las comparaciones.
+  // Apply the same check to the index, catalog, and comparisons.
   function constraints(request,state={}){
     const wanted=canonical(request.genres)
     const preferences=canonical(request.profileGenres)
@@ -519,15 +520,15 @@
   function matches(item,plan={},state={}){
     return !!item&&constraints(plan,state).accepts(item,canonical(item.genres),runtime(item),subjects(item),format(item))
   }
-  // Las señales de tono cambian el orden únicamente entre opciones que ya cumplen los filtros.
+  // Tone signals only affect the order of options that already pass the filters.
   const moods=Object.freeze({
     calm:['Recuentos de la vida','Comedia','Música'],joy:['Comedia','Recuentos de la vida'],
     moving:['Drama','Romance'],tense:['Suspenso','Misterio','Terror'],
     curious:['Misterio','Ciencia ficción'],epic:['Aventura','Acción','Fantasía']
   })
-  // El nombre de la franquicia puede estar entre los alias de varias
-  // temporadas. Solo una coincidencia de la edición principal merece la
-  // etiqueta de búsqueda exacta si el usuario no especificó una secuela.
+  // Several seasons may list the franchise name as an alias.
+  // Unless the user specifies a sequel, reserve the exact match
+  // label for a match with the main edition.
   const searchKey=s=>key(text(s).replace(/×/g,'x').replace(/&amp;/gi,'&'))
   const baseKey=t=>searchKey(t.replace(/\s+\([^()\d]+\)$/u,''))
   const literalScore=20,aliasScore=16
@@ -546,8 +547,8 @@
   function searchResults(pool,info){
     const kept=[]
     const sorted=pool.sort((a,b)=>b.score-a.score)
-    // Deduplicación de presentación únicamente. La clave de la biblioteca
-    // y la del reproductor mantienen las ediciones de cada plataforma.
+    // Deduplicate for display only. Library and player keys
+    // retain the editions from each platform.
     const duplicate=(a,b)=>{
       if(a.year&&b.year&&Number(a.year)!==Number(b.year))return false
       if(a.idMal&&b.idMal&&Number(a.idMal)!==Number(b.idMal))return false
@@ -555,30 +556,30 @@
       if(x.season!==y.season||x.part!==y.part)return false
       const sameName=searchKey(a.title)===searchKey(b.title)
       if(x.kind&&y.kind&&x.kind!==y.kind){
-        // Algunas fuentes etiquetan todos los episodios extra como TV.
+        // Some sources label every extra episode as TV.
         return sameName&&a.slug===b.slug&&!a.year&&!b.year&&
           (a.type==='TV'&&y.kind==='special'||b.type==='TV'&&x.kind==='special')
       }
       return source(a)!==source(b)&&(sameName||a.slug===b.slug&&baseKey(a.title)===baseKey(b.title))
     }
     for(const row of sorted){
-      // Una subcadena en mitad de una palabra no demuestra relación si
-      // ya encontramos el título o su traducción exacta.
+      // A substring in the middle of a word cannot establish a connection
+      // once the title or an exact translation has matched.
       if(row.score===1&&sorted[0].score>=aliasScore)break
       if(kept.some(old=>duplicate(row.item,old.item)))continue
       kept.push({item:row.item,score:row.score,reason:row.score>=aliasScore&&row.score===sorted[0].score?
-        'Coincide con tu búsqueda':'Título relacionado con la búsqueda'})
+        uiText('Coincide con tu búsqueda'):uiText('Título relacionado con la búsqueda')})
       if(kept.length===20)break
     }
     return kept
   }
   function discoveryFit({item,meta,tags,topic,watchedFamilies,wanted,desiredThemes,motifs,vibe}){
     let score=0
-    // Dar prioridad a una entrada a la historia, sin ocultar secuelas
-    // cuando el perfil ya conoce la obra o faltan otras coincidencias.
+    // Favor an entry point into the story. Keep sequels visible
+    // when the profile already knows the work or other matches are scarce.
     if((Number(meta.season)>1||Number(meta.part)>1)&&!watchedFamilies.has(meta.family))score-=13
-    // Una etiqueta secundaria entre muchos géneros no basta para
-    // desplazar una coincidencia más específica con el pedido.
+    // One secondary tag among many genres should not outrank
+    // a more specific match for the request.
     if(wanted.length)score-=Math.max(0,tags.length-wanted.length-2)*1.6
     if(desiredThemes.length){
       score-=Math.max(0,topic.length-desiredThemes.length-2)
@@ -591,8 +592,8 @@
     if(vibe==='moving'&&(item.tragic||list(item.indexTerms).includes('drama triste y tragedia')))score+=12
     return score
   }
-  // Inicio consume las puntuaciones antes del límite de una respuesta de Mika.
-  // Solo se reutilizan metadatos del catálogo público, nunca puntuaciones del perfil.
+  // Home uses scores before Mika’s reply limit applies.
+  // Only reuse public catalog metadata. Profile scores stay private.
   const homePool=(items,state,directory)=>scorePool(items,state,{profileOnly:true},null,0,directory)
   function rank(items,state={},request={},reference=null,limit=20){
     return scorePool(items,state,request,reference,limit)
@@ -657,8 +658,8 @@
       if(intent==='search'){
         score=titleRelevance(item,meta,query)
         if(!score)continue
-      }else if(intent==='saved')reason='En tu lista'
-      else if(intent==='continue')reason=item.advance?'Siguiente episodio':'Para seguir viendo'
+      }else if(intent==='saved')reason=uiText('En tu lista')
+      else if(intent==='continue')reason=item.advance?uiText('Siguiente episodio'):uiText('Para seguir viendo')
       else{
         if(from){
           if(same(from,item)||meta.family&&meta.family.replace(/ [2-9]$/,'')===info(from).family.replace(/ [2-9]$/,''))continue
@@ -673,35 +674,35 @@
               score+=22
               const sport=fromSports.find(s=>sportsOf(item).includes(s))
               if(sport)score+=12
-              reason=sport?'También trata de '+sport+', como '+from.title:'Comparte deportes con '+from.title
+              reason=sport?uiText('También trata de ')+uiText(sport)+uiText(', como ')+from.title:uiText('Comparte deportes con ')+from.title
             }else if(!wanted.length&&!linked)continue
           }
           if(!reason){
-            if(shared)reason='Comparte el tema «'+shared+'» con '+from.title
-            else if(overlap.length)reason='Comparte '+both(overlap.slice(0,2)).toLowerCase()+' con '+from.title
-            else if(sameStudio)reason='Del mismo estudio que '+from.title
-            else reason='Relacionado en la ficha de '+from.title
+            if(shared)reason=uiText('Comparte el tema «')+uiText(shared)+uiText('» con ')+from.title
+            else if(overlap.length)reason=uiText('Comparte ')+both(overlap.slice(0,2).map(uiText)).toLowerCase()+uiText(' con ')+from.title
+            else if(sameStudio)reason=uiText('Del mismo estudio que ')+from.title
+            else reason=uiText('Relacionado en la ficha de ')+from.title
           }
         }
         const interest=topic.find(t=>analysis.topics.includes(t))
         const preferred=kind==='any'&&['series','movie'].includes(state.preferredFormat)&&meta.kind===state.preferredFormat
         const studioMatch=studio&&analysis.studios.includes(studio)
-        // La afinidad es independiente de las penalizaciones por repetición.
-        // Una tendencia aislada no basta para figurar en «Para ti».
+        // Affinity is independent of repetition penalties.
+        // Trending alone cannot qualify a title for “For You”.
         if(byProfile&&!preferred&&!matching.length&&!interest&&!studioMatch)continue
-        if(focused)reason='Por tu interés en '+both(matching.filter(g=>selected.has(g)).slice(0,2)).toLowerCase()
+        if(focused)reason=uiText('Por tu interés en ')+both(matching.filter(g=>selected.has(g)).slice(0,2).map(uiText)).toLowerCase()
         if(interest){
           score+=byProfile?(commonThemes.has(interest)?0.5:1.5):3
-          if(!reason&&!matching.length)reason='Por tu interés en el tema «'+interest+'»'
+          if(!reason&&!matching.length)reason=uiText('Por tu interés en el tema «')+uiText(interest)+'»'
         }
-        if(desiredSports.length&&!reason)reason='Deporte · '+desiredSports.find(s=>sportsOf(item).includes(s))
-        if(desiredThemes.length&&!reason)reason='Tema · '+topic.find(t=>desiredThemes.includes(t))
+        if(desiredSports.length&&!reason)reason=uiText('Deporte · ')+uiText(desiredSports.find(s=>sportsOf(item).includes(s)))
+        if(desiredThemes.length&&!reason)reason=uiText('Tema · ')+uiText(topic.find(t=>desiredThemes.includes(t)))
         if(preferred){
           score+=byProfile?10:2
-          if(!reason&&!matching.length)reason=meta.kind==='movie'?'Elegiste películas como formato favorito':'Elegiste series como formato favorito'
+          if(!reason&&!matching.length)reason=meta.kind==='movie'?uiText('Elegiste películas como formato favorito'):uiText('Elegiste series como formato favorito')
         }
         if(!wanted.length&&tags.some(t=>analysis.cooled.includes(t)))score-=1.75
-        // La recepción y la actividad pública solo desempatan una coincidencia pertinente.
+        // Reception and public activity only break ties between relevant matches.
         if(state.ratingsOnline!==false&&(matching.length||interest||wanted.length||from||preferred||studioMatch||request.trending)){
           const quality=item.reception
           if(quality?.score>=0&&quality.score<=10){
@@ -712,32 +713,32 @@
         }
         if(wanted.length&&!reason){
           const extra=matching.filter(g=>!wanted.includes(g))
-          reason=both([...wanted.filter(g=>tags.includes(g)),...extra].slice(0,3))
+          reason=both([...wanted.filter(g=>tags.includes(g)),...extra].slice(0,3).map(uiText))
         }
         if(matching.length){
-          // Una etiqueta secundaria de muchos favoritos no debe desplazar
-          // los géneros que la persona seleccionó durante la configuración.
+          // A secondary tag shared by many favorites should not displace
+          // the genres the user chose during setup.
           const affinity=matching.slice(0,3).reduce((acc,g,i)=>acc+Math.min(weights.get(g),focused&&!selected.has(g)?3:14)/(1+i),0)
           score+=affinity*(explicit ? .45 : 1)
           if(!reason){
             const g=matching[0],sample=favoriteByGenre.get(g)
-            reason=sample&&!selected.has(g)?'Comparte '+g.toLowerCase()+' con «'+sample+'»':
-              'Por tu interés en '+both(matching.slice(0,2)).toLowerCase()
+            reason=sample&&!selected.has(g)?uiText('Comparte ')+uiText(g).toLowerCase()+uiText(' con «')+sample+'»':
+              uiText('Por tu interés en ')+both(matching.slice(0,2).map(uiText)).toLowerCase()
           }
         }
         if(studioMatch){
           score+=3
-          if(!reason)reason='De '+studio+', un estudio presente en tu perfil'
+          if(!reason)reason=uiText('De ')+studio+uiText(', un estudio presente en tu perfil')
         }
         if(inList?.has(item)){
           score-=3
-          if(!reason)reason='Para empezar algo de tu lista'
+          if(!reason)reason=uiText('Para empezar algo de tu lista')
         }
-        if(!reason&&tags.length)reason=both(tags.slice(0,2))
-        if(!reason)reason=meta.kind==='movie'?'Una película para descubrir':meta.kind==='series'?'Una serie para descubrir':'Para explorar el catálogo'
+        if(!reason&&tags.length)reason=both(tags.slice(0,2).map(uiText))
+        if(!reason)reason=meta.kind==='movie'?uiText('Una película para descubrir'):meta.kind==='series'?uiText('Una serie para descubrir'):uiText('Para explorar el catálogo')
       }
       if(fresh)score+=discoveryFit({item,meta,tags,topic,watchedFamilies,wanted,desiredThemes,motifs,vibe})
-      // La posición en el índice solo desempata y ordena candidatos ya elegibles.
+      // Index position only breaks ties and sorts eligible candidates.
       if(personal&&Number.isInteger(item.indexRank)&&item.indexRank>0&&item.indexRank<=32){
         score+=8*12/(11+item.indexRank)
       }
@@ -745,7 +746,7 @@
         const fit=soft.find(g=>tags.includes(g))
         if(fit){
           score+=30-soft.indexOf(fit)*2
-          if(!wanted.length)reason=both([fit,...tags.filter(g=>g!==fit)].slice(0,2))
+          if(!wanted.length)reason=both([fit,...tags.filter(g=>g!==fit)].slice(0,2).map(uiText))
         }else if(tags.some(g=>['Terror','Suspenso'].includes(g)))score-=8
       }
       if(inferred.length&&inferred.some(g=>tags.includes(g)))score+=.75
@@ -759,8 +760,8 @@
         if((item.tragic||list(item.indexTerms).includes('drama triste y tragedia'))&&!wanted.includes('Drama'))score-=32
         if(tags.includes('Recuentos de la vida'))score+=3
       }
-      if(personal&&!request.trending&&state.ratingsOnline!==false&&Number.isInteger(item.trendRank)&&item.trendRank>0&&item.trendRank<=24)reason+=' · En tendencia en AniList'
-      if(length&&(minutes>0||request.minMinutes>0))reason+=' · '+length+' min'+(meta.kind==='series'?' por episodio':'')
+      if(personal&&!request.trending&&state.ratingsOnline!==false&&Number.isInteger(item.trendRank)&&item.trendRank>0&&item.trendRank<=24)reason+=uiText(' · En tendencia en AniList')
+      if(length&&(minutes>0||request.minMinutes>0))reason+=' · '+length+' min'+(meta.kind==='series'?uiText(' por episodio'):'')
       const group=cover?tags.filter(g=>selected.has(g)).sort().join(','):''
       const candidate={item,reason,score,tags,family:meta.family,studio,group}
       const duplicate=inPool.first(item,(old,i)=>pool[i].item===old)
@@ -774,8 +775,8 @@
     }
     if(intent==='search')return searchResults(pool,info)
     if(!personal)return pool.sort((a,b)=>b.score-a.score).slice(0,20).map(({item,reason,score})=>({item,reason,score}))
-    // Un número final solo se toma como posible secuela si también se
-    // dispone de la obra base. No afecta la búsqueda de títulos concretos.
+    // Treat a trailing number as a possible sequel only when the original
+    // title is also available. This has no effect on specific title searches.
     const bases=new Set(pool.filter(row=>info(row.item).name===key(row.family)).map(row=>row.family))
     for(const row of pool){
       const root=row.family.replace(/ [2-9]$/,'')

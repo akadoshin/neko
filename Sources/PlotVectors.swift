@@ -4,8 +4,8 @@ import Accelerate
 
 /// Owned by Knowledge. Uses the same Spanish model revision as the offline corpus.
 final class PlotVectors {
-    // La covarianza de las sinopsis corrige direcciones frecuentes del modelo.
-    // Se combina con el coseno original para conservar similitudes comunes.
+    // Synopsis covariance corrects frequent directions in the model. Blend
+    // with the original cosine to preserve common similarities.
     private struct Projection {
         let mean,transform,matrix:[Float]
         init?(_ input:[Float], rows:Int,dim:Int) {
@@ -17,8 +17,8 @@ final class PlotVectors {
             vDSP_mtrans(centered,1,&transposed,1,d,n)
             var gram=[Float](repeating:0,count:dim*dim)
             vDSP_mmul(transposed,1,centered,1,&gram,1,d,d,n)
-            // Cholesky de XᵀX + λI. La regularización limita la ganancia en
-            // componentes de varianza casi nula. Resolver L·W = I por filas.
+            // Cholesky decomposition of XᵀX + λI. Regularization limits gain in
+            // near-zero variance components. Solve L·W = I by row.
             var inverse=[Float](repeating:0,count:dim*dim)
             let ok=gram.withUnsafeMutableBufferPointer { g in
                 inverse.withUnsafeMutableBufferPointer { v -> Bool in
@@ -72,7 +72,7 @@ final class PlotVectors {
         }
     }
 
-    // Quitar el marco de la pregunta sin modificar el texto del chat.
+    // Strip the question framing without altering the chat text.
     private static func description(_ text:String) -> String {
         let title=#"(?:serie|anime|pel[ií](?:cula)?|show|t[ií]tulo)"#
         let naming=#"(?:(?:qu[eé]|q|cu[aá]l)(?: \#(title))? (?:es|era|fue|ser[aá])|c[oó]mo (?:se )?(?:llama(?:ba)?|titula(?:ba)?))"#

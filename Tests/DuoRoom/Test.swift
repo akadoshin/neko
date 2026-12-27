@@ -47,7 +47,7 @@ import Foundation
 
     static func check(_ ok: Bool, _ name: String, line: UInt = #line) {
         guard ok else {
-            print("FALLO en línea \(line) · \(name)")
+            print("FAIL on line \(line) · \(name)")
             exit(1)
         }
         passed += 1
@@ -69,93 +69,93 @@ import Foundation
         guest.join("invitación rota")
         host.create(address: "http://example.org")
         check(host.phase == .idle && guest.phase == .idle && !host.status.isEmpty && !guest.status.isEmpty,
-              "Se rechazan el código inválido y el servidor inseguro")
+              "Invalid code and insecure server rejected")
         a.pulse()
         host.create()
-        try await until("La sala espera en loopback") {
+        try await until("Room waits on loopback") {
             host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address.hasPrefix("127.0.0.1:") == true
         }
         guest.join(host.invitation)
-        try await until("Dos instancias emparejadas mediante TCP autenticado") {
+        try await until("Two instances paired by authenticated TCP") {
             host.phase == .paired && guest.phase == .paired && host.latency != nil && guest.latency != nil
         }
         check(host.host && !guest.host && host.invitation.isEmpty && !host.remote && !guest.remote &&
               a.events("room").last?["paired"] as? Bool == true && b.events("room").last?["paired"] as? Bool == true,
-              "Se oculta el código, se asignan los roles y se informa a ambos reproductores")
+              "Hides the code, assigns roles and informs both players")
         check(host.current?.valid == true && host.current?.title == "Órbita",
-              "Se conserva el vídeo que estaba abierto antes de crear la sala")
+              "The video that was open before creating the room is preserved")
         b.pulse()
         guest.passTurn()
-        check(!guest.host && host.host,"Solo quien elige puede ceder el turno")
+        check(!guest.host && host.host,"Only the current chooser can hand over control")
         host.passTurn()
-        try await until("Se pueden alternar los turnos sin crear una sala nueva") {guest.host && !host.host}
+        try await until("Switch turns without creating a new room") {guest.host && !host.host}
         guest.propose()
-        try await until("La persona invitada puede proponer después de recibir el turno") {host.matches && guest.peerLoaded}
+        try await until("Guest can propose after taking the turn") {host.matches && guest.peerLoaded}
         guest.passTurn()
-        check(guest.host && !host.host,"Una propuesta abierta conserva el turno")
+        check(guest.host && !host.host,"An open proposal retains the turn")
         guest.withdraw()
         guest.passTurn()
-        try await until("Al retirar la propuesta se puede devolver el turno") {host.host && !guest.host && host.offer == nil}
+        try await until("Withdrawing the proposal allows handing back the turn") {host.host && !guest.host && host.offer == nil}
         guest.propose()
-        check(guest.offer == nil && host.offer == nil, "Solo el anfitrión puede proponer")
+        check(guest.offer == nil && host.offer == nil, "Only the host can propose")
         a.pulse(slug: "../../privado")
         host.propose()
-        check(host.current == nil && host.offer == nil, "Se descarta un localizador inválido")
+        check(host.current == nil && host.offer == nil, "Invalid locator discarded")
         a.pulse(hidden: true)
         host.propose()
-        try await until("El invitado recibe la propuesta privada") { guest.offer != nil }
+        try await until("The guest receives the private proposal") { guest.offer != nil }
         let hidden = try JSONEncoder().encode(guest.offer!)
         let encoded = String(decoding: hidden, as: UTF8.self)
         check(guest.offer?.title == "Vídeo privado" && guest.offer?.part == "" && !guest.canOpen &&
               guest.offer?.source == nil && guest.offer?.slug == nil && guest.offer?.number == nil &&
               !encoded.contains("Órbita") && !encoded.contains("orbita") && !encoded.contains("personal"),
-              "La propuesta privada oculta título, episodio, URL y localizador")
+              "Private proposal hides title, episode, URL and locator")
         guest.openOffer()
         check(b.events("open").isEmpty && guest.matches,
-              "Archivo privado reconocible localmente sin apertura remota")
+              "Recognizable private local file without remote opening")
         host.withdraw()
-        try await until("Retirar la propuesta limpia la sala") { guest.offer == nil && !host.holding }
+        try await until("Withdrawing the proposal clears the room") { guest.offer == nil && !host.holding }
         a.pulse(source: "privado")
         check(host.current?.shareable == false && host.current?.title == "Vídeo privado",
-              "Un origen fuera del catálogo compartible también se oculta")
+              "Sources outside the shareable catalog also stay hidden")
 
         b.pulse(episode: "8")
         a.pulse()
         host.propose()
-        try await until("Una propuesta nueva detecta que la otra persona tiene otro episodio") {
+        try await until("A new proposal detects that the other person has another episode") {
             guest.canOpen && !guest.matches && !guest.wrongCut
         }
         check(a.stopped == true && host.holding && !guest.holding,
-              "El anfitrión mantiene en pausa el vídeo propuesto")
+              "The host holds the proposed video on pause")
         guest.toggleReady()
-        check(!guest.meReady, "Un episodio distinto impide dar el visto bueno")
+        check(!guest.meReady, "A different episode prevents the approval")
         guest.openOffer()
         let opened = b.events("open").last
         check(opened?["source"] as? String == "jk" && opened?["number"] as? String == "7" &&
               opened?["slug"] as? String == "orbita" && opened?["stream"] == nil &&
               (opened?["ticket"] as? String)?.isEmpty == false,
-              "Abrir pide al reproductor local resolver el episodio sin compartir la URL")
+              "Open asks the local player to solve the episode without sharing the URL")
         guest.input("pulse", ["mode": "error"])
-        check(!guest.status.isEmpty && guest.canOpen, "Se puede reintentar una apertura fallida")
+        check(!guest.status.isEmpty && guest.canOpen, "Failed opening allows retry")
         guest.openOffer()
         b.pulse(duration: 1443.01)
         guest.toggleReady()
         check(guest.wrongCut && !guest.canOpen && !guest.meReady && !host.peerLoaded,
-              "Se rechaza el mismo episodio con más de tres segundos de diferencia")
+              "Reject matching episodes with runtime differences over three seconds")
         b.pulse(120, duration: 1443)
-        try await until("Se acepta el límite de tres segundos y se avisa al anfitrión") {
+        try await until("The three-second limit is accepted and the host is advised") {
             guest.matches && host.peerLoaded && !guest.wrongCut
         }
         guest.toggleReady()
-        try await until("Un solo visto bueno no inicia la reproducción") {
+        try await until("A single approval does not start playback") {
             host.peerReady && !host.meReady && host.countdown == 0 && !guest.active
         }
         host.toggleReady()
-        try await until("La cuenta comienza en tres al estar ambos listos") {
+        try await until("Countdown begins at three when both are ready") {
             host.countdown == 3 && guest.countdown == 3
         }
         guest.toggleReady()
-        try await until("Se puede cancelar la cuenta sin que arranque el vídeo") {
+        try await until("Cancel countdown without starting video") {
             host.countdown == 0 && guest.countdown == 0 && !host.meReady && !guest.meReady &&
             !host.peerReady && !guest.peerReady && !host.active && !guest.active
         }
@@ -163,36 +163,36 @@ import Foundation
         host.toggleReady()
         guest.toggleReady()
         for n in [3, 2, 1] {
-            try await until("Ambas cuentas muestran \(n)") { host.countdown == n && guest.countdown == n }
+            try await until("Both countdowns show \(n)") { host.countdown == n && guest.countdown == n }
             check(a.stopped == true && b.stopped == true && a.time == 40 && b.time == 40,
-                  "Durante la cuenta ambos esperan en la posición del anfitrión")
+                  "Both wait at the host position during countdown")
         }
-        try await until("Se inicia la reproducción conjunta") {
+        try await until("Shared playback starts") {
             host.playingTogether && guest.playingTogether && a.stopped == false && b.stopped == false
         }
         check(ProcessInfo.processInfo.systemUptime - start >= 2.95 && host.countdown == 0 &&
               guest.countdown == 0 && a.sync["identity"] as? String == "jk/orbita/7" &&
               b.sync["identity"] as? String == "jk/orbita/7" && abs(a.time - b.time) < 0.6,
-              "El inicio respeta tres segundos y la identidad de la propuesta")
+              "The start respects three seconds and the identity of the proposal")
 
         a.action("pause", 47, paused: true)
-        try await until("La pausa del anfitrión se aplica a los dos") {
+        try await until("Host pause applies to both") {
             host.paused && guest.paused && a.stopped == true && b.stopped == true && b.time == 47
         }
         guest.togglePlayback()
-        try await until("La otra persona puede reanudar la reproducción") {
+        try await until("The other person can resume playback") {
             host.playingTogether && guest.playingTogether && a.stopped == false && b.stopped == false
         }
         b.action("pause", 53, paused: true)
-        try await until("El invitado también puede pausar") {
+        try await until("The guest can also pause") {
             host.paused && guest.paused && a.stopped == true && b.stopped == true && a.time == 53
         }
         b.action("seek", 412, paused: true)
-        try await until("Un salto del invitado conserva la pausa y fuerza la posición") {
+        try await until("Guest seek preserves pause and forces position") {
             a.forced && b.forced && a.time == 412 && b.time == 412 && host.paused && guest.paused
         }
         a.action("rate", 412, speed: 1.25, paused: true)
-        try await until("El cambio de velocidad se refleja en los dos reproductores") {
+        try await until("The speed change is reflected in the two players") {
             a.rate == 1.25 && b.rate == 1.25 && !a.forced && !b.forced
         }
         let firstCount = a.events("sync").count, secondCount = b.events("sync").count
@@ -203,177 +203,177 @@ import Foundation
         b.pulse(412, speed: 1.25)
         try await Task.sleep(for: .milliseconds(180))
         check(a.events("sync").count == firstCount && b.events("sync").count == secondCount,
-              "Los pulsos de confirmación y los controles inválidos no generan eco")
+              "Confirmations and invalid controls do not echo")
         guest.resync()
-        try await until("La resincronización solicitada por el invitado fuerza una corrección para ambos") {
+        try await until("The resynchronization requested by the guest forces a correction for both") {
             a.forced && b.forced && a.time == 412 && b.time == 412
         }
         a.action("play", 412, speed: 1.25)
-        try await until("El anfitrión reanuda a la velocidad acordada") {
+        try await until("Host resumes at agreed speed") {
             host.playingTogether && guest.playingTogether && a.rate == 1.25 && b.rate == 1.25
         }
         b.pulse(412, paused: false, waiting: true, speed: 1.25)
-        try await until("Si el invitado carga, el anfitrión espera sin bloquear el búfer del invitado") {
+        try await until("If the guest loads, the host waits without blocking the guest buffer") {
             host.peerWaiting && guest.stalled && !host.playingTogether && !guest.playingTogether &&
             a.stopped == true && b.stopped == false && !host.paused && !guest.paused
         }
         b.pulse(412, paused: false, waiting: false, speed: 1.25)
-        try await until("La recuperación del invitado reanuda a ambos") {
+        try await until("Guest recovery resumes both") {
             host.playingTogether && guest.playingTogether && a.stopped == false && b.stopped == false
         }
         a.pulse(413, paused: false, waiting: true, speed: 1.25)
-        try await until("Si espera el anfitrión, el invitado se detiene") {
+        try await until("If the host waits, the guest stops") {
             host.stalled && guest.peerWaiting && a.stopped == false && b.stopped == true
         }
         a.pulse(413, paused: false, waiting: false, speed: 1.25)
-        try await until("Tras recuperar el búfer del anfitrión, se reanudan y conservan la velocidad") {
+        try await until("Host buffer recovery resumes both at previous speed") {
             host.playingTogether && guest.playingTogether && a.stopped == false && b.stopped == false &&
             a.rate == 1.25 && b.rate == 1.25
         }
 
         b.pulse(413, paused: false, waiting: true, speed: 1.25)
-        try await until("Una nueva espera del invitado detiene al anfitrión") {
+        try await until("A new guest wait stops the host") {
             host.peerWaiting && guest.stalled && a.stopped == true
         }
         a.action("pause", 413, speed: 1.25, paused: true)
-        try await until("Se acepta la pausa manual durante la espera") {
+        try await until("Manual pause is accepted during waiting") {
             host.paused && guest.paused && a.stopped == true && b.stopped == true
         }
         b.pulse(413, paused: true, waiting: false, speed: 1.25)
-        try await until("La recuperación del búfer no anula la pausa manual") {
+        try await until("Buffer recovery does not override manual pause") {
             !host.peerWaiting && !guest.stalled && host.paused && guest.paused &&
             a.stopped == true && b.stopped == true
         }
         b.action("play", 413, speed: 1.25)
-        try await until("Ambos pueden reanudar después de la pausa manual") {
+        try await until("Both can resume after manual pause") {
             host.playingTogether && guest.playingTogether && a.rate == 1.25 && b.rate == 1.25
         }
 
         let loading = ["mode": "loading", "source": "jk", "slug": "orbita", "number": "7"]
         host.input("pulse",loading)
-        try await until("Esperar al cambiar de proveedor del anfitrión sin soltar el episodio") {
+        try await until("Host provider switch waits without releasing the episode") {
             guest.peerWaiting && host.active && guest.active && b.stopped == true
         }
         a.pulse(414, paused: false, speed: 1.25)
-        try await until("Revalidar la edición y sincronizar al recuperar la copia") {
+        try await until("Revalidate edition and sync when the copy recovers") {
             guest.playingTogether && host.playingTogether && a.forced && b.forced
         }
         guest.input("pulse",loading)
-        try await until("Esperar una copia alternativa del invitado") {
+        try await until("Wait for guest fallback") {
             host.peerWaiting && guest.stalled && a.stopped == true
         }
         b.pulse(414, paused: false, speed: 1.25)
-        try await until("El invitado vuelve a la misma posición") {
+        try await until("The guest returns to the same position") {
             guest.playingTogether && host.playingTogether && b.forced && !host.peerWaiting
         }
         host.chat("   \n ")
         a.pulse(415, paused: false, speed: 1.25)
         host.chat("  ¿Viste\u{202e} eso?  ")
-        try await until("El chat se entrega una vez, limpio y con la posición del vídeo") {
+        try await until("Chat delivers one sanitized message with video position") {
             host.messages.count == 1 && guest.messages.count == 1 &&
             host.messages[0].mine && !guest.messages[0].mine && guest.messages[0].at == 415 &&
             guest.messages[0].text == "¿Viste eso?"
         }
         guest.chat(String(repeating: "x", count: 300))
-        try await until("Los mensajes largos se acotan en los dos extremos") {
+        try await until("Cap long messages at both ends") {
             host.messages.last?.text.count == 240 && guest.messages.last?.text.count == 240
         }
         let alerts = a.notifications
         guest.react(.heart)
         guest.react(.hug)
-        try await until("El corazón aparece en la conversación y en ambos reproductores") {
+        try await until("The heart appears in the conversation and both players") {
             host.messages.last?.reaction == .heart && guest.messages.last?.reaction == .heart &&
             a.events("reaction").last?["value"] as? String == "heart" &&
             b.events("reaction").last?["value"] as? String == "heart" && a.notifications == alerts + 1
         }
-        check(host.messages.count == 3 && guest.messages.count == 3, "Se filtran las reacciones consecutivas")
+        check(host.messages.count == 3 && guest.messages.count == 3, "Consecutive reactions filtered")
         guest.muted = true
         host.react(.fire)
-        try await until("Silenciar la animación conserva el mensaje del otro") {
+        try await until("Muting animations retains the other message") {
             guest.messages.last?.reaction == .fire && b.events("reaction").count == 1 &&
             a.events("reaction").count == 2
         }
         let note = guest.messages.first!
-        check(guest.canReturn(to:note),"La marca está activa durante la misma propuesta")
+        check(guest.canReturn(to:note),"Bookmark valid for the active proposal")
         guest.returnTo(note)
-        try await until("La marca vuelve a la misma escena en ambos Mac") {
+        try await until("Bookmark returns both Macs to the same scene") {
             a.forced && b.forced && abs(a.time-415) < 0.1 && abs(b.time-415) < 0.1
         }
         guest.takeBreak()
-        try await until("Ya vuelvo avisa y deja en pausa los dos reproductores") {
+        try await until("Away notice pauses both players") {
             host.paused && guest.paused && host.messages.last?.text.contains("Ya vuelvo") == true
         }
         b.pulse(episode: "8")
-        try await until("Cambiar de episodio como invitado interrumpe la sincronización anterior") {
+        try await until("Changing episode as guest interrupts previous synchronization") {
             !host.active && !guest.active && !host.peerLoaded && !guest.matches &&
             !host.meReady && !guest.meReady && a.stopped == true
         }
         a.pulse(episode: "8")
-        try await until("Al cambiar el anfitrión, queda retirada la propuesta anterior") {
+        try await until("When changing the host, the previous proposal is withdrawn") {
             host.offer == nil && guest.offer == nil && !host.holding && !guest.holding
         }
         host.propose()
-        try await until("El episodio nuevo se reconoce con un identificador de propuesta distinto") {
+        try await until("The new episode is recognized with a different proposal identifier") {
             host.matches && guest.matches && host.peerLoaded &&
             (b.events("room").last?["ticket"] as? String) != (opened?["ticket"] as? String)
         }
-        check(!guest.canReturn(to:note),"La marca de una propuesta anterior no afecta al nuevo episodio")
+        check(!guest.canReturn(to:note),"The mark of an earlier proposal does not affect the new episode")
         host.setMarathon(true)
-        check(!host.marathon,"No se puede activar el avance sin otro episodio disponible")
+        check(!host.marathon,"Cannot activate advance without another available episode")
         a.pulse(episode:"8",next:"../9")
-        check(host.nextNumber==nil,"No se admiten rutas como números de episodio")
+        check(host.nextNumber==nil,"Routes as episode numbers are not supported")
         a.pulse(episode:"8",next:"9")
         b.pulse(episode:"8",next:"10")
         host.setMarathon(true)
-        try await until("El consentimiento es bilateral y específico de la serie"){guest.peerNext=="9" && !guest.agreed}
+        try await until("Consent is bilateral and specific to the series"){guest.peerNext=="9" && !guest.agreed}
         guest.setMarathon(true)
-        try await until("Los dos catálogos deben coincidir sobre el siguiente episodio"){host.peerNext=="10" && !host.agreed}
+        try await until("The two catalogues must match on the next episode"){host.peerNext=="10" && !host.agreed}
         b.pulse(episode:"8",next:"9")
-        try await until("Los dos aceptan avanzar"){host.agreed && guest.agreed}
+        try await until("They both agree to move forward"){host.agreed && guest.agreed}
         guest.setMarathon(false)
-        try await until("Se puede retirar el consentimiento"){!host.agreed && !guest.agreed}
+        try await until("Consent may be withdrawn"){!host.agreed && !guest.agreed}
         guest.setMarathon(true)
         host.toggleReady()
         guest.toggleReady()
-        try await until("Se sincroniza la reproducción antes del avance"){host.active && guest.active && host.agreed}
+        try await until("Playback synchronized before advance"){host.active && guest.active && host.agreed}
         a.finish("8","9")
         try await Task.sleep(for:.milliseconds(90))
-        check(host.ended && !host.advancing && a.events("advance").isEmpty && b.events("advance").isEmpty,"Un final no adelanta la otra pantalla")
+        check(host.ended && !host.advancing && a.events("advance").isEmpty && b.events("advance").isEmpty,"One ending cannot advance the other screen")
         b.finish("8","9")
-        try await until("Ambos finales inician un solo cambio con destino validado"){
+        try await until("Both endings trigger one verified transition"){
             host.advancing && guest.advancing && a.events("advance").count==1 && b.events("advance").count==1
         }
         let command=a.events("advance").first!
         check(command["number"] as? String=="9" && command["previous"] as? String=="jk/orbita/8" &&
               command["ticket"] as? String==b.events("advance").first?["ticket"] as? String &&
               a.events("room").last?["holding"] as? Bool==true,
-              "El relevo identifica la sesión y mantiene desactivado el avance individual")
+              "Handoff identifies the session and prevents independent auto-advance")
         b.pulse(0,episode:"9",next:"10")
-        check(!guest.active && guest.advancing,"El dispositivo más rápido espera al otro en pausa")
+        check(!guest.active && guest.advancing,"The fastest device waits for the other one in pause")
         a.pulse(0,episode:"9",next:"10")
-        try await until("Tras cargar ambos se verifica el montaje y se cuenta juntos"){host.countdown==3 && guest.countdown==3}
-        try await until("El siguiente capítulo arranca a la vez sin otra intervención"){
+        try await until("Verify matching cuts after both load and count down together"){host.countdown==3 && guest.countdown==3}
+        try await until("The next episode starts on both screens automatically"){
             host.playingTogether && guest.playingTogether && !host.advancing && !guest.advancing &&
             host.agreed && guest.agreed && abs(a.time-b.time)<0.6
         }
         b.finish("9","10")
         a.finish("9","10")
-        try await until("Se mantiene el consentimiento en el siguiente capítulo"){host.advancing && guest.advancing}
+        try await until("Consent persists for the next episode"){host.advancing && guest.advancing}
         a.pulse(0,episode:"10")
         b.pulse(0,duration:1401,episode:"10")
-        try await until("Un montaje diferente cancela el avance en ambas pantallas, sin abandonar el chat"){
+        try await until("Different cuts cancel auto-advance on both screens and retain chat"){
             !host.advancing && !guest.advancing && !host.active && !guest.active && !host.marathon && !guest.marathon &&
             !guest.messages.isEmpty && !host.holding && !guest.holding
         }
         guest.input("reset")
-        try await until("Al cambiar de perfil se cierra la sala y se avisa al otro extremo") {
+        try await until("When changing profile, the room is closed and alerted to the other end") {
             host.phase == .idle && guest.phase == .idle && !host.status.isEmpty
         }
         check(host.messages.isEmpty && guest.messages.isEmpty && !guest.muted &&
               host.current == nil && guest.current == nil && host.offer == nil && guest.offer == nil &&
               a.events("room").last?["paired"] as? Bool == false &&
               b.events("room").last?["paired"] as? Bool == false,
-              "El cierre borra el chat, preferencias de sesión y estado de los dos reproductores")
-        print("DuoRoom · \(passed) comprobaciones superadas")
+              "Closing deletes chat, session preferences and status of both players")
+        print("DuoRoom · \(passed) checks passed")
     }
 }

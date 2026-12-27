@@ -84,7 +84,7 @@
 .ns-row-title {justify-content:space-between;gap:9px 12px;margin-bottom:11px;flex-wrap:wrap}
 .ns-row-title small {font-size:11px;color:var(--dim)}
 .ns-row-title.ns-formats {margin-bottom:15px}
-/* Los grupos de selección conservan su ancho al cambiar de estado. */
+/* Selection groups retain their width across state changes. */
 .ns-segment {display:flex;gap:4px}
 .ns-studio .ns-segment button {padding:8px 10px;color:#c4c1cd;gap:5px;font-size:13px}
 .ns-studio .ns-segment button:is(:hover,[aria-pressed=true]) {color:var(--paper)}
@@ -313,7 +313,7 @@
   .ns-route-info:not([hidden]) {animation:mk-reveal .18s var(--ease) backwards}
 }
 
-/* La cabecera conserva la identidad de cada perfil, incluso cuando cambia de sección. */
+/* The header keeps each profile’s identity when switching sections. */
 .ns-studio {--ink:#111117;--letter:"Avenir Next Condensed",sans-serif;--dim:#c1beca;--line:#ffffff20;
   width:min(1030px,94vw);height:min(748px,92vh);border-radius:16px;background:#16161b}
 .ns-side {background:linear-gradient(153deg,var(--fog),transparent 25%),var(--ink)}
@@ -374,7 +374,7 @@
 .ns-studio .ns-flag:hover {color:var(--accent)}
 .ns-controls .ns-flag i {transition:background .18s}
 .ns-studio .ns-flag small {line-height:1.35}
-/* Una sola ilustración continua en la bienvenida de Mika. */
+/* A single continuous illustration welcomes users to Mika. */
 .ns-feed:has(.ns-hello) {background:#15141b}
 .ns-hello {padding:0 0 24px;gap:12px;align-items:center;justify-content:flex-start}
 .ns-hello:before {content:none}

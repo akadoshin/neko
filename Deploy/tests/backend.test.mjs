@@ -115,7 +115,7 @@ test('The account credential cannot publish or inject a bulletin',async()=>{
   assert.throws(()=>publication('calendar',{...data,items:[{name:'<script>',date:2400,episode:4}]},2000))
 })
 
-test('Mika exige identidad y aislamiento por perfil. Las entradas inválidas no consumen análisis',async()=>{
+test('Mika requires an identity and isolates profiles. Invalid input does not use the analysis quota',async()=>{
   const path='mika/usage'
   const auth={Authorization:'NekoGuest '+identity()}
   const headers={...auth,'X-Neko-Scope':identity(),'Content-Type':'application/json'}

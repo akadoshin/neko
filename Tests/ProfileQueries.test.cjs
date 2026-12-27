@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 for(const moduleName of ['platforms','taste','scoreboard'])require('../Resources/'+moduleName+'.js')
 const {parse}=NekoScoreboard
 
-// Una pregunta completa puede iniciar otro ranking aunque queden fichas visibles.
+// A full question can start another ranking while cards remain visible.
 const previous={
   plan:{intent:'ratings',format:'series'},
   ratings:{mode:'compare',source:'Nota Neko',scale:10},
@@ -52,7 +52,7 @@ for(const [query,format,genres,either=false] of [
   ['¿Cuál es la película de comedia mejor valorada según mis gustos?','movie',['Comedia']],
   ['¿Qué serie de ciencia ficción tiene la mejor calificación para mí?','series',['Ciencia ficción']],
   ['¿Qué series de acción o aventura están mejor valoradas según mis gustos?','series',['Acción','Aventura'],true]
-])test('El género explícito tiene prioridad · '+query,()=>{
+])test('Explicit genres take priority · '+query,()=>{
   const plan=NekoTaste.plan(query)
   assert.deepEqual(plan.genres,genres)
   assert.equal(!!plan.anyGenre,either)
@@ -68,7 +68,7 @@ for(const [query,format] of [
   ['Las series mejor valoradas en AniList','series'],
   ['¿Qué películas tienen las mejores notas?','movie'],
   ['Las películas de aventura mejor puntuadas','movie']
-])test('Un ranking general no se limita al perfil · '+query,()=>{
+])test('General rankings extend beyond profile preferences · '+query,()=>{
   const p=parse(query)
   assert.deepEqual([p?.mode,p?.format,p?.title],['top',format,''])
   assert.notEqual(p.byGenre,true)
@@ -90,7 +90,7 @@ for(const [query,mode,title='',order=[],pair=[]] of [
   ['¿Cuál tiene mejor nota entre Naruto y Frieren?','compare','',[],['naruto','frieren']],
   ['Compara las calificaciones de «Naruto» y «Frieren» según mis gustos','compare','',[],['Naruto','Frieren']],
   ['¿Cuál de estas dos me gustaría más según mis gustos?','affinity']
-])test('Conserva la referencia o las opciones · '+query,()=>{
+])test('Keep reference or options · '+query,()=>{
   const p=parse(query,previous)
   assert.deepEqual([p?.mode,p?.title,p?.order,p?.pair||[]],[mode,title,order,pair])
 })
@@ -106,7 +106,7 @@ for(const query of [
   '¿Cuál es la serie con más capítulos de los géneros que me gustan?',
   '¿Cuál es la película más larga de mis géneros favoritos?',
   '¿Qué temporada de Frieren tiene más episodios?'
-])test('Otras intenciones conservan su ruta · '+query,()=>{
+])test('Other intents keep their routes · '+query,()=>{
   assert.equal(parse(query),undefined)
 })
 
@@ -118,7 +118,7 @@ const ranking={
 }
 for(const [query,provider] of [
   ['¿Y en AniList?','ani'],['¿Y según MyAnimeList?','mal'],['Ahora solo IMDb','imdb'],['¿Y en Neko?','']
-])test('Cambiar de fuente conserva el ranking de géneros del perfil · '+query,()=>{
+])test('Source changes retain profile genre rankings · '+query,()=>{
   const restored=NekoScoreboard.restore(ranking.ratings)
   assert.deepEqual(restored?.profileGenres,ranking.ratings.profileGenres)
   for(const prior of [ranking,{...ranking,ratings:restored}]){
@@ -140,7 +140,7 @@ for(const [query,format,genre] of [
   ['¿Y con ciencia ficción?','series','Ciencia ficción'],
   ['¿Y las de terror?','series','Terror'],
   ['Ahora de terror','series','Terror']
-])test('Cambiar un filtro conserva el resto de la consulta · '+query,()=>{
+])test('Changing one filter preserves other criteria · '+query,()=>{
   const p=parse(query,ranking)
   assert.deepEqual([p?.mode,p?.refine,p?.format,p?.provider,p?.personal],['top',true,format,'imdb',true])
   assert.equal(p.byGenre,!genre)
@@ -149,13 +149,13 @@ for(const [query,format,genre] of [
   assert.deepEqual(p.order,[])
 })
 
-test('Una petición pública nueva no hereda la personalización de la clasificación anterior',()=>{
+test('A new public request ignores previous ranking personalization',()=>{
   const p=parse('¿Cuál es la serie con la nota más alta de todo el catálogo?',ranking)
   assert.deepEqual([p?.mode,p?.format,p?.personal,p?.byGenre],['top','series',false,false])
   assert.equal(p.provider,'')
 })
 
-test('Las referencias entre comillas no cambian la fuente, el formato ni el perfil',()=>{
+test('Quoted references preserve source, format and profile',()=>{
   const p=parse('¿Qué puntuación tiene «La primera película de mi perfil» en AniList?',ranking)
   assert.deepEqual([p?.mode,p?.title,p?.provider,p?.order],['score','La primera película de mi perfil','ani',[]])
   assert.equal(p.format,'')
@@ -164,7 +164,7 @@ test('Las referencias entre comillas no cambian la fuente, el formato ni el perf
   assert.deepEqual([pair?.mode,pair?.pair,pair?.order],['compare',['La primera','La segunda'],[]])
 })
 
-test('Una referencia ordinal tras un ranking conduce a la ficha elegida',()=>{
+test('Ordinal follow-ups open the selected ranking entry',()=>{
   const p=parse('¿Y la segunda?',ranking)
   assert.deepEqual([p?.mode,p?.order,p?.format],['score',[1],'series'])
   assert.notEqual(p.byGenre,true)
@@ -172,12 +172,12 @@ test('Una referencia ordinal tras un ranking conduce a la ficha elegida',()=>{
   assert.deepEqual([reviews?.mode,reviews?.order],['reviews',[0]])
 })
 
-test('Tras un ranking se puede preguntar por los gustos del perfil sin comparar sus tarjetas',()=>{
+test('Profile questions after rankings avoid comparing previous cards',()=>{
   assert.equal(parse('¿Cuáles son mis géneros favoritos?',ranking),undefined)
   assert.equal(parse('Analiza mis gustos',ranking),undefined)
   assert.equal(parse('¿Y según mis gustos?',ranking)?.mode,'affinity')
 })
-test('Solo una petición pendiente admite un género aislado como continuación de la clasificación',()=>{
+test('Only pending rankings accept a standalone genre as a follow-up',()=>{
   const waiting={plan:{intent:'ratings',needsGenres:true,format:'movie',provider:'mal'}}
   for(const q of ['Fantasía','Me gusta la fantasía','Solo de fantasía']){
     const p=parse(q,waiting)

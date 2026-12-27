@@ -2,7 +2,7 @@ import Foundation
 import WebKit
 import Darwin
 
-/// Única capacidad efímera de lectura del vídeo local en reproducción.
+/// A single temporary read capability for the local video now playing.
 @MainActor final class OfflineScheme:NSObject,WKURLSchemeHandler {
     static let scheme="neko-media"
     private var access:URL?
@@ -22,8 +22,8 @@ import Darwin
         deinit {worker?.cancel()}
     }
 
-    // El descriptor conserva el mismo archivo al cambiar de posición. pread
-    // mantiene independientes los rangos concurrentes que solicita WebKit.
+    // Keep the same file descriptor when seeking. pread isolates the concurrent
+    // byte ranges WebKit requests.
     private final class SourceFile:@unchecked Sendable {
         let fd:Int32
         let size:Int64
@@ -64,8 +64,8 @@ import Darwin
     }
     func revoke(){
         source=nil;access=nil
-        // WebKit puede avisar de la cancelación de otras lecturas dentro
-        // de un callback. Se vuelve a verificar cada una antes de avisar.
+        // WebKit may cancel other reads during a callback. Recheck each read
+        // before reporting it.
         for (id,job) in running {
             guard running[id]===job else{continue}
             running[id]=nil

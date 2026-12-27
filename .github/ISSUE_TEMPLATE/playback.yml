@@ -1,0 +1,36 @@
+name: Playback problem
+description: Wrong episode, buffering or a seek that never finishes
+title: "[Video] "
+body:
+  - type: markdown
+    attributes:
+      value: "This report is public. Omit viewing history, credentials, video links, profile data and room codes."
+  - type: input
+    id: environment
+    attributes:
+      label: Neko and operating system versions
+      placeholder: Neko 10.5 on macOS 15
+    validations:
+      required: true
+  - type: input
+    id: title
+    attributes:
+      label: Title, episode and language if you wish to share them
+  - type: dropdown
+    id: issue
+    attributes:
+      label: When it happens
+      options:
+        - Opening the video
+        - Seeking forward or backward
+        - During playback
+        - Switching episodes
+        - Downloading a video
+        - In a room or on an external display
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce and actual behavior
+      description: If possible, include the seek timestamp and the resolution, buffer and stall counts shown by the player.
+    validations:
+      required: true

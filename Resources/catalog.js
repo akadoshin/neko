@@ -16,7 +16,7 @@
   const normalize = value => String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
   const knownCount=value=>value===0||value==='0'||!!positive(value)
   const filmFormat=/^(?:movies?|peliculas?|film|largometraje)$/
-  // Un único vídeo disponible no convierte una serie en película ni una lista en un especial.
+  // One available video does not turn a series into a movie or a list into a special.
   function presentation(show,actual){
     if(!show||show.full||show.all||show.playlist||show.collection)return 'series'
     const hint=show.slug&&known.get(identity(show))
@@ -137,8 +137,8 @@
     }
     return [...found.values()].filter(Boolean)
   }
-  // Solo completamos campos descriptivos cuando la edición se puede identificar con seguridad.
-  // La fuente, rutas, imágenes, notas y datos de episodios siguen siendo los de la tarjeta visible.
+  // Fill in descriptive fields only when the edition can be identified reliably.
+  // Source, paths, images, scores and episode data still come from the visible card.
   function enrichCopies(group){
     const [base,...copies]=group
     if(!copies.length||restricted(base))return base
@@ -225,8 +225,8 @@
     }
     return mixed.concat(secondary.slice(n))
   }
-  // Repartir la primera tanda de cada origen sin alterar su orden interno.
-  // Si uno llega tarde, la vista puede volver a mezclar mientras sigue al inicio.
+  // Interleave the first batch from each source while preserving its internal order.
+  // If one arrives late, the view can remix while still at the top.
   function weave(rows){
     const groups=new Map()
     for(const row of rows){
@@ -288,7 +288,7 @@
     return homeRows(result,keys,scope)
   }
   function homeRows({jk,hl,av,tio,ht,yt,missing},keys,scope){
-    // Una portada tardía o fallida no implica que se haya retirado su directorio.
+    // A late or missing cover does not imply that the directory was removed.
     const directorySources=keys.filter(key=>adapters.has(key)&&ordinary.includes(key))
     const general=[jk,av,tio], other=[hl,ht]
     const collect=(set,field,episodes=false)=>merge(set.map(x=>x?.[field]),episodes)
@@ -343,8 +343,8 @@
     return result
   }
   const pageKey = (key,request)=>JSON.stringify([key,request.q,request.letra,request.genero,request.tipo,request.estado,request.fecha,request.filtro,request.orden])
-  // Las vistas transitorias (búsqueda, filtros y volver atrás) comparten la misma lectura.
-  // Solo se conservan unas pocas páginas recientes, sin almacenar errores.
+  // Transient views such as search, filters and back navigation share the same read.
+  // Keep only a few recent pages and never cache errors.
   const listing=new Map(), recentPages=new Map(), waitingFeeds=new Set()
   function readList(key,params,reuse=false){
     const id=pageKey(key,params)+'/'+(params.p||1)
@@ -395,7 +395,7 @@
     if(key==='hl' && params.tipo==='ovas')return {...result,items:result.items.filter(row=>/^ova$/i.test(row.type))}
     return result
   }
-  // Las coincidencias por alias necesitan ver cada fuente por separado antes de comprobar episodios.
+  // Alias matches need a separate look at each source before checking episodes.
   async function aliasCandidates(query,fresh=false){
     const q=typeof query==='string'?query.trim():''
     if(!q||q.length>100)return {items:[]}
@@ -419,7 +419,7 @@
       filters:combineFilters(keys),missing
     }
   }
-  // Metadatos mínimos para comparar con tandas anteriores sin retener tarjetas, imágenes ni vídeos.
+  // Keep minimal metadata to compare earlier batches without retaining cards, images or videos.
   function historyOf(saved){
     const ids=new Set(), titles=new Map(), records=[]
     function add(source,slug,info){
@@ -494,8 +494,8 @@
         signal()
       })
     }
-    // El primer resultado útil abre una ventana corta para combinar fuentes. Cada página tardía
-    // permanece en su cursor hasta que la vista pide más contenido.
+    // The first useful result opens a short window for merging sources. Each late page
+    // stays at its cursor until the view requests more content.
     function wait(){
       return new Promise(resolve=>{
         let grace,primary=false
@@ -539,8 +539,8 @@
       const collect=restricted=>merge(groups.filter(g=>adult(g.state.key)===restricted).map(g=>g.rows)).filter(history.fresh)
       const items=weave([...collect(false),...collect(true)])
       for(const {rows,state} of groups){
-        // Varios filtros se aplican en local. Se pueden saltar páginas vacías, pero nunca recorrer
-        // todo un directorio sin coincidencias en una sola petición de la interfaz.
+        // Several filters run locally. Skip empty pages without scanning an entire
+        // directory of misses in a single UI request.
         if(!state.done&&!rows.some(history.fresh)&&++state.skipped>=3)state.failed=true
         for(const row of rows)history.remember(row)
       }
@@ -627,7 +627,7 @@
     if(metadata.size>48)metadata.delete(metadata.keys().next().value)
     return request
   }
-  // Las páginas de episodios son la autoridad. El total anunciado en una ficha puede incluir estrenos futuros.
+  // Episode pages are authoritative. A listing's advertised total may include future releases.
   let generation=0
   function series(slug,source='jk'){
     const epoch=generation
@@ -653,8 +653,8 @@
   let paged=new WeakMap()
   const inventory=show=>paged.get(show)||show
   const count=show=>positive(inventory(show).total)||rowsOf(show.entries).length
-  // Una copia completa y una versión dividida no comparten tiempos ni partes.
-  // Una ficha vacía sí puede adoptar la edición disponible de otra fuente.
+  // Full and split copies have different timelines and parts.
+  // An empty listing can adopt the edition available from another source.
   function sameCut(a,b){
     const left=describe(a).kind==='movie',right=describe(b).kind==='movie'
     if(!left&&!right)return true
@@ -716,7 +716,7 @@
     for(let n=Math.max(first,existing?1:count(show)+1);n<=Math.min(last,data.total);n++){
       if(!existing?.has(n)&&!data.cards.has(n))missing.add(Math.ceil(n/data.size))
     }
-    // Solo consulta las páginas que aportan números ausentes y limita la concurrencia.
+    // Query only pages that supply missing numbers and limit concurrency.
     const pages=[...missing]
     for(let i=0;i<pages.length&&epoch===generation;i+=2){
       const batch=await Promise.all(pages.slice(i,i+2).map(page=>readPage(row,page).catch(()=>null)))
@@ -749,8 +749,8 @@
     return other
   }
 
-  // Una fuente lenta no debe retener una alternativa ya comprobada. Las respuestas tardías pueden
-  // completar la ficha o la cola de reproducción a través de onUpdate, salvo tras un reinicio.
+  // A slow source should never delay a verified alternative. Late responses can
+  // complete the listing or playback queue via onUpdate unless a reset intervenes.
   async function gather(keys,load,onUpdate,playing){
     if(!keys.length)return []
     const epoch=generation
@@ -804,7 +804,7 @@
         if(firstCut&&!sameCut(firstCut,row))return null
         firstCut=row
       }
-      // Las ediciones extensas se completan bajo demanda al desplazarse o saltar a un número.
+      // Long editions load on demand when scrolling or jumping to a number.
       if(count(row)<=32)await expand(show,row,epoch)
       if(epoch!==generation)return null
       rememberPair(show,row)
@@ -870,7 +870,7 @@
       return ep.embeds||{}
     }
     const [left,right]=await Promise.all([checked(a),checked(b)])
-    // SUB sin idioma no garantiza el mismo subtítulo en ambos catálogos.
+    // SUB without a language code cannot guarantee matching subtitles across catalogs.
     const embeds={}
     for(const key of ['RAW','EN','SUB_ES','SUB_EN','DUB_ES','DUB_EN']){
       if(rowsOf(left[key]).length&&rowsOf(right[key]).length)embeds[key]=right[key]

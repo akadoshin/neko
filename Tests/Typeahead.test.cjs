@@ -6,7 +6,7 @@ const start=performance.now()
 const index=NekoTypeahead.create(rows)
 const init=performance.now()-start
 
-test('Títulos, transposiciones, acentos, kana, abreviaturas y ediciones',()=>{
+test('Titles, transpositions, accents, kana, abbreviations and editions',()=>{
   for(const [query,slug] of [
     ['Nar','naruto'],['naruto s','naruto-shippuden'],['NARUTO SHIPPŪDEN','naruto-shippuden'],
     ['ナルト','naruto'],['なると','naruto'],['Sōsō no Frieren','sousou-no-frieren'],['soso no frieren','sousou-no-frieren'],
@@ -23,7 +23,7 @@ test('Títulos, transposiciones, acentos, kana, abreviaturas y ediciones',()=>{
   assert.equal(index.suggest('Naruto')[0].match,'exact')
   assert.equal(index.suggest('madhouse')[0].match,'studio')
 })
-test('Un filtro acota la sugerencia sin perder la edición correcta',()=>{
+test('Filters narrow suggestions while preserving the correct edition',()=>{
   const later={accept:row=>+row.year===2026}
   const result=index.suggest('Frieren',later)
   assert.ok(result.length&&result.every(row=>+row.item.year===2026))
@@ -32,7 +32,7 @@ test('Un filtro acota la sugerencia sin perder la edición correcta',()=>{
   assert.deepEqual(index.suggest('naruto',{accept:()=>false}),[])
   assert.equal(index.suggest('Frieren')[0].item.year,'2023')
 })
-test('Las fichas en vivo no se conservan al cambiar de perfil ni duplican la obra',()=>{
+test('Live cards avoid duplicates and clear on profile changes',()=>{
   const episode=rows.find(x=>x.slug==='sousou-no-frieren')
   const other={...episode,source:'av',slug:'alt-frieren'}
   const updated={...episode,poster:'https://example.invalid/live.jpg',aliases:['Nombre en vivo']}
@@ -43,7 +43,7 @@ test('Las fichas en vivo no se conservan al cambiar de perfil ni duplican la obr
   assert.deepEqual(index.suggest('Nombre en vivo'),[])
   assert.notEqual(index.suggest('Frieren')[0].item.poster,updated.poster)
 })
-test('Los datos de perfil se usan para desempatar según aprendizaje e historial',()=>{
+test('Profile tie-breaking follows learning and history settings',()=>{
   const a={slug:'ejemplo-1',title:'Lluvia Azul',type:'Serie',source:'jk',year:'2018'}
   const b={...a,slug:'ejemplo-2',year:'2008'}
   const engine=NekoTypeahead.create([a,b])
@@ -54,7 +54,7 @@ test('Los datos de perfil se usan para desempatar según aprendizaje e historial
   assert.equal(first({history:[a],likes:[b]}),b.slug)
   assert.equal(first({}),a.slug)
 })
-test('Se omiten consultas privadas y el índice semántico no abre rutas recibidas del modelo',()=>{
+test('Private queries are skipped and semantic indexing rejects model-supplied paths',()=>{
   const sensitive={source:'hl',title:'Ejemplo privado',slug:'privado',type:'Serie',year:2017}
   const context={live:[sensitive]}
   for(const text of ['','   ','💬','foo@bar.net','https://jkanime.net/naruto/','Naruto 555555555','www.example.com','sk-0123456789abcdefgh'])assert.deepEqual(index.suggest(text,context),[])
@@ -63,7 +63,7 @@ test('Se omiten consultas privadas y el índice semántico no abre rutas recibid
   assert.deepEqual(index.resolve([{title:'Naruto',year:2002,type:'MOVIE'},{title:'Naruto',year:2021,type:'TV'}]),[])
   assert.deepEqual(index.suggest('Título inventado',{live:[{title:'Título inventado',source:'index',slug:'naruto'}]}),[])
 })
-test('Los documentos con coincidencias verificadas se enlazan en orden y con límite',()=>{
+test('Verified document matches link in order within limits',()=>{
   const a={title:'Attack on Titan',year:2013,type:'TV',score:.8}
   const b={title:'Frieren',year:2023,type:'TV',score:.77}
   const c={title:'Hunter x Hunter',year:2011,type:'TV',score:.65}
@@ -73,14 +73,14 @@ test('Los documentos con coincidencias verificadas se enlazan en orden y con lí
   assert.equal(index.resolve([a,b],{},1).length,1)
   assert.deepEqual(index.resolve([a,b],{accept:x=>x.year==='2023'}).map(r=>r.item.slug),['sousou-no-frieren'])
 })
-test('Cada título, formato y año del índice apunta a su ficha sin ambigüedades',t=>{
+test('Indexed titles, formats and years map to unambiguous cards',t=>{
   for(const row of rows){
     const [hit]=index.resolve([{title:row.title,type:row.type,year:Number(row.year)}])
     assert.equal(hit?.item.slug,row.slug,row.title)
   }
   t.diagnostic(rows.length+' ediciones comprobadas')
 })
-test('Coste del índice y de la escritura progresiva con catálogo y sesión reales',t=>{
+test('Indexing and incremental typing cost with real catalog and session data',t=>{
   const times=[],context={live:rows.slice(0,150)}
   for(const q of ['naruto','Frieren','sōsō no frieren','one piece','attack on titan','freiren','shingeki no kyojin','Kimetsu no Yaiba']){
     for(let i=1;i<=q.length;i++){
@@ -94,7 +94,7 @@ test('Coste del índice y de la escritura progresiva con catálogo y sesión rea
   times.sort((x,y)=>x-y)
   t.diagnostic(JSON.stringify({inputs:times.length,initMs:+init.toFixed(1),p50Ms:+times[Math.floor(times.length*.5)].toFixed(2),p95Ms:+times[Math.floor(times.length*.95)].toFixed(2)}))
 })
-test('Una ruta reutilizada deja de sugerir alias, sinopsis y metadatos de la edición anterior',()=>{
+test('Reused paths drop prior aliases, synopses and edition metadata',()=>{
   const archived={source:'jk',slug:'ruta',title:'Garza',year:'2018',type:'Serie',aliases:['Bluebird']}
   const engine=NekoTypeahead.create([archived])
   for(const change of [{year:'2006'},{type:'Película'}]){

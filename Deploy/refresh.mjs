@@ -1,7 +1,7 @@
 import {generate,publication} from './bulletin.mjs'
 
 const key=process.env.NEKO_BULLETIN
-if(!key||!/^[A-Za-z0-9_-]{43}$/.test(key))throw new Error('Falta configurar NEKO_BULLETIN')
+if(!key||!/^[A-Za-z0-9_-]{43}$/.test(key))throw new Error('Configure NEKO_BULLETIN')
 for(const kind of ['calendar','trends']){
   try{
     const {value,ttl}=await generate(kind)
@@ -12,9 +12,9 @@ for(const kind of ['calendar','trends']){
       body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(12000)
     })
     if(!r.ok)throw new Error('upload '+r.status)
-    console.log(kind,body.items.length,'actualizado')
+    console.log(kind,body.items.length,'updated')
   }catch(e){
-    console.error(kind,'no actualizado',e.status||e.message?.slice(0,60))
+    console.error(kind,'update failed',e.status||e.message?.slice(0,60))
     process.exitCode=1
   }
 }

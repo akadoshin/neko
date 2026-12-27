@@ -20,7 +20,7 @@ const pack=({slug,source,title,number})=>({slug,source,title,number})
 const titles=turn=>turn.items.map(row=>row.item.title)
 const valid=row=>!!row?.slug
 
-// Un catálogo de prueba compartido entre perfiles. Las preferencias y los mensajes pertenecen a cada instancia.
+// Profiles share a test catalog. Each instance owns its preferences and messages.
 function fixture({home=[east,west,river,lost],remote=[],series,model,radar,direct,availability='available'}={}){
   const calls=[],pages=[],requests=[],writes=[]
   globalThis.companionStatus=availability
@@ -51,7 +51,7 @@ function fixture({home=[east,west,river,lost],remote=[],series,model,radar,direc
   }
   return {open,calls,pages,requests,writes}
 }
-test('Dos perfiles sobre el mismo catálogo conservan sus gustos, contexto y recomendaciones por separado',async()=>{
+test('Shared catalog profiles keep preferences, context and suggestions separate',async()=>{
   const {open,calls}=fixture()
   const a=open({likes:[anime('Océano',['Misterio'])],conversation:turns([west])})
   const b=open({likes:[anime('Aurora',['Comedia'])]})
@@ -71,7 +71,7 @@ test('Dos perfiles sobre el mismo catálogo conservan sus gustos, contexto y rec
   assert.doesNotMatch(JSON.stringify(calls[0]),/Aurora/)
   assert.doesNotMatch(JSON.stringify(calls[1]),/Océano/)
 })
-test('El modelo solo recibe los títulos aptos de las últimas tarjetas, nunca la portada ni el texto completo del turno',async()=>{
+test('The model gets only eligible recent titles without covers or full turn text',async()=>{
   const {open,calls}=fixture()
   const history=[...turns([lost]),...turns([privateRows[0],river,...privateRows.slice(1),east])]
   history[1].question='Una de aventura'
@@ -82,7 +82,7 @@ test('El modelo solo recibe los títulos aptos de las últimas tarjetas, nunca l
   assert.equal(input.previous,'Una de aventura')
   assert.doesNotMatch(JSON.stringify(input),/Privado|Detalle que no|Extramuros/)
 })
-test('Desactivar IA o no disponer del modelo permite seguir consultando el catálogo',async()=>{
+test('Catalog queries work with AI disabled or unavailable',async()=>{
   for(const [assistantAI,availability] of [[false,'available'],[true,'unsupported'],[true,'disabled'],[true,'downloading']]){
     const {open,calls}=fixture({availability})
     const turn=await open({assistantAI}).ask('Una película de aventura sin terror')
@@ -91,14 +91,14 @@ test('Desactivar IA o no disponer del modelo permite seguir consultando el catá
     assert.equal(calls.length,0)
   }
 })
-test('El fallo del modelo mantiene las restricciones y las tarjetas reales',async()=>{
-  const {open}=fixture({model(){throw Error('No disponible')}})
+test('Model failures preserve constraints and real cards',async()=>{
+  const {open}=fixture({model(){throw Error('Unavailable')}})
   const turn=await open().ask('Una película de aventura sin terror para desconectar')
   assert.equal(turn.ai,false)
   assert.deepEqual(titles(turn),[river.title])
   assert.ok(turn.answer.length>0)
 })
-test('La búsqueda usa el título solicitado y las recomendaciones envían únicamente filtros del catálogo',async()=>{
+test('Title searches use requested names and recommendations send only catalog filters',async()=>{
   const {open,pages}=fixture({home:[],remote:[east,west,river,lost],model:input=>({intent:'search',query:input.message})})
   const {ask}=open()
   const search=await ask('Busca Bruma en Neko')
@@ -107,14 +107,14 @@ test('La búsqueda usa el título solicitado y las recomendaciones envían únic
   assert.deepEqual(titles(picks),[river.title])
   assert.deepEqual(pages,[{params:{q:'Bruma'},scope:'anime'},{params:{tipo:'peliculas',genero:'Aventura'},scope:'anime'}])
 })
-test('Un título inventado por el modelo o extraído de una petición abierta no se envía como búsqueda',async()=>{
+test('Model inventions and open-ended requests cannot become title queries',async()=>{
   for(const literal of ['Luz','aventura','https://ajeno.invalid']){
     const {open,pages}=fixture({model:()=>({intent:'search',query:literal})})
     await open().ask('Quiero una película de aventura para relajarme')
     assert.ok(pages.every(({params})=>!params.q))
   }
 })
-test('Sin memoria no se restaura ni se guarda el hilo y la conversación temporal permite repreguntas',async()=>{
+test('Temporary chats support follow-ups without saving or restoring threads',async()=>{
   const {open,calls,writes}=fixture()
   const {state,ask}=open({rememberChat:false,conversation:turns([west])})
   assert.deepEqual(state.conversation,[])
@@ -126,7 +126,7 @@ test('Sin memoria no se restaura ni se guarda el hilo y la conversación tempora
   assert.deepEqual(state.conversation,[])
   assert.equal(writes.length,0)
 })
-test('«No me interesa» excluye recomendaciones y conserva las búsquedas y acciones explícitas',async()=>{
+test('Dismissals exclude recommendations but preserve explicit actions and searches',async()=>{
   const {open}=fixture()
   const pending={...east,number:'2',seconds:82,duration:1200}
   const {ask}=open({assistantAI:false,saved:[east],history:[pending],dislikes:[east]},[pending])
@@ -136,7 +136,7 @@ test('«No me interesa» excluye recomendaciones y conserva las búsquedas y acc
   }
   assert.equal((await ask('Continuar')).items[0].item.number,'2')
 })
-test('Los mensajes personales se bloquean antes del enriquecimiento, la IA, la red y la persistencia',async()=>{
+test('Private messages stop before enrichment, inference, network or storage',async()=>{
   const sensitive=['Mi contraseña es «claveSecreta»','Me llamo "Ana Pérez" y prefiero acción','Mi teléfono es "345 567 2345"']
   const {open,calls,pages,requests,writes}=fixture()
   const old=sensitive.map(question=>({...turns([west])[0],question}))
@@ -145,7 +145,7 @@ test('Los mensajes personales se bloquean antes del enriquecimiento, la IA, la r
   for(const question of sensitive)assert.equal(await ask(question),undefined)
   assert.deepEqual([requests,calls,pages,writes],[[],[],[],[]])
 })
-test('Las fuentes y marcas privadas se quedan fuera de búsquedas, recomendaciones, contexto y gustos',async()=>{
+test('Private sources and markers stay out of search, recommendations, context and preferences',async()=>{
   const {open,calls,requests}=fixture({home:[...privateRows,east],remote:privateRows})
   const {state,ask}=open({saved:privateRows,history:privateRows,likes:privateRows,dislikes:privateRows,
     conversation:turns([...privateRows,west])},privateRows)
@@ -157,13 +157,13 @@ test('Las fuentes y marcas privadas se quedan fuera de búsquedas, recomendacion
   for(const q of ['Busca Privado','Continuar','Mi lista'])assert.deepEqual(titles(await ask(q)),[])
   assert.equal(requests.length,0)
 })
-test('Una consulta ya caducada no activa el modelo ni el catálogo',async()=>{
+test('Expired queries never reach model or catalog',async()=>{
   const {open,calls,pages,requests}=fixture()
   const {ask}=open({likes:[anime('Sin datos',[])]})
   assert.equal(await ask('Busca Bruma',[],()=>false),undefined)
   assert.deepEqual([calls,pages,requests],[[],[],[]])
 })
-test('Cambiar de perfil mientras llega la ficha evita guardar datos y descarta la respuesta anterior',async()=>{
+test('Profile switches discard pending detail responses without saving',async()=>{
   let resolve,live=true
   const waiting=new Promise(done=>{resolve=done})
   let signal
@@ -184,7 +184,7 @@ test('Cambiar de perfil mientras llega la ficha evita guardar datos y descarta l
   assert.equal(current.brain.top()[0].title,west.title)
 })
 
-test('Desactivar el historial impide que los episodios previos alimenten los gustos o el enriquecimiento',async()=>{
+test('Disabling history keeps past episodes out of learning and enrichment',async()=>{
   const {open,calls,requests,writes}=fixture()
   const watched={...anime('Historial oculto',[]),number:'4',seconds:1400,duration:1400}
   const {ask}=open({remember:false,history:[watched]})
@@ -195,7 +195,7 @@ test('Desactivar el historial impide que los episodios previos alimenten los gus
   assert.deepEqual(calls[0].input.tastes,[])
   assert.deepEqual([requests,writes],[[],[]])
 })
-test('La respuesta del modelo se ignora si el perfil cambió antes de lanzar la búsqueda',async()=>{
+test('A profile change before search invalidates the model response',async()=>{
   let release,start,live=true
   const ready=new Promise(done=>{start=done})
   const blocked=new Promise(done=>{release=done})
@@ -209,7 +209,7 @@ test('La respuesta del modelo se ignora si el perfil cambió antes de lanzar la 
   assert.deepEqual([pages,writes],[[],[]])
 })
 
-test('Más como este conserva una ficha con puntuación y evita buscar el texto del botón',async()=>{
+test('Similar titles keep the rated card without searching the button label',async()=>{
   const {open,calls,pages}=fixture()
   const seed=anime('Lluvia: North//South!',['Misterio'])
   const {brain}=open()
@@ -220,7 +220,7 @@ test('Más como este conserva una ficha con puntuación y evita buscar el texto 
   assert.ok(pages.every(row=>!row.params.q))
   assert.deepEqual(calls,[])
 })
-test('Una pregunta sobre mi género favorito no se confunde con comparar las tarjetas anteriores',async()=>{
+test('Favorite genre questions do not trigger comparisons',async()=>{
   const {open}=fixture()
   const {ask}=open({genres:['Acción'],likes:[east]})
   const turn=await ask('¿Cuál es mi género favorito?',turns([west]))
@@ -229,7 +229,7 @@ test('Una pregunta sobre mi género favorito no se confunde con comparar las tar
   assert.match(turn.answer,/Bruma/)
   assert.doesNotMatch(turn.answer,/Luz/)
 })
-test('Las consultas concretas evitan la inferencia y guardan solo los criterios de la vista',async()=>{
+test('Specific queries skip inference and store only view criteria',async()=>{
   const {open,calls}=fixture()
   const {ask}=open({genres:['Aventura'],avoidGenres:['Terror'],preferredFormat:'movie'})
   for(const msg of ['Busca Bruma','Algo como Luz','¿Qué tengo en mi lista?','Continuar','Una película de aventura sin terror','¿Qué está en tendencia?']){
@@ -247,7 +247,7 @@ test('Las consultas concretas evitan la inferencia y guardan solo los criterios 
   assert.deepEqual(restored[0].criteria,prefs.criteria)
   assert.equal(restored[1].layout,'time')
 })
-test('La comparación no elimina alternativas ni incorpora títulos inventados',async()=>{
+test('Comparisons retain alternatives and reject invented titles',async()=>{
   for(const [reply,chosen,ai] of [['Vería Luz.',1,true],['Empezaría por Piratas.',0,false]]){
     const {open,calls}=fixture({model:()=>({intent:'chat',reply})})
     const result=await open().ask('¿Cuál de estas opciones me recomiendas?',turns([east,west,privateRows[0]]))
@@ -262,7 +262,7 @@ test('La comparación no elimina alternativas ni incorpora títulos inventados',
     assert.equal(saved.selected,chosen)
   }
 })
-test('Compara las duraciones conocidas en el Mac sin consultar al modelo',async()=>{
+test('Known runtimes compare locally without model calls',async()=>{
   const {open,calls}=fixture()
   const brief=anime('Faro',['Aventura'],{type:'Película',runtime:'20 min'})
   const opts=turns([river,brief,east])
@@ -275,13 +275,13 @@ test('Compara las duraciones conocidas en el Mac sin consultar al modelo',async(
   assert.match(quick.answer,/Faro.*20 min/)
   assert.equal(calls.length,0)
 })
-test('Una petición de descanso orienta las propuestas y conserva exclusiones del perfil',async()=>{
+test('Rest requests respect profile exclusions',async()=>{
   const {open}=fixture({model:()=>({intent:'recommend',genres:['Acción']})})
   const q='Quiero algo para desconectar después de un día largo'
   assert.equal(titles(await open().ask(q))[0],'Luz')
   assert.ok(!titles(await open({avoidGenres:['Comedia']}).ask(q)).includes('Luz'))
 })
-test('Las claves pegadas por error se rechazan antes de buscar, inferir o restaurar',async()=>{
+test('Accidentally pasted keys stop before search, inference or restoration',async()=>{
   const {open,calls,pages}=fixture()
   for(const text of ['sk-'+'x'.repeat(45),'sk-ant-'+'y'.repeat(40),'NEKO_ANTHROPIC_API_KEY=prueba']){
     const question='Busca '+text
@@ -291,13 +291,13 @@ test('Las claves pegadas por error se rechazan antes de buscar, inferir o restau
   }
   assert.deepEqual([calls,pages],[[],[]])
 })
-test('Una comparación por género favorece la petición explícita sobre la inferencia',async()=>{
+test('Genre comparisons prioritize explicit requests over inference',async()=>{
   const {open}=fixture({model:()=>({intent:'chat',genres:['Misterio'],reply:'Vería Bruma.'})})
   const compare=await open().ask('¿Cuál de estas es comedia?',turns([east,west]))
   assert.equal(compare.selected,1)
   assert.match(compare.answer,/Luz/)
 })
-test('Una comparación sin coincidencias comprobables no indica una ganadora',async()=>{
+test('Unverifiable comparisons declare no winner',async()=>{
   const {open}=fixture({model:()=>({intent:'recommend',genres:['Terror']})})
   const {ask}=open()
   const filtered=await ask('¿Cuál de estas puedo ver sin terror?',turns([lost,river]))
@@ -310,7 +310,7 @@ test('Una comparación sin coincidencias comprobables no indica una ganadora',as
   }
 })
 
-test('Mika abre con tres preguntas acordes al perfil sin pedir ninguna página ni consultar al modelo',()=>{
+test('Mika opens with three personalized questions without fetching pages or calling a model',()=>{
   const seed=anime('Días de lluvia',['Comedia'])
   const {open,calls,pages,requests}=fixture()
   const a=open({likes:[...privateRows,seed],preferredFormat:'movie',genres:['Drama']})
@@ -327,7 +327,7 @@ test('Mika abre con tres preguntas acordes al perfil sin pedir ninguna página n
   assert.doesNotMatch(second.join(' '),/Días de lluvia|Privado/)
   assert.deepEqual([calls,pages,requests],[[],[],[]])
 })
-test('Inicio y Para mí incluyen el mismo punto de partida verificado y cambian al ajustar los gustos',async t=>{
+test('Home and For You share a verified starting point and respond to preference edits',async t=>{
   const rows=[...privateRows,lost,anime('Montaña',['Aventura']),anime('Costa',['Aventura']),
     anime('Bosque',['Aventura']),anime('Desierto',['Aventura']),anime('Futura',['Aventura'],{year:3000})]
   const before=globalThis.NekoStarters
@@ -352,7 +352,7 @@ test('Inicio y Para mí incluyen el mismo punto de partida verificado y cambian 
   assert.deepEqual(brain.top(),[])
   assert.deepEqual(titles(await ask('Busca Luz')),['Luz'])
 })
-test('Las tendencias compatibles ayudan a desempatar y nunca se consultan al desactivar la opción',()=>{
+test('Compatible trends resolve ties and stay offline when disabled',()=>{
   let reads=0
   const fresh=anime('Tarde',['Comedia'],{trendRank:1,number:'384'})
   const radar={decorate:x=>x,trends:()=>{reads++;return [fresh,{...lost,trendRank:2}]}}
@@ -368,7 +368,7 @@ test('Las tendencias compatibles ayudan a desempatar y nunca se consultan al des
   assert.ok(brain.examples().every(text=>!text.includes('tendencia')))
   assert.equal(reads,before)
 })
-test('La selección complementaria cubre géneros y similares con pocos resultados sin intervenir en búsquedas nominales',async t=>{
+test('Supplemental picks fill sparse genres and related titles without affecting name searches',async t=>{
   const before=globalThis.NekoStarters
   t.after(()=>{globalThis.NekoStarters=before})
   const seed=anime('Castillo',['Misterio'],{studio:'Piedra'})
@@ -381,7 +381,7 @@ test('La selección complementaria cubre géneros y similares con pocos resultad
   assert.deepEqual(titles(await ask('Busca Castillo')),[])
   assert.deepEqual(titles(await ask('Mi lista')),[])
 })
-test('Completar favoritos con el aprendizaje apagado no altera Mi lista ni el historial',async()=>{
+test('Completing favorites with learning off preserves list and history',async()=>{
   const {open}=fixture()
   const saved={...east,genres:[]},liked={...east,genres:[]},watched={...east,genres:[],completed:true}
   const {state,brain}=open({learning:false,saved:[saved],likes:[liked],history:[watched]})
@@ -390,7 +390,7 @@ test('Completar favoritos con el aprendizaje apagado no altera Mi lista ni el hi
   assert.deepEqual([saved.genres,watched.genres],[[],[]])
 })
 
-test('El resumen usa un borrador aislado y la misma selección que Inicio tras guardar',async()=>{
+test('The summary uses an isolated draft and matches Home after saving',async()=>{
   const liked=anime('Invierno',['Comedia','Drama','Deportes','Romance'],{themes:['Amistad','Superación']})
   const romance=anime('Cartas',['Romance','Comedia'],{themes:['Amistad']})
   const sports=anime('Pista',['Deportes'],{themes:['Superación']})
@@ -412,7 +412,7 @@ test('El resumen usa un borrador aislado y la misma selección que Inicio tras g
   assert.deepEqual(titles(await ask('Recomiéndame algo según mis gustos')),projected.map(x=>x.title))
   assert.deepEqual(titles(await ask('Busca Mal sueño')),['Mal sueño'])
 })
-test('Las fichas iniciales completan un favorito incompleto sin consultar la red',async t=>{
+test('Initial cards complete missing favorite data offline',async t=>{
   const before=globalThis.NekoStarters
   t.after(()=>{globalThis.NekoStarters=before})
   globalThis.NekoStarters={rows:()=>[east]}
@@ -422,7 +422,7 @@ test('Las fichas iniciales completan un favorito incompleto sin consultar la red
   assert.deepEqual(requests,[])
   assert.deepEqual(state.likes[0].genres,['Misterio'])
 })
-test('Otra ronda de Para mí conserva los géneros y deja pasar a familias nuevas',async()=>{
+test('Refreshing For You retains genres and allows new families',async()=>{
   const originals=Array.from({length:8},(_,i)=>anime('Rincón '+(i+20),['Romance']))
   const sequel=anime('Rincón 20 2nd Season',['Romance'])
   const {open,pages,calls}=fixture({home:[west,...originals,sequel]})
@@ -438,7 +438,7 @@ test('Otra ronda de Para mí conserva los géneros y deja pasar a familias nueva
 const focusSecond=async input=>input.mode==='route'?{route:'focus',refs:[1]}:
   {layout:'focus',proof:[{field:'genres',value:'Comedia'}]}
 
-test('Una pregunta de trama usa la sinopsis de la edición solicitada y omite razones de afinidad',async()=>{
+test('Plot questions use the requested edition synopsis without affinity reasons',async()=>{
   const remote=[{...west,source:'otro',year:2012,summary:'Otra adaptación.'},
     {...west,source:'otro',summary:'Una comediante pierde su libreto. Al final gana el premio.'}]
   const {open,pages}=fixture({direct:focusSecond,remote})
@@ -448,14 +448,14 @@ test('Una pregunta de trama usa la sinopsis de la edición solicitada y omite ra
   assert.deepEqual(pages.map(p=>p.params),[{q:west.title}])
 })
 
-test('La tarjeta local con argumento evita una búsqueda adicional',async()=>{
+test('A local synopsis avoids another search',async()=>{
   const {open,pages}=fixture({direct:focusSecond,home:[{...west,summary:'Un paseo por la ciudad.'}],series:()=>null})
   const result=await open().ask('Dame más detalles sobre la segunda',turns([east,west]))
   assert.match(result.answer,/paseo por la ciudad/)
   assert.equal(pages.length,0)
 })
 
-test('No se asigna a la serie el argumento de otra edición ni se muestran textos con datos privados',async()=>{
+test('Plot summaries reject mismatched editions and private data',async()=>{
   const remote=[{...west,year:2020,summary:'El estreno anterior.'},
     {...west,type:'Película',summary:'Un largometraje.'},
     {...west,summary:'Escribe a contacto@example.org.'},{...west,hidden:true,summary:'Referencia oculta.'}]
@@ -465,7 +465,7 @@ test('No se asigna a la serie el argumento de otra edición ni se muestran texto
   assert.doesNotMatch(result.answer,/anterior|largometraje|@|oculta/)
 })
 
-test('Un cambio de perfil durante la consulta de la sinopsis descarta la respuesta pendiente',async()=>{
+test('Profile switches discard pending synopsis responses',async()=>{
   const {open}=fixture({direct:focusSecond})
   let current=true
   globalThis.Catalog.list=async()=>{current=false;return {items:[{...west,summary:'Se pierde en el metro.'}]}}

@@ -1,4 +1,4 @@
-"""Oráculos independientes del enrutador. Solo se envían textos y marcas de sesión a la app."""
+"""Independent routing checks. Only text and session markers reach the app."""
 import json
 import unicodedata
 import re
@@ -44,8 +44,8 @@ def verify(spec,answer,compact):
     expect(compact.get('width')==860 and compact.get('view')==answer['view'] and not compact.get('failed'),'compact')
     expect(answer['width']==1280 and answer['server']=='true' and answer['child'],'desktop')
     status=answer.get('routing',{}).get('status')
-    # El rechazo solo es un caso válido de continuidad si todavía se puede
-    # contrastar la respuesta con el título o las cifras previstos.
+    # Refusals count toward continuity only when answers can
+    # still be checked against the expected title or values.
     exact=spec.get('first') or spec.get('values')
     expect(status=='ok' or (status=='declined' and exact and answer['engine']=='catalog'),'inference')
     expect(answer['ok'],'native')

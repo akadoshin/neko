@@ -7,7 +7,7 @@ async function testDownloads(){
         run({},{airVideo:direct,...params,download:data=>calls.push(data)})
         return calls
     }
-    await test('Bitácora · descarga automática a partir del segundo 8, una vez por episodio',async()=>{
+    await test('Journal · auto-download once per episode after eight seconds',async()=>{
         __NEKO_TOOLS__
         const icon=nekoIcon,cinema=NekoCinema,player=q('#host'),host=player,handedOff=false,offline=null,kind='series'
         const duoDetails={source:'jk',slug:'local',number:'3'}
@@ -23,29 +23,29 @@ async function testDownloads(){
         const update=(v,t)=>{v.currentTime=t;v.dispatchEvent(new Event('timeupdate'))}
         let v=await start()
         update(v,10)
-        assert(!events.length,'Descarga automática sin que el usuario la habilitara')
+        assert(!events.length,'Automatic download without the user enabling it')
         state.journal.auto=['jk/local']
         v=await start()
         update(v,7)
-        assert(!events.length,'La copia se solicitó antes del umbral de reproducción')
+        assert(!events.length,'The copy was requested before the playback threshold')
         globalThis.nekoLimitPrefetch=true
         update(v,8)
-        assert(!events.length,'La red de uso limitado no permitió la descarga')
+        assert(!events.length,'The limited-use network did not allow the download')
         globalThis.nekoLimitPrefetch=false
         update(v,9)
         update(v,10)
         assert(events.length===1&&events[0].type==='automaticDownload'&&events[0].payload.url===link&&
-            events[0].payload.expectedSeconds===v.duration&&events[0].payload.number==='3'&&!events[0].payload.hidden,'Falta la única solicitud para el archivo autorizado')
+            events[0].payload.expectedSeconds===v.duration&&events[0].payload.number==='3'&&!events[0].payload.hidden,'Expected one request for the authorized file')
         const protectedMedia=await start()
         protectedMedia.setAttribute('controlslist','nodownload')
         update(protectedMedia,10)
-        assert(events.length===1,'Se intentó una transferencia prohibida por el reproductor')
+        assert(events.length===1,'Attempted to transfer player')
         const adaptive=await start()
         adaptive.currentSrc='https://media.invalid/demo.m3u8'
         update(adaptive,10)
-        assert(events.length===1,'Se intentó guardar una lista HLS como archivo directo')
+        assert(events.length===1,'Attempted to save HLS playlist as direct file')
     })
-    await test('Descargas · el búfer interrumpe y libera la red con margen',async()=>{
+    await test('Downloads · buffer pauses and releases network use with headroom',async()=>{
         const pulses=[]
         setup({protectStream:busy=>pulses.push(busy)})
         await ready('A')
@@ -53,37 +53,37 @@ async function testDownloads(){
         let end=20
         v.buffered={length:1,start:()=>0,end:()=>end}
         const update=n=>{end=n;v.dispatchEvent(new Event('timeupdate'));return pulses.at(-1)}
-        assert(!update(20)&&update(2)&&update(8)&&!update(15),'Umbrales de retirada y recuperación incorrectos')
+        assert(!update(20)&&update(2)&&update(8)&&!update(15),'Incorrect pause and recovery thresholds')
         v.seeking=true;v.dispatchEvent(new Event('seeking'))
-        assert(pulses.at(-1),'La descarga podía competir al adelantar')
+        assert(pulses.at(-1),'Download could compete during seek')
         v.seeking=false;v.dispatchEvent(new Event('seeked'))
-        assert(!pulses.at(-1),'No se liberó el búfer tras el salto')
+        assert(!pulses.at(-1),'Buffer not released after seek')
     })
-    await test('Descargas · solo tras pulsación y únicamente el vídeo activo',async()=>{
+    await test('Downloads · explicit action on active video only',async()=>{
         const calls=setup()
         await ready('A')
-        assert(!calls.length,'Se envió el vídeo al arrancar')
+        assert(!calls.length,'Video sent at startup')
         q('.np-settings').click()
-        assert(q('.np-download').title.includes('Descargar'),'Falta el título')
+        assert(q('.np-download').title.includes('Descargar'),'Title missing')
         q('.np-download').click()
-        assert(hidden()&&calls.length===1&&calls[0].url===link&&calls[0].reason==='direct'&&calls[0].height===720&&calls[0].expectedSeconds===media().duration,'Enlace directo incorrecto')
+        assert(hidden()&&calls.length===1&&calls[0].url===link&&calls[0].reason==='direct'&&calls[0].height===720&&calls[0].expectedSeconds===media().duration,'Incorrect direct link')
         media().currentSrc='https://media.invalid/firma?id=a'
         ask()
-        assert(calls[1]?.url===media().currentSrc,'Se conservó un enlace caducado')
+        assert(calls[1]?.url===media().currentSrc,'An expired link was retained')
         q('.np-save').click()
-        assert(calls[2]?.url===media().currentSrc,'No respondió el botón de la barra')
+        assert(calls[2]?.url===media().currentSrc,'Bar button ignored')
         dispose()
         ask()
-        assert(calls.length===3,'El reproductor desmontado recibió una orden')
+        assert(calls.length===3,'Removed player received a command')
     })
-    await test('Descargas · formatos adaptativos, esquema local, credenciales y claves',async()=>{
+    await test('Downloads · adaptive formats, local scheme, credentials and keys',async()=>{
         const calls=setup()
         await ready('A')
         const v=media()
         const deny=reason=>{
             ask()
             const value=calls.pop()
-            assert(value?.url===''&&value.reason===reason&&value.height===0,'Se divulgó una URL o un motivo incorrecto · '+reason)
+            assert(value?.url===''&&value.reason===reason&&value.height===0,'URL disclosed or wrong reason reported · '+reason)
         }
         for(const url of ['blob:null/abc','data:audio/mp4,','http://media.invalid/a.mp4','https://media.invalid:8765/a.mp4',
             'https://user:password@media.invalid/f.mp4','file:///a.mov','https://media.invalid/a.M3U8?x=y',
@@ -104,44 +104,44 @@ async function testDownloads(){
         v.dispatchEvent(new Event('encrypted'))
         deny('protected')
     })
-    await test('Descargas · verificación de la respuesta del visor remoto',async()=>{
+    await test('Downloads · verify remote viewer responses',async()=>{
         const calls=setup({hl:true})
-        await ensure(()=>mode()==='media','Falta el visor')
+        await ensure(()=>mode()==='media','Viewer missing')
         const frame=q('.np-episode')
         const reply={url:link,reason:'direct',height:720}
         sendSynthetic(frame,'download',reply)
         ask()
         const nonce=String(token)
         ask()
-        assert(String(token)===nonce,'Se crearon dos solicitudes')
+        assert(String(token)===nonce,'Two requests created')
         const data={channel:'neko/video',token:frame.dataset.token,type:'download',nonce,...reply}
         for(const ev of [{source:window,origin:'https://a.invalid'},{source:frame.contentWindow,origin:'https://b.invalid'}])
             window.dispatchEvent(new MessageEvent('message',{data,...ev}))
         sendSynthetic(frame,'download',{nonce,token:'otro',...reply})
         sendSynthetic(frame,'download',{nonce:'otro',...reply})
-        assert(!calls.length,'Se aceptó una respuesta ajena')
+        assert(!calls.length,'Unrelated response accepted')
         sendSynthetic(frame,'download',{nonce,...reply})
         sendSynthetic(frame,'download',{nonce,...reply})
-        assert(calls.length===1&&calls[0].url===link&&calls[0].height===720&&calls[0].expectedSeconds===1240,'No se consumió una sola respuesta')
+        assert(calls.length===1&&calls[0].url===link&&calls[0].height===720&&calls[0].expectedSeconds===1240,'Expected single-use response')
         ask()
         sendSynthetic(frame,'download',{nonce:String(token),...reply,url:'file:///a.mp4'})
-        assert(calls[1].reason==='format'&&!calls[1].url,'Se aceptó un archivo del visor')
+        assert(calls[1].reason==='format'&&!calls[1].url,'Local file from viewer accepted')
         ask()
         sendSynthetic(frame,'download',{nonce:String(token),...reply,reason:'protected'})
-        assert(calls[2].reason==='protected'&&!calls[2].url,'Se ignoró un bloqueo del visor')
+        assert(calls[2].reason==='protected'&&!calls[2].url,'Viewer block ignored')
         ask()
-        await ensure(()=>calls[3]?.reason==='proxy','La solicitud no caducó',2700)
+        await ensure(()=>calls[3]?.reason==='proxy','Request did not expire',2700)
         sendSynthetic(frame,'download',{nonce:String(token),...reply})
-        assert(calls.length===4&&!calls[3].url,'Se recibió un enlace caducado')
+        assert(calls.length===4&&!calls[3].url,'An expired link was received')
     })
-    await test('Descargas · un token local inválido nunca lleva a Internet',async()=>{
+    await test('Downloads · invalid local tokens stay offline',async()=>{
         const calls=setup({offlineURL:'https://media.invalid/falso.mp4',hl:true})
-        assert(mode()==='error'&&!hosts.length&&!q('iframe')&&!q('video').hasAttribute('src'),'Se consultó un servidor')
+        assert(mode()==='error'&&!hosts.length&&!q('iframe')&&!q('video').hasAttribute('src'),'A server was consulted')
         ask()
-        assert(calls[0].reason==='library'&&!calls[0].url,'No se abrió la biblioteca')
+        assert(calls[0].reason==='library'&&!calls[0].url,'Library not opened')
     })
-    await test('Descargas · un archivo local sin permiso no envía su identificador a un proveedor',async()=>{
+    await test('Downloads · unauthorized local files keep IDs private',async()=>{
         setup({source:'local',info:{presentation:'single'}})
-        assert(mode()==='error'&&!hosts.length&&!q('iframe')&&!q('video').hasAttribute('src'),'Se envió un identificador local')
+        assert(mode()==='error'&&!hosts.length&&!q('iframe')&&!q('video').hasAttribute('src'),'A local identifier was sent')
     })
 }

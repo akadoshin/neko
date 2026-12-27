@@ -1,5 +1,5 @@
 #if CHECKS || OPINION_TESTS
-#error("La prueba exige la implementación de producción")
+#error("Test requires production implementation")
 #endif
 import Cocoa
 import WebKit
@@ -132,7 +132,7 @@ import WebKit
         if mode=="routing" {
             try await js(b,"nekoCommand('mika')")
             try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
-            // Solo preguntas públicas de este recorrido, el servidor elige el modelo.
+            // This run sends only public questions. The server selects the model.
             let prompts=[
                 ("tiempo","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?"),
                 ("identidad","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.")

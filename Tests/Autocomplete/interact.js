@@ -1,4 +1,4 @@
-// El espía delega en el catálogo real. Solo cuenta solicitudes, nunca guarda las cadenas.
+// The spy uses the real catalog, counting requests without storing strings.
 const tally={feed:0,list:0}
 for(const method of Object.keys(tally)){
   const original=Catalog[method]
@@ -10,7 +10,7 @@ for(const method of Object.keys(tally)){
 const shown=node=>!!node?.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'
 const query=selector=>{
   const field=d(selector)
-  if(!shown(field)||field.closest('[inert]')||field.disabled)throw Error('Campo inactivo '+selector)
+  if(!shown(field)||field.closest('[inert]')||field.disabled)throw Error('Inactive field '+selector)
   return field
 }
 const nodes=(selector,el=document)=>[...el.querySelectorAll(selector)]
@@ -49,7 +49,7 @@ globalThis.qa={
   },
   click(value){
     const option=this.all().find(n=>n.dataset.kind===value||n.dataset.slug===value)
-    if(!option)throw Error('No se encontró la opción '+value)
+    if(!option)throw Error('Option not found '+value)
     option.scrollIntoView({behavior:'instant',block:'nearest'})
     option.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))
     option.click()

@@ -1,5 +1,5 @@
-/* Los puestos se leen en dos filas, de izquierda a derecha. El papel y
-   la tinta viven detrás del arte, nunca se usan como máscara del cartel. */
+/* Read ranks across two rows from left to right. Keep paper and
+   ink behind the artwork. Neither should mask the poster. */
 .nk-ranking {
   --gold:#ffd477;--pen:#141116;--sheet:#fff7e8;
   --letter:"Avenir Next Condensed","Helvetica Neue",sans-serif;

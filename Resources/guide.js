@@ -1,11 +1,12 @@
 ;(() => {
   'use strict'
-  // Rutas de solo lectura. La decisión de cambiar un ajuste siempre es de la persona.
-  const destinations={settings:['Preferencias','gear'],profile:['Mi perfil','user'],manage:['Perfiles','deck'],playback:['Reproducción'],duo:['Ver juntos']}
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
+  // These links are read-only. Only the user can choose to change a setting.
+  const destinations={settings:[uiText('Preferencias'),'gear'],profile:[uiText('Mi perfil'),'user'],manage:[uiText('Perfiles'),'deck'],playback:[uiText('Reproducción')],duo:[uiText('Ver juntos')]}
   const topics=[],manual=[]
-  function guide(words,destination,steps,facts,key){
+  function guide(id,words,destination,steps,facts,key){
     const answer=facts.join('. ')+'.'
-    const row=Object.freeze({words,destination,steps:Object.freeze(steps),facts:Object.freeze(facts),answer,key})
+    const row=Object.freeze({id,words,destination,steps:Object.freeze(steps),facts:Object.freeze(facts),answer,key})
     if(destinations[destination][1])topics.push(row)
     else manual.push(row)
   }
@@ -14,75 +15,126 @@
     const route=[destinations[row.destination][0],...row.steps].join(' › ')
     const facts=[route,row.facts.join('. ')]
     const value=row.key&&state?.[row.key]
-    if(typeof value==='boolean')facts.push(value?'Activado':'Desactivado')
+    if(typeof value==='boolean')facts.push(value?uiText('Activado'):uiText('Desactivado'))
     return facts
   }
-  guide(/\b(?:siguiente (?:capitulo|episodio)|(?:capitulo|episodio) siguiente|autoplay|reproduccion automatica|avance automatico)\b/,'settings',
-    ['Anime','Reproducir el siguiente'],['Inicio automático del siguiente episodio al terminar el actual'],'autoNext')
-  guide(/\b(?:precarg\w*|menos datos|consumo de datos|ahorrar datos|carg\w* mas rapido)\b/,'settings',
-    ['Precarga de vídeo'],['Preparación anticipada del vídeo al reanudar o avanzar','Ahorro de datos con la precarga desactivada'],'prefetch')
-  guide(/\b(?:borr\w*|elimin\w*|limpi\w*)\b.*\b(?:historial|progreso)\b/,'settings',
-    ['Borrar progreso','Confirmar borrado'],['Borrado del progreso guardado del perfil activo','Confirmación obligatoria antes de borrar'])
-  guide(/\b(?:historial|progreso|recordar (?:el )?minuto|recordar donde|guard\w* (?:el )?(?:punto|lugar|minuto|donde)|reanudar)\b/,'settings',
-    ['Anime','Recordar el progreso'],['Reanudación desde el último punto guardado','Historial independiente por perfil'],'remember')
-  guide(/\b(?:region|pais|colombia)\b.*\bcrunchyroll\b|\bcrunchyroll\b.*\b(?:region|pais|colombia)\b/,'settings',
-    ['Crunchyroll','Región'],['Selección del país donde se usa Crunchyroll','Acceso sujeto a cuenta y licencias regionales'])
-  guide(/\bcrunchyroll\b/,'settings',['Crunchyroll','Priorizar en el catálogo'],
-    ['Prioridad de Crunchyroll al explorar el catálogo','Reproducción en Neko si hay vídeo disponible. Enlace externo opcional'],'prioritizeCR')
-  guide(/\b(?:destacados|carrusel (?:principal|de inicio))\b/,'settings',['Rotar destacados'],
-    ['Rotación automática de los destacados de Inicio'],'rotate')
-  guide(/\b(?:animaciones|transiciones|movimiento)\b/,'settings',['Animaciones'],
-    ['Movimiento y transiciones de la interfaz del perfil activo'],'motion')
-  guide(/\b(?:notas de internet|valoraciones|resenas (?:en linea|en internet)|consultas a imdb)\b/,'settings',
-    ['Valoraciones en internet'],['Consulta de notas y reseñas externas','IMDb · primera consulta de unos 15 MB'],'ratingsOnline')
-  guide(/\b(?:crear|creo|agregar|agrego|anad\w*|anado|nuevo)\b.*\bperfil\b/,'manage',['Crear perfil'],
-    ['Nuevo perfil con nombre, avatar y color','Hasta ocho perfiles en este Mac'])
-  guide(/\b(?:avatar|color de neko|color de mi perfil|nombre (?:de|del) (?:mi )?perfil|editar mi perfil)\b/,'profile',
-    ['Editar perfil'],['Edición de nombre, avatar y color del perfil activo','Guardar cambios al terminar'])
-  guide(/\b(?:borr\w*|elimin\w*)\b.*\bperfil\b/,'manage',['Editar perfil','Eliminar perfil'],
-    ['Eliminación de un perfil secundario desde otro perfil','El perfil principal se conserva. El borrado de lista, progreso, ajustes y chat es irreversible'])
-  guide(/\b(?:otro perfil|perfiles|cambi\w* (?:de |el |mi )?perfil)\b/,'manage',['Cambiar perfil'],
-    ['Selección del avatar para cambiar de perfil','Listas, progreso, ajustes y conversaciones independientes'])
-  guide(/\b(?:evitar|excluir|bloquear|ocultar|no me recomiende\w*|dejar de (?:ver|recibir))\b.*\b(?:generos?|recomendaciones|terror|drama|romance)\b/,'profile',
-    ['Mis géneros','Evitar'],['Exclusión de géneros en las recomendaciones','Otra pulsación retira el filtro'])
-  guide(/\b(?:mis generos|generos favoritos|preferencias de anime|generos de mi perfil|mis gustos)\b/,'profile',
-    ['Mis géneros','Priorizar'],['Prioridad de los géneros elegidos en las recomendaciones','Guardado automático'])
-  guide(/\b(?:aprendizaje|aprender de mi actividad|aprend\w* (?:de|con)|usar mi actividad|personalizacion)\b/,'profile',
-    ['Mika y mi privacidad','Aprender de mi actividad'],['Personalización según lista, series terminadas y pendientes','Desactivar el aprendizaje elimina las señales de abandono'],'learning')
-  guide(/\b(?:analisis en linea|ia en (?:linea|la nube)|mika en (?:linea|la nube)|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',
-    ['Mika y mi privacidad','Análisis en línea'],['Neko gestiona el acceso a los modelos en línea','En el perfil puedes consultar los análisis disponibles y cuándo se renuevan, o usar solo las funciones locales'],'assistantCloud')
-  guide(/\b(?:conversacion|conversaciones|chat|mensajes)\b/,'profile',
-    ['Mika y mi privacidad','Guardar conversación'],['Conservación del chat entre sesiones','Hasta 12 intercambios por perfil. Al desactivar se elimina la copia guardada. Papelera para borrar solo este chat'],'rememberChat')
-  guide(/\b(?:ia|inteligencia artificial|apple intelligence|modelo local)\b/,'profile',
-    ['Mika y mi privacidad','Usar IA en Mika'],['Interpretación de preguntas mediante Apple Intelligence cuando esté disponible','Catálogo disponible con la IA desactivada'],'assistantAI')
+  guide('autoNext',/\b(?:siguiente (?:capitulo|episodio)|(?:capitulo|episodio) siguiente|autoplay|reproduccion automatica|avance automatico)\b/,'settings',
+    ['Anime',uiText('Reproducir el siguiente')],[uiText('Inicio automático del siguiente episodio al terminar el actual')],'autoNext')
+  guide('prefetch',/\b(?:precarg\w*|menos datos|consumo de datos|ahorrar datos|carg\w* mas rapido)\b/,'settings',
+    [uiText('Precarga de vídeo')],[uiText('Preparación anticipada del vídeo al reanudar o avanzar'),uiText('Ahorro de datos con la precarga desactivada')],'prefetch')
+  guide('clearProgress',/\b(?:borr\w*|elimin\w*|limpi\w*)\b.*\b(?:historial|progreso)\b/,'settings',
+    [uiText('Borrar progreso'),uiText('Confirmar borrado')],[uiText('Borrado del progreso guardado del perfil activo'),uiText('Confirmación obligatoria antes de borrar')])
+  guide('remember',/\b(?:historial|progreso|recordar (?:el )?minuto|recordar donde|guard\w* (?:el )?(?:punto|lugar|minuto|donde)|reanudar)\b/,'settings',
+    ['Anime',uiText('Recordar el progreso')],[uiText('Reanudación desde el último punto guardado'),uiText('Historial independiente por perfil')],'remember')
+  guide('region',/\b(?:region|pais|colombia)\b.*\bcrunchyroll\b|\bcrunchyroll\b.*\b(?:region|pais|colombia)\b/,'settings',
+    ['Crunchyroll',uiText('Región')],[uiText('Selección del país donde se usa Crunchyroll'),uiText('Acceso sujeto a cuenta y licencias regionales')])
+  guide('prioritizeCR',/\bcrunchyroll\b/,'settings',['Crunchyroll',uiText('Priorizar en el catálogo')],
+    [uiText('Prioridad de Crunchyroll al explorar el catálogo'),uiText('Reproducción en Neko si hay vídeo disponible. Enlace externo opcional')],'prioritizeCR')
+  guide('rotate',/\b(?:destacados|carrusel (?:principal|de inicio))\b/,'settings',[uiText('Rotar destacados')],
+    [uiText('Rotación automática de los destacados de Inicio')],'rotate')
+  guide('motion',/\b(?:animaciones|transiciones|movimiento)\b/,'settings',[uiText('Animaciones')],
+    [uiText('Movimiento y transiciones de la interfaz del perfil activo')],'motion')
+  guide('ratingsOnline',/\b(?:notas de internet|valoraciones|resenas (?:en linea|en internet)|consultas a imdb)\b/,'settings',
+    [uiText('Valoraciones en internet')],[uiText('Consulta de notas y reseñas externas'),uiText('IMDb · primera consulta de unos 15 MB')],'ratingsOnline')
+  guide('createProfile',/\b(?:crear|creo|agregar|agrego|anad\w*|anado|nuevo)\b.*\bperfil\b/,'manage',[uiText('Crear perfil')],
+    [uiText('Nuevo perfil con nombre, avatar y color'),uiText('Hasta ocho perfiles en este Mac')])
+  guide('editProfile',/\b(?:avatar|color de neko|color de mi perfil|nombre (?:de|del) (?:mi )?perfil|editar mi perfil)\b/,'profile',
+    [uiText('Editar perfil')],[uiText('Edición de nombre, avatar y color del perfil activo'),uiText('Guardar cambios al terminar')])
+  guide('deleteProfile',/\b(?:borr\w*|elimin\w*)\b.*\bperfil\b/,'manage',[uiText('Editar perfil'),uiText('Eliminar perfil')],
+    [uiText('Eliminación de un perfil secundario desde otro perfil'),uiText('El perfil principal se conserva. El borrado de lista, progreso, ajustes y chat es irreversible')])
+  guide('switchProfile',/\b(?:otro perfil|perfiles|cambi\w* (?:de |el |mi )?perfil)\b/,'manage',[uiText('Cambiar perfil')],
+    [uiText('Selección del avatar para cambiar de perfil'),uiText('Listas, progreso, ajustes y conversaciones independientes')])
+  guide('avoid',/\b(?:evitar|excluir|bloquear|ocultar|no me recomiende\w*|dejar de (?:ver|recibir))\b.*\b(?:generos?|recomendaciones|terror|drama|romance)\b/,'profile',
+    [uiText('Mis géneros'),uiText('Evitar')],[uiText('Exclusión de géneros en las recomendaciones'),uiText('Otra pulsación retira el filtro')])
+  guide('prefer',/\b(?:mis generos|generos favoritos|preferencias de anime|generos de mi perfil|mis gustos)\b/,'profile',
+    [uiText('Mis géneros'),uiText('Priorizar')],[uiText('Prioridad de los géneros elegidos en las recomendaciones'),uiText('Guardado automático')])
+  guide('learning',/\b(?:aprendizaje|aprender de mi actividad|aprend\w* (?:de|con)|usar mi actividad|personalizacion)\b/,'profile',
+    [uiText('Mika y mi privacidad'),uiText('Aprender de mi actividad')],[uiText('Personalización según lista, series terminadas y pendientes'),uiText('Desactivar el aprendizaje elimina las señales de abandono')],'learning')
+  guide('assistantCloud',/\b(?:analisis en linea|ia en (?:linea|la nube)|mika en (?:linea|la nube)|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',
+    [uiText('Mika y mi privacidad'),uiText('Análisis en línea')],[uiText('Neko gestiona el acceso a los modelos en línea'),uiText('En el perfil puedes consultar los análisis disponibles y cuándo se renuevan, o usar solo las funciones locales')],'assistantCloud')
+  guide('rememberChat',/\b(?:conversacion|conversaciones|chat|mensajes)\b/,'profile',
+    [uiText('Mika y mi privacidad'),uiText('Guardar conversación')],[uiText('Conservación del chat entre sesiones'),uiText('Hasta 12 intercambios por perfil. Al desactivar se elimina la copia guardada. Papelera para borrar solo este chat')],'rememberChat')
+  guide('assistantAI',/\b(?:ia|inteligencia artificial|apple intelligence|modelo local)\b/,'profile',
+    [uiText('Mika y mi privacidad'),uiText('Usar IA en Mika')],[uiText('Interpretación de preguntas mediante Apple Intelligence cuando esté disponible'),uiText('Catálogo disponible con la IA desactivada')],'assistantAI')
 
-  // Estas rutas describen menús nativos del Mac. Mika no ejecuta sus acciones.
-  guide(/\bimport\w*\b.*\b(?:archivos?|copias?|videos?|peliculas?|episodios?|descargas?|mp4|m4v|mov)\b|\b(?:videos?|archivos?) (?:propios?|locales?|de mi mac)\b/,'playback',
-    ['Abrir descargas','Importar'],['Pulsa ⌘⇧D, selecciona Importar y elige uno o varios vídeos de este Mac','Puedes importar archivos MP4, M4V o MOV al perfil activo'])
-  guide(/\b(?:export\w*|guardar como|guardar (?:una )?copia (?:en|fuera))\b.*\b(?:archivos?|copias?|videos?|descargas?|episodios?|peliculas?|carpeta|disco|usb)\b/,'playback',
-    ['Abrir descargas','Guardar como…'],['En Descargas, pulsa Guardar como… junto al vídeo y elige el destino','La copia original permanece en el perfil activo'])
-  guide(/\b(?:carpeta|finder|ubicacion|donde (?:se )?(?:guard\w*|almacen\w*|qued\w*))\b.*\b(?:descargas?|descargad[oa]s?|archivos?|videos?|copias?)\b|\b(?:descargas?|descargad[oa]s?)\b.*\b(?:carpeta|finder|ubicacion)\b/,'playback',
-    ['Abrir descargas','Abrir carpeta de este perfil en Finder'],['Pulsa ⌘⇧D y elige el icono de carpeta para abrir los archivos del perfil activo en Finder','Para obtener otra copia usa Guardar como… junto al vídeo'])
-  guide(/\b(?:descargas|descargad[ao]s?|mis archivos|mis copias)\b/,'playback',
-    ['Abrir descargas'],['Pulsa ⌘⇧D y busca el título en las descargas del perfil activo','Desde allí puedes reproducir las copias disponibles sin conexión'])
-  guide(/\b(?:descarg(?:ar\w*|o|ue|a|ando)|sin (?:conexion|internet)|offline|guard\w* (?:el |un |este |ese )?(?:video|episodio|capitulo|archivo|anime|pelicula))\b/,'playback',
-    ['Descargar vídeo actual'],['Durante la reproducción, pulsa ⌘⌥S y confirma con Descargar para guardar la copia en este perfil','Solo se admiten enlaces directos compatibles sin restricciones de descarga'])
-  guide(/\b(?:volver a sincronizar|resincroniz\w*|desincroniz\w*)\b/,'duo',
-    ['Volver a sincronizar'],['Con la reproducción conjunta activa, elige Volver a sincronizar para corregir la diferencia entre los dos Mac'])
-  guide(/\b(?:unirme|me uno|entrar|entro|pegar|acept\w*)\b.*\b(?:sala|invitacion|codigo|ver juntos|duo)\b/,'duo',
-    ['Abrir sala','Unirme'],['Pulsa ⌘⇧J, elige Unirme, pega la invitación y pulsa Unirme a la sala','El código privado dura diez minutos. Acepta solo invitaciones de confianza'])
-  guide(/\b(?:ver juntos|en pareja|con mi pareja|cre(?:ar|o) (?:una )?sala|invitar a|sincroniz(?:ar|o) (?:el video|la reproduccion)|(?:modo|usar|uso|funciona|activar|activo|en) duo|ver (?:anime )?a distancia)\b/,'duo',
-    ['Abrir sala','Crear sala'],['Pulsa ⌘⇧J, elige Misma red o A distancia y pulsa Crear invitación. Envía el código en privado para que la otra persona elija Unirme','Cada Mac carga su vídeo. A distancia requiere un servidor de enlace de Neko accesible desde ambos Mac'])
-  guide(/\b(?:mini ?reproductor|(?:ver |ventana |modo |en |la )miniatura|ventana (?:flotante|pequena)|picture in picture|pip)\b/,'playback',
-    ['Mini reproductor'],['Mientras ves el vídeo, pulsa ⌘⇧M para llevarlo a la ventana miniatura','Vuelve a pulsar ⌘⇧M para recuperar la ventana normal'])
-  guide(/\b(?:cancel\w*|quit\w*|desactiv\w*)\b.*\b(?:temporizador|pausa programada)\b/,'playback',
-    ['Pausa programada o Al terminar','Cancelar temporizador'],['Durante la reproducción, abre el menú de la pausa activa y elige Cancelar temporizador','Solo aparece si ya hay una pausa programada'])
-  guide(/\b(?:temporizador|pausa programada|(?:paus\w*|deten\w*|parar|pare|apag\w*)\b.*\b(?:minutos|al terminar|al final|automaticamente))\b/,'playback',
-    ['Temporizador'],['Durante la reproducción programa una sola pausa para dentro de 15, 30, 45 o 60 minutos o elige Al terminar este vídeo','La opción de parar al terminar no aparece en listas de reproducción de canales'])
-  guide(/\b(?:chromecast|google (?:cast|tv))\b/,'playback',
-    ['Transmitir a otra pantalla','Google Cast'],['Durante la reproducción pulsa ⌘⇧T, elige Google Cast y abre Google Chrome. Comparte solo la ventana de Neko y transmite la pestaña','El receptor debe estar en la misma red. El sonido sigue en el Mac'])
-  guide(/\b(?:transmit\w*|airplay|otra pantalla|segunda pantalla|apple tv|(?:en|a|al) (?:mi |la |el )?(?:televisor|tele|tv|smart tv))\b/,'playback',
-    ['Transmitir a otra pantalla'],['Durante la reproducción pulsa ⌘⇧T y elige una pantalla conectada o AirPlay de vídeo si está disponible','Al ampliar el escritorio el vídeo va al televisor y el mando queda en el Mac'])
+  guide('appLanguage',/\b(?:idioma de (?:neko|la (?:aplicacion|app|interfaz))|neko (?:al|a|en) (?:ingles|espanol))\b/,'settings',
+    [uiText('Idioma de la app')],[uiText('Elige español, inglés o el idioma del sistema en Preferencias')])
+
+  // These links describe native Mac menus. Mika never performs their actions.
+  guide('importFile',/\bimport\w*\b.*\b(?:archivos?|copias?|videos?|peliculas?|episodios?|descargas?|mp4|m4v|mov)\b|\b(?:videos?|archivos?) (?:propios?|locales?|de mi mac)\b/,'playback',
+    [uiText('Abrir descargas'),uiText('Importar')],[uiText('Pulsa ⌘⇧D, selecciona Importar y elige uno o varios vídeos de este Mac'),uiText('Puedes importar archivos MP4, M4V o MOV al perfil activo')])
+  guide('exportFile',/\b(?:export\w*|guardar como|guardar (?:una )?copia (?:en|fuera))\b.*\b(?:archivos?|copias?|videos?|descargas?|episodios?|peliculas?|carpeta|disco|usb)\b/,'playback',
+    [uiText('Abrir descargas'),uiText('Guardar como…')],[uiText('En Descargas, pulsa Guardar como… junto al vídeo y elige el destino'),uiText('La copia original permanece en el perfil activo')])
+  guide('downloadFolder',/\b(?:carpeta|finder|ubicacion|donde (?:se )?(?:guard\w*|almacen\w*|qued\w*))\b.*\b(?:descargas?|descargad[oa]s?|archivos?|videos?|copias?)\b|\b(?:descargas?|descargad[oa]s?)\b.*\b(?:carpeta|finder|ubicacion)\b/,'playback',
+    [uiText('Abrir descargas'),uiText('Abrir carpeta de este perfil en Finder')],[uiText('Pulsa ⌘⇧D y elige el icono de carpeta para abrir los archivos del perfil activo en Finder'),uiText('Para obtener otra copia usa Guardar como… junto al vídeo')])
+  guide('downloads',/\b(?:descargas|descargad[ao]s?|mis archivos|mis copias)\b/,'playback',
+    [uiText('Abrir descargas')],[uiText('Pulsa ⌘⇧D y busca el título en las descargas del perfil activo'),uiText('Desde allí puedes reproducir las copias disponibles sin conexión')])
+  guide('download',/\b(?:descarg(?:ar\w*|o|ue|a|ando)|sin (?:conexion|internet)|offline|guard\w* (?:el |un |este |ese )?(?:video|episodio|capitulo|archivo|anime|pelicula))\b/,'playback',
+    [uiText('Descargar vídeo actual')],[uiText('Durante la reproducción, pulsa ⌘⌥S y confirma con Descargar para guardar la copia en este perfil'),uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
+  guide('resync',/\b(?:volver a sincronizar|resincroniz\w*|desincroniz\w*)\b/,'duo',
+    [uiText('Volver a sincronizar')],[uiText('Con la reproducción conjunta activa, elige Volver a sincronizar para corregir la diferencia entre los dos Mac')])
+  guide('joinRoom',/\b(?:unirme|me uno|entrar|entro|pegar|acept\w*)\b.*\b(?:sala|invitacion|codigo|ver juntos|duo)\b/,'duo',
+    [uiText('Abrir sala'),uiText('Unirme')],[uiText('Pulsa ⌘⇧J, elige Unirme, pega la invitación y pulsa Unirme a la sala'),uiText('El código privado dura diez minutos. Acepta solo invitaciones de confianza')])
+  guide('createRoom',/\b(?:ver juntos|en pareja|con mi pareja|cre(?:ar|o) (?:una )?sala|invitar a|sincroniz(?:ar|o) (?:el video|la reproduccion)|(?:modo|usar|uso|funciona|activar|activo|en) duo|ver (?:anime )?a distancia)\b/,'duo',
+    [uiText('Abrir sala'),uiText('Crear sala')],[uiText('Pulsa ⌘⇧J, elige Misma red o A distancia y pulsa Crear invitación. Envía el código en privado para que la otra persona elija Unirme'),uiText('Cada Mac carga su vídeo. A distancia requiere un servidor de enlace de Neko accesible desde ambos Mac')])
+  guide('mini',/\b(?:mini ?reproductor|(?:ver |ventana |modo |en |la )miniatura|ventana (?:flotante|pequena)|picture in picture|pip)\b/,'playback',
+    [uiText('Mini reproductor')],[uiText('Mientras ves el vídeo, pulsa ⌘⇧M para llevarlo a la ventana miniatura'),uiText('Vuelve a pulsar ⌘⇧M para recuperar la ventana normal')])
+  guide('cancelTimer',/\b(?:cancel\w*|quit\w*|desactiv\w*)\b.*\b(?:temporizador|pausa programada)\b/,'playback',
+    [uiText('Pausa programada o Al terminar'),uiText('Cancelar temporizador')],[uiText('Durante la reproducción, abre el menú de la pausa activa y elige Cancelar temporizador'),uiText('Solo aparece si ya hay una pausa programada')])
+  guide('timer',/\b(?:temporizador|pausa programada|(?:paus\w*|deten\w*|parar|pare|apag\w*)\b.*\b(?:minutos|al terminar|al final|automaticamente))\b/,'playback',
+    [uiText('Temporizador')],[uiText('Durante la reproducción programa una sola pausa para dentro de 15, 30, 45 o 60 minutos o elige Al terminar este vídeo'),uiText('La opción de parar al terminar no aparece en listas de reproducción de canales')])
+  guide('googleCast',/\b(?:chromecast|google (?:cast|tv))\b/,'playback',
+    [uiText('Transmitir a otra pantalla'),'Google Cast'],[uiText('Durante la reproducción pulsa ⌘⇧T, elige Google Cast y abre Google Chrome. Comparte solo la ventana de Neko y transmite la pestaña'),uiText('El receptor debe estar en la misma red. El sonido sigue en el Mac')])
+  guide('cast',/\b(?:transmit\w*|airplay|otra pantalla|segunda pantalla|apple tv|(?:en|a|al) (?:mi |la |el )?(?:televisor|tele|tv|smart tv))\b/,'playback',
+    [uiText('Transmitir a otra pantalla')],[uiText('Durante la reproducción pulsa ⌘⇧T y elige una pantalla conectada o AirPlay de vídeo si está disponible'),uiText('Al ampliar el escritorio el vídeo va al televisor y el mando queda en el Mac')])
+
+  // Match requests to stable IDs. Both interfaces can answer in either language,
+  // and the mobile guide can replace desktop actions without comparing translated labels.
+  const englishTopics={
+    autoNext:/\b(?:auto ?play|automatic playback|next episode|play (?:episodes|the next one) automatically)\b/,
+    prefetch:/\b(?:preload\w*|pre ?fetch\w*|less data|data (?:usage|saver)|save data|load(?:ing)? faster)\b/,
+    clearProgress:/\b(?:clear|delete|erase|remove|reset)\b.*\b(?:watch(?:ing)? (?:history|progress)|viewing history|playback history|progress|history)\b/,
+    remember:/\b(?:resume playback|remember (?:my )?(?:place|position|where)|watch(?:ing)? (?:history|progress)|viewing history|save (?:my )?progress|playback progress)\b/,
+    region:/\b(?:region|country|location|colombia)\b.*\bcrunchyroll\b|\bcrunchyroll\b.*\b(?:region|country|location|colombia)\b/,
+    prioritizeCR:/\b(?:prioriti[sz]e|priority|prefer|setting\w*|first|enable|disable|turn (?:on|off))\b.*\bcrunchyroll\b|\bcrunchyroll (?:first|priority|settings?)\b/,
+    rotate:/\b(?:featured (?:titles|shows|banner)|home (?:banner|carousel)|rotating banners?)\b/,
+    motion:/\b(?:animations?|transitions?|reduce motion|motion settings)\b/,
+    ratingsOnline:/\b(?:online (?:reviews?|ratings?|scores?)|external ratings?|imdb (?:scores?|reviews?|ratings?)|ratings? from imdb)\b/,
+    createProfile:/\b(?:make|add|create|set up|new)\b.*\bprofiles?\b/,
+    editProfile:/\b(?:avatar|profile (?:name|colou?r|picture|icon)|(?:rename|edit) (?:my |a |the )?profile|(?:name|colou?r) of my profile)\b/,
+    deleteProfile:/\b(?:delete|remove|erase)\b.*\bprofiles?\b/,
+    switchProfile:/\b(?:switch|change|select|use|choose) (?:to |an? |my )?(?:another |different )?profiles?\b/,
+    avoid:/\b(?:avoid|hide|block|exclude|stop (?:seeing|recommending))\b.*\b(?:genres?|horror|romance|drama|recommendations?)\b/,
+    prefer:/\b(?:my genres?|favou?rite genres?|genre preferences|anime preferences|my tastes?|preferred genres?)\b/,
+    learning:/\b(?:learn(?:ing)? (?:from|about)|my activity|personali[sz]ation|activity tracking)\b/,
+    assistantCloud:/\b(?:online (?:analysis|ai)|cloud (?:analysis|ai|models?)|openai|anthropic|mika online)\b/,
+    rememberChat:/\b(?:chat(?: history)?|conversation(?:s| history)?|messages?)\b/,
+    assistantAI:/\b(?:ai|artificial intelligence|apple intelligence|local (?:model|ai)|mika settings)\b/,
+    appLanguage:/\b(?:(?:app|interface|neko) language|language (?:of|in|for) (?:the )?(?:app|interface|neko)|neko (?:to|in) (?:english|spanish))\b/,
+    importFile:/\bimport\w*\b.*\b(?:files?|videos?|movies?|episodes?|downloads?|mp4|m4v|mov)\b|\b(?:my own|local) (?:videos?|files?)\b/,
+    exportFile:/\b(?:export|save (?:as|a copy)|share)\b.*\b(?:files?|videos?|downloads?|episodes?|movies?|disk|folder|usb)\b/,
+    downloadFolder:/\b(?:folder|finder|location|where does neko (?:save|store))\b.*\b(?:downloads?|downloaded|files?|videos?|copies)\b|\b(?:downloads?|downloaded|videos?|files?)\b.*\b(?:folder|finder|location|stored|saved)\b/,
+    downloads:/\b(?:downloads|downloaded (?:files?|copies|videos?|movies?|episodes?)|my (?:files|copies))\b/,
+    download:/\b(?:download|watch offline|without (?:wi ?fi|internet)|save (?:the |a |an |this )?(?:video|movie|episode|file) (?:for |to watch )?offline)\b/,
+    resync:/\b(?:re ?sync\w*|out of sync|sync again)\b/,
+    joinRoom:/\b(?:join|enter|paste|accept)\b.*\b(?:room|invitation|invite|code|watch together|duo|watch party)\b/,
+    createRoom:/\b(?:watch together|watch (?:an? )?(?:show |anime |movie )?(?:together|with (?:my |a )?(?:friend|partner))|watch party|create (?:a )?room|invite (?:my |a )?(?:friend|partner|someone)|sync playback|use duo|duo mode)\b/,
+    mini:/\b(?:mini ?player|floating (?:window|player)|picture in picture|pip)\b/,
+    cancelTimer:/\b(?:cancel|turn off|disable|remove|stop|clear)\b.*\b(?:timer|scheduled pause)\b|\b(?:timer|scheduled pause) off\b/,
+    timer:/\b(?:timer|scheduled pause|(?:pause|stop|turn off)\b.*\b(?:minutes?|at the end|automatically))\b/,
+    googleCast:/\b(?:chromecast|google (?:cast|tv))\b/,
+    cast:/\b(?:cast(?:ing)? (?:to|the video|this)|airplay|another screen|second screen|apple tv|(?:on|to) (?:my |a |the )?(?:tv|television|smart tv))\b/
+  }
+  function englishHelp(query){
+    const q=query.replace(/[-‐‑–]/g,' ').replace(/’/g,"'")
+    if(/\b(?:recommend(?: me)?|suggest|find (?:an?|me)|similar to|(?:what|which) (?:movies?|shows?|series|anime|episodes?|should i watch|can (?:i|we) watch)|compare|highest rated|better rated|to my (?:list|watchlist)|what to watch|what(?:'s| is) the name|how many episodes)\b/.test(q))return
+    if(/\b(?:quota|limit|credits?|analyses|analysis|requests?|messages?)\b/.test(q)&&/\b(?:mika|ai|chat|analyses|analysis)\b/.test(q)&&/\b(?:quota|limit|credits?|remaining|how many|left|reset)\b/.test(q))return topics.find(row=>row.id==='assistantCloud')
+    if(!/\b(?:how|where|why|can i|could i|is (?:there|it possible)|what (?:does|is|formats?|shortcut)|i (?:want|need|can'?t|cannot)|help me|show me how|does neko)\b/.test(q))return
+    if(/\b(?:chat|conversation) history\b/.test(q))return topics.find(row=>row.id==='rememberChat')
+    if(/\b(?:how (?:long|many)|when|what time)\b/.test(q)&&/\b(?:series|episode|movie|show)\b/.test(q))return
+    const match=rows=>rows.find(row=>englishTopics[row.id]?.test(q))
+    return match(manual)||match(topics)
+  }
 
   const helpRequest=/\b(?:como|donde|cuando|puedo|se puede|por que|quiero|necesito|que formatos|que atajo|me ayudas|es posible|no encuentro|no consigo|no me deja|no funciona)\b/
   const purpose=/\b(?:como (?:puedo |hago (?:para |que )?|le hago para )?|donde (?:se |puedo |esta |estan )?|quiero |necesito |me ayudas a |puedo |es posible |para que sirven? )/
@@ -94,6 +146,8 @@
     if(/\b(?:cupo|limite|cuantos analisis)\b/.test(q)&&/\b(?:mika|analisis|ia|chat)\b/.test(q)){
       return topics.find(row=>row.key==='assistantCloud')
     }
+    const englishMatch=englishHelp(q)
+    if(englishMatch)return englishMatch
     if(helpRequest.test(q)&&!/\bquiero ver (?!juntos|en (?:miniatura|mi tv|la tele|pareja)|sin (?:conexion|internet))/.test(q)){
       const match=manual.find(row=>row.words.test(q))
       if(match)return match
@@ -108,18 +162,18 @@
     const [title,glyph]=destinations[row.destination]
     const shell=el('section','mk-scene mk-guide')
     shell.dataset.view='guide'
-    shell.setAttribute('aria-label',glyph?'Cómo encontrar el ajuste':'Cómo encontrar la función en el Mac')
+    shell.setAttribute('aria-label',glyph?uiText('Cómo encontrar el ajuste'):uiText('Cómo encontrar la función en el Mac'))
     const steps=el('ol','mk-steps')
     for(const name of [title,...row.steps])steps.append(el('li','',name))
     const bar=el('div','mk-guide-actions')
     if(row.key&&typeof state?.[row.key]==='boolean'){
       const on=state[row.key]
       const status=el('span',on?'mk-enabled':'')
-      status.append(icon(on?'check':'remove',15),el('span','',on?'Activado':'Desactivado'))
+      status.append(icon(on?'check':'remove',15),el('span','',on?uiText('Activado'):uiText('Desactivado')))
       bar.append(status)
     }
     if(glyph){
-      const button=btn('ns-outline','Abrir '+title,()=>open(row.destination),glyph,17)
+      const button=btn('ns-outline',uiText('Abrir ')+title,()=>open(row.destination),glyph,17)
       button.dataset.destination=row.destination
       bar.append(button)
     }

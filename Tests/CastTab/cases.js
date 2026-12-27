@@ -17,7 +17,7 @@ function fake(surface='window'){
   s.getTracks=()=>s.tracks
   return s
 }
-// PRUEBAS
+// TESTS
 ;(async()=>{
   let n=0
   const output=document.createElement('output')
@@ -29,74 +29,78 @@ function fake(surface='window'){
   const start=async s=>{$('pick').click();pending.yes(s);await step()}
   const idle=()=>!live&&!$('pick').disabled&&!$('pick').hidden&&$('picture').hidden&&$('stop').hidden&&!document.body.classList.contains('clean')
   try{
-    ok(isSecureContext&&actual==='function','API segura para archivo local')
-    ok(!calls&&!live,'sin captura automática')
-    ok(fit(),'ancho inicial')
+    const lang=location.hash.slice(1)
+    ok(document.documentElement.lang===lang,'active language')
+    ok($('pick').textContent.trim()===(lang==='en'?'Choose window':'Elegir ventana'),'localized button')
+    ok($('picture').getAttribute('aria-label').startsWith(lang==='en'?'Preview':'Vista previa'),'preview accessibility')
+    ok(isSecureContext&&actual==='function','Secure API for local file')
+    ok(!calls&&!live,'without automatic capture')
+    ok(fit(),'initial width')
     if(noAPI){
-      ok($('help').open&&$('pick').hidden&&$('status').textContent,'guía de compatibilidad')
+      ok($('help').open&&$('pick').hidden&&$('status').textContent,'compatibility guide')
       window.dispatchEvent(new Event('pagehide'))
-      ok($('pick').hidden,'respeta incompatibilidad si se retoma la página')
+      ok($('pick').hidden,'Respect compatibility after page resume')
     }else{
       $('pick').click()
       $('pick').click()
-      ok(calls===1&&$('pick').disabled,'una sola selección')
-      ok(options.audio===false&&options.systemAudio==='exclude'&&options.video.displaySurface==='window','pedir imagen de una ventana')
-      ok(options.monitorTypeSurfaces==='exclude'&&options.selfBrowserSurface==='exclude'&&options.surfaceSwitching==='exclude','solicitud restringida')
+      ok(calls===1&&$('pick').disabled,'single selection')
+      ok(options.audio===false&&options.systemAudio==='exclude'&&options.video.displaySurface==='window','Request window capture')
+      ok(options.monitorTypeSurfaces==='exclude'&&options.selfBrowserSurface==='exclude'&&options.surfaceSwitching==='exclude','Request restrictions')
       pending.no(new DOMException('cancel','NotAllowedError'))
       await step()
-      ok(idle()&&$('status').textContent.includes('permiso'),'cancelación')
+      ok(idle()&&$('status').textContent.includes(lang==='en'?'permission':'permiso'),'cancellation')
       for(const surface of ['browser','monitor','']){
         const bad=fake(surface)
         await start(bad)
-        ok(idle()&&bad.tracks[0].stops===1,'rechazo de '+surface)
+        ok(idle()&&bad.tracks[0].stops===1,'rejection of '+surface)
       }
       const audio=fake()
       audio.tracks.push(new Track(null,'audio'))
       await start(audio)
-      ok(idle()&&audio.tracks.every(t=>t.stops===1),'descartar todas las pistas')
+      ok(idle()&&audio.tracks.every(t=>t.stops===1),'Discard all tracks')
       const video=fake()
       await start(video)
-      ok(live===video&&!$('preview').hidden&&!$('picture').hidden&&$('pick').hidden,'vista previa')
-      ok(fit(),'ancho de vista previa')
+      ok(live===video&&!$('preview').hidden&&!$('picture').hidden&&$('pick').hidden,'preview')
+      ok(fit(),'preview width')
       $('clean').click()
       const box=$('picture').getBoundingClientRect()
-      ok(box.width===innerWidth&&box.height===innerHeight,'imagen sin bordes')
+      ok(box.width===innerWidth&&box.height===innerHeight,'image without borders')
       $('clean').click()
-      ok(live===video&&!document.body.classList.contains('clean'),'regreso a la guía')
+      ok(live===video&&!document.body.classList.contains('clean'),'back to the guide')
       $('stop').click()
-      ok(idle()&&video.tracks[0].stops===1,'detención manual')
+      ok(idle()&&video.tracks[0].stops===1,'Manual stop')
       const ended=fake()
       await start(ended)
       ended.tracks[0].readyState='ended'
       ended.tracks[0].dispatchEvent(new Event('ended'))
-      ok(idle(),'el navegador pone fin a la selección')
+      ok(idle(),'the browser puts an end to selection')
       const next=fake()
       await start(next)
       next.tracks.push(new Track('monitor'))
       next.dispatchEvent(new Event('addtrack'))
-      ok(idle()&&next.tracks.every(t=>t.stops===1),'rechazo de pista adicional')
+      ok(idle()&&next.tracks.every(t=>t.stops===1),'additional track rejection')
       const keyboard=fake()
       await start(keyboard)
       $('clean').click()
       window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))
-      ok(idle()&&keyboard.tracks[0].stops===1,'Escape desde solo imagen')
+      ok(idle()&&keyboard.tracks[0].stops===1,'Escape exits image-only mode')
       failPlay=true
       const broken=fake()
       await start(broken)
-      ok(idle()&&broken.tracks[0].stops===1,'liberar si falla la reproducción')
+      ok(idle()&&broken.tracks[0].stops===1,'release if playback fails')
       failPlay=false
       const closing=fake()
       await start(closing)
       window.dispatchEvent(new Event('pagehide'))
-      ok(idle()&&closing.tracks[0].stops===1,'cierre de pestaña')
+      ok(idle()&&closing.tracks[0].stops===1,'tab closure')
       const delayed=fake()
       $('pick').click()
       window.dispatchEvent(new Event('pagehide'))
       pending.yes(delayed)
       await step()
-      ok(idle()&&delayed.tracks[0].stops===1,'respuesta atrasada')
+      ok(idle()&&delayed.tracks[0].stops===1,'delayed response')
     }
     output.textContent='OK '+n+' · '+innerWidth+' × '+innerHeight
-  }catch(e){output.textContent='FALLO '+e.message}
+  }catch(e){output.textContent='FAIL '+e.message}
   document.body.replaceChildren(output)
 })()

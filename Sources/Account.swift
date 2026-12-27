@@ -12,17 +12,17 @@ enum AccountFailure: String, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .changed: return "La sesión cambió. Vuelve a abrir tu perfil."
-        case .busy: return "Hay una sincronización en curso. Espera un momento."
-        case .missing: return "Vincula primero este perfil."
-        case .key: return "Revisa la clave de recuperación y copia todos los caracteres."
-        case .storage: return "No se pudo acceder al llavero o guardar los datos en este dispositivo."
-        case .invalid: return "No se pudo validar la copia. La biblioteca local se conserva."
-        case .conflict: return "La copia cambió en otro dispositivo. Vuelve a sincronizar."
-        case .offline: return "No se pudo conectar con Neko. Puedes seguir usando tu biblioteca local."
-        case .rate: return "Demasiadas solicitudes. Vuelve a intentarlo en unos minutos."
-        case .limit: return "La copia supera el límite de sincronización. La biblioteca local se conserva."
-        case .revoked: return "La cuenta ya no está disponible. Tus datos locales se conservan."
+        case .changed: return NekoLanguage.text("Your session changed. Reopen your profile.")
+        case .busy: return NekoLanguage.text("Sync is already in progress. Please wait.")
+        case .missing: return NekoLanguage.text("Link this profile first.")
+        case .key: return NekoLanguage.text("Check your recovery key and copy every character.")
+        case .storage: return NekoLanguage.text("Couldn't access Keychain or save data on this device.")
+        case .invalid: return NekoLanguage.text("Couldn't validate the backup. Your local library is safe.")
+        case .conflict: return NekoLanguage.text("The backup changed on another device. Sync again.")
+        case .offline: return NekoLanguage.text("Couldn't connect to Neko. You can keep using your local library.")
+        case .rate: return NekoLanguage.text("Too many requests. Try again in a few minutes.")
+        case .limit: return NekoLanguage.text("The backup exceeds the sync limit. Your local library is safe.")
+        case .revoked: return NekoLanguage.text("This account is no longer available. Your local data is safe.")
         }
     }
     var result: [String: Any] { ["ok":false, "code":rawValue, "message":localizedDescription] }

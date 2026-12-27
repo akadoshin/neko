@@ -1,7 +1,7 @@
 ;(()=>{
   'use strict'
-  // Mezclar rangos en vez de sumar cosenos, pesos léxicos y salidas del modelo.
-  // Cada fuente aporta un único voto por edición.
+  // Fuse ranks instead of summing cosines, lexical weights, and model outputs.
+  // Each source gets one vote per edition.
   const list=x=>Array.isArray(x)?x:[]
   const key=s=>NekoPlatforms.name(s).key
   const normalizedTitle=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -59,7 +59,7 @@
     for(const entry of table.values()){
       const {doc}=entry
       const members=facets(doc.id)?.members
-      // La audiencia solo inclina empates. Nunca se obtiene un candidato de esta columna.
+      // Audience size only breaks ties. Never draw a candidate from this column.
       if(members)entry.score*=Math.max(.46,Math.min(1.31,1+.22*Math.log10(members/70000)))
       const spinoff=/\b(?:season|part [2-9]|cour|final|returns|[2-9](?:nd|rd|th)|movie|ii|iii|iv|x2)\b| 0?[2-9]$|!!x2/i.test(doc.title)
       if(!year&&!parts&&spinoff)entry.score*=.71
@@ -70,7 +70,7 @@
       entry.sources=[entry.terms,entry.semantic,entry.cross,entry.english,entry.proposal].filter(Boolean).length
     }
     const ordered=[...table.values()].sort((a,b)=>b.score-a.score||a.doc.id-b.doc.id)
-    // Mantener diversidad de fuentes cuando el primer grupo comparte una sola palabra.
+    // Keep a variety of sources when the first group shares only one word.
     const chosen=new Set(ordered.slice(0,4))
     for(const field of ['english','proposal','cross','semantic','terms']){
       const first=ordered.filter(x=>x[field]).sort((a,b)=>a[field]-b[field])
@@ -111,8 +111,8 @@
       return {selected,reason:safe?line:''}
     }catch{return undefined}
   }
-  // Una hipótesis sin ficha, una palabra aislada o el mero orden del catálogo
-  // no bastan. Cada grupo tiene que justificar la edición que devolveremos.
+  // A hypothesis without an entry, an isolated word, or catalog order alone
+  // is insufficient. Each group must support the edition we return.
   function pick({short,verdict,lead,confident,year,text,size=0}){
     const best=short[0]
     if(!best)return
@@ -142,8 +142,8 @@
     if(!result&&current&&(lead?.hit.strong||lead?.suggested&&lead?.hit.hits>=2))result=current
     if(confident&&lead.hit.strong&&!agreement&&!certain&&result?.doc.id!==lead.doc.id)result=current
     if(size>=6&&result&&result!==shared&&!result.proposal&&!result.hit?.strong&&!confident){
-      // Muchos detalles sin confirmar requieren otra pista. La proximidad
-      // temática de un solo canal es especialmente engañosa en textos largos.
+      // Ask for another clue when many details remain unverified. Thematic
+      // similarity from one channel is particularly misleading in long descriptions.
       const literal=Math.max(result.hit?.hits||0,result.translation?.count||0)
       if(literal<2||result.sources<2&&literal/size<.4||
           !result.translation&&result.cross>4&&literal/size<=1/3&&result.semantic<=4)return

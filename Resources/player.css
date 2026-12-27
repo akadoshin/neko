@@ -22,7 +22,7 @@
 .np-player *, .np-player *::before, .np-player *::after { box-sizing: border-box }
 .np-player [hidden] { display: none !important }
 .np-message :is(h2, p), .np-group h3, .np-options .np-help { margin: 0; color: inherit }
-/* El reproductor también aloja controles de otras vistas, incluso dentro del panel. */
+/* The player also hosts controls from other views, including inside the panel. */
 button.np-button {
   display: inline-flex;
   flex: none;

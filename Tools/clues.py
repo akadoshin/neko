@@ -1,4 +1,4 @@
-"""Proyección local de pistas de trama para NekoIndex. Ver Clues.md."""
+"""Build the local plot clue projection for NekoIndex. See Clues.md."""
 import argparse
 import collections
 import json
@@ -10,10 +10,10 @@ import sys
 sys.dont_write_bytecode = True
 import index as catalog
 
-# etiqueta legible : etiquetas alternativas de anime-offline-database : expresiones
-# Cada fila es un único indicio, aunque aparezcan varios sinónimos en la pregunta.
-# No hay asociaciones de obras o personajes concretos. El sufijo * indica una pista
-# muy específica que requiere al menos una segunda pista para respaldar la hipótesis.
+# Display label, alternate anime-offline-database tags, and expressions
+# Each row provides a single clue, even if the question contains several synonyms.
+# No clues refer directly to specific titles or characters. The * suffix marks
+# a highly specific clue that needs a second clue to support a hypothesis.
 CLUES = r"""
 alquimia:alchemy|alchemists:alquimia|alquimistas?|alkimistas?|alquimicos?|alchemists?|alchemy
 hermanos:siblings|sibling yin yang|brothers:hermanas?|hermanos?|siblings?|brothers?|sisters?
@@ -137,7 +137,7 @@ def project(source, target):
     db = sqlite3.connect((pathlib.Path(__file__).resolve().parents[1] / 'Resources/NekoIndex.sqlite').as_uri() + '?mode=ro', uri=True)
     meta = dict(db.execute('SELECT name,value FROM meta'))
     if raw['lastUpdate'] != meta['date'] or raw['license']['url'] != meta['license'] or len(raw['data']) != int(meta['records']):
-        raise ValueError('Se necesita la misma edición de anime-offline-database que NekoIndex')
+        raise ValueError('Use the same anime-offline-database release as NekoIndex')
     edition = {rid:(json.loads(card)['title'],yr,kind,quality,bool(link)) for rid,card,yr,kind,quality,link in db.execute(
         'SELECT c.id,c.json,c.yr,c.kind,c.quality,f.id FROM cards c LEFT JOIN facts f ON f.id=c.id')}
     definitions = []
@@ -157,19 +157,19 @@ def project(source, target):
         if not catalog.safe(title) or 'sex' in tags or any(catalog.EXCLUDE.search(t) for t in tags) or r['status']=='UPCOMING':continue
         if year>int(raw['lastUpdate'][:4]) or kind=='UNKNOWN':continue
         rid += 1
-        if edition[rid][:3] != (title,year,kind): raise ValueError('ID de catálogo distinto en la obra '+str(rid))
+        if edition[rid][:3] != (title,year,kind): raise ValueError('Catalog ID mismatch for title '+str(rid))
         _,_,_,quality,canonical = edition[rid]
         if not canonical or not year or len(title)>100: continue
         hits = collections.Counter(i for tag in tags for i in by_tag.get(tag,()))
         if not hits: continue
         for i,n in hits.items():definitions[i][2].append(4*len(docs)+min(3,n-1))
         docs.append([rid,title,year,int(kind=='MOVIE'),round(quality*100)])
-    if rid!=len(edition): raise ValueError('Número incompleto de obras')
+    if rid!=len(edition): raise ValueError('Incomplete title count')
     payload = [docs, [row for row in definitions if row[2]]]
-    # Una función aislada permite que WebKit posponga el análisis y la creación de objetos.
+    # A standalone function lets WebKit defer parsing and object creation.
     data = json.dumps(payload,separators=(',',':'),ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
     target.write_text('// anime-offline-database · '+meta['date']+' · ODbL 1.0 · NekoIndex.LICENSE · Tools/clues.py\n;globalThis.NekoClueData=()=>'+data+'\n',encoding='utf-8')
-    print(len(docs),'obras,',len(payload[1]),'conceptos,',sum(len(x[2]) for x in payload[1]),'relaciones,',target.stat().st_size,'bytes')
+    print(len(docs),'titles,',len(payload[1]),'concepts,',sum(len(x[2]) for x in payload[1]),'relationships,',target.stat().st_size,'bytes')
 
 
 if __name__ == '__main__':

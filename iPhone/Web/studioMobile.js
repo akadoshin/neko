@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const host=document.getElementById('overlays')
   const panels='.ns-shade,.nw-shade,.settings[role=dialog]'
   const field='.nw-entry input,.ns-name,.ns-input'
@@ -8,13 +9,17 @@
     '.ns-flag small','.ns-api-session small','.ns-chat-head small','.ns-reference small',
     '.ns-route-info>span','.nr-engine small','#nt-explanation'
   ].join(',')
+  const mobileMessages=new Map([
+    [uiText('Los perfiles comparten esta sesión de macOS. Cualquiera que use Neko puede cambiar de perfil.'),
+      uiText('Los perfiles se guardan en este iPhone. Cualquiera que use Neko puede cambiar de perfil.')],
+    [uiText('Destacados en pausa. Usa las flechas de Inicio para cambiarlos.'),
+      uiText('Destacados en pausa. Desliza la portada de Inicio para cambiarlos.')]
+  ])
   function mobileLabel(value){
-    return value.replace(/\bMac\b/g,'iPhone').replace(/\bmacOS\b/g,'iOS')
-      .replace('Los perfiles comparten esta sesión de iOS.','Los perfiles se guardan en este iPhone.')
-      .replace('Usa las flechas de Inicio para cambiarlos.','Desliza la portada de Inicio para cambiarlos.')
+    return mobileMessages.get(value)??value.replace(/\bMac\b/g,'iPhone').replace(/\bmacOS\b/g,'iOS')
   }
   function label(element){
-    // Sólo las etiquetas de interfaz. El título de una obra, las preguntas y las respuestas se conservan.
+    // Change only interface labels. Preserve titles, questions, and answers.
     for(const child of element.childNodes){
       if(child.nodeType!==Node.TEXT_NODE)continue
       const value=mobileLabel(child.data)
@@ -24,11 +29,11 @@
   function header(){
     const mika=document.getElementById('askMika')
     if(mika){
-      mika.title='Preguntar a Mika'
+      mika.title=uiText('Preguntar a Mika')
       mika.setAttribute('aria-label',mika.title)
     }
     const profile=document.getElementById('profile')
-    if(profile)profile.title=profile.classList.contains('partial')?'Catálogo parcial':'Perfil y preferencias'
+    if(profile)profile.title=profile.classList.contains('partial')?uiText('Catálogo parcial'):uiText('Perfil y preferencias')
   }
 
   function adapt(node){
@@ -45,11 +50,11 @@
     })
     each('.ns-input,.nw-entry input,.ns-name',n=>{
       n.enterKeyHint=n.matches('.nw-search-input')?'search':n.matches('.ns-name')?'done':'send'
-      if(n.matches('.nw-prompt'))n.placeholder='Magia y aventuras…'
-      if(n.matches('.nw-search-input'))n.placeholder='Serie o película'
+      if(n.matches('.nw-prompt'))n.placeholder=uiText('Magia y aventuras…')
+      if(n.matches('.nw-search-input'))n.placeholder=uiText('Serie o película')
     })
-    // El escritorio enfoca la caja al abrir el chat y tras cada envío.
-    // En el teléfono dejar esa caja enfocada taparía las primeras sugerencias.
+    // Desktop focuses the input on opening chat and after each send.
+    // On a phone, keeping focus there would obscure the first suggestions.
     const active=document.activeElement
     if((active?.matches('.ns-name,.ns-input')&&root.contains(active))||
        (active?.matches('.ns-input')&&root.matches('.ns-wait'))){
@@ -122,8 +127,8 @@
       const done=document.createElement('button')
       done.type='button'
       done.className='nw-done'
-      done.textContent='Listo'
-      done.setAttribute('aria-label','Ocultar teclado')
+      done.textContent=globalThis.NekoLocale?.english?'Done':uiText('Listo')
+      done.setAttribute('aria-label',uiText('Ocultar teclado'))
       done.addEventListener('click',dismissKeyboard)
       panel.querySelector('.nw-head').append(done)
     }
@@ -136,7 +141,7 @@
     observer.observe(panel,{childList:true,subtree:true})
     schedule()
   }
-  // No recorrer el catálogo ni las listas de portadas mientras se desplazan.
+  // Avoid iterating through the catalog or cover lists during scrolling.
   new MutationObserver(mount).observe(host,{childList:true})
   viewport?.addEventListener('resize',schedule)
   viewport?.addEventListener('scroll',schedule)
@@ -151,36 +156,39 @@
   header()
   mount()
 
-  // Tanto el enrutador de Mika como sus tarjetas deben describir las mismas funciones.
+  // Mika’s router and cards must describe the same features.
   const guide=globalThis.NekoGuide
   if(!guide)return
   const paths={
-    'Importar':[['Descargas','Importar de Archivos'],['Abre Descargas y toca Importar de Archivos para añadir un vídeo']],
-    'Guardar como…':[['Descargas','Compartir copia'],['Abre el menú de puntos junto al vídeo descargado y toca Compartir copia','En el menú de iOS puedes elegir Guardar en Archivos']],
-    'Abrir carpeta de este perfil en Finder':[['Descargas'],['Los vídeos se guardan en Descargas dentro del perfil activo','Para crear una copia fuera de Neko, comparte el vídeo y elige Guardar en Archivos']],
-    'Abrir descargas':[['Descargas'],['En Mi lista toca Descargas','Desde allí puedes ver las copias disponibles sin conexión']],
-    'Descargar vídeo actual':[['Descargar'],['Usa Descargar cuando el vídeo tenga un enlace directo compatible','La copia aparecerá en Descargas en este perfil']],
-    'Mini reproductor':[['Imagen dentro de imagen'],['En los vídeos compatibles, toca el control de imagen dentro de imagen del reproductor','Para volver, toca la ventana flotante y luego el control de pantalla completa']],
-    'Google Cast':[['AirPlay'],['Neko para iPhone admite AirPlay en vídeos compatibles','Google Cast no está integrado en esta versión']],
-    'Transmitir a otra pantalla':[['AirPlay'],['En vídeos compatibles, toca AirPlay y elige tu televisor en la misma red']],
-    'Crear sala':[['Crear sala','Crear invitación'],['Toca Ver juntos en la barra superior y elige Crear sala','Usa la misma red Wi-Fi o tu servidor propio y comparte la invitación en privado']],
-    'Unirme':[['Unirme','Unirme a la sala'],['Toca Ver juntos en la barra superior, elige Unirme y pega el código privado','Revisa la dirección y acepta solo invitaciones de confianza']],
-    'Volver a sincronizar':[['Sincronizar'],['Entra en Ver juntos desde la barra superior','Cuando ambos estén viendo la misma edición, toca Sincronizar']],
-    'Cancelar temporizador':[[],['Esta versión para iPhone no incluye temporizador de reproducción']],
-    'Temporizador':[[],['Esta versión para iPhone no incluye temporizador de reproducción']]
+    importFile:[[uiText('Descargas'),uiText('Importar de Archivos')],[uiText('Abre Descargas y toca Importar de Archivos para añadir un vídeo')]],
+    exportFile:[[uiText('Descargas'),uiText('Compartir copia')],[uiText('Abre el menú de puntos junto al vídeo descargado y toca Compartir copia'),uiText('En el menú de iOS puedes elegir Guardar en Archivos')]],
+    downloadFolder:[[uiText('Descargas')],[uiText('Los vídeos se guardan en Descargas dentro del perfil activo'),uiText('Para crear una copia fuera de Neko, comparte el vídeo y elige Guardar en Archivos')]],
+    downloads:[[uiText('Descargas')],[uiText('En Mi lista toca Descargas'),uiText('Desde allí puedes ver las copias disponibles sin conexión')]],
+    download:[[uiText('Descargar')],[uiText('Usa Descargar cuando el vídeo tenga un enlace directo compatible'),uiText('La copia aparecerá en Descargas en este perfil')]],
+    mini:[[uiText('Imagen dentro de imagen')],[uiText('En los vídeos compatibles, toca el control de imagen dentro de imagen del reproductor'),uiText('Para volver, toca la ventana flotante y luego el control de pantalla completa')]],
+    googleCast:[['AirPlay'],[uiText('Neko para iPhone admite AirPlay en vídeos compatibles'),uiText('Google Cast no está integrado en esta versión')]],
+    cast:[['AirPlay'],[uiText('En vídeos compatibles, toca AirPlay y elige tu televisor en la misma red')]],
+    createRoom:[[uiText('Crear sala'),uiText('Crear invitación')],[uiText('Toca Ver juntos en la barra superior y elige Crear sala'),uiText('Usa la misma red Wi-Fi o tu servidor propio y comparte la invitación en privado')]],
+    joinRoom:[[uiText('Unirme'),uiText('Unirme a la sala')],[uiText('Toca Ver juntos en la barra superior, elige Unirme y pega el código privado'),uiText('Revisa la dirección y acepta solo invitaciones de confianza')]],
+    resync:[[uiText('Sincronizar')],[uiText('Entra en Ver juntos desde la barra superior'),uiText('Cuando ambos estén viendo la misma edición, toca Sincronizar')]],
+    cancelTimer:[[uiText('Ajustes de reproducción'),uiText('Temporizador'),uiText('Desactivar')],
+      [uiText('Abre los ajustes del reproductor, toca Temporizador y elige Desactivar')]],
+    timer:[[uiText('Ajustes de reproducción'),uiText('Temporizador')],
+      [uiText('Mientras ves el vídeo, abre los ajustes del reproductor y toca Temporizador'),
+       uiText('Elige 15, 30, 45 o 60 minutos, o toca Al terminar para detener la reproducción al final del vídeo')]]
   }
-  const sections={autoNext:'Reproducción',prefetch:'Reproducción',remember:'Privacidad',prioritizeCR:'Catálogo',ratingsOnline:'Catálogo',motion:'General',rotate:'General'}
-  const labels={settings:'Preferencias',profile:'Mi perfil',manage:'Perfiles',playback:'Reproducción',duo:'Ver juntos'}
+  const sections={appLanguage:'General',autoNext:uiText('Reproducción'),prefetch:uiText('Reproducción'),remember:uiText('Privacidad'),prioritizeCR:uiText('Catálogo'),ratingsOnline:uiText('Catálogo'),motion:'General',rotate:'General'}
+  const labels={settings:uiText('Preferencias'),profile:uiText('Mi perfil'),manage:uiText('Perfiles'),playback:uiText('Reproducción'),duo:uiText('Ver juntos')}
   const adapted=new WeakSet()
   function resolve(message){
     const original=guide.resolve(message)
     if(!original)return
     let steps=original.steps,facts=original.facts.map(mobileLabel)
     if(['duo','playback'].includes(original.destination)){
-      ;[steps,facts]=paths[original.steps.at(-1)]||[[],['Esta función no está disponible en Neko para iPhone']]
+      ;[steps,facts]=paths[original.id]||[[],[uiText('Esta función no está disponible en Neko para iPhone')]]
     }else if(original.destination==='settings'){
-      const section=sections[original.key]||(steps[0]==='Crunchyroll'?'Catálogo':'Privacidad')
-      steps=original.key==='remember'?[section,'Recordar progreso de anime']:[section,...steps]
+      const section=sections[original.id]||(original.id==='region'?uiText('Catálogo'):uiText('Privacidad'))
+      steps=original.key==='remember'?[section,uiText('Recordar progreso de anime')]:[section,...steps]
     }
     const row={...original,facts,steps,answer:facts.join('. ')+'.'}
     adapted.add(row)
@@ -189,7 +197,7 @@
   function evidence(row,state){
     if(!adapted.has(row))return guide.evidence(row,state)
     const proof=[[labels[row.destination],...row.steps].join(' › '),row.facts.join('. ')]
-    if(row.key&&typeof state?.[row.key]==='boolean')proof.push(state[row.key]?'Activado':'Desactivado')
+    if(row.key&&typeof state?.[row.key]==='boolean')proof.push(state[row.key]?uiText('Activado'):uiText('Desactivado'))
     return proof
   }
   function render(context){
@@ -205,8 +213,8 @@
         tab?.click()
         tab?.focus({preventScroll:true})
       }
-      if(row.key){
-        const target=host.querySelector('[data-key="'+row.key+'"]')
+      if(row.key||row.id==='appLanguage'){
+        const target=host.querySelector(row.id==='appLanguage'?'.neko-language select':'[data-key="'+row.key+'"]')
         target?.focus({preventScroll:true})
         target?.scrollIntoView({block:'nearest'})
       }
@@ -214,7 +222,7 @@
     if(!scene)return
     const list=[labels[row.destination],...row.steps]
     scene.querySelector('.mk-steps').replaceChildren(...list.map(name=>el('li','',name)))
-    scene.setAttribute('aria-label','Cómo encontrar la función en el iPhone')
+    scene.setAttribute('aria-label',uiText('Cómo encontrar la función en el iPhone'))
     const note=scene.querySelector('.ns-reason')
     if(note){
       const detail=row.facts[1]
@@ -222,10 +230,11 @@
       else note.remove()
     }
     const duo=row.destination==='duo'&&document.getElementById('phone-duo')
-    if(duo||row.steps[0]==='Descargas'&&typeof globalThis.nekoCommand==='function'){
+    const downloads=['importFile','exportFile','downloadFolder','downloads'].includes(row.id)
+    if(duo||downloads&&typeof globalThis.nekoCommand==='function'){
       const actions=el('div','mk-guide-actions')
-      actions.append(duo?btn('ns-outline','Abrir Ver juntos',()=>duo.click(),'duo',17):
-        btn('ns-outline','Abrir Descargas',()=>globalThis.nekoCommand('download'),'download',17))
+      actions.append(duo?btn('ns-outline',uiText('Abrir Ver juntos'),()=>duo.click(),'duo',17):
+        btn('ns-outline',uiText('Abrir Descargas'),()=>globalThis.nekoCommand('download'),'download',17))
       scene.append(actions)
     }
     return scene

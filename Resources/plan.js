@@ -53,8 +53,8 @@
         })
         const best=nekoRoutes.editions(unique,track,format)[0]
         if(best)return {...best,preferredLanguage:track}
-        // El canal integrado también puede ofrecer el idioma pedido. Solo cambiar
-        // de pista después de revisar todas las ediciones del mismo número.
+        // The built-in channel may also offer the requested language. Only switch
+        // tracks after checking every edition with the same episode number.
         const names=track==='SUB'?['Subtitulado']:track==='DUB'||track==='LAT'?['Latino','Español']:[]
         for(const ep of channels){
           const name=names.find(key=>ep.tracks?.[key]?.[Number(ep.number)-1])

@@ -20,7 +20,7 @@ const adapter=(show,playable=true)=>({
   list:async()=>({items:[show],page:1,pages:1}),
   series:async()=>show,episodes:async()=>({items:playable?[{...show,number:'1'}]:[],pages:1,total:playable?1:0})
 })
-test('Los alias de otra temporada o parte del mismo año no cuentan como la primera entrega',()=>{
+test('Same-year season and part aliases do not count as the first installment',()=>{
   for(const suffix of [' T2',' Season 2',' 2nd Season',' Temporada 2',' Parte 2',' Cour 2']){
     const other={...item,title:{romaji:'Río'+suffix},synonyms:['Río']}
     assert.equal(NekoPlatforms.match(row(),[other]),null,suffix)
@@ -31,7 +31,7 @@ test('Los alias de otra temporada o parte del mismo año no cuentan como la prim
   assert.equal(NekoPlatforms.match(row('tio',{title:'Río T2'}),[{...item,title:{romaji:'Río Temporada 2'}}])?.id,404)
   assert.equal(NekoPlatforms.match(row(),[{...item,format:'TV_SHORT'}]),null)
 })
-test('La protección de marcadores privados se mantiene en plataformas, disponibilidad, valoraciones y catálogo',async()=>{
+test('Platforms, availability, ratings and catalog protect private markers',async()=>{
   const api=context({})
   for(const change of [{adult:true},{isAdult:true},{genres:['Hentai']},{genres:['+18']},{source:'ht'},{source:'hl'}]){
     const privateItem={...item,...change}
@@ -44,7 +44,7 @@ test('La protección de marcadores privados se mantiene en plataformas, disponib
     assert.equal(api.merge([[row('jk',change)],[row('av')]]).length,2)
   }
 })
-test('La unificación conserva géneros y sinopsis conocidos, sin arrastrar IDs, pistas ni votos de otra edición',()=>{
+test('Merged genres and summaries exclude IDs, clues and votes from other editions',()=>{
   const api=context({})
   const base=Object.freeze(row('jk',{poster:'portada',episodes:24,genres:[]}))
   const other=row('av',{summary:'Un viaje de aventuras.',genres:['Aventura'],duration:'24 min',id:'84',rating:{score:9},tracks:{},episodeId:'54',poster:'ajena'})
@@ -59,7 +59,7 @@ test('La unificación conserva géneros y sinopsis conocidos, sin arrastrar IDs,
   assert.equal(api.merge([[base],[{...other,year:''}]])[0].summary,undefined)
   assert.equal(api.merge([[{...base,type:'Película',total:3}],[{...other,type:'Película',total:1}]])[0].duration,undefined)
 })
-test('Los ID incompatibles prevalecen sobre nombres idénticos, también al restaurar listas',async()=>{
+test('Conflicting IDs override identical names even when restoring lists',async()=>{
   const base=row('jk',{idMal:101}),other=row('av',{idMal:102})
   assert.equal(NekoPlatforms.match(other,[item]),null)
   const api=context({JKCatalog:adapter(base),AVCatalog:{list:async({p})=>({page:p,pages:2,items:p===1?[]:[other]})}})
@@ -71,7 +71,7 @@ test('Los ID incompatibles prevalecen sobre nombres idénticos, también al rest
   const continued=api.feed({},'all',JSON.parse(JSON.stringify(cursor)))
   assert.equal((await continued.next()).items[0].slug,other.slug)
 })
-test('La ampliación consulta las fuentes generales y recupera el vídeo aunque la primera ficha esté vacía',async()=>{
+test('Expanding sources recovers video from an empty first listing',async()=>{
   let blocked=0
   const a=row(),b=row('av')
   const api=context({JKCatalog:adapter(a,false),AVCatalog:adapter(b),HLCatalog:{list(){blocked++}}})
@@ -82,14 +82,14 @@ test('La ampliación consulta las fuentes generales y recupera el vídeo aunque 
   assert.deepEqual(restored.map(r=>r.slug),[b.slug])
   assert.equal(blocked,0)
 })
-test('Varias copias confirmadas permiten volver a Neko y las homónimas dudosas no migran marcadores',async()=>{
+test('Verified copies reopen in Neko without moving bookmarks to uncertain matches',async()=>{
   const [saved]=NekoCrunch.outside([item],[])
   for(const [other,expected] of [[row('av'),1],[row('av',{year:''}),0]]){
     const api=context({JKCatalog:adapter(row()),AVCatalog:adapter(other)})
     assert.equal((await NekoPlatforms.inCatalog([saved],[],'',api)).length,expected)
   }
 })
-test('Cambiar de sesión durante una búsqueda de ediciones bloquea las peticiones posteriores',async()=>{
+test('Switching sessions during edition lookup stops further requests',async()=>{
   let release,calls=0
   const show=row('jk',{entries:[],total:0})
   const api=context({JKCatalog:adapter(show),AVCatalog:{list:()=>new Promise(resolve=>{release=resolve}),series(){calls++}}})
@@ -100,7 +100,7 @@ test('Cambiar de sesión durante una búsqueda de ediciones bloquea las peticion
   await pending
   assert.equal(calls,0)
 })
-test('La portada descartada no deja nombres guardados al cambiar de perfil',async()=>{
+test('Switching profiles forgets rejected cover titles',async()=>{
   let release
   const api=context({AVCatalog:{home:()=>new Promise(resolve=>{release=resolve})}})
   const pending=api.home()
@@ -110,7 +110,7 @@ test('La portada descartada no deja nombres guardados al cambiar de perfil',asyn
   await assert.rejects(pending)
   assert.equal(api.alternatives(row()).length,0)
 })
-test('AnimeAV1 y HentaiLA reutilizan una única lectura de ficha al paginar y la invalidan en reset',async()=>{
+test('AnimeAV1 and HentaiLA reuse details across pages until reset',async()=>{
   const raw={slug:'rio',id:6,title:'Río',mature:true,synopsis:'Adultos que trabajan en la oficina.',
     episodes:Array.from({length:18},(_,i)=>({id:i+1,number:i+1}))}
   const payload='type:"data",data:{media:'+JSON.stringify(raw)+'}'
@@ -131,7 +131,7 @@ test('AnimeAV1 y HentaiLA reutilizan una única lectura de ficha al paginar y la
     assert.equal(reads,2)
   }
 })
-test('La selección CO se mantiene en una edición alternativa verificada y respeta región, año y formato',t=>{
+test('Verified CO alternatives respect region, year and format',t=>{
   t.mock.method(Date,'now',()=>Date.parse('2026-12-27T05:00:00Z'))
   for(const source of ['av','tio']){
     const known=row(source,{title:'Solo Leveling',type:'TV',year:'2024'})
@@ -143,7 +143,7 @@ test('La selección CO se mantiene en una edición alternativa verificada y resp
     }
   }
 })
-test('Una ficha sin año no puede ocultar dos adaptaciones de años distintos en cargas posteriores',async()=>{
+test('An undated entry cannot hide adaptations released in different years',async()=>{
   const undated=row('jk',{year:''})
   const pages=(source,pages)=>({list:async({p})=>({page:p,pages:pages.length,items:pages[p-1]})})
   const api=context({JKCatalog:adapter(undated),
@@ -153,7 +153,7 @@ test('Una ficha sin año no puede ocultar dos adaptaciones de años distintos en
   assert.equal((await feed.next()).items[0].slug,undated.slug)
   assert.equal((await feed.next()).items[0].year,'2025')
 })
-test('La búsqueda por título original conserva la edición correcta y descarta otras partes',()=>{
+test('Original title search keeps the right edition and rejects other parts',()=>{
   const api=context({})
   const base=row('jk',{originalTitle:'River'})
   assert.ok(api.matches(base,row('tio',{title:'River'})))

@@ -1,5 +1,9 @@
 (() => {
   'use strict';
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
+
+  const decimal = value => String(value).replace('.', globalThis.NekoLocale?.english ? '.' : ',');
+  const speedLabel = rate => decimal(rate) + '×';
 
   const mediaStyle = [
     'html, body, body *:has(video[data-neko-media]) { position:fixed!important; inset:0!important; width:100vw!important; height:100vh!important; min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important; transform:none!important; padding:0!important; margin:0!important; border:0!important; overflow:hidden!important; background:#000!important; display:block!important; opacity:1!important; visibility:visible!important }',
@@ -30,16 +34,16 @@
 
   function playerLabel(item, format=NekoCinema.format(item)) {
     if (!item) return '';
-    if(item.source==='local'&&format==='single')return 'Vídeo local';
+    if(item.source==='local'&&format==='single')return uiText('Vídeo local');
     const year = NekoCinema.solo(format) && /^[12]\d{3}$/.test(String(item.year)) ? ' · ' + item.year : '';
     return (NekoCinema.part(item) || NekoCinema.title(item, format)) + year;
   }
   globalThis.nekoPlayerLabel = playerLabel;
   function loadingLabel(format, resume=false) {
-    if (format === 'film') return resume ? 'Retomando la película…' : 'Cargando película…';
-    if (format === 'parts') return resume ? 'Retomando la parte…' : 'Cargando parte…';
-    if (format === 'series') return resume ? 'Retomando el episodio…' : 'Cargando episodio…';
-    return resume ? 'Retomando la reproducción…' : 'Cargando vídeo…';
+    if (format === 'film') return resume ? uiText('Retomando la película…') : uiText('Cargando película…');
+    if (format === 'parts') return resume ? uiText('Retomando la parte…') : uiText('Cargando parte…');
+    if (format === 'series') return resume ? uiText('Retomando el episodio…') : uiText('Cargando episodio…');
+    return resume ? uiText('Retomando la reproducción…') : uiText('Cargando vídeo…');
   }
   globalThis.nekoLoader = (icon, item) => {
     const loading = node('div', 'loading');
@@ -58,11 +62,29 @@
   globalThis.nekoPlaybackSpeed = () => playback.speed;
   const rates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const reactions = new Map([
-    ['heart', ['duoHeart', 'Corazón']], ['laugh', ['duoLaugh', 'Risa']],
-    ['wow', ['duoWow', 'Asombro']], ['cry', ['duoCry', 'Llanto']],
-    ['hug', ['duoHug', 'Abrazo']], ['fire', ['duoFire', 'Fuego']]
+    ['heart', ['duoHeart', uiText('Corazón')]], ['laugh', ['duoLaugh', uiText('Risa')]],
+    ['wow', ['duoWow', uiText('Asombro')]], ['cry', ['duoCry', uiText('Llanto')]],
+    ['hug', ['duoHug', uiText('Abrazo')]], ['fire', ['duoFire', uiText('Fuego')]]
   ]);
   let jkLanguage='';
+  // Localize track labels for display only. Native option values and detection stay unchanged.
+  function trackLabel(text) {
+    const label=text.trim()
+      .replace(/\bJapon[eé]s\b/i,'Japonés')
+      .replace(/\bEspa[nñ]ol\b/i,'Español');
+    const subtitle=label.match(/^(.+?)\s+Sub(?:\.|t[ií]tulos)?\s+(?:en\s+)?Español$/i);
+    return subtitle ? audioName(subtitle[1]) + uiText(' · Subtítulos en español') : audioName(label);
+  }
+  function audioName(label) {
+    if(!globalThis.NekoLocale?.english)return label;
+    if(/^(?:audio\s+)?(?:español\s+)?latino(?:americano)?$/i.test(label))return uiText('Latino');
+    if(/^subt[ií]tulos$/i.test(label))return uiText('Subtítulos');
+    if(/^castellano$/i.test(label))return uiText('Castellano');
+    if(/^doblado$/i.test(label))return uiText('Doblado');
+    if(/^subtitulado$/i.test(label))return uiText('Subtitulado');
+    if(label==='Japonés'||label==='Español')return uiText(label);
+    return label;
+  }
   function jkTrack(option){
     const label=option?.text||'';
     if(!option||/sub[.t]/i.test(label))return 'SUB';
@@ -70,21 +92,21 @@
     if(/doblado|dub|castellano/i.test(label))return 'DUB';
     return option.value==='1'?'SUB':null;
   }
-  // El reproductor puede pertenecer a un documento anidado. El adaptador
-  // por mensajes no es un elemento multimedia y nunca recibe esta petición.
+  // The player may belong to a nested document. The message adapter
+  // is not a media element and must never receive this request.
   function canRouteMedia(media){
     const Video=media?.ownerDocument?.defaultView?.HTMLVideoElement;
     if(!Video || !(media instanceof Video) || !media.isConnected || media.disableRemotePlayback ||
       media.webkitWirelessVideoPlaybackDisabled || media.hasAttribute('disableremoteplayback') ||
       media.getAttribute('x-webkit-airplay')?.toLowerCase()==='deny')return false;
     if(typeof media.webkitShowPlaybackTargetPicker!=='function' && typeof media.remote?.prompt!=='function')return false;
-    // En MSE un blob: por sí solo no se puede abrir desde el receptor.
+    // With MSE, the receiver cannot open a blob: URL on its own.
     const link=value=>/^https?:\/\//i.test(value||'');
     return link(media.currentSrc||media.src) || [...media.querySelectorAll('source[src]')].some(s=>link(s.src));
   }
 
   function outputPicker({api,btn,icon,player,watch,showUI}){
-    const label='Transmitir (⌘⇧T)';
+    const label=uiText('Transmitir (⌘⇧T)');
     const onTV=()=>document.body.classList.contains('neko-tv');
     const trigger=btn('cast',label,'sendScreen',()=>onTV()?api.cast?.():open(),23);
     trigger.setAttribute('aria-keyshortcuts','Meta+Shift+T');
@@ -92,12 +114,12 @@
     trigger.hidden=!api.cast;
     const box=node('dialog','outputs');
     box.id='np-output-options';
-    box.setAttribute('aria-label','Transmitir');
+    box.setAttribute('aria-label',uiText('Transmitir'));
     trigger.setAttribute('aria-controls',box.id);
     trigger.setAttribute('aria-expanded','false');
     const header=node('div','output-header');
-    const heading=node('strong','','Transmitir');
-    header.append(heading,btn('output-close','Cerrar destinos','close',()=>close(),18));
+    const heading=node('strong','',uiText('Transmitir'));
+    header.append(heading,btn('output-close',uiText('Cerrar destinos'),'close',()=>close(),18));
     const makeOption=(cls,title,glyph,action,hint)=>{
       const option=btn(cls,title,glyph,action,26);
       const description=node('span');
@@ -107,13 +129,13 @@
       option.append(description);
       return option;
     };
-    const send=makeOption('airplay','AirPlay','airScreen',choose,'Elegir un dispositivo compatible');
+    const send=makeOption('airplay','AirPlay','airScreen',choose,uiText('Elegir un dispositivo compatible'));
     const destination=send.querySelector('small');
     destination.setAttribute('role','status');
-    const native=makeOption('outputs-more','Más pantallas','platforms',()=>{
+    const native=makeOption('outputs-more',uiText('Más pantallas'),'platforms',()=>{
       close();
       api.cast?.();
-    },'Abrir las opciones de Neko');
+    },uiText('Abrir las opciones de Neko'));
     send.append(icon('right',14));
     native.append(icon('right',14));
     box.append(header,send,native);
@@ -121,13 +143,13 @@
     let media=null, active=false, compatible=false, availability=null;
 
     function updateStatus(){
-      destination.textContent=active?(globalThis.nekoPhone?'Elige este iPhone para volver':'Elige este Mac para volver'):
-        availability==='available'?'Hay receptores disponibles':
-        availability==='not-available'?'No se detectan receptores':'Elegir un dispositivo compatible';
-      send.querySelector('strong').textContent=active?'AirPlay en uso':'AirPlay';
+      destination.textContent=active?(globalThis.nekoPhone?uiText('Elige este iPhone para volver'):uiText('Elige este Mac para volver')):
+        availability==='available'?uiText('Hay receptores disponibles'):
+        availability==='not-available'?uiText('No se detectan receptores'):uiText('Elegir un dispositivo compatible');
+      send.querySelector('strong').textContent=active?uiText('AirPlay en uso'):'AirPlay';
     }
     function updateLabel(){
-      trigger.title=onTV()?'Mando de reproducción (⌘⇧T)':active?'Cambiar destino de AirPlay (⌘⇧T)':label;
+      trigger.title=onTV()?uiText('Mando de reproducción (⌘⇧T)'):active?uiText('Cambiar destino de AirPlay (⌘⇧T)'):label;
       trigger.setAttribute('aria-label',trigger.title);
     }
     updateLabel();
@@ -191,9 +213,9 @@
       const rejected=error=>{
         if(media!==current || !box.open)return;
         if(error?.name==='NotAllowedError'){close();return}
-        destination.textContent='No se pudo conectar. Prueba Más pantallas.';
+        destination.textContent=uiText('No se pudo conectar. Prueba Más pantallas.');
       };
-      // La petición debe hacerse en la misma pulsación de la persona.
+      // Send the request during the same user gesture.
       try{
         if(typeof current.webkitShowPlaybackTargetPicker==='function'){
           current.webkitShowPlaybackTargetPicker();
@@ -219,11 +241,11 @@
     const format = NekoCinema.format(item);
     const standalone = NekoCinema.solo(format);
     const parts = format === 'parts';
-    const previousLabel = parts ? 'Parte anterior' : 'Episodio anterior';
-    const nextLabel = parts ? 'Siguiente parte' : 'Siguiente episodio';
+    const previousLabel = parts ? uiText('Parte anterior') : uiText('Episodio anterior');
+    const nextLabel = parts ? uiText('Siguiente parte') : uiText('Siguiente episodio');
     const label = playerLabel(item, format);
     const offline=item.source==='local'||api.offlineURL!=null;
-    const saveLabel=offline?'Abrir descargas':'Descargar para ver sin conexión';
+    const saveLabel=offline?uiText('Abrir descargas'):uiText('Descargar para ver sin conexión');
     const staged=offline?null:api.transport;
     const limits=offline?null:NekoStandby.bounds(item,api.owner);
     const wrong=media=>!offline&&NekoStandby.wrong(media,limits);
@@ -233,7 +255,7 @@
     const player = staged?.stage||node('section', 'player');
     player.dataset.format = format;
     player.tabIndex = -1;
-    player.setAttribute('aria-label',offline?'Reproductor sin conexión':'Reproductor');
+    player.setAttribute('aria-label',offline?uiText('Reproductor sin conexión'):uiText('Reproductor'));
     const frame = staged?.frame||node(offline?'video':'iframe', 'episode');
     frame.inert = false;
     if(!offline)frame.allow = 'autoplay; fullscreen; picture-in-picture';
@@ -268,8 +290,8 @@
       const stopped=mode==='ended'||mode==='error'||!video||!!(video.paused||video.ended);
       const seconds=Number.isFinite(video?.currentTime)?video.currentTime:resume;
       const stalled=mode==='media'&&!stopped&&bufferingMedia;
-      // Separar los umbrales de retirada y de reanudación evita que la
-      // descarga automática compita por cada segundo que llega al búfer.
+      // Separate pause and resume thresholds keep automatic downloads
+      // from competing for every second of incoming buffer.
       const margin=protectedStream?12:4;
       const protectStream=!offline&&(mode==='loading'||mode==='media'&&!stopped&&
         (stalled||video.seeking||video.readyState<3||
@@ -291,14 +313,14 @@
     const router=globalThis.nekoRoutes, metrics=globalThis.NekoRouting;
     const prefetch=offline?null:metrics.prefetchGuard();
     const visited=new Set(), linkedFrames=new WeakSet();
-    // La suspensión de WebKit no consume el plazo de arranque ni la muestra de latencia.
+    // Exclude WebKit suspension time from the startup timeout and latency sample.
     let suspendedAt=document.hidden?performance.now():null, hiddenTime=0;
     const activeTime=()=>(suspendedAt??performance.now())-hiddenTime;
     let attempt=metrics.attempt(activeTime), currentKey='', completed=false, prepared=!!staged;
     let switching=0, ranked=false, metadataDoc=null, lastPaint=-Infinity;
     let languageReady=false, selectingKey='', stalledSince=0, settingsTrigger=null;
     let deferredError=false, keepPaused=api.startPaused===true, delegating=false;
-    const seconds=n=>n.toFixed(1).replace('.',',')+' s';
+    const seconds=n=>decimal(n.toFixed(1))+' s';
     player.dataset.source=languageKey;
     const variants=[];
     if(externalSource){
@@ -367,8 +389,8 @@
       delete player.dataset.connected;
       frame.src=entry.url;
     }
-    // El visor comunica sólo tiempos. Nunca se convierte un hueco de la
-    // descarga en un tramo reproducible, ni se solicita la URL del archivo.
+    // The viewer reports timing only. Never treat a gap in the
+    // download as playable or request the file URL.
     function proxy(snapshot){
       const instance=new EventTarget();
       const local={...snapshot};
@@ -482,21 +504,23 @@
 
     const shade = node('div', 'shade');
     const top = node('div', 'top');
-    const goBack = btn('back', 'Volver', 'back', () => api.back(), 23);
+    const goBack = btn('back', uiText('Volver'), 'back', () => api.back(), 23);
     const title = node('div', 'title');
     title.append(node('span', '', label), node('strong', '', item.title));
-    const detailsLabel = offline ? 'Descargas' : standalone ? 'Ficha' : parts ? 'Partes' : 'Episodios';
+    const detailsLabel = offline ? uiText('Descargas') : standalone ? uiText('Ficha') : parts ? uiText('Partes') : uiText('Episodios');
     const openDetails=offline?(api.download?download:()=>api.back()):()=>api.details(item);
-    const details = btn('details', 'Ver ' + detailsLabel.toLowerCase(),
+    const detailsAction = offline ? uiText('Abrir descargas') : standalone ? uiText('Ver ficha') :
+      parts ? uiText('Ver partes') : uiText('Ver episodios');
+    const details = btn('details', detailsAction,
       offline?'download':standalone || parts ? 'cinema' : 'episodes',openDetails,20);
     details.append(node('span', '', detailsLabel));
-    const gear = btn('settings', 'Ajustes de reproducción', 'gear', () => openSettings(!opened,true,gear), 22);
+    const gear = btn('settings', uiText('Ajustes de reproducción'), 'gear', () => openSettings(!opened,true,gear), 22);
     top.append(goBack, title);
     if(externalSource && !standalone){
       if (item.prev)top.append(btn('outside-prev',previousLabel,'prev',()=>playEpisode(item.prev),19));
       if (item.next)top.append(btn('outside-next',nextLabel,'next',()=>playEpisode(item.next),19));
     }
-    const quality=btn('quality','Calidad y conexión (I)',offline?'check':'signal',()=>openSettings(!opened,true,quality),18);
+    const quality=btn('quality',uiText('Calidad y conexión (I)'),offline?'check':'signal',()=>openSettings(!opened,true,quality),18);
     const qualityText=node('span','','Auto');
     quality.append(qualityText);
     const output=outputPicker({api,btn,icon,player,watch,showUI});
@@ -504,10 +528,10 @@
     if(!offline&&api.download)top.append(btn('save',saveLabel,'download',download,22));
     top.append(details,output.trigger,gear);
     if(externalSource){
-      top.append(btn('outside-full','Pantalla completa','fullscreen',fullscreen,22));
+      top.append(btn('outside-full',uiText('Pantalla completa'),'fullscreen',fullscreen,22));
     }
 
-    const miniLabel='Ventana miniatura (⌘⇧M)';
+    const miniLabel=uiText('Ventana miniatura (⌘⇧M)');
     const toggleMini=()=>api.mini?.();
     const openMini=btn('mini',miniLabel,'miniVideo',toggleMini,24);
     const outsideMini=btn('outside-mini',miniLabel,'miniVideo',toggleMini,22);
@@ -516,7 +540,7 @@
       entry.setAttribute('aria-keyshortcuts','Meta+Shift+M');
     }
     function duoButton(cls,size) {
-      const entry=btn(cls,'Ver juntos (⌘⇧J)','duo',()=>api.duo?.(),size);
+      const entry=btn(cls,uiText('Ver juntos (⌘⇧J)'),'duo',()=>api.duo?.(),size);
       entry.hidden=!api.duo;
       entry.setAttribute('aria-keyshortcuts','Meta+Shift+J');
       return entry;
@@ -525,7 +549,7 @@
 
     const bottom = node('div', 'bottom');
     const track = node('div', 'track');
-    const progress = slider('progress', 'Posición del vídeo', 1, 0.1);
+    const progress = slider('progress', uiText('Posición del vídeo'), 1, 0.1);
     const preview = node('span', 'preview');
     const destination = node('strong');
     const distance = node('small');
@@ -535,27 +559,27 @@
     const clock = node('span', 'time', '0:00');
     const endTime = node('span', 'duration', ' / 0:00');
     const controls = node('div', 'controls');
-    const toggle = btn('play', 'Reproducir (espacio)', 'play', togglePlay, 22);
-    const rewind = btn('rewind', 'Retroceder 10 segundos (J)', 'back10', () => skip(-10), 29);
-    const fast = btn('forward', 'Avanzar 10 segundos (L)', 'forward10', () => skip(10), 29);
+    const toggle = btn('play', uiText('Reproducir (espacio)'), 'play', togglePlay, 22);
+    const rewind = btn('rewind', uiText('Retroceder 10 segundos (J)'), 'back10', () => skip(-10), 29);
+    const fast = btn('forward', uiText('Avanzar 10 segundos (L)'), 'forward10', () => skip(10), 29);
     const audio = node('div', 'audio');
-    const silence = btn('mute', 'Silenciar (M)', 'volume', toggleMute, 23);
-    const level = slider('volume', 'Volumen', 1, 0.01);
+    const silence = btn('mute', uiText('Silenciar (M)'), 'volume', toggleMute, 23);
+    const level = slider('volume', uiText('Volumen'), 1, 0.01);
     const prev = standalone ? null : btn('prev', previousLabel + ' (P)', 'prev', () => playEpisode(item.prev), 22);
     const next = standalone ? null : btn('next', nextLabel + ' (N)', 'next', () => playEpisode(item.next), 19);
-    next?.prepend(node('span', '', 'Siguiente'));
-    const rate = btn('rate', 'Velocidad de reproducción', 'speed', () => openSettings(true,true,rate),19);
+    next?.prepend(node('span', '', uiText('Siguiente')));
+    const rate = btn('rate', uiText('Velocidad de reproducción'), 'speed', () => openSettings(true,true,rate),19);
     const rateLabel = node('span');
     rate.append(rateLabel);
     function showRate() {
-      const label=String(speed).replace('.',',')+'×';
+      const label=speedLabel(speed);
       rateLabel.textContent=label;
       rate.classList.toggle('np-modified',speed!==1);
-      rate.title='Velocidad de reproducción · '+label;
+      rate.title=uiText('Velocidad de reproducción · ')+label;
       rate.setAttribute('aria-label', rate.title);
     }
     showRate();
-    const full = btn('fullscreen', 'Pantalla completa (F)', 'fullscreen', fullscreen);
+    const full = btn('fullscreen', uiText('Pantalla completa (F)'), 'fullscreen', fullscreen);
     audio.append(silence, level);
     track.append(progress, preview);
     controls.append(toggle, rewind, fast, audio, clock, endTime, node('div', 'spacer'));
@@ -571,7 +595,7 @@
         prev.hidden=!item.prev;
         next.hidden=!item.next;
         const following = next.querySelector('span');
-        following.textContent = parts ? 'Parte' : 'Episodio';
+        following.textContent = parts ? uiText('Parte') : uiText('Episodio');
         if (item.next) {
           following.append(node('b','target',String(item.next)));
           next.setAttribute('aria-label',nextLabel+' · '+item.next+' (N)');
@@ -586,15 +610,15 @@
     bottom.append(track, controls);
 
     const center = node('div', 'center');
-    const bigPlay = btn('big', 'Reproducir', 'play', togglePlay, 32);
+    const bigPlay = btn('big', uiText('Reproducir'), 'play', togglePlay, 32);
     const loading = host.querySelector('.np-intro .np-loading') || nekoLoader(icon, item);
     const orbit = node('div', 'orbit');
     orbit.setAttribute('aria-hidden', 'true');
     const loadText=loading.querySelector('span');
     const buffering = node('div', 'buffering');
     buffering.setAttribute('role', 'status');
-    buffering.setAttribute('aria-label', 'Cargando vídeo');
-    const stalledText=node('span','interruption','Recuperando la reproducción…');
+    buffering.setAttribute('aria-label', uiText('Cargando vídeo'));
+    const stalledText=node('span','interruption',uiText('Recuperando la reproducción…'));
     stalledText.hidden=true;
     buffering.append(orbit,stalledText);
     const message = node('div', 'message');
@@ -603,7 +627,7 @@
     const panel = node('section', 'panel');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal','true');
-    panel.setAttribute('aria-label', 'Ajustes de reproducción');
+    panel.setAttribute('aria-label', uiText('Ajustes de reproducción'));
     panel.hidden = true;
     panel.id='np-playback-options';
     for (const trigger of [gear,quality,rate]){
@@ -612,8 +636,8 @@
       trigger.setAttribute('aria-expanded','false');
     }
     const panelHead = node('div', 'panel-head');
-    const closePanel = btn('close', 'Cerrar ajustes', 'close', () => openSettings(false, true), 20);
-    const panelTitle=node('strong', '', 'Reproducción');
+    const closePanel = btn('close', uiText('Cerrar ajustes'), 'close', () => openSettings(false, true), 20);
+    const panelTitle=node('strong', '', uiText('Reproducción'));
     panelTitle.prepend(icon('filter',21));
     panelHead.append(panelTitle, closePanel);
     const options = node('div', 'options');
@@ -625,10 +649,10 @@
       health.append(box);
       return value;
     };
-    const resolution=gauge('quality','Resolución');
-    const latency=gauge('clock','Arranque');
-    const buffer=gauge('buffer','Búfer');
-    const cuts=gauge('signal','Cortes');
+    const resolution=gauge('quality',uiText('Resolución'));
+    const latency=gauge('clock',uiText('Arranque'));
+    const buffer=gauge('buffer',uiText('Búfer'));
+    const cuts=gauge('signal',uiText('Cortes'));
     panel.append(panelHead);
     if(api.download){
       const save=btn('download',saveLabel,'download',download,20);
@@ -642,7 +666,7 @@
     if(!staged)player.append(frame);
     const stickers=node('div','reactions');
     stickers.setAttribute('role','log');
-    stickers.setAttribute('aria-label','Reacciones');
+    stickers.setAttribute('aria-label',uiText('Reacciones'));
     const expiry=new Map();
     function removeSticker(sticker){
       clearTimeout(expiry.get(sticker));
@@ -684,7 +708,7 @@
       if(value!=='media'){output.close();cancelDownload()}
       clearTimeout(stallTimer);
       if (value === 'loading') stallTimer = setTimeout(()=>{
-        if (!disposed && mode==='loading')loadText.textContent='Esperando el vídeo…';
+        if (!disposed && mode==='loading')loadText.textContent=uiText('Esperando el vídeo…');
       }, 8500);
       mode = value;
       pulse();
@@ -702,7 +726,7 @@
       if(video)pulse();
       player.classList.toggle('np-paused', paused);
       updateEstimate();
-      changeIcon(toggle, paused ? 'play' : 'pause', paused ? 'Reproducir (espacio)' : 'Pausar (espacio)', 22);
+      changeIcon(toggle, paused ? 'play' : 'pause', paused ? uiText('Reproducir (espacio)') : uiText('Pausar (espacio)'), 22);
       showUI();
     }
 
@@ -722,7 +746,7 @@
         waitTimer = setTimeout(() => {
           if(disposed||mode!=='media'||!waiting)return;
           player.classList.add('np-wait');
-          // Los cortes breves pueden comenzar y acabar entre dos sondeos.
+          // Brief stalls can start and end between polls.
           if(attempt.interruptionBudget)checkDelay();
         }, 360);
       } else {
@@ -790,16 +814,16 @@
       lastPaint=performance.now();
       const s=attempt.sample(video),format=s.height?s.height+'p':'—';
       quality.hidden=mode!=='media';
-      qualityText.textContent=offline?'Sin conexión':s.height?format:'Auto';
+      qualityText.textContent=offline?uiText('Sin conexión'):s.height?format:'Auto';
       quality.classList.toggle('strained',attempt.delay>=1.5);
-      quality.title=offline?'Sin conexión · '+format+' · Reproducción (I)':['Automático',format,'Calidad y conexión (I)'].join(' · ');
+      quality.title=offline?uiText('Sin conexión · ')+format+uiText(' · Reproducción (I)'):[uiText('Automático'),format,uiText('Calidad y conexión (I)')].join(' · ');
       quality.setAttribute('aria-label',quality.title);
       resolution.textContent=format;
       latency.textContent=attempt.loading?'—':seconds(s.load);
       buffer.textContent=video?seconds(metrics.ahead(video)/speed):'—';
-      buffer.title='Tiempo disponible a '+String(speed).replace('.',',')+'× sin recibir más datos';
+      buffer.title=uiText('Tiempo disponible a ')+decimal(speed)+uiText('× sin recibir más datos');
       cuts.textContent=attempt.loading?'—':String(attempt.cuts);
-      cuts.title='Tiempo en espera · '+seconds(s.wait);
+      cuts.title=uiText('Tiempo en espera · ')+seconds(s.wait);
       health.hidden=mode==='external';
     }
     function endAttempt(fail=false){
@@ -846,8 +870,8 @@
       if(disposed||mode==='error'||mode==='ended'||mode==='external'||opened||!currentKey)return false;
       if(document.hidden||navigator.onLine===false)return false;
       const minHeight=Number.isFinite(budget)&&router.priority==='quality'?metrics.heightOf(video):0;
-      // Primera sesión. Tras un bloqueo sin datos solo se prueba otra copia
-      // nativa del mismo idioma, sin descartar el último recurso disponible.
+      // On the first session, if loading stalls without data, try only another
+      // native copy in the same language and keep the last available fallback.
       if(untried&&(router.read(currentKey)||keepPaused||together()))return false;
       const rows=candidates();
       const best=router.replacement(untried?rows.filter(row=>!router.read(row.key)):rows,visited,provenOnly,item,{budget,minHeight});
@@ -883,8 +907,8 @@
         if(ahead>previousAhead+.25)lastTransfer=activeTime();
         previousAhead=ahead;
         const stalledFor=activeTime()-(seekSince??(waiting?stalledSince:0));
-        // Si aún llegan datos se respeta el plazo normal. Cambiar antes sólo
-        // cuando otra ruta ya demostró que puede arrancar más rápido.
+        // While data is arriving, honor the normal timeout. Switch early only
+        // when another route has already demonstrated faster startup.
         if((seekSince!==null||waiting&&stalledSince)&&stalledFor>5500&&ahead<.35&&
           activeTime()-lastTransfer>4000&&recover(true,stalledFor/1000))return;
         if(explicitSeek){
@@ -969,16 +993,16 @@
         box.append(wrap);
         choices.push(box);
       };
-      if(!offline)group('priority','Prioridad',[
-        ['Auto','auto','glint'],['Calidad','quality','quality'],['Fluidez','smooth','motion']
+      if(!offline)group('priority',uiText('Prioridad'),[
+        ['Auto','auto','glint'],[uiText('Calidad'),'quality','quality'],[uiText('Fluidez'),'smooth','motion']
       ].map(([label,v,glyph])=>[label,router.priority===v,()=>{
         if(router.priority===v)return;
         api.discard?.();
         router.priority=v;
         refreshSettings();
       },glyph]));
-      if (externalSource && variants.length>1) group('language','Idioma',variants.map((row,index)=>[
-        ({SUB:'Subtitulado',LAT:'Latino',DUB:'Doblado',EN:'Inglés',RAW:'Original sin subtítulos'})[row.lang]||row.lang,index===variant,
+      if (externalSource && variants.length>1) group('language',uiText('Idioma'),variants.map((row,index)=>[
+        ({SUB:uiText('Subtitulado'),LAT:uiText('Latino'),DUB:uiText('Doblado'),EN:uiText('Inglés'),RAW:uiText('Original sin subtítulos')})[row.lang]||row.lang,index===variant,
         ()=>{
           if(index===variant)return;
           api.discard?.();
@@ -988,9 +1012,8 @@
           changeSource(()=>{variant=index;selectRemote()});
         }
       ]));
-      if(langs.length>1)group('language', 'Idioma', langs.map(lang => [
-        lang.text.trim().replace(/Japones/i, 'Japonés').replace(/Espanol/i, 'Español')
-          .replace(/ Sub\. Español/i, ' · Subtítulos en español'),
+      if(langs.length>1)group('language', uiText('Idioma'), langs.map(lang => [
+        trackLabel(lang.text),
         lang.selected, () => {
           if (lang.selected) return;
           api.discard?.();
@@ -1005,21 +1028,21 @@
           });
         }
       ]));
-      if (mode === 'media') group('speed', 'Velocidad', rates.map(rate =>
-        [String(rate).replace('.', ',') + '×', speed === rate, () => {
+      if (mode === 'media') group('speed', uiText('Velocidad'), rates.map(rate =>
+        [speedLabel(rate), speed === rate, () => {
           if(rate!==speed)duoAction('rate',{speed:rate});
           setRate(rate);
         }]));
       const summary=node('div','route-summary');
-      const label=node('span','',offline?'Archivo local':'Conexión');
+      const label=node('span','',offline?uiText('Archivo local'):uiText('Conexión'));
       label.prepend(icon(offline?'download':'signal',16));
-      summary.append(label,node('strong','',offline?'Sin conexión':mode==='error'?'Interrumpida':mode==='loading'?'Conectando…':'Automática'));
+      summary.append(label,node('strong','',offline?uiText('Sin conexión'):mode==='error'?uiText('Interrumpida'):mode==='loading'?uiText('Conectando…'):uiText('Automática')));
       choices.push(summary);
       if(!offline)choices.push(node('p','help',({
-        auto:'Neko equilibra resolución, tiempo de inicio y estabilidad.',
-        smooth:'Neko prioriza empezar pronto y evitar interrupciones.',
-        quality:'Neko busca la mayor resolución estable.'
-      })[router.priority]+' La preferencia se aplica en la próxima conexión.'));
+        auto:uiText('Neko equilibra resolución, tiempo de inicio y estabilidad.'),
+        smooth:uiText('Neko prioriza empezar pronto y evitar interrupciones.'),
+        quality:uiText('Neko busca la mayor resolución estable.')
+      })[router.priority]+uiText(' La preferencia se aplica en la próxima conexión.')));
       options.replaceChildren(...choices);
       if (focusName) {
         const replacement=[...options.querySelectorAll('button')].find(b =>
@@ -1028,8 +1051,8 @@
       }
     }
 
-    // La hora de salida se ajusta al adelantar, pausar o cambiar de velocidad.
-    // Se actualiza con el vídeo, sin mantener otro temporizador activo.
+    // Adjust the finish time on seek, pause, or playback speed change.
+    // Update it with the video instead of running another timer.
     let estimateKey = '';
     function updateEstimate(at = video?.currentTime) {
       if (!estimate) return;
@@ -1046,12 +1069,12 @@
       estimateKey = key;
       if (paused) {
         estimate.removeAttribute('title');
-        ending.textContent = mins === 1 ? 'Queda 1 min' : 'Quedan ' + mins + ' min';
+        ending.textContent = mins === 1 ? uiText('Queda 1 min') : uiText('Quedan {minutes} min').replace('{minutes}', String(mins));
       } else {
         const timing = NekoCinema.timing(item, {duration:total, seconds:at}, false, speed, new Date(now));
         if (!timing) { estimate.hidden = true; estimateKey = ''; return; }
-        estimate.title = 'Hora aproximada a ' + String(speed).replace('.', ',') + '×, sin pausas';
-        ending.textContent = 'Termina ' + (timing.tomorrow ? 'mañana ' : '') + 'a las ' + timing.end;
+        estimate.title = uiText('Hora aproximada a ') + decimal(speed) + uiText('×, sin pausas');
+        ending.textContent = uiText('Termina ') + (timing.tomorrow ? uiText('mañana ') : '') + uiText('a las ') + timing.end;
       }
     }
     function bufferTrack(media,total){
@@ -1085,7 +1108,7 @@
       progress.max = total || 1;
       progress.disabled = !total;
       progress.value = t;
-      progress.setAttribute('aria-valuetext', time(t) + ' de ' + time(total));
+      progress.setAttribute('aria-valuetext', time(t) + uiText(' de ') + time(total));
       progress.style.setProperty('--np-fill', (total ? 100 * t / total : 0) + '%');
       const paint=bufferTrack(video,total);
       if(bufferPaint!==paint){
@@ -1160,8 +1183,8 @@
       if (!video || !duration()) return;
       const now=performance.now(),dest=clamp((pendingJump??video.currentTime)+change,duration());
       const local=metrics.ahead(video,dest)>=Math.min(.25,duration()-dest);
-      // No abortar una descarga por cada pulsación. El reloj sigue los toques
-      // al instante y WebKit recibe el último destino de la ráfaga.
+      // Avoid aborting a download on each tap. The clock follows taps
+      // immediately and WebKit receives the final target in the burst.
       if(!offline&&!together()&&!video.paused&&!output.active&&!local){
         if(pendingJump===null)jumpStart=now;
         pendingJump=dest;
@@ -1182,7 +1205,7 @@
         playback.volume = volume = video.volume;
       }
       const silent = muted || volume === 0;
-      changeIcon(silence, silent ? 'mute' : 'volume', silent ? 'Activar sonido (M)' : 'Silenciar (M)', 23);
+      changeIcon(silence, silent ? 'mute' : 'volume', silent ? uiText('Activar sonido (M)') : uiText('Silenciar (M)'), 23);
       level.value = silent ? 0 : volume;
       const pct = Math.round(Number(level.value) * 100) + '%';
       level.style.setProperty('--np-fill', pct);
@@ -1208,8 +1231,8 @@
     function updateFull(value) {
       isFull = value;
       const ext=top.querySelector('.np-outside-full');
-      if(ext) changeIcon(ext,isFull?'exitfull':'fullscreen',isFull?'Salir de pantalla completa':'Pantalla completa',22);
-      changeIcon(full, isFull ? 'exitfull' : 'fullscreen', isFull ? 'Salir de pantalla completa (F)' : 'Pantalla completa (F)');
+      if(ext) changeIcon(ext,isFull?'exitfull':'fullscreen',isFull?uiText('Salir de pantalla completa'):uiText('Pantalla completa'),22);
+      changeIcon(full, isFull ? 'exitfull' : 'fullscreen', isFull ? uiText('Salir de pantalla completa (F)') : uiText('Pantalla completa (F)'));
     }
 
     function updateCancelShortcut(){
@@ -1217,7 +1240,7 @@
       if(!stop)return;
       if(mini())stop.removeAttribute('aria-keyshortcuts');
       else stop.setAttribute('aria-keyshortcuts','Escape');
-      stop.title='Cancelar reproducción automática'+(mini()?'':' (Esc)');
+      stop.title=uiText('Cancelar reproducción automática')+(mini()?'':' (Esc)');
     }
     function sizeHeading(){
       const short=mini() && innerWidth<440 && !standalone;
@@ -1230,7 +1253,7 @@
       if(opened)openSettings(false);
       output.close();
       updateCancelShortcut();
-      changeIcon(outsideMini,small?'expandVideo':'miniVideo',small?'Volver a la ventana normal (Esc)':miniLabel,22);
+      changeIcon(outsideMini,small?'expandVideo':'miniVideo',small?uiText('Volver a la ventana normal (Esc)'):miniLabel,22);
       outsideMini.setAttribute('aria-keyshortcuts',small?'Escape Meta+Shift+M':'Meta+Shift+M');
       const active=player.getRootNode().activeElement;
       if(active&&player.contains(active)&&!active.offsetWidth)player.focus({preventScroll:true});
@@ -1367,9 +1390,9 @@
         requestPlay();
       };
       const finale = node('div', 'finale');
-      const heading = following ? nextLabel : item.source==='local'&&format==='single' ? 'Fin del vídeo' : format==='film' || parts ? 'Fin de la película' :
-        standalone ? ({OVA:'Fin de la OVA', ONA:'Fin de la ONA', Corto:'Fin del corto'})[NekoCinema.title(item,format)] || 'Fin del especial' :
-        'Fin del episodio';
+      const heading = following ? nextLabel : item.source==='local'&&format==='single' ? uiText('Fin del vídeo') : format==='film' || parts ? uiText('Fin de la película') :
+        standalone ? ({OVA:uiText('Fin de la OVA'), ONA:uiText('Fin de la ONA'), [uiText('Corto')]:uiText('Fin del corto')})[NekoCinema.title(item,format)] || uiText('Fin del especial') :
+        uiText('Fin del episodio');
       const kicker = node('h2', 'kicker', heading);
       kicker.prepend(icon(following ? 'next' : 'check', 21));
       finale.append(kicker);
@@ -1391,10 +1414,10 @@
       const series = node('p', 'series', item.title);
       series.title = item.title;
       if (series.textContent.length > 45) series.classList.add('np-long');
-      const row = actions(following ? 'Ver ahora' : offline ? 'Descargas' : credits ? 'Volver a la ficha' : 'Ver episodios',
+      const row = actions(following ? uiText('Ver ahora') : offline ? uiText('Descargas') : credits ? uiText('Volver a la ficha') : uiText('Ver episodios'),
         following ? 'play' : offline ? 'download' : credits ? 'cinema' : 'episodes',
         following ? ()=>playEpisode(following) : openDetails,
-        parts ? 'Repetir parte' : 'Volver a ver', 'refresh', replay);
+        parts ? uiText('Repetir parte') : uiText('Volver a ver'), 'refresh', replay);
       finale.append(series, row);
       message.replaceChildren(finale);
       row.querySelector('.np-primary').focus({preventScroll:true});
@@ -1406,7 +1429,7 @@
       if(media)rejectedMedia.add(media);
       if(currentKey){
         router.reject(currentKey,item);
-        // Un recurso equivocado descarta esta copia, no mide el ancho de banda.
+        // Reject this copy if the asset is wrong. That says nothing about bandwidth.
         completed=true;
       }
       if(video)unbind();
@@ -1419,9 +1442,9 @@
         if(opened)openSettings(false);
         unbind();
         setMode('error');
-        message.replaceChildren(icon('download',37),node('h2','','No se pudo abrir la copia'),
-          node('p','','Comprueba que el archivo siga disponible en Descargas.'),
-          actions('Volver','back',()=>api.back(),api.download?'Descargas':'','download',download));
+        message.replaceChildren(icon('download',37),node('h2','',uiText('No se pudo abrir la copia')),
+          node('p','',uiText('Comprueba que el archivo siga disponible en Descargas.')),
+          actions(uiText('Volver'),'back',()=>api.back(),api.download?uiText('Descargas'):'','download',download));
         message.querySelector('.np-primary').focus({preventScroll:true});
         return;
       }
@@ -1445,9 +1468,9 @@
           frame.removeAttribute('src');
         }else if(stream&&!access(stream))stream.removeAttribute('src');
       }
-      message.replaceChildren(icon('signal',37),node('h2', '', 'No se pudo reproducir'),
-        node('p', '', navigator.onLine===false?'Parece que no tienes conexión.':invalid?'El vídeo disponible no coincide con la ficha. Se conservó tu posición.':'Vuelve a intentarlo en unos instantes.'),
-        actions('Reintentar', 'refresh', loadEpisode, variants.length>1||available().language?.options.length>1?'Ajustes':'', 'gear', e => openSettings(true,true,e.currentTarget)));
+      message.replaceChildren(icon('signal',37),node('h2', '', uiText('No se pudo reproducir')),
+        node('p', '', navigator.onLine===false?uiText('Parece que no tienes conexión.'):invalid?uiText('El vídeo disponible no coincide con la ficha. Se conservó tu posición.'):uiText('Vuelve a intentarlo en unos instantes.')),
+        actions(uiText('Reintentar'), 'refresh', loadEpisode, variants.length>1||available().language?.options.length>1?uiText('Ajustes'):'', 'gear', e => openSettings(true,true,e.currentTarget)));
       message.querySelector('.np-primary')?.focus({preventScroll:true});
     }
 
@@ -1584,8 +1607,8 @@
         syncTimeline();
       });
       on('waiting', () => {
-        // attempt.seek() suspende el contador hasta reanudar. Si vuelve a
-        // detenerse después de avanzar, el corte sí cuenta desde ese instante.
+        // attempt.seek() suspends the timer until playback resumes. If playback
+        // stalls again after advancing, count the interruption from that point.
         if(!media.paused&&!media.seeking&&!document.hidden)attempt.waiting();
         setWaiting(true,!media.paused&&!media.ended);
       });
@@ -1640,7 +1663,7 @@
       prepared=false;
       attempt=metrics.attempt(activeTime);
       if(row)identify(row);
-      loadText.textContent=switching?'Recuperando la reproducción…':loadingLabel(format, resume>0);
+      loadText.textContent=switching?uiText('Recuperando la reproducción…'):loadingLabel(format, resume>0);
       setMode('loading');
       deadline = activeTime() + 28000;
       fn();
@@ -1746,7 +1769,7 @@
           current = inside.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])');
         }
         if(movie&&movie!==video&&(changingFrom===movie||rejectedMedia.has(movie))){
-          // Un cambio de servidor puede tardar en reemplazar el iframe anterior.
+          // Switching servers may take time to replace the previous iframe.
           if(attempt.elapsed>4){failed();return}
         }else if(movie&&(movie.ownerDocument.readyState!=='loading'||movie.readyState)){
           changingFrom=null;
@@ -1770,7 +1793,7 @@
       if (!duration()) return;
       const rect = progress.getBoundingClientRect();
       if (!rect.width) return;
-      // El recorrido efectivo del control nativo empieza en el centro del tirador.
+      // The native slider’s effective range starts at the center of its thumb.
       const thumb = parseFloat(getComputedStyle(progress).getPropertyValue('--np-knob')) || 0;
       const span = Math.max(1,rect.width-thumb);
       const part = clamp((event.clientX - rect.left - thumb/2) / span);
@@ -1801,7 +1824,7 @@
       clock.textContent = time(Number(progress.value));
       updateEstimate(Number(progress.value));
       progress.style.setProperty('--np-fill', 100 * progress.value / progress.max + '%');
-      progress.setAttribute('aria-valuetext', clock.textContent + ' de ' + time(duration()));
+      progress.setAttribute('aria-valuetext', clock.textContent + uiText(' de ') + time(duration()));
       if (!dragging) commitPosition();
     });
     watch(progress, 'change', () => {

@@ -41,8 +41,8 @@ private struct TVMark:View {
     }
 }
 
-// El contenido del mando se construye a partir de los mismos pulsos que la
-// miniatura. Un receptor inalámbrico solo se señala cuando lo confirma WebKit.
+// Build the remote from the same pulses as the mini player. Indicate
+// a wireless receiver only when WebKit confirms one.
 struct TVControls:View {
     @ObservedObject var controller:TVController
     @ObservedObject var output:TVWindow
@@ -62,10 +62,10 @@ struct TVControls:View {
         b.watching && (desk.current?.mode=="media" || desk.current?.mode=="channel")
     }
     private var headline:String {
-        if output.active {return output.target?.localizedName ?? "Pantalla externa"}
-        if b.wireless {return "AirPlay conectado"}
-        if controller.busy {return "Moviendo el vídeo…"}
-        return screens.isEmpty ? "Reproduciendo en el Mac":"Elige una pantalla"
+        if output.active {return output.target?.localizedName ?? NekoLanguage.text("External display")}
+        if b.wireless {return NekoLanguage.text("AirPlay connected")}
+        if controller.busy {return NekoLanguage.text("Moving video…")}
+        return screens.isEmpty ? NekoLanguage.text("Playing on Mac"):NekoLanguage.text("Choose a display")
     }
     private func info(_ text:String)->some View {
         Text(text).font(.system(size:13)).lineSpacing(2).foregroundStyle(lightInk)
@@ -100,13 +100,13 @@ struct TVControls:View {
         HStack(spacing:12){
             TVMark(active:active)
             VStack(alignment:.leading,spacing:3){
-                Text(active ? "Mando":"Transmitir").font(.system(size:23,weight:.heavy)).tracking(-0.7)
+                Text(active ? NekoLanguage.text("Remote"):NekoLanguage.text("Cast")).font(.system(size:23,weight:.heavy)).tracking(-0.7)
                 Text(headline).font(.system(size:13,weight:.medium)).foregroundStyle(active ? aqua:lightInk)
                     .lineLimit(1).help(headline)
             }
             Spacer(minLength:0)
             if controller.busy {ProgressView().controlSize(.small)}
-            let label=output.active ? "Reducir el mando":"Ocultar el mando"
+            let label=output.active ? NekoLanguage.text("Minimize remote"):NekoLanguage.text("Hide remote")
             Button {controller.collapse()} label:{Image(systemName:"chevron.down")}
                 .help(label).accessibilityLabel(label)
         }.padding(.bottom,5)
@@ -118,7 +118,7 @@ struct TVControls:View {
     @ViewBuilder private var controls:some View {
         if let item=desk.current,canDrive {
             VStack(alignment:.leading,spacing:9) {
-                Text(verbatim:titles ? item.title:"Vídeo en curso").font(.system(size:17,weight:.bold))
+                Text(verbatim:titles ? item.title:NekoLanguage.text("Video playing")).font(.system(size:17,weight:.bold))
                     .lineLimit(2).frame(maxWidth:.infinity,alignment:.leading)
                 if item.duration>0 {
                     HStack(spacing:10){
@@ -131,19 +131,19 @@ struct TVControls:View {
                         }.frame(height:4)
                         Text(clock(item.duration))
                     }.font(.caption.monospacedDigit()).foregroundStyle(lightInk)
-                    .accessibilityElement(children:.ignore).accessibilityLabel("Avance")
-                    .accessibilityValue(clock(item.seconds)+" de "+clock(item.duration))
+                    .accessibilityElement(children:.ignore).accessibilityLabel(NekoLanguage.text("Playback progress"))
+                    .accessibilityValue(clock(item.seconds)+NekoLanguage.text(" of ")+clock(item.duration))
                 }
                 HStack(spacing:8){
-                    if item.previous {tool("Anterior","backward.end.fill"){b.command("previous")}}
-                    tool("Retroceder 10 segundos","gobackward.10"){b.command("rewind")}
-                    tool(item.paused ? "Reproducir":"Pausar",item.paused ? "play.fill":"pause.fill",large:true){b.command("toggle")}
-                    tool("Avanzar 10 segundos","goforward.10"){b.command("forward")}
-                    if item.next {tool("Siguiente","forward.end.fill"){b.command("next")}}
+                    if item.previous {tool(NekoLanguage.text("Previous"),"backward.end.fill"){b.command("previous")}}
+                    tool(NekoLanguage.text("Back 10 seconds"),"gobackward.10"){b.command("rewind")}
+                    tool(item.paused ? NekoLanguage.text("Play"):NekoLanguage.text("Pause playback"),item.paused ? "play.fill":"pause.fill",large:true){b.command("toggle")}
+                    tool(NekoLanguage.text("Forward 10 seconds"),"goforward.10"){b.command("forward")}
+                    if item.next {tool(NekoLanguage.text("Next"),"forward.end.fill"){b.command("next")}}
                 }.frame(maxWidth:.infinity)
             }.padding(13).background(aqua.opacity(0.065),in:RoundedRectangle(cornerRadius:16))
         } else {
-            info("Usa los controles del vídeo en la pantalla de destino.")
+            info(NekoLanguage.text("Use the video controls on the destination display."))
         }
     }
     private var remote:some View {
@@ -153,17 +153,17 @@ struct TVControls:View {
                 Button {b.onDuo?("duo",nil)}label:{
                     HStack(spacing:6){
                         Image(nsImage:NekoMark.together).renderingMode(.original).accessibilityHidden(true)
-                        Text("Ver juntos")
+                        Text(NekoLanguage.text("Watch Together"))
                     }.padding(.horizontal,10)
                 }
                 Spacer()
                 SleepOptions(b:b,desk:desk).menuStyle(.borderlessButton).fixedSize()
             }
             if output.active {
-                action("Volver al Mac","macbook",aqua){controller.restore()}
+                action(NekoLanguage.text("Return to Mac"),"macbook",aqua){controller.restore()}
             } else {
-                action("Cambiar AirPlay o volver al Mac","airplayvideo",aqua){controller.picker()}
-                info("Selecciona este Mac en la lista de AirPlay para dejar de transmitir.")
+                action(NekoLanguage.text("Change AirPlay device or return to Mac"),"airplayvideo",aqua){controller.picker()}
+                info(NekoLanguage.text("Select this Mac in the AirPlay list to stop casting."))
             }
         }
     }
@@ -172,7 +172,7 @@ struct TVControls:View {
             ScrollView {
                 VStack(spacing:6){
                     ForEach(Array(screens.enumerated()),id:\.offset){_,screen in
-                        choice(screen.localizedName,"Mover el vídeo y dejar el mando aquí","tv",aqua) {
+                        choice(screen.localizedName,NekoLanguage.text("Move the video and keep the remote here"),"tv",aqua) {
                             controller.send(to:screen)
                         }.disabled(controller.busy)
                     }
@@ -180,40 +180,40 @@ struct TVControls:View {
             }.frame(height:min(120,CGFloat(screens.count*64-6)))
         }
         if b.supportsAirPlay {
-            choice("AirPlay de vídeo","Elegir el receptor en el reproductor","airplayvideo",aqua){controller.picker()}
+            choice(NekoLanguage.text("Video AirPlay"),NekoLanguage.text("Choose the receiver in the player"),"airplayvideo",aqua){controller.picker()}
         }
-        choice("Conectar una pantalla","Apple TV, HDMI, Smart TV o iPad","display.2",flame,expanded:guide == .connect){
+        choice(NekoLanguage.text("Connect a display"),NekoLanguage.text("Apple TV, HDMI, smart TV or iPad"),"display.2",flame,expanded:guide == .connect){
             guide=guide == .connect ? nil:.connect
         }
         if guide == .connect {
-            info("Conecta el cable HDMI o usa Duplicar pantalla en el Centro de control. Elige ampliar el escritorio. La pantalla aparecerá arriba. Con iPad, usa Sidecar.")
-            action("Abrir Pantallas","display",nil){controller.settings(.screens)}
+            info(NekoLanguage.text("Connect an HDMI cable or use Screen Mirroring in Control Center. Choose to extend your desktop. Your display will appear above. For iPad, use Sidecar."))
+            action(NekoLanguage.text("Open Displays"),"display",nil){controller.settings(.screens)}
         }
-        choice("Google Cast","Chromecast o Google TV con Chrome","rectangle.on.rectangle",flame,expanded:guide == .chrome){
+        choice("Google Cast",NekoLanguage.text("Chromecast or Google TV with Chrome"),"rectangle.on.rectangle",flame,expanded:guide == .chrome){
             guide=guide == .chrome ? nil:.chrome
         }
         if guide == .chrome {
             if TVController.chrome != nil {
-                info("Elige solo la ventana de Neko y transmite la pestaña desde Chrome. El sonido sigue en el Mac. Lo que abras dentro de esa ventana también se verá.")
-                action("Abrir en Google Chrome","arrow.up.right.square",flame){controller.chromeCast()}
-            } else {info("Necesitas Google Chrome en este Mac y un receptor Google Cast en la misma red.")}
+                info(NekoLanguage.text("Select only the Neko window and cast the tab in Chrome. Sound stays on your Mac. Anything you open in that window will be visible."))
+                action(NekoLanguage.text("Open in Google Chrome"),"arrow.up.right.square",flame){controller.chromeCast()}
+            } else {info(NekoLanguage.text("You need Google Chrome on this Mac and a Google Cast receiver on the same network."))}
         }
         if guide==nil && screens.isEmpty {
-            info("Al ampliar el escritorio, el vídeo va al televisor y el mando se queda aquí. Al duplicar, también se verá el escritorio.")
+            info(NekoLanguage.text("Extend the desktop to move video to the TV and keep the remote here. Mirroring also shows your desktop."))
         }
     }
     private var compactControls:some View {
         HStack(spacing:9){
-            tool("Ampliar el mando","chevron.up"){controller.collapse()}
+            tool(NekoLanguage.text("Expand remote"),"chevron.up"){controller.collapse()}
             Spacer(minLength:0)
             if canDrive {
-                tool("Retroceder 10 segundos","gobackward.10"){b.command("rewind")}
+                tool(NekoLanguage.text("Back 10 seconds"),"gobackward.10"){b.command("rewind")}
                 let paused=desk.current?.paused==true
-                tool(paused ? "Reproducir":"Pausar",paused ? "play.fill":"pause.fill",large:true){b.command("toggle")}
-                tool("Avanzar 10 segundos","goforward.10"){b.command("forward")}
-            } else {Text("Mando de Neko").font(.headline)}
+                tool(paused ? NekoLanguage.text("Play"):NekoLanguage.text("Pause playback"),paused ? "play.fill":"pause.fill",large:true){b.command("toggle")}
+                tool(NekoLanguage.text("Forward 10 seconds"),"goforward.10"){b.command("forward")}
+            } else {Text(NekoLanguage.text("Neko remote")).font(.headline)}
             Spacer(minLength:0)
-            tool("Volver al Mac","macbook"){controller.restore()}
+            tool(NekoLanguage.text("Return to Mac"),"macbook"){controller.restore()}
         }
     }
     var body:some View {
@@ -225,10 +225,10 @@ struct TVControls:View {
             if active {remote} else {destinations}
             Divider().overlay(.white.opacity(0.1))
             HStack {
-                Button{controller.settings(.sound)}label:{Label("Salida de sonido",systemImage:"speaker.wave.2.fill")}
+                Button{controller.settings(.sound)}label:{Label(NekoLanguage.text("Sound output"),systemImage:"speaker.wave.2.fill")}
                 Spacer()
                 Text("⌘ ⇧ T").font(.system(size:13,weight:.bold,design:.rounded))
-                    .accessibilityLabel("Comando Mayúsculas T")
+                    .accessibilityLabel(NekoLanguage.text("Command Shift T"))
             }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).foregroundStyle(lightInk)
             }
         }

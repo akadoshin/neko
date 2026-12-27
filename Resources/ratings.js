@@ -1,14 +1,15 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const platform=NekoPlatforms
   const list=value=>Array.isArray(value)?value:[]
   const id=value=>Number.isSafeInteger(value)&&value>0&&value<10000000?value:0
   const count=n=>Number.isSafeInteger(n)&&n>0&&n<2000000000?n:0
   const sensitive=show=>!platform.safe(show)
   const names={imdb:'IMDb',mal:'MyAnimeList',ani:'AniList',jk:'JKAnime',av:'AnimeAV1',hl:'HentaiLA',ht:'Hentai.tv',tio:'TioAnime'}
-  const digits=new Intl.NumberFormat('es-CO',{minimumFractionDigits:1,maximumFractionDigits:2})
-  const decimal=new Intl.NumberFormat('es-CO',{minimumFractionDigits:1,maximumFractionDigits:1})
-  const votes=new Intl.NumberFormat('es-CO')
+  const digits=new Intl.NumberFormat(globalThis.NekoLocale?.english?'en-US':'es-CO',{minimumFractionDigits:1,maximumFractionDigits:2})
+  const decimal=new Intl.NumberFormat(globalThis.NekoLocale?.english?'en-US':'es-CO',{minimumFractionDigits:1,maximumFractionDigits:1})
+  const votes=new Intl.NumberFormat(globalThis.NekoLocale?.english?'en-US':'es-CO')
   function normalize(rating){
     if(!rating||!Number.isFinite(rating.score)||![10,100].includes(rating.scale)||
        rating.score<1||rating.score>rating.scale||rating.votes===0)return null
@@ -59,15 +60,15 @@
     const series=tv&&imdb?.scope==='series'
     if((movie&&imdb?.scope==='movie'||series)&&/^tt\d{7,12}$/.test(imdb.id)&&count(imdb.votes)){
       const ref=series&&(season||imdb.shared===true)
-      add('imdb',imdb,series?'Serie completa':'Película',ref)
+      add('imdb',imdb,series?uiText('Serie completa'):uiText('Película'),ref)
     }
     const malID=malKey(show,entry,editions)
     const local=[show,...editions].filter(row=>!!row&&sensitive(row)===sensitive(show)&&
       !(malID&&id(row.idMal)&&malID!==row.idMal))
     const mirror=local.find(row=>['av','hl'].includes(row.source)&&normalize(row.rating)&&(row===show||!id(row.idMal)||row.idMal===malID))
     const fromMAL=malID&&mal?.id===malID&&validCut(show,mal)&&count(mal.votes)&&normalize(mal)
-    if(fromMAL)add('mal',mal,'Vía Tenrai')
-    else if(mirror)add('mal',mirror.rating,'Vía '+names[mirror.source])
+    if(fromMAL)add('mal',mal,uiText('Vía Tenrai'))
+    else if(mirror)add('mal',mirror.rating,uiText('Vía ')+names[mirror.source])
     if(entry&&!sensitive(show)){
       const total=list(entry.stats?.scoreDistribution).reduce((sum,bin)=>sum+count(bin?.amount),0)
       add('ani',{score:entry.averageScore,scale:100,votes:total||count(entry.votes)||undefined},entry.averageScore+' / 100')
@@ -81,7 +82,7 @@
       const matches=v=>v&&Math.abs(v.value-value.value)<.0001
       const repeats=key==='jk'&&localMAL&&!value.votes&&(matches(localMAL)||matches(normalize(mirror?.rating)))
       const n=count(row.rating.episodes)
-      const note=n?'Media de '+n+(n===1?' episodio':' episodios'):repeats?'Coincide con '+(matches(localMAL)?'MyAnimeList':names[mirror.source]):'Ficha del catálogo'
+      const note=n?uiText('Media de ')+votes.format(n)+(n===1?uiText(' episodio'):uiText(' episodios')):repeats?uiText('Coincide con ')+(matches(localMAL)?'MyAnimeList':names[mirror.source]):uiText('Ficha del catálogo')
       add(key,row.rating,note,!!repeats)
     }
     const unique=rows.filter(row=>!row.reference)
@@ -134,12 +135,12 @@
       toggle.disabled=!rows.length
       if(!rows.length){
         reveal(false)
-        toggle.replaceChildren(icon('fullStar',18),el('span','review-search','Consultando valoraciones…'))
-        toggle.setAttribute('aria-label','Consultando valoraciones')
+        toggle.replaceChildren(icon('fullStar',18),el('span','review-search',uiText('Consultando valoraciones…')))
+        toggle.setAttribute('aria-label',uiText('Consultando valoraciones'))
         inner.replaceChildren()
         return
       }
-      const label=used>1?'Nota Neko':used===1?rows.find(r=>!r.reference).label:'IMDb · Serie'
+      const label=used>1?uiText('Nota Neko'):used===1?rows.find(r=>!r.reference).label:uiText('IMDb · Serie')
       const value=average??rows[0].value
       const rating=el('span','review-mark')
       const display=used>1?decimal.format(value):digits.format(value)
@@ -153,7 +154,7 @@
         if(rows.length===1||!row.reference||row.key==='imdb'){
           const cell=el('span','review-source')
           cell.dataset.kind=row.key
-          cell.append(el('span','',row.label+(row.key==='imdb'&&row.reference?' · Serie':'')))
+          cell.append(el('span','',row.label+(row.key==='imdb'&&row.reference?uiText(' · Serie'):'')))
           if(rows.length!==1)cell.append(el('b','',text))
           short.append(cell)
         }
@@ -165,25 +166,28 @@
         track.append(bar)
         track.setAttribute('aria-hidden','true')
         const right=el('span','review-context')
-        if(row.votes)right.append(el('span','review-votes',votes.format(row.votes)+(row.votes===1?' voto':' votos')))
+        if(row.votes)right.append(el('span','review-votes',votes.format(row.votes)+(row.votes===1?uiText(' voto'):uiText(' votos'))))
         if(row.detail)right.append(el('span','',row.detail))
-        if(row.reference&&row.key==='imdb')right.append(el('span','','Solo referencia'))
+        if(row.reference&&row.key==='imdb')right.append(el('span','',uiText('Solo referencia')))
         const score=el('strong','',text)
         score.append(el('small','',' / 10'))
         line.append(el('span','review-name',row.label),track,score,right)
         details.append(line)
       }
-      const total=el('span','review-count',rows.length+(rows.length===1?' fuente':' fuentes'))
+      const total=el('span','review-count',rows.length+(rows.length===1?uiText(' fuente'):uiText(' fuentes')))
       const end=el('span','review-arrow')
       end.append(icon('down',15))
       toggle.replaceChildren(rating,short,total,end)
-      const title=label+' · '+display+' de 10'
-      toggle.title=title+' · Comparar valoraciones'
-      toggle.setAttribute('aria-label','Valoraciones. '+title+'. '+total.textContent+'. Comparar puntuaciones')
-      if(used>1)details.append(el('div','review-note','Nota Neko · Promedio de '+used+' puntuaciones sobre 10, con el mismo peso por fuente.'))
-      if(rows.some(row=>row.key==='jk'&&row.reference))details.append(el('div','review-note','JKAnime repite una nota de MyAnimeList. Solo se cuenta una vez.'))
+      const title=label+' · '+display+uiText(' de 10')
+      toggle.title=title+uiText(' · Comparar valoraciones')
+      toggle.setAttribute('aria-label',uiText('Valoraciones. ')+title+'. '+total.textContent+uiText('. Comparar puntuaciones'))
+      if(used>1)details.append(el('div','review-note',uiText('Nota Neko · Promedio de ')+used+uiText(' puntuaciones sobre 10, con el mismo peso por fuente.')))
+      if(rows.some(row=>row.key==='jk'&&row.reference))details.append(el('div','review-note',uiText('JKAnime repite una nota de MyAnimeList. Solo se cuenta una vez.')))
       if(rows.some(row=>row.key==='imdb')){
-        const date=/^\d{4}-\d\d-\d\d$/.test(data.imdb.date)?' · '+data.imdb.date.split('-').reverse().join('/'):''
+        const rawDate=data.imdb.date
+        const stamp=/^\d{4}-\d\d-\d\d$/.test(rawDate)?new Date(rawDate+'T00:00:00Z'):null
+        const date=stamp&&Number.isFinite(stamp.getTime())&&stamp.toISOString().slice(0,10)===rawDate?
+          ' · '+stamp.toLocaleDateString(globalThis.NekoLocale?.english?'en-US':'es-CO',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}):''
         details.append(el('div','review-credit','Information courtesy of IMDb (https://www.imdb.com).'+date))
       }
       inner.replaceChildren(details)

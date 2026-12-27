@@ -1,5 +1,6 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste
   const rows=value=>Array.isArray(value)?value:[]
   const uid=x=>(x.source||'jk')+':'+x.slug
@@ -60,7 +61,7 @@
     function editorial(item){
       if(!state.assistantAI||!editions.size||!T.allowed(item))return
       const kind=NekoPlatforms.describe(item).kind
-      const type=kind==='movie'?'película':['tv','ona'].includes(kind)?'serie':''
+      const type=kind==='movie'?uiText('película'):['tv','ona'].includes(kind)?'serie':''
       return editions.get(editorialKey(item.title,item.year,type))
     }
     function rate(item,summary){
@@ -176,13 +177,13 @@
   function reception(summary){
     const distinct=rows(summary?.rows).filter(row=>!row.reference&&Number.isFinite(row.value))
     if(!distinct.length)return ''
-    if(distinct.length===1)return 'Una sola fuente con nota comparable, '+distinct[0].label+'.'
+    if(distinct.length===1)return uiText('Una sola fuente con nota comparable, ')+distinct[0].label+'.'
     const marks=distinct.map(row=>row.value)
     const delta=Math.max(...marks)-Math.min(...marks)
-    const number=n=>n.toFixed(1).replace('.',',')
-    return distinct.length+' fuentes comparables · '+number(summary.average)+'/10 de media. '+
-      'Las notas van de '+number(Math.min(...marks))+' a '+number(Math.max(...marks))+
-      (delta>=1.5?' y muestran diferencias de criterio.':'.')
+    const number=n=>n.toFixed(1).replace('.',globalThis.NekoLocale?.english?'.':',')
+    return distinct.length+uiText(' fuentes comparables · ')+number(summary.average)+uiText('/10 de media. ')+
+      uiText('Las notas van de ')+number(Math.min(...marks))+' a '+number(Math.max(...marks))+
+      (delta>=1.5?uiText(' y muestran diferencias de criterio.'):'.')
   }
   const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
   const unsafe=/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>@]|https?:|www\.|\/users\/|\/home\/|(?:\d[\s().-]*){7}|18\s*\+|\+\s*18\b|\b(?:neko1-|nekoguest\s|sk-|sess-|bearer\s|auth[_ -]?token|api[_ -]?key|private key|secret[_ -]?key)|\b(?:hentai\w*|ecchi|erotic[ao]?|nsfw|adults?|adult[ao]s?|explicit sex|sexo explicito|porn\w*|xxx|r[- ]?18|contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria)\b/u
@@ -205,7 +206,7 @@
     if(state.assistantCloud===false||state.assistantAI===false||!resolve&&!publicCard(item))return
     const node=el('section','nr-cloud')
     const header=el('div','nr-cloud-head'),intro=el('div','nr-cloud-intro')
-    const caption='Análisis de Mika en línea · Solo se envía la ficha pública a OpenAI o Anthropic.'
+    const caption=uiText('Análisis de Mika en línea · Solo se envía la ficha pública a OpenAI o Anthropic.')
     intro.append(el('small','',caption))
     const controls=el('div','nr-cloud-controls'),status=el('div','nr-cloud-status')
     status.setAttribute('role','status')
@@ -213,8 +214,8 @@
     results.setAttribute('aria-live','polite')
     const button=el('button','nr-deepen')
     button.type='button'
-    button.title='Mika analizará solo esta ficha pública a través de Neko.'
-    button.append(icon('glint',15),el('span','','Profundizar'))
+    button.title=uiText('Mika analizará solo esta ficha pública a través de Neko.')
+    button.append(icon('glint',15),el('span','',uiText('Profundizar')))
     controls.append(button)
     header.append(intro,controls)
     node.append(header,status,results)
@@ -238,18 +239,18 @@
       pending=job
       controls.setAttribute('aria-busy','true')
       button.disabled=true
-      const stop=el('button','nr-cloud-stop','Cancelar')
+      const stop=el('button','nr-cloud-stop',uiText('Cancelar'))
       stop.type='button'
       stop.prepend(icon('close',13))
       stop.onclick=cancel
-      status.replaceChildren(icon('spinner',14),el('span','','Mika está revisando la ficha…'),stop)
-      const fallback='No pude completar la lectura. Puedes seguir usando la ficha.'
+      status.replaceChildren(icon('spinner',14),el('span','',uiText('Mika está revisando la ficha…')),stop)
+      const fallback=uiText('No pude completar la lectura. Puedes seguir usando la ficha.')
       let error=''
       try{
         const current=resolve?await resolve():item
         if(!valid())return
         const card=current&&publicCard(current)
-        if(!card){error='Esta ficha aún no tiene una sinopsis pública apta para ampliar el análisis.';return}
+        if(!card){error=uiText('Esta ficha aún no tiene una sinopsis pública apta para ampliar el análisis.');return}
         job.sent=true
         const answer=JSON.parse(await call('secondOpinion',JSON.stringify({provider:'mika',...card})))
         if(!valid())return
@@ -274,26 +275,26 @@
         const favorite=card.genres.map(T.genre).find(g=>personal.genres.some(p=>p.name===g))
         const avoid=card.genres.map(T.genre).find(g=>state.avoidGenres.includes(g))
         const seed=topic&&personal.seeds.find(row=>!T.same(row,current)&&T.subjects(row).includes(topic))
-        const why=avoid?'Ten en cuenta que incluye '+avoid.toLowerCase()+', que prefieres evitar.':
-          seed?'Comparte «'+topic+'» con «'+seed.title+'», una de tus elecciones.':
-          topic?'El tema «'+topic+'» también aparece en tus elecciones.':
-          favorite?'Va con tu interés en '+favorite.toLowerCase()+'.':''
+        const why=avoid?uiText('Ten en cuenta que incluye ')+avoid.toLowerCase()+uiText(', que prefieres evitar.'):
+          seed?uiText('Comparte «')+topic+uiText('» con «')+seed.title+uiText('», una de tus elecciones.'):
+          topic?uiText('El tema «')+topic+uiText('» también aparece en tus elecciones.'):
+          favorite?uiText('Va con tu interés en ')+favorite.toLowerCase()+'.':''
         const meter=Number.isSafeInteger(answer.tokensIn)&&answer.tokensIn>0&&Number.isSafeInteger(answer.tokensOut)&&answer.tokensOut>0
         Object.assign(block.dataset,{model,provider,managed:'true',cached:String(answer.cached===true)})
         if(meter)Object.assign(block.dataset,{tokensIn:String(answer.tokensIn),tokensOut:String(answer.tokensOut)})
         const engine=el('details','nr-engine')
-        const origin=answer.cached?'Lectura guardada':'Cómo lo analicé'
+        const origin=answer.cached?uiText('Lectura guardada'):uiText('Cómo lo analicé')
         const label=el('summary','',origin)
         const source=provider==='anthropic'?'Anthropic':'OpenAI'
-        engine.append(label,el('small','',source+' · '+model+(meter?' · '+answer.tokensIn+' de entrada y '+answer.tokensOut+' de salida':'')+
-          (answer.cached?' · Sin otra consulta':'')+'. La relación con tus gustos se calcula en este dispositivo.'))
+        engine.append(label,el('small','',source+' · '+model+(meter?' · '+answer.tokensIn+uiText(' de entrada y ')+answer.tokensOut+uiText(' de salida'):'')+
+          (answer.cached?uiText(' · Sin otra consulta'):'')+'. La relación con tus gustos se calcula en este dispositivo.'))
         block.append(el('div','nr-line',note))
         if(why)block.append(el('div','nr-affinity',why))
         if(supported.length)block.append(tags)
         block.append(engine)
         results.append(block)
-        intro.firstElementChild.textContent=chat?card.title:'Una mirada más de cerca'
-        button.replaceChildren(icon('check',14),el('span','','Leído'))
+        intro.firstElementChild.textContent=chat?card.title:uiText('Una mirada más de cerca')
+        button.replaceChildren(icon('check',14),el('span','',uiText('Leído')))
         if(state.assistantAI)radar?.rememberReading?.(current,supported)
       }catch{error=fallback}
       finally{
@@ -327,8 +328,8 @@
       const summary=reviews?.summary()
       facts.textContent=reception(summary)
       const picks=summary?.panel
-      sample.textContent=picks?'En '+picks.count+' reseñas destacadas de AniList, la mediana es '+picks.median.toFixed(1).replace('.',',')+'/10. '+
-        (picks.spread>=3?'Las opiniones varían bastante. ':'')+'Se muestra aparte de la nota.':''
+      sample.textContent=picks?uiText('En ')+picks.count+uiText(' reseñas destacadas de AniList, la mediana es ')+picks.median.toFixed(1).replace('.',globalThis.NekoLocale?.english?'.':',')+'/10. '+
+        (picks.spread>=3?uiText('Las opiniones varían bastante. '):'')+uiText('Se muestra aparte de la nota.'):''
     }
     const render=analysis=>{
       if(closed||!line.isConnected)return
@@ -338,15 +339,15 @@
       const match=topics.find(t=>personal.topics.includes(t))
       const same=personal.genres.find(g=>rows(enriched.genres).some(t=>T.genre(t)===g.name))
       const disliked=rows(enriched.genres).map(T.genre).find(g=>state.avoidGenres.includes(g))
-      title.textContent=disliked?'Incluye un género que prefieres evitar, '+disliked.toLowerCase()+'.':
-        match?'También te interesa el tema «'+match+'».':
-        same?'Encaja con tu interés en '+same.name.toLowerCase()+'.':
-        state.genres.length?'Una opción fuera de tus géneros habituales.':'Una mirada a la ficha'
-      mode.textContent=analysis?.provider?'Lectura del índice de Mika':
-        analysis?'Sobre esta historia':loading?'Leyendo la sinopsis…':'Datos de catálogo'
+      title.textContent=disliked?uiText('Incluye un género que prefieres evitar, ')+disliked.toLowerCase()+'.':
+        match?uiText('También te interesa el tema «')+match+'».':
+        same?uiText('Encaja con tu interés en ')+same.name.toLowerCase()+'.':
+        state.genres.length?uiText('Una opción fuera de tus géneros habituales.'):uiText('Una mirada a la ficha')
+      mode.textContent=analysis?.provider?uiText('Lectura del índice de Mika'):
+        analysis?uiText('Sobre esta historia'):loading?uiText('Leyendo la sinopsis…'):uiText('Datos de catálogo')
       note.textContent=analysis?.line||''
       tags.replaceChildren(...topics.slice(0,4).map(t=>el('span','',t)))
-      if(enriched.trendRank)tags.append(el('span','','En tendencia en AniList'))
+      if(enriched.trendRank)tags.append(el('span','',uiText('En tendencia en AniList')))
       refresh()
       if(analysis&&state.assistantAI&&topics.length){
         let changed=false

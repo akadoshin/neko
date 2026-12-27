@@ -1,10 +1,10 @@
-"""Autocompletado de Neko en un proceso WebKit con almacenamiento desechable."""
+"""Neko autocomplete in a WebKit process with disposable storage."""
 from pathlib import Path
 from importlib.util import spec_from_file_location, module_from_spec
 import sys
 
 here=Path(__file__).resolve().parent
-# Se comparte el ejecutor, el compilador, los perfiles efímeros y la captura de Explorar.
+# Share the Explore runner, compiler, temporary profiles and screenshots.
 spec=spec_from_file_location("neko_explore_qa",here.parent/'Explore'/'check.py')
 runner=module_from_spec(spec)
 spec.loader.exec_module(runner)

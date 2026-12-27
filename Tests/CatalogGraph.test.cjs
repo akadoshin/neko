@@ -10,7 +10,7 @@ const projection={version:1,build:'12345678abcd4321',rows:rows.map((item,i)=>
 const {graph}=NekoTypeahead
 const index=NekoTypeahead.create(rows)
 
-test('Amplía alias de una edición local solo mientras esté activada la función',()=>{
+test('Local edition alias expansion requires permission',()=>{
   const find=state=>index.suggest('Foxtrot del jardín',{state})
   assert.deepEqual(find(profile),[])
   assert.equal(graph.install(projection,rows),true)
@@ -21,7 +21,7 @@ test('Amplía alias de una edición local solo mientras esté activada la funci�
   assert.deepEqual(graph.related({...rows[0],year:'2019'}),[])
   assert.deepEqual(graph.related({...rows[0],type:'Película'}),[])
 })
-test('Los permisos, exclusiones y filtros del perfil se aplican sin editar el grafo compartido',()=>{
+test('Profile permissions, exclusions and filters leave the shared graph intact',()=>{
   assert.ok(graph.install(projection,rows))
   const related=(overrides,accept)=>NekoAutocomplete.related(rows[0],{...profile,...overrides},accept)
   assert.deepEqual(related({avoidGenres:['Terror'],history:[rows[2]]}),[rows[3]])
@@ -30,7 +30,7 @@ test('Los permisos, exclusiones y filtros del perfil se aplican sin editar el gr
   assert.deepEqual(related({assistantAI:false}),[])
   assert.deepEqual(graph.related(rows[0]),rows.slice(1))
 })
-test('Un despliegue inválido no sustituye el índice válido ni introduce rutas desconocidas',()=>{
+test('Invalid deployments preserve the index and block unknown paths',()=>{
   assert.ok(graph.install(projection,rows))
   for(const value of [[-1],[4],[0],[1,1],['1']]){
     const invalid=structuredClone(projection)
@@ -53,7 +53,7 @@ function home(changes={},starters=homeRows){
   const state={...profile,learning:true,remember:true,genres:['Drama'],likes:[homeRows[0]],...changes}
   return NekoHome.prepare({home:{},state,starters})
 }
-test('Inicio cruza afinidades con gustos en el dispositivo y explica el cambio de orden',()=>{
+test('Home blends affinities and preferences on device and explains ranking changes',()=>{
   assert.ok(graph.install(projected,homeRows))
   const plan=home()
   assert.equal(plan.choices[0].slug,homeRows[3].slug)
@@ -65,7 +65,7 @@ test('Inicio cruza afinidades con gustos en el dispositivo y explica el cambio d
     assert.ok(!p.items.some(item=>p.card(item).recommendationReason.startsWith('Afinidad con')))
   }
 })
-test('La afinidad no sustituye filtros, descartes, abandonos ni familias',()=>{
+test('Affinity respects filters, dismissals, abandoned titles and families',()=>{
   assert.ok(graph.install(projected,homeRows))
   const ignored=homeRows[3]
   for(const state of [{dislikes:[ignored]},{history:[{...ignored,completed:true}]},

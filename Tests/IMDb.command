@@ -22,9 +22,9 @@ import Foundation
         let root = URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         let file = root.appendingPathComponent("imdb-v1.json")
         try? FileManager.default.removeItem(at:file)
-        check(try await IMDb.lookup(anilist:0,mal:0,movie:false) == "{}", "Faltan los dos identificadores")
-        check(try await IMDb.lookup(anilist:-7,mal:99,movie:false) == "{}", "No se aceptan identificadores negativos")
-        check(try await IMDb.lookup(anilist:10_000_000,mal:0,movie:false) == "{}", "Límite de identificadores")
+        check(try await IMDb.lookup(anilist:0,mal:0,movie:false) == "{}", "Both identifiers missing")
+        check(try await IMDb.lookup(anilist:-7,mal:99,movie:false) == "{}", "Negative identifiers not accepted")
+        check(try await IMDb.lookup(anilist:10_000_000,mal:0,movie:false) == "{}", "Identifier limit")
         let data = try Data(contentsOf:root.appendingPathComponent("test.gz"))
         let values:[Row] = [
             ["anilist_id":1,"mal_id":11,"imdb_id":["tt0000001"],"type":"TV","themoviedb_id":["tv":100]],
@@ -44,33 +44,33 @@ import Foundation
         let sample = try index(values,data)
         let series = try read(sample.response(anilist:1,mal:11,movie:false))
         check(series["id"] as? String=="tt0000001" && series["votes"] as? Int==300 && series["score"] as? Double==8.2,
-              "Calificación y votos de la serie")
+              "Rating and votes in the series")
         check(series["shared"] as? Bool==true && series["scope"] as? String=="series" && series["date"] as? String==date,
-              "Serie compartida por varias temporadas")
+              "Series shared for several seasons")
         let movie = try read(sample.response(anilist:3,mal:13,movie:true))
         check(movie["id"] as? String=="tt0000002" && movie["shared"] as? Bool==false && movie["scope"] as? String=="movie",
-              "Película con el mismo número TMDB que la serie")
-        check(try sample.response(anilist:1,mal:13,movie:false)=="{}", "Conflicto entre MAL y AniList")
-        check(try sample.response(anilist:3,mal:13,movie:false)=="{}", "No se atribuye la nota de una película a una serie")
-        check(try sample.response(anilist:4,mal:14,movie:true)=="{}", "Una película asignada a TV se omite")
-        check(sample.entries[5]==nil && sample.entries[6]==nil, "Puntuación o cantidad de votos fuera de rango")
-        check(sample.entries[7]==nil, "Correspondencia con varios títulos IMDb")
-        check(try read(sample.response(anilist:8,mal:0,movie:false))["score"] as? Double==10, "IMDb de ocho dígitos")
-        check(try read(sample.response(anilist:0,mal:19,movie:false))["votes"] as? Int==6, "Consulta por MAL únicamente")
+              "Film with the same TMDB number as the series")
+        check(try sample.response(anilist:1,mal:13,movie:false)=="{}", "Conflicting MAL and AniList IDs")
+        check(try sample.response(anilist:3,mal:13,movie:false)=="{}", "Never attribute movie ratings to series")
+        check(try sample.response(anilist:4,mal:14,movie:true)=="{}", "Omit movies assigned to TV")
+        check(sample.entries[5]==nil && sample.entries[6]==nil, "Score or number of votes out of range")
+        check(sample.entries[7]==nil, "Correspondence with several IMDb titles")
+        check(try read(sample.response(anilist:8,mal:0,movie:false))["score"] as? Double==10, "Eight-digit IMDb")
+        check(try read(sample.response(anilist:0,mal:19,movie:false))["votes"] as? Int==6, "Lookup by MAL alone")
         var duplicate = values[0]
         duplicate["anilist_id"] = 10
         let collision = try index(values+[duplicate],data)
-        check(try collision.response(anilist:0,mal:11,movie:false)=="{}", "Dos fichas con un mismo MAL")
+        check(try collision.response(anilist:0,mal:11,movie:false)=="{}", "Two cards with the same MAL ID")
         let inconsistent = try index(values+[["anilist_id":3,"mal_id":123]],data)
-        check(inconsistent.entries[3]==nil,"Mismo AniList con dos identificadores MAL")
+        check(inconsistent.entries[3]==nil,"Same AniList with two MAL identifiers")
         duplicate["mal_id"] = 100
         duplicate["themoviedb_id"] = ["tv":101]
         let conflict = try index(values+[duplicate],data)
-        check(conflict.entries[1]==nil && conflict.entries[10]==nil,"IMDb ambiguo entre dos series diferentes")
+        check(conflict.entries[1]==nil && conflict.entries[10]==nil,"IMDb ambiguous between two different series")
         do {
             _ = try index(values,Data(data.dropLast(7)))
-            check(false,"Archivo parcial")
-        } catch { check(true,"Se rechaza el archivo incompleto") }
+            check(false,"Partial file")
+        } catch { check(true,"Incomplete file rejected") }
         if ProcessInfo.processInfo.environment["NEKO_IMDB_LIVE"]=="1" {
             async let episode = IMDb.lookup(anilist:20,mal:20,movie:false)
             async let film = IMDb.lookup(anilist:142770,mal:50594,movie:true)
@@ -80,15 +80,15 @@ import Foundation
                 check(row["id"] as? String==id && (row["votes"] as? Int ?? 0)>0 && (1...10).contains(row["score"] as? Double ?? 0),
                       "\(title) · \(payload)")
             }
-            check(try await IMDb.lookup(anilist:20,mal:50594,movie:false)=="{}","Conflicto de identificadores reales")
-            check(try read(await IMDb.lookup(anilist:0,mal:20,movie:false))["id"] as? String=="tt0409591","Naruto por MAL")
-            check(try read(await IMDb.lookup(anilist:101922,mal:38000,movie:false))["shared"] as? Bool==true,"Demon Slayer comparte serie IMDb")
+            check(try await IMDb.lookup(anilist:20,mal:50594,movie:false)=="{}","Real identifier conflict")
+            check(try read(await IMDb.lookup(anilist:0,mal:20,movie:false))["id"] as? String=="tt0409591","Naruto by MAL")
+            check(try read(await IMDb.lookup(anilist:101922,mal:38000,movie:false))["shared"] as? Bool==true,"Demon Slayer shares IMDb series")
         } else {
             try JSONEncoder().encode(sample).write(to:file)
             check(try read(await IMDb.lookup(anilist:1,mal:11,movie:false))["votes"] as? Int==300,
-                  "Caché diaria en disco sin red")
+                  "Daily cache on disk without network")
         }
-        print("Pruebas de IMDb superadas \(checks)")
+        print("IMDb tests passed \(checks)")
     }
 }
 SWIFT

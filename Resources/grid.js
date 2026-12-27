@@ -1,7 +1,7 @@
 ;(() => {
   'use strict'
-  // El alto total mantiene la barra de desplazamiento. Solo las filas cercanas
-  // tienen tarjetas, imágenes y controles de teclado en el documento.
+  // The full height keeps the scrollbar stable. Only nearby rows
+  // have cards, images, and keyboard controls in the document.
   function NekoGrid({root,grid,count,render,key=i=>i,range,initial=0,overscan=2,totalKnown=true}){
     const nodes=new Map()
     let size=Math.max(0,count),columns=1,step=0,gap=0,origin=0,width=0,height=0,inset=0

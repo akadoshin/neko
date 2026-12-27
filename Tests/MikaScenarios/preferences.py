@@ -1,9 +1,4 @@
-"""Comprueba las fichas de descubrimiento con el perfil de prueba de prepare_profile.
-
-Estos controles leen lo que llegó a la vista. No llaman al clasificador ni
-al sistema de ordenación. Las preferencias de ánimo afectan la cabecera
-de la lista y los filtros obligatorios afectan a todos sus resultados.
-"""
+"""Check discovery cards against the prepare_profile test profile. These checks read the rendered view without invoking the classifier or ranking logic. Mood preferences affect the first picks and mandatory filters apply to all results"""
 import re
 import unicodedata
 

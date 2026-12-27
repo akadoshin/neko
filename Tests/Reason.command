@@ -3,7 +3,7 @@ set -eu
 cd "${0:A:h}/.."
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/neko-reason.XXXXXXXX")
 trap 'for file in "$tmp/Validation.swift" "$tmp/validation"; do [[ ! -f "$file" ]] || unlink "$file"; done; rmdir "$tmp"' EXIT
-# Pruebas locales del contenido permitido. CHECKS deshabilita el entorno de API y el transporte.
+# Local content policy tests. CHECKS disables API environment and transport.
 cat Sources/SecondOpinion.swift > "$tmp/Validation.swift"
 cat >> "$tmp/Validation.swift" <<'SWIFT'
 
@@ -19,7 +19,7 @@ extension SecondOpinion {
         }
         func reject(_ extra: Row) throws {
             let raw = try input(extra)
-            precondition((try? submission(raw)) == nil, "Se aceptaron datos privados o inválidos")
+            precondition((try? submission(raw)) == nil, "Private or invalid data accepted")
         }
         for provider in ["mika","openai","anthropic"] {
             let raw = try input(["provider":provider])
@@ -51,9 +51,9 @@ extension SecondOpinion {
         try validateReason(String(repeating:"a",count:600),fields:visible)
         for bad in ["","Mi clave de API","La diferencia clave de API","**título**","<b>texto</b>","[texto](sitio.com)","https://example.org","ejemplo.biz",
                     "Un dato\notro dato","Año 1999","9,7 sobre 10","alert(1)",String(repeating:"a",count:601)] {
-            precondition((try? validateReason(bad,fields:visible)) == nil, "Respuesta no admitida")
+            precondition((try? validateReason(bad,fields:visible)) == nil, "Response rejected")
         }
-        print("Mika · preguntas, límites, referencias públicas y texto plano validados sin red")
+        print("Mika · questions, limits, public references and plain text verified offline")
     }
 }
 

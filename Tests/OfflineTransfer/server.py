@@ -1,4 +1,4 @@
-"""Datos ficticios de pruebas. Escucha únicamente en la interfaz de retorno."""
+"""Synthetic fixtures. Listens only on the loopback interface."""
 import http.server,pathlib,sys,time
 
 root=pathlib.Path(sys.argv[1])

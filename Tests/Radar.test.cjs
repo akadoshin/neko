@@ -7,7 +7,7 @@ const a=item('Brisa'),b=item('Hielo'),film=item('Cine',{type:'Película'})
 const entry={id:45,idMal:678,title:'Brisa',format:'TV',year:2022,score:85,votes:54,genres:['Fantasy'],tags:['Time Travel']}
 const feed=(options={})=>({fetchedAt:Date.now()/1000,stale:false,items:[entry],...options})
 const state=(options={})=>({ratingsOnline:true,learning:true,remember:true,saved:[],genres:[],likes:[],dislikes:[],history:[],...options})
-test('Solo una ficha compatible recibe datos del índice y se conservan los géneros propios',()=>{
+test('Index enrichment accepts compatible entries and preserves original genres',()=>{
   const list=R.index(feed())
   const match=R.choose(a,list)
   assert.equal(match.id,45)
@@ -23,7 +23,7 @@ test('Solo una ficha compatible recibe datos del índice y se conservan los gén
   assert.deepEqual(R.index(feed({fetchedAt:Date.now()/1000-86401})),[])
   assert.deepEqual(R.index(feed({items:[{...entry,isAdult:true}]})),[])
 })
-test('El índice se comparte dentro de la pantalla y solo envía un comando fijo',async()=>{
+test('Screen-wide index sharing uses a single fixed command',async()=>{
   const s=state(),sent=[]
   const radar=R.create({state:s,data:()=>({top:[a,b,a]}),update:()=>{},call:async(...args)=>{sent.push(args);return JSON.stringify(feed())}})
   await Promise.all([radar.load(),radar.load()])
@@ -38,7 +38,7 @@ test('El índice se comparte dentro de la pantalla y solo envía un comando fijo
   assert.equal(radar.decorate(a).reception,undefined)
   assert.equal(sent.length,1)
 })
-test('Una copia vencida no aparece como tendencia y se ignora la actualización tardía',async()=>{
+test('Expired copies stay out of trends and late updates are ignored',async()=>{
   const s=state(),calls=[]
   let resolve
   const delayed=new Promise(done=>{resolve=done})
@@ -57,7 +57,7 @@ test('Una copia vencida no aparece como tendencia y se ignora la actualización 
   assert.deepEqual(radar.trends(),[])
   assert.deepEqual(calls,['read','refresh'])
 })
-test('La preferencia de formato inclina el orden y nunca impide una búsqueda explícita',()=>{
+test('Format preferences influence rank without blocking explicit searches',()=>{
   const s=state({preferredFormat:'movie',avoidGenres:['Terror']})
   const horror=item('Umbral',{genres:['Terror']})
   assert.equal(T.rank([a,film,horror],s)[0].item,film)
@@ -66,7 +66,7 @@ test('La preferencia de formato inclina el orden y nunca impide una búsqueda ex
   assert.equal(T.rank([horror],s,T.plan('Algo de terror')).length,1)
   assert.equal(T.rank([a,film],s,T.plan('Una serie'))[0].item,a)
 })
-test('No se infiere desinterés por un fallo, una salida breve o dejar un solo título',()=>{
+test('Failures, short exits and a single abandoned title cannot signal disinterest',()=>{
   const epoch=Date.now()-3*86400000
   const part={seconds:101,duration:1350,number:'1'}
   const x={...a,...part},y={...b,...part}
@@ -84,7 +84,7 @@ test('No se infiere desinterés por un fallo, una salida breve o dejar un solo t
     assert.deepEqual(T.analyze(state({history:[x,y],...opts})).cooled,[])
   }
 })
-test('La recencia, los temas y la confianza de la nota pesan en la clasificación',()=>{
+test('Ranking weighs recency, topics and rating confidence',()=>{
   const old={...a,seenAt:Date.now()-60*86400000,completed:true}
   const recent={...b,genres:['Drama'],seenAt:Date.now(),completed:true}
   const profile=T.analyze(state({history:[old,recent]}))
@@ -95,7 +95,7 @@ test('La recencia, los temas y la confianza de la nota pesan en la clasificació
   assert.equal(T.rank([a,best],state({genres:['Acción']}))[0].item,best)
   assert.equal(T.rank([a,best],state({genres:['Acción'],ratingsOnline:false}))[0].item,a)
 })
-test('Las reseñas no duplican la puntuación de AniList y el rango excluye referencias',()=>{
+test('Reviews count AniList once and exclude references from the range',()=>{
   const data={entry:{...entry,averageScore:85,reviews:{nodes:[90,40,70,95,300,'3'].map(score=>({score}))}}}
   const result=NekoRatings.summaries(a,data)
   assert.equal(result.used,1)
@@ -105,7 +105,7 @@ test('Las reseñas no duplican la puntuación de AniList y el rango excluye refe
   assert.equal(NekoRatings.summaries({...a,source:'ht'},data).panel,null)
   assert.match(R.reception({...result,rows:[...result.rows,{reference:true,value:2}]}),/Una sola fuente/)
 })
-test('Una lectura se reutiliza y la IA nunca recibe perfil, historial, datos +18 ni preferencias',async()=>{
+test('Reuse analysis and keep profile, history, mature data and preferences local',async()=>{
   const previous=globalThis.companionStatus
   globalThis.companionStatus='available'
   const s=state({assistantAI:true,likes:[b]})
@@ -127,7 +127,7 @@ test('Una lectura se reutiliza y la IA nunca recibe perfil, historial, datos +18
   assert.equal(radar.annotate(card),null)
   globalThis.companionStatus=previous
 })
-test('El índice opcional exige año, formato y título exactos y omite ambigüedades',()=>{
+test('Optional index requires exact year, format and title and skips ambiguity',()=>{
   const note={provider:'openai',themes:['Cocina'],title:'Brisa',year:2022,type:'serie',line:'Una aventura.'}
   globalThis.nekoEditorial=[note]
   const s=state({assistantAI:true})

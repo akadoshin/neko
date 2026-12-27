@@ -95,7 +95,7 @@
   .na-genres span{font-size:12px;padding:3px 8px}
 }
 
-/* Dos páginas de un mismo visor. La posición de la lista no cambia al recorrerla. */
+/* Two pages in one viewer. Navigating between them preserves the list position. */
 .na-pop:has(.na-preview:not([hidden])){
   --proof:min(255px,18.5vw);
   display:grid;grid-template-rows:minmax(0,1fr) auto;
@@ -145,7 +145,7 @@
 html.still .na-pop .na-wait .glyph{animation:none}
 
 
-/* Coincidencia por trama. */
+/* Plot match. */
 .catalog.na-story .na-summary p{padding-left:1em;border-left:2px solid color-mix(in srgb,var(--accent) 58%,transparent);color:var(--paper)}
 .na-story .na-ask{font-size:clamp(13px,1.07vw,18px);background:transparent;border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
 .na-story .na-ask:hover{background:color-mix(in srgb,var(--accent) 10%,#19191e);border-color:var(--accent)}

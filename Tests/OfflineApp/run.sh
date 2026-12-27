@@ -10,7 +10,7 @@ plutil -replace CFBundleIdentifier -string local.neko.offlineapp.check "$root/In
 cp -R Resources/. "$root/Resources/"
 sed -i '' -e "s/connect-src 'self'/connect-src 'none'/g" -e "s/img-src {{images}} data:/img-src data:/g" -e "s/frame-src {{frames}}/frame-src 'none'/g" "$root/Resources/shell.html"
 grep -q "connect-src 'none'.*media-src neko-media:.*frame-src 'none'.*img-src data:" "$root/Resources/shell.html"
-xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/OfflineApp/Test.swift Sources/{Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,OfflineShelf,OfflineTransfer,OfflineController,PanelControls,OfflineView,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
+xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/OfflineApp/Test.swift Sources/{NekoLanguage,Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,OfflineShelf,OfflineTransfer,OfflineController,PanelControls,OfflineView,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
 codesign --sign - --force "$base/Neko.app"
 ffmpeg -nostdin -v error -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=30' -an -c:v libx264 -preset ultrafast -g 24 -pix_fmt yuv420p -movflags +faststart "$base/video.mp4"
 "$root/MacOS/Neko" "$base"

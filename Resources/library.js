@@ -2,8 +2,8 @@
   'use strict'
   const CR=globalThis.NekoCrunch
   const pathOK = item => item?.slug && /^[a-z0-9_.-]+$/i.test(item.slug) && /[a-z0-9]/i.test(item.slug)
-  // El tramo reciente mantiene el formato de la biblioteca anterior. El resto
-  // comparte los metadatos de cada edición, sin limitar los episodios vistos.
+  // Recent items retain the previous library format. Older items
+  // share metadata per edition, with no limit on watched episodes.
   const recentCount=200
   function compact(rows){
     const titles=[],episodes=[],lookup=new Map()
@@ -72,9 +72,9 @@
       }
       return byNumber.get(String(n))||[]
     }
-    // Solo una actualización del episodio que ya encabeza el historial
-    // puede reutilizar la parte compactada. Al guardar preferencias o
-    // actualizar metadatos se reconstruye, también al revocar aprendizaje.
+    // Only an update to the episode already at the top of the history
+    // can reuse the compacted portion. Rebuild it when saving preferences,
+    // updating metadata, or revoking consent for learning.
     function replace(item,entry,sameShow){
       const n=String(item.number)
       const matches=h=>String(h.number)===n&&sameShow(h,item)

@@ -1,9 +1,4 @@
-"""Verifica lo que vio el usuario en cada panel de valoración de critica.json.
-
-python3 -B Tests/MikaScenarios/scores.py ../recorrido/critica/report.jsonl
-Se pueden pasar varios report.jsonl disjuntos si se dividió el conjunto.
---partial permite comprobar una ejecución en curso. No consulta proveedores.
-"""
+"""Verify what each critique panel showed for reviews.json. Run python3 -B Tests/MikaScenarios/scores.py ../run/reviews/report.jsonl with one or more disjoint reports for a split suite. Use --partial to verify an ongoing run. No provider access"""
 from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -38,8 +33,8 @@ def points(n):
 
 
 def headers(lines, titles):
-    # Separación por título completo para que una misma cifra en otra ficha
-    # no pueda validar una tarjeta equivocada.
+    # Group by full title to prevent matching numbers from
+    # other entries from validating the wrong card.
     starts = []
     i = 0
     for title in titles:
@@ -196,7 +191,7 @@ def inspect(row, n, stats, errors, notes):
         visible = {g: max((v for v,d in zip(values,row['details']) if g in {key(x) for x in d['genres']}),default=None) for g in profile}
         reported = {key(g):points(x) for x,g in re.findall(r'(\d+(?:[.,]\d+)?) en ([\wáéíóúñ]+)',body)}
         if reported:
-            # Puede haber máximos por género sin ficha enlazada en Neko.
+            # Genre maxima can exist without a linked Neko entry.
             for genre,highest in visible.items():
                 if highest is not None:
                     check(genre in reported and reported[genre]>=highest,'genreBelowVisible')

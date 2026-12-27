@@ -1,4 +1,4 @@
-"""Verificación del recorrido real en una copia temporal con otro dominio de preferencias."""
+"""Verify real interactions in a temporary copy with an isolated preferences domain."""
 from pathlib import Path
 import argparse, json, os, shutil, subprocess, sys, tempfile, uuid
 
@@ -11,11 +11,11 @@ def fail(stage):
 def run():
     p=argparse.ArgumentParser()
     p.add_argument('--live',action='append',choices=['status','both','compact','chat','routing','recap'],
-        help='status solo consulta el cupo. Las otras opciones pueden consumir análisis. Repite --live para reutilizar la compilación.')
+        help='status only checks quota. Other options may consume analyses. Repeat --live to reuse the build.')
     p.add_argument('--shots',type=Path)
     opt=p.parse_args()
     modes=list(dict.fromkeys(opt.live or ['preflight']))
-    # La misma instalación aislada actúa como invitada, sin secretos del desarrollador.
+    # The isolated installation uses guest access without developer secrets.
     base={k:os.environ[k] for k in ('PATH','HOME','TMPDIR','LANG','LC_ALL','USER','LOGNAME','DEVELOPER_DIR','SDKROOT') if k in os.environ}
     with tempfile.TemporaryDirectory(prefix='neko-ui.') as tmp:
         work=Path(tmp)/'src'

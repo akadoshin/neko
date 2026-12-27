@@ -18,7 +18,7 @@ function setup(){
 }
 const link=name=>({url:'https://host.invalid/embed/'+name})
 const remote=(source,...links)=>({...jk,source,embeds:{SUB:links}})
-test('Descarta un vídeo incorrecto de la misma edición durante media hora, sin bloquear el episodio siguiente',()=>{
+test('Reject wrong videos for thirty minutes without blocking the next episode',()=>{
   const {book,advance,record}=setup()
   record(a.key);record(b.key,{height:720})
   book.reject(a.key,jk)
@@ -38,7 +38,7 @@ test('Descarta un vídeo incorrecto de la misma edición durante media hora, sin
   assert.equal(book.rejected(a.key,jk),false)
   assert.equal(book.automatic([a,b],jk)[0],a)
 })
-test('El bloqueo de un embed sigue el recurso entre catálogos sin confundir dos enlaces del mismo host',()=>{
+test('Embed blocks follow resources across catalogs and distinguish same-host links',()=>{
   const {book,router}=setup()
   const source=remote('av',link('bad?t=original'),link('good'))
   const [bad,good]=Array.from(router.entries(source.source,'SUB',source.embeds.SUB),row=>native(row.key))
@@ -53,7 +53,7 @@ test('El bloqueo de un embed sigue el recurso entre catálogos sin confundir dos
   book.clear()
   assert.equal(book.editions([alias])[0],alias)
 })
-test('El episodio rechazado se conserva como último recurso solo si JK puede tener otra ruta sin medir',()=>{
+test('Retain rejected episodes only as a last resort for unmeasured JK alternatives',()=>{
   const {book,record}=setup()
   const fallback=remote('av',link('success'))
   book.reject(a.key,jk)
@@ -64,7 +64,7 @@ test('El episodio rechazado se conserva como último recurso solo si JK puede te
   record(b.key)
   assert.equal(book.editions([jk,fallback])[0],jk)
 })
-test('El tiempo de búsqueda empieza en la petición y termina al recuperar vídeo, no cuenta la ráfaga ni los eventos duplicados',()=>{
+test('Seek timing spans request to recovery and excludes bursts and duplicate events',()=>{
   const {router}=setup()
   let t=0
   const m=router.attempt(()=>t)
@@ -79,7 +79,7 @@ test('El tiempo de búsqueda empieza en la petición y termina al recuperar víd
   assert.equal(s.wait,0)
   assert.equal(s.load,1)
 })
-test('Las pausas y el salto inicial de la reanudación no se atribuyen al servidor',()=>{
+test('Pauses and initial resume seeks do not penalize servers',()=>{
   const {router}=setup()
   let t=0
   const m=router.attempt(()=>t)
@@ -91,7 +91,7 @@ test('Las pausas y el salto inicial de la reanudación no se atribuyen al servid
   assert.equal(s.seekTime,undefined)
   assert.equal(s.wait,0)
 })
-test('La edición con saltos rápidos gana a la que tarda ocho segundos y evita conmutaciones preventivas hacia esta última',()=>{
+test('Fast seeks beat eight-second routes and prevent switching back',()=>{
   const {book,record,router,snapshot}=setup()
   record(a.key,{seeks:2,seekTime:16})
   record(b.key,{height:720,seeks:3,seekTime:.27})
@@ -104,7 +104,7 @@ test('La edición con saltos rápidos gana a la que tarda ocho segundos y evita 
   }
   assert.equal(router.book(snapshot()).read(a.key).seek,8)
 })
-test('Una respuesta inmediata al adelantar no se penaliza y se respeta la preferencia de calidad',()=>{
+test('Immediate seeks avoid penalties and preserve quality preference',()=>{
   const {book,record}=setup()
   record(a.key,{seeks:4,seekTime:1.1,load:8})
   record(b.key,{height:720})
@@ -114,7 +114,7 @@ test('Una respuesta inmediata al adelantar no se penaliza y se respeta la prefer
   book.priority='quality'
   assert.equal(book.automatic([b,a],jk)[0],a)
 })
-test('El coste de abrir y buscar se compara antes de elegir una ruta de recuperación',()=>{
+test('Compare opening and seeking costs before selecting recovery routes',()=>{
   const {book,record}=setup()
   record(a.key,{load:4,seeks:2,seekTime:5})
   record(b.key,{height:720,load:2,seeks:2,seekTime:1})
@@ -140,7 +140,7 @@ test('El coste de abrir y buscar se compara antes de elegir una ruta de recupera
     }
   }
 })
-test('Las pausas aisladas, caducadas y las búsquedas no cuentan como una serie de cortes',()=>{
+test('Isolated or expired pauses and seeks do not constitute repeated stalls',()=>{
   const {router}=setup()
   let clock=0
   const m=router.attempt(()=>clock)
@@ -162,7 +162,7 @@ test('Las pausas aisladas, caducadas y las búsquedas no cuentan como una serie 
   m.play();cuts(4);m.seek(true);clock+=2000;m.play();m.waiting();clock+=600
   assert.equal(m.interruptionBudget,0)
 })
-test('Las interrupciones frecuentes y el arranque excesivo impiden premiar una resolución nominal más alta',()=>{
+test('Frequent stalls and slow startup override higher nominal resolution',()=>{
   for(const fault of [{cuts:5,wait:3},{load:21},{fail:true}]){
     const {book,record}=setup()
     record(a.key,fault)
@@ -171,14 +171,14 @@ test('Las interrupciones frecuentes y el arranque excesivo impiden premiar una r
     assert.equal(book.replacement([a,b],new Set([b.key]),true,jk),undefined)
   }
 })
-test('Si hay varias sesiones en un mismo minuto pesa más la experiencia de la última',()=>{
+test('Within a minute the latest session carries more weight',()=>{
   const {book,record}=setup()
   for(const opts of [{load:1},{load:1},{load:11}])record(a.key,opts)
   for(const opts of [{load:11},{load:1},{load:1}])record(b.key,opts)
   assert.ok(book.read(a.key).load>book.read(b.key).load)
   assert.equal(book.automatic([a,b],jk)[0],b)
 })
-test('Ni los datos del vídeo ni la cuarentena se guardan en el perfil, se rechazan entradas mal formadas',()=>{
+test('Profiles omit video data and quarantine and reject malformed records',()=>{
   const {book,router,record,snapshot}=setup()
   const video=remote('av',link('clip-privado?token=uno'))
   const key='av/sub/host.invalid'
@@ -192,16 +192,16 @@ test('Ni los datos del vídeo ni la cuarentena se guardan en el perfil, se recha
   assert.doesNotMatch(JSON.stringify(snapshot()),/privado|obra|position|token|extra/i)
   assert.equal(router.book(snapshot()).rejected(key,video),false)
 })
-test('No se acredita como búfer una franja discontinua, no finita o de un visor ya retirado',()=>{
+test('Discontinuous, nonfinite and discarded viewer ranges never count as buffer',()=>{
   const {router}=setup()
   const fake=(start,end)=>({currentTime:12,buffered:{length:1,start:()=>start,end:()=>end}})
   assert.equal(router.ahead(fake(13,20)),0)
   assert.equal(router.ahead(fake(0,Infinity)),0)
   assert.equal(router.ahead(fake(NaN,20)),0)
-  assert.equal(router.ahead({currentTime:12,get buffered(){throw Error('Visor retirado')}}),0)
+  assert.equal(router.ahead({currentTime:12,get buffered(){throw Error('Viewer removed')}}),0)
   assert.equal(router.ahead(fake(11,14)),2)
 })
-test('Una red 2G no se comparte con otro episodio, la reproducción no requiere precarga',()=>{
+test('2G avoids parallel episode downloads and playback works without preload',()=>{
   const {router,connection,document}=setup()
   assert.equal(router.canPrefetch(),true)
   for(const network of ['2g','slow-2g']){

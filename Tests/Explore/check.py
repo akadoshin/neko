@@ -1,4 +1,4 @@
-"""Verifica Explorar en la app nativa con perfiles desechables y un catálogo real."""
+"""Verify Explore in the native app with disposable profiles and a real catalog."""
 import argparse
 import json
 import os
@@ -204,16 +204,16 @@ def run():
     p.add_argument('output',type=Path)
     p.add_argument('--source',type=Path,default=here.parents[1])
 
-    p.add_argument('--prepare',action='store_true',help='Solo compila los ejecutables Swift para --runtime')
-    p.add_argument('--runtime',type=Path,help='Reutilizar el ejecutable si las fuentes Swift no cambiaron')
-    p.add_argument('--require-apple',action='store_true',help='Exigir una interpretación real de Apple Intelligence')
+    p.add_argument('--prepare',action='store_true',help='Only compile the Swift executables for --runtime')
+    p.add_argument('--runtime',type=Path,help='Reuse the executable if Swift sources are unchanged')
+    p.add_argument('--require-apple',action='store_true',help='Require real Apple Intelligence interpretation')
     p.add_argument('--baseline',action='store_true')
     args=p.parse_args()
-    if args.prepare and not args.runtime:p.error('--prepare requiere --runtime')
+    if args.prepare and not args.runtime:p.error('--prepare requires --runtime')
     os.umask(0o077)
     source=args.source.resolve()
     dest=args.output.resolve()
-    if dest.is_relative_to(source):p.error('Los resultados deben quedar fuera del proyecto.')
+    if dest.is_relative_to(source):p.error('Keep output outside the project.')
     dest.mkdir(mode=0o700,parents=True,exist_ok=False)
     environment={k:os.environ[k] for k in ('PATH','HOME','TMPDIR','LANG','LC_ALL','USER','LOGNAME','DEVELOPER_DIR','SDKROOT') if k in os.environ}
     selected=profiles(source)
@@ -240,7 +240,7 @@ def run():
         cache=None
         if args.runtime:
             runtime=args.runtime.resolve()
-            if runtime.is_relative_to(source):p.error('La caché debe quedar fuera del proyecto')
+            if runtime.is_relative_to(source):p.error('Keep the cache outside the project')
             runtime.mkdir(mode=0o700,parents=True,exist_ok=True)
             fingerprint=sorted((k,v) for k,v in manifest.items() if not k.startswith('Resources/'))
             compiler=subprocess.check_output(['xcrun','swiftc','--version'],env=environment)

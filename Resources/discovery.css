@@ -1,4 +1,4 @@
-/* Índice de resultados. Los números corresponden al orden de la conversación. */
+/* Result index. Numbers follow the order of the conversation. */
 .mk-scene[data-view=index] .ns-picks .ns-pick {
   display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:5px 10px;padding:7px 3px;border-radius:0
 }
@@ -12,7 +12,7 @@
 .mk-scene[data-view=index] [data-match=exact] .mk-index-no,.mk-index-match {color:var(--accent)}
 .mk-index-match {display:flex;align-items:center;gap:5px;font-size:11px;font-weight:650}
 
-/* La rama enlaza el motivo concreto con cada título. */
+/* Each branch connects a specific reason to its title. */
 .mk-scene[data-view=connections] .ns-picks {
   position:relative;gap:9px;padding-left:31px;
   background:linear-gradient(180deg,var(--accent),transparent) 9px 0 / 1px 100% no-repeat
@@ -31,7 +31,7 @@
 .mk-scene[data-view=connections] .ns-open>span:not(.mk-jacket) {gap:4px}
 .mk-scene[data-view=connections] .ns-open>.mk-jacket {width:51px}
 
-/* Mantener el espacio de la portada si la imagen está oculta o no carga. */
+/* Reserve cover space even when the image is hidden or fails to load. */
 .mk-scene .ns-open>.mk-jacket {
   display:grid;place-items:center;position:relative;flex:none;gap:0;
   width:78px;aspect-ratio:7/10;align-self:center;
@@ -43,7 +43,7 @@
   position:absolute;inset:0;width:100%;height:100%;border-radius:inherit
 }
 
-/* Portadas en estante. Las acciones siguen junto a su ficha, incluso sin puntero. */
+/* Shelf covers. Actions stay with their card even without a pointer. */
 .mk-scene[data-view=shelf] .ns-picks:not([data-count="1"]) {
   grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px
 }
@@ -78,7 +78,7 @@
   .mk-scene[data-view=shelf] .ns-picks[data-count="4"] {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
-/* Tarjetas de tendencia. El puesto se imprime sobre la portada, nunca sobre el título. */
+/* Trending cards. Print the rank over the cover, away from the title. */
 .mk-scene[data-view=pulse] .ns-picks {gap:11px}
 .mk-scene[data-view=pulse] .ns-picks .ns-pick:not(.mk-spot) {
   position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;

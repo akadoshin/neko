@@ -25,8 +25,8 @@ struct OfflineClip:Codable,Identifiable,Equatable {
     var expectedSeconds:Double?
     func matchesPlayback(_ measured:Double)->Bool {
         guard let expected=expectedSeconds, source != "local" else{return true}
-        // Es el mismo archivo que abrió el reproductor. Solo tolerar diferencias
-        // pequeñas entre el reloj del contenedor y la pista que leyó WebKit.
+        // The player opened this same file. Allow only small differences between
+        // the container clock and the track WebKit read.
         return abs(measured-expected)<=max(1.5,min(6,expected*0.005))
     }
     var key:String {source+"/"+slug+"/"+number}
@@ -69,7 +69,7 @@ struct OfflineClip:Codable,Identifiable,Equatable {
     static func own(_ url:URL,title:String="")->Self? {
         var identity=(url.host?.lowercased() ?? "")+url.standardized.path
         if !url.isFileURL {
-            // Los parámetros de firma rotan. Algunos servidores distinguen los vídeos por identificador.
+            // Signature parameters rotate. Some servers identify videos by ID.
             let keys:Set<String>=["id","v","video","video_id","file","key_id","episode","ep","part","quality","language"]
             let fields=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems ?? []
             for item in fields.filter({keys.contains($0.name.lowercased())}).sorted(by:{$0.name<$1.name}) {
@@ -78,9 +78,9 @@ struct OfflineClip:Codable,Identifiable,Equatable {
         }
         let key=SHA256.hash(data:Data(identity.utf8)).map{String(format:"%02x",$0)}.joined()
         let name=title.trimmingCharacters(in:.whitespacesAndNewlines)
-        let localTitle=url.isFileURL ? url.deletingPathExtension().lastPathComponent:"Mi vídeo"
+        let localTitle=url.isFileURL ? url.deletingPathExtension().lastPathComponent:NekoLanguage.text("My video")
         return create(["source":"local","slug":"archivo-"+key,"number":"1",
-                       "title":name.isEmpty ? localTitle:name,"label":url.isFileURL ? "Importado":"Vídeo personal","presentation":"single"],url:url)
+                       "title":name.isEmpty ? localTitle:name,"label":url.isFileURL ? NekoLanguage.text("Imported"):NekoLanguage.text("Personal video"),"presentation":"single"],url:url)
     }
 }
 
@@ -125,13 +125,13 @@ struct OfflineJob:Identifiable {
     }
     static func validProfile(_ id:String)->Bool {id=="main" || (id.count==36 && UUID(uuidString:id) != nil)}
     init(root:URL,profile:String) throws {
-        guard root.isFileURL,Self.validProfile(profile) else{throw Problem("Este perfil no está disponible.")}
+        guard root.isFileURL,Self.validProfile(profile) else{throw Problem(NekoLanguage.text("This profile isn't available."))}
         self.profile=profile
         directory=root.appendingPathComponent(profile,isDirectory:true)
         for url in [root,directory] {
             try fm.createDirectory(at:url,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
             let values=try url.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
-            guard values.isDirectory==true,values.isSymbolicLink != true else{throw Problem("No se pudo abrir la carpeta de descargas.")}
+            guard values.isDirectory==true,values.isSymbolicLink != true else{throw Problem(NekoLanguage.text("Couldn't open the downloads folder."))}
         }
         #if os(iOS)
         let folder=directory
@@ -139,7 +139,7 @@ struct OfflineJob:Identifiable {
         #endif
         if fm.fileExists(atPath:index.path) {
             guard let manifest=try? JSONDecoder().decode(Manifest.self,from:Data(contentsOf:index)) else{
-                throw Problem("No se pudo leer la biblioteca. Los archivos se han conservado.")
+                throw Problem(NekoLanguage.text("Couldn't read your library. Your files are safe."))
             }
             var keys=Set<String>(),ids=Set<UUID>()
             clips=manifest.clips.filter {item in
@@ -148,7 +148,7 @@ struct OfflineJob:Identifiable {
             }
             preferLocal=manifest.preferLocal
             if clips.count != manifest.clips.count {
-                notice="Hay archivos ausentes o incompletos. Puedes volver a descargarlos."
+                notice=NekoLanguage.text("Some files are missing or incomplete. You can download them again.")
             }
         }
     }
@@ -164,7 +164,7 @@ struct OfflineJob:Identifiable {
         guard validFile(clip) else{
             clips.removeAll{$0.id==id}
             flush()
-            notice="La copia falta o cambió de tamaño. Vuelve a descargar el vídeo."
+            notice=NekoLanguage.text("This copy is missing or changed size. Download the video again.")
             onChange?()
             return nil
         }
@@ -177,7 +177,7 @@ struct OfflineJob:Identifiable {
             try data.write(to:index,options:.atomic)
             return true
         }catch{
-            notice="No se pudo guardar el índice. Revisa el espacio libre y los permisos."
+            notice=NekoLanguage.text("Couldn't save the index. Check free space and permissions.")
             return false
         }
     }
@@ -233,12 +233,12 @@ struct OfflineJob:Identifiable {
     }
     func enqueue(_ clip:OfflineClip,url:URL,automatic:Bool=false){
         guard clip.valid,clip.bytes==0,clip.duration==0,clip.seconds==0,jobs.count<25 else{
-            notice="La cola admite hasta 25 archivos a la vez.";return
+            notice=NekoLanguage.text("You can queue up to 25 files at once.");return
         }
         guard url.isFileURL ? clip.source=="local" && ["mp4","mov","m4v"].contains(url.pathExtension.lowercased()):OfflineTransfer.allowed(url) else{
-            notice="Elige un vídeo MP4, M4V o MOV o un enlace HTTPS directo.";return
+            notice=NekoLanguage.text("Choose an MP4, M4V or MOV video or a direct HTTPS link.");return
         }
-        guard !contains(clip) else{notice="Este vídeo ya está en Descargas.";return}
+        guard !contains(clip) else{notice=NekoLanguage.text("This video is already in Downloads.");return}
         notice=""
         jobs.append(OfflineJob(clip:clip,url:url,automatic:automatic && !url.isFileURL))
         advance()
@@ -279,12 +279,12 @@ struct OfflineJob:Identifiable {
         let scoped=from.startAccessingSecurityScopedResource()
         defer{if scoped {from.stopAccessingSecurityScopedResource()}}
         let info=try from.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
-        guard info.isRegularFile==true,info.isSymbolicLink != true,let size=info.fileSize,size>0 else{throw Problem("El archivo no es un vídeo válido.")}
-        guard Int64(size)<=OfflineTransfer.maximumBytes else{throw Problem("El máximo por vídeo es de 8 GiB.")}
+        guard info.isRegularFile==true,info.isSymbolicLink != true,let size=info.fileSize,size>0 else{throw Problem(NekoLanguage.text("This isn't a valid video file."))}
+        guard Int64(size)<=OfflineTransfer.maximumBytes else{throw Problem(NekoLanguage.text("Videos can be up to 8 GiB each."))}
         let folder=to.deletingLastPathComponent()
         let free=try folder.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey])
         if let bytes=free.volumeAvailableCapacityForImportantUsage,bytes<Int64(size)+OfflineTransfer.reserveBytes {
-            throw Problem("No hay suficiente espacio para copiar este vídeo.")
+            throw Problem(NekoLanguage.text("There isn't enough space to copy this video."))
         }
         try Task.checkCancellation()
         try FileManager.default.copyItem(at:from,to:to)
@@ -300,7 +300,7 @@ struct OfflineJob:Identifiable {
             var clip=job.clip
             if !clip.matchesPlayback(duration) {
                 try? fm.removeItem(at:file(clip))
-                jobs[i].state = .failed("La duración del archivo no coincide con el vídeo que estabas viendo. Abre el episodio y descarga otra copia.")
+                jobs[i].state = .failed(NekoLanguage.text("The file length doesn't match the video you were watching. Open the episode and download another copy."))
                 return
             }
             clip.expectedSeconds=nil
@@ -309,7 +309,7 @@ struct OfflineJob:Identifiable {
             clip.bytes=Int64((try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)
             guard duration>0,duration.isFinite,clip.bytes>0,url==file(clip),validFile(clip) else{
                 try? fm.removeItem(at:file(clip))
-                jobs[i].state = .failed("No se pudo verificar el vídeo.");return
+                jobs[i].state = .failed(NekoLanguage.text("Couldn't verify the video."));return
             }
             #if os(iOS)
             if !job.url.isFileURL {
@@ -328,7 +328,7 @@ struct OfflineJob:Identifiable {
             jobs.remove(at:i)
             onChange?()
         case .failure(let error):
-            jobs[i].state = .failed((error as? LocalizedError)?.errorDescription ?? "No se pudo guardar el vídeo.")
+            jobs[i].state = .failed((error as? LocalizedError)?.errorDescription ?? NekoLanguage.text("Couldn't save the video."))
         }
     }
     func pause(_ id:UUID){
@@ -339,7 +339,7 @@ struct OfflineJob:Identifiable {
     }
     func resume(_ id:UUID){
         guard let i=jobs.firstIndex(where:{$0.id==id}) else{return}
-        // Una reanudación explícita deja el trabajo bajo control manual.
+        // Explicitly resuming a job returns it to manual control.
         jobs[i].automatic=false
         jobs[i].held=false
         if running==id && jobs[i].state == .paused {jobs[i].state = .loading;transfer?.resume()}
@@ -365,7 +365,7 @@ struct OfflineJob:Identifiable {
             if fm.fileExists(atPath:file(clip).path) {try fm.removeItem(at:file(clip))}
         } catch {
             clips.insert(clip,at:i);flush()
-            notice="No se pudo eliminar la copia local."
+            notice=NekoLanguage.text("Couldn't delete the local copy.")
         }
         onChange?()
     }

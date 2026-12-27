@@ -1,4 +1,4 @@
-"""Coteja portada, metraje, tipo y recuento de episodios de cada edición sugerida."""
+"""Check cover, runtime, format and episode count for each suggested edition."""
 import json
 from pathlib import Path
 import re
@@ -46,7 +46,7 @@ def audit(log):
                 if kind=='MOVIE' and 'Película' not in block or kind=='TV' and 'Serie' not in block:errors.append(name+'.format')
                 if count and kind=='TV' and not re.search(r'\b'+str(count)+r' episodio',block):errors.append(name+'.episodes')
                 if not row['ui']['cards'][index]['loaded']:errors.append(name+'.image')
-    expected=json.loads((here/'sets/pistas.json').read_text())
+    expected=json.loads((here/'sets/clues.json').read_text())
     if seen!={s['id'] for s in expected}:errors.append('coverage')
     if confirmed!={s['id'] for s in expected if s.get('first')}:errors.append('identifications')
     return dict(queries=len(seen),identified=len(confirmed),differentEditions=len(works),cards=cards,failed=errors)

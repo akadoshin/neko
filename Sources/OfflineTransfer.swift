@@ -7,16 +7,16 @@ private enum TransferFailure: LocalizedError {
     case address, http, connection, timeout, file, space, size, format, interrupted, protectedMedia
     var errorDescription:String? {
         switch self {
-        case .address:return "El enlace debe ser un vídeo HTTPS directo de un servidor público."
-        case .http:return "El servidor no entregó el archivo directamente. Prueba otra copia."
-        case .connection:return "No se pudo conectar al servidor del vídeo."
-        case .timeout:return "El servidor tardó en responder. Vuelve a intentarlo."
-        case .file:return "No se pudo guardar el archivo. Revisa la carpeta de descargas."
-        case .space:return "No hay suficiente espacio libre. Neko deja 512 MiB de reserva."
-        case .size:return "El vídeo supera el límite de 8 GiB por archivo."
-        case .format:return "Se necesita un archivo MP4, M4V o MOV reproducible."
-        case .interrupted:return "La descarga quedó incompleta. Vuelve a intentarlo."
-        case .protectedMedia:return "Este vídeo requiere una licencia de reproducción."
+        case .address:return NekoLanguage.text("Use a direct HTTPS link to a video on a public server.")
+        case .http:return NekoLanguage.text("The server didn't provide a direct file. Try another copy.")
+        case .connection:return NekoLanguage.text("Couldn't connect to the video server.")
+        case .timeout:return NekoLanguage.text("Server response timed out. Try again.")
+        case .file:return NekoLanguage.text("Couldn't save the file. Check the downloads folder.")
+        case .space:return NekoLanguage.text("Not enough free space. Neko keeps 512 MiB in reserve.")
+        case .size:return NekoLanguage.text("This video exceeds the 8 GiB file limit.")
+        case .format:return NekoLanguage.text("Choose a playable MP4, M4V or MOV file.")
+        case .interrupted:return NekoLanguage.text("Download incomplete. Try again.")
+        case .protectedMedia:return NekoLanguage.text("This video requires a playback license.")
         }
     }
 }
@@ -32,8 +32,8 @@ private enum TransferFailure: LocalizedError {
     private var pending:Result<Double,Error>?
     private var identity=UUID()
 
-    // Solo se recuperan temporales de este motor. El bloqueo exclusivo
-    // protege descargas aún abiertas en otra instancia de Neko.
+    // Recover only temporary files created by this engine. The exclusive lock
+    // protects downloads still open in another instance of Neko.
     nonisolated static func cleanOrphans(in dir:URL){
         let files=(try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)) ?? []
         let cutoff=time(nil)-86400
@@ -92,7 +92,7 @@ private enum TransferFailure: LocalizedError {
             let duration=try await asset.load(.duration).seconds
             guard duration.isFinite,duration>0 else{throw TransferFailure.format}
             try Task.checkCancellation()
-            // Comprobar que el contenedor también contiene muestras que el Mac puede decodificar.
+            // Verify that the container includes samples the Mac can decode.
             let probe=AVAssetImageGenerator(asset:asset)
             probe.maximumSize=CGSize(width:64,height:64)
             _ = try await probe.image(at:.zero)
@@ -183,8 +183,8 @@ private enum TransferFailure: LocalizedError {
     deinit {worker?.stop()}
 }
 
-// La resolución ocurre fuera del actor principal. El socket se abre contra la
-// dirección pública ya comprobada. TLS verifica el nombre original del servidor.
+// Resolve off the main actor. Connect the socket to the verified public
+// address and let TLS validate the original hostname.
 private enum PublicOrigin {
     static func endpoints(_ name:String)->[NWEndpoint.Host] {
         #if CHECKS
@@ -237,8 +237,8 @@ private enum PublicOrigin {
     }
 }
 
-// Estado de una sola respuesta y un solo archivo. El hilo de interfaz no hace
-// lecturas de red ni escribe bloques. La pausa detiene la demanda sobre TCP.
+// Track one response and one file. Keep network reads and file writes off
+// the UI thread. Pausing stops demand on the TCP connection.
 private final class FileReceiver:@unchecked Sendable {
     let destination:URL
     let temporary:URL

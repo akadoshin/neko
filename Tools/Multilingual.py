@@ -1,4 +1,4 @@
-"""Genera el índice de búsqueda multilingüe. Ver Multilingual.md."""
+"""Build the multilingual search index. See Multilingual.md."""
 import argparse
 from collections import Counter
 import csv
@@ -30,12 +30,12 @@ def verify(path, expected):
         for chunk in iter(lambda: stream.read(1 << 20), b''):
             check.update(chunk)
     if check.hexdigest() != expected:
-        raise ValueError('Entrada distinta de la revisión fijada en Multilingual.md: ' + path.name)
+        raise ValueError('Input differs from the revision pinned in Multilingual.md: ' + path.name)
 
 
 def spanish_ids(tokenizer, path):
-    # Se seleccionan piezas del vocabulario del modelo con una muestra
-    # lingüística general, sin preguntas de prueba ni historiales de Neko.
+    # Select model vocabulary pieces using a general language sample.
+    # Keep test questions and Neko histories out of the sample.
     with path.open(encoding='utf-8') as f:
         words = [line.split()[0] for line in f if re.fullmatch('[a-záéíóúüñ]+ [0-9]+', line.strip())]
     batches = [' '.join(words[i:i+40]) for i in range(0, len(words), 40)]
@@ -49,8 +49,8 @@ def spanish_ids(tokenizer, path):
 
 
 def documents(source):
-    # La misma selección de MAL, año, medio, clasificación y contenido que
-    # el índice de términos. Se rehace la selección a partir del CSV fijado.
+    # Use the same MAL, year, medium, rating, and content filters as the
+    # term index. Reapply them to the pinned CSV.
     date, eligible = terms.project(source)
     _, lookup = terms.editions()
     tagged = (terms.ROOT/'Resources/story-tags.js').read_text(encoding='utf-8')
@@ -69,7 +69,7 @@ def documents(source):
             if len(summary) >= 65:
                 result.append((rid, summary, labels[rid]))
     if not result or len(result) != len(set(r[0] for r in result)):
-        raise ValueError('No hay una única descripción por edición')
+        raise ValueError('Expected exactly one description per edition')
     return int(date.replace('-', '')), sorted(result)
 
 
@@ -82,7 +82,7 @@ def embed(tokenizer, weights, sentences):
             values = weights[ids[ids > 1]].sum(axis=0)
             length = np.sqrt(np.sum(values * values))
             if not np.isfinite(length) or length <= 0:
-                raise ValueError('Vector de texto no válido')
+                raise ValueError('Invalid text vector')
             result.append(values / length)
     return np.array(result)
 
@@ -90,7 +90,7 @@ def embed(tokenizer, weights, sentences):
 def quantize(row):
     scale = np.max(np.abs(row)) / np.float32(127)
     if not np.isfinite(scale) or scale <= 0:
-        raise ValueError('Escala de cuantización no válida')
+        raise ValueError('Invalid quantization scale')
     return scale, np.rint(row/scale).astype('int8').tobytes()
 
 
@@ -103,7 +103,7 @@ def generate(model, tokenizer_path, spanish, csv_path):
     vocab = json.loads(tokenizer_path.read_bytes())['model']['vocab']
     weights = load_file(str(model))['embeddings']
     if weights.shape != (len(vocab), DIM):
-        raise ValueError('Dimensiones incompatibles')
+        raise ValueError('Incompatible dimensions')
     pieces = spanish_ids(tokenizer, spanish)
     synopsis = embed(tokenizer, weights, [s for _, s, _ in docs])
     labels = embed(tokenizer, weights, [s for _, _, s in docs])
@@ -115,7 +115,7 @@ def generate(model, tokenizer_path, spanish, csv_path):
         code = word.encode('utf-8')
         scale, vector = quantize(weights[i])
         if not 1 <= len(code) <= 64:
-            raise ValueError('Longitud de fragmento fuera del formato')
+            raise ValueError('Fragment length outside the supported range')
         output.extend(struct.pack('<Bff', len(code), p, scale))
         output.extend(code)
         output.extend(vector)
@@ -123,7 +123,7 @@ def generate(model, tokenizer_path, spanish, csv_path):
         scale, vector = quantize(values)
         output.extend(struct.pack('<If', rid, scale))
         output.extend(vector)
-    print(date, len(pieces), 'subpalabras,', len(docs), 'obras,', len(output), 'bytes')
+    print(date, len(pieces), 'subwords,', len(docs), 'titles,', len(output), 'bytes')
     return output
 
 

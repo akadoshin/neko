@@ -1,6 +1,6 @@
 const button=s=>{
   const control=d(s)
-  if(!control||control.disabled||!control.getClientRects().length||control.closest('[inert]'))throw new Error('Control inactivo '+s)
+  if(!control||control.disabled||!control.getClientRects().length||control.closest('[inert]'))throw new Error('Inactive control '+s)
   return control
 }
 globalThis.qa={
@@ -25,7 +25,7 @@ globalThis.qa={
   pick(name,value){
     this.click('.ne-select .dropdown[aria-label^="'+name+'"]')
     const option=this.all('.menu .menu-item').find(el=>el.innerText.trim()===value)
-    if(!option)throw new Error('Opción ausente '+value)
+    if(!option)throw new Error('Missing option '+value)
     option.click()
   },
   lower(){

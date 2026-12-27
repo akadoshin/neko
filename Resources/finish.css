@@ -1,4 +1,4 @@
-/* Navegación y señales comunes. El perfil aporta el color de tinta. */
+/* Common navigation and indicators use the profile’s ink color. */
 :root {
   --nf-display:"Avenir Next Condensed","Helvetica Neue",sans-serif;
   --nf-light:color-mix(in srgb,var(--accent) 78%,white);
@@ -58,7 +58,7 @@
 .rail-head button:focus-visible,.tab:focus-visible {outline-offset:2px;border-radius:4px}
 #main .list-top {background:#18171cf7;border-radius:50%;box-shadow:0 4px 14px #0008,inset 0 0 0 1px #fff4}
 #main .list-top:hover {background:var(--paper)}
-/* Cabeceras de colección y ediciones */
+/* Collection and edition headers */
 .favorites,.releases {--nf-scene:clamp(128px,12vw,238px)}
 .favorites .section-heading h1,.releases .section-heading h1 {
   font:italic 900 clamp(34px,3.45vw,72px)/1.08 var(--nf-display);letter-spacing:-.035em;text-transform:uppercase
@@ -93,8 +93,8 @@
 .nf-byline b {color:var(--nf-light);max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nf-byline span {font-size:inherit;color:#dedbe3}
 .nf-byline span:before {content:'';display:inline-block;width:2px;height:.84em;background:#fff5;margin-right:12px;transform:skew(-20deg);vertical-align:-1px}
-/* Un gato asomado a la colección. Las tapas, las páginas y el marcapáginas
-   se dibujan por separado para conservar las líneas finas en Retina. */
+/* A cat peers over the collection. Draw covers, pages, and bookmark
+   separately to preserve fine lines on Retina displays. */
 .nf-books {
   position:absolute;right:4vw;bottom:0;font-size:calc(var(--nf-scene)*.1);width:22em;height:10em;isolation:isolate
 }
@@ -160,7 +160,7 @@
   .nf-sort .glyph-order {display:none}
 }
 
-/* Preferencias del perfil */
+/* Profile preferences */
 .settings[role=dialog] {
   display:grid;grid-template-columns:222px minmax(0,1fr);
   padding:0;overflow:hidden;border-radius:16px;width:min(683px,calc(100vw - 2 * var(--side)));

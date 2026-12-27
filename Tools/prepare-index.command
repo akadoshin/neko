@@ -1,5 +1,5 @@
 #!/bin/zsh
-# La actualización se prepara fuera de la aplicación instalada y se verifica antes de publicarla.
+# Prepare the update outside the installed app and verify it before publishing.
 set -euo pipefail
 input=${1:-}
 if [[ -n "$input" ]]; then input=${input:A}; fi
@@ -14,10 +14,10 @@ if [[ $# -eq 0 ]]; then
 elif [[ $# -eq 1 ]]; then
   cp "$input" "$temp/data.zst"
 else
-  print -u2 'Se acepta como máximo la ruta de una copia .zst de la versión documentada.'
+  print -u2 'Provide at most one path to a .zst copy of the documented release.'
   exit 1
 fi
-[[ $(shasum -a 256 "$temp/data.zst" | cut -d' ' -f1) == $sha ]] || { print -u2 'El archivo no coincide con la edición fijada.'; exit 1; }
+[[ $(shasum -a 256 "$temp/data.zst" | cut -d' ' -f1) == $sha ]] || { print -u2 'The file does not match the pinned release.'; exit 1; }
 zstd -dq "$temp/data.zst" -o "$temp/input.json"
 python3 Tools/index.py "$temp/input.json" "$temp/public.sqlite"
 xcrun swiftc -O -parse-as-library Tools/Vectorize.swift -o "$temp/encode"
@@ -43,4 +43,4 @@ assert int(meta['concepts'])==db.execute('SELECT COUNT(DISTINCT flavor) FROM car
 assert 'ODbL' in open('Resources/NekoIndex.LICENSE').read()
 PY
 mv "$temp/public.sqlite" Resources/NekoIndex.sqlite
-echo 'Índice generado. Ejecuta Tests/Knowledge.command antes de compilar la aplicación.'
+echo 'Index built. Run Tests/Knowledge.command before building the app.'

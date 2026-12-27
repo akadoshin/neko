@@ -1,6 +1,6 @@
 import AppKit
 #if !OPINION_TESTS || CHECKS
-#error("El test requiere OPINION_TESTS")
+#error("Test requires OPINION_TESTS")
 #endif
 
 @MainActor final class Browser {
@@ -24,6 +24,6 @@ import AppKit
             precondition(!response.contains("private-test-session"))
             precondition(browser.view.window?.attachedSheet==nil)
         }
-        print("Mika · sin credenciales, sin diálogos ni solicitudes externas")
+        print("Mika · no credentials, dialogs or external requests")
     }
 }

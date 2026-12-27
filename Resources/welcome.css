@@ -69,7 +69,7 @@
 .nw-tags button[aria-pressed=true] .glyph:not(.nw-emblem) {display:block}
 .nw-tags button[aria-pressed=true] .nw-emblem {display:none}
 .nw-emblem {flex:none;color:var(--accent)}
-/* Índice de géneros compartido por la bienvenida y el perfil. */
+/* Genre index shared by onboarding and profiles. */
 :is(.nw-tags,.ns-tags) button {
   position:relative;color:#dfdce7;border-bottom:1px solid var(--line)
 }
@@ -231,3 +231,22 @@
   .nw-dialog[data-step="3"] .nw-preview-title {margin-top:16px}
   .nw-dialog[data-step="3"] .nw-sample img {width:42px;height:60px}
 }
+
+.neko-language {display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;color:inherit;font-size:inherit;font-weight:650}
+.settings .neko-language {padding:14px 0;border-bottom:1px solid #ffffff1c}
+.neko-language select {
+  font:inherit;line-height:1.3;cursor:pointer;min-height:38px;max-width:60%;color:inherit;
+  background-color:#24232a;border:1px solid #ffffff42;border-radius:6px;padding:6px 10px;
+  text-overflow:ellipsis;transition:border-color 140ms ease
+}
+.neko-language select:hover {border-color:var(--accent)}
+.neko-language select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.neko-language.compact {flex-shrink:0}
+.neko-language.compact span {display:none}
+.neko-language.compact select {border:0;border-radius:0;max-width:none;background:transparent;border-bottom:2px solid var(--accent);padding:4px;font-size:13px}
+@media(max-width:540px){
+  .nw-intro:has(.neko-language) {gap:6px}
+  .neko-language.compact select {font-size:12px;max-width:88px;min-height:40px}
+  .settings .neko-language select {font-size:16px;min-height:44px}
+}
+@media(max-width:359px){.nw-intro:has(.neko-language) .neko-avatar{display:none}}

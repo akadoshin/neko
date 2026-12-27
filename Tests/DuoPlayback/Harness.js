@@ -13,11 +13,11 @@
   }
   __DUO_INPUT__
 
-  // Las dos pantallas abren una segunda instancia del vídeo H.264 local.
+  // Both screens open a second instance of the local H.264 video.
   const pathOK=row=>row.slug==='local'
   const Catalog={series:async()=>({...record})}
   const playItem=(item,recovery,fromStart,offline,transition)=>{
-    if(item.number!=='4'||!fromStart||transition!==duoTicket||offline||recovery)throw Error('Relevo incorrecto')
+    if(item.number!=='4'||!fromStart||transition!==duoTicket||offline||recovery)throw Error('Incorrect relay')
     record.number=duoDetails.number=item.number
     record.next=''
     duoIdentity='jk/local/'+item.number

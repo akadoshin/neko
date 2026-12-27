@@ -27,7 +27,7 @@ for(const [query,mode,format,title,order] of [
   assert.equal(NekoCurator.needsModel(query),false)
 })
 
-test('Una pregunta abreviada solo hereda la comparación si hay referencia',()=>{
+test('Short follow-ups inherit comparisons only with a reference',()=>{
   const prev={ratings:{mode:'higher'},plan:{format:'series'}}
   assert.equal(parse('¿Cuáles empatan?',prev).mode,'tied')
   assert.equal(parse('¿Y que la segunda?',prev).mode,'higher')
@@ -36,12 +36,12 @@ test('Una pregunta abreviada solo hereda la comparación si hay referencia',()=>
   assert.equal(parse('La primera'),undefined)
   assert.deepEqual(parse('La primera',{pendingRating:{mode:'higher',format:'series'}}).order,[0])
 })
-test('Comparaciones ordinarias, búsquedas, notas de voz y listas conservan su ruta',()=>{
+test('Ordinary comparisons, searches, voice notes and lists retain their routes',()=>{
   for(const query of ['Toma nota de mis gustos','Compara esas dos','Busca Death Note','¿Cuál dura menos?',
     '¿Qué se nota en mi perfil?','Guarda la segunda','Dame otras','¿Cuál de las dos me recomiendas?','Tendencias'])
     assert.equal(parse(query),undefined,query)
 })
-test('No atribuye a IMDb o MyAnimeList una cifra de AniList',()=>{
+test('AniList ratings never appear as IMDb or MyAnimeList data',()=>{
   for(const [source,k] of [['IMDb','imdb'],['MyAnimeList','mal'],['MAL','mal'],['AniList','ani'],['JKAnime','jk']]){
     const p=parse('¿Qué puntuación tiene en '+source+'?')
     assert.equal(p.provider,k)
@@ -49,15 +49,15 @@ test('No atribuye a IMDb o MyAnimeList una cifra de AniList',()=>{
     assert.equal(p.mode,'score')
   }
 })
-test('La restauración rechaza una fuente, una escala o una nota inválidas',()=>{
+test('Restore rejects invalid sources, scales and scores',()=>{
   const data={mode:'higher',source:'AniList',scale:10,fetchedAt:1798335279,reference:{title:'Sousou no Frieren',score:9,year:2023}}
   assert.equal(restore(data).reference.score,9)
   for(const change of [{source:'Otra'},{scale:100},{mode:'personal'},{reference:null},{reference:{title:'A',score:11}},{reference:{title:'A',score:NaN}}])
     assert.equal(restore({...data,...change}),undefined)
 })
-test('Sin referencia o con el ajuste desactivado no consulta la red ni recomienda por afinidad',async()=>{
+test('Missing references or disabled settings prevent network and affinity suggestions',async()=>{
   const message='que series hay mejor calificadas que esa?'
-  const fail=()=>assert.fail('No se esperaba acceder a ningún proveedor')
+  const fail=()=>assert.fail('Unexpected provider access')
   const known=NekoStarters.rows().slice(0,2)
   const ctx={request:parse(message),message,live:()=>true,pack:x=>x,call:fail,browse:fail,known:()=>known,status:()=>{}}
   for(const [enabled,history] of [[false,[{items:[{item:known[0]}]}]],[true,[]],
@@ -94,7 +94,7 @@ for(const [message,mode,title='',source=''] of [
   ['Las series de fantasía mejor calificadas para mí','top'],
   ['¿Cómo calculaste esa nota?','score'],
   ['¿Qué fuentes usaste?','score']
-])test('Fuentes y continuidad · '+message,()=>{
+])test('Sources and continuity · '+message,()=>{
   const p=parse(message,last)
   assert.deepEqual([p?.mode,p?.title,p?.provider||''],[mode,title,source])
   if(mode==='compare'&&message.includes('Naruto'))assert.deepEqual(p.pair,['naruto','frieren'])
@@ -102,13 +102,13 @@ for(const [message,mode,title='',source=''] of [
   if(message.includes('fantasía'))assert.ok(p.personal)
   if(message.includes('calculaste')||message.includes('fuentes'))assert.ok(p.explain)
 })
-test('Cambiar de canal conserva el tipo de comparación y formato',()=>{
+test('Changing channels retains comparison type and format',()=>{
   for(const mode of ['tied','top','compare','higher','score']){
     const p=parse('¿Y según MyAnimeList?',{plan:{format:'movie'},ratings:{mode}})
     assert.deepEqual([p.mode,p.provider,p.format],[mode,'mal','movie'])
   }
 })
-test('Una obra con solo ID MAL puede verificarse sin inventar identificadores de AniList',()=>{
+test('MAL-only titles verify without invented AniList IDs',()=>{
   const item=NekoStarters.rows().find(x=>x.title==='Sousou no Frieren')
   const external={source:'official',title:item.title,format:'TV',year:2023,id:0,idMal:52991,mal:{id:52991}}
   assert.equal(NekoRatings.identify(item,[external]),external)
@@ -116,7 +116,7 @@ test('Una obra con solo ID MAL puede verificarse sin inventar identificadores de
   assert.equal(NekoRatings.identify(item,[{...external,format:'MOVIE'}]),null)
   assert.equal(NekoRatings.identify(item,[{...external,mal:{id:1}}]),null)
 })
-test('Afinidad independiente para dos perfiles y contenido evitado',()=>{
+test('Independent affinity for two profiles and avoided content',()=>{
   const item=NekoStarters.rows().find(x=>x.title==='Sousou no Frieren')
   const a=NekoReception.profile({genres:['Fantasía']})(item)
   const b=NekoReception.profile({genres:['Deportes']})(item)
@@ -124,7 +124,7 @@ test('Afinidad independiente para dos perfiles y contenido evitado',()=>{
   assert.ok(a.weight>b.weight&&a.reason.includes('fantasía'))
   assert.ok(c.avoid&&c.weight<0)
 })
-test('Proyección para el servidor sin título, sin texto del usuario y sin sumar votos',()=>{
+test('Server projection excludes title, user text and vote totals',()=>{
   const row={item:{title:'Privado'},weight:30,affinity:'Privado',sources:[
     {key:'ani',value:9,votes:100},{key:'mal',value:9.24,votes:400},
     {key:'imdb',value:8.9,votes:9999,reference:true},{key:'jk',value:9.24,reference:true}]}
@@ -135,12 +135,12 @@ test('Proyección para el servidor sin título, sin texto del usuario y sin suma
 const genreQuestion='cual es la serie mejor calificada de los generos que me gusta?'
 const show=(slug,genres,score=9)=>({slug,title:slug,source:'jk',type:'Serie',genres,year:2020,rating:{score,scale:10,votes:101}})
 function isolated(message,profile,previous,more={}){
-  const reject=()=>assert.fail('No se esperaba consultar catálogos ni hacer llamadas')
+  const reject=()=>assert.fail('Unexpected catalog query or external call')
   const ctx={request:parse(message,previous),message,live:()=>true,pack:x=>x,call:reject,browse:reject,
     known:reject,status:()=>{},history:previous?[previous]:[],state:{ratingsOnline:true,...profile},...more}
   return resolve(ctx)
 }
-test('Un perfil vacío, inactivo o sin géneros permitidos nunca revela una consulta al proveedor',async()=>{
+test('Empty, inactive or genre-restricted profiles avoid provider queries',async()=>{
   for(const state of [{},{learning:false,saved:[show('S',['Acción'])]},
     {remember:false,history:[{...show('H',['Acción']),completed:true}]},{genres:['Deportes'],avoidGenres:['Sports']}]){
     const turn=await isolated(genreQuestion,state)
@@ -151,7 +151,7 @@ test('Un perfil vacío, inactivo o sin géneros permitidos nunca revela una cons
   const paused=await isolated(genreQuestion,{genres:['Acción'],ratingsOnline:false})
   assert.match(paused.answer,/Valoraciones en internet/)
 })
-test('Distingue las preferencias aprendidas de los géneros elegidos y vuelve a leer el perfil tras reabrir',async()=>{
+test('Learned preferences remain distinct from chosen genres and refresh on reopening',async()=>{
   const previous={plan:{format:'series',profileGenres:['Comedia']},ratings:{mode:'top',personal:true,byGenre:true}}
   const likes=[show('B',['Romance','Deportes','Música','Acción'])]
   for(const [state,expected,learned] of [
@@ -169,7 +169,7 @@ test('Distingue las preferencias aprendidas de los géneros elegidos y vuelve a 
     assert.deepEqual(turn.plan.genres,[])
   }
 })
-test('Antes del cálculo se filtran géneros, rechazos, títulos vistos y notas inválidas. La afinidad no altera el orden',async()=>{
+test('Filter genres, dismissals, watched titles and invalid scores before calculation and retain order',async()=>{
   const data=[show('A',['Aventura'],9.4),show('B',['Acción','Aventura'],9.1),show('C',['Música'],9.9),
     show('D',['Acción','Terror'],9.8),show('E',['Aventura'],9.7),show('F',['Acción'],9.6),show('G',[],9.9)]
   const profile={genres:['Acción','Aventura'],avoidGenres:['Terror'],likes:[data[1]],dislikes:[data[4]],
@@ -194,11 +194,11 @@ test('Antes del cálculo se filtran géneros, rechazos, títulos vistos y notas 
   assert.equal(response.items[0].affinity,'Aventura')
   assert.equal(response.ratings.byGenre,true)
 })
-test('El historial desactivado no equivale a una biblioteca sin ver',async()=>{
+test('Disabled history differs from an unwatched library',async()=>{
   const turn=await isolated('Las series con mejor nota que no he visto',{remember:false})
   assert.match(turn.answer,/historial está desactivado/)
 })
-test('Los filtros de géneros aceptan una coincidencia y respetan las exclusiones',()=>{
+test('Genre filters accept one match and respect exclusions',()=>{
   const plan={intent:'ratings',format:'series',profileGenres:['Aventura','Drama'],avoid:['Deportes']}
   for(const [tags,ok] of [[[],false],[['Adventure'],true],[['Romance'],false],[['Drama','Deportes'],false],[['Drama','Aventura'],true]])
     assert.equal(NekoTaste.matches(show('A',tags),plan),ok)

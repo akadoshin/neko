@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 #if !CHECKS
-#error("Este banco usa perfiles de prueba y requiere CHECKS")
+#error("This harness uses test profiles and requires CHECKS")
 #endif
 
 enum Checks {
@@ -59,7 +59,7 @@ private struct Failure:Error,CustomStringConvertible {
                   body:document.body.className,reason:document.querySelector('.playerHost')?.innerText?.slice(0,350),
                   seconds:document.querySelector('video')?.currentTime,error:document.querySelector('video')?.error?.code})
                 """)
-            print("Estado",state ?? "sin respuesta","reproductor",b.watching,"progreso",controller.shelf?.clips.first?.seconds ?? -1)
+            print("State",state ?? "no response","player",b.watching,"progress",controller.shelf?.clips.first?.seconds ?? -1)
             throw Failure(name)
         }
         func player(_ name:String,_ condition:String) async throws {
@@ -71,55 +71,55 @@ private struct Failure:Error,CustomStringConvertible {
             }
         }
         b.start()
-        try await until("Aplicación real iniciada con un perfil aislado"){b.ready && controller.shelf != nil}
-        try await player("Aplicación y reproductor cargados sin catálogos remotos","typeof nekoOffline==='function' && typeof mountPlayer==='function' && !v")
+        try await until("Actual application started with an isolated profile"){b.ready && controller.shelf != nil}
+        try await player("Load the app and player without remote catalogs","typeof nekoOffline==='function' && typeof mountPlayer==='function' && !v")
         b.command("downloads")
-        try await until("Abrir Descargas desde el menú"){controller.panel?.isVisible==true}
-        guard let shelf=controller.shelf,let item=OfflineClip.own(video,title:"Prueba de la biblioteca") else{throw Failure("No hay biblioteca")}
+        try await until("Open Downloads from menu"){controller.panel?.isVisible==true}
+        guard let shelf=controller.shelf,let item=OfflineClip.own(video,title:"Library test") else{throw Failure("No library")}
         shelf.enqueue(item,url:video)
-        try await until("Archivo importado y verificado"){shelf.available(item.id) != nil && shelf.jobs.isEmpty}
+        try await until("Imported and verified file"){shelf.available(item.id) != nil && shelf.jobs.isEmpty}
         controller.play(item.id)
-        try await player("Decodificar H.264 en el reproductor integrado","v && !v.paused && mode==='media' && v.currentTime>0.3 && v.videoWidth===640 && v.videoHeight===360 && v.getVideoPlaybackQuality().totalVideoFrames>0")
-        try await until("La sesión nativa identifica al vídeo abierto"){shelf.current==item.id && b.watching && controller.panel?.isVisible==false}
-        try await player("El vídeo procede solo del lector local","v.currentSrc.startsWith('neko-media://video/') && !q('iframe') && q('.np-title').textContent.includes('Prueba de la biblioteca')")
+        try await player("Decode H.264 in the built-in player","v && !v.paused && mode==='media' && v.currentTime>0.3 && v.videoWidth===640 && v.videoHeight===360 && v.getVideoPlaybackQuality().totalVideoFrames>0")
+        try await until("The native session identifies the open video"){shelf.current==item.id && b.watching && controller.panel?.isVisible==false}
+        try await player("Read video exclusively through the local media handler","v.currentSrc.startsWith('neko-media://video/') && !q('iframe') && q('.np-title').textContent.includes('Library test')")
         b.command("pause")
-        try await player("Pausar desde el mando de Neko","v.paused")
+        try await player("Pause using the Neko remote","v.paused")
         b.command("forward")
-        try await player("Avance local en pausa","v.paused && !v.seeking && v.currentTime>10")
-        try await until("El progreso se refleja en el almacén local"){(shelf.available(item.id)?.0.seconds ?? 0)>10}
+        try await player("Seek locally while paused","v.paused && !v.seeking && v.currentTime>10")
+        try await until("Local storage reflects progress"){(shelf.available(item.id)?.0.seconds ?? 0)>10}
         let position=shelf.available(item.id)!.0.seconds
         _=try await script("document.querySelector('.np-back').click()")
-        try await until("Cerrar libera la sesión y el permiso"){!b.watching && shelf.current==nil}
-        try await player("No queda reproductor montado","!v && !mode")
+        try await until("Closing releases session and permission"){!b.watching && shelf.current==nil}
+        try await player("Unmount the player","!v && !mode")
         let disk=try OfflineShelf(root:root,profile:"main")
-        try await until("Posición guardada en el índice"){disk.available(item.id)?.0.seconds==position}
+        try await until("Saved position in index"){disk.available(item.id)?.0.seconds==position}
         b.command("downloads")
-        try await until("Abrir la biblioteca de nuevo"){controller.panel?.isVisible==true}
+        try await until("Open the library again"){controller.panel?.isVisible==true}
         controller.play(item.id)
-        try await player("Reanudar desde la posición guardada","mode==='media' && !v.paused && v.currentTime>=\(position) && v.currentTime<\(position+3) && !v.seeking")
+        try await player("Resume from the saved position","mode==='media' && !v.paused && v.currentTime>=\(position) && v.currentTime<\(position+3) && !v.seeking")
         _=try await script("document.querySelector('.np-details').click()")
-        try await until("El botón del reproductor abre la misma biblioteca"){controller.panel?.isVisible==true && b.watching && controller.shelf===shelf}
+        try await until("Player button opens the same library"){controller.panel?.isVisible==true && b.watching && controller.shelf===shelf}
         controller.hide()
         _=try await script("document.querySelector('.np-back').click()")
-        try await until("Cierre final sin reproductor ni copia activa"){!b.watching && shelf.current==nil}
+        try await until("Final closure without player or active copy"){!b.watching && shelf.current==nil}
         b.command("settings")
-        try await until("Se puede borrar el progreso aunque solo haya archivos importados"){
+        try await until("You can delete progress even if there are only imported files"){
             try await script("return document.querySelector('.clear-history')?.disabled===false") as? Bool == true
         }
         _=try await script("document.querySelector('.clear-history').click()")
-        try await until("Antes de confirmar se conserva el progreso local"){shelf.clips.first?.seconds ?? 0 > 0}
+        try await until("Local progress is preserved before confirmation"){shelf.clips.first?.seconds ?? 0 > 0}
         _=try await script("document.querySelector('.clear-history').click()")
-        try await until("Borrar el progreso conserva la copia y vacía el índice local"){
+        try await until("Clear progress retains copy and empties local index"){
             guard shelf.clips.first?.seconds==0 else{return false}
             return try OfflineShelf(root:root,profile:"main").available(item.id)?.0.seconds==0
         }
-        print("OfflineApp · \(passed) comprobaciones superadas")
+        print("OfflineApp · \(passed) checks passed")
     }
     static func main(){
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task {@MainActor in
-            do {try await run();exit(0)}catch{print("FALLO",error);exit(2)}
+            do {try await run();exit(0)}catch{print("FAIL",error);exit(2)}
         }
         app.run()
     }

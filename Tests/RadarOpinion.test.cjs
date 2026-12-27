@@ -28,14 +28,14 @@ function fixture({overrides={},respond=async()=>'{}',active=true}={}){
   const radar={annotate:()=>active?{line:local}:null,decorate:item=>item}
   const reader=NekoRadar.reader({el,icon:key=>el('svg',key),item,line,radar,state,
     call:async(key,body)=>{calls.push([key,body]);return body==='stop'?'{}':respond(JSON.parse(body))},
-    persist:()=>{throw Error('No se debe guardar la segunda opinión')}
+    persist:()=>{throw Error('Do not save the second opinion')}
   })
   const panel=line.next
   const find=key=>panel.find('nr-cloud'+key)
   const [deepen]=find('-controls')?.children||[]
   return {calls,reader,panel,line,item,state,find,deepen}
 }
-test('Mika envía automáticamente solo la ficha pública al profundizar',async()=>{
+test('Mika sends only public title data for deeper analysis',async()=>{
   const {calls,reader,panel,deepen,find,item,state}=fixture({overrides:{year:'2023'}})
   const before=JSON.stringify({item,state})
   assert.match(find('').textContent,/Mika en línea/)
@@ -53,7 +53,7 @@ test('Mika envía automáticamente solo la ficha pública al profundizar',async(
   reader.cancel()
   assert.equal(calls.length,1)
 })
-test('No se ofrece lectura externa para fichas inválidas, privadas ni de adultos',()=>{
+test('Invalid, private and mature titles omit external analysis',()=>{
   for(const overrides of [
     {source:'hl'},{source:'ht'},{isAdult:true},{genres:['Ecchi']},{title:'18+'},{summary:'Breve'},
     {summary:'x'.repeat(1801)},{summary:summary+' https://dominio.test'},{summary:summary+' Mi correo es privado.'},
@@ -65,7 +65,7 @@ test('No se ofrece lectura externa para fichas inválidas, privadas ni de adulto
     assert.equal(calls.length,0)
   }
 })
-test('Comprueba de nuevo el contenido al hacer clic y omite el año si no está disponible',async()=>{
+test('Click revalidates content and omits unknown years',async()=>{
   const {item,calls,deepen}=fixture({overrides:{year:null}})
   item.adult=true
   await deepen.onclick()
@@ -74,12 +74,12 @@ test('Comprueba de nuevo el contenido al hacer clic y omite el año si no está 
   await deepen.onclick()
   assert.equal('year' in JSON.parse(calls[0][1]),false)
 })
-test('La IA desactivada impide abrir el análisis externo',()=>{
+test('Disabling AI blocks external analysis',()=>{
   const {find,calls}=fixture({active:false})
   assert.equal(find(''),undefined)
   assert.deepEqual(calls,[])
 })
-test('Cancelar la operación no genera un error ni detiene otra lectura',async()=>{
+test('Cancellation avoids errors and leaves other analysis active',async()=>{
   const {reader,deepen,find,calls}=fixture({respond:async()=>'{}'})
   await deepen.onclick()
   assert.equal(find('-status').textContent,'')
@@ -88,7 +88,7 @@ test('Cancelar la operación no genera un error ni detiene otra lectura',async()
   reader.cancel()
   assert.equal(calls.length,1)
 })
-test('Un doble clic no duplica la acción y el cierre cancela una única vez',async()=>{
+test('Double clicks trigger once and closing cancels once',async()=>{
   let finish
   const {reader,deepen,find,calls}=fixture({respond:()=>new Promise(resolve=>{finish=resolve})})
   const first=deepen.onclick()
@@ -104,7 +104,7 @@ test('Un doble clic no duplica la acción y el cierre cancela una única vez',as
   await deepen.onclick()
   assert.equal(calls.length,2)
 })
-test('El mensajero ignora respuestas que no son datos y protege los mensajes de error',async()=>{
+test('Messaging rejects non-data replies and sanitizes errors',async()=>{
   for(const raw of ['not-json','null','<script>','{"error":"<img>"}']){
     const {deepen,find,panel}=fixture({respond:async()=>raw})
     await deepen.onclick()
@@ -115,13 +115,13 @@ test('El mensajero ignora respuestas que no son datos y protege los mensajes de 
     assert.doesNotMatch(find('-status').textContent,/</)
   }
 })
-test('Desactivar la nube antes de profundizar impide la consulta',async()=>{
+test('Disabling cloud before deeper analysis prevents querying',async()=>{
   const {state,calls,deepen}=fixture()
   state.assistantCloud=false
   await deepen.onclick()
   assert.equal(calls.length,0)
 })
-test('El lector conserva el análisis local si la sesión agotó su cupo',async()=>{
+test('Exhausted session quota preserves local analysis',async()=>{
   const error=JSON.stringify({error:'Identificador privado',code:'quota'})
   const {deepen,find,panel,calls}=fixture({respond:async()=>error})
   await deepen.onclick()

@@ -15,7 +15,7 @@ import WebKit
           try await Task.sleep(for:.milliseconds(100))
           if !view.isLoading {break}
         }
-        guard !view.isLoading else {print("No cargó la matriz de WebKit");exit(1)}
+        guard !view.isLoading else {print("WebKit matrix did not load");exit(1)}
         let views=["guide":6,"ranking":20,"duel":20,"comparison":32,"pace":8,"runtime":4,"calendar":4,"profile":18,
                    "index":8,"shelf":8,"pulse":8,"connections":8,
                    "resume":8,"budget":8,"taste":8,"selection":8,"detail":2,"compare":6,

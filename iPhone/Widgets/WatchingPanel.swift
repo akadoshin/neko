@@ -8,7 +8,7 @@ private struct Track:View {
     var body:some View {
         Group {
             if context.isStale {
-                Text("Volver a Neko").font(.caption.bold())
+                Text(NekoLanguage.text("Return to Neko", language: context.attributes.language)).font(.caption.bold())
             } else if state.playing {
                 ProgressView(timerInterval:state.clock,countsDown:false).labelsHidden()
             } else {
@@ -53,7 +53,7 @@ private struct Transport:View {
                     .frame(width:44,height:44).background(Color.neko,in:Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(context.state.paused ? "Continuar" : "Pausar")
+            .accessibilityLabel(context.state.paused ? NekoLanguage.text("Continue", language: context.attributes.language) : NekoLanguage.text("Pause playback", language: context.attributes.language))
         }
     }
 }

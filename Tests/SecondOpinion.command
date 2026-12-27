@@ -3,9 +3,9 @@ set -euo pipefail
 cd "${0:A:h}/.."
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/neko-opinion.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
-# Se compila el mismo código de envío y validación distribuido con Neko.
-# La extensión local prueba la frontera de datos sin abrir conexiones ni escribir al llavero.
-cat Sources/{Account,SecondOpinion}.swift > "$tmp/Check.swift"
+# Compile the same request and validation code shipped with Neko.
+# The local extension checks data boundaries without network or Keychain writes.
+cat Sources/{NekoLanguage,Account,SecondOpinion}.swift > "$tmp/Check.swift"
 cat >> "$tmp/Check.swift" <<'SWIFT'
 
 extension SecondOpinion {
@@ -20,6 +20,7 @@ extension SecondOpinion {
         for sample in inputs {
             let (_,bytes)=try await prepare(encode(sample),allowRecap:false)
             let result=try JSONSerialization.jsonObject(with:bytes) as! Object
+            precondition(result["language"] as? String == (NekoLanguage.isEnglish ? "en" : nil))
             precondition(result["task"]==nil && result["mode"] as? String == sample["mode"] as? String && result["provider"] != nil)
         }
         let rejected:[Object]=[
@@ -41,7 +42,7 @@ extension SecondOpinion {
         precondition(key.guest != other.guest && key.scope("main") != other.scope("main"))
         let again=try AccountKey(secret:key.secret)
         precondition(key.guest==again.guest && key.scope("main")==again.scope("main"))
-        // Se valida el formato de transporte. Estas filas nunca se muestran como inferencias.
+        // Validate transport format only. These rows never appear as model results.
         let (target,_)=try await prepare(encode(inputs[1]),allowRecap:false)
         let envelope:Object=["line":"Título de validación","provider":"openai","model":"gpt-6-luna",
                              "requestedModel":"gpt-6-luna","http":200,"cached":false,"tokensIn":31,"tokensOut":14]
@@ -77,7 +78,7 @@ extension SecondOpinion {
         let initial=generation
         cancel()
         precondition(generation != initial)
-        print("Mika · contrato, privacidad, perfiles, cuotas, fuentes y cancelación validados sin red")
+        print("Mika · contract, privacy, profiles, quotas, sources and cancellation verified offline")
     }
 }
 @main struct NativeMikaChecks {
@@ -85,4 +86,5 @@ extension SecondOpinion {
 }
 SWIFT
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{Editorial,LocalService,MikaCredentials,MyAnimeList}.swift "$tmp/Check.swift" -o "$tmp/check"
-"$tmp/check"
+"$tmp/check" -NekoLanguage es
+"$tmp/check" -NekoLanguage en

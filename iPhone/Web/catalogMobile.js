@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const main=document.getElementById('main')
   const overlays=document.getElementById('overlays')
   const choices=document.getElementById('na-choices')
@@ -7,7 +8,7 @@
   const mobileFields='.catalog input,#query,dialog.nj input:not([type=file],[type=range]),dialog.nj textarea'
   const triggerGroup='.nh-scope,.tab,.nf-switch button,.filters .dropdown'
 
-  // Las tarjetas virtuales se reciclan. Las acciones se delegan al contenedor estable.
+  // Virtual cards are recycled. Delegate actions to the stable container.
   let gesture,holdTimer,suppress,exposed
   function resetGesture(){
     clearTimeout(holdTimer)
@@ -29,8 +30,8 @@
     const synthetic=event.pointerType==='mouse'&&performance.now()-lastTouch<650
     if((event.pointerType==='touch'||synthetic)&&event.target.matches('.tile'))event.stopPropagation()
   }
-  // WebKit también sintetiza una entrada de ratón sobre la portada que queda
-  // bajo el dedo al soltar. El toque y las acciones normales siguen disponibles.
+  // WebKit also synthesizes a mouse entry over the cover under the
+  // finger on release. Keep normal taps and actions available.
   for(const name of ['pointerdown','pointerup','pointercancel'])main.addEventListener(name,markTouch,true)
   main.addEventListener('pointerenter',enterCard,true)
   main.addEventListener('pointerleave',enterCard,true)
@@ -73,8 +74,8 @@
     if(Math.max(dx,dy)>10)clearTimeout(holdTimer)
     if(gesture.hero&&dy>12&&dy>dx)resetGesture()
   },{passive:true})
-  // El popover está en la capa superior de WebKit. Si se arrastra la ficha,
-  // conserva el mismo dedo y continúa por el carril o por la página.
+  // The popover sits in WebKit’s top layer. When dragging a card,
+  // track the same finger to continue scrolling the rail or page.
   function dragPreview(event,g){
     const dx=g.x-event.clientX,dy=g.y-event.clientY
     if(!g.scroller){
@@ -149,8 +150,8 @@
     reveal(tab)
   },true)
 
-  // El cierre nativo del teclado dispara blur. Mientras la búsqueda por trama
-  // espera al índice, ese blur cancelaría la búsqueda en curso.
+  // Dismissing the native keyboard fires blur. While a plot search
+  // waits for the index, that event would cancel the pending search.
   let committed
   function finishSearch(){
     if(!committed||choices&&!choices.hidden)return
@@ -175,7 +176,7 @@
     },true)
   }
 
-  // Se ajustan las sugerencias y los menús al espacio que queda sobre el teclado.
+  // Fit suggestions and menus into the space above the keyboard.
   let pending=0,menu
   function scheduleLayout(){
     if(!pending)pending=requestAnimationFrame(layout)
@@ -271,10 +272,10 @@
     }else menu=null
   }).observe(overlays,{childList:true})
 
-  // El selector de décadas pasa al lado del rango de años. Mantiene sus valores y sus eventos.
+  // Move the decade picker next to the year range, retaining its values and events.
   function adaptFilterPanel(panel){
     const hint=panel.querySelector('.ne-hint span')
-    if(hint)hint.textContent='Un toque incluye'
+    if(hint)hint.textContent=uiText('Un toque incluye')
     const decades=panel.querySelector('.ne-bottom .ne-decades')
     const years=panel.querySelector('[data-field=from]')?.closest('.ne-pair')
     if(decades&&years)years.after(decades)
@@ -289,7 +290,7 @@
     conceal()
     const query=main.querySelector('.ne-query')
     if(query){
-      query.placeholder='Título o tema'
+      query.placeholder=uiText('Título o tema')
       query.enterKeyHint='search'
       query.autocapitalize='off'
     }
@@ -307,8 +308,8 @@
     }
     const downloads=main.querySelector('.nf-downloads:not(.nj-entry)')
     if(downloads){
-      downloads.setAttribute('aria-label','Descargas')
-      downloads.title='Descargas'
+      downloads.setAttribute('aria-label',uiText('Descargas'))
+      downloads.title=uiText('Descargas')
     }
     reveal(main.querySelector('.tabs .tab.active,.nf-switch [aria-pressed=true],.nh-scope[aria-pressed=true]'))
   }

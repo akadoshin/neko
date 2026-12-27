@@ -61,7 +61,7 @@ enum Editorial {
     }
 }
 
-/// La misma proyección para todos los dispositivos. La consulta del usuario nunca forma parte de la petición.
+/// All devices use the same projection. Never include the user query in this request.
 actor SharedCatalog {
     private final class Transport: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session:URLSession, task:URLSessionTask, willPerformHTTPRedirection response:HTTPURLResponse,

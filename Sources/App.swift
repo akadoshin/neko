@@ -17,6 +17,7 @@ import SwiftUI
 @main struct NekoApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     @StateObject private var b = Browser()
+    @AppStorage(NekoLanguage.key) private var languageChoice = "system"
     @AppStorage("showNekoMenu") private var showMenu=true
     @AppStorage("showNekoDesk") private var showDesk=false
     @AppStorage("showNekoTitles") private var titles=true
@@ -47,14 +48,17 @@ import SwiftUI
         }
     }
     var body: some Scene {
+        let language = NekoLanguage.resolve(languageChoice)
         Window("Neko", id:"neko") {
             Shell(b:b)
+                .environment(\.locale, Locale(identifier: language))
                 #if !CHECKS
                 .onAppear { attachDuo();tv.attach(b);downloads.attach(b);deskWindow.show(showDesk,browser:b) }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in downloads.shutdown();tv.close();duo.leave();duoWindow.reset() }
                 .onReceive(NotificationCenter.default.publisher(for:NSWindow.willCloseNotification)) { note in
                     if let w=note.object as? NSWindow,w === b.view.window {downloads.shutdown();tv.close();duo.leave();duoWindow.reset()}
                 }
+                .onChange(of:language) { _,_ in deskWindow.updateTitle() }
                 .onChange(of:showDesk) { _,enabled in deskWindow.show(enabled,browser:b) }
                 #endif
         }
@@ -63,39 +67,39 @@ import SwiftUI
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing:.newItem) {}
-            CommandMenu("Reproducción") {
-                Button("Abrir descargas"){b.command("downloads")}
+            CommandMenu(NekoLanguage.text("Playback", language:language)) {
+                Button(NekoLanguage.text("Open Downloads", language:language)){b.command("downloads")}
                     .keyboardShortcut("d",modifiers:[.command,.shift]).disabled(!b.ready)
-                Button("Descargar vídeo actual"){b.command("download")}
+                Button(NekoLanguage.text("Download current video", language:language)){b.command("download")}
                     .keyboardShortcut("s",modifiers:[.command,.option]).disabled(!b.watching)
                 Divider()
-                Button(b.presenting || b.wireless ? "Mando de reproducción":"Transmitir a otra pantalla"){b.command("cast")}
+                Button(b.presenting || b.wireless ? NekoLanguage.text("Playback controls", language:language):NekoLanguage.text("Cast to another screen", language:language)){b.command("cast")}
                     .keyboardShortcut("t",modifiers:[.command,.shift]).disabled(!b.watching)
                 if b.presenting {
-                    Button("Volver al Mac"){tv.restore()}
+                    Button(NekoLanguage.text("Return to Mac", language:language)){tv.restore()}
                         .keyboardShortcut("t",modifiers:[.command,.option])
                 }
-                Button(b.mini ? "Volver a la ventana normal" : "Mini reproductor") { b.command("mini") }
+                Button(b.mini ? NekoLanguage.text("Return to normal window", language:language) : NekoLanguage.text("Mini player", language:language)) { b.command("mini") }
                     .keyboardShortcut("m", modifiers:[.command,.shift]).disabled(!b.watching)
-                Button("Reproducir o pausar") { b.command("toggle") }.disabled(!b.watching)
-                Button("Retroceder 10 s") { b.command("rewind") }.disabled(!b.watching)
-                Button("Avanzar 10 s") { b.command("forward") }.disabled(!b.watching)
+                Button(NekoLanguage.text("Play or pause", language:language)) { b.command("toggle") }.disabled(!b.watching)
+                Button(NekoLanguage.text("Back 10 s", language:language)) { b.command("rewind") }.disabled(!b.watching)
+                Button(NekoLanguage.text("Forward 10 s", language:language)) { b.command("forward") }.disabled(!b.watching)
                 Divider()
                 SleepOptions(b:b,desk:b.desk)
                 Divider()
-                Toggle("Neko en la barra de menús",isOn:$showMenu)
-                Toggle("Panel de escritorio",isOn:$showDesk).keyboardShortcut("e",modifiers:[.command,.shift])
-                Toggle("Mostrar títulos en los paneles",isOn:$titles)
-                Button("Centrar panel de escritorio"){
+                Toggle(NekoLanguage.text("Show Neko in the menu bar", language:language),isOn:$showMenu)
+                Toggle(NekoLanguage.text("Desktop panel", language:language),isOn:$showDesk).keyboardShortcut("e",modifiers:[.command,.shift])
+                Toggle(NekoLanguage.text("Show titles in panels", language:language),isOn:$titles)
+                Button(NekoLanguage.text("Center desktop panel", language:language)){
                     showDesk=true
                     deskWindow.show(true,browser:b)
                     deskWindow.center()
                 }
             }
-            CommandMenu("Ver juntos") {
-                Button(duoWindow.unread ? "Abrir sala · Hay novedades":"Abrir sala"){showDuo()}
+            CommandMenu(NekoLanguage.text("Watch Together", language:language)) {
+                Button(duoWindow.unread ? NekoLanguage.text("Open room · New activity", language:language):NekoLanguage.text("Open room", language:language)){showDuo()}
                     .keyboardShortcut("j",modifiers:[.command,.shift])
-                Button("Volver a sincronizar"){duo.resync()}.disabled(!duo.active)
+                Button(NekoLanguage.text("Sync again", language:language)){duo.resync()}.disabled(!duo.active)
                 Divider()
                 ForEach(Array(DuoReaction.allCases.enumerated()),id:\.offset){i,r in
                     Button{duo.react(r)}label:{Label {Text(r.label)} icon:{DuoArt(reaction:r).frame(width:19,height:19)}}
@@ -103,30 +107,30 @@ import SwiftUI
                         .disabled(duo.phase != .paired)
                 }
                 Divider()
-                Button("Salir de la sala"){duo.leave()}.disabled(duo.phase == .idle)
+                Button(NekoLanguage.text("Leave room", language:language)){duo.leave()}.disabled(duo.phase == .idle)
             }
-            CommandMenu("Navegación") {
-                Button("Inicio") { b.command("home") }.keyboardShortcut("1")
-                Button("Explorar") { b.command("browse") }.keyboardShortcut("2")
-                Button("Mi lista") { b.command("saved") }.keyboardShortcut("3")
-                Button("Novedades") { b.command("news") }.keyboardShortcut("4")
-                Button("Mi perfil") { b.command("profile") }.keyboardShortcut("p",modifiers:[.command,.shift]).disabled(b.watching)
-                Button("Preguntar a Mika") { b.command("mika") }.keyboardShortcut("j").disabled(b.watching)
-                Button("Continuar viendo") { b.command("resume") }.keyboardShortcut("s",modifiers:[.command,.shift]).disabled(b.watching)
-                Button("Buscar") { b.command("search") }.keyboardShortcut("k")
+            CommandMenu(NekoLanguage.text("Navigation", language:language)) {
+                Button(NekoLanguage.text("Home", language:language)) { b.command("home") }.keyboardShortcut("1")
+                Button(NekoLanguage.text("Explore", language:language)) { b.command("browse") }.keyboardShortcut("2")
+                Button(NekoLanguage.text("My List", language:language)) { b.command("saved") }.keyboardShortcut("3")
+                Button(NekoLanguage.text("What's New", language:language)) { b.command("news") }.keyboardShortcut("4")
+                Button(NekoLanguage.text("My profile", language:language)) { b.command("profile") }.keyboardShortcut("p",modifiers:[.command,.shift]).disabled(b.watching)
+                Button(NekoLanguage.text("Ask Mika", language:language)) { b.command("mika") }.keyboardShortcut("j").disabled(b.watching)
+                Button(NekoLanguage.text("Continue watching", language:language)) { b.command("resume") }.keyboardShortcut("s",modifiers:[.command,.shift]).disabled(b.watching)
+                Button(NekoLanguage.text("Search", language:language)) { b.command("search") }.keyboardShortcut("k")
                 Divider()
-                Button("Atrás") { b.command("back") }.keyboardShortcut("[")
-                Button("Actualizar") { b.command("reload") }.keyboardShortcut("r")
-                Button("Añadir o quitar de Mi lista") { b.command("save") }.keyboardShortcut("d")
-                Button("Pantalla completa") { b.command("fullscreen") }.keyboardShortcut("t").disabled(!b.watching)
-                Button("Preferencias") { b.command("settings") }.keyboardShortcut(",")
+                Button(NekoLanguage.text("Back", language:language)) { b.command("back") }.keyboardShortcut("[")
+                Button(NekoLanguage.text("Refresh", language:language)) { b.command("reload") }.keyboardShortcut("r")
+                Button(NekoLanguage.text("Add to or remove from My List", language:language)) { b.command("save") }.keyboardShortcut("d")
+                Button(NekoLanguage.text("Full screen", language:language)) { b.command("fullscreen") }.keyboardShortcut("t").disabled(!b.watching)
+                Button(NekoLanguage.text("Preferences", language:language)) { b.command("settings") }.keyboardShortcut(",")
             }
         }
         #if !CHECKS
         MenuBarExtra(isInserted:$showMenu) {
             DeskControls(b:b,desk:b.desk,floating:false)
         } label: {
-            MenuGlyph(desk:b.desk)
+            MenuGlyph(desk:b.desk).id(language)
         }
         .menuBarExtraStyle(.window)
         #endif

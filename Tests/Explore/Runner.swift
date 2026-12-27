@@ -1,5 +1,5 @@
 #if CHECKS || OPINION_TESTS
-#error("Explorar requiere la configuración de producción")
+#error("Explore requires production configuration")
 #endif
 import Cocoa
 import WebKit

@@ -60,7 +60,7 @@ function adapter(source) {
       const items=all.slice((index-1)*16,index*16).map(number=>({...show,number}))
       return {items,total:all.length,pages:2}
     },
-    episode:async()=>{throw Error('Sin vídeo')}
+    episode:async()=>{throw Error('No video')}
   }
 }
 globalThis.JKCatalog=adapter('jk')

@@ -6,10 +6,10 @@ const {book,attempt,key,ahead}=globalThis.NekoRouting
 const {match,unique,providers}=globalThis.NekoPlatforms
 const sample=(height,load=2,wait=0,fail=false)=>({at:Date.now(),height,load,play:55,wait,fail})
 const a={key:key('jk',1,'A')},b={key:key('jk',1,'B')}
-test('Conserva el orden original si no hay muestras',()=>{
+test('Missing measurements preserve original order',()=>{
   assert.deepEqual(book().order([b,a]),[b,a])
 })
-test('La resolución y la estabilidad tienen pesos diferentes',()=>{
+test('Resolution and stability have different weights',()=>{
   const meter=book()
   meter.record(a.key,sample(1080,8))
   meter.record(b.key,sample(720,1))
@@ -17,7 +17,7 @@ test('La resolución y la estabilidad tienen pesos diferentes',()=>{
   meter.priority='smooth'
   assert.equal(meter.order([a,b])[0],b)
 })
-test('Un fallo reciente o cortes prolongados ceden el paso a una ruta estable',()=>{
+test('Recent failures and long stalls favor stable routes',()=>{
   for(const bad of [sample(1080,2,45),sample(1080,2,0,true)]){
     const meter=book()
     meter.record(a.key,bad)
@@ -25,7 +25,7 @@ test('Un fallo reciente o cortes prolongados ceden el paso a una ruta estable',(
     assert.equal(meter.order([a,b])[0],b)
   }
 })
-test('Separa idiomas y fuentes, descarta medidas corruptas y caduca las antiguas',()=>{
+test('Separate languages and sources, reject corrupt readings and expire stale ones',()=>{
   const meter=book()
   meter.record(a.key,sample(720))
   meter.record(b.key,{...sample(720),at:Date.now()-8*86400000})
@@ -34,7 +34,7 @@ test('Separa idiomas y fuentes, descarta medidas corruptas y caduca las antiguas
   assert.equal(meter.read(key('hl',1,'A')),null)
   assert.equal(meter.read(key('jk',2,'A')),null)
 })
-test('Guarda como máximo seis muestras por ruta y permite restablecerlas',()=>{
+test('Store up to six measurements per route with reset support',()=>{
   let snapshot
   const meter=book({},settings=>{snapshot=settings})
   for(let i=0;i<12;i++)meter.record(a.key,sample(1080))
@@ -43,7 +43,7 @@ test('Guarda como máximo seis muestras por ruta y permite restablecerlas',()=>{
   meter.clear()
   assert.deepEqual(snapshot.samples,{})
 })
-test('Una espera inicial, una pausa y un salto manual no cuentan como cortes',()=>{
+test('Startup waits, pauses and manual seeks are excluded from stalls',()=>{
   let t=0
   const m=attempt(()=>t)
   m.waiting()
@@ -57,14 +57,14 @@ test('Una espera inicial, una pausa y un salto manual no cuentan como cortes',()
   assert.equal(r.wait,2)
   assert.equal(r.height,1080)
 })
-test('La espera continuada no reinicia el reloj al repetirse waiting',()=>{
+test('Repeated waiting events preserve the original timer',()=>{
   let t=0
   const m=attempt(()=>t)
   m.play();t=2500;m.waiting();t=6000;m.waiting();t=16000
   assert.equal(m.delay,13.5)
   assert.equal(m.cuts,1)
 })
-test('Solo mide el tramo de búfer que contiene el instante de reproducción',()=>{
+test('Measure only the buffered range containing current playback',()=>{
   const media={currentTime:12,buffered:{length:2,start:i=>[5,40][i],end:i=>[15,75][i]}}
   assert.equal(ahead(media),3)
   media.currentTime=24
@@ -73,7 +73,7 @@ test('Solo mide el tramo de búfer que contiene el instante de reproducción',()
 const entry={id:100,title:{romaji:'Serie',english:'Example'},format:'TV',seasonYear:2024,isAdult:false,
   externalLinks:[{type:'STREAMING',url:'https://www.crunchyroll.com/series/ABCDE1234/example'}],
   streamingEpisodes:[{title:'Episode 3 - Test',url:'https://www.crunchyroll.com/watch/ABCDE1111/test'}]}
-test('Unifica alias y evita confundir temporadas, ediciones y películas',()=>{
+test('Merge aliases while distinguishing seasons, editions and movies',()=>{
   const main={source:'jk',title:'Example',type:'Serie',year:2024}
   assert.equal(match(main,[entry]),entry)
   assert.equal(match({...main,year:2016},[entry]),null)
@@ -84,7 +84,7 @@ test('Unifica alias y evita confundir temporadas, ediciones y películas',()=>{
   assert.equal(unique([entry,entry],[main]).length,0)
   assert.equal(unique([entry,entry],[]).length,1)
 })
-test('Prioriza episodios exactos y descarta enlaces ajenos a las plataformas',()=>{
+test('Prefer exact episodes and reject off-platform links',()=>{
   const extended={...entry,externalLinks:entry.externalLinks.concat(
     ['https://example.com/series/ABCDE1234','https://www.netflix.com.evil.example/title/12345','https://netflix.com:8080/title/12345','https://www.netflix.com/login'].map(url=>({type:'STREAMING',url})))}
   assert.equal(providers(extended,3).length,1)
@@ -92,11 +92,11 @@ test('Prioriza episodios exactos y descarta enlaces ajenos a las plataformas',()
   assert.equal(providers(extended,4)[0].number,'')
   assert.deepEqual(providers({...entry,isAdult:true}),[])
 })
-test('Comparte la carga de la ficha y de episodios, separa páginas y vuelve a intentar tras un fallo',async()=>{
+test('Share detail and episode loads, separate pages and retry failures',async()=>{
   let fetches=0,pages=0
   globalThis.JKCatalog={
     series:async slug=>{
-      if(++fetches===1)throw Error('Sin red')
+      if(++fetches===1)throw Error('Offline')
       return {source:'jk',id:'10',slug}
     },
     episodes:async()=>++pages
@@ -113,7 +113,7 @@ test('Comparte la carga de la ficha y de episodios, separa páginas y vuelve a i
   assert.equal(fetches,3)
 })
 
-test('Las preferencias antiguas migran y las elecciones nuevas se guardan',()=>{
+test('Migrate legacy preferences and save new choices',()=>{
   assert.equal(book({priority:'quality'}).priority,'auto')
   assert.equal(book({priority:'smooth'}).priority,'smooth')
   let saved
@@ -123,7 +123,7 @@ test('Las preferencias antiguas migran y las elecciones nuevas se guardan',()=>{
   routes.priority='auto'
   assert.equal(book(saved).priority,'auto')
 })
-test('Una página ajena nunca reemplaza al reproductor de Neko aunque anuncie más resolución',()=>{
+test('External pages cannot replace the Neko player based on resolution claims',()=>{
   const routes=book(),local={...a,native:true},external={...b,native:false}
   routes.record(a.key,sample(720))
   routes.record(b.key,sample(2160))
@@ -134,7 +134,7 @@ test('Una página ajena nunca reemplaza al reproductor de Neko aunque anuncie m�
     assert.equal(routes.replacement([external,local],new Set([a.key]),false),undefined)
   }
 })
-test('Sin historial de JK se prueba la opción de alta resolución y se descarta si falla',()=>{
+test('Without JK history try high resolution and discard on failure',()=>{
   const routes=book()
   const one={native:true,key:key('jk',1,'Tengu')},two={native:true,key:key('jk',1,'Desu')}
   assert.equal(routes.automatic([one,two])[0],two)
@@ -145,7 +145,7 @@ test('Sin historial de JK se prueba la opción de alta resolución y se descarta
   routes.record(one.key,sample(720,2))
   assert.equal(routes.replacement([one,two],new Set([two.key]),true),one)
 })
-test('Recuerda la resolución por serie solo en memoria y la borra junto a las mediciones',()=>{
+test('Keep per-series resolution in memory and clear alongside measurements',()=>{
   let data
   const routes=book({},snapshot=>{data=snapshot})
   const reg=[{...a,native:true,series:'actual'},{...b,native:true,series:'actual'}]
@@ -160,7 +160,7 @@ test('Recuerda la resolución por serie solo en memoria y la borra junto a las m
   routes.record(b.key,sample(720))
   assert.equal(routes.automatic(reg)[0].key,b.key)
 })
-test('La búsqueda por alias exige la misma edición y episodios de Neko, sin sustituir títulos existentes',async()=>{
+test('Alias search requires matching editions and Neko episodes without replacing existing titles',async()=>{
   const show={title:'Serie',year:2024,type:'Serie',source:'jk',slug:'serie'}
   const api={list:async({q},source)=>{
     assert.equal(q,'Serie')
@@ -173,15 +173,15 @@ test('La búsqueda por alias exige la misma edición y episodios de Neko, sin su
   assert.deepEqual(await find([],{...api,episodes:async()=>({items:[]})}),[])
   assert.deepEqual(await find([],{...api,series:async()=>({...show,year:2019})}),[])
   assert.deepEqual(await find([],{...api,list:async()=>({items:[{...show,source:'official'}]})}),[])
-  await assert.rejects(find([],{...api,episodes:async()=>{throw Error('Sin conexión')}}))
-  await assert.rejects(find([],{...api,series:async()=>{throw Error('Sin conexión')}}))
+  await assert.rejects(find([],{...api,episodes:async()=>{throw Error('Offline')}}))
+  await assert.rejects(find([],{...api,series:async()=>{throw Error('Offline')}}))
 })
 
 
 const vm = require('node:vm')
 const loadSource = name => require('node:fs').readFileSync(require.resolve('../Resources/'+name+'.js'),'utf8')
 
-test('El catálogo elimina repetidos y distingue fuentes y episodios con el mismo nombre',async()=>{
+test('Catalog deduplication distinguishes same-name sources and episodes',async()=>{
   const adapter=source=>{
     const entry={source,slug:'obra',title:'Obra'}
     return {
@@ -201,7 +201,7 @@ test('El catálogo elimina repetidos y distingue fuentes y episodios con el mism
   assert.deepEqual(Array.from(home.latest,it=>it.source+it.number),['jk1','jk2','hl1','hl2'])
   assert.equal((await scope.Catalog.list({q:'Obra'})).items.length,2)
 })
-test('Una fuente vacía no inicia la cuenta atrás para ocultar otra que sigue buscando',async()=>{
+test('Empty sources cannot start a timeout for another active search',async()=>{
   const delays=[]
   const scope={JKCatalog:{list:async()=>({page:1,pages:1,items:[]})},
     HLCatalog:{list:async()=>{await new Promise(resolve=>setImmediate(resolve));return {page:1,pages:1,items:[{slug:'obra',source:'hl'}]}}},
@@ -211,7 +211,7 @@ test('Una fuente vacía no inicia la cuenta atrás para ocultar otra que sigue b
   assert.equal(result.items.length,1)
   assert.ok(!delays.includes(2600))
 })
-test('Un error antes de los metadatos se comunica al reproductor y uno ajeno se ignora',()=>{
+test('Report pre-metadata errors to the player and ignore unrelated ones',()=>{
   const source=loadSource('remote')
   const probe=status=>{
     const events=[],bindings={}
@@ -240,7 +240,7 @@ require('../Resources/colombia.js')
 require('../Resources/crunchy.js')
 const cr=globalThis.NekoCrunch
 const originalNaruto={source:'jk',slug:'naruto',title:'Naruto',year:'2002',type:'Serie'}
-test('La selección colombiana se limita a las doce ediciones documentadas con enlace oficial y fuente de temporada',t=>{
+test('Colombian selection contains twelve documented editions with official and season links',t=>{
   const data=globalThis.nekoSeriesCO
   t.mock.method(Date,'now',()=>Date.parse('2026-12-27T05:00:00Z'))
   assert.equal(new Set(data.map(row=>row.slug)).size,12)
@@ -259,14 +259,14 @@ test('La selección colombiana se limita a las doce ediciones documentadas con e
     assert.equal(cr.lookup({...originalNaruto,...row},'CO'),null)
   }
 })
-test('Una oferta antigua deja de tener prioridad y mantiene el enlace de la serie',t=>{
+test('Outdated offers lose priority and retain series links',t=>{
   t.mock.method(Date,'now',()=>Date.parse('2027-09-01T12:00:00Z'))
   const info=cr.lookup(originalNaruto,'CO')
   assert.ok(info.url)
   assert.equal(info.direct,false)
   assert.equal(cr.picks('CO').length,0)
 })
-test('La prioridad nunca elimina resultados, respeta la coincidencia exacta y deja los externos al final',t=>{
+test('Priority retains results, respects exact matches and places external titles last',t=>{
   t.mock.method(Date,'now',()=>Date.parse('2026-12-27T12:00:00Z'))
   const exact={title:'Naru',source:'jk',slug:'naru'}
   const another={...exact,source:'hl'}
@@ -276,12 +276,12 @@ test('La prioridad nunca elimina resultados, respeta la coincidencia exacta y de
   assert.deepEqual(cr.priority(rows,'CO','Naru'),[exact,another,originalNaruto,external])
   assert.equal(rows[0],external)
 })
-test('Una consulta inglesa recupera la edición local una sola vez',()=>{
+test('English queries retrieve the local edition once',()=>{
   assert.equal(cr.aliases('Solo Leveling',[])[0]?.slug,'ore-dake-level-up-na-ken')
   assert.equal(cr.aliases('My Hero Academia',[{source:'jk',slug:'boku-no-hero-academia'}]).length,0)
   assert.equal(cr.aliases('My Hero Academia Final Season',[]).length,0)
 })
-test('La numeración alternativa de My Hero Academia no duplica temporadas ni confunde títulos con números',()=>{
+test('Alternate My Hero Academia numbering avoids duplicate seasons and numeric title confusion',()=>{
   for(const n of [2,3,4]){
     const show={source:'jk',type:'Serie',title:'Boku no Hero Academia '+n+'th Season',slug:'boku-'+n,year:2015+n}
     const media={...entry,title:{romaji:'Boku no Hero Academia '+n,english:'My Hero Academia Season '+n},seasonYear:2015+n}
@@ -291,13 +291,13 @@ test('La numeración alternativa de My Hero Academia no duplica temporadas ni co
   }
   assert.equal(cr.candidate({source:'jk',title:'Mob Psycho 100th Season'},[{...entry,title:'Mob Psycho 100'}]),null)
 })
-test('Un especial con numeración editorial no se añade como externo si ya se encontró la edición en Neko',()=>{
+test('Editorially numbered specials already in Neko avoid external duplication',()=>{
   const local={source:'jk',type:'Serie',title:'Boku no Hero Academia: More',year:2026}
   const special={...entry,title:{romaji:'Boku no Hero Academia No. 170+1: More'},format:'SPECIAL',seasonYear:2026}
   assert.deepEqual(cr.outside([special],[local]),[])
   assert.equal(cr.outside([special],[{...local,year:2022}]).length,1)
 })
-test('Las tarjetas externas permiten únicamente direcciones de serie o película de Crunchyroll',()=>{
+test('External cards accept only Crunchyroll series and movie addresses',()=>{
   for(const dir of ['https://www.crunchyroll.com/login','https://crunchyroll.com/account','https://example.com/series/ABCDEF',
     'https://www.crunchyroll.com/watch/GXABC1234/episode','https://crunchyroll.com/redirect','https://crunchyroll.com.evil.test/serie',
     'https://www.crunchyroll.com/series/GXABC1234/test?callback=other','https://www.crunchyroll.com/series/GXABC1234/%2e%2e']){
@@ -307,7 +307,7 @@ test('Las tarjetas externas permiten únicamente direcciones de serie o películ
   assert.equal(cr.outside([{...entry,isAdult:true}],[]).length,0)
   assert.equal(cr.outside([{...entry,externalLinks:[]}],[]).length,0)
 })
-test('La consulta de disponibilidad pide la temporada real, descarta partes dudosas y excluye otras fuentes',()=>{
+test('Availability queries use real seasons, reject uncertain parts and exclude other sources',()=>{
   const input={source:'jk',slug:'serie-3',title:'Serie 3rd Season',year:2020,type:'Serie'}
   assert.deepEqual(cr.request(input,null,'CO'),{title:'Serie',aliases:[],year:2020,format:'TV',season:3,region:'CO'})
   assert.equal(cr.request({...input,source:'hl'},null,'CO'),null)
@@ -315,7 +315,7 @@ test('La consulta de disponibilidad pide la temporada real, descarta partes dudo
   assert.equal(cr.request({...input,type:'Película'},null,'CO'),null)
   assert.equal(cr.request({...input,year:''},null,'CO'),null)
 })
-test('Una página de episodios vacía retira la sugerencia temporal, conserva el acceso y caduca',t=>{
+test('Empty episode pages remove temporary suggestions, preserve access and expire',t=>{
   let now=Date.parse('2026-12-27T12:00:00Z')
   t.mock.method(Date,'now',()=>now)
   cr.noteEpisodes(originalNaruto,{items:[],total:0,pages:1})
@@ -331,14 +331,14 @@ const makeGuard=()=>{
   return (left,ahead,extra={})=>guard.update({left,ahead,ready:true,speed:1,...extra})
 }
 
-test('El presupuesto depende del búfer, del final cubierto y de los cortes',()=>{
+test('Budget depends on buffer, end coverage and stalls',()=>{
   for(const [left,ahead,cuts,result] of [
     [46,46,0,'idle'],[42,31,0,'links'],[41,2,0,'idle'],[38,8,0,'links'],
     [38,12,0,'video'],[38,12,1,'links'],[38,18,1,'video'],[38,30,2,'links'],
     [38,38,8,'video'],[6,.1,0,'idle'],[3,3,4,'video'],[.4,0,0,'idle']
   ])assert.equal(makeGuard()(left,ahead,{cuts}).action,result)
 })
-test('El ritmo de descarga se estima sobre varios segundos y distingue las ráfagas',()=>{
+test('Download speed estimates distinguish bursts over multiple seconds',()=>{
   const warm=makeGuard()
   assert.equal(warm(36,14).action,'video')
   for(const [left,ahead] of [[35,13],[34,12],[33,11],[32,15],[31,14],[30,13]]){
@@ -350,7 +350,7 @@ test('El ritmo de descarga se estima sobre varios segundos y distingue las ráfa
   assert.deepEqual(drop(28,16),{action:'links',release:false})
   assert.deepEqual(drop(14,14),{action:'video',release:false})
 })
-test('Si no hay datos fiables se libera una sola vez y se espera al final cubierto',()=>{
+test('Release once when data is unreliable and wait for end coverage',()=>{
   for(const event of [{ahead:NaN},{ahead:0},{ready:false},{ahead:6}]){
     const step=makeGuard()
     assert.equal(step(31,18).action,'video')
@@ -360,7 +360,7 @@ test('Si no hay datos fiables se libera una sola vez y se espera al final cubier
     assert.equal(step(10,10).action,'video')
   }
 })
-test('Las esperas completadas caducan y una pausa o salto no acelera el cambio de ruta',()=>{
+test('Completed waits expire and pauses or seeks cannot accelerate switching',()=>{
   let now=0
   const m=attempt(()=>now)
   m.play()

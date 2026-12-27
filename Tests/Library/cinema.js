@@ -12,7 +12,7 @@ globalThis.checkCinema=async function(){
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
   const ready=async(test)=>{
     for(let i=0;i<80&&!test();i++)await pause(20)
-    if(!test())throw Error('Tiempo agotado · '+String(test))
+    if(!test())throw Error('Timed out · '+String(test))
   }
   const play=()=>q('.sheet .detail-copy .white')
   const open=async slug=>{
@@ -30,7 +30,7 @@ globalThis.checkCinema=async function(){
       series:async slug=>shows[slug],
       list:async()=>({items:Object.values(shows),filters:{},page:1,pages:1}),
       episodes:async show=>{
-        if(show.slug==='fallo'&&fail){fail=false;throw Error('Fallo de red simulado')}
+        if(show.slug==='fallo'&&fail){fail=false;throw Error('Simulated network failure')}
         const rows=Array.from({length:show.total},(_,i)=>({...show,number:String(i+1),image:'data:,',next:'2'}))
         return {items:rows,total:rows.length,pages:1}
       }
@@ -41,76 +41,76 @@ globalThis.checkCinema=async function(){
     await ready(()=>q('.sheet .nj-ribbon'))
     click('.nj-ribbon')
     const target=[...document.querySelectorAll('.nj-card')].find(n=>n.textContent.includes('Dos mitades'))
-    check('Ruta de saga permite elegir otra edición desde una serie',!!target,true)
+    check('Franchise routes support other editions from a series',!!target,true)
     target.click()
     await ready(()=>q('.sheet[data-slug=dos] .chapter'))
-    check('La edición muestra el control para volver a la ficha anterior',!!q('.detail-previous'),true)
+    check('Edition shows a control to return to previous details',!!q('.detail-previous'),true)
     window.dispatchEvent(new KeyboardEvent('keydown',{key:'Backspace',cancelable:true}))
     await ready(()=>q('.sheet[data-slug=tv] .nj-ribbon'))
-    check('Volver restaura el acceso a la saga sin crear un ciclo',
+    check('Back restores franchise access without looping',
       [document.activeElement===q('.nj-ribbon'),!!q('.detail-previous')],[true,false])
     await open('luz')
-    check('Un enlace /pelicula/ lleva a una ficha con póster y sin episodios',
+    check('A /pelicula/ link opens a poster without episodes',
       [!!q('.cinema-print'),play()?.innerText,hasEpisode(),!!played], [true,'Ver película',false,false])
-    check('La ficha de cine usa el título alternativo, duración y fin aproximado',
+    check('Movie details show alternate title, runtime and estimated finish',
       [q('.cinema-alias').textContent,q('.detail-runtime').textContent,!!q('.cinema-end')],['Daylight','1 h 46 min',true])
-    check('La ficha de cine cabe en 860 × 550',detailButtonsFit(),true)
-    check('Recomendaciones de cine disponibles sin pestañas',!!q('.cinema-body .grid .hit'),true)
+    check('Movie details fit 860 × 550',detailButtonsFit(),true)
+    check('Movie recommendations available without tabs',!!q('.cinema-body .grid .hit'),true)
     click('.cinema-body .grid .hit')
     await ready(()=>q('.sheet[data-presentation=parts] .chapter'))
-    check('Una película en partes representa todas las piezas sin episodios',
+    check('Multipart movies show all parts without episodes',
       [[...document.querySelectorAll('.chapter-label')].map(n=>n.textContent),play()?.innerText,/episodio/i.test(q('.sheet').innerText)],
       [['Parte 1','Parte 2'],'Ver parte 1',false])
     click('.detail-previous')
     await ready(()=>q('.sheet[data-presentation=film] .cinema-seen'))
-    check('Volver desde una recomendación restaura la película inicial sin recargar el historial',
+    check('Back from recommendations restores the original movie without reloading history',
       [q('.sheet').dataset.slug,!!q('.detail-previous')],['luz',false])
     play().click()
     await ready(()=>played)
-    check('Una película bloquea cualquier vecino espurio y el avance automático',
+    check('Movies block spurious neighbors and auto-advance',
       [played.item.presentation,played.item.next,played.item.prev,played.api.autoplay()],['film','','',false])
     played.api.progress(played.item,1200,6360)
     played.api.back()
     await ready(()=>q('.cinema-restart'))
-    check('Volver de la película conserva el progreso y omite el episodio ficticio',
+    check('Back from movies preserves progress without phantom episodes',
       [hasEpisode(),play()?.innerText,q('.cinema-progress').textContent,q('.cinema-track').getAttribute('aria-valuenow')],
       [false,'Continuar','1 h 26 min restantes','19'])
-    check('El acceso rápido no numera las películas',q('#resumeQuick').getAttribute('aria-label'),'Continuar · Luz del día')
+    check('Quick access omits movie numbering',q('#resumeQuick').getAttribute('aria-label'),'Continuar · Luz del día')
     click('.cinema-seen')
-    check('Vista permite repetir sin preparar un E2',[play()?.innerText,!!q('.cinema-restart'),q('#resumeQuick').title.includes('Luz del día')],['Volver a ver',false,false])
+    check('Watched movies can replay without preparing E2',[play()?.innerText,!!q('.cinema-restart'),q('#resumeQuick').title.includes('Luz del día')],['Volver a ver',false,false])
     click('.cinema-seen')
-    check('Deshacer vista restaura el punto anterior',[play()?.innerText,stored().history[0].seconds],['Continuar',1200])
+    check('Undoing watched status restores prior position',[play()?.innerText,stored().history[0].seconds],['Continuar',1200])
     play().click()
     await ready(()=>played)
-    check('Continuar recupera los segundos guardados',played.api.resume(),1200)
+    check('Continue restores saved seconds',played.api.resume(),1200)
     played.api.back()
     await ready(()=>q('.cinema-restart'))
     click('.cinema-restart')
     await ready(()=>played)
-    check('Empezar de nuevo inicia en cero sin borrar el progreso antes de reproducir',[played.api.resume(),stored().history[0].seconds],[0,1200])
+    check('Restart begins at zero without clearing progress before playback',[played.api.resume(),stored().history[0].seconds],[0,1200])
     played.api.progress(played.item,6360,6360)
     played.api.back()
     await ready(()=>q('.cinema-seen'))
-    check('Una película terminada vuelve a ofrecerla desde el inicio',[play()?.innerText,hasEpisode()],['Volver a ver',false])
+    check('Completed movies offer playback from the start',[play()?.innerText,hasEpisode()],['Volver a ver',false])
     for(const key of ['ova','corto','emision','tv']){
       await open(key)
       const single=['ova','corto'].includes(key)
-      check('Presentación del formato '+key+' con una pieza',[q('.sheet').dataset.presentation,hasEpisode()],[single?'single':'series',!single])
+      check('Format layout '+key+' with one part',[q('.sheet').dataset.presentation,hasEpisode()],[single?'single':'series',!single])
     }
     await open('vacia')
-    check('Película sin vídeo no inventa una primera entrega',[!!play(),hasEpisode(),!!q('.sheet .empty')],[false,false,true])
+    check('Movies without video cannot invent a first installment',[!!play(),hasEpisode(),!!q('.sheet .empty')],[false,false,true])
     await open('fallo')
-    check('Una película con error permite reintentar sin episodios',[!!q('.sheet .status button'),hasEpisode()],[true,false])
+    check('Movie errors offer retry without episodes',[!!q('.sheet .status button'),hasEpisode()],[true,false])
     click('.sheet .status button')
     await ready(()=>q('.cinema-seen'))
-    check('Reintentar recupera la acción de cine',play()?.innerText,'Ver película')
+    check('Retry restores movie actions',play()?.innerText,'Ver película')
     nekoCommand('back')
     nekoCommand('home')
     nekoCommand('reload')
     await ready(()=>q('.issue-latest .hit[data-slug=luz]')&&q('.nh-why'))
-    check('Inicio aprende de una película terminada sin repetirla como descubrimiento',
+    check('Home learns from completed movies without suggesting them as discoveries',
       [q('.homepage').dataset.engine,!!q('.slide[data-slug=luz], .nh-shelf .hit[data-slug=luz]')],['local',false])
-    // Sin aprendizaje, la única portada del catálogo vuelve a ser la película.
+    // Without learning the movie becomes the sole featured title again.
     const toggleLearning=()=>{
       nekoCommand('profile')
       click('.ns-flag[data-key=learning]')
@@ -118,11 +118,11 @@ globalThis.checkCinema=async function(){
     }
     toggleLearning()
     await ready(()=>q('.slide[data-slug=luz] .white'))
-    check('Inicio adapta acciones de portada y distintivos sin episodio',
+    check('Home adapts cover actions and badges for titles without episodes',
       [q('.billboard .white')?.innerText,q('.billboard .dark')?.innerText,q('.issue-latest .tag')?.textContent],['Volver a ver','Ver ficha','Película'])
     toggleLearning()
     await ready(()=>q('.nh-why'))
-    check('Reactivar aprendizaje restaura recomendaciones y conserva la película vista',
+    check('Reactivating learning restores suggestions and preserves watched movies',
       [stored().learning,q('.slide')?.dataset.slug!=='luz',stored().history[0]?.seconds],[true,true,6360])
   }finally{
     Catalog.adapters.clear()

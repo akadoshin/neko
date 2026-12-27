@@ -79,8 +79,8 @@ struct ChannelView:View {
         """,arguments:[:],in:nil,contentWorld:.page)
         guard let result=value as? [String:Any],let current=result["current"] as? Double else { exit(2) }
         print(label,result)
-        check(result["same"] as? Bool == true && result["id"] as? Double == session as? Double,label+" · El mismo elemento de vídeo")
-        check(result["pauses"] as? Int == 0 && result["playing"] as? Bool == true && current>last,label+" · Avance sin pausa")
+        check(result["same"] as? Bool == true && result["id"] as? Double == session as? Double,label+" · The same video element")
+        check(result["pauses"] as? Int == 0 && result["playing"] as? Bool == true && current>last,label+" · Progress without pause")
         last=current
     }
     try await verify("Inicio")
@@ -92,9 +92,9 @@ struct ChannelView:View {
     b.setMini(false)
     try await verify("Restaurar")
     b.setMini(true)
-    try await verify("Repetir miniatura")
+    try await verify("Repeat floating player")
     b.setMini(false)
-    try await verify("Volver al tamaño normal")
+    try await verify("Back to normal size")
     print("PASS",n)
     w.orderOut(nil)
  }

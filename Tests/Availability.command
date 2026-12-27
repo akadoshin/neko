@@ -55,7 +55,7 @@ final class AvailabilityProtocol: URLProtocol {
             let catalog:Row = ["link":key == "Enlace" ? "https://www.themoviedb.org.ejemplo.invalid/tv/\(id)/watch?locale=CO" : "https://www.themoviedb.org/tv/\(id)-ejemplo/watch?locale=CO",
                                key == "Alquiler" ? "rent" : "flatrate":key == "Amazon" ? [amazon] : [amazon,direct]]
             output = ["id":key == "Referencia" ? index : edition, "results":[key == "Otro país" ? "US" : "CO":catalog]]
-        default: fatalError("Ruta inesperada")
+        default: fatalError("Unexpected path")
         }
         let http = HTTPURLResponse(url:url,statusCode:code,httpVersion:nil,headerFields:headers)!
         client?.urlProtocol(self,didReceive:http,cacheStoragePolicy:.notAllowed)
@@ -89,45 +89,45 @@ final class AvailabilityProtocol: URLProtocol {
     static func main() async {
         let mode = CommandLine.arguments[1]
         if mode == "offline" {
-            check(!Availability.configured,"Sin credencial configurada")
-            check(await state("Anime") == "unavailable" && requests.isEmpty,"Sin credencial no hay tráfico")
+            check(!Availability.configured,"No credentials configured")
+            check(await state("Anime") == "unavailable" && requests.isEmpty,"No credentials, no traffic")
         } else if mode == "key" {
-            check(Availability.configured,"Configuración de clave v3")
-            check(await state("Anime") == "direct","Respuesta con clave v3")
+            check(Availability.configured,"Key configuration v3")
+            check(await state("Anime") == "direct","Response with key v3")
             check(requests.count == 3 && requests.allSatisfy { $0.value(forHTTPHeaderField:"Authorization") == nil &&
                 URLComponents(url:$0.url!,resolvingAgainstBaseURL:false)!.queryItems!.contains { $0.name == "api_key" }
-            }, "Clave v3 restringida al servicio de metadatos")
+            }, "V3 key restricted to metadata service")
         } else {
-            check(Availability.configured,"Configuración de token de lectura")
+            check(Availability.configured,"Read token settings")
             for extras:Row in [["season":0], ["format":"OVA"], ["aliases":["Anime Part 2"]], ["title":"Anime 2nd Season"],
                           ["region":"CO&otro=1"], ["year":1500], ["title":"Texto\nextra"]] {
-                check(await state("Anime",extras) == "invalid" && requests.isEmpty,"Rechazar consulta ambigua o inválida · "+extras.keys.first!)
+                check(await state("Anime",extras) == "invalid" && requests.isEmpty,"Reject ambiguous or invalid query · "+extras.keys.first!)
             }
             async let first = load("Anime")
             async let duplicate = load("Anime")
             let (a,b) = await (first,duplicate)
-            check(a["status"] as? String == "direct" && b["status"] as? String == "direct" && requests.count == 3,"Dos solicitudes simultáneas comparten una sola consulta de temporada")
-            check(a["region"] as? String == "CO" && a["season"] as? Int == 1 && a["tmdbID"] as? Int == 1 && a["link"] as? String == "https://www.themoviedb.org/tv/1-ejemplo/watch?locale=CO","Identidad, enlace y región confirmados")
-            check(requests.allSatisfy { $0.value(forHTTPHeaderField:"Authorization")?.hasPrefix("Bearer ") == true && !$0.url!.absoluteString.contains("api_key") }, "El token viaja solo en el encabezado")
-            check(await state("Anime") == "direct" && requests.count == 3,"Resultados en memoria")
-            check(await state("Anime",["region":"MX"]) == "unknown" && requests.count == 6,"Separar los países")
-            check(await state("Alias",["season":2,"year":2021,"aliases":["Other name"]]) == "direct","Validar temporada posterior por alias y año propio")
-            check(requests.last?.url?.path == "/3/tv/2/season/2/watch/providers","Disponibilidad consultada por temporada")
+            check(a["status"] as? String == "direct" && b["status"] as? String == "direct" && requests.count == 3,"Two simultaneous requests share a single seasonal query")
+            check(a["region"] as? String == "CO" && a["season"] as? Int == 1 && a["tmdbID"] as? Int == 1 && a["link"] as? String == "https://www.themoviedb.org/tv/1-ejemplo/watch?locale=CO","Confirmed identity, link and region")
+            check(requests.allSatisfy { $0.value(forHTTPHeaderField:"Authorization")?.hasPrefix("Bearer ") == true && !$0.url!.absoluteString.contains("api_key") }, "The token travels only in the header")
+            check(await state("Anime") == "direct" && requests.count == 3,"Cached results")
+            check(await state("Anime",["region":"MX"]) == "unknown" && requests.count == 6,"Separate countries")
+            check(await state("Alias",["season":2,"year":2021,"aliases":["Other name"]]) == "direct","Validate subsequent season by alias and own year")
+            check(requests.last?.url?.path == "/3/tv/2/season/2/watch/providers","Availability consulted by season")
             for (input,expected) in [("Doble","unknown"),("Película","unknown"),("Adulto","unknown"),("Año","unknown"),
                                      ("Otra temporada","unknown"),("Amazon","other"),("Alquiler","unknown"),
                                      ("Otro país","unknown"),("Otro ID","other"),("Referencia","unknown"),
                                      ("No coincide","unknown"),("Etiqueta","other"),("Vacío","unknown"),("Truncado","unknown"),
                                      ("Formato","unknown"),("Fecha","unknown")] {
-                check(await state(input) == expected,"Control de coincidencia · "+input)
+                check(await state(input) == expected,"Match check · "+input)
             }
             let external = await load("Enlace")
-            check(external["status"] as? String == "direct" && external["link"] == nil,"Descartar enlace ajeno")
-            check(await state("Límite") == "unknown","Límite de consultas")
+            check(external["status"] as? String == "direct" && external["link"] == nil,"Reject unrelated links")
+            check(await state("Límite") == "unknown","Query limit")
             let previous = requests.count
-            check(await state("Anime",["region":"CL"]) == "unknown" && requests.count == previous,"Respetar Retry-After")
-            check(await state("Anime") == "direct" && requests.count == previous,"Conservar la caché sin nuevas llamadas tras el límite")
+            check(await state("Anime",["region":"CL"]) == "unknown" && requests.count == previous,"Respect Retry-After")
+            check(await state("Anime") == "direct" && requests.count == previous,"Keep the cache without new calls beyond the limit")
         }
-        print("Pruebas de disponibilidad superadas",count)
+        print("Availability tests passed",count)
     }
 }
 SWIFT

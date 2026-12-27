@@ -51,13 +51,13 @@ function sendSynthetic(frame,type,changes={}){
 }
 Object.defineProperty(HTMLIFrameElement.prototype,'src',{
     set(path){
-      if(!this.matches('.np-episode,.neko-buffer'))throw Error('Frame inesperado')
+      if(!this.matches('.np-episode,.neko-buffer'))throw Error('Unexpected frame')
       if(config.hl){
         const host=new URL(path).hostname.split('.')[0].toUpperCase()
         this.dataset.testHost=host
         this.dataset.token=String(token)
         hosts.push(host)
-        if(hosts.length>6)throw Error('Ciclo en la segunda fuente')
+        if(hosts.length>6)throw Error('Second source loop')
         this.addEventListener('load',()=>{
             sendSynthetic(this,'connected')
             if(config.connectedOnly!==host)sendSynthetic(this,'playing')
@@ -87,7 +87,7 @@ Object.defineProperty(HTMLIFrameElement.prototype,'src',{
         for(const button of doc.querySelectorAll('.servers'))button.onclick=()=>{
           const target=button.textContent
           clicks.push(target)
-          if(clicks.length>6)throw Error('Ciclo de selección')
+          if(clicks.length>6)throw Error('Selection loop')
           use(target)
         }
         if(config.handleLanguage)q('#deflang',doc).onchange=()=>use(q('#deflang',doc).value==='2'?'C':'A')
@@ -104,7 +104,7 @@ const fail=()=>media().dispatchEvent(new Event('error'))
 const options=()=>[...document.querySelectorAll('.np-choice')].map(n=>q('span',n)?.textContent)
 const clickChoice=label=>{
     const b=[...document.querySelectorAll('.np-choice')].find(n=>q('span',n)?.textContent===label)
-    if(!b)throw Error('Falta '+label+' entre '+options())
+    if(!b)throw Error('Missing '+label+' entre '+options())
     b.click()
 }
 const run=(samples={},params={})=>{

@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const taste=NekoTaste
   const general=taste.allowed
   const clean=s=>String(s||'').trim().slice(0,120)
@@ -119,7 +120,7 @@
       const profile=draft?{...state,genres:draft.genres??state.genres,likes:draft.likes??state.likes,
         avoidGenres:draft.avoidGenres??state.avoidGenres,preferredFormat:draft.preferredFormat??state.preferredFormat}:state
       if(!personal(profile))return []
-      // Al guardar se descartan las propuestas de la conversación anterior.
+      // Saving discards suggestions from the previous conversation.
       const candidates=globalThis.NekoHome?.suggestions?.()||starters()
       const cards=[...(draft?pool(data()).map(decor):all()),...trends(),...candidates]
       return taste.rank(cards,profile,{profileOnly:true}).slice(0,14).map(({item,reason})=>({
@@ -129,27 +130,27 @@
     function examples(){
       const {genres,seeds}=taste.analyze(state)
       const safe=item=>general(item)&&!item.hidden&&!taste.upcoming(item)&&item.title.length<=42&&
-        !taste.privateMessage(item.title)&&taste.plan('Busca «'+item.title+'»').query===item.title
+        !taste.privateMessage(item.title)&&taste.plan(uiText('Busca «')+item.title+'»').query===item.title
       const preferred=state.preferredFormat
       const tag=state.genres.find(g=>!state.avoidGenres.includes(g))||genres[0]?.name
       const seed=seeds.find(item=>safe(item)&&!item.genres?.some(g=>state.avoidGenres.includes(taste.genre(g)))&&
         (state.likes.includes(item)||!state.genres.length||item.genres?.some(g=>state.genres.includes(taste.genre(g)))))
-      const type=preferred==='series'?'Una serie':preferred==='movie'?'Una película':'Algo'
-      const looking=tag?type+' de '+tag.toLowerCase():preferred!=='any'?type+' para mí':'Recomiéndame algo'
+      const type=preferred==='series'?uiText('Una serie'):preferred==='movie'?uiText('Una película'):uiText('Algo')
+      const looking=tag?type+(globalThis.NekoLocale?.english?' in ':uiText(' de '))+uiText(tag).toLowerCase():preferred!=='any'?type+uiText(' para mí'):uiText('Recomiéndame algo')
       const examples=[]
-      if(seed)examples.push('Algo como «'+seed.title+'»')
+      if(seed)examples.push(uiText('Algo como «')+seed.title+'»')
       examples.push(looking)
       const current=taste.rank(trends(),state,{trending:true})
-      if(current.length)examples.push('¿Qué está en tendencia?')
+      if(current.length)examples.push(uiText('¿Qué está en tendencia?'))
       if(examples.length<3){
         const pick=taste.rank(all(),state,{profileOnly:true}).find(row=>safe(row.item))
-        if(pick)examples.push('Busca «'+pick.item.title+'»')
+        if(pick)examples.push(uiText('Busca «')+pick.item.title+'»')
       }
-      if(examples.length<3&&state.learning&&state.remember&&continuing().some(general))examples.push('¿Qué puedo seguir viendo?')
-      if(examples.length<3&&state.learning&&state.saved.some(general))examples.push('¿Qué tengo en mi lista?')
-      if(examples.length<3&&personal())examples.push('Analiza mis gustos')
-      if(examples.length<3)examples.push('Algo para desconectar')
-      if(examples.length<3)examples.push('Algo de menos de 30 minutos')
+      if(examples.length<3&&state.learning&&state.remember&&continuing().some(general))examples.push(uiText('¿Qué puedo seguir viendo?'))
+      if(examples.length<3&&state.learning&&state.saved.some(general))examples.push(uiText('¿Qué tengo en mi lista?'))
+      if(examples.length<3&&personal())examples.push(uiText('Analiza mis gustos'))
+      if(examples.length<3)examples.push(uiText('Algo para desconectar'))
+      if(examples.length<3)examples.push(uiText('Algo de menos de 30 minutos'))
       return examples
     }
     const metadata=(saved,full)=>{
@@ -204,8 +205,8 @@
       const recent=knowledge?.recent.search(plan.query||message)||[]
       const home=[...recent.map(decor),...all()]
       if(plan.intent==='chat')return {rows:[]}
-      // «Para mí» parte de la misma selección que Inicio. Si ya hay cuatro
-      // opciones pertinentes no hace falta aguardar otra página del catálogo.
+      // For Me starts with the Home selection. Four relevant options are
+      // enough to proceed without waiting for another catalog page.
       if(plan.profileOnly){
         home.push(...trends(),...starters())
         const ranked=taste.rank(home,state,plan)
@@ -214,7 +215,8 @@
       let ref,related=[]
       if(plan.intent==='search'||plan.intent==='similar'){
         if(!reference&&(!plan.query||plan.query.length>90||/[<>@/#\r\n]/.test(plan.query)))return {rows:[]}
-        const known=[...state.likes,...state.saved,...home].filter(general)
+        const titles=globalThis.NekoExplore?.lookupTitle?.(plan.query)||[]
+        const known=[...state.likes,...state.saved,...home,...titles].filter(general)
         const named=x=>x.title.toLowerCase()===plan.query.toLowerCase()
         const exact=reference||known.find(named)||(plan.intent==='similar'&&starters().find(named))
         const [direct,aliases]=plan.intent==='similar'&&exact?[[],[]]:await Promise.all([
@@ -285,7 +287,7 @@
       const previous=history.at(-1)
       if(!previous?.items?.length)return []
       if(previous.layout!=='focus')return previous.items
-      // Una explicación de una tarjeta no cambia la numeración del conjunto.
+      // Explaining one card preserves the numbering of the set.
       for(const past of history.slice(0,-1).reverse()){
         if(!past.items?.length)break
         if(past.layout!=='focus')return past.items
@@ -303,10 +305,10 @@
       if(!value||!['themes','studio','genres'].includes(field)||!vector(item)[field].includes(value))return ''
       if(field==='themes'&&analysis.topics.includes(value)){
         const sample=analysis.seeds.find(row=>!taste.same(row,item)&&taste.subjects(row).includes(value))
-        return sample?'Comparte el tema «'+value+'» con «'+sample.title+'».':'En tus elecciones también aparece «'+value+'».'
+        return sample?uiText('Comparte el tema «')+uiText(value)+uiText('» con «')+sample.title+'».':uiText('En tus elecciones también aparece «')+uiText(value)+'».'
       }
-      if(field==='studio'&&analysis.studios.includes(value))return 'El estudio, '+value+', ya aparece entre tus elecciones.'
-      if(field==='genres'&&analysis.genres.some(g=>g.name===value))return 'Coincide con tu interés en '+value.toLowerCase()+'.'
+      if(field==='studio'&&analysis.studios.includes(value))return uiText('El estudio, ')+value+uiText(', ya aparece entre tus elecciones.')
+      if(field==='genres'&&analysis.genres.some(g=>g.name===value))return uiText('Coincide con tu interés en ')+uiText(value).toLowerCase()+'.'
       return ''
     }
     const memory=new Map()
@@ -344,15 +346,15 @@
       const result=live()&&rows.find(usable)
       return result?opening(result):''
     }
-    // El plan vincula la decisión de Apple, las herramientas y el contexto de un solo turno.
-    // Ningún resultado de esta fase puede modificar el perfil.
-    async function prepare(message,history,live,status,reference){
+    // The plan ties Apple's decision, tools and context to a single turn.
+    // Nothing in this phase can modify the profile.
+    async function prepare(message,history,live,status,reference,original){
       const previous=history.at(-1)
       const rows=contextRows(history).filter(r=>general(r?.item)).slice(0,4)
       const planner=globalThis.NekoMika
       const guide=!reference&&globalThis.NekoGuide?.resolve(message)
       if(guide){
-        const advice=planner?await planner.plan({call,live,status,state,message,previous,rows,hint:'help',support:globalThis.NekoGuide.evidence?.(guide,state)}):{}
+        const advice=planner?await planner.plan({call,live,status,state,message:original,previous,rows,hint:'help',support:globalThis.NekoGuide.evidence?.(guide,state)}):{}
         if(!live())return
         const local={...taste.plan(''),intent:'chat'}
         const directed=await dispatch({mode:'route',intent:'chat',instructions:true,message,count:rows.length,
@@ -372,8 +374,8 @@
       const clues=planner?.clues(message,local,rows)||{}
       let ratingRequest=!reference&&!identifying&&globalThis.NekoScoreboard?.parse(message,previous)
       let factRequest=!identifying&&!ratingRequest&&!reference&&!clues.personal&&!clues.explain&&globalThis.NekoFacts?.parse(message,previous)
-      // Una operación reconocida puede necesitar que el modelo interprete
-      // la unidad de medida. Eso no convierte la pregunta en una pista de trama.
+      // A recognized operation may need the model to interpret the unit of
+      // measurement. That alone does not make the question a plot clue.
       const measurement=factRequest&&factRequest.mode!=='interpret'
       const discover=!identifying&&finder&&!reference&&!ratingRequest&&!measurement&&!byTaste&&!compare&&!again&&!trending(message)&&planner?.ambiguous?.(message,local,clues)
       const hint=identifying?'identify':discover?'discover':reference?'similar':ratingRequest?'ratings':clues.greeting?'help':clues.personal?local.intent:
@@ -382,7 +384,7 @@
       const references=!identifying&&planner&&state.assistantAI&&clues.explain&&!reference&&!ratingRequest&&!factRequest?
         await planner.references({message,rows,clues,call,known:()=>[...rows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[]):[]
       if(!live())return
-      const advice=planner?await planner.plan({call,live,status,state,message:description,previous,rows,hint,references}):{}
+      const advice=planner?await planner.plan({call,live,status,state,message:description===message?original:description,previous,rows,hint,references}):{}
       if(!live())return
       const {inference,providers,remoteFallback}=advice
       const fallbackClues=discover&&!inference&&!factRequest&&!local.genres?.length&&!local.themes?.length
@@ -422,7 +424,9 @@
     async function ask(message,history,live,status,reference=null){
       if(!live()||taste.privateMessage(message)||reference&&!general(reference))return
       if(reference?.recap)return globalThis.NekoMika?.recap({reference,message,call,live,status,state,pack})
-      const request=await prepare(message,history,live,status,reference)
+      const original=message
+      message=globalThis.NekoLocale?.intent(message)??message
+      const request=await prepare(message,history,live,status,reference,original)
       if(!request||!live())return
       const {description,rows,previous,planner,clues,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,needed,again,guide}=request
       let {local}=request
@@ -438,19 +442,19 @@
         if(advice.reply&&routing?.intent==='help')context.engine='apple'
         turn={answer:context.engine==='apple'?advice.reply:guide.answer,items:[],plan:local,layout:'empty'}
       }else if(action==='identify'&&finder){
-        const guesses=advice.guesses?.length?advice.guesses:await planner?.identify?.({advice,message,call,live,status,state})
+        const guesses=advice.guesses?.length?advice.guesses:await planner?.identify?.({advice,message:original,call,live,status,state})
         if(!live())return
         turn=await finder.resolve({text:description,format:local.format,guesses,routing,call,live,knowledge,status,pack,
           known:[...all(),...starterRows(),...(radar?.known||[])]})
       }else if(action==='chat'&&openChat){
-        const answer=advice.reply||(!available()?'Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.':
-          'Necesito un poco más de contexto. ¿Qué obra o concepto quieres que analice?')
+        const answer=advice.reply||(!available()?uiText('Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.'):
+          uiText('Necesito un poco más de contexto. ¿Qué obra o concepto quieres que analice?'))
         if(advice.reply)context.engine='apple'
         turn={answer,items:[],plan:{...taste.plan(''),intent:'chat',reply:''},layout:'empty'}
       }else if(action==='facts'&&factRequest){
         let request=factRequest
         if(request.semantic&&directed?.engine==='apple'&&available()){
-          status('Interpretando la pregunta en este Mac…')
+          status(uiText('Interpretando la pregunta en este Mac…'))
           try{
             request=await NekoFacts.interpret(request,message,previous,call)
             context.engine='apple'
@@ -470,49 +474,49 @@
         const record=action==='compare'?(refs.length>=2?refs.map(i=>rows[i]):rows).find(r=>r.item.source==='index'):target
         const info=history.slice().reverse().find(t=>t.facts&&t.items.includes(record))
         const name='«'+record.item.title+'»'
-        const note=action==='save'?'No guardé '+name+'. Es una ficha informativa. ':
-          name+' es una ficha del índice. '
-        turn={answer:note+'Usa «Buscar en Neko» para comprobar si hay una edición disponible.',
+        const note=action==='save'?uiText('No guardé ')+name+uiText('. Es una ficha informativa. '):
+          name+uiText(' es una ficha del índice. ')
+        turn={answer:note+uiText('Usa «Buscar en Neko» para comprobar si hay una edición disponible.'),
           items:[record],facts:info?.facts?{...info.facts,mode:'lookup',checked:1}:undefined,
           layout:'facts',plan:{...taste.plan(''),intent:'facts'}}
       }else if(action==='save'&&target&&saveSelection&&live()&&refs.length===1){
         const item=target.item
         const result=saveSelection(item)
-        const answer=result==='saved'?'Guardé «'+item.title+'» en tu lista.':result==='already'?
-           '«'+item.title+'» ya está en tu lista.':'No pude guardar esa opción.'
-        turn={answer,items:[{item:pack(item),reason:result?'En tu lista':target.reason}],layout:'focus',plan:{...taste.plan(''),intent:'saved'}}
+        const answer=result==='saved'?uiText('Guardé «')+item.title+uiText('» en tu lista.'):result==='already'?
+           '«'+item.title+uiText('» ya está en tu lista.'):uiText('No pude guardar esa opción.')
+        turn={answer,items:[{item:pack(item),reason:result?uiText('En tu lista'):target.reason}],layout:'focus',plan:{...taste.plan(''),intent:'saved'}}
       }else if(action==='skip'){
-        turn={answer:'De acuerdo, dejé tu lista como estaba.',items:[],plan:local}
+        turn={answer:uiText('De acuerdo, dejé tu lista como estaba.'),items:[],plan:local}
       }else if(action==='clarify'||(['focus','related','save'].includes(action)&&!target)){
-        turn={answer:rows.length?'Hay '+rows.length+(rows.length===1?' opción':' opciones')+' en esta selección. Dime el título que te interesa.':
-          'Necesito una selección para comparar. Pídeme opciones o dime qué título te interesa.',items:[],plan:local}
+        turn={answer:rows.length?(globalThis.NekoLocale?.english&&rows.length===1?'There is ':uiText('Hay '))+rows.length+(rows.length===1?uiText(' opción'):uiText(' opciones'))+uiText(' en esta selección. Dime el título que te interesa.'):
+          uiText('Necesito una selección para comparar. Pídeme opciones o dime qué título te interesa.'),items:[],plan:local}
       }else if(action==='hello'){
-        turn={answer:/gracias/i.test(message)?'¡Con gusto! Cuando quieras seguimos buscando.':
-          personal()?'¿Partimos de tus gustos o prefieres descubrir algo distinto? También puedo comparar opciones y ajustar la duración.':
-          'Puedo buscar una historia, comparar títulos y ayudarte a elegir según tu tiempo. ¿Qué te apetece ver?',items:[],plan:local}
+        turn={answer:/gracias/i.test(message)?uiText('¡Con gusto! Cuando quieras seguimos buscando.'):
+          personal()?uiText('¿Partimos de tus gustos o prefieres descubrir algo distinto? También puedo comparar opciones y ajustar la duración.'):
+          uiText('Puedo buscar una historia, comparar títulos y ayudarte a elegir según tu tiempo. ¿Qué te apetece ver?'),items:[],plan:local}
       }else if(action==='focus'){
-        status('Mirando la ficha de '+clean(target.item.title)+'…')
+        status(uiText('Mirando la ficha de ')+clean(target.item.title)+'…')
         const item=await detail(target.item)||target.item
         if(!live())return
         const current=decor(item)
         const annotation=radar?.annotate?.(item)
         const minutes=taste.runtime(current)
-        const timing=minutes?'Dura '+(globalThis.Catalog?.runtimeLabel?.(minutes)||minutes+' min')+(taste.format(current)==='series'?' por episodio.':'.'):''
+        const timing=minutes?uiText('Dura ')+(globalThis.Catalog?.runtimeLabel?.(minutes)||minutes+' min')+(taste.format(current)==='series'?uiText(' por episodio.'):'.'):''
         const why=clean(target.reason).replace(/[. ]+$/,'')
-        const tags=(current.genres||[]).map(taste.genre).filter(Boolean).slice(0,2).join(' y ').toLowerCase()
+        const tags=(current.genres||[]).map(taste.genre).filter(Boolean).slice(0,2).map(uiText).join(uiText(' y ')).toLowerCase()
         const describe=descriptionAsked(message)
         const desc=describe?await premise(current,live):annotation?.line
         if(!live())return
-        const interest=why.match(/^Por tu interés en (.+)$/i)?.[1]
+        const interest=why.startsWith(uiText('Por tu interés en '))?why.slice(uiText('Por tu interés en ').length):''
         const name='«'+current.title+'»'
-        const explanation=interest?'Te propuse '+name+' por tu interés en '+interest+'.':
-          why==='En tu lista'?name+' está en tu lista.':
-          /^Comparte /.test(why)?name+' comparte '+why.slice(9)+'.':
-          tags?'En '+name+' encontrarás '+tags+'.':name+'.'
-        const about=desc?name+' · '+desc:'No tengo una sinopsis verificada de '+name+'.'+(tags?' La ficha la clasifica en '+tags+'.':'')
+        const explanation=interest?uiText('Te propuse ')+name+uiText(' por tu interés en ')+interest+'.':
+          why===uiText('En tu lista')?name+uiText(' está en tu lista.'):
+          why.startsWith(uiText('Comparte '))?name+uiText(' comparte ')+why.slice(uiText('Comparte ').length)+'.':
+          tags?uiText('En ')+name+uiText(' encontrarás ')+tags+'.':name+'.'
+        const about=desc?name+' · '+desc:uiText('No tengo una sinopsis verificada de ')+name+'.'+(tags?uiText(' La ficha la clasifica en ')+tags+'.':'')
         const prose=(describe?[about,timing]:[explanation,desc,timing]).filter(Boolean).join(' ')
         const short=/cu[aá]nto dura/i.test(message)
-        const answer=short?(timing?name+' '+timing[0].toLowerCase()+timing.slice(1):'Aún no tengo una duración confirmada para '+name+'.'):prose
+        const answer=short?(timing?name+' '+timing[0].toLowerCase()+timing.slice(1):uiText('Aún no tengo una duración confirmada para ')+name+'.'):prose
         turn={answer,items:[{item:pack(current),reason:target.reason}],layout:'focus',plan:previous?.plan||local,selected:0}
       }else{
         if(action==='related'){
@@ -531,10 +535,12 @@
         context.fallback=true
       }
       if(directed?.model&&directed.model!=='apple'&&planner){
-        await planner.reason({provider:directed.model,routing,turn,message,rows:references.length?references:clues.referring?rows:[],action,call,live,status,state})
+        await planner.reason({provider:directed.model,routing,turn,message:original,rows:references.length?references:clues.referring?rows:[],action,call,live,status,state})
         if(!live())return
       }
-      return present(turn,{message,local,action,context,directed,live})
+      const presented=await present(turn,{message,local,action,context,directed,live})
+      if(presented)presented.question=original
+      return presented
     }
     async function present(turn,{message,local,action,context,directed,live}){
       const analysis=taste.analyze(state)
@@ -551,13 +557,13 @@
     }
     async function decide(message,history,live,status,reference,local,prev,compare,again,interpret,context){
       if(again&&!reference)local.intent='recommend'
-      if(local.impossible)return {question:message,answer:'Esas condiciones no dejan un formato o un intervalo de tiempo válido. ¿Qué límite prefieres mantener?',items:[],plan:local}
+      if(local.impossible)return {question:message,answer:uiText('Esas condiciones no dejan un formato o un intervalo de tiempo válido. ¿Qué límite prefieres mantener?'),items:[],plan:local}
       if(!compare&&!trending(message)&&!['search','continue','saved'].includes(local.intent)&&(state.learning||state.likes.length))await enrich(live)
       if(!live())return
       const analysis=taste.analyze(state)
       let model
       if(!reference&&!again&&available()&&interpret){
-        status('Mika está pensando en este Mac…')
+        status(uiText('Mika está pensando en este Mac…'))
         const input={message,previous:prev?.question||'',genres:taste.genres,
           tastes:[...analysis.genres.slice(0,5).map(row=>row.name),...analysis.seeds.slice(0,3).map(row=>clean(row.title))],
           options:(prev?.items||[]).map(row=>row.item).filter(general).slice(0,4).map(row=>clean(row.title))}
@@ -631,8 +637,8 @@
           return local.genres.every(g=>genres.includes(g))
         })
         if(!eligible.length||quick&&!eligible.some(r=>taste.runtime(r.item))){
-          return {question:message,answer:eligible.length?'No tengo duraciones verificadas para comparar estas opciones.':
-            'No puedo confirmar que alguna de estas opciones cumpla tus condiciones.',items:options,unmatched:true,layout:'compare',ai:false,plan:prev.plan||plan}
+          return {question:message,answer:eligible.length?uiText('No tengo duraciones verificadas para comparar estas opciones.'):
+            uiText('No puedo confirmar que alguna de estas opciones cumpla tus condiciones.'),items:options,unmatched:true,layout:'compare',ai:false,plan:prev.plan||plan}
         }
         const reply=typeof model?.reply==='string'?model.reply.trim().slice(0,360):''
         const key=s=>s.normalize('NFC').toLowerCase()
@@ -652,22 +658,22 @@
           const types=[...new Set((picked.genres||[]).map(taste.genre).filter(Boolean))].slice(0,2)
           const length=row=>{
             const n=taste.runtime(row.item)
-            return (globalThis.Catalog?.runtimeLabel?.(n)||n+' min')+(taste.format(row.item)==='series'?' por episodio':'')
+            return (globalThis.Catalog?.runtimeLabel?.(n)||n+' min')+(taste.format(row.item)==='series'?uiText(' por episodio'):'')
           }
-          let answer='Elegiría «'+picked.title+'»'
-          if(quick)answer='De las fichas con duración conocida, «'+picked.title+'» requiere menos tiempo. Dura '+length(best)+'.'
+          let answer=uiText('Elegiría «')+picked.title+'»'
+          if(quick)answer=uiText('De las fichas con duración conocida, «')+picked.title+uiText('» requiere menos tiempo. Dura ')+length(best)+'.'
           else{
-            answer+=types.length===2?' por la mezcla de '+types.join(' y ').toLowerCase()+'.':'.'
+            answer+=types.length===2?uiText(' por la mezcla de ')+types.map(uiText).join(uiText(' y ')).toLowerCase()+'.':'.'
             if(shortest&&shortest!==best&&taste.runtime(best.item)>taste.runtime(shortest.item))
-              answer+=' Si tienes poco tiempo, «'+shortest.item.title+'» dura '+length(shortest)+'.'
-            else if(taste.runtime(picked))answer+=' Dura '+length(best)+'.'
+              answer+=uiText(' Si tienes poco tiempo, «')+shortest.item.title+uiText('» dura ')+length(shortest)+'.'
+            else if(taste.runtime(picked))answer+=uiText(' Dura ')+length(best)+'.'
           }
           return {question:message,answer,items:options,layout:'compare',selected:options.indexOf(best),ai:!!(inferred||choice)&&!fit&&!quick,plan:prev.plan||plan}
         }
       }
       if(more.test(message))
         plan.exclude=history.slice(-3).flatMap(turn=>turn.items.map(row=>row.item))
-      status(plan.intent==='taste'?'Leyendo tus preferencias…':'Buscando en el catálogo…')
+      status(plan.intent==='taste'?uiText('Leyendo tus preferencias…'):uiText('Buscando en el catálogo…'))
       const {rows,ref,ranked}=await candidates(plan,analysis,live,reference,message)
       if(!live())return
       let ordered=ranked||taste.rank(rows,state,plan,ref)
@@ -694,52 +700,52 @@
       const reply=typeof model?.reply==='string'?model.reply.trim().slice(0,360):''
       let answer=''
       if(plan.trending){
-        answer=items.length?'Coinciden con las tendencias mundiales de AniList y están en Neko. Actualizado a las '+new Date(radar.fetchedAt*1000).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false})+'.':
-          !state.ratingsOnline?'Activa «Valoraciones en internet» en Preferencias para consultar tendencias.':
-          !radar?.fetchedAt?'No hay datos de tendencias recientes. Puedes seguir buscando en el catálogo.':'No encontré coincidencias nuevas entre las tendencias y tus filtros.'
-        for(const row of items)row.reason='Tendencia en AniList · '+row.reason
+        answer=items.length?uiText('Coinciden con las tendencias mundiales de AniList y están en Neko. Actualizado a las ')+new Date(radar.fetchedAt*1000).toLocaleTimeString(globalThis.NekoLocale?.english?'en-US':'es-CO',{hour:'2-digit',minute:'2-digit',hour12:false})+'.':
+          !state.ratingsOnline?uiText('Activa «Valoraciones en internet» en Preferencias para consultar tendencias.'):
+          !radar?.fetchedAt?uiText('No hay datos de tendencias recientes. Puedes seguir buscando en el catálogo.'):uiText('No encontré coincidencias nuevas entre las tendencias y tus filtros.')
+        for(const row of items)row.reason=uiText('Tendencia en AniList · ')+row.reason
       }else if(plan.intent==='taste'){
         answer=analysis.summary
         const learned=analysis.genres.find(g=>!state.genres.includes(g.name))
         const sample=analysis.seeds.find(row=>row.genres?.some(g=>taste.genre(g)===learned?.name))||analysis.seeds[0]
         if(sample){
-          const signal=state.likes.some(row=>taste.same(row,sample))?'marcaste que te gusta':
-            state.saved.some(row=>taste.same(row,sample))?'guardaste':'viste'
-          if(learned)answer+=' También tengo en cuenta el género «'+learned.name+'» porque '+signal+' «'+sample.title+'».'
-          else answer+=' Para elegir estos títulos tuve en cuenta que '+signal+' «'+sample.title+'».'
-          if(sample.studio)answer+=' Doy más peso a otras obras de '+sample.studio+'.'
+          const signal=state.likes.some(row=>taste.same(row,sample))?uiText('marcaste que te gusta'):
+            state.saved.some(row=>taste.same(row,sample))?uiText('guardaste'):uiText('viste')
+          if(learned)answer+=uiText(' También tengo en cuenta el género «')+uiText(learned.name)+uiText('» porque ')+signal+' «'+sample.title+'».'
+          else answer+=uiText(' Para elegir estos títulos tuve en cuenta que ')+signal+' «'+sample.title+'».'
+          if(sample.studio)answer+=uiText(' Doy más peso a otras obras de ')+sample.studio+'.'
         }
-        if(analysis.topics.length)answer+=' En tus elecciones aparece el tema «'+analysis.topics[0]+'».'
-        if(analysis.cooled.length)answer+=' Bajé un poco el peso de '+analysis.cooled[0].toLowerCase()+' por varios inicios que dejaste pendientes.'
-      }else if(plan.intent==='chat')answer=reply||local.reply||'Prueba a pedirme una serie o una película.'
-      else if(plan.intent==='continue')answer=items.length?'Puedes seguir por aquí.':'No tienes anime pendiente con el progreso activado.'
-      else if(plan.intent==='saved')answer=items.length?'Encontré estos títulos en tu lista.':'No encontré coincidencias en tu lista.'
-      else if(plan.intent==='search')answer=items.length?'Esto encontré para «'+plan.query+'».':'No encontré «'+plan.query+'» en el catálogo. Prueba con el título original.'
-      else if(plan.intent==='similar'&&!ref)answer='No pude identificar «'+plan.query+'». Prueba con el nombre que aparece en su ficha.'
+        if(analysis.topics.length)answer+=uiText(' En tus elecciones aparece el tema «')+uiText(analysis.topics[0])+'».'
+        if(analysis.cooled.length)answer+=uiText(' Bajé un poco el peso de ')+uiText(analysis.cooled[0]).toLowerCase()+uiText(' por varios inicios que dejaste pendientes.')
+      }else if(plan.intent==='chat')answer=reply||local.reply||uiText('Prueba a pedirme una serie o una película.')
+      else if(plan.intent==='continue')answer=items.length?uiText('Puedes seguir por aquí.'):uiText('No tienes anime pendiente con el progreso activado.')
+      else if(plan.intent==='saved')answer=items.length?uiText('Encontré estos títulos en tu lista.'):uiText('No encontré coincidencias en tu lista.')
+      else if(plan.intent==='search')answer=items.length?uiText('Esto encontré para «')+plan.query+'».':uiText('No encontré «')+plan.query+uiText('» en el catálogo. Prueba con el título original.')
+      else if(plan.intent==='similar'&&!ref)answer=uiText('No pude identificar «')+plan.query+uiText('». Prueba con el nombre que aparece en su ficha.')
       else if(plan.profileOnly){
-        if(!items.length)answer='No encontré más coincidencias con tus gustos entre estas fichas. Prueba a pedirme un género concreto.'
+        if(!items.length)answer=uiText('No encontré más coincidencias con tus gustos entre estas fichas. Prueba a pedirme un género concreto.')
         else{
           const why=items[0].reason.split(' · ')[0]
-          answer='Empezaría por «'+items[0].item.title+'»'
-          if(why.startsWith('Por tu interés en '))answer='Por tu interés en '+why.slice('Por tu interés en '.length)+', empezaría por «'+items[0].item.title+'»'
-          else if(why.startsWith('Comparte'))answer+='. '+why
+          answer=uiText('Empezaría por «')+items[0].item.title+'»'
+          if(why.startsWith(uiText('Por tu interés en ')))answer=uiText('Por tu interés en ')+why.slice(uiText('Por tu interés en ').length)+uiText(', empezaría por «')+items[0].item.title+'»'
+          else if(why.startsWith(uiText('Comparte')))answer+='. '+why
           answer+='.'
         }
       }
-      else if(!items.length)answer='No encontré títulos que cumplan todos los filtros en las fichas consultadas. Prueba con menos condiciones.'
-      else if(ref)answer='Si te gustó '+ref.title+', empezaría por aquí.'
+      else if(!items.length)answer=uiText('No encontré títulos que cumplan todos los filtros en las fichas consultadas. Prueba con menos condiciones.')
+      else if(ref)answer=uiText('Si te gustó ')+ref.title+uiText(', empezaría por aquí.')
       else if(items.length&&knowledge?.motif(message)){
-        answer='Encontré estas opciones de '+knowledge.motif(message)+'.'
+        answer=uiText('Encontré estas opciones de ')+knowledge.motif(message)+'.'
       }
       else if(topics.length&&!plan.prefer?.length&&!plan.genres.length&&!plan.minutes&&!plan.avoid.length&&!plan.themes?.length){
-        const cue=topics.map(t=>t.toLowerCase()).join(' y ')
-        answer='Para '+cue+', empezaría por «'+items[0].item.title+'».'
+        const cue=topics.map(t=>uiText(t).toLowerCase()).join(uiText(' y '))
+        answer=uiText('Para ')+cue+uiText(', empezaría por «')+items[0].item.title+'».'
       }
       else if(plan.prefer?.length&&!plan.genres.length){
         const first=items[0].item
         const tag=plan.prefer.find(g=>first.genres?.some(v=>taste.genre(v)===g))
-        answer=tag?'Empezaría por «'+first.title+'». Para lo que buscas, di prioridad a '+tag.toLowerCase()+'.':
-          'No encontré una coincidencia clara con el tono que buscas. Estas opciones cumplen los demás filtros.'
+        answer=tag?uiText('Empezaría por «')+first.title+uiText('». Para lo que buscas, di prioridad a ')+tag.toLowerCase()+'.':
+          uiText('No encontré una coincidencia clara con el tono que buscas. Estas opciones cumplen los demás filtros.')
       }
       else if(plan.genres.length||plan.avoid.length||plan.minutes||plan.minMinutes||plan.themes?.length||plan.avoidThemes?.length){
         const first=items[0].item
@@ -747,17 +753,17 @@
         const extra=first.genres?.map(taste.genre).filter(g=>g&&analysis.genres.some(f=>g===f.name)&&!plan.genres.includes(g))||[]
         const favorite=extra.find(g=>chosen.has(g))
         const length=taste.runtime(first)
-        const minutes=length&&(plan.minutes||plan.minMinutes)?' Dura '+(globalThis.Catalog?.runtimeLabel?.(length)||length+' min')+(taste.format(first)==='series'?' por episodio.':'.'):''
-        answer='Empezaría por «'+first.title+'».'+minutes
+        const minutes=length&&(plan.minutes||plan.minMinutes)?uiText(' Dura ')+(globalThis.Catalog?.runtimeLabel?.(length)||length+' min')+(taste.format(first)==='series'?uiText(' por episodio.'):'.'):''
+        answer=uiText('Empezaría por «')+first.title+'».'+minutes
         if(plan.themes?.length){
           const shared=plan.themes.filter(t=>taste.subjects(first).includes(t))
-          if(shared.length)answer+=' En su ficha encontré '+shared.slice(0,3).map(v=>'«'+v+'»').join(' y ')+'.'
+          if(shared.length)answer+=uiText(' En su ficha encontré ')+shared.slice(0,3).map(v=>'«'+uiText(v)+'»').join(uiText(' y '))+'.'
         }
-        else if(favorite)answer+=' También coincide con uno de los géneros que elegiste, '+favorite.toLowerCase()+'.'
-        else if(extra.length)answer+=' También encaja con el interés por '+extra[0].toLowerCase()+' que sugiere tu perfil.'
-        else if(plan.avoid.length)answer+=' Descarté las fichas que incluyen '+plan.avoid.join(' o ').toLowerCase()+'.'
+        else if(favorite)answer+=uiText(' También coincide con uno de los géneros que elegiste, ')+uiText(favorite).toLowerCase()+'.'
+        else if(extra.length)answer+=uiText(' También encaja con el interés por ')+uiText(extra[0]).toLowerCase()+uiText(' que sugiere tu perfil.')
+        else if(plan.avoid.length)answer+=uiText(' Descarté las fichas que incluyen ')+plan.avoid.map(uiText).join(uiText(' o ')).toLowerCase()+'.'
       }
-      else answer=reply||(items.length?'Empezaría por «'+items[0].item.title+'».':'Necesito una pista más para darte una respuesta útil.')
+      else answer=reply||(items.length?uiText('Empezaría por «')+items[0].item.title+'».':uiText('Necesito una pista más para darte una respuesta útil.'))
       const {exclude,reply:unused,...filters}=plan
       if(exclude?.length&&plan.intent==='recommend')filters.alternatives=true
       const layout=filters.minutes?'time':filters.trending?'trending':filters.intent==='taste'?'taste':undefined

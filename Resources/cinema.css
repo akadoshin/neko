@@ -1,4 +1,4 @@
-/* La portada conserva su proporción. Un segundo plano del mismo póster da color al fondo. */
+/* Preserve the cover's aspect ratio. A second layer of the poster colors the background. */
 .backdrop .sheet.cinema {
   --ink:#101014;--print:clamp(200px,min(21vw,34vh),304px);
   --print-right:clamp(54px,5.3vw,88px);--print-gap:clamp(42px,4.1vw,68px);

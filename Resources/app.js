@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const $ = (selector, parent=document) => parent.querySelector(selector)
   const $$ = (selector, parent=document) => [...parent.querySelectorAll(selector)]
   const el = (tag, cls='', text='') => {
@@ -101,14 +102,14 @@
   let stopAfterEpisode=false,pausePending=false,localLease=''
   let sceneCopy=null
   let copies=[],preferLocal=false,hasLocalProgress=false
-  // Una copia de una versión anterior pudo corresponder a un avance.
-  // Sigue en Descargas para quien la eligió, pero no sustituye al episodio.
+  // A download from an earlier version might be a trailer.
+  // Keep it in Downloads for the person who chose it, without replacing the episode.
   const compatibleCopy=(file,item=file)=>file.source==='local'||!Number.isFinite(file.duration)||
     !NekoStandby.wrong({readyState:1,duration:file.duration},NekoStandby.bounds(file,item))
   const copyOf=(item,n=item?.number)=>copies.find(f=>f.source===origin(item)&&f.slug===item?.slug&&
     f.number===String(n)&&compatibleCopy(f,item))
   const localNeighbor=(item,n)=>copyOf(item,n)?.number||''
-  const copyTitle=()=>copies.length?'Descargas · '+copies.length:'Descargas'
+  const copyTitle=()=>copies.length?uiText('Descargas · ')+copies.length:uiText('Descargas')
   globalThis.nekoOffline=packet=>{
     if(packet?.kind==='index'&&Array.isArray(packet.items)){
       copies=packet.items.filter(i=>i?.id&&pathOK(i)&&typeof i.number==='string')
@@ -128,7 +129,7 @@
   }
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   function deskTitle(row){
-    if(!NekoPlatforms.safe(row))return {title:'Vídeo privado',label:''}
+    if(!NekoPlatforms.safe(row))return {title:uiText('Vídeo privado'),label:''}
     return {title:String(row.title||'Neko').slice(0,180),label:standalone(row)?cinema.title(row):cinema.part(row,true)}
   }
   function finishTimer(){
@@ -226,10 +227,10 @@
     return current
   }
   const cover = item => item.poster || (origin(item)!=='jk' ? '' : 'https://cdn.jkdesa.com/assets/images/animes/image/'+item.slug+'.jpg')
-  const localizedFormats=new Map([['MOVIE','Película'],['TV','Serie'],['TV_SHORT','Serie corta'],['SPECIAL','Especial']])
-  const prettify = str => (localizedFormats.get(str)||str||'').replace(/\bemision\b/ig,'emisión').replace(/Pelicula/ig,'Película').replace(/^Accion$/,'Acción').replace(/^Fantasia$/,'Fantasía').replace(/^Comico$/,'Cómico').replace(/^Romantico$/,'Romántico')
+  const localizedFormats=new Map([['MOVIE',uiText('Película')],['TV',uiText('Serie')],['TV_SHORT',uiText('Serie corta')],['SPECIAL',uiText('Especial')]])
+  const prettify = str => uiText((localizedFormats.get(str)||str||'').replace(/\bemision\b/ig,uiText('emisión')).replace(/Pelicula/ig,uiText('Película')).replace(/^Accion$/,'Acción').replace(/^Fantasia$/,'Fantasía').replace(/^Comico$/,uiText('Cómico')).replace(/^Romantico$/,uiText('Romántico')))
   const timeLeft = h => Math.max(1,Math.ceil((h.duration-h.seconds)/60))
-  const waiting = () => { const n=el('div','busy'); n.setAttribute('aria-label','Cargando');n.append(icon('spinner',34));return n }
+  const waiting = () => { const n=el('div','busy'); n.setAttribute('aria-label',uiText('Cargando'));n.append(icon('spinner',34));return n }
   const alertUser = text => {
     const n=$('#notice')
     n.replaceChildren(icon('mascot',25),el('span','',text))
@@ -249,7 +250,7 @@
     if (state.remember||state.rememberHL) {
       const recent=continuing()
       if (recent.length) {
-        zone.append(rail('Seguir viendo',recent,'continue'))
+        zone.append(rail(uiText('Seguir viendo'),recent,'continue'))
         const fresh=$('.strip',zone)
         fresh.scrollLeft=scroll
         fresh.updateEdges()
@@ -260,7 +261,7 @@
     for(const n of $$('.ns-save'))n.update?.()
     for (const n of $$('[data-save]')) {
       const active=saved(n.record)
-      const label = active ? 'Quitar de Mi lista':'Añadir a Mi lista'
+      const label = active ? uiText('Quitar de Mi lista'):uiText('Añadir a Mi lista')
       n.classList.toggle('added',active)
       n.setAttribute('aria-label',label)
       n.title=label
@@ -273,7 +274,7 @@
     if(index<0)return
     const existing=state.saved.find(row=>sameShow(row,show))
     const entry=existing||pack(show)
-    // Mantener el marcador de origen al pasar de un enlace guardado a una edición interna.
+    // Preserve the source marker when moving from a saved link to an internal edition.
     const previous=Array.isArray(entry.legacyBookmarks)?entry.legacyBookmarks:[]
     entry.legacyBookmarks=[...previous,state.saved[index]]
     if(existing)state.saved.splice(index,1)
@@ -287,10 +288,10 @@
     if (!item) return
     if (saved(item)) {
       state.saved = state.saved.filter(row=>!sameShow(row,item))
-      alertUser('Se quitó de Mi lista')
+      alertUser(uiText('Se quitó de Mi lista'))
     } else {
       state.saved.unshift(pack(item))
-      alertUser('Añadido a Mi lista')
+      alertUser(uiText('Añadido a Mi lista'))
     }
     persist()
     syncSaved()
@@ -303,7 +304,7 @@
   }
   function saveButton(item, sz=23) {
     const active=saved(item)
-    const b=btn('circle save'+(active?' added':''),active?'Quitar de Mi lista':'Añadir a Mi lista',()=>toggle(item),active?'inList':'addList',sz,false)
+    const b=btn('circle save'+(active?' added':''),active?uiText('Quitar de Mi lista'):uiText('Añadir a Mi lista'),()=>toggle(item),active?'inList':'addList',sz,false)
     setSource(b,item)
     b.record=item
     b.dataset.save=item.slug
@@ -339,7 +340,7 @@
       if(tile.progressItem)markProgress($('.frame',tile),watched(tile.progressItem))
     }
   }
-  // Una sola ficha visible. Se ancla a la portada sin modificar el ancho virtual del carril.
+  // Anchor one visible card to the cover without changing the row's virtual width.
   let quickTarget,quickSerial=0,quickDelay,hoverCandidate,wheelPoint
   function cancelPreview(){
     clearTimeout(quickDelay)
@@ -366,14 +367,14 @@
     wheelPoint=null
     return true
   }
-  // Un cambio de tarjeta bajo un cursor quieto no es una nueva intención de abrirla.
+  // A new card under a stationary pointer does not signal intent to open it.
   main.addEventListener('wheel',event=>{
     if(route!=='home'||event.defaultPrevented||event.ctrlKey||event.metaKey||!(event.deltaX||event.deltaY))return
     wheelPoint={x:event.clientX,y:event.clientY}
     releasePreview()
   },{passive:true,capture:true})
-  // Los popovers de la capa superior no encadenan el desplazamiento a sus ancestros.
-  // Transferir sólo el gesto recibido en la ficha. El resto conserva la inercia nativa.
+  // Top-layer popovers do not chain scrolling to their ancestors.
+  // Forward only the gesture received on the card. Preserve native momentum elsewhere.
   function scrollPreview(event){
     if(event.defaultPrevented||event.ctrlKey||event.metaKey||!(event.deltaX||event.deltaY))return
     const row=event.currentTarget.closest('.strip')
@@ -403,19 +404,19 @@
     tools.prepend(tools.children[1])
     const tags=el('div','nh-quick-tags')
     const why=el('p')
-    const more=btn('circle','Ficha de '+item.title,()=>details(item),'info',18,false)
+    const more=btn('circle',uiText('Ficha de ')+item.title,()=>details(item),'info',18,false)
     const vote=(key,glyph,label)=>{
       const button=btn('circle',label+' · '+item.title,()=>{
         if(node.contains(document.activeElement))hit.focus({preventScroll:true})
         closeQuick()
         studio.vote(item,key)
         studio.flush()
-        alertUser(key==='likes'?'En tus favoritos':'Oculto de las recomendaciones · Puedes deshacerlo en Mis gustos')
+        alertUser(key==='likes'?uiText('En tus favoritos'):uiText('Oculto de las recomendaciones · Puedes deshacerlo en Mis gustos'))
       },glyph,18,false)
       button.dataset.vote=key
       return button
     }
-    tools.append(vote('likes','heart','Me gusta'),vote('dislikes','eyeOff','No me interesa'),more)
+    tools.append(vote('likes','heart',uiText('Me gusta')),vote('dislikes','eyeOff',uiText('No me interesa')),more)
     body.append(head,title,tags,why,tools)
     panel.append(jacket,body)
     node.append(panel)
@@ -434,16 +435,16 @@
         panel.prepend(wash)
       }else jacket.append(icon('mascot',48))
       const meta=[prettify(info.type)||'Anime',info.year,
-        !standalone(info)&&Number(info.total)>0?info.total+(Number(info.total)===1?' episodio':' episodios'):info.runtime].filter(Boolean)
+        !standalone(info)&&Number(info.total)>0?info.total+(Number(info.total)===1?uiText(' episodio'):uiText(' episodios')):info.runtime].filter(Boolean)
       const score=Number(info.reception?.score)
       if(score>0&&score<=10){
-        const rating=el('span','nh-note',score.toFixed(2).replace('.',','))
+        const rating=el('span','nh-note',score.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':','))
         rating.prepend(icon('fullStar',14))
-        rating.title=info.reception.label||'Valoración de referencia sobre diez'
+        rating.title=info.reception.label||uiText('Valoración de referencia sobre diez')
         head.append(rating)
       }
       head.append(el('span','',meta.join(' · ')))
-      tags.textContent=NekoShortlist.genres(info).slice(0,3).join(' · ')
+      tags.textContent=NekoShortlist.genres(info).slice(0,3).map(uiText).join(' · ')
       if(info.recommendationReason){
         why.textContent=info.recommendationReason
         why.prepend(icon('glint',15))
@@ -542,8 +543,8 @@
       const info=CR.lookup(item,state.region)
       if(info?.direct){
         const mark=el('span','roll-tag')
-        mark.title='También en Crunchyroll · '+CR.regions[state.region]+' · Temporada '+info.season
-        mark.append(icon('platforms',15),el('b','','T'+info.season))
+        mark.title=uiText('También en Crunchyroll · ')+CR.regions[state.region]+uiText(' · Temporada ')+info.season
+        mark.append(icon('platforms',15),el('b','',(globalThis.NekoLocale?.english?'S':'T')+info.season))
         frame.append(mark)
         hit.setAttribute('aria-label',title+' · '+mark.title)
       }
@@ -573,7 +574,7 @@
     if(!poster) {
       const tag=el('span','tag',kind==='series'?'Ep. '+item.number:label)
       if(solo)tag.prepend(icon('cinema',15))
-      if(mode==='continue')tag.title=item.advance?'Siguiente episodio':timeLeft(item)+' min restantes'
+      if(mode==='continue')tag.title=item.advance?uiText('Siguiente episodio'):timeLeft(item)+uiText(' min restantes')
       frame.append(tag)
       if (item.date) frame.title=item.date
       hit.dataset.number=item.number
@@ -623,7 +624,7 @@
     }
     if(mode==='continue'){
       hintResume(hit,()=>item)
-      text.append(el('small','',item.advance?'Siguiente · '+label:label+' · '+timeLeft(item)+' min restantes'))
+      text.append(el('small','',item.advance?uiText('Siguiente · ')+label:label+' · '+timeLeft(item)+uiText(' min restantes')))
     }
     hit.append(frame,text)
     node.append(hit)
@@ -634,8 +635,8 @@
       node.refreshMark=()=>{
         const next=preferred(item)
         const seen=watched(item)
-        const label=next?(next.advance?'Siguiente':'Continuar')+(next.number&&!solo?' · Ep. '+next.number:''):
-          seen&&completed(seen)?'Visto':(prettify(item.type)||'Anime')+(item.year?' · '+item.year:'')
+        const label=next?(next.advance?uiText('Siguiente'):uiText('Continuar'))+(next.number&&!solo?' · Ep. '+next.number:''):
+          seen&&completed(seen)?uiText('Visto'):(prettify(item.type)||'Anime')+(item.year?' · '+item.year:'')
         row.textContent=label
         row.classList.toggle('nf-active',!!next)
         if(next||seen&&completed(seen))row.prepend(icon(next?'history':'check',14))
@@ -651,9 +652,9 @@
     if(mode!=='small'&&mode!=='library') {
       const tools=el('div','tile-actions')
       tools.append(saveButton(item,17))
-      if(poster&&!official(item))tools.append(btn('circle','Reproducir',()=>playItem(item),'play',16,false))
-      else tools.append(btn('circle',solo?'Ver ficha':kind==='parts'?'Ficha y partes':'Ficha y episodios',()=>details(item),solo?'cinema':'episodes',17,false))
-      if(mode==='continue') tools.append(btn('circle','Quitar de Seguir viendo',()=>{
+      if(poster&&!official(item))tools.append(btn('circle',uiText('Reproducir'),()=>playItem(item),'play',16,false))
+      else tools.append(btn('circle',solo?uiText('Ver ficha'):kind==='parts'?uiText('Ficha y partes'):uiText('Ficha y episodios'),()=>details(item),solo?'cinema':'episodes',17,false))
+      if(mode==='continue') tools.append(btn('circle',uiText('Quitar de Seguir viendo'),()=>{
         const last=state.history.find(h=>sameShow(h,item)&&validProgress(h))
         if(!last)return
         last.dismissed=true
@@ -667,7 +668,7 @@
           focus?.focus({preventScroll:true})
         }
         if(state.learning)refreshPersonal()
-        alertUser('Se quitó de Seguir viendo. Tu progreso se conserva.')
+        alertUser(uiText('Se quitó de Seguir viendo. Tu progreso se conserva.'))
       },'close',16,false))
       if(route==='home'&&poster&&!isHL(item)&&!official(item))quickCard(node,item,tools)
       else node.append(tools)
@@ -721,10 +722,10 @@
     if(key==='rating'){
       const raw=Number(item.reception?.score)
       if(!raw||raw>10)return
-      const score=el('span','nh-score',raw.toFixed(2).replace('.',','))
+      const score=el('span','nh-score',raw.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':','))
       score.prepend(icon('fullStar',18))
       score.append(el('small','','/10'))
-      score.title=item.reception?.label||'Valoración de referencia'
+      score.title=item.reception?.label||uiText('Valoración de referencia')
       const label=$('.tile-label',node)
       label.prepend(score)
       label.append(el('span','nh-year',[item.year,prettify(item.type)].filter(Boolean).join(' · ')))
@@ -738,7 +739,7 @@
     note.prepend(icon(key==='short'?'episodes':'year',13))
     $('.frame',node).append(note)
   }
-  // Una selección y un solo juego de acciones para todo el pliego.
+  // One selection and one set of actions for the whole spread.
   function ranking(items,inNews=false,caption=''){
     const size=items.length, label=caption||'Top '+size
     const section=el('section',(inNews?'':'rail ')+'nk-ranking')
@@ -752,7 +753,7 @@
     const spread=el('div','nk-spread')
     const grid=el('div',(inNews?'grid':'strip')+' nk-grid')
     grid.setAttribute('role','list')
-    grid.setAttribute('aria-label','Puestos de '+label)
+    grid.setAttribute('aria-label',uiText('Puestos de ')+label)
     const cols=size>5?Math.ceil(size/2):size
     grid.style.setProperty('--cols',Math.max(5,cols))
     if(size<=5)grid.classList.add('nk-line')
@@ -777,8 +778,8 @@
         live.textContent=buttons[current].getAttribute('aria-label')
       }
       const controls=el('div','nk-turn')
-      controls.append(btn('','Puesto anterior',()=>turn(-1),'left',17,false),
-        btn('','Puesto siguiente',()=>turn(1),'right',17,false))
+      controls.append(btn('',uiText('Puesto anterior'),()=>turn(-1),'left',17,false),
+        btn('',uiText('Puesto siguiente'),()=>turn(1),'right',17,false))
       head.append(controls,live)
     }
     section.addEventListener('focusin',()=>{if(current>=0)spotlight=items[current]})
@@ -800,7 +801,7 @@
       buttons[i].tabIndex=0
       buttons[i].setAttribute('aria-current','true')
       feature.dataset.slug=item.slug
-      const art=btn('nk-print','Ver ficha de '+item.title,()=>details(item),'',0,false)
+      const art=btn('nk-print',uiText('Ver ficha de ')+item.title,()=>details(item),'',0,false)
       art.tabIndex=-1
       art.append(el('span','',item.title),pic(cover(item)||item.image,'',false,item.image))
       podium.replaceChildren(art)
@@ -811,7 +812,7 @@
         section.prepend(tone)
       }
       const text=el('div','nk-text')
-      const stamp=el('div','nk-place','Puesto '+put(i))
+      const stamp=el('div','nk-place',uiText('Puesto ')+put(i))
       stamp.prepend(icon(i===0?'rank':'bolt',18))
       const title=el('h3','',item.title)
       title.title=item.title
@@ -819,28 +820,28 @@
       const facts=el('div','nk-facts')
       const score=Number(info.reception?.score)
       if(score>0&&score<=10){
-        const rating=el('span','nk-score',score.toFixed(2).replace('.',','))
+        const rating=el('span','nk-score',score.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':','))
         rating.prepend(icon('fullStar',15))
-        rating.title='Nota de referencia · '+(info.reception.label||'Índice de Neko')
+        rating.title=uiText('Nota de referencia · ')+(info.reception.label||uiText('Índice de Neko'))
         facts.append(rating)
       }
       const count=!standalone(info)&&Number(info.total)>0?info.total+' ep.':info.runtime
       facts.append(el('span','',[prettify(info.type)||'Anime',info.year,count].filter(Boolean).join(' · ')))
-      const genres=NekoShortlist.genres(info).slice(0,3)
+      const genres=NekoShortlist.genres(info).slice(0,3).map(uiText)
       text.append(stamp,title,facts)
       if(genres.length)text.append(el('p','',genres.join(' · ')))
       if(inNews&&info.summary)text.append(el('p','nk-overview',info.summary))
-      const open=btn('nk-info','Ver ficha de '+item.title,()=>details(item),'info',20,false)
-      const description=[...facts.children].map(n=>n.title?n.textContent+' de 10, '+n.title:n.textContent)
+      const open=btn('nk-info',uiText('Ver ficha de ')+item.title,()=>details(item),'info',20,false)
+      const description=[...facts.children].map(n=>n.title?n.textContent+uiText(' de 10, ')+n.title:n.textContent)
       buttons[i].setAttribute('aria-description',[...description,...genres].join('. '))
       tools.replaceChildren(open,saveButton(item,20))
       section.refreshPlayback=null
       if(!official(item)){
-        const start=btn('nk-start','Reproducir',()=>playItem(preferred(item)||item),'play',17)
+        const start=btn('nk-start',uiText('Reproducir'),()=>playItem(preferred(item)||item),'play',17)
         hintResume(start,()=>preferred(item))
         section.refreshPlayback=()=>{
           const watch=preferred(item)
-          const label=watch&&!watch.restart?(watch.advance?'Siguiente':'Continuar'):'Reproducir'
+          const label=watch&&!watch.restart?(watch.advance?uiText('Siguiente'):uiText('Continuar')):uiText('Reproducir')
           $('span',start).textContent=label
           start.setAttribute('aria-label',label+' '+item.title)
         }
@@ -864,7 +865,7 @@
       tile.setAttribute('role','listitem')
       tile.setAttribute('aria-posinset',i+1)
       tile.setAttribute('aria-setsize',size)
-      const button=setSource(btn('hit','Puesto '+(i+1)+' · '+item.title,()=>{
+      const button=setSource(btn('hit',uiText('Puesto ')+(i+1)+' · '+item.title,()=>{
         fill()
         select(i)
         details(item)
@@ -921,7 +922,7 @@
     head.append(label)
     if(key) {
       section.classList.add('issue-'+key)
-      const more=btn('more-link','Ver todo',()=>navigate('news',{section:key}))
+      const more=btn('more-link',uiText('Ver todo'),()=>navigate('news',{section:key}))
       more.append(icon('right',14))
       head.append(more)
     }
@@ -990,8 +991,8 @@
       go((Math.round(strip.scrollLeft/step)+direction*visible)*step)
     }
     const arrows=el('div','rail-nav')
-    const prev=btn('arrow rail-prev','Anteriores en '+name,()=>move(-1),'left',18,false)
-    const next=btn('arrow rail-next','Siguientes en '+name,()=>move(1),'right',18,false)
+    const prev=btn('arrow rail-prev',uiText('Anteriores en ')+name,()=>move(-1),'left',18,false)
+    const next=btn('arrow rail-next',uiText('Siguientes en ')+name,()=>move(1),'right',18,false)
     const meter=el('span','nf-meter')
     meter.setAttribute('aria-hidden','true')
     const marker=el('i')
@@ -1085,7 +1086,7 @@
     crop.append(pic(pair?.[1]||strip||item.image,'',false,poster))
     art.append(action,crop,el('i','streak'),el('i','dotscreen'))
     if(isHL(item))art.append(icon('mascot',330))
-    // La galería manda. Si solo llegó una carátula, reutilizar la primera página de episodios.
+    // The gallery takes precedence. If only a cover arrived, reuse the first episode page.
     if(!pair&&!color&&!standalone(item)&&!isHL(item)&&!channel(item)&&!official(item)){
       const active=()=>art.isConnected&&!art.parentElement.inert&&!player&&!channelSession&&route==='home'
       art.completeScene=async show=>{
@@ -1142,7 +1143,7 @@
     if (mainTitle.length>44) h.classList.add('extra')
     const text=el('span','title-letters',mainTitle)
     h.append(text)
-    if (m) h.append(el('small','',m[2].replace(/(\d+)(?:st|nd|rd|th) Season|Season (\d+)/i,(_,n,a)=>'Temporada '+(n||a))))
+    if (m) h.append(el('small','',m[2].replace(/(\d+)(?:st|nd|rd|th) Season|Season (\d+)/i,(_,n,a)=>uiText('Temporada ')+(n||a))))
     return h
   }
   function syncTimeline() {
@@ -1165,9 +1166,9 @@
     const positions=el('div','positions')
     const turn=el('div','turn')
     const count=el('span','scene-count')
-    const prev=btn('arrow','Destacado anterior',()=>show(heroIndex-1),'left',20,false)
-    const next=btn('arrow','Siguiente destacado',()=>show(heroIndex+1),'right',20,false)
-    const pause=btn('pause-slides nh-pause','Pausar destacados',()=>{
+    const prev=btn('arrow',uiText('Destacado anterior'),()=>show(heroIndex-1),'left',20,false)
+    const next=btn('arrow',uiText('Siguiente destacado'),()=>show(heroIndex+1),'right',20,false)
+    const pause=btn('pause-slides nh-pause',uiText('Pausar destacados'),()=>{
       state.rotate=!state.rotate
       persist()
       schedule()
@@ -1182,7 +1183,7 @@
       }
       dot.removeAttribute('title')
       dot.append(el('span','nk-caption',entry.title))
-      dot.setAttribute('aria-label','En portada · '+entry.title)
+      dot.setAttribute('aria-label',uiText('En portada · ')+entry.title)
       positions.append(dot)
     })
     turn.append(prev,next)
@@ -1191,7 +1192,7 @@
     if(collection.length>1)hero.append(controls)
     function schedule(){
       stopTimeline()
-      pause.title=state.rotate?'Pausar destacados':'Reanudar destacados'
+      pause.title=state.rotate?uiText('Pausar destacados'):uiText('Reanudar destacados')
       pause.setAttribute('aria-label',pause.title)
       pause.replaceChildren(icon(state.rotate?'pause':'play',13))
       pause.hidden=reduce()
@@ -1220,14 +1221,14 @@
         ink.classList.add('nh-haze')
         art.prepend(ink)
       }
-      const open=btn('open-cover','Ficha de '+series.title,()=>details(series),'',0,false)
+      const open=btn('open-cover',uiText('Ficha de ')+series.title,()=>details(series),'',0,false)
       open.removeAttribute('title')
       open.tabIndex=-1
       const copy=el('div','hero-copy')
       const title=heading(item)
       const meta=el('div','meta')
       const season=$('small',title)
-      const seasonText=season?.textContent.startsWith('Temporada ')?season.textContent:''
+      const seasonText=season?.textContent.startsWith(uiText('Temporada '))?season.textContent:''
       if(seasonText)season.remove()
       const summary=el('p','summary',isHL(item)?'':item.summary)
       const line=el('div','credit')
@@ -1236,19 +1237,19 @@
         frame.classList.add('nh-personal')
         line.classList.add('nh-why')
         line.append(NekoAvatars.draw(7,studio.profile().color,28),el('span','',reason))
-        line.title=(item.modelPick?'Mika · Apple Intelligence en este Mac':'Afinidad con tu perfil')+' · '+reason
+        line.title=(item.modelPick?uiText('Mika · Apple Intelligence en este Mac'):uiText('Afinidad con tu perfil'))+' · '+reason
         line.setAttribute('aria-label',line.title)
       }else line.append(icon('fullStar',16),el('span','',labelOf(item)))
       if(seasonText)line.append(el('b','',seasonText))
-      const more=btn('action dark','Ver ficha',()=>details(series),'info',22)
+      const more=btn('action dark',uiText('Ver ficha'),()=>details(series),'info',22)
       const updateMeta=info=>{
         const kind=cinema.format(info),solo=cinema.solo(kind)
         Object.assign(series,{presentation:kind,type:info.type||item.type,total:info.total,year:info.year||item.year})
-        const text=solo?'Ver ficha':kind==='parts'?'Partes':'Episodios'
+        const text=solo?uiText('Ver ficha'):kind==='parts'?uiText('Partes'):uiText('Episodios')
         more.setAttribute('aria-label',text)
         more.replaceChildren(icon(solo?'cinema':'episodes',22),el('span','',text))
         if(solo&&!reason)line.replaceChildren(icon('cinema',19),el('span','',cinema.title(info,kind)))
-        const episodes=solo?info.duration||item.runtime||'Película':kind==='parts'?info.total+' partes':info.total?info.total+(Number(info.total)===1?' episodio':' episodios'):info.type
+        const episodes=solo?info.duration||item.runtime||uiText('Película'):kind==='parts'?info.total+uiText(' partes'):info.total?info.total+(Number(info.total)===1?uiText(' episodio'):uiText(' episodios')):info.type
         const categories=reason?[...new Set([...item.affinityTags,...(info.genres||[]),...(item.genres||[])].map(g=>NekoTaste.genre(g)||g))]:info.genres||[]
         const all=[info.year||item.year,episodes,isHL(item)&&!solo?info.duration||info.type:categories.slice(0,2).map(prettify).join(' · ')]
         if(!all[2]&&info.status&&!solo)all[2]=prettify(info.status)
@@ -1269,14 +1270,14 @@
         }
       }).catch(()=>{})
       const actions=el('div','actions')
-      const play=btn('action white','Reproducir',()=>playItem(preferred(series)||series),'play',26)
+      const play=btn('action white',uiText('Reproducir'),()=>playItem(preferred(series)||series),'play',26)
       hintResume(play,()=>preferred(series))
       hero.refreshPlayback=()=>{
         const watch=preferred(series)
         const label=cinema.action(series,watch,completed(watched(series)),true)
         $('span',play).textContent=label
         play.setAttribute('aria-label',label)
-        play.title=standalone(series)?label+' · '+series.title:watch?(watch.advance||watch.restart?'Ver ':'Continuar ')+cinema.part(watch).toLowerCase():'Reproducir '+series.title
+        play.title=standalone(series)?label+' · '+series.title:watch?(watch.advance||watch.restart?uiText('Ver '):uiText('Continuar '))+cinema.part(watch).toLowerCase():uiText('Reproducir ')+series.title
       }
       hero.refreshPlayback()
       if(!isHL(series)&&!channel(series)){
@@ -1296,12 +1297,12 @@
       }
       actions.append(play,more,saveButton(series,23))
       if(reason){
-        for(const [key,glyph,label] of [['likes','heart','Me gusta'],['dislikes','eyeOff','No me interesa']]){
+        for(const [key,glyph,label] of [['likes','heart',uiText('Me gusta')],['dislikes','eyeOff',uiText('No me interesa')]]){
           const button=btn('circle nh-feedback',label+' · '+series.title,()=>{
             if(frame.inert||!frame.isConnected)return
             studio.vote(series,key)
             studio.flush()
-            alertUser(key==='likes'?'En tus favoritos · Inicio actualizado':'Oculto de las recomendaciones · Puedes deshacerlo en Mis gustos')
+            alertUser(key==='likes'?uiText('En tus favoritos · Inicio actualizado'):uiText('Oculto de las recomendaciones · Puedes deshacerlo en Mis gustos'))
           },glyph,20,false)
           button.dataset.vote=key
           actions.append(button)
@@ -1318,7 +1319,7 @@
       stage.append(frame)
       settle(frame)
       for(const [i,n] of [...positions.children].entries())n.setAttribute('aria-current',String(i===heroIndex))
-      hero.setAttribute('aria-label','Destacado · '+item.title)
+      hero.setAttribute('aria-label',uiText('Destacado · ')+item.title)
       schedule()
     }
     hero.addEventListener('keydown',event=>{
@@ -1365,13 +1366,13 @@
     const anchor=$('.issue-recent,.issue-donghua,.issue-ovas',rows)
     const items=radar.trends()
     if(items.length){
-      const lane=rail('En tendencia',items,'poster','bolt')
+      const lane=rail(uiText('En tendencia'),items,'poster','bolt')
       lane.classList.add('nr-trends')
       const head=$('.rail-head',lane)
       const stamp=new Date(radar.fetchedAt*1000)
-      const tag=el('span','nr-source','AniList · '+stamp.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
-      tag.title='Actividad mundial de AniList · '+stamp.toLocaleString('es-CO')
-      head.append(tag,btn('more-link','Preguntar a Mika',()=>studio.open('chat','¿Qué está en tendencia?'),'glint',15))
+      const tag=el('span','nr-source','AniList · '+stamp.toLocaleTimeString(globalThis.NekoLocale?.english?'en-US':'es-CO',{hour:'2-digit',minute:'2-digit'}))
+      tag.title=uiText('Actividad mundial de AniList · ')+stamp.toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO')
+      head.append(tag,btn('more-link',uiText('Preguntar a Mika'),()=>studio.open('chat',uiText('¿Qué está en tendencia?')),'glint',15))
       rows.insertBefore(lane,anchor)
     }
     refreshPersonal(false)
@@ -1415,7 +1416,7 @@
     heroIndex=0
     refreshPersonal()
     $('.nh-refresh',main)?.focus({preventScroll:true})
-    alertUser(homeScope?'Otra selección de '+homeScope.toLowerCase():'Nuevas sugerencias para ti')
+    alertUser(homeScope?uiText('Otra selección de ')+homeScope.toLowerCase():uiText('Nuevas sugerencias para ti'))
   }
   function revealScope(tab){
     if(!tab)return
@@ -1433,8 +1434,8 @@
       const gap=tabs.clientWidth*.82
       tabs.scrollBy({left:gap*dir,behavior:reduce()?'instant':'smooth'})
     }
-    const prev=btn('nh-step','Géneros anteriores',()=>move(-1),'left',17,false)
-    const next=btn('nh-step','Géneros siguientes',()=>move(1),'right',17,false)
+    const prev=btn('nh-step',uiText('Géneros anteriores'),()=>move(-1),'left',17,false)
+    const next=btn('nh-step',uiText('Géneros siguientes'),()=>move(1),'right',17,false)
     index.append(prev,tabs,next)
     const update=()=>{
       const max=tabs.scrollWidth-tabs.clientWidth
@@ -1457,17 +1458,17 @@
   function homeControls(plan){
     const band=el('div','nh-controls')
     band.setAttribute('role','group')
-    band.setAttribute('aria-label','Personalizar el inicio')
+    band.setAttribute('aria-label',uiText('Personalizar el inicio'))
     if(plan.personal){
       const name=studio.profile().name
       const tabs=el('div','nh-lenses')
       tabs.setAttribute('role','group')
-      tabs.setAttribute('aria-label','Recomendaciones por género')
+      tabs.setAttribute('aria-label',uiText('Recomendaciones por género'))
       for(const value of ['',...plan.modes]){
-        const title=value||(name!=='Mi perfil'?'Para '+name:'Para ti')
+        const title=uiText(value)||(name!=='Mi perfil'?uiText('Para ')+name:uiText('Para ti'))
         const tab=btn('nh-scope',title,()=>chooseScope(value),value?nekoGenreIcon(value):'mascot',19)
         tab.setAttribute('aria-pressed',String(value===plan.scope))
-        tab.title=value?'Enfocar en '+value.toLowerCase()+' por ahora':'Combinar todos mis gustos'
+        tab.title=value?uiText('Enfocar en ')+value.toLowerCase()+uiText(' por ahora'):uiText('Combinar todos mis gustos')
         tabs.append(tab)
       }
       tabs.onkeydown=e=>{
@@ -1482,16 +1483,16 @@
       }
       band.append(genreIndex(tabs))
       if(plan.items.length>plan.slides.length+1){
-        const rotate=btn('nh-refresh','Otra selección',rotatePicks,'shuffle',17)
-        rotate.title='Cambiar las recomendaciones sin modificar tus gustos'
+        const rotate=btn('nh-refresh',uiText('Otra selección'),rotatePicks,'shuffle',17)
+        rotate.title=uiText('Cambiar las recomendaciones sin modificar tus gustos')
         band.append(rotate)
       }
     }else{
-      const tip=el('span','nh-intro',plan.available?'Explora más géneros para ampliar tu selección':'Elige tus géneros y personaliza esta portada')
+      const tip=el('span','nh-intro',plan.available?uiText('Explora más géneros para ampliar tu selección'):uiText('Elige tus géneros y personaliza esta portada'))
       tip.prepend(icon('glint',18))
       band.append(tip)
     }
-    const adjust=btn('nh-adjust',plan.personal?'Mis gustos':'Elegir gustos',()=>plan.personal?studio.open('profile'):studio.introduce(true),'filter',17)
+    const adjust=btn('nh-adjust',plan.personal?uiText('Mis gustos'):uiText('Elegir gustos'),()=>plan.personal?studio.open('profile'):studio.introduce(true),'filter',17)
     adjust.title=adjust.getAttribute('aria-label')
     band.append(adjust)
     return band
@@ -1500,15 +1501,15 @@
     const {cards,title,engine,subject,filter}=collection
     const section=el('section','nh-collection')
     section.dataset.engine=engine
-    section.setAttribute('aria-label','Colección · '+title)
+    section.setAttribute('aria-label',uiText('Colección · ')+title)
     const info=el('div','nh-collection-copy')
-    const label=el('div','nh-editor',engine==='apple'?'Colección de Mika':'Según tus gustos')
+    const label=el('div','nh-editor',engine==='apple'?uiText('Colección de Mika'):uiText('Según tus gustos'))
     label.prepend(NekoAvatars.draw(7,studio.profile().color,30))
-    label.title=engine==='apple'?'Selección de Mika con Apple Intelligence en este Mac':'Selección por afinidad del catálogo local'
+    label.title=engine==='apple'?uiText('Selección de Mika con Apple Intelligence en este Mac'):uiText('Selección por afinidad del catálogo local')
     const heading=el('h2','nh-collection-title',title)
     heading.title=title
-    const explore=btn('nh-more','Ver más',()=>navigate('browse',{explore:{...filter,exclude:[...state.avoidGenres]}}))
-    explore.setAttribute('aria-label','Ver más en Explorar · '+subject)
+    const explore=btn('nh-more',uiText('Ver más'),()=>navigate('browse',{explore:{...filter,exclude:[...state.avoidGenres]}}))
+    explore.setAttribute('aria-label',uiText('Ver más en Explorar · ')+subject)
     explore.append(icon('swing',18))
     info.append(label,heading)
     const extra=subject.split(' · ').filter(word=>!title.toLowerCase().includes(word.toLowerCase()))
@@ -1573,7 +1574,7 @@
         const previous=$('.nk-ranking',rows)
         previous?.release()
         previous?.remove()
-        if(picks.length)anchor.after(ranking(picks,false,'Por nota · Índice local'))
+        if(picks.length)anchor.after(ranking(picks,false,uiText('Por nota · Índice local')))
         anchor.dataset.picks=key
       }
     }
@@ -1596,42 +1597,42 @@
       lane.classList.add('nh-shelf','ns-curated')
       lane.dataset.shelf=key
       if(filter){
-        const all=btn('more-link nh-all','Ver todo',()=>navigate('browse',{explore:{...filter,exclude:[...state.avoidGenres]}}))
+        const all=btn('more-link nh-all',uiText('Ver todo'),()=>navigate('browse',{explore:{...filter,exclude:[...state.avoidGenres]}}))
         all.append(icon('right',14))
-        all.setAttribute('aria-label','Ver todo en Explorar · '+title)
+        all.setAttribute('aria-label',uiText('Ver todo en Explorar · ')+title)
         $('.rail-nav',lane).before(all)
       }
       if(key==='blend'){
-        const note=el('span','nh-mix','Cruce de gustos')
+        const note=el('span','nh-mix',uiText('Cruce de gustos'))
         note.prepend(icon('glint',14))
         $('.rail-head h2',lane).after(note)
       }
       if(key==='picks'){
-        const ask=btn('more-link','Preguntar a Mika',()=>studio.open('chat'),'glint',15)
+        const ask=btn('more-link',uiText('Preguntar a Mika'),()=>studio.open('chat'),'glint',15)
         $('.rail-head',lane).append(ask)
       }
       return lane
     })
-    // Mantener las novedades en orden de publicación. La selección y sus razones se componen aparte.
+    // Keep new releases in publication order. Compose the selection and its reasons separately.
     const first=$('.resumeZone',rows)
     const ranked=plan.personal?[...plan.slides,...(plan.collection?.cards||[]),...plan.shelves.flatMap(s=>s.cards)]:[]
     const occupied=NekoTaste.createMatcher().index(ranked)
-    // Las coincidencias regionales mantienen el enlace interno y priorizan los títulos afines.
+    // Regional matches retain the internal link and prioritize relevant titles.
     const regional=plan.regional.filter(r=>!occupied.has(r)&&plan.visible(r))
     const order=NekoTaste.createMatcher().index(plan.items)
     const priority=r=>{const at=order.first(r);return at<0?Infinity:at}
     const region=regional.sort((a,b)=>priority(a)-priority(b))
     if(region.length){
-      const lane=rail('También en Crunchyroll',region,'poster','platforms')
+      const lane=rail(uiText('También en Crunchyroll'),region,'poster','platforms')
       lane.classList.add('roll-rail')
       lane.dataset.shelf='regional'
       const label=el('span','roll-country',CR.regions[state.region])
-      label.title='La temporada indicada figura en Crunchyroll. Reproducir abre el vídeo de Neko.'
+      label.title=uiText('La temporada indicada figura en Crunchyroll. Reproducir abre el vídeo de Neko.')
       $('.rail-head h2',lane).append(label)
       first.after(lane)
     }
     if(plan.scope&&shelves.length){
-      const divider=el('div','nh-general','Más en Neko')
+      const divider=el('div','nh-general',uiText('Más en Neko'))
       divider.prepend(icon('compass',18))
       first.after(...shelves,divider)
       if(!divider.nextElementSibling)divider.remove()
@@ -1720,18 +1721,18 @@
     signature='';lastPlan=null
     const rows=el('div','rows')
     rows.append(el('div','resumeZone'))
-    if(data.latest.length)rows.append(rail(data.latest.some(standalone)?'Últimos estrenos':'Últimos episodios',data.latest))
+    if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
     if(data.top.length)rows.append(ranking(data.top))
     else rows.append(el('template','nk-anchor'))
-    if(data.recent.length)rows.append(rail('Recién añadidos',data.recent,'poster'))
+    if(data.recent.length)rows.append(rail(uiText('Recién añadidos'),data.recent,'poster'))
     if(data.donghua.length)rows.append(rail('Donghuas',data.donghua))
-    if(data.ovas.length)rows.append(rail('OVAs y especiales',data.ovas))
+    if(data.ovas.length)rows.append(rail(uiText('OVAs y especiales'),data.ovas))
     const page=el('div','homepage appear')
     settle(page)
     if(data.localOnly){
-      const note=el('div','nh-offline','Catálogo local · No se pudieron actualizar las novedades.')
+      const note=el('div','nh-offline',uiText('Catálogo local · No se pudieron actualizar las novedades.'))
       note.prepend(icon('deck',17))
-      note.append(btn('more-link','Reintentar',()=>nekoCommand('reload'),'refresh',17))
+      note.append(btn('more-link',uiText('Reintentar'),()=>nekoCommand('reload'),'refresh',17))
       rows.append(note)
     }
     page.append(rows)
@@ -1799,10 +1800,10 @@
     trigger.append(icon('down',16))
     return trigger
   }
-  function status(text,desc,action,label='Reintentar',symbol='refresh') {
+  function status(text,desc,action,label=uiText('Reintentar'),symbol='refresh') {
     const card=el('div','status')
     card.append(icon(symbol,40),el('h2','',text),el('p','',desc))
-    if (action) card.append(btn('action white',label,action,label.startsWith('Explorar')?'compass':symbol,19))
+    if (action) card.append(btn('action white',label,action,label.startsWith(uiText('Explorar'))?'compass':symbol,19))
     return card
   }
   function titlePage(text,sub='') {
@@ -1825,7 +1826,7 @@
   }
   function attachList(page,container,mode,rows,done=true){
     const grid=el('div',mode==='wide'?'grid landscape':'grid')
-    const top=btn('list-top','Volver al inicio de la lista',()=>{
+    const top=btn('list-top',uiText('Volver al inicio de la lista'),()=>{
       main.scrollTo({top:0,behavior:reduce()||main.scrollTop>main.clientHeight*5?'instant':'smooth'})
       const heading=$('h1',page)
       heading.tabIndex=-1
@@ -1871,17 +1872,17 @@
       seen.add(id)
       for(const key of row.editions||[])seen.add(key)
     }
-    const page=titlePage('Mi lista')
+    const page=titlePage(uiText('Mi lista'))
     page.classList.add('favorites')
     const heading=$('.section-heading',page)
     const byline=el('div','nf-byline')
     const owner=el('b','',studio.profile().name)
     byline.append(owner)
-    if(items.length)byline.append(el('span','',items.length+(items.length===1?' título':' títulos')))
-    const downloads=btn('nf-downloads','Descargas (⌘⇧D)',()=>post('downloads'),'download',17,false)
+    if(items.length)byline.append(el('span','',items.length+(items.length===1?uiText(' título'):uiText(' títulos'))))
+    const downloads=btn('nf-downloads',uiText('Descargas (⌘⇧D)'),()=>post('downloads'),'download',17,false)
     downloads.append(el('strong','',copyTitle()))
     byline.append(downloads)
-    if(journal)byline.append(btn('nf-downloads nj-entry','Mi bitácora',()=>journal.open(),'year',18))
+    if(journal)byline.append(btn('nf-downloads nj-entry',uiText('Mi bitácora'),()=>journal.open(),'year',18))
     heading.prepend(byline)
     const drawing=el('div','nf-books')
     drawing.setAttribute('aria-hidden','true')
@@ -1891,47 +1892,47 @@
     main.replaceChildren(page)
     if(!items.length){
       page.classList.add('no-items')
-      page.append(status('Tu lista está vacía','Usa el marcador de una serie o película para encontrarla aquí.',()=>navigate('browse'),'Explorar anime','addList'))
+      page.append(status(uiText('Tu lista está vacía'),uiText('Usa el marcador de una serie o película para encontrarla aquí.'),()=>navigate('browse'),uiText('Explorar anime'),'addList'))
       if(focused!=null)$('.status button',page)?.focus()
       return
     }
     const tools=el('div','nf-tools')
     const group=el('div','nf-switch')
     group.setAttribute('role','group')
-    group.setAttribute('aria-label','Mostrar en Mi lista')
+    group.setAttribute('aria-label',uiText('Mostrar en Mi lista'))
     const search=el('label','nf-search')
     const input=el('input')
     input.type='search'
     input.autocomplete='off'
     input.maxLength=120
-    input.placeholder='Buscar en mi lista'
+    input.placeholder=uiText('Buscar en mi lista')
     input.setAttribute('aria-label',input.placeholder)
     input.value=params.savedText||''
     search.append(icon('search',17),input)
     const results=el('div','nf-results')
     results.setAttribute('role','status')
-    const empty=status('Sin coincidencias','Prueba otro nombre o quita los filtros.',()=>{
+    const empty=status(uiText('Sin coincidencias'),uiText('Prueba otro nombre o quita los filtros.'),()=>{
       input.value=''
       params.savedFilter='all'
       filter()
       input.focus()
-    },'Quitar filtros','refresh')
+    },uiText('Quitar filtros'),'refresh')
     empty.hidden=true
     const sort=el('div','nf-sort')
-    const orders=[['default','Guardados'],['title','Título A–Z'],['year','Año de estreno']].map(([value,label])=>({value,label}))
+    const orders=[['default',uiText('Guardados')],['title',uiText('Título A–Z')],['year',uiText('Año de estreno')]].map(([value,label])=>({value,label}))
     const menu=()=>{
-      const button=options('Orden de Mi lista',orders,params.savedOrder||'default',value=>{
+      const button=options(uiText('Orden de Mi lista'),orders,params.savedOrder||'default',value=>{
         params.savedOrder=value
         menu().focus({preventScroll:true})
         filter()
       })
-      button.setAttribute('aria-label','Ordenar por · '+button.textContent)
+      button.setAttribute('aria-label',uiText('Ordenar por · ')+button.textContent)
       button.prepend(icon('order',17))
       sort.replaceChildren(button)
       return button
     }
     menu()
-    const filters=[['all','Todo','deck'],['continue','En curso','history'],['new','Sin empezar','bookmark'],['movies','Películas','cinema']]
+    const filters=[['all',uiText('Todo'),'deck'],['continue',uiText('En curso'),'history'],['new',uiText('Sin empezar'),'bookmark'],['movies',uiText('Películas'),'cinema']]
     for(const [key,label,glyph] of filters){
       const b=btn('',label,()=>{params.savedFilter=key;filter()},glyph,17)
       b.dataset.filter=key
@@ -1960,7 +1961,7 @@
     page.append(tools,results,empty)
     const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
     const index=items.map(item=>({item,terms:normalize([item.title,...(item.aliases||[])].join(' '))}))
-    const compare=new Intl.Collator('es',{sensitivity:'base',numeric:true})
+    const compare=new Intl.Collator(globalThis.NekoLocale?.english?'en-US':'es',{sensitivity:'base',numeric:true})
     function filter(initial=false){
       params.savedText=input.value
       const terms=normalize(input.value).split(/\s+/).filter(Boolean)
@@ -1972,12 +1973,12 @@
       if(params.savedOrder==='title')rows.sort((a,b)=>compare.compare(a.title,b.title))
       else if(params.savedOrder==='year')rows.sort((a,b)=>(+b.year||0)-(+a.year||0))
       else if(state.prioritizeCR)rows=CR.priority(rows,state.region)
-      results.textContent=rows.length+(rows.length===1?' título':' títulos')
+      results.textContent=rows.length+(rows.length===1?uiText(' título'):uiText(' títulos'))
       empty.hidden=!!rows.length
       if(!initial)main.scrollTop=0
       if(!surface){
         surface=attachList(page,page,'library',rows)
-        surface.grid.setAttribute('aria-label','Mi lista')
+        surface.grid.setAttribute('aria-label',uiText('Mi lista'))
         surface.profileChanged=()=>{
           if(!page.isConnected)return
           filter(true)
@@ -1999,20 +2000,20 @@
   }
   function news(){
     releaseSurface()
-    const page=titlePage('Novedades')
+    const page=titlePage(uiText('Novedades'))
     page.classList.add('releases')
-    const reload=btn('nl-reload','Actualizar',()=>nekoCommand('reload'),'refresh',18)
-    reload.title='Actualizar novedades (⌘R)'
+    const reload=btn('nl-reload',uiText('Actualizar'),()=>nekoCommand('reload'),'refresh',18)
+    reload.title=uiText('Actualizar novedades (⌘R)')
     $('.section-heading',page).append(reload)
     const entries=[
-      ['latest',data.latest.some(standalone)?'Estrenos':'Episodios','latest','wide'],
-      ['recent','Recién añadidos','recent','poster'],
+      ['latest',data.latest.some(standalone)?uiText('Estrenos'):uiText('Episodios'),'latest','wide'],
+      ['recent',uiText('Recién añadidos'),'recent','poster'],
       ['top','Top '+data.top.length,'rank','poster'],
       ['donghua','Donghuas','donghua','wide'],
-      ['ovas','OVAs y especiales','ovas','wide']
+      ['ovas',uiText('OVAs y especiales'),'ovas','wide']
     ].filter(([key])=>data[key]?.length).map(([key,title,glyph,mode])=>({key,title,glyph,mode,rows:data[key]}))
-    // Una actualización parcial conserva todas sus pestañas. El índice puede
-    // completar la selección, sin crear estrenos ni posiciones en el top.
+    // A partial refresh keeps all tabs. The index can fill out the selection
+    // without inventing premieres or chart positions.
     let candidates=NekoHome.catalog(data).filter(NekoShortlist.safe)
     const local=!entries.length||!candidates.length
     if(local){
@@ -2020,15 +2021,15 @@
       const archive=globalThis.NekoExplore?.index().filter(r=>+r.year>0&&+r.year<=year&&NekoShortlist.safe(r))
         .sort((a,b)=>b.year-a.year)||[]
       if(archive.length){
-        const message=entries.length?'Actualización parcial. Los destacados provienen del índice local.':
-          'No pudimos actualizar las novedades. Estás viendo el índice local por año de estreno.'
-        entries.push({key:'archive',title:'Catálogo por año',glyph:'year',mode:'poster',rows:archive})
+        const message=entries.length?uiText('Actualización parcial. Los destacados provienen del índice local.'):
+          uiText('No pudimos actualizar las novedades. Estás viendo el índice local por año de estreno.')
+        entries.push({key:'archive',title:uiText('Catálogo por año'),glyph:'year',mode:'poster',rows:archive})
         candidates=archive.slice(0,120)
         const notice=el('p','nl-notice',message)
         notice.prepend(icon('signal',18))
         page.append(notice)
       }else if(!entries.length){
-        page.append(status('Sin novedades disponibles','Intenta actualizar o consulta el catálogo.',()=>navigate('browse'),'Explorar anime','compass'))
+        page.append(status(uiText('Sin novedades disponibles'),uiText('Intenta actualizar o consulta el catálogo.'),()=>navigate('browse'),uiText('Explorar anime'),'compass'))
         main.replaceChildren(page)
         return
       }
@@ -2062,7 +2063,7 @@
       const stage=el('div','nl-stage'),choices=el('div','nl-choices')
       stage.setAttribute('aria-live','polite')
       choices.setAttribute('role','group')
-      choices.setAttribute('aria-label','Cambiar destacado')
+      choices.setAttribute('aria-label',uiText('Cambiar destacado'))
       choices.onkeydown=switchByArrow
       feature.append(stage)
       if(picks.length>1)feature.append(choices)
@@ -2074,8 +2075,8 @@
         const fresh=data.recent.some(entry=>sameShow(entry,row))
         const episode=data.latest.find(entry=>entry.number&&sameShow(entry,row)&&!standalone(entry))
         const part=episode&&cinema.format(episode)==='parts'
-        const label=local?'En el índice':fresh?'Recién añadido':rank>=0?'N.º '+(rank+1)+' del top':
-          episode?(part?'Nueva parte':'Nuevo episodio'):'En portada'
+        const label=local?uiText('En el índice'):fresh?uiText('Recién añadido'):rank>=0?uiText('N.º ')+(rank+1)+uiText(' del top'):
+          episode?(part?uiText('Nueva parte'):uiText('Nuevo episodio')):uiText('En portada')
         feature.dataset.index=String(i)
         const sheet=el('div','nl-sheet')
         const back=pic(cover(row),'',false)
@@ -2083,17 +2084,17 @@
         const poster=el('div','nl-art')
         poster.append(icon('mascot',60),pic(cover(row),'',false,row.image))
         const copy=el('div','nl-copy')
-        const strap=el('div','nl-strap',affinity&&!local?'En tu radar'+(label==='En portada'?'':'  ·  '+label):label)
+        const strap=el('div','nl-strap',affinity&&!local?uiText('En tu radar')+(label===uiText('En portada')?'':'  ·  '+label):label)
         strap.prepend(icon(affinity?'glint':rank>=0?'rank':'bolt',18))
         const title=el('h2','',row.title)
         title.title=row.title
         if(row.title.length>36)title.classList.add('nl-long')
-        const text=[row.year,prettify(row.type),...NekoShortlist.genres(row).slice(0,2)].filter(Boolean)
+        const text=[row.year,prettify(row.type),...NekoShortlist.genres(row).slice(0,2).map(uiText)].filter(Boolean)
         const desc=el('p','nl-meta',affinity||text.join(' · ')||label)
         const actions=el('div','nl-actions')
-        const open=btn('action white nl-open','Ver ficha',()=>details(row),'info',18)
+        const open=btn('action white nl-open',uiText('Ver ficha'),()=>details(row),'info',18)
         if(episode){
-          const watch=btn('action dark nl-watch',(part?'Ver parte ':'Ver ep. ')+episode.number,()=>playItem(episode),'playRing',18)
+          const watch=btn('action dark nl-watch',(part?uiText('Ver parte '):uiText('Ver ep. '))+episode.number,()=>playItem(episode),'playRing',18)
           actions.append(watch)
         }
         actions.append(open,saveButton(row,20))
@@ -2116,7 +2117,7 @@
     }
     const tabs=el('div','tabs'),content=el('div','nl-feed')
     tabs.setAttribute('role','group')
-    tabs.setAttribute('aria-label','Secciones de novedades')
+    tabs.setAttribute('aria-label',uiText('Secciones de novedades'))
     tabs.onkeydown=switchByArrow
     for(const {key,title,glyph,mode,rows} of entries){
       const tab=btn('tab',title,()=>{
@@ -2160,11 +2161,11 @@
     return JSON.parse(raw).data.Page.media
   }
   function extendSearch(page,queryText,id){
-    const action=btn('platform-search','Ampliar búsqueda',async()=>{
+    const action=btn('platform-search',uiText('Ampliar búsqueda'),async()=>{
       if(action.getAttribute('aria-busy')==='true')return
       action.setAttribute('aria-busy','true')
       const label=$('span',action)
-      label.textContent='Buscando…'
+      label.textContent=uiText('Buscando…')
       const live=()=>id===revision&&page.isConnected
       try{
         if(NekoTaste.privateMessage(queryText))return
@@ -2178,14 +2179,14 @@
           const first=$$('.grid .hit',page).find(n=>!before.has(identity(n.dataset)))
           first?.focus()
         }
-        label.textContent=count?count+(count===1?' título añadido':' títulos añadidos'):'Sin más coincidencias'
+        label.textContent=count?count+(count===1?uiText(' título añadido'):uiText(' títulos añadidos')):uiText('Sin más coincidencias')
         action.replaceChildren(icon('check',19),label)
         action.disabled=true
         action.classList.add('complete')
-      }catch{if(live()){label.textContent='Reintentar';alertUser('No se pudo ampliar la búsqueda. Vuelve a intentarlo en un minuto.')}}
+      }catch{if(live()){label.textContent=uiText('Reintentar');alertUser(uiText('No se pudo ampliar la búsqueda. Vuelve a intentarlo en un minuto.'))}}
       finally{action.removeAttribute('aria-busy')}
     },'search',19)
-    action.title='Buscar también por títulos alternativos'
+    action.title=uiText('Buscar también por títulos alternativos')
     $('.section-heading',page).append(action)
   }
   async function listing(id,cache){
@@ -2205,7 +2206,7 @@
         if(!active())return
         if(!localNames.length&&!(selection&&Object.keys(NekoExplore.clean(selection)).length))throw error
         result={items:[],done:true,filters:{},missing:error.missing||[]}
-        alertUser('Se muestran los títulos del índice de este Mac.')
+        alertUser(uiText('Se muestran los títulos del índice de este Mac.'))
       }
     }
     if(!active())return
@@ -2219,7 +2220,7 @@
     const enriched=localNames.filter(row=>!direct||normalize(row.item.title)===term||normalize(row.label||'')===term)
     const aliases=search&&!cache?[...enriched.map(r=>r.match==='alias'?{...r.item,indexType:'alias'}:r.item),...CR.aliases(current.q,result.items)]:[]
     const additions=[...(cache?.additions||aliases)]
-    const page=titlePage(search?'Resultados para «'+current.q+'»':'Explorar')
+    const page=titlePage(search?uiText('Resultados para «')+current.q+'»':uiText('Explorar'))
     page.local=cache?result.items.slice():sorted(aliases.length?Catalog.merge([result.items,aliases]):result.items)
     page.external=[]
     if(!search)studio.knowledge?.recent.add(page.local)
@@ -2229,7 +2230,7 @@
       extendSearch(page,current.q,id)
       const guess=suggestions[0]
       if(!direct&&guess?.match==='typo'){
-        const option=btn('na-correction','¿Buscabas «'+guess.item.title+'»?',()=>details(guess.item),'search',17)
+        const option=btn('na-correction',uiText('¿Buscabas «')+guess.item.title+'»?',()=>details(guess.item),'search',17)
         page.append(option)
       }
     }else{
@@ -2246,7 +2247,7 @@
       }
       filterKey=signature
       const fragment=document.createDocumentFragment()
-      const labels={letra:'Inicial',genero:'Género',tipo:'Formato',estado:'Estado',fecha:'Año',filtro:'Más recientes',orden:'Descendente'}
+      const labels={letra:uiText('Inicial'),genero:uiText('Género'),tipo:uiText('Formato'),estado:uiText('Estado'),fecha:uiText('Año'),filtro:uiText('Más recientes'),orden:uiText('Descendente')}
       for(const [key,title] of Object.entries(labels)){
         if(!filters[key]?.length)continue
         const opts=filters[key].map(({value,label})=>({value,label:value?prettify(label):title}))
@@ -2258,7 +2259,7 @@
         select.setAttribute('aria-label',title+' · '+select.textContent)
         fragment.append(select)
       }
-      if(Object.keys(labels).some(k=>current[k]))fragment.append(btn('reset','Limpiar filtros',()=>navigate('browse',{},false),'close',16))
+      if(Object.keys(labels).some(k=>current[k]))fragment.append(btn('reset',uiText('Limpiar filtros'),()=>navigate('browse',{},false),'close',16))
       controls.replaceChildren(fragment)
       controls.hidden=!!explore?.active||!controls.childElementCount
     }
@@ -2273,8 +2274,8 @@
     page.append(footer)
     let loading=false,failed=false,cycles=cache?.cycles||1,media=[],timer=0
     const original=cache?.original?.slice()||[...result.items,...aliases]
-    const retry=btn('feed-retry','Reintentar',()=>{failed=false;load()},'refresh',17)
-    const spinner=el('span','feed-loading','Cargando más títulos')
+    const retry=btn('feed-retry',uiText('Reintentar'),()=>{failed=false;load()},'refresh',17)
+    const spinner=el('span','feed-loading',uiText('Cargando más títulos'))
     spinner.prepend(icon('spinner',18))
     function finish(){
       layout.grid.setAttribute('aria-busy','false')
@@ -2283,17 +2284,17 @@
         footer.hidden=true
         if(!page.local.length&&!$('.status',page)){
           layout.grid.hidden=true
-          page.append(status('No encontré coincidencias','Prueba a quitar una condición o ampliar el intervalo. La búsqueda combinada solo incluye fichas con esos datos.',()=>$('.ne-toggle',page).click(),'Ajustar filtros','filter'))
+          page.append(status(uiText('No encontré coincidencias'),uiText('Prueba a quitar una condición o ampliar el intervalo. La búsqueda combinada solo incluye fichas con esos datos.'),()=>$('.ne-toggle',page).click(),uiText('Ajustar filtros'),'filter'))
         }
         return
       }
       footer.hidden=meta.done&&cycles===1
       if(meta.done&&cycles>1){
-        footer.append(icon('glint',16),el('span','','Llegaste al final'))
+        footer.append(icon('glint',16),el('span','',uiText('Llegaste al final')))
       }
       if(!page.local.length&&!page.external.length&&meta.done&&!$('.status',page)){
         layout.grid.hidden=true
-        page.append(status('Sin resultados',search?'Prueba con otro título o con menos palabras.':'Prueba una combinación de filtros diferente.',search?focusSearch:()=>navigate('browse',{},false),search?'Cambiar búsqueda':'Quitar filtros','search'))
+        page.append(status(uiText('Sin resultados'),search?uiText('Prueba con otro título o con menos palabras.'):uiText('Prueba una combinación de filtros diferente.'),search?focusSearch:()=>navigate('browse',{},false),search?uiText('Cambiar búsqueda'):uiText('Quitar filtros'),'search'))
       }
     }
     const draw=()=>{
@@ -2365,7 +2366,7 @@
         const size=shownSources.size
         for(const item of newItems)shownSources.add(origin(item))
         original.push(...newItems)
-        // La primera pantalla puede necesitar varias páginas antes de recibir todas las fuentes.
+        // The first screen may need several pages before all sources respond.
         if(shownSources.size>size&&main.scrollTop<24&&!layout.grid.contains(document.activeElement)&&idle()){
           liveRows=sorted(Catalog.weave(original.slice()))
         }else liveRows.push(...sorted(newItems))
@@ -2399,7 +2400,7 @@
         failed=true
         if(explore?.active)return
         layout.grid.setAttribute('aria-busy','false')
-        footer.replaceChildren(el('span','','No se cargaron más títulos.'),retry)
+        footer.replaceChildren(el('span','',uiText('No se cargaron más títulos.')),retry)
         if(error.missing)missingNotice(error)
       }finally{
         clearTimeout(showLoading)
@@ -2483,45 +2484,45 @@
     schedule()
   }
   function storyResults(text,hits){
-    const page=titlePage('Por la historia')
+    const page=titlePage(uiText('Por la historia'))
     page.classList.add('results','na-story')
     const caption=el('div','na-summary')
     caption.append(icon('related',21),el('p','','«'+text+'»'))
     const ask=()=>studio.open('chat',text)
-    if(hits.length)caption.append(btn('na-ask','Preguntar a Mika',ask,'mascot',18))
+    if(hits.length)caption.append(btn('na-ask',uiText('Preguntar a Mika'),ask,'mascot',18))
     page.append(caption)
     main.replaceChildren(page)
     if(hits.length){
       page.local=hits
       const [lead,...other]=hits
       const stage=el('div','grid na-feature'),info=el('div','na-about')
-      const poster=btn('hit','Abrir '+lead.title,()=>details(lead),'',0,false)
+      const poster=btn('hit',uiText('Abrir ')+lead.title,()=>details(lead),'',0,false)
       poster.dataset.slug=lead.slug
       setSource(poster,lead)
       const image=pic(cover(lead)||lead.image,'',false,lead.image)
       image.fetchPriority='high'
       poster.append(image)
-      const flag=el('div','na-lead','Coincidencia principal')
+      const flag=el('div','na-lead',uiText('Coincidencia principal'))
       flag.prepend(icon('glint',17))
       const metadata=el('div','na-facts'),description=el('p','na-overview')
       const fields=[lead.year,labelOf(lead),!standalone(lead)&&lead.total?lead.total+' ep.':'',lead.runtime,lead.studio]
       if(lead.reception?.score){
-        const score=el('b','',lead.reception.score.toFixed(2).replace('.',','))
-        score.prepend(icon('fullStar',16));score.title=lead.reception.label||'Valoración sobre 10'
+        const score=el('b','',lead.reception.score.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':','))
+        score.prepend(icon('fullStar',16));score.title=lead.reception.label||uiText('Valoración sobre 10')
         metadata.append(score)
       }
       for(const part of fields.filter(Boolean))metadata.append(el('span','',part))
       const tags=el('div','na-genres')
-      for(const g of (lead.genres||[]).slice(0,5))tags.append(el('span','',g))
+      for(const g of (lead.genres||[]).slice(0,5))tags.append(el('span','',uiText(g)))
       const actions=el('div','actions')
-      actions.append(btn('action white','Ver ficha',()=>details(lead),'deck',19),saveButton(lead,20))
+      actions.append(btn('action white',uiText('Ver ficha'),()=>details(lead),'deck',19),saveButton(lead,20))
       description.textContent=lead.summary||''
       info.append(flag,el('h2','',lead.title),metadata,tags,description,actions)
       stage.append(poster,info)
       page.append(stage)
       let layout
       if(other.length){
-        page.append(el('h2','na-more','Otras coincidencias'))
+        page.append(el('h2','na-more',uiText('Otras coincidencias')))
         layout=attachList(page,page,'poster',other)
         surface={view:layout.view,destroy:layout.destroy}
       }
@@ -2534,8 +2535,8 @@
         }).catch(()=>{})
       }
     }else{
-      const hint=state.assistantAI?'Prueba con otro detalle de la historia o consulta a Mika.':'La búsqueda por historia usa la IA local. Puedes activarla en tu perfil o buscar por nombre.'
-      page.append(status('Sin coincidencias claras',hint,state.assistantAI?ask:focusSearch,state.assistantAI?'Preguntar a Mika':'Buscar título',state.assistantAI?'mascot':'search'))
+      const hint=state.assistantAI?uiText('Prueba con otro detalle de la historia o consulta a Mika.'):uiText('La búsqueda por historia usa la IA local. Puedes activarla en tu perfil o buscar por nombre.')
+      page.append(status(uiText('Sin coincidencias claras'),hint,state.assistantAI?ask:focusSearch,state.assistantAI?uiText('Preguntar a Mika'):uiText('Buscar título'),state.assistantAI?'mascot':'search'))
     }
   }
   function finishSplash() {
@@ -2669,7 +2670,7 @@
     } catch(err) {
       if(id===revision) {
         releaseSurface()
-        main.replaceChildren(status('No se pudo cargar el catálogo','Revisa tu conexión o vuelve a intentarlo.',()=>{clearCatalog();navigate(to,args,false)}))
+        main.replaceChildren(status(uiText('No se pudo cargar el catálogo'),uiText('Revisa tu conexión o vuelve a intentarlo.'),()=>{clearCatalog();navigate(to,args,false)}))
       }
     } finally {
       clearTimeout(spin)
@@ -2683,8 +2684,8 @@
     lastFocus={button,card:hit?.dataset,rail:tile?.classList[1],hero:hero&&
       (button.matches('.white')?'.white':'.dark')}
   }
-  // Mantener el vínculo espacial entre el cartel y la ficha sin mover la fila
-  // virtual ni bloquear el diálogo mientras se cargan los detalles.
+  // Keep the poster and details card spatially connected without moving the
+  // virtual row or blocking the dialog while details load.
   function linkDetailPoster(modal,origin,returning=false){
     if(reduce()||document.hidden||!origin?.isConnected)return
     const source=origin.closest('.nk-contender')?.querySelector('.hit img')||
@@ -2695,7 +2696,7 @@
     if(!source||!target||!source.naturalWidth||source.naturalWidth>=source.naturalHeight||source.src!==target.src)return
     const rect=source.getBoundingClientRect()
     if(!rect.width||rect.top<bar.offsetHeight-1||rect.bottom>innerHeight+1||rect.left<0||rect.right>innerWidth)return
-    // Sin la transformación de entrada, la caja de destino ya tiene su tamaño final.
+    // Without the entrance transform, the target box already has its final size.
     modal.classList.add('nd-linked')
     const frame=target.getBoundingClientRect()
     if(!frame.width||frame.top<0||frame.bottom>innerHeight){
@@ -2719,7 +2720,7 @@
     source.classList.add('nd-transit')
     target.parentElement.classList.add('nd-transit')
     overlays.append(copy)
-    // Las valoraciones y el resumen de la película pueden llegar durante el vuelo.
+    // Ratings and the movie synopsis can arrive during the transition.
     const observer=returning?null:new ResizeObserver(()=>{
       const destination=target.getBoundingClientRect()
       if(!destination.width||destination.bottom>innerHeight)finish()
@@ -2825,7 +2826,7 @@
     sheet.setAttribute('aria-label',item.title)
     modal.onmousedown=e=>{if(e.target===modal)closeDetail()}
     modal.onscroll=hideMenu
-    const close=btn('circle close-details','Cerrar',()=>closeDetail(),'close',19,false)
+    const close=btn('circle close-details',uiText('Cerrar'),()=>closeDetail(),'close',19,false)
     const hero=el('div','detail-art')
     const copy=el('div','detail-copy')
     const name=el('h1','',item.title)
@@ -2854,7 +2855,7 @@
     copy.append(meta,name,buttons)
     if(item.surprise){
       const badge=el('div','draw-badge')
-      badge.append(icon('dice',21),el('span','',item.personalPick?'Sorpresa para ti':'Sorpréndeme'))
+      badge.append(icon('dice',21),el('span','',item.personalPick?uiText('Sorpresa para ti'):uiText('Sorpréndeme')))
       if(item.recommendationReason)badge.title=item.recommendationReason
       hero.append(badge)
       modal.classList.toggle('rerolled',!!item.reroll)
@@ -2866,10 +2867,10 @@
     sheet.append(closeArea,hero,content)
     if(trail.length){
       const prev=trail.at(-1)
-      const back=btn('detail-previous','Volver a '+prev.title,()=>{
+      const back=btn('detail-previous',uiText('Volver a ')+prev.title,()=>{
         details(trail.pop(),trail,'back')
       },'back',18,false)
-      back.append(el('span','',item.surprise?'Anterior':'Volver'))
+      back.append(el('span','',item.surprise?uiText('Anterior'):uiText('Volver')))
       back.title=back.getAttribute('aria-label')
       hero.append(back)
     }
@@ -2894,7 +2895,7 @@
     copy.append(reviews.box)
     modal.collapseReviews=reviews.collapse
     let rollLink='',noLocal=false
-    const visit=btn('action roll-open','Abrir Crunchyroll',()=>{
+    const visit=btn('action roll-open',uiText('Abrir Crunchyroll'),()=>{
       if(!available())return
       if(rollLink)post('provider',rollLink)
       else post('searchCrunchyroll',item.title)
@@ -2905,11 +2906,11 @@
       const url=known?.url||CR.link(entry)||CR.checkedURL(show.crURL)
       if(!url&&!known?.direct)return
       rollLink=url
-      const label=!url?'Buscar en Crunchyroll':noLocal?'Abrir Crunchyroll':'Ver en Crunchyroll'
+      const label=!url?uiText('Buscar en Crunchyroll'):noLocal?uiText('Abrir Crunchyroll'):uiText('Ver en Crunchyroll')
       visit.querySelector('span').textContent=label
       visit.classList.toggle('primary-out',noLocal)
-      const reason=known?.direct?'Temporada '+known.season+' · '+CR.regions[region]:'Disponibilidad según tu región y cuenta'
-      visit.title='Abrir Crunchyroll en el navegador · '+reason
+      const reason=known?.direct?uiText('Temporada ')+known.season+' · '+CR.regions[region]:uiText('Disponibilidad según tu región y cuenta')
+      visit.title=uiText('Abrir Crunchyroll en el navegador · ')+reason
       visit.setAttribute('aria-label',visit.title)
       if(!buttons.contains(visit)){
         const save=$('[data-save]',buttons)
@@ -2942,7 +2943,7 @@
     function paintMeta(show,kind=cinema.format(show)){
       const film=kind==='film'||kind==='parts'
       const special=kind==='single'
-      const localized=film||special?show.title:show.title.replace(/(\d+)(?:st|nd|rd|th) Season$/i,'Temporada $1')
+      const localized=film||special?show.title:show.title.replace(/(\d+)(?:st|nd|rd|th) Season$/i,uiText('Temporada $1'))
       const chars=localized.length
       name.classList.toggle('long',chars>28)
       name.classList.toggle('extra',chars>66)
@@ -2994,8 +2995,8 @@
         let runtime=$('.detail-runtime',meta)
         if(!runtime){runtime=el('span','detail-runtime');meta.append(runtime)}
         runtime.textContent=data.runtime
-        finish.textContent='Termina '+(data.tomorrow?'mañana ':'')+'a las '+data.end
-        finish.title='Hora aproximada a '+String(data.speed).replace('.',',')+'×, sin pausas'
+        finish.textContent=uiText('Termina ')+(data.tomorrow?uiText('mañana '):'')+uiText('a las ')+data.end
+        finish.title=uiText('Hora aproximada a ')+String(data.speed).replace('.',globalThis.NekoLocale?.english?'.':',')+uiText('×, sin pausas')
         if(!finish.isConnected)meta.append(finish)
         endTimer=setTimeout(estimate,60000-Date.now()%60000+25)
         return data
@@ -3007,9 +3008,9 @@
       fill.style.width=data.percent+'%'
       track.append(fill)
       track.setAttribute('role','progressbar')
-      track.setAttribute('aria-label','Progreso')
+      track.setAttribute('aria-label',uiText('Progreso'))
       track.setAttribute('aria-valuenow',String(Math.round(data.percent)))
-      const unit=data.remaining==='1 h'||data.remaining==='1 min'?' restante':' restantes'
+      const unit=data.remaining==='1 h'||data.remaining==='1 min'?uiText(' restante'):uiText(' restantes')
       meter.append(track,el('span','',data.remaining+unit))
     }
     const updateButtons=(row,first,seenAction)=>{
@@ -3027,18 +3028,18 @@
       const wasRestart=document.activeElement?.classList.contains('cinema-restart')
       buttons.replaceChildren()
       if(play){
-        const label=item.pasted&&play.number&&!solo?'Reproducir · '+cinema.part(play,true):cinema.action(play,solo?mark:resume,finished)
+        const label=item.pasted&&play.number&&!solo?uiText('Reproducir · ')+cinema.part(play,true):cinema.action(play,solo?mark:resume,finished)
         buttons.append(btn('action white',label,()=>start(play),finished?'refresh':'play',20))
         hintResume(buttons.firstChild,()=>play)
         if(solo&&mark?.seconds&&!finished){
-          buttons.append(btn('circle cinema-restart','Ver desde el principio',()=>start(play,true),'begin',21,false))
+          buttons.append(btn('circle cinema-restart',uiText('Ver desde el principio'),()=>start(play,true),'begin',21,false))
         }
       }
-      if(item.surprise&&play)buttons.append(reroll||btn('action dark reroll',solo?'Otro título':'Otra serie',surprisePick,'shuffle',22))
+      if(item.surprise&&play)buttons.append(reroll||btn('action dark reroll',solo?uiText('Otro título'):uiText('Otra serie'),surprisePick,'shuffle',22))
       const save=saveButton(row)
       buttons.append(save)
       if(solo&&play&&seenAction&&remember(play)){
-        const action=kind==='film'?(finished?'Marcar como no vista':'Marcar como vista'):(finished?'Marcar como no visto':'Marcar como visto')
+        const action=kind==='film'?(finished?uiText('Marcar como no vista'):uiText('Marcar como vista')):(finished?uiText('Marcar como no visto'):uiText('Marcar como visto'))
         const seen=btn('circle cinema-seen',action,()=>seenAction(play,!finished),finished?'check':'eye',21,false)
         seen.setAttribute('aria-pressed',String(finished))
         buttons.append(seen)
@@ -3089,21 +3090,21 @@
           }
           if(channelLink(item.videoURL)){
             content.replaceChildren()
-            const watch=btn('action white','Reproducir',()=>openChannel(item,item.videoURL),'play',20)
+            const watch=btn('action white',uiText('Reproducir'),()=>openChannel(item,item.videoURL),'play',20)
             buttons.prepend(watch)
             await external(false)
             return
           }
-          const remote=status(standalone(item)?'No encontramos esta película en Neko':'Sin episodios confirmados en Neko','Puedes volver a buscar la edición integrada.',resolve,'Volver a buscar','search')
+          const remote=status(standalone(item)?uiText('No encontramos esta película en Neko'):uiText('Sin episodios confirmados en Neko'),uiText('Puedes volver a buscar la edición integrada.'),resolve,uiText('Volver a buscar'),'search')
           content.replaceChildren(remote)
           await external(true)
           if(live()&&visit.isConnected){
             remote.classList.add('roll-empty')
-            $('p',remote).textContent='Crunchyroll se abre en tu navegador. Allí se comprueban la disponibilidad, los idiomas y el acceso de tu cuenta.'
+            $('p',remote).textContent=uiText('Crunchyroll se abre en tu navegador. Allí se comprueban la disponibilidad, los idiomas y el acceso de tu cuenta.')
           }
         }catch{
           if(live()){
-            content.replaceChildren(status(standalone(item)?'No se pudo buscar el título':'No se pudo buscar la serie','Comprueba la conexión e inténtalo de nuevo.',resolve))
+            content.replaceChildren(status(standalone(item)?uiText('No se pudo buscar el título'):uiText('No se pudo buscar la serie'),uiText('Comprueba la conexión e inténtalo de nuevo.'),resolve))
             await external(false)
           }
         }
@@ -3128,7 +3129,7 @@
         const intro=el('div','description')
         if(channel(show)){
           const line=el('div','edition-strip channel-strip')
-          line.append(el('strong','','Idioma'))
+          line.append(el('strong','',uiText('Idioma')))
           let tracks=Object.keys(show.tracks)
           const choose=language=>{
             channelLanguage.set(show.slug,language)
@@ -3148,7 +3149,7 @@
             line.append(track)
           }
           if(show.all){
-            const all=btn('edition',show.full?'Temporada completa':show.slug==='bakuten-shoot-beyblade'?'Lista en inglés':'Lista del canal',()=>{
+            const all=btn('edition',show.full?uiText('Temporada completa'):show.slug==='bakuten-shoot-beyblade'?uiText('Lista en inglés'):uiText('Lista del canal'),()=>{
               openChannel(show,show.all)
             },'deck',17)
             line.append(all)
@@ -3163,7 +3164,7 @@
           for(const genre of genres)facts.append(el('span','genre',genre))
           if(show.studio){
             const studio=el('span','studio')
-            studio.append(el('small','','Estudio'),document.createTextNode(show.studio))
+            studio.append(el('small','',uiText('Estudio')),document.createTextNode(show.studio))
             facts.append(studio)
           }
           intro.append(facts)
@@ -3175,9 +3176,9 @@
         }
         if(synopsis){
           const blurb=el('p','collapsed',synopsis)
-          const more=btn('read-more','Leer más',()=>{
+          const more=btn('read-more',uiText('Leer más'),()=>{
             const short=blurb.classList.toggle('collapsed')
-            const text=short?'Leer más':'Leer menos'
+            const text=short?uiText('Leer más'):uiText('Leer menos')
             more.firstChild.textContent=text
             more.setAttribute('aria-label',text)
             more.setAttribute('aria-expanded',String(!short))
@@ -3198,22 +3199,22 @@
         const block=el('div','episodes'), tools=el('div','ep-tools')
         const rows=el('div','ep-grid')
         rows.setAttribute('role','list')
-        rows.setAttribute('aria-label','Episodios')
+        rows.setAttribute('aria-label',uiText('Episodios'))
         const problem=el('div','ep-problem')
         problem.setAttribute('role','status')
         problem.hidden=true
-        const retry=btn('ep-retry','Reintentar carga de episodios',()=>{
+        const retry=btn('ep-retry',uiText('Reintentar carga de episodios'),()=>{
           for(const id of wanted)failed.delete(id)
           if(!focus&&table.length)focus={index:firstVisible,selector:'.chapter'}
           refresh()
         },'refresh',17)
         problem.append(retry)
-        const eps=btn('tab active','Episodios',()=>{if(modal.onRelated)switchTab(eps)})
+        const eps=btn('tab active',uiText('Episodios'),()=>{if(modal.onRelated)switchTab(eps)})
         eps.prepend(icon('episodes',19))
         eps.append(totalLabel)
         eps.setAttribute('aria-pressed','true')
         tabs.append(eps)
-        if(journal&&!isHL(show))intro.append(btn('nj-ribbon','Ruta de saga',()=>journal.open(show,{episodes:()=>table.map((slot,i)=>episodeAt(i)||{...pack(picked),number:slot.number,next:table[i+1]?.number||'',prev:table[i-1]?.number||''}),refresh:()=>{compose();refresh()}}),'episodes',17))
+        if(journal&&!isHL(show))intro.append(btn('nj-ribbon',uiText('Ruta de saga'),()=>journal.open(show,{episodes:()=>table.map((slot,i)=>episodeAt(i)||{...pack(picked),number:slot.number,next:table[i+1]?.number||'',prev:table[i-1]?.number||''}),refresh:()=>{compose();refresh()}}),'episodes',17))
         let related,controller,relatedView,restoreTop=0
         let firstPage, pageSize=16, base=[], table=[], alternatives=[], extras=extensions.get(identity(show))||[]
         let language=channelLanguage.get(show.slug)||Object.keys(show.tracks||{})[0]
@@ -3246,7 +3247,7 @@
             wanted.clear()
             block.removeAttribute('aria-busy')
             const relatedGrid=el('div','grid')
-            relatedGrid.setAttribute('aria-label','Series relacionadas')
+            relatedGrid.setAttribute('aria-label',uiText('Series relacionadas'))
             block.replaceChildren(relatedGrid)
             relatedView=NekoGrid({root:modal,grid:relatedGrid,count:show.related.length,
               render:index=>tile(show.related[index],'small',index)})
@@ -3261,7 +3262,7 @@
           }else loadFirst()
         }
         if(show.related?.length){
-          related=btn('tab','Relacionados',()=>{if(!modal.onRelated)switchTab(related)})
+          related=btn('tab',uiText('Relacionados'),()=>{if(!modal.onRelated)switchTab(related)})
           related.setAttribute('aria-pressed','false')
           related.prepend(icon('related',19))
           tabs.append(related)
@@ -3277,9 +3278,9 @@
           block.classList.toggle('cinema-body',cinema.solo(kind))
           block.classList.toggle('episodes',!cinema.solo(kind))
           if(kind==='parts'){
-            eps.querySelector('span').textContent='Partes'
-            rows.setAttribute('aria-label','Partes')
-            retry.setAttribute('aria-label','Reintentar carga de partes')
+            eps.querySelector('span').textContent=uiText('Partes')
+            rows.setAttribute('aria-label',uiText('Partes'))
+            retry.setAttribute('aria-label',uiText('Reintentar carga de partes'))
             $('.glyph',eps).replaceWith(icon('cinema',19))
           }
         }
@@ -3355,24 +3356,24 @@
           const box=el('div','ep-finder')
           const find=el('input','ep-search')
           find.inputMode='decimal';find.type='search'
-          find.placeholder=kind==='parts'?'Ir a la parte':'Ir al episodio'
-          find.setAttribute('aria-label',find.placeholder+' por número')
+          find.placeholder=kind==='parts'?uiText('Ir a la parte'):uiText('Ir al episodio')
+          find.setAttribute('aria-label',find.placeholder+uiText(' por número'))
           find.maxLength=8
           const search=()=>{
             const value=find.value.trim().replace(',','.')
             const index=/^\d+(\.\d+)?$/.test(value)?position(value):-1
             if(index>=0)go(index)
-            else {find.select();alertUser(kind==='parts'?'Esa parte no aparece en la película.':'Ese número de episodio no aparece en la serie.')}
+            else {find.select();alertUser(kind==='parts'?uiText('Esa parte no aparece en la película.'):uiText('Ese número de episodio no aparece en la serie.'))}
           }
           find.onkeydown=e=>{
             if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search()}
             if(e.key==='Escape'&&find.value){e.preventDefault();find.value=''}
           }
           box.append(icon('search',15),find,btn('ep-go',find.placeholder,search,'right',15,false))
-          const first=btn('ep-edge',kind==='parts'?'Primeras':'Primeros',()=>go(0),'prev',14)
-          const last=btn('ep-edge',kind==='parts'?'Últimas':'Últimos',()=>go(table.length-1),'next',14)
-          first.setAttribute('aria-label',kind==='parts'?'Ver primeras partes':'Ver primeros episodios')
-          last.setAttribute('aria-label',kind==='parts'?'Ver últimas partes':'Ver últimos episodios')
+          const first=btn('ep-edge',kind==='parts'?uiText('Primeras'):uiText('Primeros'),()=>go(0),'prev',14)
+          const last=btn('ep-edge',kind==='parts'?uiText('Últimas'):uiText('Últimos'),()=>go(table.length-1),'next',14)
+          first.setAttribute('aria-label',kind==='parts'?uiText('Ver primeras partes'):uiText('Ver primeros episodios'))
+          last.setAttribute('aria-label',kind==='parts'?uiText('Ver últimas partes'):uiText('Ver últimos episodios'))
           tools.append(box,first,last)
         }
         rows.onkeydown=e=>{
@@ -3423,8 +3424,8 @@
             const failedPage=failed.has(table[index].page)
             wrap.classList.add('ep-placeholder')
             if(failedPage)wrap.classList.add('ep-unavailable')
-            wrap.setAttribute('aria-label',failedPage?(kind==='parts'?'No se pudo cargar la parte':'No se pudo cargar el episodio'):(kind==='parts'?'Cargando parte':'Cargando episodio'))
-            wrap.append(el('div','chapter-image'),el('div','chapter-label',(kind==='parts'?'Parte ':'Episodio ')+table[index].number))
+            wrap.setAttribute('aria-label',failedPage?(kind==='parts'?uiText('No se pudo cargar la parte'):uiText('No se pudo cargar el episodio')):(kind==='parts'?uiText('Cargando parte'):uiText('Cargando episodio')))
+            wrap.append(el('div','chapter-image'),el('div','chapter-label',(kind==='parts'?uiText('Parte '):uiText('Episodio '))+table[index].number))
             return wrap
           }
           const card=btn('chapter',cinema.part(episode),()=>start(episode),'',0,false)
@@ -3439,7 +3440,7 @@
           if(finished)card.classList.add('nf-seen')
           else if(mark?.duration){
             card.classList.add('nf-started')
-            playIcon.append(el('b','','Continuar'))
+            playIcon.append(el('b','',uiText('Continuar')))
           }
           const caption=el('div','chapter-label',cinema.part(episode))
           if(mark?.duration||finished) {
@@ -3447,18 +3448,18 @@
             const fill=el('span')
             fill.style.width=(finished?100:Math.min(100,mark.seconds*100/mark.duration))+'%'
             p.append(fill);shot.append(p)
-            const text=finished?'Visto':timeLeft(mark)+' min'
+            const text=finished?uiText('Visto'):timeLeft(mark)+' min'
             const badge=el('small','',text)
             if(finished)badge.prepend(icon('check',13))
             caption.append(badge)
-            card.setAttribute('aria-label',cinema.part(episode)+' · '+text+(finished?'':' restantes'))
+            card.setAttribute('aria-label',cinema.part(episode)+' · '+text+(finished?'':uiText(' restantes')))
           }
           card.dataset.number=episode.number
           card.append(shot,caption)
           if(episode.number===selected)card.classList.add('jumped')
           wrap.append(card)
           if(remember(episode)){
-            const action=finished?'Marcar como no visto':'Marcar como visto'
+            const action=finished?uiText('Marcar como no visto'):uiText('Marcar como visto')
             const seen=btn('seen-toggle',action+' · '+cinema.part(episode,true),()=>changeSeen(episode,!finished),finished?'check':'eye',17,false)
             seen.dataset.number=episode.number
             seen.setAttribute('aria-pressed',String(finished))
@@ -3551,12 +3552,12 @@
           relatedView=null
           block.replaceChildren()
           if(!table.length){
-            const text=kind==='film'?'Esta película todavía no tiene vídeo disponible.':'Este título todavía no tiene vídeo disponible.'
+            const text=kind==='film'?uiText('Esta película todavía no tiene vídeo disponible.'):uiText('Este título todavía no tiene vídeo disponible.')
             block.append(el('p','empty',text))
           }
           modal.filmRelated=!!show.related?.length
           if(!modal.filmRelated)return
-          const label=el('h2','cinema-related','También te puede gustar')
+          const label=el('h2','cinema-related',uiText('También te puede gustar'))
           label.prepend(icon('related',21))
           const grid=el('div','grid')
           grid.setAttribute('aria-label',label.textContent)
@@ -3579,7 +3580,7 @@
           if(cinema.solo(kind)){mountScreening();return}
           modal.filmRelated=false
           if(!table.length){
-            block.replaceChildren(el('p','empty','Todavía no hay episodios disponibles.'))
+            block.replaceChildren(el('p','empty',uiText('Todavía no hay episodios disponibles.')))
             return
           }
           rows.replaceChildren()
@@ -3650,7 +3651,7 @@
             firstPage=null
             block.removeAttribute('aria-busy')
             checkOffer(show)
-            block.replaceChildren(status(kind==='series'?'No se cargaron los episodios':'No se pudo comprobar el vídeo','Comprueba tu conexión e inténtalo de nuevo.',loadFirst))
+            block.replaceChildren(status(kind==='series'?uiText('No se cargaron los episodios'):uiText('No se pudo comprobar el vídeo'),uiText('Comprueba tu conexión e inténtalo de nuevo.'),loadFirst))
           }
         }
         const integrate=editions=>{
@@ -3713,7 +3714,7 @@
           if(next)NekoPlan.warm(next)
         }
       }catch {
-        if(detail===modal)content.replaceChildren(status('No se pudo abrir la ficha','Inténtalo de nuevo en unos instantes.',fill))
+        if(detail===modal)content.replaceChildren(status(uiText('No se pudo abrir la ficha'),uiText('Inténtalo de nuevo en unos instantes.'),fill))
       }
     }
     fill()
@@ -3793,12 +3794,12 @@
     const view=el('section','np-player np-intro')
     view.dataset.mode='loading'
     const top=el('div','np-top')
-    const exit=btn('np-back','Volver',leavePlayer,'back',23,false)
+    const exit=btn('np-back',uiText('Volver'),leavePlayer,'back',23,false)
     const info=el('div','np-title')
     const label=globalThis.nekoPlayerLabel(choice)
     if(label)info.append(el('span','',label))
     info.append(el('strong','',choice.title))
-    const expand=btn('np-outside-mini','Volver a la ventana normal',()=>post('mini'),'expandVideo',22,false)
+    const expand=btn('np-outside-mini',uiText('Volver a la ventana normal'),()=>post('mini'),'expandVideo',22,false)
     expand.classList.add('nk-mini-exit')
     top.append(exit,info,expand)
     const center=el('div','np-center')
@@ -3837,11 +3838,11 @@
     return last&&!completed(last)&&last.seconds>0?last.seconds:0
   }
   function openChannel(item,url,owner=item,resume,startPaused=false){
-    if(!channelLink(url)){alertUser('Este vídeo no está disponible.');return}
+    if(!channelLink(url)){alertUser(uiText('Este vídeo no está disponible.'));return}
     if(!channelSession)providerFocus=document.activeElement
     const number=item.number
     const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('')
-    const title=isHL(owner)||owner?.adult||owner?.isAdult?'Vídeo privado':item.title+(number?' · '+cinema.part(item):'')
+    const title=isHL(owner)||owner?.adult||owner?.isAdult?uiText('Vídeo privado'):item.title+(number?' · '+cinema.part(item):'')
     const tracked=!!number&&url.includes('/watch?')
     channelSession={token,url,item,owner,tracked,reported:-1,ended:false,paused:tracked&&startPaused}
     post('watchProvider',{url,token,title,resume:tracked?resume??resumeAt(owner):0,startPaused:channelSession.paused})
@@ -3943,7 +3944,7 @@
     latestSession=null
     if(offline)localLease=offline.lease
     const host=player=setSource(reserved?.transport?.host||el('div','playerHost'),choice)
-    host.setAttribute('aria-label','Reproductor')
+    host.setAttribute('aria-label',uiText('Reproductor'))
     bar.inert=true;main.inert=true
     if(!host.isConnected)overlays.append(host)
     document.body.classList.add('watching')
@@ -3976,8 +3977,8 @@
       }
       const extra=!offline&&extension(item,item.number)
       if(extra)item=withFormat(extra,item)
-      // El primer vídeo de algunas tarjetas antiguas no trae el formato.
-      // El plan comparte la misma consulta y se prepara en paralelo.
+      // The first video on some older cards lacks a format.
+      // The plan shares the same query and is prepared in parallel.
       let timer
       const metadata=lookup?Promise.race([
         Catalog.series(item.slug,origin(item)).catch(()=>null),
@@ -3993,7 +3994,7 @@
         current=await plan.take()
         if(player!==host)return
       }
-      if(!current || duoTransition && (duoTransition!==duoTicket||channel(current)||!NekoPlatforms.safe(current)))throw Error('Vídeo no disponible')
+      if(!current || duoTransition && (duoTransition!==duoTicket||channel(current)||!NekoPlatforms.safe(current)))throw Error(uiText('Vídeo no disponible'))
       if(info)item=withFormat(item,info)
       const owner={...item,...recovery?.owner}
       if(!owner.type&&!owner.presentation&&current.type)owner.type=current.type
@@ -4060,7 +4061,7 @@
         pulse:info=>{
           if(player!==host||!playing||handedOff)return
           const privateVideo=record.source==='local'||!NekoPlatforms.safe(record)||!NekoPlatforms.safe(playing)
-          const description=privateVideo?{title:'Vídeo privado',label:''}:deskTitle(playing)
+          const description=privateVideo?{title:uiText('Vídeo privado'),label:''}:deskTitle(playing)
           const duoNext=!offline&&!privateVideo&&!solo&&playing.next&&!stopAfterEpisode&&
             autoNext(record)&&!document.hidden ? String(playing.next):''
           post('pulse',{...info,...description,...duoDetails,privateVideo,duoNext,
@@ -4118,12 +4119,12 @@
       host.inert=false
       if(duoTicket)post('pulse',{...deskTitle(choice),mode:'error'})
       if(offline){
-        host.replaceChildren(status('No se pudo abrir la copia','Vuelve a Descargas y comprueba el archivo.',leavePlayer,'Volver'))
+        host.replaceChildren(status(uiText('No se pudo abrir la copia'),uiText('Vuelve a Descargas y comprueba el archivo.'),leavePlayer,uiText('Volver')))
         return
       }
       host.className='playerHost'
       host.removeAttribute('aria-hidden')
-      host.replaceChildren(status(standalone(choice)?'Este vídeo no está disponible':cinema.format(choice)==='parts'?'Esta parte no está disponible':'Este episodio no está disponible','Puedes volver a la ficha o intentar cargarlo de nuevo.',()=>playItem(choice,null,fromStart)),btn('circle quick-exit','Volver',leavePlayer,'back',23,false))
+      host.replaceChildren(status(standalone(choice)?uiText('Este vídeo no está disponible'):cinema.format(choice)==='parts'?uiText('Esta parte no está disponible'):uiText('Este episodio no está disponible'),uiText('Puedes volver a la ficha o intentar cargarlo de nuevo.'),()=>playItem(choice,null,fromStart)),btn('circle quick-exit',uiText('Volver'),leavePlayer,'back',23,false))
     }
   }
   function preferences() {
@@ -4134,12 +4135,12 @@
     resolving=null
     cleanOverlays()
     settings=el('section','settings')
-    settings.setAttribute('aria-label','Preferencias')
+    settings.setAttribute('aria-label',uiText('Preferencias'))
     settings.setAttribute('role','dialog')
     const sidebar=el('div','nf-sidebar')
     studio.header(sidebar)
     const head=el('div','settings-head')
-    head.append(icon('shield',22),el('strong','','Bloqueo de anuncios activo'))
+    head.append(icon('shield',22),el('strong','',uiText('Bloqueo de anuncios activo')))
     settings.append(head)
     const refreshPriority=()=>{
       if(route==='home'&&data)home()
@@ -4184,30 +4185,30 @@
       n.append(el('i'))
       settings.append(n)
     }
-    toggle('strict','Filtro estricto',globalThis.strictMode,'Limita los scripts externos.')
-    toggle('motion','Animaciones',state.motion)
-    toggle('rotate','Rotar destacados',state.rotate)
-    toggle('prefetch','Precarga de vídeo',state.prefetch,'Adelanta el siguiente episodio y la reanudación si hay margen. Se pausa en redes de coste elevado o con ahorro de datos.')
-    toggle('ratingsOnline','Valoraciones en internet',state.ratingsOnline,'AniList, tendencias, reseñas, MyAnimeList e IMDb. La primera consulta de IMDb descarga unos 15 MB.')
+    toggle('strict',uiText('Filtro estricto'),globalThis.strictMode,uiText('Limita los scripts externos.'))
+    toggle('motion',uiText('Animaciones'),state.motion)
+    toggle('rotate',uiText('Rotar destacados'),state.rotate)
+    toggle('prefetch',uiText('Precarga de vídeo'),state.prefetch,uiText('Adelanta el siguiente episodio y la reanudación si hay margen. Se pausa en redes de coste elevado o con ahorro de datos.'))
+    toggle('ratingsOnline',uiText('Valoraciones en internet'),state.ratingsOnline,uiText('AniList, tendencias, reseñas, MyAnimeList e IMDb. La primera consulta de IMDb descarga unos 15 MB.'))
     settings.append(el('h3','pref-source','Crunchyroll'))
-    toggle('prioritizeCR','Priorizar en el catálogo',state.prioritizeCR,'Reproducir siempre abre Neko.')
+    toggle('prioritizeCR',uiText('Priorizar en el catálogo'),state.prioritizeCR,uiText('Reproducir siempre abre Neko.'))
     const choose=el('label','roll-location')
-    choose.append(icon('catalog',19),el('span','','Región'))
+    choose.append(icon('catalog',19),el('span','',uiText('Región')))
     const region=el('select','roll-region')
     for(const [value,label] of Object.entries(CR.regions)){
       const opt=el('option','',label)
       opt.value=value
       region.append(opt)
     }
-    region.setAttribute('aria-label','Región de Crunchyroll')
+    region.setAttribute('aria-label',uiText('Región de Crunchyroll'))
     region.value=state.region
     const credit=el('p','roll-credit')
     credit.id='nf-region-note'
     region.setAttribute('aria-describedby',credit.id)
     const explain=()=>{
-      credit.textContent=globalThis.tmdbConfigured?'Ofertas por temporada según JustWatch. Tu cuenta determina el acceso.':
-        state.region==='CO'?'Selección de primeras temporadas según JustWatch Colombia. Tu cuenta determina el acceso.':
-        'Sin datos regionales para este país. Los enlaces oficiales siguen disponibles.'
+      credit.textContent=globalThis.tmdbConfigured?uiText('Ofertas por temporada según JustWatch. Tu cuenta determina el acceso.'):
+        state.region==='CO'?uiText('Selección de primeras temporadas según JustWatch Colombia. Tu cuenta determina el acceso.'):
+        uiText('Sin datos regionales para este país. Los enlaces oficiales siguen disponibles.')
     }
     region.onchange=()=>{
       if(!Object.hasOwn(CR.regions,region.value))return
@@ -4224,15 +4225,15 @@
       credits.append(pic(globalThis.tmdbBrand,'TMDB',false),el('p','','This product uses the TMDB API but is not endorsed or certified by TMDB.'))
       settings.append(credits)
     }
-    for(const [source,key] of [['Anime',''],['Contenido +18','HL']]){
+    for(const [source,key] of [['Anime',''],[uiText('Contenido +18'),'HL']]){
       settings.append(el('h3','pref-source',source))
-      if(key)toggle('artwork','Mostrar imágenes +18',showArtwork,'Solo durante esta sesión.')
-      toggle('autoNext'+key,'Reproducir el siguiente',state['autoNext'+key])
-      toggle('remember'+key,'Recordar el progreso',state['remember'+key])
+      if(key)toggle('artwork',uiText('Mostrar imágenes +18'),showArtwork,uiText('Solo durante esta sesión.'))
+      toggle('autoNext'+key,uiText('Reproducir el siguiente'),state['autoNext'+key])
+      toggle('remember'+key,uiText('Recordar el progreso'),state['remember'+key])
     }
     let confirm=false
-    const clear=btn('clear-history','Borrar progreso',()=>{
-      if(!confirm) {confirm=true;$('span',clear).textContent='Confirmar borrado';clear.setAttribute('aria-label','Confirmar borrado');return}
+    const clear=btn('clear-history',uiText('Borrar progreso'),()=>{
+      if(!confirm) {confirm=true;$('span',clear).textContent=uiText('Confirmar borrado');clear.setAttribute('aria-label',uiText('Confirmar borrado'));return}
       clearPreparations()
       shelf.clear()
       studio.knowledge?.recent.clear()
@@ -4240,46 +4241,47 @@
       post('clearProgress',shelf.encode())
       account?.changed()
       surface?.profileChanged?.()
-      cleanOverlays();alertUser('Progreso eliminado')
+      cleanOverlays();alertUser(uiText('Progreso eliminado'))
       if(route==='home'&&data)home()
       else if(route==='news'&&data)news()
     },'clear',18)
     clear.disabled=!hasLocalProgress&&!state.history.length&&!shelf.hasProgress()
-    const forget=btn('clear-history','Restablecer ajustes de conexión',()=>{
+    const forget=btn('clear-history',uiText('Restablecer ajustes de conexión'),()=>{
       clearPreparations()
       nekoRoutes.clear()
       cleanOverlays()
-      alertUser('Mediciones de reproducción borradas')
+      alertUser(uiText('Mediciones de reproducción borradas'))
     },'signal',18)
     const byKey=key=>$('[data-key="'+key+'"]',settings)
     const [regionTitle,anime,adult]=$$('.pref-source',settings)
     const general=[head,byKey('motion'),byKey('rotate')]
+    if(globalThis.NekoLocale)general.splice(1,0,NekoLocale.picker(false,value=>post('language',value)))
     if(account&&journal){
-      const link=btn('nj-link','Cuenta y sincronización',()=>{
+      const link=btn('nj-link',uiText('Cuenta y sincronización'),()=>{
         cleanOverlays();journal.open(null,null,true)
       },'platforms',21)
-      link.querySelector('span').append(el('small','',account.status.linked?'Ver clave, sincronizar o desconectar':'Conecta este perfil con tu Mac o iPhone'))
+      link.querySelector('span').append(el('small','',account.status.linked?uiText('Ver clave, sincronizar o desconectar'):uiText('Conecta este perfil con tu Mac o iPhone')))
       link.append(icon('right',17))
       general.splice(1,0,link)
     }
     const playback=[byKey('prefetch'),anime,byKey('autoNext'),adult,byKey('autoNextHL')]
     const catalog=[byKey('ratingsOnline'),regionTitle,byKey('prioritizeCR'),choose,credit,...$$('.tmdb',settings)]
     const privacy=[byKey('strict'),byKey('remember'),byKey('rememberHL'),byKey('artwork'),clear,forget]
-    for(const [key,label] of [['remember','Recordar progreso de anime'],['rememberHL','Recordar progreso +18']]){
+    for(const [key,label] of [['remember',uiText('Recordar progreso de anime')],['rememberHL',uiText('Recordar progreso +18')]]){
       const n=byKey(key)
       $('span',n).textContent=label
       n.setAttribute('aria-label',label)
     }
     const sections=[
-      ['General','gear',general],['Reproducción','playRing',playback],
-      ['Catálogo','catalog',catalog],['Privacidad','shield',privacy]
+      ['General','gear',general],[uiText('Reproducción'),'playRing',playback],
+      [uiText('Catálogo'),'catalog',catalog],[uiText('Privacidad'),'shield',privacy]
     ]
-    const close=btn('nf-close','Cerrar preferencias',()=>{cleanOverlays();$('#profile').focus()},'close',17,false)
+    const close=btn('nf-close',uiText('Cerrar preferencias'),()=>{cleanOverlays();$('#profile').focus()},'close',17,false)
     const choices=el('div','nf-categories')
     choices.setAttribute('role','tablist')
     const horizontal=!!globalThis.nekoPhone
     choices.setAttribute('aria-orientation',horizontal?'horizontal':'vertical')
-    choices.setAttribute('aria-label','Preferencias')
+    choices.setAttribute('aria-label',uiText('Preferencias'))
     const panes=el('div','nf-panes')
     const activate=index=>{
       for(const [i,n] of [...choices.children].entries()){
@@ -4334,8 +4336,8 @@
     if (prev)restorePage(prev)
     else if(route!=='home') navigate('home',{},false)
   }
-  // Neko resuelve la ficha y el vídeo con el catálogo de este Mac.
-  // Solo una acción explícita del panel nativo entrega el evento «open».
+  // Neko resolves the listing and video through this Mac's catalog.
+  // Only an explicit action in the native panel sends the open event.
   globalThis.nekoDuo=async event=>{
     const {kind,ticket}=event||{}
     if(kind==='room'){
@@ -4376,7 +4378,7 @@
   }
   globalThis.nekoCommand=key=>{
     if(key==='storageFull'){
-      alertUser('Este perfil supera el límite de guardado. El último cambio no se ha guardado.')
+      alertUser(uiText('Este perfil supera el límite de guardado. El último cambio no se ha guardado.'))
       return
     }
     if(key==='download'){
@@ -4464,7 +4466,7 @@
       if(key!=='filterError')globalThis.strictMode=key==='strictOn'
       const n=$('[data-key="strict"]')
       if(n){n.disabled=false;n.setAttribute('aria-checked',String(globalThis.strictMode))}
-      alertUser(key==='filterError'?'No se pudo cambiar el filtro':globalThis.strictMode?'Filtro estricto activo':'Bloqueo básico activo')
+      alertUser(key==='filterError'?uiText('No se pudo cambiar el filtro'):globalThis.strictMode?uiText('Filtro estricto activo'):uiText('Bloqueo básico activo'))
     }
   }
   syncMotion()
@@ -4495,17 +4497,17 @@
     const live=()=>selecting===draw&&trigger.isConnected
     trigger.classList.add('rolling')
     trigger.setAttribute('aria-busy','true')
-    trigger.setAttribute('aria-label','Cancelar selección')
-    trigger.title='Cancelar selección · Esc'
+    trigger.setAttribute('aria-label',uiText('Cancelar selección'))
+    trigger.title=uiText('Cancelar selección · Esc')
     if(trigger===shuffle){
       const loading=draw.loading=el('div','draw-loading')
       loading.setAttribute('role','status')
-      loading.append(icon('dice',21),el('span','','Buscando algo para ti…'),el('kbd','','Esc'))
+      loading.append(icon('dice',21),el('span','',uiText('Buscando algo para ti…')),el('kbd','','Esc'))
       overlays.append(loading)
       const r=trigger.getBoundingClientRect()
       loading.style.top=(r.bottom+9)+'px'
       loading.style.right=Math.max(12,innerWidth-r.right-22)+'px'
-    }else $('span',trigger).textContent='Cancelar'
+    }else $('span',trigger).textContent=uiText('Cancelar')
     syncTimeline()
     try {
       const source=data||await Catalog.home('all')
@@ -4514,12 +4516,12 @@
       if(!pool.length)pool.push(...source.featured,...source.recent)
       const ranked=NekoShortlist.surprise(studio.top(),picked,state)
       const general=pool.filter(it=>!picked||!sameShow(it,picked))
-      // Mantener el sorteo original si no hay gustos. Con exclusiones se exige una ficha clasificada.
+      // Keep the original random pick without preferences. Exclusions require a classified listing.
       const filtered=state.avoidGenres.length||state.dislikes.length
       const allowed=filtered?NekoShortlist.surprise(general.map(row=>studio.knowledge?.decorate(row)||row),picked,state)
         .filter(row=>!state.avoidGenres.length||NekoShortlist.genres(row).length):general
       const choices=ranked.length?ranked:allowed
-      if(!choices.length){alertUser('No hay más títulos disponibles con estos gustos.');return}
+      if(!choices.length){alertUser(uiText('No hay más títulos disponibles con estos gustos.'));return}
       if(choices.every(item=>surprise.includes(identity(item))))surprise=[]
       const rest=choices.filter(it=>!surprise.includes(identity(it)))
       for(let attempt=0;rest.length&&attempt<4;attempt++){
@@ -4543,7 +4545,7 @@
         }catch{}
       }
       throw new Error()
-    }catch{if(live())alertUser('No se pudo elegir un título. Inténtalo de nuevo.')}
+    }catch{if(live())alertUser(uiText('No se pudo elegir un título. Inténtalo de nuevo.'))}
     finally{if(selecting===draw)cancelPick()}
   }
   const quick=$('#resumeQuick')
@@ -4551,8 +4553,8 @@
     const next=continuing()[0]
     quick.hidden=!next
     post('deskResume',next?{...deskTitle(next),seconds:next.seconds||0,duration:next.duration||0}:null)
-    if(!next){quick.title='';quick.setAttribute('aria-label','Continuar viendo');return}
-    const message='Continuar · '+next.title+(standalone(next)?'':' · '+cinema.part(next,true))
+    if(!next){quick.title='';quick.setAttribute('aria-label',uiText('Continuar viendo'));return}
+    const message=uiText('Continuar · ')+next.title+(standalone(next)?'':' · '+cinema.part(next,true))
     quick.title=message+' (⌘⇧S)'
     quick.setAttribute('aria-label',message)
   }
@@ -4560,7 +4562,7 @@
     if(player||detail||channelSession)return
     const next=continuing()[0]
     if(next)playItem(next)
-    else alertUser('Aún no tienes títulos para continuar.')
+    else alertUser(uiText('Aún no tienes títulos para continuar.'))
   }
   quick.replaceChildren(icon('history',22))
   quick.onclick=resumeLatest
@@ -4569,7 +4571,7 @@
     const partial=!!result?.missing?.length
     const profile=$('#profile')
     profile.classList.toggle('partial',partial)
-    profile.title=partial?'Catálogo parcial · Pulsa ⌘R para actualizar':'Preferencias (⌘,)'
+    profile.title=partial?uiText('Catálogo parcial · Pulsa ⌘R para actualizar'):uiText('Preferencias (⌘,)')
   }
   function setArtwork(enabled){
     showArtwork=enabled
@@ -4608,7 +4610,7 @@
   const openLink=async value=>{
     value=value.replace(/^(?:https?:\/\/)?(?:www\.)?(hentaila\.com|jkanime\.net|animeav1\.com|tioanime\.com|hentai\.tv)\//i,'https://$1/')
     const item=pastedLink(value)
-    if(!item){alertUser('Pega el enlace de una serie, película o episodio compatible.');return}
+    if(!item){alertUser(uiText('Pega el enlace de una serie, película o episodio compatible.'));return}
     const attempt=resolving={}
     const now=revision
     query.blur()
@@ -4629,15 +4631,15 @@
       }
       const linkNumber=item.number&&valid?item.number:''
       details({...show,number:linkNumber,returnNumber:linkNumber,pasted:!!linkNumber})
-      if(item.number&&!linkNumber)alertUser(standalone(show)?'El vídeo del enlace no aparece en la ficha.':'Este episodio no aparece en la ficha.')
+      if(item.number&&!linkNumber)alertUser(standalone(show)?uiText('El vídeo del enlace no aparece en la ficha.'):uiText('Este episodio no aparece en la ficha.'))
     }catch{
-      if(now===revision&&resolving===attempt)alertUser('No se pudo abrir esa ficha.')
+      if(now===revision&&resolving===attempt)alertUser(uiText('No se pudo abrir esa ficha.'))
     }finally{
       if(resolving===attempt)resolving=null
     }
   }
-  const searchHint='Busca por nombre, estudio o trama, combina filtros o pega un enlace de Neko'
-  query.placeholder='Título, trama o enlace'
+  const searchHint=uiText('Busca por nombre, estudio o trama, combina filtros o pega un enlace de Neko')
+  query.placeholder=uiText('Título, trama o enlace')
   query.title=searchHint
   query.setAttribute('aria-label',searchHint)
   for(const tab of $$('nav button')){
@@ -4649,14 +4651,14 @@
     now:()=>data?.latest||[],play:row=>playItem(row),shelf,details:row=>{
       if(!detail||!same(picked,row))details(row,[],'saga')
     },notice:alertUser,
-    search:submitTitle,export:content=>{if(new TextEncoder().encode(content).length<6000000)post('exportJournal',content);else alertUser('El perfil es demasiado grande para exportarlo.')},
+    search:submitTitle,export:content=>{if(new TextEncoder().encode(content).length<6000000)post('exportJournal',content);else alertUser(uiText('El perfil es demasiado grande para exportarlo.'))},
     refresh:()=>{clearPreparations();reloadHomeRows();syncProgress();if(route==='saved')library()},
     ask:(text,row)=>studio.open('chat',text,row)})
-  studio=NekoStudio.create({el,btn,icon,state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
+  studio=NekoStudio.create({el,btn,icon,selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
     play:item=>playItem(item),data:()=>data,notice:alertUser,timeline:syncTimeline,updateRadar,busy:()=>!!(player||channelSession),
     prepare:()=>{autocomplete?.close();resolving=null;cleanOverlays();reserve.clear('resume')},
     details:(item,from)=>{returnStudio=from;details(item)},
-    similar:item=>{closeDetail(false);returnStudio='';studio.open('chat','Algo como '+item.title,item)},
+    similar:item=>{closeDetail(false);returnStudio='';studio.open('chat',uiText('Algo como ')+item.title,item)},
     changed:()=>{
       homeScope=''
       rotations.clear()
@@ -4678,7 +4680,7 @@
   function submitTitle(value){
     if(urlPattern.test(value)){openLink(value);return}
     if(value&&!NekoAutocomplete.safe(value)){
-      alertUser('Escribe un título o una descripción sin enlaces ni datos privados, de hasta 160 caracteres.')
+      alertUser(uiText('Escribe un título o una descripción sin enlaces ni datos privados, de hasta 160 caracteres.'))
       return
     }
     if(value)navigate('search',{q:value},false)
@@ -4708,7 +4710,7 @@
   const globalSearch=autocomplete.bind(query,{
     anchor:$('#searchbox'),literal:submitTitle,
     filter:text=>{
-      if(text.length>120){alertUser('Acorta la frase a 120 caracteres para combinar filtros.');return}
+      if(text.length>120){alertUser(uiText('Acorta la frase a 120 caracteres para combinar filtros.'));return}
       navigate('browse',{filterPhrase:text})
     }
   })
@@ -4717,7 +4719,7 @@
   else setTimeout(warm,800)
   query.oninput=()=>{
     resolving=null
-    query.title=urlPattern.test(query.value.trim())?'Pulsa Retorno para abrir el enlace':searchHint
+    query.title=urlPattern.test(query.value.trim())?uiText('Pulsa Retorno para abrir el enlace'):searchHint
   }
   query.onkeydown=e=>{
     if(!e.defaultPrevented&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){

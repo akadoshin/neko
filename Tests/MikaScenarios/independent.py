@@ -1,12 +1,4 @@
-"""Contrasta los resultados de medidas.json con el índice de la aplicación.
-
-Desde la raíz de Neko usa python3 -B Tests/MikaScenarios/independent.py
-seguido de una o más rutas a archivos report.jsonl de la misma ejecución.
-La opción --partial permite revisar un lote todavía en curso. Los demás
-conjuntos se ignoran. El contrato de intención y vista se valida por separado
-en contracts.py. Aquí se reconstruyen los datos de cada consulta en Python
-sin ejecutar el analizador de la aplicación ni sus consultas de clasificación.
-"""
+"""Compare measurements.json results with the application index. From the repository root run python3 -B Tests/MikaScenarios/independent.py with one or more report.jsonl paths from the same run. Use --partial for an ongoing batch. Other suites are ignored. contracts.py checks intent and view separately. This script reconstructs each result in Python without running the application parser or ranking queries"""
 import argparse
 import json
 import re
@@ -19,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATABASE = HERE.parents[1] / 'Resources' / 'NekoIndex.sqlite'
-CASES = HERE / 'sets' / 'medidas.json'
+CASES = HERE / 'sets' / 'measurements.json'
 
 
 def fold(s):

@@ -3,8 +3,8 @@ import Darwin
 import Network
 import SystemConfiguration
 
-/// Transporte de una sola pareja. La capa de sesión se encarga de autenticar
-/// y cifrar cada mensaje antes de enviarlo. La red se abre solo al pedirlo.
+/// Transport for a single pair. The session layer authenticates and encrypts
+/// each outbound message. Only open the network connection on request.
 @MainActor final class DuoLocal {
     var onEvent:((String,Data?) -> Void)?
     private static let maxFrame=12*1024
@@ -28,7 +28,7 @@ import SystemConfiguration
 
     private static func localAddress() -> IPv4Address? {
         #if CHECKS
-        // Los tests nunca anuncian ni escuchan en la LAN.
+        // Tests never advertise or listen on the LAN.
         return IPv4Address.loopback
         #else
         #if os(iOS)

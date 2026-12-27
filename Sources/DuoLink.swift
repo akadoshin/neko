@@ -39,8 +39,8 @@ struct DuoInvitation:Codable {
     }
 }
 
-// La dirección y el identificador permiten enrutar la conexión. La clave
-// viaja únicamente en la invitación que la persona comparte por su cuenta.
+// Route the connection using the address and identifier. The key appears
+// only in the invitation the user shares privately.
 @MainActor final class DuoLink {
     private let local=DuoLocal()
     private let relay=DuoRelay()
@@ -76,12 +76,12 @@ struct DuoInvitation:Codable {
                 do{try await Task.sleep(for:.seconds(2))}catch{return}
                 guard let self,!self.closed else{return}
                 let silence=ProcessInfo.processInfo.systemUptime-self.lastReceived
-                if !self.paired && !self.invitation.validTime {self.end("Esta invitación caducó. Crea otra sala.");return}
+                if !self.paired && !self.invitation.validTime {self.end(NekoLanguage.text("This invitation expired. Create another room."));return}
                 if self.paired {
-                    if silence>16 {self.end("Se perdió la conexión. Crea una nueva invitación.");return}
+                    if silence>16 {self.end(NekoLanguage.text("Connection lost. Create a new invitation."));return}
                     self.send(nil)
                 } else if (self.tx>0 || !self.host) && silence>18 {
-                    self.end("No hubo respuesta. Comprueba la red o pide otra invitación.");return
+                    self.end(NekoLanguage.text("No response. Check your network or request another invitation."));return
                 }
             }
         }
@@ -114,17 +114,17 @@ struct DuoInvitation:Codable {
         case "address":
             guard host,let data,let s=String(data:data,encoding:.utf8) else{return}
             invitation.address=s
-            guard DuoInvitation.parse(invitation.text) != nil else{end("No se encontró una red local compatible.");return}
+            guard DuoInvitation.parse(invitation.text) != nil else{end(NekoLanguage.text("No compatible local network found."));return}
             onReady?(invitation.text)
-        case "waiting":if host {onReady?(invitation.text)} else {end("La sala ya no está disponible. Pide una nueva invitación.")}
+        case "waiting":if host {onReady?(invitation.text)} else {end(NekoLanguage.text("This room is no longer available. Ask for a new invitation."))}
         case "connected":
-            guard invitation.validTime,tx==0 else{end("Invitación caducada.");return}
+            guard invitation.validTime,tx==0 else{end(NekoLanguage.text("Invitation expired."));return}
             lastReceived=ProcessInfo.processInfo.systemUptime
             send(nil)
         case "data":
-            guard let data,receive(data) else{end("No se pudo verificar a la otra persona. Genera otra invitación.");return}
-        case "closed":end("La otra persona se desconectó. La sala se cerró.")
-        case "error":end(invitation.remote ? "No se pudo conectar al servidor de enlace. Comprueba su dirección y la invitación." : "No se pudo conectar. Revisa la red local y el permiso de acceso en Ajustes.")
+            guard let data,receive(data) else{end(NekoLanguage.text("Couldn't verify the other person. Create another invitation."));return}
+        case "closed":end(NekoLanguage.text("The other person disconnected. The room is closed."))
+        case "error":end(invitation.remote ? NekoLanguage.text("Couldn't connect to the relay. Check its address and your invitation.") : NekoLanguage.text("Couldn't connect. Check your local network and permissions in Settings."))
         default:break
         }
     }
@@ -140,7 +140,7 @@ struct DuoInvitation:Codable {
             let encrypted=try ChaChaPoly.seal(encoder.encode(frame),using:SymmetricKey(data:invitation.key),authenticating:context(host,tx))
             tx+=1
             if invitation.remote {relay.send(encrypted.combined)} else {local.send(encrypted.combined)}
-        }catch{end("No se pudo proteger el mensaje.")}
+        }catch{end(NekoLanguage.text("Couldn't secure the message."))}
     }
     private func receive(_ data:Data)->Bool {
         guard data.count<=12288,let box=try? ChaChaPoly.SealedBox(combined:data),

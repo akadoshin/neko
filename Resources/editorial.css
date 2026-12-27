@@ -1,4 +1,4 @@
-/* Portada a sangre. La franja de tinta de ink.css sigue la transición de cada escena. */
+/* Full-bleed cover. The ink band from ink.css follows each scene transition. */
 .nh-frame .hero-art .nh-haze {inset:0;mask-image:none;width:100%;object-fit:cover;transform:scale(1.25);filter:blur(46px) saturate(1.45) brightness(.54)}
 .nh-frame .hero-art:has(.nh-upright) .scene {mask-image:none}
 .nh-frame .hero-art .scene .nh-upright {object-fit:contain;object-position:49% 50%;filter:drop-shadow(0 8px 16px #0007)}
@@ -31,7 +31,7 @@
 .nh-frame .nh-pause:not([hidden]) {display:flex}
 .nh-frame:has(.nh-preview:nth-child(6)) .slide-controls {--thumb:clamp(25px,min(2.9vw,4.5vh),63px)}
 .nh-frame + .rows .nh-controls {border:0;gap:clamp(12px,1.5vw,30px);padding-block:6px;margin-bottom:clamp(10px,1vw,24px)}
-/* Fondo original de Mika, impreso aparte del arte de cada título */
+/* Mika's original backdrop, printed separately from each title's artwork. */
 .nh-collection {
   position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:48% 52%;align-items:center;
   margin:4px var(--side) clamp(30px,3vw,66px);border-radius:clamp(14px,1.5vw,32px);background:#16162e
@@ -64,7 +64,7 @@
 .nh-collection:has(.nh-pick:hover):before {transform:scale(1.018)}
 .nh-pick:focus-visible {outline-offset:5px}
 
-/* La ficha usa la capa superior de WebKit para escapar de la tira virtual. */
+/* The card uses WebKit's top layer to escape the virtual strip. */
 .homepage .tile:has(.nh-quick) .frame img {object-fit:contain;transform:none}
 .homepage .tile:has(.nh-quick) :is(.poster-caption,.frame:after) {display:none}
 .homepage .tile:has(.nh-quick):is(:hover,:focus-within) {transform:none}

@@ -20,6 +20,6 @@ assert s.count(tag)==1
 p.write_text(s.replace(tag,'  globalThis.testHistory={report,watched,preferred,state,shelf,completed,continuing};\n'+tag))
 PYDATA
 grep -q globalThis.testHistory "$root/Resources/app.js"
-xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/Progress/Test.swift Sources/{Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,OfflineShelf,OfflineTransfer,OfflineController,PanelControls,OfflineView,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
+xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/Progress/Test.swift Sources/{NekoLanguage,Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,OfflineShelf,OfflineTransfer,OfflineController,PanelControls,OfflineView,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
 codesign --sign - --force "$base/Neko.app"
 "$root/MacOS/Neko" "$base"

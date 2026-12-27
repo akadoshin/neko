@@ -1,16 +1,17 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste
   const list=v=>Array.isArray(v)?v:[]
-  const labels={movie:'películas',series:'series'}
+  const labels={movie:uiText('películas'),series:'series'}
   const genres=row=>new Set(list(row.genres).map(T.genre).filter(Boolean))
   const eligible=row=>T.allowed(row)&&!row.hidden&&!T.upcoming(row)&&!T.privateMessage(row.title)&&
     !/\b(?:hentai|adultos?|porn[oó]|xxx)\b|\+\s*18\b/i.test(row.title)
   const finished=row=>!row.restart&&!row.dismissed&&(row.completed===true||
     row.duration>0&&row.seconds>=Math.max(row.duration-12,row.duration*.85))
 
-  // Las semillas de Taste ya resuelven duplicados, descartes y permisos.
-  // La procedencia se conserva por referencia, sin guardar un segundo historial.
+  // Taste seeds already handle duplicates, dismissals, and permissions.
+  // Preserve provenance by reference without storing a second history.
   function suggest(state,{analysis=T.analyze(state),paused=new Set(),decorate=row=>row}={}){
     const liked=new Set(list(state.likes))
     const saved=new Set(state.learning===false?[]:list(state.saved))
@@ -48,17 +49,17 @@
     for(const [tag,types] of support){
       const {likes,weight,clear}=strength(types)
       if(!clear||best&&best.weight>=weight)continue
-      const source=likes>=2?likes+' de tus favoritos':types.length+' títulos de tu perfil'
-      best={key:'genres',value:tag,weight,action:'Añadir '+tag,
-        reason:source+' comparten el género «'+tag+'».'}
+      const source=likes>=2?likes+uiText(' de tus favoritos'):types.length+uiText(' títulos de tu perfil')
+      best={key:'genres',value:tag,weight,action:uiText('Añadir ')+tag,
+        reason:source+uiText(' comparten el género «')+tag+'».'}
     }
     if(best)return best
     if(known<3||paused.has('format')||['series','movie'].includes(state.preferredFormat))return null
     for(const [kind,types] of Object.entries(formats)){
       if(types.length<3||types.length/known<.75||!strength(types).clear)continue
       const format=labels[kind]
-      return {key:'preferredFormat',value:kind,action:'Priorizar '+format,
-        reason:'Entre tus series y películas, '+types.length+' de '+known+' son '+format+'.'}
+      return {key:'preferredFormat',value:kind,action:uiText('Priorizar ')+format,
+        reason:uiText('Entre tus series y películas, ')+types.length+uiText(' de ')+known+uiText(' son ')+format+'.'}
     }
     return null
   }

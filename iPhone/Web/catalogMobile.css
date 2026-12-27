@@ -1,4 +1,4 @@
-/* Los márgenes de la portada no envuelven el arte. Los de lectura sí respetan la isla. */
+/* Let the cover art reach the edges. Keep text clear of the Dynamic Island. */
 #main {
   --side:max(clamp(14px,4.5vw,24px), calc(var(--sal) + 8px),calc(var(--sar) + 8px));
   --gap:11px;--columns:2;--posters:3;
@@ -55,7 +55,7 @@
 #main .billboard .hero-copy .nh-feedback,.billboard .nh-personal .actions .save {background:#fff1}
 #main .billboard .hero-copy .actions .save.added {background:var(--paper);color:var(--bg)}
 
-/* El progreso animado y la pausa conservan el temporizador de la edición compartida. */
+/* Animated progress and pause use the timer from the shared implementation. */
 #main .billboard .slide-controls {
   inset:auto var(--side) 0;gap:4px;flex-direction:row;justify-content:flex-start
 }
@@ -92,8 +92,8 @@
 #main .homepage .nh-intro {flex:1;white-space:normal}
 #main .homepage .nh-offline {flex-wrap:wrap}
 
-/* Una fracción del siguiente cartel anticipa el desplazamiento.
-   Las reservas del renderizado virtual heredan exactamente la misma medida. */
+/* A sliver of the next poster hints at scrolling.
+   Virtual placeholders inherit exactly the same dimensions. */
 #main .homepage .rail:not(.nk-ranking) {--posters:2.46;--columns:1.5;margin-bottom:22px}
 #main .homepage .nh-shelf[data-shelf=rating] {--posters:1.16}
 #main .homepage .rail-nav {display:none}
@@ -140,7 +140,7 @@
 #main .tile .nh-quick p {margin-top:7px}
 #main .tile .nh-quick::backdrop {background:#0b0a1280}
 
-/* Colecciones y podio */
+/* Collections and podium */
 #main .nh-collection {grid-template-columns:minmax(0,1fr);margin-bottom:28px;border-radius:16px}
 #main .nh-collection::before {
   background:linear-gradient(90deg,#101225d6,transparent 88%),linear-gradient(0deg,#0d0d18 12%,transparent 68%),var(--roof) no-repeat 35% top/auto 78%
@@ -174,7 +174,7 @@
 #main .homepage .rail-head .more-link .glyph-glint {width:21px;height:21px}
 #main .homepage .rail-head :is(.nr-source,.nh-mix) {display:none}
 
-/* Explorar */
+/* Explore */
 #main .catalog:not(.favorites) .section-heading {
   flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:14px
 }
@@ -245,7 +245,7 @@
 #main .catalog .tabs .tab {flex:none;min-height:44px;white-space:nowrap;font-size:14px;padding:0 0 7px}
 #main .catalog .tabs .tab:after {bottom:0}
 
-/* El teclado de iOS modifica el viewport visual, aunque innerHeight no cambie. */
+/* The iOS keyboard changes the visual viewport even when innerHeight stays the same. */
 #na-choices {
   --margin:max(12px,calc(var(--sal) + 8px),calc(var(--sar) + 8px));
   width:min(532px,calc(100vw - 2 * var(--margin)))!important;
@@ -279,7 +279,7 @@
 #main .results .na-about .na-overview {font-size:14px;line-height:1.5;-webkit-line-clamp:4}
 #main .results .na-about .action {padding-inline:15px;min-width:0}
 
-/* Novedades */
+/* New releases */
 #main .releases .nl-reload {height:44px;padding-inline:7px}
 #main .releases .nl-feature {
   display:flex;flex-direction:column;height:auto;isolation:isolate;
@@ -307,7 +307,7 @@
 #main .releases .nl-choice img {height:42px;width:28px}
 #main .releases .nl-choice span,#main .releases .nl-choice .glyph {display:none}
 
-/* Mi lista */
+/* My list */
 #main .catalog.favorites {padding-top:var(--top)}
 #main .favorites .section-heading {min-height:118px;gap:7px;padding-bottom:17px;justify-content:flex-start;margin-bottom:15px}
 #main .favorites .section-heading h1 {font-size:clamp(35px,10vw,42px)}
@@ -469,7 +469,7 @@
   #main .nk-ranking .nk-start span {display:inline;overflow:hidden;text-overflow:ellipsis}
 }
 
-/* La bitácora comparte la zona segura con los controles de vídeo. */
+/* The log shares the safe area with the video controls. */
 dialog.nj {
   --edge:max(10px,var(--sal),var(--sar));
   width:690px;max-width:calc(100vw - 2 * var(--edge));

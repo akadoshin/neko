@@ -1,4 +1,4 @@
-"""Hechos de ediciones generales aún sin cobertura fiable en el índice de búsqueda."""
+"""Collect facts about general-audience editions with limited coverage in the search index."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -17,12 +17,12 @@ import index as catalog
 
 RESOURCES = terms.ROOT / 'Resources'
 OFFSET = 1_000_000
-# Estas etiquetas pueden describir una escena o un tema de una obra de otro
-# género. Solo se permite la ficha si además pasa las verificaciones del CSV.
-# Las etiquetas en sí nunca se incluyen en el suplemento.
+# These tags can describe a scene or theme from a different genre.
+# Include the entry only if it also passes the CSV checks.
+# Never include the tags themselves in the supplement.
 INCIDENTAL = {'ecchi', 'sex', 'pornography', 'netorare'}
-# En dramas y comedias con clasificación por violencia o lenguaje, las
-# menciones de acoso o discriminación describen problemas sociales.
+# In dramas and comedies rated for violence or language, references
+# to harassment or discrimination describe social issues.
 SOCIAL_ISSUE = re.compile(r'\bsexual (?:harassment|discrimination|abuse|assault)\b',re.I)
 VIOLENCE = 'R - 17+ (violence & profanity)'
 EXCLUDE = re.compile(r'\b(?:enjo[ -]?kousai|whipping|nipples?|lewd|seduc\w*|perv\w*|voyeur\w*|'
@@ -47,14 +47,14 @@ def covered(raw):
         meta = dict(db.execute('SELECT name,value FROM meta'))
         if (raw['lastUpdate'] != meta['date'] or raw['license']['url'] != meta['license']
                 or len(raw['data']) != int(meta['records']) or int(meta['cards']) >= OFFSET):
-            raise ValueError('Comprueba la edición de NekoIndex y el espacio de identificadores')
+            raise ValueError('Check the NekoIndex release and ID namespace')
         facts = list(db.execute('SELECT mal,ani,primary_name,yr,kind,links FROM facts'))
         names = {(title,year,tags.FORMATS[kind]) for _,_,title,year,kind,n in facts if n >= 2}
         mal = {m for m,*_ in facts if m}
         ani = {a for _,a,*_ in facts if a}
     resource = (RESOURCES / 'story-tags.js').read_text(encoding='utf-8')
     if '· ' + meta['date'] + ' ·' not in resource.splitlines()[0]:
-        raise ValueError('StoryTags no corresponde a la misma edición')
+        raise ValueError('StoryTags belongs to a different release')
     for _,name,year,kind,_ in json.loads(resource.split('=>',1)[1]):
         names.add((catalog.key(name),year,kind))
     return mal,ani,names
@@ -62,7 +62,7 @@ def covered(raw):
 
 def validated_rows(path):
     if sha256(path.read_bytes()).hexdigest() != terms.REVIEWED:
-        raise ValueError('Revisa la instantánea de Anime Dataset 2023')
+        raise ValueError('Check the Anime Dataset 2023 snapshot')
     rows = {}
     with path.open('r',encoding='utf-8-sig',newline='') as stream:
         for row in csv.DictReader(stream):
@@ -74,7 +74,7 @@ def validated_rows(path):
             if row['Genres'] == 'UNKNOWN' or any(explicit(row[k]) for k in ('Genres','Name','Other name','English name')):
                 continue
             if identity in rows:
-                raise ValueError('Identidad ambigua en el CSV')
+                raise ValueError('Ambiguous identity in the CSV')
             rows[identity] = row
     return rows
 
@@ -82,7 +82,7 @@ def validated_rows(path):
 def project(aod, csv_path):
     data = aod.read_bytes()
     if sha256(data).hexdigest() != tags.REVIEWED:
-        raise ValueError('Revisa la edición de anime-offline-database')
+        raise ValueError('Check the anime-offline-database release')
     raw = json.loads(data)
     mal,ani,names = covered(raw)
     rows = validated_rows(csv_path)
@@ -171,11 +171,11 @@ def project(aod, csv_path):
 def write(aod, csv_path, target):
     date,entries = project(aod,csv_path)
     if not entries:
-        raise ValueError('Ninguna edición verificada')
+        raise ValueError('No verified editions')
     payload = json.dumps(entries,ensure_ascii=True,separators=(',',':')).replace('<',r'\u003c').replace('>',r'\u003e')
     target.write_text(f'// manami-project · {date} · Anime Dataset 2023 · dbdmobile · ODbL 1.0 · DbCL 1.0 · NekoIndex.LICENSE · Tools/StorySupplement.md\n'
                       f';globalThis.NekoStorySupplement=()=>{payload}\n',encoding='utf-8')
-    print(len(entries),'fichas,',target.stat().st_size,'bytes',Counter(c['type'] for c in entries))
+    print(len(entries),'entries,',target.stat().st_size,'bytes',Counter(c['type'] for c in entries))
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 import Foundation
 
-// Este actor recopila evidencias sin calcular la nota final ni clasificar por afinidad.
-// El ranking de cada proveedor y sus identificadores permanecen independientes.
+// This actor gathers evidence before scoring or ranking by affinity.
+// Each provider's ranking and identifiers stay separate.
 actor Reception {
     static let shared = Reception()
     typealias Request = Leaderboard.Request
@@ -41,7 +41,7 @@ actor Reception {
     }
 
     private static func collect(_ request:Request) async throws -> String {
-        // Las tres fuentes se solicitan en paralelo. Una caída aislada no invalida las otras.
+        // Request all three sources concurrently. Retain successes if one fails.
         async let ani=try? Leaderboard.shared.board(request)
         async let mal=try? TenraiPages.shared.list(.ranking(request.format))
         let index=await IMDb.rankingIndex()
@@ -56,8 +56,8 @@ actor Reception {
         return String(decoding:try encoder.encode(snapshot),as:UTF8.self)
     }
 
-    // Si ya tenemos un ID de MAL, basta el endpoint de esa ficha. El respaldo por
-    // título recibe únicamente un nombre del catálogo validado en Request.
+    // With a MAL ID, use the individual entry endpoint. The fallback title
+    // lookup receives only a catalog name validated by Request.
     private static func references(_ request:Request,ani:Leaderboard.Snapshot?,mal:TenraiPage?) async -> [Int:TenraiPage] {
         let covered=Set((mal?.rows ?? []).map{$0.rating.id})
         return await withTaskGroup(of:(Int,TenraiPage?).self) { group in
@@ -86,8 +86,8 @@ actor Reception {
         }
     }
 
-    // Une los dos rankings por ID de MAL, sin equiparar homónimos. Una fecha o un
-    // formato incompatible impide transferir la nota incluso si el ID coincide.
+    // Join the two rankings by MAL ID to distinguish identical names. Conflicting
+    // dates or formats block score transfer even when the ID matches.
     static func combine(_ request:Request,ani:Leaderboard.Snapshot?,mal:TenraiPage?,
                         references:[Int:TenraiPage],index:IMDb.Index?) -> Snapshot {
         let top=mal?.rows ?? []
@@ -179,8 +179,8 @@ private final class TenraiTransport:NSObject, URLSessionTaskDelegate {
     }
 }
 
-// Páginas públicas de MAL a través de Tenrai. Las consultas individuales por ID
-// siguen compartiendo el límite, los datos y la caché de MyAnimeList.lookup.
+// Public MAL pages via Tenrai. Individual ID queries still share the
+// MyAnimeList.lookup rate limit, data and cache.
 actor TenraiPages {
     static let shared=TenraiPages()
     private static let session:URLSession = {

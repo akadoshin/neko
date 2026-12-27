@@ -71,7 +71,7 @@ private final class Fixture:URLProtocol {
         let store=MyAnimeList.Store(session:session,now:{ clock.read() })
         var total=0
         func check(_ ok:Bool,_ name:String) {
-            guard ok else { print("FALLO",name); exit(1) }
+            guard ok else { print("FAIL",name); exit(1) }
             total+=1
             print("OK",name)
         }
@@ -83,45 +83,45 @@ private final class Fixture:URLProtocol {
         }
         for id in [-1,0,10_000_000] {
             let value=await lookup(id)
-            check(value.isEmpty && Fixture.count == 0,"Rechaza un ID inválido \(id) antes de consultar")
+            check(value.isEmpty && Fixture.count == 0,"Reject invalid ID \(id) before querying")
         }
         async let one=store.lookup(mal:1)
         async let two=store.lookup(mal:1)
         let pair=try await [one,two]
-        check(pair[0] == pair[1] && Fixture.count == 1,"Reutiliza la misma consulta")
+        check(pair[0] == pair[1] && Fixture.count == 1,"Reuse the same query")
         let a=await lookup(1)
         check(a["id"] as? Int == 1 && a["scale"] as? Int == 10 && a["score"] as? Double == 8.57 &&
               a["votes"] as? Int == 13_400 && a["year"] as? Int == 2001 && a["format"] as? String == "TV" && a.count == 6,
-              "Cuenta votos emitidos y conserva la escala")
+              "Count votes and preserve scale")
         let b=await lookup(2)
-        check(b["format"] as? String == "Movie" && b["year"] as? Int == 2022,"Estreno de película sin año de temporada")
+        check(b["format"] as? String == "Movie" && b["year"] as? Int == 2022,"Film premiere without season year")
         let c=await lookup(22)
-        check(c.isEmpty && Fixture.count == 2,"Limita la ráfaga a dos consultas")
+        check(c.isEmpty && Fixture.count == 2,"Limit bursts to two queries")
         clock.advance(599)
         _=await lookup(1)
-        check(Fixture.count == 2,"Usa la caché dentro de diez minutos")
+        check(Fixture.count == 2,"Reuse cache within ten minutes")
         clock.advance(1)
         _=await lookup(1)
-        check(Fixture.count == 3,"Renueva resultados caducados")
-        for (id,name) in [(3,"ID ajeno"),(4,"sin nota"),(5,"sin votos"),(6,"cero votos"),(7,"nota excesiva"),
-                          (8,"tipo erróneo"),(9,"formato desconocido"),(11,"cero"),(12,"HTML"),(13,"404"),(16,"tamaño excesivo")] {
+        check(Fixture.count == 3,"Renew expired results")
+        for (id,name) in [(3,"External ID"),(4,"missing score"),(5,"no votes"),(6,"zero votes"),(7,"out-of-range score"),
+                          (8,"wrong type"),(9,"unknown format"),(11,"cero"),(12,"HTML"),(13,"404"),(16,"excessive size")] {
             clock.advance(2)
             let count=Fixture.count
             let result=await lookup(id)
             check(result.isEmpty && Fixture.count == count+1,"Rechaza \(name)")
         }
         let unknown=await lookup(10)
-        check(unknown["year"] as? Int == 0,"Año desconocido")
+        check(unknown["year"] as? Int == 0,"Unknown year")
         for (id,delay) in [(14,90),(17,60)] {
             clock.advance(120)
             let count=Fixture.count
             _=await lookup(id)
             clock.advance(TimeInterval(delay-1))
             _=await lookup(100+id)
-            check(Fixture.count == count+1,"Pausa de \(delay) segundos tras 429")
+            check(Fixture.count == count+1,"Pause of \(delay) seconds after 429")
             clock.advance(1)
             _=await lookup(100+id)
-            check(Fixture.count == count+2,"Reanuda al vencer la pausa de \(delay) segundos")
+            check(Fixture.count == count+2,"Resume after waiting \(delay) seconds")
         }
         clock.advance(120)
         let count=Fixture.count
@@ -129,17 +129,17 @@ private final class Fixture:URLProtocol {
             _=await lookup(id)
             clock.advance(1)
         }
-        check(Fixture.count == count+30,"Respeta el límite por minuto")
+        check(Fixture.count == count+30,"Respect the limit per minute")
         let nextClock=Clock()
         let second=MyAnimeList.Store(session:session,now:{ nextClock.read() })
         let previous=Fixture.count
         _=try? await second.lookup(mal:15)
         nextClock.advance(119)
         let paused=try await second.lookup(mal:1)
-        check(paused == "{}" && Fixture.count == previous+1,"Interpreta Retry-After con fecha HTTP")
+        check(paused == "{}" && Fixture.count == previous+1,"Parse Retry-After HTTP date")
         nextClock.advance(1)
         let ready=try await second.lookup(mal:1)
-        check(ready != "{}" && Fixture.count == previous+2,"Se recupera después de un 503")
+        check(ready != "{}" && Fixture.count == previous+2,"Recovers after a 503")
         let rapid=MyAnimeList.Store(session:session)
         let old=Fixture.count
         _=try await rapid.lookup(mal:60)
@@ -151,8 +151,8 @@ private final class Fixture:URLProtocol {
             for try await hit in group {if hit {n+=1}}
             return n
         }
-        check(hits==4 && Fixture.count==old+5,"Cuatro referencias tras una ficha reciente, sin perder la última ni repetir solicitudes")
-        print("Pruebas de MyAnimeList superadas \(total)")
+        check(hits==4 && Fixture.count==old+5,"Four references after recent details, retaining the latest without repeated requests")
+        print("MyAnimeList tests passed \(total)")
     }
 }
 SWIFT

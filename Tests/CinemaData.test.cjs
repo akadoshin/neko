@@ -18,7 +18,7 @@ const fixture=show=>({
   series:async()=>show,
   list:async()=>({items:[show],page:1,pages:1})
 })
-test('El formato explícito decide la presentación y el inventario verificado decide las partes',()=>{
+test('Explicit format controls layout and verified inventory determines parts',()=>{
   const {presentation}=setup().Catalog
   for(const type of ['Película','Pelicula','FILM','Movie','películas','Largometraje']){
     assert.equal(presentation({type}),'film')
@@ -44,7 +44,7 @@ test('El formato explícito decide la presentación y el inventario verificado d
     assert.equal(presentation({type:'Película',total:1,[property]:true}),'series')
   }
 })
-test('Las filas comparten el formato de una misma obra sin consultar todas las fichas',async()=>{
+test('Rows share the format of a title without fetching every detail page',async()=>{
   let requests=0
   const summary={source:'jk',slug:'luna',title:'Luna'}
   const show=movie('jk',1,{total:5,entries:undefined,duration:'1 hr. 46 min.'})
@@ -72,7 +72,7 @@ test('Las filas comparten el formato de una misma obra sin consultar todas las f
   Catalog.reset()
   assert.equal(Catalog.presentation(summary),'series')
 })
-test('Una consulta tardía no repuebla el catálogo después de actualizarlo',async()=>{
+test('Late queries cannot repopulate a refreshed catalog',async()=>{
   let release
   const {Catalog}=setup({JKCatalog:{series:()=>new Promise(resolve=>{release=resolve})}})
   const request=Catalog.series('luna')
@@ -82,7 +82,7 @@ test('Una consulta tardía no repuebla el catálogo después de actualizarlo',as
   await request
   assert.equal(Catalog.presentation({slug:'luna'}),'series')
 })
-test('Una película y su versión en partes no comparten el progreso ni crean una segunda parte falsa',async()=>{
+test('Movie and multipart versions keep separate progress and real part counts',async()=>{
   const full=movie('jk'),cut=movie('av',2),another=movie('tio')
   const {Catalog}=setup({JKCatalog:fixture(full),AVCatalog:fixture(cut),TioCatalog:fixture(another)})
   const editions=await Catalog.editions(full)
@@ -98,7 +98,7 @@ test('Una película y su versión en partes no comparten el progreso ni crean un
   assert.equal(Catalog.additional(empty,[cut,another]).length,1)
   assert.deepEqual(Array.from(Catalog.additional(empty,[cut]),x=>x.number),['1','2'])
 })
-test('JKAnime reconoce enlaces de cine y conserva la numeración interna para el reproductor',async()=>{
+test('JKAnime recognizes movie links and preserves numbering for playback',async()=>{
   const slug='luna'
   const title='Luna'
   function node(textContent='',attributes={},children={}){
@@ -136,7 +136,7 @@ test('JKAnime reconoce enlaces de cine y conserva la numeración interna para el
   assert.deepEqual([detail.number,detail.type,detail.prev,detail.next],['1','Película','',''])
   assert.equal((await Catalog.episode(slug,'1')).type,'Película')
 })
-test('AnimeAV1 conserva formato, año y título alternativo y calcula la duración de una película',async()=>{
+test('AnimeAV1 keeps format, year and alternate title and computes movie duration',async()=>{
   const media={id:39,title:'Luna',slug:'luna',startDate:'2024-01-01',runtime:106,categoryId:2,
     aka:{'en-us':'Moon'},episodes:[{number:1,id:80}],episodesCount:1}
   const {Catalog}=setup({HLCatalog:{payload:()=>({media})},getExtraText:async()=>''},['extra'])

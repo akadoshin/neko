@@ -1,10 +1,11 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste
   const list=v=>Array.isArray(v)?v:[]
   const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
   const name=s=>NekoPlatforms.name(s).key
-  // Descartar palabras de la petición que no describen la obra.
+  // Discard words in the request that do not describe the work.
   const boiler=new Set(`about acaso acordaba acordarme acuerdo algo alguien algunas algunos anime animes anos antes antiguos
     aparece aquel aqui ayuda ayudar busco caso cerca chica chicas chico chicos como conoce conocen
     conoces contar cosa cosas creo cual cuando cuenta daban decia decian decirme desde despues dime
@@ -82,7 +83,7 @@
     for(const token of q.matchAll(/[a-z0-9]+/g)){
       if(useful(token[0])&&!globalThis.NekoClues?.excluded(q,token.index))terms.add(stem(token[0]))
     }
-    // El color del cabello es una pista de aspecto, no dos evidencias.
+    // Hair color counts as a single visual clue.
     if(terms.has('pelo')&&[...terms].some(t=>colors.has(t)))terms.delete('pelo')
     return [...terms]
   }
@@ -92,7 +93,7 @@
     const docs=new Map(),postings=new Map()
     for(const [id,title,year,kind,slug,text] of globalThis.NekoPlotWords?.()||[]){
       docs.set(id,{id,title,year,kind,slug,words:text.split(' ')})
-      // La proyección guarda un conjunto ordenado sin sintaxis de consulta.
+      // The projection stores an ordered set without query syntax.
       for(const word of new Set(text.split(' ').filter(useful).map(stem))){
         if(!postings.has(word))postings.set(word,[])
         postings.get(word).push(id)
@@ -148,8 +149,8 @@
       return {id:row.id,title:row.title,year:row.year,plot:p?.total||0,hits:p?.n||0,labels,value,strong:!!tag?.strong}
     }).sort((a,b)=>b.value-a.value)
   }
-  // Comparar variantes flexivas solo cuando no bastó la búsqueda exacta.
-  // Se exigen varias raíces distintas para evitar confundir sufijos comunes.
+  // Compare inflected forms only if exact search fell short.
+  // Require several distinct stems to avoid matching common suffixes.
   function inflections(options,signals){
     if(signals.length<3)return
     const root=w=>w.length>=7?w.replace(/(?:it[oa]s?|cit[oa]s?|adores?|adoras?|ador|adora|ando|iendo|ad[oa]s?|id[oa]s?|[aeo]s?)$/,''):w
@@ -162,11 +163,11 @@
     if(scored[0]?.count>=3&&scored[0].count>(scored[1]?.count||0))return scored[0].option
   }
   function clarification(format,year,signals){
-    if(year)return 'No pude confirmar un estreno de '+year+'. ¿Recuerdas otra pista o ese fue el año en que la viste?'
-    if(signals.some(s=>s==='pelo'||colors.has(s)))return '¿Recuerdas otra pista además del aspecto del personaje? Por ejemplo, qué hacía o qué objeto llevaba.'
-    if(signals.length>=6)return 'No logré relacionar esos detalles con un título. ¿Recuerdas otra pista, como el nombre de algún personaje?'
-    if(format==='movie')return '¿Recuerdas otra pista de la película? Cuéntame qué pasaba en una escena o cómo era el lugar.'
-    return '¿Recuerdas otra pista? Puede ser el poder de un personaje, un objeto especial o una escena. Así puedo acotar la búsqueda.'
+    if(year)return uiText('No pude confirmar un estreno de ')+year+uiText('. ¿Recuerdas otra pista o ese fue el año en que la viste?')
+    if(signals.some(s=>s==='pelo'||colors.has(s)))return uiText('¿Recuerdas otra pista además del aspecto del personaje? Por ejemplo, qué hacía o qué objeto llevaba.')
+    if(signals.length>=6)return uiText('No logré relacionar esos detalles con un título. ¿Recuerdas otra pista, como el nombre de algún personaje?')
+    if(format==='movie')return uiText('¿Recuerdas otra pista de la película? Cuéntame qué pasaba en una escena o cómo era el lugar.')
+    return uiText('¿Recuerdas otra pista? Puede ser el poder de un personaje, un objeto especial o una escena. Así puedo acotar la búsqueda.')
   }
   const yearOf=text=>Number([...fold(text).matchAll(/\b(?:del?|ano|version|estreno|serie|pelicula|salio|from|released|estreno en|salio en|released in) (?:el )?((?:19|20)\d{2})\b/g)].at(-1)?.[1]||0)
   const titleOK=s=>typeof s==='string'&&s.length>=2&&s.length<=128&&!T.privateMessage(s)&&!!name(s)&&!/[<>@\\]/.test(s)
@@ -198,15 +199,15 @@
         const suggested=prev?.suggested||model
         const spinoff=(sequel(doc)&&!bases.has(collection(doc)))||/\b(?:movie|film)\b/i.test(doc.title)
         const penalty=spinoff&&!year?(format==='any'&&T.format(doc)==='movie'?13:3):0
-        // Una hipótesis pesa menos que una palabra muy distintiva de la sinopsis.
-        // Los años y el formato ya se contrastaron en la consulta del índice.
+        // A hypothesis carries less weight than a highly distinctive word in the synopsis.
+        // The index query already checked the year and format.
         const score=hit.value+(suggested?3:0)-penalty
         options.set(doc.id,{doc,hit,suggested,score})
       }
     })
     return [...options.values()].sort((a,b)=>b.score-a.score||a.doc.year-b.doc.year)
   }
-  // Corroboración local, independiente de quién haya sugerido el título.
+  // Verify locally, regardless of who suggested the title.
   function corroborates({hit:h,suggested},size){
     const coverage=(h.hits+h.labels.length)/Math.max(1,size)
     if(size>=6&&coverage<(suggested ? .25 : .54))return false
@@ -224,9 +225,9 @@
     const supported=options.filter(x=>corroborates(x,size))
     let top=supported[0]
     if(!top)return []
-    // Se mide la confianza en la historia antes de elegir la entrega inicial.
+    // Assess confidence in the story before selecting the first installment.
     const leader=top,group=collection(top.doc)
-    // Las secuelas suelen repetir la premisa original.
+    // Sequels often repeat the original premise.
     if(!year&&sequel(top.doc)&&!/\b(?:temporada|season|parte|cour)\b/.test(fold(text))){
       top=supported.find(x=>!sequel(x.doc)&&collection(x.doc)===group&&x.doc.year<top.doc.year&&
         T.format(x.doc)===T.format(top.doc)&&(x.suggested||x.hit.strong||x.hit.hits>=top.hit.hits||x.hit.hits>=2&&x.hit.labels.length>0))||top
@@ -235,16 +236,16 @@
       (x.hit.strong||x.suggested||x.hit.hits>=2))
     if(alternate)return [top,alternate].sort((a,b)=>a.doc.year-b.doc.year)
     if(top.suggested||top.hit.strong)return [top]
-    // Ante coincidencias débiles y próximas de historias distintas, pedir otra pista.
+    // When different stories have similarly weak matches, ask for another clue.
     const rival=supported.find(x=>collection(x.doc)!==group)
     const lead=leader.score-(rival?.score||0)
     if(!year&&rival&&lead<1.4&&leader.hit.hits<=rival.hit.hits&&leader.hit.labels.length<=rival.hit.labels.length)return []
     if(size>=6&&leader.hit.hits<=3&&leader.hit.labels.length<2&&(leader.hit.hits<3||!leader.hit.labels.length||lead<5))return []
     return [top]
   }
-  // Las palabras de personaje por sí solas son demasiado frecuentes para buscar.
-  // Pueden, en cambio, corroborar una pista rara que también recuperó el índice
-  // multilingüe. Esta vía funciona aunque iOS no tenga el modelo de español.
+  // Character terms are too common to use on their own in a search.
+  // They can support a rare clue that the multilingual index also retrieved.
+  // This works even if the Spanish model is unavailable on iOS.
   const characters=[
     'nina chica muchacha muchachita pelada jovencita girl schoolgirl',
     'nino chico muchacho muchachito pelado pelao boy schoolboy',
@@ -255,16 +256,16 @@
     const q=fold(text)
     const words=[...q.matchAll(/[a-z0-9]+/g)].filter(m=>!globalThis.NekoClues?.excluded(q,m.index)).map(m=>m[0])
     const roles=characters.filter(group=>words.some(w=>group.has(w)))
-    // Segunda lectura sin fórmulas de pregunta ni palabras vacías. No sumar
-    // puntuaciones entre modelos ni desempatar con la popularidad del título.
+    // Try again without question phrases or filler words. Do not add scores
+    // across models or break ties using title popularity.
     const compact=[...new Set(words.filter(w=>useful(w)&&signals.includes(stem(w))))].join(' ')
     const reduced=compact&&compact!==q?await stories.neighbors(compact,call,live):null
     if(!live())return
     const primary=new Set(cross.map(r=>r.id))
     const secondary=new Set((reduced?.cross||[]).slice(0,12).map(r=>r.id))
     const spanish=new Set(dense.slice(0,5).map(r=>r.id))
-    // La primera consulta puede contener tantas palabras introductorias que
-    // se pierda la ficha. Cruzar por ID antes de recortar la lista de títulos.
+    // Introductory wording can crowd the relevant entry out of the first
+    // query. Cross-check IDs before trimming the list of titles.
     const supported=lexical(signals,format,year).filter(doc=>{
       if(doc.total<4.5||!titleOK(doc.title)||signals.length>Math.max(5,2*doc.n+1))return false
       const character=roles.length===1&&doc.words.some(w=>roles[0].has(w))
@@ -301,7 +302,7 @@
     }
     if(!live())return
     const picture=NekoFacts.artwork(doc.picture)
-    // Una ficha reproducible puede traer metadatos vacíos. Conservar los de la edición verificada.
+    // A playable entry can lack metadata. Keep the verified edition’s metadata.
     const item=local?pack({...local,type:meta.type,year:meta.year,poster:local.poster||picture,
       runtime:local.runtime||meta.runtime,studio:local.studio||meta.studio,
       genres:list(local.genres).length?local.genres:meta.genres,
@@ -309,7 +310,7 @@
       {...meta,source:'index',slug:'ref-'+doc.id,image:picture}
     if(!local&&!NekoFacts.validIndex(item))return
     const evidence=list(hit?.labels).filter(x=>typeof x==='string'&&x.length<=45).slice(0,3)
-    const reason=[Number.isInteger(doc.episodes)&&doc.episodes>0&&format==='series'?doc.episodes+(doc.episodes===1?' episodio':' episodios'):'',
+    const reason=[Number.isInteger(doc.episodes)&&doc.episodes>0&&format==='series'?doc.episodes+(doc.episodes===1?uiText(' episodio'):uiText(' episodios')):'',
       evidence.join(' · ')||list(doc.genres).slice(0,2).join(' · ')].filter(Boolean).join(' · ')
     return {item,reason}
   }
@@ -320,7 +321,7 @@
     const signals=signalsOf(text)
     const empty=()=>({answer:clarification(format,year,signals),items:[],layout:'empty',plan})
     if(signals.length<2&&!year||signals.length<=2&&signals.every(w=>generic.has(w)))return empty()
-    status('Contrastando las pistas con las fichas…')
+    status(uiText('Contrastando las pistas con las fichas…'))
     const proposals=list(guesses).filter(titleOK).slice(0,3)
     const stories=globalThis.NekoStories
     const [suggested,vectors]=await Promise.all([
@@ -329,7 +330,7 @@
     ])
     if(!live())return
     const dense=vectors?.spanish||[],cross=vectors?.cross||[]
-    // Candidatos por alias, año y edición. Una consulta difusa no confirma por sí sola un título.
+    // Match candidates by alias, year, and edition. A fuzzy match alone cannot confirm a title.
     const suggestions=suggested.map((rows,i)=>rows.filter(d=>(!year||year===d.year)&&
         (d.exact||[d.title,...list(d.aliases)].some(alias=>name(alias)===name(proposals[i])))))
     const hits=candidates(text,format,year,signals,[...suggestions.flat().map(d=>d.id),...dense.map(d=>d.id),...cross.map(d=>d.id)])
@@ -352,10 +353,10 @@
       const english=matches?[]:await stories.expand(text,format,year,call,live)
       if(!live())return
       const short=stories.shortlist({hits,suggestions,dense,cross,text,docs:inventory().docs,year,format,english:english||[]})
-      // La coincidencia entre recuperación semántica y propuesta espontánea aporta
-      // evidencia independiente del número de palabras literales de una traducción.
+      // Agreement between semantic retrieval and an independent suggestion
+      // adds evidence regardless of how many words match a translation verbatim.
       if(short.length&&signals.some(w=>!generic.has(w))){
-        status('Comparando las escenas con las historias candidatas…')
+        status(uiText('Comparando las escenas con las historias candidatas…'))
         const agreement=short.find(x=>x.agreement&&x.doc.slug)
         const verdict=english&&!agreement?await stories.judge({text,short,call,live,routing}):null
         if(!live())return
@@ -399,8 +400,8 @@
     if(!items.length)return empty()
     const first=items[0].item
     const label=item=>'«'+item.title+'» ('+item.year+')'
-    const answer=items.length>1?'Suena a «'+first.title+'». Las pistas encajan tanto con la versión de '+first.year+' como con '+label(items[1].item)+'.':
-      'Por tus pistas, podría ser '+label(first)+'.'
+    const answer=items.length>1?uiText('Suena a «')+first.title+uiText('». Las pistas encajan tanto con la versión de ')+first.year+uiText(' como con ')+label(items[1].item)+'.':
+      uiText('Por tus pistas, podría ser ')+label(first)+'.'
     return {plan,items,answer:why&&items.length===1?answer+' '+why:answer,layout:'search'}
   }
   globalThis.NekoIdentify=Object.freeze({resolve,description,follow,candidates,yearOf})

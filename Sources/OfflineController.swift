@@ -67,7 +67,7 @@ private final class DownloadsPanel:NSPanel {
             shelves[id]=store
             store.prioritizePlayback(playbackBusy || limitedNetwork)
         } catch {
-            self.error="No se pudo abrir Descargas. Revisa la carpeta y el espacio libre."
+            self.error=NekoLanguage.text("Couldn't open Downloads. Check the folder and free space.")
         }
     }
     private func sync(){
@@ -83,7 +83,7 @@ private final class DownloadsPanel:NSPanel {
             let folder=root.appendingPathComponent(id,isDirectory:true)
             if FileManager.default.fileExists(atPath:folder.path) {
                 do {try FileManager.default.trashItem(at:folder,resultingItemURL:nil)}
-                catch {shelf?.notice="No se pudieron mover a la papelera las copias del perfil eliminado."}
+                catch {shelf?.notice=NekoLanguage.text("Couldn't move the deleted profile's downloads to the Trash.")}
             }
             return
         }
@@ -114,7 +114,7 @@ private final class DownloadsPanel:NSPanel {
             #elseif !CHECKS
             if event=="downloads" || event=="download" {
                 let alert=NSAlert()
-                alert.messageText="Descargas no disponibles";alert.informativeText=error
+                alert.messageText=NekoLanguage.text("Downloads unavailable");alert.informativeText=error
                 alert.runModal()
             }
             #endif
@@ -124,7 +124,7 @@ private final class DownloadsPanel:NSPanel {
         switch event {
         case "clearProgress":shelf.clearProgress()
         case "downloads":
-            if b.activeChannel != nil {shelf.notice="Para este canal puedes usar las opciones de descarga de su aplicación oficial."}
+            if b.activeChannel != nil {shelf.notice=NekoLanguage.text("Use the official app for this channel's download options.")}
             show()
         case "automaticDownload":
             guard d["reason"] as? String=="direct",d["hidden"] as? Bool==false,
@@ -140,12 +140,12 @@ private final class DownloadsPanel:NSPanel {
                 if let value=d["url"] as? String,value.utf8.count<=8192,
                    let url=URL(string:value,encodingInvalidCharacters:false),OfflineTransfer.allowed(url),
                    let clip=OfflineClip.create(d,url:url),clip.source != "local" {
-                    if shelf.contains(clip) {shelf.notice="Este vídeo ya está en Descargas."}
+                    if shelf.contains(clip) {shelf.notice=NekoLanguage.text("This video is already in Downloads.")}
                     else {proposal=Proposal(clip:clip,url:url)}
-                } else {shelf.notice="Esta fuente no ofrece un enlace directo compatible."}
-            case "protected":shelf.notice="Este vídeo tiene restricciones de descarga. Consulta las opciones de su proveedor."
-            case "waiting":shelf.notice="Espera a que se reproduzca el vídeo y vuelve a intentarlo."
-            default:shelf.notice="Esta copia no ofrece un archivo descargable compatible. Puedes importar un archivo propio."
+                } else {shelf.notice=NekoLanguage.text("This source has no compatible direct link.")}
+            case "protected":shelf.notice=NekoLanguage.text("This video has download restrictions. Check your provider's options.")
+            case "waiting":shelf.notice=NekoLanguage.text("Wait for playback to start, then try again.")
+            default:shelf.notice=NekoLanguage.text("This version has no compatible download. You can import your own file.")
             }
             show()
         case "localPlay":
@@ -167,7 +167,7 @@ private final class DownloadsPanel:NSPanel {
         if panel==nil {
             let p=DownloadsPanel(contentRect:NSRect(x:0,y:0,width:596,height:550),styleMask:[.borderless,.resizable],backing:.buffered,defer:false)
             p.cancel={ [weak self] in self?.hide() }
-            p.isReleasedWhenClosed=false;p.isRestorable=false;p.title="Descargas de Neko"
+            p.isReleasedWhenClosed=false;p.isRestorable=false;p.title=NekoLanguage.text("Neko downloads")
             p.level = .floating;p.isOpaque=false;p.backgroundColor = .clear;p.hasShadow=true
             p.isMovableByWindowBackground=true;p.hidesOnDeactivate=true
             p.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary,.ignoresCycle]
@@ -216,7 +216,7 @@ private final class DownloadsPanel:NSPanel {
         let input=raw.trimmingCharacters(in:.whitespacesAndNewlines)
         guard input.utf8.count<=8192,let url=URL(string:input,encodingInvalidCharacters:false),
               url.scheme=="https",OfflineTransfer.allowed(url),let clip=OfflineClip.own(url,title:title) else{
-            shelf?.notice="Usa una dirección HTTPS directa a un archivo de vídeo."
+            shelf?.notice=NekoLanguage.text("Use a direct HTTPS link to a video file.")
             return false
         }
         shelf?.enqueue(clip,url:url)
@@ -228,7 +228,7 @@ private final class DownloadsPanel:NSPanel {
         if shelf.current==id && !restart && !lease.isEmpty {hide();return}
         shelf.stopPlaying()
         guard let url=b.offline.grant(file) else{
-            shelf.notice="No se puede abrir esta copia. Comprueba el archivo."
+            shelf.notice=NekoLanguage.text("Can't open this copy. Check the file.")
             show()
             return
         }
@@ -248,7 +248,7 @@ private final class DownloadsPanel:NSPanel {
     func chooseFiles(){
         guard let shelf,let panel else{return}
         let dialog=NSOpenPanel()
-        dialog.title="Importar vídeos a este perfil"
+        dialog.title=NekoLanguage.text("Import videos into this profile")
         dialog.allowedContentTypes=[.mpeg4Movie,.quickTimeMovie,UTType(filenameExtension:"m4v") ?? .mpeg4Movie]
         dialog.canChooseDirectories=false;dialog.allowsMultipleSelection=true
         dialog.beginSheetModal(for:panel){[weak self] response in
@@ -271,30 +271,30 @@ private final class DownloadsPanel:NSPanel {
     func export(_ id:UUID){
         guard !saving,let shelf,let (clip,url)=shelf.available(id),let panel else{return}
         let dialog=NSSavePanel()
-        dialog.title="Guardar una copia"
+        dialog.title=NekoLanguage.text("Save a copy")
         dialog.allowedContentTypes=[UTType(filenameExtension:clip.ext) ?? .mpeg4Movie]
-        let suggested=clip.hidden ? "Mi vídeo":[clip.title,clip.label].filter{!$0.isEmpty}.joined(separator:" · ")
+        let suggested=clip.hidden ? NekoLanguage.text("My video"):[clip.title,clip.label].filter{!$0.isEmpty}.joined(separator:" · ")
         dialog.nameFieldStringValue=String(suggested.prefix(78)).replacingOccurrences(of:"/",with:"-").replacingOccurrences(of:":",with:"-")+"."+clip.ext
         dialog.beginSheetModal(for:panel){[weak self] response in
             guard let self,response == .OK,self.shelf===shelf,let dest=dialog.url else{return}
             guard !dest.resolvingSymlinksInPath().path.hasPrefix(self.root.resolvingSymlinksInPath().path+"/") else {
-                shelf.notice="Elige una carpeta fuera de la biblioteca de Neko.";return
+                shelf.notice=NekoLanguage.text("Choose a folder outside your Neko library.");return
             }
             self.saving=true
             Task {
                 defer{self.saving=false}
-                do {try await Self.exportFile(url,to:dest);shelf.notice="Copia guardada en la carpeta elegida."}
-                catch {shelf.notice="No se pudo guardar la copia. Comprueba los permisos y el espacio disponible."}
+                do {try await Self.exportFile(url,to:dest);shelf.notice=NekoLanguage.text("Copy saved to your selected folder.")}
+                catch {shelf.notice=NekoLanguage.text("Couldn't save the copy. Check permissions and free space.")}
             }
         }
     }
     func remove(_ id:UUID){
         guard let panel,let shelf,shelf.current != id else{return}
         let prompt=NSAlert()
-        prompt.messageText="¿Eliminar la descarga?"
-        prompt.informativeText="Se borrará la copia de este perfil. Se conservan el archivo original, las copias exportadas y el historial."
-        prompt.addButton(withTitle:"Conservar")
-        prompt.addButton(withTitle:"Eliminar descarga")
+        prompt.messageText=NekoLanguage.text("Delete download?")
+        prompt.informativeText=NekoLanguage.text("This removes the copy from this profile. The original file, exported copies and history will stay intact.")
+        prompt.addButton(withTitle:NekoLanguage.text("Keep"))
+        prompt.addButton(withTitle:NekoLanguage.text("Delete download"))
         prompt.beginSheetModal(for:panel){[weak self] answer in
             if answer == .alertSecondButtonReturn,self?.shelf===shelf {shelf.remove(id)}
         }

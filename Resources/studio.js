@@ -1,5 +1,6 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const A=NekoAvatars,T=NekoTaste
   const defaultBook={active:'main',profiles:[{id:'main',name:'Mi perfil',avatar:0,color:0}]}
   function create(api){
@@ -45,7 +46,7 @@
         if(again)open('profile')
         else profileButton.focus({preventScroll:true})
         if(result){
-          api.notice('Guardado en '+profile().name)
+          api.notice(uiText('Guardado en ')+profile().name)
           if(!again&&state.likes.length){
             const n=job
             const live=()=>n===job&&!layer&&!welcome&&!api.busy()
@@ -69,20 +70,20 @@
       const p=profile()
       document.documentElement.style.setProperty('--accent',A.colors[p.color])
       profileButton.replaceChildren(avatar(p,37),icon('gear',15))
-      profileButton.setAttribute('aria-label',p.name+' · Perfil y preferencias')
+      profileButton.setAttribute('aria-label',p.name+uiText(' · Perfil y preferencias'))
       askButton.replaceChildren(icon('glint',21),el('span','','Mika'))
-      askButton.title='Preguntar a Mika (⌘J)'
+      askButton.title=uiText('Preguntar a Mika (⌘J)')
       askButton.setAttribute('aria-label',askButton.title)
     }
     function header(node){
       const p=profile()
-      const row=btn('ns-settings-user','Mi perfil',()=>open('profile'),'',0,false)
+      const row=btn('ns-settings-user',uiText('Mi perfil'),()=>open('profile'),'',0,false)
       const info=el('span')
-      info.append(el('strong','',p.name),el('small','','Mi perfil y mis gustos'))
+      info.append(el('strong','',p.name),el('small','',uiText('Mi perfil y mis gustos')))
       row.append(avatar(p,44),info,icon('right',17))
       node.append(row)
       const actions=el('div','ns-settings-links')
-      actions.append(btn('','Perfiles',()=>open('manage'),'user',17),btn('','Mika',()=>open('chat'),'glint',17))
+      actions.append(btn('',uiText('Perfiles'),()=>open('manage'),'user',17),btn('','Mika',()=>open('chat'),'glint',17))
       node.append(actions)
     }
     function side(){
@@ -91,14 +92,14 @@
       const p=profile()
       const card=el('div','ns-id')
       const info=el('div')
-      info.append(el('small','','Perfil activo'),el('strong','',p.name))
+      info.append(el('small','',uiText('Perfil activo')),el('strong','',p.name))
       info.title=p.name
       card.append(avatar(p,45),info)
       const links=el('div','ns-nav')
       links.setAttribute('role','group')
-      links.setAttribute('aria-label','Secciones del perfil')
+      links.setAttribute('aria-label',uiText('Secciones del perfil'))
       NekoWelcome.navigate(links)
-      for(const [key,title,glyph] of [['profile','Mi perfil','user'],['chat','Mika','glint'],['manage','Perfiles','deck']]){
+      for(const [key,title,glyph] of [['profile',uiText('Mi perfil'),'user'],['chat','Mika','glint'],['manage',uiText('Perfiles'),'deck']]){
         const entry=btn('ns-link',title,()=>{
           if(key!==tab)go(key)
           else if(tab==='chat')input.focus({preventScroll:true})
@@ -111,18 +112,18 @@
       }
       const group=el('div','ns-switches')
       group.setAttribute('role','group')
-      group.setAttribute('aria-label','Cambiar de perfil')
+      group.setAttribute('aria-label',uiText('Cambiar de perfil'))
       NekoWelcome.navigate(group)
       const others=book.profiles.filter(row=>row.id!==book.active)
-      if(others.length)group.append(el('small','ns-eyebrow','Cambiar a'))
+      if(others.length)group.append(el('small','ns-eyebrow',uiText('Cambiar a')))
       for(const row of others){
         const b=btn('ns-switch',row.name,()=>change({action:'switch',id:row.id}))
         b.dataset.id=row.id
         b.title=row.name
         b.prepend(avatar(row,30));group.append(b)
       }
-      if(book.profiles.length<8)group.append(btn('ns-switch ns-add','Crear perfil',()=>go('edit'),'plus',19))
-      const bottom=btn('ns-link ns-prefs','Preferencias',()=>{close();api.preferences()},'gear',19)
+      if(book.profiles.length<8)group.append(btn('ns-switch ns-add',uiText('Crear perfil'),()=>go('edit'),'plus',19))
+      const bottom=btn('ns-link ns-prefs',uiText('Preferencias'),()=>{close();api.preferences()},'gear',19)
       sidebar.append(card,links,group,bottom)
       group.scrollTop=offset
     }
@@ -152,7 +153,7 @@
         dialog.setAttribute('aria-modal','true')
         sidebar=el('aside','ns-side')
         pane=el('div','ns-pane')
-        const exit=iconButton('Cerrar panel',()=>close(),'close',18,'ns-dismiss')
+        const exit=iconButton(uiText('Cerrar panel'),()=>close(),'close',18,'ns-dismiss')
         dialog.append(sidebar,pane,exit)
         layer.append(dialog)
         layer.onmousedown=e=>{if(e.target===layer)close()}
@@ -187,7 +188,7 @@
       cancel()
       tab=to;editing=person
       dialog.dataset.page=to
-      dialog.setAttribute('aria-label',({profile:'Mi perfil',chat:'Mika · Asistente',manage:'Administrar perfiles',edit:person?'Editar perfil':'Crear perfil'})[to])
+      dialog.setAttribute('aria-label',({profile:uiText('Mi perfil'),chat:uiText('Mika · Asistente'),manage:uiText('Administrar perfiles'),edit:person?uiText('Editar perfil'):uiText('Crear perfil')})[to])
       side()
       pane.removeAttribute('style')
       pane.replaceChildren()
@@ -244,7 +245,7 @@
         locked=false
         const msg=pane.querySelector('.ns-error')||el('div','ns-error')
         msg.setAttribute('role','alert')
-        msg.textContent=String(error?.message||error||'No se pudo guardar el perfil.').replace(/^Error:\s*/,'')
+        msg.textContent=String(error?.message||error||uiText('No se pudo guardar el perfil.')).replace(/^Error:\s*/,'')
         if(!msg.parentNode)pane.prepend(msg)
         dialog.inert=false
         pane.querySelector('.ns-name,.ns-switch,.ns-face')?.focus({preventScroll:true})
@@ -254,7 +255,7 @@
       }
     }
     function manage(){
-      profileTitle(pane,'En este Mac','Perfiles','Cada persona tiene su lista, su progreso, sus ajustes y su propia conversación con Mika.')
+      profileTitle(pane,uiText('En este Mac'),uiText('Perfiles'),uiText('Cada persona tiene su lista, su progreso, sus ajustes y su propia conversación con Mika.'))
       const grid=el('div','ns-people')
       for(const row of book.profiles){
         const own=row.id===book.active
@@ -262,33 +263,33 @@
         const pick=btn('ns-face',row.name,()=>own?go('profile'):change({action:'switch',id:row.id}))
         pick.title=row.name
         pick.prepend(avatar(row,70))
-        pick.append(el('small','',own?'En uso':'Cambiar perfil'))
+        pick.append(el('small','',own?uiText('En uso'):uiText('Cambiar perfil')))
         up(pick,own)
         tile.style.setProperty('--person',A.colors[row.color])
-        tile.append(pick,iconButton('Editar '+row.name,()=>go('edit',row),'gear',16))
+        tile.append(pick,iconButton(uiText('Editar ')+row.name,()=>go('edit',row),'gear',16))
         grid.append(tile)
       }
-      if(book.profiles.length<8)grid.append(btn('ns-create','Crear perfil',()=>go('edit'),'plus',30))
-      pane.append(grid,el('p','ns-muted','Los perfiles comparten esta sesión de macOS. Cualquiera que use Neko puede cambiar de perfil.'))
+      if(book.profiles.length<8)grid.append(btn('ns-create',uiText('Crear perfil'),()=>go('edit'),'plus',30))
+      pane.append(grid,el('p','ns-muted',uiText('Los perfiles comparten esta sesión de macOS. Cualquiera que use Neko puede cambiar de perfil.')))
     }
     function editor(person){
       const owner=person?.id===book.active
       let avatarIndex=person?.avatar??book.profiles.length%8,color=person?.color??book.profiles.length%8
-      const title=person?'Editar perfil':'Crear perfil'
-      profileTitle(pane,'Perfiles',title)
+      const title=person?uiText('Editar perfil'):uiText('Crear perfil')
+      profileTitle(pane,uiText('Perfiles'),title)
       const form=el('form','ns-editor')
       form.noValidate=true
       const line=el('div','ns-fields')
       const preview=el('div','ns-preview')
       const field=el('div','ns-name-field')
-      const label=el('label','','Nombre')
+      const label=el('label','',uiText('Nombre'))
       const input=el('input','ns-name')
       input.id=label.htmlFor='ns-profile-name'
-      input.type='text';input.autocomplete='off';input.value=person?.name||'';input.placeholder='¿Cómo te llamas?'
+      input.type='text';input.autocomplete='off';input.value=person?.name||'';input.placeholder=uiText('¿Cómo te llamas?')
       input.maxLength=24;input.required=true
       field.append(label,input);line.append(preview,field)
       const avatars=NekoWelcome.navigate(el('div','ns-avatars')),colors=NekoWelcome.navigate(el('div','ns-colors'))
-      for(const [group,label] of [[avatars,'Avatar'],[colors,'Color de Neko']]){
+      for(const [group,label] of [[avatars,'Avatar'],[colors,uiText('Color de Neko')]]){
         group.setAttribute('role','group')
         group.setAttribute('aria-label',label)
       }
@@ -306,7 +307,7 @@
       }
       for(let i=0;i<8;i++){
         const face=btn('',A.labels[i],()=>{avatarIndex=i;paint()},'',0,false)
-        const tone=btn('',['Naranja','Rosa','Violeta','Azul','Turquesa','Verde','Dorado','Coral'][i],()=>{color=i;paint()},'',0,false)
+        const tone=btn('',[uiText('Naranja'),uiText('Rosa'),uiText('Violeta'),uiText('Azul'),uiText('Turquesa'),uiText('Verde'),uiText('Dorado'),'Coral'][i],()=>{color=i;paint()},'',0,false)
         tone.style.setProperty('--tone',A.colors[i])
         avatars.append(face);colors.append(tone)
       }
@@ -322,31 +323,31 @@
         error.textContent=''
       }
       const actions=el('div','ns-actions')
-      const save=btn('ns-primary',person?'Guardar cambios':'Crear y entrar',()=>{},'check',18)
+      const save=btn('ns-primary',person?uiText('Guardar cambios'):uiText('Crear y entrar'),()=>{},'check',18)
       save.type='submit'
-      actions.append(btn('ns-quiet','Cancelar',()=>go(owner?'profile':'manage')),save)
+      actions.append(btn('ns-quiet',uiText('Cancelar'),()=>go(owner?'profile':'manage')),save)
       form.onsubmit=e=>{
         e.preventDefault()
         const name=input.value.trim()
         if(!name){
           input.setAttribute('aria-invalid','true')
-          error.textContent='Escribe un nombre para este perfil.'
+          error.textContent=uiText('Escribe un nombre para este perfil.')
           input.focus()
           return
         }
         change({action:person?'edit':'create',id:person?.id,name,avatar:avatarIndex,color})
       }
-      form.append(line,el('h3','','Elige tu avatar'),avatars,el('h3','','Color de Neko'),colors,actions)
+      form.append(line,el('h3','',uiText('Elige tu avatar')),avatars,el('h3','',uiText('Color de Neko')),colors,actions)
       if(person&&!owner&&person.id!=='main'){
         const removal=el('div','ns-removal')
-        const ask=btn('ns-danger','Eliminar perfil',()=>{
-          removal.replaceChildren(el('p','','Se borrarán los datos locales de '+person.name+', incluidas las descargas y el chat. Si vinculaste una cuenta, guarda su clave antes. Al borrar el perfil perderás el acceso local, pero la copia en la nube seguirá disponible.'),
-            btn('ns-quiet','Conservar',()=>{removal.replaceChildren(ask);ask.focus()}),btn('ns-danger','Eliminar definitivamente',()=>change({action:'delete',id:person.id}),'clear',18))
+        const ask=btn('ns-danger',uiText('Eliminar perfil'),()=>{
+          removal.replaceChildren(el('p','',uiText('Se borrarán los datos locales de ')+person.name+uiText(', incluidas las descargas y el chat. Si vinculaste una cuenta, guarda su clave antes. Al borrar el perfil perderás el acceso local, pero la copia en la nube seguirá disponible.')),
+            btn('ns-quiet',uiText('Conservar'),()=>{removal.replaceChildren(ask);ask.focus()}),btn('ns-danger',uiText('Eliminar definitivamente'),()=>change({action:'delete',id:person.id}),'clear',18))
           removal.querySelector('.ns-quiet').focus({preventScroll:true})
           removal.scrollIntoView({block:'nearest'})
         },'clear',17)
         removal.append(ask);form.append(removal)
-      }else if(person)form.append(el('p','ns-muted',person.id==='main'?'Este es el perfil principal.':'Para eliminar este perfil, cambia primero a otro.'))
+      }else if(person)form.append(el('p','ns-muted',person.id==='main'?uiText('Este es el perfil principal.'):uiText('Para eliminar este perfil, cambia primero a otro.')))
       pane.append(form)
     }
     function flush(){
@@ -366,13 +367,13 @@
       for(const n of document.querySelectorAll('.ns-vote'))n.update?.()
     }
     function voteButton(item,key,compact=false){
-      const name=key==='likes'?'Me gusta':'No me interesa'
+      const name=key==='likes'?uiText('Me gusta'):uiText('No me interesa')
       const b=btn('ns-vote '+(compact?'ns-icon':''),name,()=>vote(item,key),key==='likes'?'heart':'eyeOff',17,!compact)
       b.dataset.vote=key
       b.update=()=>{
         const active=state[key].some(row=>T.same(row,item))
         up(b,active)
-        const label=active?'Quitar «'+name+'»':name
+        const label=active?uiText('Quitar «')+name+'»':name
         b.title=label
         b.setAttribute('aria-label',label+' · '+item.title)
       }
@@ -381,8 +382,8 @@
     }
     function opinions(item,reviews){
       const line=el('div','ns-opinions')
-      line.append(voteButton(item,'likes'),voteButton(item,'dislikes'),btn('ns-similar','Más como este',()=>api.similar(item),'glint',17))
-      const analyze=btn('nr-read','Análisis de Mika',()=>{
+      line.append(voteButton(item,'likes'),voteButton(item,'dislikes'),btn('ns-similar',uiText('Más como este'),()=>api.similar(item),'glint',17))
+      const analyze=btn('nr-read',uiText('Análisis de Mika'),()=>{
         if(line.reader){
           line.reader.cancel()
           line.reader=null
@@ -403,9 +404,9 @@
       const info=el('div','ns-welcome')
       const created=p.created?.split('-').reverse().join('/')
       const actions=el('div','ns-profile-actions')
-      actions.append(btn('ns-outline','Editar perfil',()=>go('edit',p),'gear',16),
-        btn('nr-interview','Configurar con Mika',()=>introduce(true),'glint',16))
-      info.append(el('span','ns-eyebrow',created?'Perfil creado el '+created:'En este Mac'),el('h2','',p.name),actions)
+      actions.append(btn('ns-outline',uiText('Editar perfil'),()=>go('edit',p),'gear',16),
+        btn('nr-interview',uiText('Configurar con Mika'),()=>introduce(true),'glint',16))
+      info.append(el('span','ns-eyebrow',created?uiText('Perfil creado el ')+created:uiText('En este Mac')),el('h2','',p.name),actions)
       const badge=el('div','ns-crest')
       badge.setAttribute('aria-hidden','true')
       badge.append(avatar(p,212))
@@ -414,14 +415,14 @@
       const summary=el('div','ns-overview')
       const reason=el('p')
       reason.setAttribute('role','status')
-      const explore=btn('ns-more','Ver sugerencias',()=>open('chat','Recomiéndame algo según mis gustos'),'right',16)
+      const explore=btn('ns-more',uiText('Ver sugerencias'),()=>open('chat',uiText('Recomiéndame algo según mis gustos')),'right',16)
       const tags=NekoWelcome.navigate(el('div','ns-tags'))
       tags.setAttribute('role','group')
       const paused=new Set()
-      const formats={any:'Ambos',series:'Series',movie:'Películas'}
-      const modeNames={genres:'Priorizar',avoidGenres:'Evitar'}
+      const formats={any:uiText('Ambos'),series:'Series',movie:uiText('Películas')}
+      const modeNames={genres:uiText('Priorizar'),avoidGenres:uiText('Evitar')}
       let mode='genres',last=null,tip=null
-      const undo=btn('ns-undo','Deshacer',()=>{
+      const undo=btn('ns-undo',uiText('Deshacer'),()=>{
         if(!last)return
         const {before,trigger}=last
         Object.assign(state,before)
@@ -429,7 +430,7 @@
         save()
         ;(trigger?.isConnected?trigger:explore).focus({preventScroll:true})
       },'back',16)
-      const accept=btn('ns-apply','Aplicar sugerencia',()=>{
+      const accept=btn('ns-apply',uiText('Aplicar sugerencia'),()=>{
         if(!tip)return
         const {key,value}=tip
         if(key==='genres')mode='genres'
@@ -444,31 +445,31 @@
         return node
       }
       const formatRow=el('div','ns-row-title ns-formats')
-      const formatChoices=group('Formato preferido')
+      const formatChoices=group(uiText('Formato preferido'))
       for(const [value,label] of Object.entries(formats)){
         const choose=btn('ns-format',label,()=>apply('preferredFormat',value,choose),
           {series:'episodes',movie:'cinema',any:'deck'}[value],16)
         choose.dataset.format=value
         formatChoices.append(choose)
       }
-      formatRow.append(el('h3','','Formato favorito'),formatChoices)
+      formatRow.append(el('h3','',uiText('Formato favorito')),formatChoices)
       const header=el('div','ns-row-title')
-      const modes=group('Cómo ajustar mis géneros')
+      const modes=group(uiText('Cómo ajustar mis géneros'))
       for(const [key,label] of Object.entries(modeNames)){
         const button=btn('ns-mode',label,()=>{mode=key;choices()},key==='genres'?'heart':'eyeOff',15)
         button.dataset.mode=key
         modes.append(button)
       }
-      header.append(el('h3','','Mis géneros'),modes)
+      header.append(el('h3','',uiText('Mis géneros')),modes)
       for(const g of T.genres){
-        const choice=btn('ns-chip',g,()=>apply(mode,g,choice))
+        const choice=btn('ns-chip',uiText(g),()=>apply(mode,g,choice))
         choice.dataset.genre=g
         choice.prepend(NekoWelcome.emblem(g),icon('check',13),icon('eyeOff',14))
         tags.append(choice)
       }
       const hints=el('div','nr-hints')
       const preferencesText=el('div','nr-criteria')
-      hints.append(preferencesText,el('small','','Guardado automático'))
+      hints.append(preferencesText,el('small','',uiText('Guardado automático')))
       pane.append(title,stats,summary,formatRow,header,tags,hints)
       function choices(){
         for(const b of formatChoices.children)up(b,b.dataset.format===state.preferredFormat)
@@ -477,22 +478,22 @@
           up(b,key===mode)
           const label=modeNames[key]
           b.querySelector('span').textContent=label+' · '+state[key].length
-          b.setAttribute('aria-label',label+' géneros, '+state[key].length+' elegidos')
+          b.setAttribute('aria-label',label+uiText(' géneros, ')+state[key].length+uiText(' elegidos'))
         }
-        tags.setAttribute('aria-label',mode==='genres'?'Géneros que prefiero':'Géneros que prefiero evitar')
+        tags.setAttribute('aria-label',mode==='genres'?uiText('Géneros que prefiero'):uiText('Géneros que prefiero evitar'))
         tags.dataset.mode=mode
         for(const b of tags.children){
           const g=b.dataset.genre
           const key=state.genres.includes(g)?'genres':state.avoidGenres.includes(g)?'avoidGenres':''
           b.dataset.choice=key
           up(b,key===mode)
-          const label=key&&mode!==key?'Pasar '+g+' de «'+modeNames[key]+'» a «'+modeNames[mode]+'»':modeNames[mode]+' '+g
+          const label=key&&mode!==key?uiText('Pasar ')+g+uiText(' de «')+modeNames[key]+uiText('» a «')+modeNames[mode]+'»':modeNames[mode]+' '+g
           b.setAttribute('aria-label',label)
-          b.title=key===mode?'Quitar '+g+' de «'+modeNames[key]+'»':label
+          b.title=key===mode?uiText('Quitar ')+g+uiText(' de «')+modeNames[key]+'»':label
         }
-        const avoid=state.avoidGenres.map(g=>g.toLowerCase())
-        preferencesText.textContent=avoid.length?'Evitar '+avoid.join(', ')+'.':
-          mode==='genres'?'Tus elecciones guían las sugerencias.':'Marca los géneros que no quieres en las sugerencias.'
+        const avoid=state.avoidGenres.map(g=>uiText(g).toLowerCase())
+        preferencesText.textContent=avoid.length?uiText('Evitar ')+avoid.join(', ')+'.':
+          mode==='genres'?uiText('Tus elecciones guían las sugerencias.'):uiText('Marca los géneros que no quieres en las sugerencias.')
       }
       function apply(key,value,trigger){
         if(key==='preferredFormat'&&state.preferredFormat===value)return
@@ -502,9 +503,9 @@
         const format=key==='preferredFormat'
         paused.add(format?'format':value)
         let message
-        if(format)message=value==='any'?'Series y películas tienen la misma prioridad.':'Mika dará prioridad a las '+formats[value].toLowerCase()+'.'
-        else if(patch[key].includes(value))message=key==='genres'?'Añadiste '+value+' a tus géneros.':'Mika evitará '+value.toLowerCase()+' en las sugerencias.'
-        else message=key==='genres'?'Quitaste '+value+' de tus géneros.':'Mika puede volver a sugerirte '+value.toLowerCase()+'.'
+        if(format)message=value==='any'?uiText('Series y películas tienen la misma prioridad.'):uiText('Mika dará prioridad a las ')+formats[value].toLowerCase()+'.'
+        else if(patch[key].includes(value))message=key==='genres'?uiText('Añadiste ')+uiText(value)+uiText(' a tus géneros.'):uiText('Mika evitará ')+uiText(value).toLowerCase()+uiText(' en las sugerencias.')
+        else message=key==='genres'?uiText('Quitaste ')+uiText(value)+uiText(' de tus géneros.'):uiText('Mika puede volver a sugerirte ')+uiText(value).toLowerCase()+'.'
         last={before,trigger,message}
         Object.assign(state,patch)
         save()
@@ -517,12 +518,12 @@
       function update(){
         const analysis=T.analyze(state)
         stats.replaceChildren()
-        for(const [key,text,glyph] of [['saved','En mi lista','library'],['finished','Finalizados','check'],['inProgress','En curso','history'],['likes','Me gustan','heart']]){
+        for(const [key,text,glyph] of [['saved',uiText('En mi lista'),'library'],['finished',uiText('Finalizados'),'check'],['inProgress',uiText('En curso'),'history'],['likes',uiText('Me gustan'),'heart']]){
           const stat=el('div','ns-stat')
           stat.append(icon(glyph,15),el('b','',String(analysis[key])),el('span','',text))
           stats.append(stat)
         }
-        stats.title='Anime · Finalizados incluye episodios y películas del historial'
+        stats.title=uiText('Anime · Finalizados incluye episodios y películas del historial')
         choices()
         tip=last?null:NekoSignals.suggest(state,{analysis,paused,decorate:knowledge?.decorate})
         if(tip){
@@ -547,7 +548,7 @@
       const refresh=()=>{
         const expanded=new Set([...signals.querySelectorAll('details[open]')].map(el=>el.dataset.key))
         signals.replaceChildren()
-        for(const [key,heading] of [['likes','Me gustan'],['dislikes','No me interesan']]){
+        for(const [key,heading] of [['likes',uiText('Me gustan')],['dislikes',uiText('No me interesan')]]){
           const records=state[key]
           if(!records.length)continue
           const group=el('details','ns-data')
@@ -557,7 +558,7 @@
           group.append(head)
           for(const item of records){
             const line=el('div','ns-data-row')
-            line.append(btn('ns-title',item.title,()=>show(item)),iconButton('Quitar '+item.title,()=>{
+            line.append(btn('ns-title',item.title,()=>show(item)),iconButton(uiText('Quitar ')+item.title,()=>{
               const index=records.indexOf(item)
               vote(item,key);refresh();update()
               const remaining=signals.querySelectorAll('[data-key="'+key+'"] .ns-icon')
@@ -572,7 +573,7 @@
       }
       refresh()
       const controls=el('div','ns-controls')
-      controls.append(el('h3','','Mika y mi privacidad'))
+      controls.append(el('h3','',uiText('Mika y mi privacidad')))
       const flag=(key,label,note)=>{
         const b=btn('ns-flag',label,()=>{
           state[key]=!state[key]
@@ -589,7 +590,7 @@
             if(!state.assistantAI){radar.forget();dirty=true;call('knowledge','release').catch(()=>{})}
             const label=controls.querySelector('.ns-reference small')
             if(label)knowledge.status().then(report=>{
-              if(report.info&&label.isConnected)label.textContent=label.textContent.replace(/^[^·]+/,state.assistantAI&&report.semantic?'Nombres, temas y búsqueda semántica ':'Nombres y temas ')
+              if(report.info&&label.isConnected)label.textContent=label.textContent.replace(/^[^·]+/,state.assistantAI&&report.semantic?uiText('Nombres, temas y búsqueda semántica '):uiText('Nombres y temas '))
             })
           }
           persist()
@@ -606,14 +607,14 @@
         b.setAttribute('aria-checked',String(state[key]))
         controls.append(b)
       }
-      flag('learning','Aprender de mi actividad','Usa Mi lista, lo que terminas y los inicios que dejas pendientes. Al apagarlo se borran las señales de abandono.')
-      flag('assistantAI','Usar IA en Mika','Interpreta tus preguntas y personaliza el inicio. Apple Intelligence trabaja en tu dispositivo cuando está disponible.')
-      flag('assistantCloud','Análisis en línea','Neko puede enviar tu pregunta y fichas públicas a OpenAI o Anthropic. Mika combina el resultado con tus gustos en este dispositivo.')
+      flag('learning',uiText('Aprender de mi actividad'),uiText('Usa Mi lista, lo que terminas y los inicios que dejas pendientes. Al apagarlo se borran las señales de abandono.'))
+      flag('assistantAI',uiText('Usar IA en Mika'),uiText('Interpreta tus preguntas y personaliza el inicio. Apple Intelligence trabaja en tu dispositivo cuando está disponible.'))
+      flag('assistantCloud',uiText('Análisis en línea'),uiText('Neko puede enviar tu pregunta y fichas públicas a OpenAI o Anthropic. Mika combina el resultado con tus gustos en este dispositivo.'))
       const usage=el('div','ns-quota')
       const meter=el('div','ns-ink-meter')
       const pending=el('div','ns-quota-label')
       const scope=el('small','')
-      const refreshQuota=iconButton('Actualizar cupo de Mika',updateQuota,'refresh',17)
+      const refreshQuota=iconButton(uiText('Actualizar cupo de Mika'),updateQuota,'refresh',17)
       meter.setAttribute('aria-hidden','true')
       pending.setAttribute('role','status')
       pending.setAttribute('aria-atomic','true')
@@ -627,41 +628,41 @@
         refreshQuota.disabled=true
         meter.hidden=true
         usage.dataset.status='loading'
-        pending.textContent='Consultando el cupo de Mika…'
+        pending.textContent=uiText('Consultando el cupo de Mika…')
         const result=await call('secondOpinion','usage').then(JSON.parse).catch(()=>null)
         if(revision!==ticket||!usage.isConnected)return
         refreshQuota.disabled=false
         const quota=NekoMika.quota(result)
         if(!quota){
           usage.dataset.status='error'
-          pending.textContent=NekoMika.cloudMessage(result?.code)||'No pude consultar el cupo. Mika sigue disponible en este dispositivo.'
+          pending.textContent=NekoMika.cloudMessage(result?.code)||uiText('No pude consultar el cupo. Mika sigue disponible en este dispositivo.')
           return
         }
         usage.dataset.status=quota.fraction===0?'empty':quota.available?'ready':'paused'
-        const label=quota.available||!quota.fraction?quota.label:'Análisis en línea en pausa · '+quota.label
+        const label=quota.available||!quota.fraction?quota.label:uiText('Análisis en línea en pausa · ')+quota.label
         scope.textContent=quota.hint
         pending.replaceChildren(el('strong','',label),scope)
         meter.style.setProperty('--remaining',quota.fraction*100+'%')
         meter.hidden=false
       }
-      flag('rememberChat','Guardar conversación','Conserva los últimos 12 intercambios en el perfil. Al apagarlo se elimina la copia guardada.')
-      controls.append(el('p','ns-muted','Actividad y sugerencias de anime. Se excluyen las fichas +18. Al buscar o filtrar, los catálogos reciben el título o los filtros.'))
+      flag('rememberChat',uiText('Guardar conversación'),uiText('Conserva los últimos 12 intercambios en el perfil. Al apagarlo se elimina la copia guardada.'))
+      controls.append(el('p','ns-muted',uiText('Actividad y sugerencias de anime. Se excluyen las fichas +18. Al buscar o filtrar, los catálogos reciben el título o los filtros.')))
       async function legacyKeys(){
         const legacy=await call('secondOpinion','legacy').catch(()=>null)
         if(legacy!=='true'||!controls.isConnected)return
-        const note=el('small','',globalThis.nekoPhone?'Mika ya no usa las claves guardadas en este perfil.':'Mika ya no usa las claves guardadas en este Mac. Se borrarán para todos los perfiles.')
+        const note=el('small','',globalThis.nekoPhone?uiText('Mika ya no usa las claves guardadas en este perfil.'):uiText('Mika ya no usa las claves guardadas en este Mac. Se borrarán para todos los perfiles.'))
         note.setAttribute('role','status')
-        const forget=btn('ns-outline ns-forget-api','Borrar claves antiguas',async()=>{
+        const forget=btn('ns-outline ns-forget-api',uiText('Borrar claves antiguas'),async()=>{
           forget.disabled=true
           try{
             if(await call('secondOpinion','forget')!=='true')throw Error()
             radar.forgetReadings?.()
             brain.forget()
             forget.remove()
-            note.textContent='Se borraron las claves antiguas. Tus análisis en línea siguen con la misma configuración.'
+            note.textContent=uiText('Se borraron las claves antiguas. Tus análisis en línea siguen con la misma configuración.')
           }catch{
             forget.disabled=false
-            note.textContent='No se pudieron borrar las claves. Vuelve a intentarlo.'
+            note.textContent=uiText('No se pudieron borrar las claves. Vuelve a intentarlo.')
           }
         },'remove',16)
         const actions=el('div','ns-api-session')
@@ -670,18 +671,18 @@
       }
       if(knowledge){
         const local=el('div','ns-reference')
-        const version=el('small','','Leyendo índice local…')
+        const version=el('small','',uiText('Leyendo índice local…'))
         local.append(icon('library',21),version)
         controls.append(local)
         knowledge.status().then(report=>{
           if(!local.isConnected)return
           const info=report.info
-          if(!info){version.textContent='Índice local no disponible. Las búsquedas en los catálogos siguen activas.';return}
-          const count=Number(info.cards).toLocaleString('es-CO')
-          const label=state.assistantAI&&report.semantic?'Nombres, temas y búsqueda semántica':'Nombres y temas'
+          if(!info){version.textContent=uiText('Índice local no disponible. Las búsquedas en los catálogos siguen activas.');return}
+          const count=Number(info.cards).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO')
+          const label=state.assistantAI&&report.semantic?uiText('Nombres, temas y búsqueda semántica'):uiText('Nombres y temas')
           const date=info.date.split('-').reverse().join('/')
-          version.textContent=label+' · '+count+' fichas de referencia en este Mac. Base de manami-project del '+date+'. La disponibilidad se comprueba en los catálogos.'
-          local.title='Anime Offline Database · ODbL 1.0 y DbCL 1.0'
+          version.textContent=label+' · '+count+uiText(' fichas de referencia en este Mac. Base de manami-project del ')+date+'. La disponibilidad se comprueba en los catálogos.'
+          local.title=uiText('Anime Offline Database · ODbL 1.0 y DbCL 1.0')
         })
       }
       pane.append(signals,controls)
@@ -696,10 +697,10 @@
     function result(row){
       const {item,reason}=row
       const card=el('article','ns-pick')
-      const face=btn('ns-open','Ver ficha de '+item.title,()=>show(item),'',0,false)
+      const face=btn('ns-open',uiText('Ver ficha de ')+item.title,()=>show(item),'',0,false)
       const label=el('span')
       label.append(el('strong','',item.title))
-      const type=({tv:'Serie',pelicula:'Película',ova:'OVA'})[item.type?.toLowerCase()]||item.type
+      const type=({tv:uiText('Serie'),pelicula:uiText('Película'),ova:'OVA'})[item.type?.toLowerCase()]||uiText(item.type)
       const meta=[type,item.year,item.runtime].filter(Boolean).join(' · ')
       if(meta)label.append(el('small','',meta))
       label.append(el('span','ns-reason',reason))
@@ -708,7 +709,7 @@
       const save=iconButton('',()=>{toggle(item);dirty=true;refresh()},'addList')
       function refresh(){
         const yes=saved(item)
-        save.title=(yes?'Quitar de Mi lista':'Añadir a Mi lista')+' · '+item.title
+        save.title=(yes?uiText('Quitar de Mi lista'):uiText('Añadir a Mi lista'))+' · '+item.title
         save.setAttribute('aria-label',save.title)
         save.replaceChildren(icon(yes?'inList':'addList',19))
         up(save,yes)
@@ -717,19 +718,19 @@
       save.classList.add('ns-save')
       refresh()
       actions.append(save,voteButton(item,'likes',true),voteButton(item,'dislikes',true),
-        iconButton('Más como '+item.title,()=>send('Algo como '+item.title,item),'related'))
+        iconButton(uiText('Más como ')+item.title,()=>send(uiText('Algo como ')+item.title,item),'related'))
       card.append(face,actions)
       return card
     }
     let feed,input,submit,waiting,clear,mode,latest
     const informed=new Set()
     function status(){
-      if(!state.assistantAI)return 'Catálogo · IA desactivada'
-      if(state.assistantCloud)return 'Tu perfil · Análisis en línea'
-      return ({available:'Tu perfil y tus gustos · En este Mac',disabled:'Tu catálogo · IA local desactivada',
-        downloading:'Preparando la IA en el Mac',unsupported:'Búsqueda en el catálogo'})[globalThis.companionStatus]||'Tu catálogo'
+      if(!state.assistantAI)return uiText('Catálogo · IA desactivada')
+      if(state.assistantCloud)return uiText('Tu perfil · Análisis en línea')
+      return ({available:uiText('Tu perfil y tus gustos · En este Mac'),disabled:uiText('Tu catálogo · IA local desactivada'),
+        downloading:uiText('Preparando la IA en el Mac'),unsupported:uiText('Búsqueda en el catálogo')})[globalThis.companionStatus]||uiText('Tu catálogo')
     }
-    // Se dibuja al abrir una conversación vacía. Las siluetas son de Neko.
+    // Draw it when opening an empty conversation. Neko supplies the silhouettes.
     function skyline(){
       const skyline=document.createElementNS('http://www.w3.org/2000/svg','svg')
       for(const [k,v] of Object.entries({class:'ns-skyline',viewBox:'0 0 640 170',preserveAspectRatio:'xMidYMid slice','aria-hidden':'true',focusable:'false'}))skyline.setAttribute(k,v)
@@ -753,11 +754,11 @@
       const text=el('div')
       mode=el('small','',status())
       text.append(el('h2','','Mika'),mode)
-      clear=iconButton('Borrar conversación',()=>{
+      clear=iconButton(uiText('Borrar conversación'),()=>{
         const confirm=el('div','ns-confirm')
-        confirm.append(el('span','','¿Borrar la conversación de este perfil?'),
-          btn('ns-quiet','Cancelar',()=>{confirm.remove();clear.hidden=false;clear.focus()}),
-          btn('ns-danger','Borrar',()=>{cancel();thread=[];state.conversation=[];draft='';input.value='';brain.forget();dirty=true;persist();go('chat')}))
+        confirm.append(el('span','',uiText('¿Borrar la conversación de este perfil?')),
+          btn('ns-quiet',uiText('Cancelar'),()=>{confirm.remove();clear.hidden=false;clear.focus()}),
+          btn('ns-danger',uiText('Borrar'),()=>{cancel();thread=[];state.conversation=[];draft='';input.value='';brain.forget();dirty=true;persist();go('chat')}))
         clear.hidden=true
         header.after(confirm)
         confirm.querySelector('button').focus()
@@ -766,11 +767,11 @@
       feed=el('div','ns-feed')
       feed.tabIndex=0
       feed.setAttribute('role','log')
-      feed.setAttribute('aria-label','Conversación con Mika')
+      feed.setAttribute('aria-label',uiText('Conversación con Mika'))
       feed.setAttribute('aria-live','polite')
       const composer=el('form','ns-form')
       input=el('input','ns-input')
-      input.placeholder='¿Qué te gustaría ver?'
+      input.placeholder=uiText('¿Qué te gustaría ver?')
       input.addEventListener('input',()=>{
         const value=input.value.trim()
         if(!prepared&&brain.available()&&value&&!dialog.classList.contains('thinking')&&!T.privateMessage(value)){
@@ -778,9 +779,9 @@
           call('companion','prewarm').catch(()=>{})
         }
       })
-      input.setAttribute('aria-label','Preguntar a Mika')
+      input.setAttribute('aria-label',uiText('Preguntar a Mika'))
       input.autocomplete='off';input.maxLength=420;input.value=draft
-      submit=iconButton('Enviar mensaje',()=>{},'right',21,'ns-send')
+      submit=iconButton(uiText('Enviar mensaje'),()=>{},'right',21,'ns-send')
       submit.type='submit'
       composer.append(input,submit)
       input.onkeydown=e=>{
@@ -792,7 +793,7 @@
         else send(input.value,input.nekoReference?.message===input.value?input.nekoReference.reference:null,true)
       }
       const dock=el('div','ns-dock')
-      latest=btn('ns-latest','Volver al último mensaje',()=>{
+      latest=btn('ns-latest',uiText('Volver al último mensaje'),()=>{
         feed.focus({preventScroll:true})
         revealLatest()
       },'down',16)
@@ -800,18 +801,18 @@
       latest.hidden=true
       feed.addEventListener('scroll',updateLatest,{passive:true})
       const shortcuts=NekoWelcome.navigate(el('div','ns-prompts'))
-      for(const [label,q,glyph] of [['Para mí','Recomiéndame algo según mis gustos','glint'],['Mis gustos','Analiza mis gustos','heart'],
-         ['Mi lista','¿Qué tengo en mi lista?','library'],['Continuar','¿Qué puedo seguir viendo?','history'],['Tendencias','¿Qué está en tendencia?','bolt']]){
+      for(const [label,q,glyph] of [[uiText('Para mí'),uiText('Recomiéndame algo según mis gustos'),'glint'],[uiText('Mis gustos'),uiText('Analiza mis gustos'),'heart'],
+         [uiText('Mi lista'),uiText('¿Qué tengo en mi lista?'),'library'],[uiText('Continuar'),uiText('¿Qué puedo seguir viendo?'),'history'],[uiText('Tendencias'),uiText('¿Qué está en tendencia?'),'bolt']]){
         shortcuts.append(btn('',label,()=>send(q),glyph,15))
       }
-      const hint=el('small','ns-hint',state.rememberChat?'Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.':'Conversación temporal. Se borra al cerrar el panel.')
+      const hint=el('small','ns-hint',state.rememberChat?uiText('Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.'):uiText('Conversación temporal. Se borra al cerrar el panel.'))
       dock.append(latest,shortcuts,composer)
       if(state.assistantAI&&state.assistantCloud&&!informed.has(book.active)){
         const disclosure=el('div','ns-disclosure')
-        const note=el('small','','Para analizar tu pregunta, Neko puede enviarla a OpenAI o Anthropic junto con fichas públicas.')
+        const note=el('small','',uiText('Para analizar tu pregunta, Neko puede enviarla a OpenAI o Anthropic junto con fichas públicas.'))
         note.id='ns-online-notice'
         input.setAttribute('aria-describedby',note.id)
-        const local=btn('','Solo local',()=>{
+        const local=btn('',uiText('Solo local'),()=>{
           if(dialog.classList.contains('thinking'))return
           state.assistantCloud=false
           dirty=true
@@ -820,9 +821,9 @@
           const pending=input.nekoReference
           go('chat')
           input.nekoReference=pending
-          api.notice('Análisis en línea desactivado. Puedes volver a activarlo en Mi perfil.')
+          api.notice(uiText('Análisis en línea desactivado. Puedes volver a activarlo en Mi perfil.'))
         },'remove',14)
-        local.title='Desactivar los análisis en línea para este perfil'
+        local.title=uiText('Desactivar los análisis en línea para este perfil')
         disclosure.append(note,local)
         dock.append(disclosure)
       }
@@ -833,7 +834,7 @@
         const hero=el('div','ns-hello')
         const scene=el('div','ns-night')
         scene.append(skyline(),mika(110))
-        hero.append(scene,el('h2','',p.name==='Mi perfil'?'¿Qué vemos hoy?':'¿Qué vemos, '+p.name+'?'))
+        hero.append(scene,el('h2','',p.name==='Mi perfil'?uiText('¿Qué vemos hoy?'):uiText('¿Qué vemos, ')+p.name+'?'))
         const examples=NekoWelcome.navigate(el('div','ns-examples'))
         for(const question of brain.examples()){
           const b=btn('',question,()=>send(question))
@@ -880,24 +881,24 @@
       turn.dataset.route=t.route||t.plan?.intent||'chat'
       turn.dataset.orchestrated=String(!!t.orchestrated)
       const signature=el('div','ns-speaker')
-      const meta=el('small','ns-context',({recap:'Sin spoilers',guide:'Guía de Neko',identify:'Por tus pistas',facts:'Datos de la ficha',ratings:'Valoraciones',compare:'Cara a cara',related:'En la misma línea',save:'Mi lista',profile:'Para ti',focus:'Tu elección',
-        saved:'Mi lista',continue:'Retomar',trending:'En tendencia',taste:'Tus gustos',similar:'Para descubrir'})[t.route]||'')
-      signature.title=(t.route==='facts'?(t.engine==='apple'?'Interpretado con Apple Intelligence · ':'')+'Consulta del índice local':t.route==='ratings'?'Valoraciones de Neko'+(t.lens?' · Lectura con Apple Intelligence':'')+(t.ratings?.basis?.length?' · '+t.ratings.basis.map(k=>NekoRatings.names[k]).join(', '):''):t.engine==='apple'?'Interpretado con Apple Intelligence':'Selección por datos del catálogo')+
-        (t.orchestrated?' · Servidor local de Mika':'')+(t.fallback?' · No se completó la interpretación local':'')
+      const meta=el('small','ns-context',({recap:uiText('Sin spoilers'),guide:uiText('Guía de Neko'),identify:uiText('Por tus pistas'),facts:uiText('Datos de la ficha'),ratings:uiText('Valoraciones'),compare:uiText('Cara a cara'),related:uiText('En la misma línea'),save:uiText('Mi lista'),profile:uiText('Para ti'),focus:uiText('Tu elección'),
+        saved:uiText('Mi lista'),continue:uiText('Retomar'),trending:uiText('En tendencia'),taste:uiText('Tus gustos'),similar:uiText('Para descubrir')})[t.route]||'')
+      signature.title=(t.route==='facts'?(t.engine==='apple'?uiText('Interpretado con Apple Intelligence · '):'')+uiText('Consulta del índice local'):t.route==='ratings'?uiText('Valoraciones de Neko')+(t.lens?uiText(' · Lectura con Apple Intelligence'):'')+(t.ratings?.basis?.length?' · '+t.ratings.basis.map(k=>NekoRatings.names[k]).join(', '):''):t.engine==='apple'?uiText('Interpretado con Apple Intelligence'):uiText('Selección por datos del catálogo'))+
+        (t.orchestrated?uiText(' · Servidor local de Mika'):'')+(t.fallback?uiText(' · No se completó la interpretación local'):'')
       signature.append(mika(26),el('strong','','Mika'))
       if(meta.textContent)signature.append(meta)
-      const label=({semantic:'Búsqueda semántica',alias:'Alias local',topics:'Índice local'})[t.evidence]
+      const label=({semantic:uiText('Búsqueda semántica'),alias:uiText('Alias local'),topics:uiText('Índice local')})[t.evidence]
       if(label){
         const marker=el('small','ns-evidence',label)
-        marker.title='La selección incluye una coincidencia del índice de referencia de Neko.'
+        marker.title=uiText('La selección incluye una coincidencia del índice de referencia de Neko.')
         signature.append(marker)
       }
       feed.querySelector('.mk-compare-now')?.remove()
       feed.querySelector('.mk-follow')?.remove()
       insight?.close();insight=null
       if(t.items.length>1&&!['compare','ratings','facts'].includes(t.layout)&&!t.items.some(r=>r.item.source==='index')){
-        const action=btn('mk-compare-now','Comparar',()=>send('Compara estas opciones'),'deck',16)
-        action.title='Comparar estas opciones'
+        const action=btn('mk-compare-now',uiText('Comparar'),()=>send(uiText('Compara estas opciones')),'deck',16)
+        action.title=uiText('Comparar estas opciones')
         signature.append(action)
       }
       const response=el('p','',t.answer)
@@ -906,30 +907,30 @@
       if(route){
         const remote=route.used==='openai'||route.used==='anthropic'
         const apple=route.status==='ok'
-        const name=remote?(route.managed?'Mika en línea':'Análisis ampliado'):apple?'IA local':route.status==='disabled'?'IA desactivada':'Solo catálogo'
+        const name=remote?(route.managed?uiText('Mika en línea'):uiText('Análisis ampliado')):apple?uiText('IA local'):route.status==='disabled'?uiText('IA desactivada'):uiText('Solo catálogo')
         const info=el('div','ns-route-info')
         const model=remote?(route.used==='openai'?'OpenAI':'Anthropic')+' · '+route.version:''
-        const explanation=route.status==='episode'&&!remote?'Usé el progreso guardado para continuar.':route.status==='episode'?'Solo se usó la sinopsis del episodio indicado, verificada en MyAnimeList a través de Tenrai.':apple?'Apple Intelligence interpretó tu pregunta en este Mac.':
-          route.status==='disabled'?'La IA está desactivada en este perfil.':
-          route.status==='declined'?'Apple Intelligence declinó esta consulta. Mika usó los datos locales sin reenviarla a otro modelo.':
-          route.status==='failed'?'El modelo local no completó la consulta.':'Apple Intelligence no está disponible en este Mac.'
-        const trace=({reviewed:'Contrasté las obras candidatas con tu descripción usando el modelo local.',converged:'La propuesta del modelo coincide con el significado de la sinopsis.',translated:'Encontré una coincidencia al consultar sinopsis en inglés.',supported:'Las pistas del catálogo respaldan la propuesta del modelo.',index:'La coincidencia proviene del índice local.',uncertain:'No había suficientes pistas para identificar una obra.'})[route.match]
-        const source=({guide:'Usé los ajustes disponibles en esta versión de Neko.',identify:trace||'Contrasté tu descripción con las pistas, los títulos y las ediciones del índice local.',facts:'Los datos proceden del índice de Neko.',ratings:'Neko calculó las notas con las fuentes indicadas.',continue:'Usé el progreso guardado en este perfil.',saved:'Consulté tu lista.',search:'Busqué las fichas en el catálogo.'})[t.route]
-        const outcome=remote?(route.cached?'Se recuperó el análisis guardado.':route.status==='episode'?'El historial se quedó en este dispositivo.':'Mika usó tu pregunta y las referencias públicas disponibles.'):
+        const explanation=route.status==='episode'&&!remote?uiText('Usé el progreso guardado para continuar.'):route.status==='episode'?uiText('Solo se usó la sinopsis del episodio indicado, verificada en MyAnimeList a través de Tenrai.'):apple?uiText('Apple Intelligence interpretó tu pregunta en este Mac.'):
+          route.status==='disabled'?uiText('La IA está desactivada en este perfil.'):
+          route.status==='declined'?uiText('Apple Intelligence declinó esta consulta. Mika usó los datos locales sin reenviarla a otro modelo.'):
+          route.status==='failed'?uiText('El modelo local no completó la consulta.'):uiText('Apple Intelligence no está disponible en este Mac.')
+        const trace=({reviewed:uiText('Contrasté las obras candidatas con tu descripción usando el modelo local.'),converged:uiText('La propuesta del modelo coincide con el significado de la sinopsis.'),translated:uiText('Encontré una coincidencia al consultar sinopsis en inglés.'),supported:uiText('Las pistas del catálogo respaldan la propuesta del modelo.'),index:uiText('La coincidencia proviene del índice local.'),uncertain:uiText('No había suficientes pistas para identificar una obra.')})[route.match]
+        const source=({guide:uiText('Usé los ajustes disponibles en esta versión de Neko.'),identify:trace||uiText('Contrasté tu descripción con las pistas, los títulos y las ediciones del índice local.'),facts:uiText('Los datos proceden del índice de Neko.'),ratings:uiText('Neko calculó las notas con las fuentes indicadas.'),continue:uiText('Usé el progreso guardado en este perfil.'),saved:uiText('Consulté tu lista.'),search:uiText('Busqué las fichas en el catálogo.')})[t.route]
+        const outcome=remote?(route.cached?uiText('Se recuperó el análisis guardado.'):route.status==='episode'?uiText('El historial se quedó en este dispositivo.'):uiText('Mika usó tu pregunta y las referencias públicas disponibles.')):
           NekoMika.cloudMessage(route.cloud)
-        info.append(el('strong','',model||(apple?'Apple Intelligence':'Mika · Catálogo')),el('span','',[explanation,source,route.cross?'También comparé el significado de tus pistas con las sinopsis mediante un índice multilingüe local.':'',t.premises?.length?'Consulté la sinopsis de '+t.premises.join(' y ')+'.':'',outcome].filter(Boolean).join(' ')))
+        info.append(el('strong','',model||(apple?'Apple Intelligence':uiText('Mika · Catálogo'))),el('span','',[explanation,source,route.cross?uiText('También comparé el significado de tus pistas con las sinopsis mediante un índice multilingüe local.'):'',t.premises?.length?uiText('Consulté la sinopsis de ')+t.premises.join(uiText(' y '))+'.':'',outcome].filter(Boolean).join(' ')))
         info.hidden=true
         const toggle=btn('ns-route',name,()=>{
           info.hidden=!info.hidden
           toggle.setAttribute('aria-expanded',String(!info.hidden))
         },remote?'glint':'signal',14)
         toggle.setAttribute('aria-expanded','false')
-        toggle.setAttribute('aria-label',name+' · Cómo respondió Mika')
-        toggle.title='Cómo respondió Mika'
+        toggle.setAttribute('aria-label',name+uiText(' · Cómo respondió Mika'))
+        toggle.title=uiText('Cómo respondió Mika')
         turn.dataset.inference=route.used||route.status
         if(remote)Object.assign(turn.dataset,{managed:String(route.managed===true),model:route.version,cached:String(route.cached===true)})
         if(remote&&route.tokensIn&&route.tokensOut){
-          info.append(el('small','ns-context',route.tokensIn+' tokens de entrada · '+route.tokensOut+' de salida'))
+          info.append(el('small','ns-context',route.tokensIn+uiText(' tokens de entrada · ')+route.tokensOut+uiText(' de salida')))
         }
         signature.append(toggle)
         signature.title=[explanation,model,source,outcome].filter(Boolean).join(' ')
@@ -951,7 +952,7 @@
       }})
       const scene=guide||globalThis.NekoScenes?.render({turn:t,el,icon,result,continuing:api.continuing,pic,
         onPace:preview=>{response.textContent=preview||t.answer},
-        searchTitle:item=>{if(globalThis.NekoFacts?.validIndex(item))send('Busca «'+item.title+'»')},
+        searchTitle:item=>{if(globalThis.NekoFacts?.validIndex(item))send(uiText('Busca «')+item.title+'»')},
         play:api.play?item=>{close();api.play(item)}:undefined})
       if(scene)turn.append(scene)
       else if(t.items.length&&t.layout!=='facts'){
@@ -963,14 +964,14 @@
         const next=el('div','mk-follow')
         const first=t.items[0]
         if(t.items.length===1&&first.episodes>1&&!t.facts.byDay&&T.format(first.item)==='series'&&['episodes','totalMinutes'].includes(t.facts.metric))
-          next.append(btn('ns-quiet','Planear maratón',()=>send('¿Y si veo 2 episodios al día?'),'year',15))
-        if(first.episodes>1&&first.minutes&&t.facts.metric==='episodes'&&!t.facts.byDay)next.append(btn('ns-quiet','Tiempo total',()=>send('¿Cuánto tardaría en ver la primera completa?'),'clock',15))
-        if(t.facts.mode==='rank'&&t.facts.origin==='jp')next.append(btn('ns-quiet','Todos los orígenes',()=>send('¿Y contando todos los orígenes?'),'deck',15))
+          next.append(btn('ns-quiet',uiText('Planear maratón'),()=>send(uiText('¿Y si veo 2 episodios al día?')),'year',15))
+        if(first.episodes>1&&first.minutes&&t.facts.metric==='episodes'&&!t.facts.byDay)next.append(btn('ns-quiet',uiText('Tiempo total'),()=>send(uiText('¿Cuánto tardaría en ver la primera completa?')),'clock',15))
+        if(t.facts.mode==='rank'&&t.facts.origin==='jp')next.append(btn('ns-quiet',uiText('Todos los orígenes'),()=>send(uiText('¿Y contando todos los orígenes?')),'deck',15))
         if(next.childElementCount)turn.append(next)
       }else if(t.layout==='ratings'&&t.pendingRating?.labels?.length){
         const next=el('div','mk-follow')
         t.pendingRating.labels.forEach((title,i)=>{
-          const label=['La primera','La segunda','La tercera','La cuarta'][i]
+          const label=[uiText('La primera'),uiText('La segunda'),uiText('La tercera'),uiText('La cuarta')][i]
           const choice=btn('ns-quiet',label,()=>send(label),'fullStar',15)
           choice.title=label+' · '+title
           choice.setAttribute('aria-label',choice.title)
@@ -979,36 +980,36 @@
         turn.append(next)
       }else if(t.layout==='ratings'&&t.plan?.needsGenres){
         const next=el('div','mk-follow')
-        next.append(btn('ns-quiet','Elegir mis géneros',()=>go('profile'),'glint',15))
+        next.append(btn('ns-quiet',uiText('Elegir mis géneros'),()=>go('profile'),'glint',15))
         turn.append(next)
       }else if(t.layout==='ratings'&&t.ratings){
         const next=el('div','mk-follow')
         if(t.ratings.mode==='top'&&t.ratings.byGenre&&t.items.length){
           const films=t.plan?.format==='movie'
-          next.append(btn('ns-quiet',films?'Ver series':'Ver películas',()=>send(films?'¿Y en series?':'¿Y en películas?'),'deck',15),
-            btn('ns-quiet','Nota de la primera',()=>send('¿Cómo calculaste la nota de la primera?'),'signal',15))
+          next.append(btn('ns-quiet',films?uiText('Ver series'):uiText('Ver películas'),()=>send(films?uiText('¿Y en series?'):uiText('¿Y en películas?')),'deck',15),
+            btn('ns-quiet',uiText('Nota de la primera'),()=>send(uiText('¿Cómo calculaste la nota de la primera?')),'signal',15))
         }
         if(t.ratings.mode==='higher'&&t.ratings.tied>0)
-          next.append(btn('ns-quiet','Ver empates',()=>send('¿Cuáles empatan?'),'fullStar',15))
+          next.append(btn('ns-quiet',uiText('Ver empates'),()=>send(uiText('¿Cuáles empatan?')),'fullStar',15))
         if(t.ratings.reference&&t.ratings.mode!=='reviews')
-          next.append(btn('ns-quiet','Analizar reseñas',()=>send('¿Qué dicen las reseñas?'),'deck',15))
+          next.append(btn('ns-quiet',uiText('Analizar reseñas'),()=>send(uiText('¿Qué dicen las reseñas?')),'deck',15))
         if(t.ratings.reference?.sources?.length&&!t.ratings.explained&&t.ratings.mode!=='reviews')
-          next.append(btn('ns-quiet','Cómo se calcula',()=>send('¿Cómo calculaste esa nota?'),'signal',15))
+          next.append(btn('ns-quiet',uiText('Cómo se calcula'),()=>send(uiText('¿Cómo calculaste esa nota?')),'signal',15))
         if(t.ratings.mode==='reviews'&&!t.lens)
-          next.append(btn('ns-quiet','¿Encaja conmigo?',()=>send('¿Encaja conmigo según las reseñas?'),'glint',15))
+          next.append(btn('ns-quiet',uiText('¿Encaja conmigo?'),()=>send(uiText('¿Encaja conmigo según las reseñas?')),'glint',15))
         if(t.items.length>=2&&t.ratings.mode!=='affinity')
-          next.append(btn('ns-quiet',t.ratings.byGenre?'Ordenar por afinidad':'Según mis gustos',()=>send('¿Cuál de estas me gustaría más según mis gustos?'),'glint',15))
+          next.append(btn('ns-quiet',t.ratings.byGenre?uiText('Ordenar por afinidad'):uiText('Según mis gustos'),()=>send(uiText('¿Cuál de estas me gustaría más según mis gustos?')),'glint',15))
         if(next.childElementCount)turn.append(next)
       }else if(t.route==='identify'){
         const next=el('div','mk-follow')
-        if(t.items.length>1)next.append(btn('ns-quiet','Comparar episodios',()=>send('¿Cuántos episodios tiene cada una?'),'episodes',15))
-        else if(t.items.length&&T.format(t.items[0].item)==='series')next.append(btn('ns-quiet','¿Cuántos episodios?',()=>send('¿Cuántos episodios tiene?'),'episodes',15))
-        next.append(btn('ns-quiet','Añadir una pista',()=>{input.value='Otra pista: ';input.focus();input.setSelectionRange(input.value.length,input.value.length)},'search',15))
+        if(t.items.length>1)next.append(btn('ns-quiet',uiText('Comparar episodios'),()=>send(uiText('¿Cuántos episodios tiene cada una?')),'episodes',15))
+        else if(t.items.length&&T.format(t.items[0].item)==='series')next.append(btn('ns-quiet',uiText('¿Cuántos episodios?'),()=>send(uiText('¿Cuántos episodios tiene?')),'episodes',15))
+        next.append(btn('ns-quiet',uiText('Añadir una pista'),()=>{input.value=uiText('Otra pista: ');input.focus();input.setSelectionRange(input.value.length,input.value.length)},'search',15))
         turn.append(next)
       }else if(!t.items.length&&t.layout==='empty'&&!['skip','hello','chat','guide'].includes(t.route)){
         const next=el('div','mk-follow')
-        next.append(btn('ns-quiet','Ajustar búsqueda',()=>{input.value=t.question;input.focus();input.select()},'search',15))
-        next.append(btn('ns-quiet','Probar con mis gustos',()=>send('Recomiéndame algo según mis gustos'),'glint',15))
+        next.append(btn('ns-quiet',uiText('Ajustar búsqueda'),()=>{input.value=t.question;input.focus();input.select()},'search',15))
+        next.append(btn('ns-quiet',uiText('Probar con mis gustos'),()=>send(uiText('Recomiéndame algo según mis gustos')),'glint',15))
         turn.append(next)
       }else if(t.items.length&&t.route!=='recap'){
         const next=el('div','mk-follow')
@@ -1020,8 +1021,8 @@
             if(insight)next.append(insight.node)
           }
         }else if(['recommend','similar','taste'].includes(t.plan?.intent)){
-          next.append(btn('ns-quiet','¿Por qué la primera?',()=>send('¿Por qué la primera?'),'glint',15))
-          next.append(btn('ns-quiet','Dame otras',()=>send('Dame otras'),'related',15))
+          next.append(btn('ns-quiet',uiText('¿Por qué la primera?'),()=>send(uiText('¿Por qué la primera?')),'glint',15))
+          next.append(btn('ns-quiet',uiText('Dame otras'),()=>send(uiText('Dame otras')),'related',15))
         }
         if(next.childElementCount)turn.append(next)
       }
@@ -1031,7 +1032,7 @@
     function thinking(on){
       dialog.classList.toggle('thinking',on)
       submit.replaceChildren(icon(on?'close':'right',21))
-      submit.title=on?'Detener respuesta':'Enviar mensaje'
+      submit.title=on?uiText('Detener respuesta'):uiText('Enviar mensaje')
       submit.setAttribute('aria-label',submit.title)
       clear.disabled=on||!thread.length
       for(const n of pane.querySelectorAll('.ns-prompts button,.mk-compare-now,.mk-follow>.ns-quiet'))n.disabled=on
@@ -1054,8 +1055,8 @@
     async function send(raw,reference=null,typed=false){
       const text=String(raw||'').trim().slice(0,420)
       if(!text||locked||!layer||tab!=='chat'||dialog.classList.contains('thinking'))return
-      if(pane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice('Puedes cancelar la lectura antes de seguir.');return}
-      if(T.privateMessage(text)){api.notice('Para proteger tus datos, escribe solo el título o tus preferencias.');input.focus();return}
+      if(pane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice(uiText('Puedes cancelar la lectura antes de seguir.'));return}
+      if(T.privateMessage(text)){api.notice(uiText('Para proteger tus datos, escribe solo el título o tus preferencias.'));input.focus();return}
       if(typed){input.value=draft='';delete input.nekoReference}
       const disclosure=pane.querySelector('.ns-disclosure')
       if(disclosure){
@@ -1069,7 +1070,7 @@
       feed.querySelector('.ns-hello')?.remove()
       question(text)
       waiting=el('div','ns-wait')
-      const message=el('span','',globalThis.NekoScoreboard?.parse(text,thread.at(-1))?'Revisando la referencia…':'Leyendo tu pregunta…')
+      const message=el('span','',globalThis.NekoScoreboard?.parse(text,thread.at(-1))?uiText('Revisando la referencia…'):uiText('Leyendo tu pregunta…'))
       const signal=el('span','ns-sound')
       signal.setAttribute('aria-hidden','true')
       signal.append(el('i'),el('i'),el('i'),el('i'),el('i'))
@@ -1081,7 +1082,7 @@
       try{
         const turn=await brain.ask(text,thread,live,s=>{if(live())message.textContent=s},reference)
         if(!live())return
-        if(!turn)throw new Error('Consulta no válida')
+        if(!turn)throw new Error(uiText('Consulta no válida'))
         const reading=readingPosition()
         waiting.remove()
         if(turn.items.length&&['taste','similar','recommend'].includes(turn.plan.intent))dirty=true
@@ -1098,7 +1099,7 @@
           updateLatest()
         }else revealLatest()
       }catch{
-        if(live()){stop();api.notice('No pude completar la consulta. Inténtalo de nuevo.')}
+        if(live()){stop();api.notice(uiText('No pude completar la consulta. Inténtalo de nuevo.'))}
       }finally{if(live())thinking(false)}
     }
     brand()

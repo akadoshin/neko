@@ -6,7 +6,7 @@ const path = require('node:path')
 for(const source of ['taste','clues-data','clues'])require('../Resources/'+source+'.js')
 const {search,match}=globalThis.NekoClues
 
-test('El índice difiere la creación de estructuras hasta una consulta permitida',()=>{
+test('The index builds structures lazily on authorized queries',()=>{
   let calls=0
   const context=vm.createContext({NekoTaste,NekoClueData:()=>{calls++;return globalThis.NekoClueData()}})
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../Resources/clues.js'),'utf8'),context)
@@ -18,12 +18,12 @@ test('El índice difiere la creación de estructuras hasta una consulta permitid
   context.NekoClues.search('Un pirata')
   assert.equal(calls,1)
 })
-test('Si falta la proyección se conserva una lista vacía',()=>{
+test('Missing projection retains an empty list',()=>{
   const context=vm.createContext({NekoTaste})
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../Resources/clues.js'),'utf8'),context)
   assert.equal(context.NekoClues.search('hermanos alquimistas').length,0)
 })
-test('Los identificadores y las referencias internas son válidos y únicos',()=>{
+test('Internal IDs and references are valid and unique',()=>{
   const [docs,groups]=NekoClueData()
   assert.ok(docs.length>10000&&groups.length>100)
   assert.equal(new Set(docs.map(d=>d[0])).size,docs.length)
@@ -45,12 +45,12 @@ for(const prompt of [
   'Eran dos herrmanos dedicados a la alquimia',
   'two brothers who practice alchemy',
   'The two alchemists are siblings'
-])test('Identifica ambas adaptaciones · '+prompt,()=>{
+])test('Identifies both adaptations · '+prompt,()=>{
   const rows=search(prompt,'series')
   assert.deepEqual(new Set(rows.slice(0,2).map(r=>r.title)), new Set(['Fullmetal Alchemist','Fullmetal Alchemist: Brotherhood']))
   assert.ok(rows.slice(0,2).every(r=>r.strong&&r.labels.length===2))
 })
-test('La fecha y el formato excluyen otras adaptaciones',()=>{
+test('Date and format exclude other adaptations',()=>{
   for(const [year,title] of [[2003,'Fullmetal Alchemist'],[2009,'Fullmetal Alchemist: Brotherhood']]){
     const rows=search('hermanos alquimistas','series',year)
     assert.equal(rows[0].title,title)
@@ -70,7 +70,7 @@ for(const [prompt,format,title] of [
   ['dos hermanas y un espíritu del bosque','movie','Tonari no Totoro'],
   ['a bald hero beats his enemies with one punch','series','One Punch Man'],
   ['un detective que se convierte en niño','series','Meitantei Conan']
-]) test('Pistas de trama · '+prompt,()=>{
+]) test('Plot clues · '+prompt,()=>{
   const rows=search(prompt,format)
   assert.ok(rows.length>0&&rows.length<=10)
   assert.equal(rows[0].title,title)
@@ -78,14 +78,14 @@ for(const [prompt,format,title] of [
   assert.ok(rows.every((r,i)=>!i||rows[i-1].score>=r.score))
   assert.deepEqual(match(prompt,rows[0].id),rows[0])
 })
-test('La repetición de una sola pista no aporta detalles independientes',()=>{
+test('Repeating one clue adds no independent evidence',()=>{
   const words=['hermanos hermanos hermanos','brothers and sisters','un niño','una serie que vi hace tiempo','un anime de una escuela','magos con magia','dos hermanos sin alquimia','dos hermanos que no eran alquimistas']
   for(const text of words){
     const rows=search(text)
     assert.ok(rows.every(r=>!r.strong&&r.labels.length<=1),text)
   }
 })
-test('Puede evaluar una hipótesis del modelo que no entró entre las diez primeras',()=>{
+test('Model candidates outside the top ten can still be evaluated',()=>{
   const [docs,groups]=NekoClueData()
   const ids=groups.find(row=>row[0]==='magia')[2]
   const offered=new Set(search('magia').map(r=>r.id))
@@ -96,7 +96,7 @@ test('Puede evaluar una hipótesis del modelo que no entró entre las diez prime
   assert.equal(match('magia',0),undefined)
   assert.equal(match('sin ninguna pista',id),undefined)
 })
-test('Los cruces por lote conservan el orden de la búsqueda y las coincidencias adicionales',()=>{
+test('Batch matching preserves search order and extra matches',()=>{
   const [docs,groups]=NekoClueData()
   const query='magia'
   const ids=groups.find(([label])=>label==='magia')[2].map(code=>docs[code>>2][0])
@@ -107,7 +107,7 @@ test('Los cruces por lote conservan el orden de la búsqueda y las coincidencias
   assert.equal(results.length,first.length+rest.length)
   for(const id of rest)assert.deepEqual(results.find(r=>r.id===id),match(query,id))
 })
-test('Una negación cercana también descarta un término con error ortográfico',()=>{
+test('Nearby negation excludes misspelled terms too',()=>{
   const rows=search('Dos hermanos que no son alqimistas y practican voleibol')
   assert.ok(rows.some(row=>row.labels.includes('voleibol')))
   assert.ok(rows.every(row=>!row.labels.includes('alquimia')))

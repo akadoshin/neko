@@ -21,7 +21,7 @@ async function jk(value){
   })
   return JKCatalog.series('luna')
 }
-test('JKAnime usa la nota de la ficha y separa los «me gusta» de los votos de la nota',async()=>{
+test('JKAnime separates title ratings from likes',async()=>{
   for(const value of ['8,03','8.03','8.03 / 10'])assert.deepEqual((await jk(value)).rating,{score:8.03,scale:10})
   for(const value of ['','0','N/A','-3','-','11','4/5','9.4 votos','10.1'])assert.equal((await jk(value)).rating,undefined)
 })
@@ -30,7 +30,7 @@ function payload(values){
   const row={title:'Luna',slug:'luna',id:91,synopsis:'Adultos trabajando en una empresa.',episodes:[],...values}
   return 'type:"data",data:{media:'+JSON.stringify(row)+'}'
 }
-test('Las notas de AnimeAV1 y HentaiLA conservan la escala, la referencia de MAL y los votos reales',async()=>{
+test('AnimeAV1 and HentaiLA preserve scales, MAL references and real votes',async()=>{
   globalThis.getExtraText=globalThis.getHLText=async()=>payload({malId:20,score:8.03,votes:2185384})
   for(const catalog of [AVCatalog,HLCatalog]){
     const show=await catalog.series('luna')
@@ -39,7 +39,7 @@ test('Las notas de AnimeAV1 y HentaiLA conservan la escala, la referencia de MAL
   }
 })
 
-test('Los marcadores vacíos no se convierten en notas ni en recuentos',async()=>{
+test('Empty markers produce neither ratings nor counts',async()=>{
   for(const change of [{score:0,votes:0},{score:null},{score:4,votes:0},{score:11},{score:[9]},{score:true}]){
     globalThis.getExtraText=async()=>payload({malId:-9,...change})
     const show=await AVCatalog.series('luna')
@@ -58,7 +58,7 @@ async function tio(...urls){
   })
   return TioCatalog.series('luna')
 }
-test('TioAnime conserva el identificador de la consulta de Jikan sin interpretar el código ni las notas relacionadas',async()=>{
+test('TioAnime preserves Jikan IDs without interpreting code or related ratings',async()=>{
   const url='https://api.jikan.moe/v4/anime/'
   const show=await tio(url+'32281')
   assert.equal(show.idMal,32281)
@@ -68,7 +68,7 @@ test('TioAnime conserva el identificador de la consulta de Jikan sin interpretar
   }
 })
 
-test('La nota de Hentai.tv es la media de episodios únicos con datos, sin contar vistas, likes ni vídeos relacionados',async()=>{
+test('Hentai.tv averages rated unique episodes excluding views, likes and related videos',async()=>{
   const entry=(ep,rating,titleSlug='luna')=>({
     title:'Luna',id:'e'+ep,titleId:'t1',slug:'luna-episode-'+ep,titleSlug,ep,rating,
     description:'Married adults at work',tags:['Romance'],embedUrl:'https://nhplayer.com/v/abc/',

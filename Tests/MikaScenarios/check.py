@@ -1,4 +1,4 @@
-"""Recorrido de Mika con WebKit, Apple Intelligence y el catálogo de producción."""
+"""Mika walkthrough using WebKit, Apple Intelligence and the production catalog."""
 import argparse
 from collections import Counter
 from statistics import median
@@ -44,7 +44,7 @@ def routing_summary(turns):
 
 
 def prepare_profile(path,suite):
-    # Los perfiles son de prueba. Cada título y sus atributos vienen de la aplicación.
+    # Use test profiles with titles and attributes from the app.
     raw=(project/'Resources/starters.js').read_text().split('const entries=',1)[1]
     rows=json.JSONDecoder().raw_decode(raw.lstrip())[0]
     titles={slug:dict(slug=slug,title=title,year=str(year),studio=studio,themes=themes,genres=genres,
@@ -65,8 +65,8 @@ def prepare_profile(path,suite):
 
 
 def validate_facts(database,turns):
-    # La referencia viene de SQLite y se ordena aquí, sin invocar la consulta
-    # del servidor ni extraer números del texto presentado al usuario.
+    # Sort SQLite reference data here without calling the server
+    # or extracting numbers from user-facing text.
     ranking={
         'longest':('episodes','jp','series'),
         'repeatLongest':('episodes','jp','series'),
@@ -139,8 +139,8 @@ def validate_facts(database,turns):
 
 
 def validate_identification(database,turns,suite='identify'):
-    # Estos identificadores de edición sirven solo para puntuar el recorrido
-    # terminado. La app recibe únicamente los textos de las preguntas.
+    # These edition IDs only score completed runs.
+    # The app receives only the questions.
     brothers=(121,5114)
     expected={
         'iBrothers':brothers,'iNotebook':(1535,),'iComet':(32281,),'iPirate':(21,),
@@ -233,10 +233,10 @@ def validate_identification(database,turns,suite='identify'):
 
 def run():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--directory',type=Path,required=True,help='Carpeta nueva para mediciones y capturas')
+    p.add_argument('--directory',type=Path,required=True,help='New directory for measurements and screenshots')
     p.add_argument('--suite',choices=list(suite_turns),default='all')
-    p.add_argument('--cases',type=Path,nargs='+',help='Ficheros JSON con casos de conversación')
-    p.add_argument('--runtime',type=Path,help='Caché local de compilación del ejecutable Swift de pruebas')
+    p.add_argument('--cases',type=Path,nargs='+',help='JSON files containing conversation cases')
+    p.add_argument('--runtime',type=Path,help='Local build cache for the Swift test executable')
     args=p.parse_args()
     if args.cases:
         from contracts import parse,audit
@@ -245,7 +245,7 @@ def run():
         suite_turns['batch']=len(cases)
     dest=args.directory.resolve()
     if dest.is_relative_to(project):
-        p.error('Usa una carpeta de resultados fuera del código del proyecto.')
+        p.error('Choose a results directory outside the project source tree.')
     dest.mkdir(mode=0o700,parents=True,exist_ok=False)
     env={k:os.environ[k] for k in ('PATH','HOME','TMPDIR','LANG','LC_ALL','USER','LOGNAME','DEVELOPER_DIR','SDKROOT') if k in os.environ}
     with tempfile.TemporaryDirectory(prefix='app.',dir=dest) as tmp:
@@ -271,14 +271,14 @@ def run():
         execute('plutil','-replace','CFBundleIdentifier','-string',ident,'Info.plist')
         execute('plutil','-replace','LSUIElement','-bool','YES','Info.plist')
         runner=sha256((src/'Sources/App.swift').read_bytes()+(src/'Sources/Batch.swift').read_bytes()).hexdigest()
-        # Las pruebas con caché solo comparten binarios de la misma compilación.
-        # Cada perfil usa un identificador, una copia de los recursos y una firma propios.
+        # Cached runs share binaries from the same build only.
+        # Each profile has its own identifier, resource copy and signature.
         stamp=[platform.mac_ver()[0],subprocess.check_output(['xcrun','swiftc','--version'],env=env).decode(),runner,
                sorted((k,v) for k,v in manifest['files'].items() if not k.startswith('Resources/'))]
         cache=None
         if args.runtime:
             folder=args.runtime.resolve()
-            if folder.is_relative_to(project):p.error('El directorio de compilación debe quedar fuera del proyecto')
+            if folder.is_relative_to(project):p.error('Keep the build directory outside the project')
             folder.mkdir(mode=0o700,parents=True,exist_ok=True)
             cache=folder/sha256(json.dumps(stamp).encode()).hexdigest()
         app=Path(tmp)/'app/Neko.app'
@@ -310,8 +310,8 @@ def run():
         last={}
         with subprocess.Popen([str(binary),args.suite,str(dest)],cwd=tmp,env=env,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL) as proc, (dest/'report.jsonl').open('x') as log:
-            # Además de las consultas y capturas, cada turno puede esperar
-            # hasta 15 segundos por la decisión del modelo local.
+            # Each turn may wait up to 15 seconds for the local
+            # model decision in addition to queries and screenshots.
             guard=threading.Timer(720+15*suite_turns[args.suite],proc.kill)
             guard.start()
             try:

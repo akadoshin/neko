@@ -6,14 +6,14 @@ const {suggest,change}=NekoSignals
 const movie=(slug,extra={})=>({title:'Título '+slug,slug,type:'Película',source:'jk',genres:['Misterio'],...extra})
 const cards=(n,extra={})=>Array.from({length:n},(_,i)=>movie('obra-'+i,extra))
 
-test('Un perfil nuevo, una sola obra o varios episodios de la misma serie no bastan',()=>{
+test('Fresh profiles, one title or multiple episodes of one series provide insufficient evidence',()=>{
   assert.equal(suggest({}),null)
   assert.equal(suggest({likes:cards(1)}),null)
   const history=Array.from({length:9},(_,i)=>movie('única',{type:'TV',number:i+1,completed:true}))
   assert.equal(suggest({history}),null)
   assert.equal(suggest({likes:[movie('primera'),movie('segunda',{source:'av',title:'Título primera'})]}),null)
 })
-test('Dos favoritos distintos justifican un género incluso sin aprendizaje automático',()=>{
+test('Two distinct favorites support a genre even with learning disabled',()=>{
   const likes=cards(2)
   likes[0].genres=['Mystery','Misterio','Misterio']
   const state={likes,learning:false,saved:cards(12),history:cards(14,{completed:true})}
@@ -24,7 +24,7 @@ test('Dos favoritos distintos justifican un género incluso sin aprendizaje auto
   assert.match(tip.reason,/2 de tus favoritos/)
   assert.deepEqual(state,before)
 })
-test('Las fichas privadas, ocultas, pendientes y descartadas quedan fuera de la evidencia',()=>{
+test('Private, hidden, pending and dismissed titles stay out of evidence',()=>{
   for(const extra of [{source:'hl'},{source:'ht'},{adult:true},{isAdult:true},{hidden:true},{status:'Por estrenar'},{title:'Correo personal'},{title:'+18'}]){
     assert.equal(suggest({likes:cards(4,extra)}),null)
   }
@@ -33,7 +33,7 @@ test('Las fichas privadas, ocultas, pendientes y descartadas quedan fuera de la 
   assert.equal(suggest({likes:cards(2),genres:['Misterio']}),null)
   assert.equal(suggest({likes:cards(2)},{paused:new Set(['Misterio'])}),null)
 })
-test('Señales implícitas sujetas a aprendizaje, memoria y evidencia suficiente',()=>{
+test('Implicit signals require learning, memory and sufficient evidence',()=>{
   const history=cards(3,{completed:true})
   assert.equal(suggest({history}).value,'Misterio')
   assert.equal(suggest({history,learning:false}),null)
@@ -45,7 +45,7 @@ test('Señales implícitas sujetas a aprendizaje, memoria y evidencia suficiente
   assert.equal(suggest({saved:cards(5),learning:false}),null)
   assert.equal(suggest({likes:cards(1),saved:cards(1),history:cards(1,{completed:true})}),null)
 })
-test('La recomendación de formato requiere una mayoría clara y mantiene la selección explícita',()=>{
+test('Suggested formats require a clear majority and preserve explicit choices',()=>{
   const likes=cards(3,{genres:[]})
   likes.push(movie('televisión',{type:'Serie',genres:[]}))
   likes.push(movie('especial',{type:'OVA',genres:[]}))
@@ -58,14 +58,14 @@ test('La recomendación de formato requiere una mayoría clara y mantiene la sel
   likes.push(movie('otra',{type:'Serie',genres:[]}))
   assert.equal(suggest({likes}),null)
 })
-test('La decoración local da contexto sin escribir en el perfil',()=>{
+test('Local decoration adds context without profile writes',()=>{
   const state={likes:cards(2,{genres:[]})}
   const tip=suggest(state,{decorate:row=>({...row,genres:['Comedy']})})
   assert.equal(tip.value,'Comedia')
   assert.deepEqual(state.likes[0].genres,[])
   assert.equal(suggest(state),null)
 })
-test('Cada edición solo toca las claves necesarias y mantiene los dos grupos excluyentes',()=>{
+test('Each edit updates only required keys and keeps genre groups mutually exclusive',()=>{
   const state={genres:['Drama'],avoidGenres:['Misterio'],preferredFormat:'series'}
   assert.deepEqual(change(state,'genres','Misterio'),{genres:['Drama','Misterio'],avoidGenres:[]})
   assert.deepEqual(change(state,'avoidGenres','Drama'),{genres:[],avoidGenres:['Misterio','Drama']})

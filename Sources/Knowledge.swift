@@ -3,7 +3,7 @@ import SQLite3
 import NaturalLanguage
 import Accelerate
 
-/// Metadatos de referencia públicos. No recibe objetos de perfil ni direcciones de vídeo.
+/// Public reference metadata. This layer receives neither profiles nor video URLs.
 actor Knowledge {
     static let shared = Knowledge(file:Bundle.main.url(forResource:"NekoIndex",withExtension:"sqlite"))
     private enum Fault: Error { case input, unavailable, corrupt }
@@ -137,8 +137,8 @@ actor Knowledge {
         var seen=Set<String>()
         return Array(words.filter{$0.count>1 && $0.count<=48 && !stop.contains($0) && seen.insert($0).inserted}.prefix(14))
     }
-    // Solo se consultan frases del vocabulario del índice. Las palabras de la consulta nunca
-    // se interpolan en SQL. Los alias multilingües corroboran que el tema sea central.
+    // Only query phrases from the index vocabulary. Never interpolate search terms
+    // into SQL. Multilingual aliases help confirm that the theme is central.
     private struct Facet {
         let pattern:String
         let topic:String
@@ -332,8 +332,8 @@ actor Knowledge {
         }
         return items
     }
-    // Consultas exactas del catálogo. La ordenación y el recuento comparten el
-    // mismo predicado. No se consulta una muestra de los vecinos semánticos.
+    // Exact catalog queries share the predicate for sorting and counting.
+    // Use all matching entries instead of sampling semantic neighbors.
     private func facts(_ req:Request,_ conn:Store) throws -> [String:Any] {
         guard meta["facts"] != nil else {throw Fault.unavailable}
         let names=req.names ?? []
@@ -424,8 +424,8 @@ actor Knowledge {
             return (count,try load(sql,params))
         }
         let (checked,items)=names.isEmpty ? try ranked(origin,12):(0,[[String:Any]]())
-        // Un título puede no estar en la clasificación (una sola referencia,
-        // duración desconocida o género distinto) y conservar ficha propia.
+        // A title can keep its own entry even when a single reference, unknown runtime
+        // or different genre excludes it from the ranking.
         var matches=[[[String:Any]]]()
         for name in names {
             let term=Self.normalize(name)
@@ -434,8 +434,8 @@ actor Knowledge {
             let sql=base+" JOIN names n USING(id) WHERE n.term=?"+kind +
                 " ORDER BY (f.links>=2 AND (f.mal>0 OR f.ani>0)) DESC,(f.primary_name=?) DESC, f.links DESC, c.quality DESC,f.id LIMIT 6"
             var candidates=try load(sql,[term,term],term:term)
-            // Una traducción puede ser la única ficha de un proveedor y a la vez
-            // un alias de una entrada consolidada del mismo año y formato.
+            // A translation can be both the provider's only entry and an alias of a
+            // consolidated entry with the same year and format.
             var omitted=Set<Int>()
             for (i,weak) in candidates.enumerated() {
                 guard weak["sources"] as? Int == 1,weak["idMal"]==nil,weak["anilist"]==nil,
@@ -468,8 +468,8 @@ actor Knowledge {
         return answer
     }
 
-    // Lee solo los arrays JSON generados por plot_words.py y StoryTerms.py.
-    // Comparte los identificadores y el vocabulario de Mika sin ejecutar JS.
+    // Read only the JSON arrays from plot_words.py and StoryTerms.py.
+    // Share Mika’s IDs and vocabulary without executing JS.
     private struct PlotLexicon {
         var postings=[String:[Int]]()
         var count=0
@@ -517,8 +517,8 @@ actor Knowledge {
             return result
         }
     }
-    // Normalización por consulta y por índice. Las similitudes proyectadas
-    // en español y los cosenos multilingües usan escalas diferentes.
+    // Normalize per query and index. Projected Spanish similarities and multilingual
+    // cosine scores use different scales.
     private struct Scores {
         var byID=[Int:Double]()
         var strong=Set<Int>()
@@ -583,7 +583,7 @@ actor Knowledge {
             let supported=hits>=2 || hits>0 && (weight>=4.8 || max(a,b)>=2.7)
             let strong=es.strong.contains(id) && multi.strong.contains(id)
             guard themed != nil || supported || strong else {return}
-            // La búsqueda FTS puede haber encontrado una frase dentro de una etiqueta más larga.
+            // The FTS query may have matched a phrase inside a longer tag.
             if themed==nil && !include.isSubset(of:topics) {return}
             let relevance=include.isEmpty ? weight:min(6,weight)
             var score=relevance+0.85*a+0.70*b+max(-2,quality-6)*0.68
@@ -599,8 +599,8 @@ actor Knowledge {
         ranked.sort{ $0.score==$1.score ? $0.id<$1.id:$0.score>$1.score }
         guard let lead=ranked.first,lead.score>=7.4 else {return empty}
         var rows=[[String:Any]](),semantic=false
-        // Las consultas largas con pocos términos en común no rellenan el
-        // desplegable con coincidencias débiles de una sola palabra.
+        // Avoid filling the dropdown with weak single-word matches for
+        // long queries with little overlap.
         let floor=lead.score*(lead.matched>=2 ? 0.73:include.isEmpty && words.count>=3 ? 0.84:0.68)
         for candidate in ranked.prefix(35) {
             guard candidate.score>=floor,
@@ -685,7 +685,7 @@ actor Knowledge {
             let supported=Set(lexical)
             semantic.removeAll{!supported.contains($0)}
         }else if !facets.exclude.isEmpty {semantic=[]}
-        // Reciprocal Rank Fusion. Las escalas de similitud y BM25 no son intercambiables.
+        // Reciprocal rank fusion combines ranks since similarity and BM25 use different scales.
         var scores=[Int:Double]()
         for (list,weight) in [(exact,20.0),(lexical,1.0),(semantic,1.0)] {
             for (i,id) in list.enumerated(){scores[id,default:0]+=weight/(24+Double(i+1))}

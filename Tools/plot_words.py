@@ -38,7 +38,7 @@ def generate(root, corpus=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory',type=Path)
-    parser.add_argument('--corpus',type=Path,help='Solo exporta la entrada temporal de PlotVectors.swift')
+    parser.add_argument('--corpus',type=Path,help='Export only the temporary input for PlotVectors.swift')
     args=parser.parse_args()
     corpus={} if args.corpus else None
     records=generate(args.directory,corpus)
@@ -46,7 +46,7 @@ if __name__=='__main__':
     output=ROOT/'Resources/plot-words.js'
     if args.corpus:
         if records!=json.loads(output.read_text().split('=>',1)[1]):
-            parser.error('El listado no coincide con la edición actual de plot-words.js')
+            parser.error('The listing does not match the current release of plot-words.js')
         with sqlite3.connect((ROOT/'Resources/NekoIndex.sqlite').as_uri()+'?mode=ro',uri=True) as db:
             date=db.execute("SELECT value FROM meta WHERE name='date'").fetchone()[0]
         with args.corpus.open('x',encoding='utf-8') as stream:

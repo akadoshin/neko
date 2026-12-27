@@ -41,7 +41,7 @@
     }))
     return live()?Catalog.merge([aliases,rows]):[]
   }
-  // Catálogo mutable de la sesión. Los identificadores de fuente no se fusionan aquí.
+  // Mutable session catalog. Keep source identifiers separate here.
   function liveIndex(state){
     const docs=new Map(),postings=new Map()
     const stop=new Set('para quiero busca como algo anime sobre tengo película pelicula serie nada ver donde unas unos genero esta'.split(' '))
@@ -137,7 +137,7 @@
       const reference=plan.intent==='similar'&&plan.query===text
       const literal=plan.intent==='search'||reference
       if(plan.impossible||!text||!live()||T.privateMessage(text)||busy?.())return []
-      // La referencia puede ser una serie aunque se pidan películas parecidas.
+      // The reference may be a series even when the user asks for similar movies.
       const format=reference?'any':plan.format||'any',minutes=reference?0:plan.minutes||0
       const alternatives=!literal&&(plan.anyGenre&&list(plan.genres).length>1?plan.genres:
         !plan.allThemes&&list(plan.themes).length>1?plan.themes:
@@ -150,7 +150,7 @@
         batches.push(list(answer.items))
       }
       const seen=new Set(),references=[]
-      // Intercalar las alternativas permite que cada una llegue a la verificación de disponibilidad.
+      // Interleave alternatives so each can reach the availability check.
       const max=Math.min(32,Math.max(0,...batches.map(group=>group.length)))
       for(let i=0;i<max;i++)for(const group of batches){
         const doc=group[i]
@@ -182,7 +182,7 @@
         if(doc&&row.year&&doc.year===Number(row.year))return annotate(row,doc)
       }).filter(Boolean)
       if(local.length>=4||literal&&local.length)return local
-      // Nunca crear una ficha a partir de un resultado vectorial. Se comprueba título, ficha y episodios.
+      // Never build an entry from a vector match alone. Verify the title, details, and episodes.
       const targets=references.filter(doc=>!local.some(r=>r.indexRank===doc.position)&&
         (literal||![...state.dislikes,...state.likes,...(state.learning&&state.remember?state.history:[])]
           .some(r=>eligible(r)&&r.year&&Number(r.year)===doc.year&&NekoPlatforms.match(r,[doc]))))

@@ -38,5 +38,5 @@ export function difficult({task,fields}){
   if(task!=='reason')return false
   const words=String(fields.question).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
   return fields.evidence?.length>1||words.length>170||
-    /\b(hipotesis|contrast\w*|compar\w*|argument\w*|simbol\w*|filosof\w*|metafor\w*|interpret\w*|perspectivas)\b/.test(words)
+    /\b(hipotesis|contrast\w*|compar\w*|argument\w*|simbol\w*|filosof\w*|metafor\w*|interpret\w*|perspectivas|perspectives|hypothes[ie]s|symbol\w*|philosoph\w*|metaphor\w*)\b/.test(words)
 }

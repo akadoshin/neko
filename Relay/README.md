@@ -1,12 +1,12 @@
-# Enlace privado para Neko Dúo
+# Private relay for Neko Duo
 
-El modo a distancia necesita una dirección `wss://` de confianza. Quien crea la sala configura esa dirección en Neko y comparte la invitación en privado. La otra persona la pega en su app. En una misma red, el modo local funciona sin este servidor.
+Remote mode needs a trusted `wss://` address. The host sets this address in Neko and shares the invitation privately. The other person pastes it into their app. Local mode works without this server on the same network.
 
-Cada persona reproduce su propio vídeo. Este proceso reenvía mensajes binarios entre dos instancias de Neko. La app cifra y autentica los mensajes con ChaChaPoly antes de enviarlos. La invitación contiene la clave, es privada y caduca en diez minutos. El identificador de sala viaja por separado en la cabecera `X-Neko-Room` y nunca sirve como prueba de identidad por sí solo.
+Each person plays their own video. The relay forwards binary messages between two Neko instances. The app encrypts and authenticates messages with ChaChaPoly before sending them. The private invitation contains the key and expires after ten minutes. The room identifier travels separately in the `X-Neko-Room` header. It cannot establish identity on its own.
 
-## Instalación
+## Install
 
-Se necesita Node.js 22 o superior. Desde este directorio, como usuario sin privilegios, ejecuta
+Use Node.js 22 or later. Run these commands as an unprivileged user from this directory.
 
 ```sh
 npm ci --ignore-scripts --no-fund --no-audit
@@ -14,11 +14,11 @@ npm test
 PORT=8787 NEKO_PATH=/duo npm start
 ```
 
-El proceso escucha únicamente en `127.0.0.1`. Sin variables usa el puerto 8787 y la ruta `/`. La ruta debe coincidir exactamente con la del cliente, incluida la barra final si se usa. Ejecuta una sola instancia por dirección para que ambos lleguen a la misma sala en memoria. Reiniciar el proceso cierra todas las salas.
+The process listens only on `127.0.0.1`. It defaults to port 8787 and path `/`. The path must match the client exactly, including any trailing slash. Run one instance per address so both participants reach the same in-memory room. Restarting the process closes all rooms.
 
-## Acceso a distancia
+## Remote access
 
-En el mismo equipo, configura un proxy HTTPS con un dominio propio y un certificado válido. Este ejemplo va dentro del bloque `server` HTTPS existente de Nginx.
+Configure an HTTPS proxy on the same host with your own domain and a valid certificate. Place this example in the existing Nginx HTTPS `server` block.
 
 ```nginx
 location = /duo {
@@ -33,15 +33,15 @@ location = /duo {
 }
 ```
 
-Usa en Neko una dirección como `wss://pareja.example.org/duo`, con tu dominio real. El proxy debe aceptar WebSocket directamente, conservar la ruta y evitar redirecciones. Las credenciales, parámetros y fragmentos en la dirección se rechazan. Mantén el puerto del proceso fuera de internet.
+In Neko, enter an address such as `wss://couple.example.org/duo` using your actual domain. The proxy must accept WebSocket connections directly, preserve the path and avoid redirects. The client rejects credentials, query parameters and fragments in the URL. Keep the process port off the public internet.
 
-El servidor imprime el puerto al arrancar. Las salas viven solo en memoria. El operador de la infraestructura puede observar IP, identificador de sala, horarios y tamaños. Revisa los registros del proxy y del proveedor. El servicio admite salas sin cuentas de usuario. Para uso privado, restringe el acceso en el proxy o mediante una VPN y limita las conexiones por IP. Quien conozca el identificador podría ocupar una plaza y provocar el cierre de la sesión.
+The server prints its port on startup. Rooms live only in memory. The infrastructure operator can observe IP addresses, room IDs, timing and message sizes. Review proxy and hosting logs. Rooms work without accounts. For private use, restrict access at the proxy or through a VPN and limit connections per IP. Someone with the room ID could occupy a slot and cause the session to close.
 
-## Límites y comprobación
+## Limits and verification
 
-- Hasta 64 salas con dos conexiones por sala. Una tercera recibe HTTP 409. Se rechazan conexiones de navegadores con cabecera `Origin`.
-- Diez minutos para esperar a la otra persona y hasta ocho horas juntos. El servidor envía un ping cada 25 segundos. La desconexión de uno cierra la sala.
-- Mensajes binarios de 1 a 12 288 bytes, sin compresión. Cada cliente dispone de una ráfaga de 48 mensajes y 96 KiB, con recarga de 16 mensajes y 32 KiB por segundo. Los excesos y las colas de salida saturadas cierran la sesión.
-- El primer cliente recibe `waiting`. Al entrar el segundo ambos reciben `paired`. La app comprueba después que los dos conocen la clave.
+- Up to 64 rooms with two connections each. A third receives HTTP 409. The relay rejects browser connections with an `Origin` header.
+- Participants have ten minutes to join and up to eight hours together. The server pings every 25 seconds. Either participant disconnecting closes the room.
+- Uncompressed binary messages from 1 to 12,288 bytes. Each client can burst up to 48 messages and 96 KiB, replenished at 16 messages and 32 KiB per second. Exceeding limits or filling outbound queues closes the session.
+- The first client receives `waiting`. Both receive `paired` when the second joins. The app then checks that both know the key.
 
-Para probar el circuito completo del transporte en un Mac con las herramientas de Xcode y Node.js, ejecuta `Tests/DuoRelay/run.sh` desde la raíz del proyecto. La prueba instala las dependencias en un directorio temporal y usa un puerto libre de loopback. El transporte `ws://127.0.0.1` queda limitado a compilaciones de pruebas con `CHECKS`.
+To exercise the full transport on a Mac with Xcode tools and Node.js, run `Tests/DuoRelay/run.sh` from the repository root. The test installs dependencies in a temporary directory and uses an available loopback port. Only test builds with `CHECKS` allow `ws://127.0.0.1`.

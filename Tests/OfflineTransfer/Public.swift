@@ -1,7 +1,7 @@
 import Foundation
 import AVFoundation
 
-// Prueba opcional con el vídeo de descarga de la página de MDN sobre <video>.
+// Optional test using the downloadable video on the MDN <video> page.
 @main struct PublicDownload {
     @MainActor static func main() async throws {
         let source=URL(string:"https://developer.mozilla.org/shared-assets/videos/flower.mp4")!
@@ -24,6 +24,6 @@ import AVFoundation
         let asset=AVURLAsset(url:file)
         let generator=AVAssetImageGenerator(asset:asset)
         let frame=try await generator.image(at:CMTime(seconds:item.duration/2,preferredTimescale:600))
-        print("OK Reabrir y decodificar · \(frame.image.width) × \(frame.image.height)")
+        print("OK Reopen and decode · \(frame.image.width) × \(frame.image.height)")
     }
 }

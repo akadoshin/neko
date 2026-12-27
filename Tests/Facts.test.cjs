@@ -54,33 +54,33 @@ const tests=[
   ['¿Y cuáles tienen menos episodios?',{mode:'rank',metric:'episodes',direction:'asc'},base]
 ]
 for(const [q,e,f] of tests)test(q,()=>fields(q,e,f?{facts:f}:undefined))
-test('Una modificación del origen conserva el año, los filtros y la medida',()=>{
+test('Changing sources preserves year, filters and metric',()=>{
   const prior=F.parse('¿Qué serie de fantasía de 2020 tiene más episodios?')
   fields('¿Y ahora de cualquier país?',{genres:['Fantasía'],year:2020,metric:'episodes',origin:'all'},{facts:prior})
 })
-test('Una posición de la clasificación no puede guardarse como URL de catálogo',()=>{
+test('Ranking positions cannot become catalog URLs',()=>{
   const item={source:'index',title:'One Piece',slug:'ref-120',image:'https://cdn.myanimelist.net/images/anime/6/73245.jpg'}
   assert.ok(F.validIndex(item))
   for(const x of [{source:'jk'},{slug:'naruto'},{adult:true},{image:'https://example.com/imagen.jpg'},{image:'javascript:void(0)'}])
     assert.equal(!!F.validIndex({...item,...x}),false)
 })
-test('El dato guardado debe conservar medida, dirección y procedencia válidas',()=>{
+test('Saved metrics require a valid measure, direction and source',()=>{
   const facts={...base,date:'2026-07-04',checked:4944,source:'Índice Neko'}
   assert.deepEqual(F.restore(facts),facts)
   for(const override of [{source:'Otro'},{metric:'peso'},{direction:'max'},{mode:'save'}])
     assert.equal(F.restore({...facts,...override}),undefined)
 })
-test('El ranking de episodios no se confunde con el de notas',()=>{
+test('Episode rankings remain distinct from ratings',()=>{
   assert.equal(NekoScoreboard.parse('Top 3 de series con más capítulos'),undefined)
   assert.equal(NekoScoreboard.parse('¿Qué series hay mejor calificadas que esa?').mode,'higher')
   assert.ok(NekoScoreboard.parse('¿Qué nota tiene la segunda?'))
 })
-test('Las preguntas habituales conservan sus propias herramientas',()=>{
+test('Common questions retain dedicated tools',()=>{
   for(const q of ['Hola Mika','¿Qué me recomiendas?','¿Qué puedo seguir viendo?','¿Qué está en tendencia?',
     'Guarda la primera en mi lista','Busca «Sazae-san»','¿Qué tengo en mi lista?','Recomiéndame una serie de acción'])
     assert.equal(F.parse(q),undefined,q)
 })
-test('Una operación no cubierta o sin referencia pide información sin inventar fichas',async()=>{
+test('Unsupported operations or missing references request clarification without inventing titles',async()=>{
   for(const q of ['¿Cuánto costó cada episodio?','¿Cuánto dura esa serie?']){
     const result=await F.resolve({request:F.parse(q),history:[],state:{}})
     assert.equal(result.items.length,0)
@@ -88,25 +88,25 @@ test('Una operación no cubierta o sin referencia pide información sin inventar
     assert.doesNotMatch(result.answer,/perfil|recomiend|gustos/)
   }
 })
-test('Referencias relativas frente a dos nombres explícitos',()=>{
+test('Relative references versus two explicit titles',()=>{
   fields('¿Qué series tienen más episodios que esa?',{mode:'rank',relative:{name:'',order:[]},names:[]})
   fields('¿Qué series tienen menos capítulos que la segunda?',{mode:'rank',relative:{name:'',order:[1]},direction:'asc'})
   fields('¿Qué anime tiene más capítulos que Naruto?',{mode:'rank',relative:{name:'naruto',order:[]}})
   fields('¿Naruto tiene más episodios que Frieren?',{mode:'compare',names:['naruto','frieren']})
 })
-test('Cambiar el título conserva la medida de la pregunta anterior',()=>{
+test('Changing the title preserves the previous metric',()=>{
   fields('¿Y Frieren?',{mode:'lookup',metric:'episodes',names:['frieren']},{facts:base})
   fields('¿Y para Naruto?',{mode:'lookup',metric:'minutes',names:['naruto']},{facts:{...base,metric:'minutes'}})
 })
-test('Explicar una cifra queda vinculado a la selección existente',()=>{
+test('Numeric explanations stay anchored to the current selection',()=>{
   fields('¿De dónde sale esa cifra?',{mode:'lookup',metric:'episodes',explain:true},{facts:base})
   fields('¿Qué fuentes usaste para la segunda?',{explain:true,order:[1]},{facts:base})
 })
-test('Entiende un ritmo escrito con palabras o en cifras y conserva el contexto',()=>{
+test('Pace in words or digits preserves context',()=>{
   for(const word of ['dos','2'])fields('¿Y si veo '+word+' capítulos al día?',{mode:'lookup',byDay:2,metric:'episodes'},{facts:base})
 })
 
-test('Separa un ritmo diario del título aunque el orden sea inverso',()=>{
+test('Daily pace and title parse in either order',()=>{
   for(const q of [
     'Si miro cuatro capítulos diarios, ¿en cuántos días termino Death Note?',
     '¿Cuántos días me tomaría ver Death Note a 4 episodios por día?',
@@ -114,43 +114,43 @@ test('Separa un ritmo diario del título aunque el orden sea inverso',()=>{
     '¿En cuántos días termino Death Note viendo 4 episodios cada día?'
   ])fields(q,{mode:'lookup',metric:'episodes',byDay:4,names:['death note'],min:undefined,max:undefined})
 })
-test('Una frecuencia imposible y un intervalo invertido se explican sin consultar el índice',async()=>{
+test('Impossible rates and reversed intervals are explained without querying the index',async()=>{
   for(const [q,why] of [['¿Y si veo 0 episodios al día?',/ritmo/],['¿Hay series de entre 30 y 12 capítulos?',/intervalo/]]){
     const result=await F.resolve({request:F.parse(q),history:[],state:{}})
     assert.deepEqual(result.items,[])
     assert.match(result.answer,why)
   }
 })
-test('Separa títulos de los intervalos inclusivos y conserva la dirección del ranking',()=>{
+test('Inclusive intervals remain separate from titles and preserve ranking direction',()=>{
   fields('¿Hay series con entre 17 y 23 episodios?',{mode:'rank',names:[],min:17,max:23})
   fields('Series de 18 a 21 capítulos',{mode:'rank',names:[],min:18,max:21})
   fields('¿Hay series con al menos 26 capítulos?',{direction:'desc',min:26,max:undefined})
   fields('¿Qué series tienen más de 99 episodios?',{min:100})
   fields('¿Hay series con menos de 8 capítulos?',{max:7})
 })
-test('Mantiene la temporada, el género y el año al cambiar de país',()=>{
+test('Changing countries retains season, genre and year',()=>{
   const prior=F.parse('¿Qué serie de deportes de invierno de 2020 tiene más episodios?')
   fields('¿Y de cualquier país?',{season:'winter',year:2020,genres:['Deportes'],origin:'all'},{facts:prior})
   fields('¿Y en verano de 2021?',{season:'summer',year:2021,genres:['Deportes'],origin:'jp'},{facts:prior})
 })
-test('Distingue la primera tarjeta de una primicia histórica',()=>{
+test('First card references differ from historic firsts',()=>{
   const previous={items:[{item:{title:'Naruto'}}]}
   fields('¿Qué estudio produjo la primera serie?',{attribute:'studio',mode:'lookup',names:[],order:[0]},previous)
   fields('¿Cuántos capítulos tiene el primer anime?',{metric:'episodes',order:[0]},previous)
   fields('¿Cuál fue la primera serie?',{metric:'year',mode:'rank',order:[]},previous)
   fields('¿Cuál se estrenó primero, Trigun o Bleach?',{metric:'year',mode:'compare',order:[],names:['trigun','bleach']},previous)
 })
-test('Conserva el artículo en inglés y distingue películas al comparar duración',()=>{
+test('Runtime comparisons preserve English articles and distinguish movies',()=>{
   fields('¿Cuál dura más, Akira o A Silent Voice?',{metric:'minutes',format:'any',names:['akira','a silent voice']})
   fields('Fecha de estreno de A Silent Voice',{metric:'year',names:['a silent voice']})
   fields('¿Qué estudio de animación hizo A Silent Voice?',{attribute:'studio',names:['a silent voice']})
   fields('¿Cuál es la duración total de Hellsing?',{metric:'totalMinutes',names:['hellsing']})
 })
-test('Las restricciones de tiempo para recomendar no se convierten en fichas sin título',()=>{
+test('Recommendation time limits cannot become untitled cards',()=>{
   for(const q of ['¿Qué tal una serie de acción?', 'Solo tengo media hora para un capítulo',
     'Una serie de más de 20 minutos por episodio','¿Qué anime está en auge?',
     'Sugiere una serie con episodios de 20 minutos o menos'])assert.equal(F.parse(q),undefined,q)
 })
-test('Una confirmación al final conserva el recuento propuesto y el título',()=>{
+test('Trailing confirmation retains the proposed count and title',()=>{
   fields('Death Note tiene 38 episodios, ¿verdad?',{mode:'lookup',claim:38,names:['death note'],min:undefined,max:undefined})
 })

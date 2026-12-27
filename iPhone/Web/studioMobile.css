@@ -1,4 +1,4 @@
-/* Altura útil del teclado y márgenes para la cámara en ambas orientaciones. */
+/* Usable keyboard height and camera insets in both orientations. */
 .ns-shade,.nw-shade,.settings[role=dialog] {
   --gutter:clamp(14px,4.3vw,24px);
   --safe-head:var(--sat);--safe-foot:var(--sab);
@@ -64,7 +64,7 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .nw-next {padding-inline:14px;min-width:min(40%,160px);flex:none;min-height:48px}
 .nw-dialog .nw-back {font-size:13px;gap:4px}
 
-/* Perfil y preferencias usan la misma navegación superior. */
+/* Profile and preferences share the same top navigation. */
 .ns-side,.settings .nf-sidebar {
   gap:4px;flex-direction:row;align-items:center;
   padding:calc(var(--safe-head) + 7px) 55px 7px 10px;
@@ -126,7 +126,7 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-editor .ns-fields label {min-width:0}
 .ns-actions {flex-wrap:wrap;gap:6px;margin-top:22px}
 
-/* La conversación es la única zona de desplazamiento vertical de Mika. */
+/* Only the conversation scrolls vertically in Mika. */
 .ns-studio .ns-chat-head {
   min-height:60px;flex:none;padding:7px var(--space);gap:10px
 }

@@ -7,7 +7,7 @@ const app=readFileSync(require.resolve('../../Resources/app.js'),'utf8')
 const block=app.slice(app.indexOf('  function openChannel('),app.indexOf('  function adjacent('))
 
 for(const paused of [true,false]){
-  test('La pausa sobrevive a los cambios de catálogo y canal · '+(paused?'pausado':'reproduciendo'),async()=>{
+  test('Pause persists across catalog and channel changes · '+(paused?'pausado':'reproduciendo'),async()=>{
     const messages=[],attempts=[]
     const context={
       document:{hidden:false},navigator:{onLine:true},crypto:webcrypto,channelLink:()=>true,

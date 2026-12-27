@@ -16,6 +16,8 @@ struct DuoMovie:Codable,Equatable {
     var source:String?
     var slug:String?
     var number:String?
+    // Keep the private placeholder stable on the wire across languages and versions.
+    var displayTitle: String { shareable ? title : NekoLanguage.text("Private video") }
     var shareable:Bool { source != nil }
     var valid:Bool {
         guard id.utf8.count==64,id.allSatisfy({$0.isASCII && $0.isHexDigit}),!title.isEmpty,
@@ -77,12 +79,12 @@ enum DuoReaction:String,CaseIterable {
     case heart,laugh,wow,cry,hug,fire
     var label:String {
         switch self {
-        case .heart:return "Me encanta"
-        case .laugh:return "Qué risa"
-        case .wow:return "¡Qué sorpresa!"
-        case .cry:return "Me hizo llorar"
-        case .hug:return "Un abrazo"
-        case .fire:return "¡Épico!"
+        case .heart:return NekoLanguage.text("Love it")
+        case .laugh:return NekoLanguage.text("So funny")
+        case .wow:return NekoLanguage.text("What a surprise!")
+        case .cry:return NekoLanguage.text("That made me cry")
+        case .hug:return NekoLanguage.text("A hug")
+        case .fire:return NekoLanguage.text("Epic!")
         }
     }
 }
@@ -108,8 +110,8 @@ private struct DuoPacket:Codable {
     }
 }
 
-// Solo el anfitrión ordena los cambios de la línea de tiempo. Cada propuesta
-// tiene un identificador nuevo, incluso si se vuelve a abrir el mismo vídeo.
+// Only the host orders timeline changes. Give each proposal a new identifier,
+// even when reopening the same video.
 @MainActor final class DuoRoom:ObservableObject {
     enum Phase {case idle,connecting,waiting,paired}
     @Published private(set) var phase:Phase = .idle
@@ -162,11 +164,11 @@ private struct DuoPacket:Codable {
 
     func create(address:String=""){
         let url=address.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard url.isEmpty || DuoRelay.valid(url) else{status="Revisa la dirección segura del enlace.";return}
+        guard url.isEmpty || DuoRelay.valid(url) else{status=NekoLanguage.text("Check the secure relay address.");return}
         connect(host:true,invite:.make(address:url,remote:!url.isEmpty))
     }
     func join(_ code:String){
-        guard let v=DuoInvitation.parse(code.trimmingCharacters(in:.whitespacesAndNewlines)) else{status="El código es incorrecto o caducó. Pide una nueva invitación.";return}
+        guard let v=DuoInvitation.parse(code.trimmingCharacters(in:.whitespacesAndNewlines)) else{status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.");return}
         connect(host:false,invite:v)
     }
     private func connect(host:Bool,invite:DuoInvitation){
@@ -222,7 +224,7 @@ private struct DuoPacket:Codable {
         if advancing && (action=="duoError" || action=="screen") {
             sample=nil;refresh();cancelAdvance();return
         }
-        if action=="duoError" {joining=false;status="No se pudo abrir. Busca el mismo episodio en Neko.";updateMode();return}
+        if action=="duoError" {joining=false;status=NekoLanguage.text("Couldn't open this. Find the same episode in Neko.");updateMode();return}
         let d=value as? [String:Any] ?? [:]
         if action=="duoAction" {
             guard active, !ended, matches,let seconds=d["seconds"] as? Double,let speed=d["speed"] as? Double,
@@ -297,7 +299,7 @@ private struct DuoPacket:Codable {
             return
         }
         if host && !peerEnded && now-lastUpdate>=0.88 {
-            // Evita devolver un pulso antiguo mientras el reproductor aplica un salto.
+            // Avoid sending a stale pulse while the player seeks.
             if playingTogether && !sample.paused {setTarget(.init(seconds:sample.seconds,speed:sample.speed,paused:false))}
             broadcast(force:false,local:sample.paused != !playingTogether && !stalled)
         }
@@ -305,10 +307,10 @@ private struct DuoPacket:Codable {
 
     var agreed:Bool {marathon && nextNumber != nil && nextNumber==peerNext}
     var marathonText:String {
-        if ended {return "Esperando el final en la otra pantalla"}
-        if agreed {return "Ambos seguirán con el episodio \(nextNumber ?? "")"}
-        if marathon {return peerNext==nil ? "Falta que tu pareja lo active":"El siguiente episodio no coincide"}
-        return peerNext==nil ? "Siguiente episodio juntos":"Tu pareja quiere seguir viendo"
+        if ended {return NekoLanguage.text("Waiting for the other screen to finish")}
+        if agreed {return (NekoLanguage.isEnglish ? "You’ll both continue with episode \(nextNumber ?? "")" : "Ambos seguirán con el episodio \(nextNumber ?? "")")}
+        if marathon {return peerNext==nil ? NekoLanguage.text("Your partner needs to turn this on"):NekoLanguage.text("The next episodes don't match")}
+        return peerNext==nil ? NekoLanguage.text("Next episode together"):NekoLanguage.text("Your partner wants to keep watching")
     }
     func setMarathon(_ on:Bool) {
         guard matches,!advancing,!ended,!on || nextNumber != nil else{return}
@@ -334,7 +336,7 @@ private struct DuoPacket:Codable {
         guard advancing || ended || peerEnded else{return}
         if notifyPeer {send(.init(.halt,ticket:ticket))}
         clearOffer()
-        status="Se detuvo el avance conjunto. Pueden volver a elegir."
+        status=NekoLanguage.text("Joint autoplay stopped. You can choose again.")
     }
     private func advanceIfReady(){
         guard host,agreed,ended,peerEnded else{return}
@@ -369,8 +371,8 @@ private struct DuoPacket:Codable {
         if sample?.paused==false {hold()}
     }
 
-    // Cambiar de proveedor para el mismo episodio mantiene la propuesta.
-    // Una ausencia prolongada o un montaje incompatible requiere otro acuerdo.
+    // Keep the proposal when switching providers for the same episode.
+    // A long absence or incompatible cut requires both viewers to agree again.
     private func recover(){
         guard recovery==nil else{return}
         if countdown>0 || (!active && meReady) {
@@ -386,7 +388,7 @@ private struct DuoPacket:Codable {
             do {try await Task.sleep(for:.seconds(35))}catch{return}
             guard let self else{return}
             self.input("screen")
-            self.status="El vídeo tardó en volver. Comprueba la reproducción antes de continuar."
+            self.status=NekoLanguage.text("The video took too long to resume. Check playback before continuing.")
         }
     }
     func passTurn(){
@@ -491,7 +493,7 @@ private struct DuoPacket:Codable {
     }
     private func apply(_ clock:DuoClock){
         guard matches,!ended,clock.valid,let sample else{return}
-        // Un reproductor que está almacenando en búfer debe poder recuperarse.
+        // Let a buffering player recover.
         let stop=clock.paused || (peerWaiting && !stalled)
         if stalled && !stop && !clock.force {return}
         let position=min(sample.duration,clock.seconds + (stop || host ? 0:lag*clock.speed))
@@ -530,7 +532,7 @@ private struct DuoPacket:Codable {
     func takeBreak(){
         guard active else{return}
         if !paused {togglePlayback()}
-        chat("Hagamos una pausa. Ya vuelvo.")
+        chat(NekoLanguage.text("Let's take a break. Be right back."))
     }
     func chat(_ text:String){
         let value=duoText(text,limit:240)

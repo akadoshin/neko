@@ -23,7 +23,7 @@ function fixtures({episodes=['1'],year=2001}={}){
     series:async(slug,source)=>({...slug==='viaje'?direct:candidate,year,source,slug}),
     episodes:async show=>({items:episodes.map(number=>({...show,number}))})}
 }
-test('Un alias se une a la edición verificada, incluso si el listado oculta el año',async()=>{
+test('Aliases match verified editions even when listings hide years',async()=>{
   fixtures()
   const {k}=make()
   const live=await alias(k)
@@ -35,7 +35,7 @@ test('Un alias se une a la edición verificada, incluso si el listado oculta el 
   assert.ok(rows[0].slug)
   assert.deepEqual(rows[0].themes,['Magia'])
 })
-test('Un alias no inventa fichas sin episodios ni une remakes',async()=>{
+test('Aliases neither invent entries without episodes nor merge remakes',async()=>{
   fixtures({episodes:[]})
   const {k}=make()
   assert.deepEqual(await alias(k),[])
@@ -45,13 +45,13 @@ test('Un alias no inventa fichas sin episodios ni une remakes',async()=>{
   const live=await alias(k)
   assert.equal((await k.reconcile(live,[{...direct,year:2020}],always)).length,2)
 })
-test('Se validan año, formato y temporada en la ampliación de la ficha',()=>{
+test('Detail expansion checks year, format and season',()=>{
   for(const diff of [{year:2005},{type:'Serie'},{title:movie.title+' Season 2'},{isAdult:true},{source:'hl'},{source:'ht'}]){
     const row={...candidate,...diff}
     assert.equal(NekoKnowledge.merge(row,movie),row)
   }
 })
-test('Enriquecer grupos no comunica fuentes privadas, historial ni sinopsis',async()=>{
+test('Group enrichment excludes private sources, history and summaries',async()=>{
   const {k,messages}=make([{...movie,at:0}])
   const item={...candidate,summary:'Nunca saldrá del motor de perfiles'}
   await k.learn([item,item,{...direct,source:'hl'},{...direct,adult:true}])
@@ -59,7 +59,7 @@ test('Enriquecer grupos no comunica fuentes privadas, historial ni sinopsis',asy
   assert.deepEqual(messages,[{op:'lookup',names:[candidate.title]}])
   assert.ok(k.decorate(item).themes.includes('Magia'))
 })
-test('Señales de perfil y texto privado quedan fuera del mensaje de búsqueda',async()=>{
+test('Search messages exclude profile signals and private text',async()=>{
   fixtures()
   const {k,messages}=make([],{assistantAI:false,likes:[direct]})
   await k.find('Quiero viajar en el tiempo',{intent:'recommend',format:'series'},[],always)
@@ -69,12 +69,12 @@ test('Señales de perfil y texto privado quedan fuera del mensaje de búsqueda',
   assert.equal(messages[0].semantic,false)
   assert.ok(!JSON.stringify(messages).includes('Spirited'))
 })
-test('La preferencia de formato no anula una petición de los dos formatos',()=>{
+test('Format preferences respect explicit requests for both formats',()=>{
   const text='Quiero series y películas'
   const local=NekoTaste.plan(text)
   assert.equal(NekoCurator.combine(local,{format:'movie',intent:'recommend'},text).format,'any')
 })
-test('Una alerta de progreso antiguo no devuelve historiales al perfil',()=>{
+test('Stale progress alerts cannot restore profile history',()=>{
   globalThis.initialState={saved:[direct],history:[]}
   globalThis.nekoImport={hasProgress:true}
   const shelf=NekoLibrary.open()
@@ -86,7 +86,7 @@ test('Una alerta de progreso antiguo no devuelve historiales al perfil',()=>{
   delete globalThis.nekoImport
   delete globalThis.initialState
 })
-test('El índice de sesión encuentra fichas posteriores a la edición pública sin retener historial ni reproductores',()=>{
+test('The session index finds post-release titles without retaining history or players',()=>{
   const state={learning:true}
   const recent=NekoKnowledge.liveIndex(state)
   const item={...candidate,year:new Date().getFullYear(),summary:'Un grupo de aprendices de repostería.',seconds:71,embeds:['no'],title:'Serie nueva'}
@@ -103,14 +103,14 @@ test('El índice de sesión encuentra fichas posteriores a la edición pública 
   recent.clear()
   assert.equal(recent.size,0)
 })
-test('El índice de sesión retira sus términos al expulsar la ficha más antigua',()=>{
+test('Evicting the oldest entry removes its session index terms',()=>{
   const recent=NekoKnowledge.liveIndex({learning:true})
   recent.add(Array.from({length:513},(_,i)=>({...candidate,slug:'obra-'+i,title:'Título '+i,summary:i?'':'primogénita'})))
   assert.equal(recent.size,512)
   assert.equal(recent.search('primogénita').length,0)
 })
 
-test('Un deseo sobre el ánimo no es una petición de analizar el perfil',()=>{
+test('Mood requests do not imply profile analysis',()=>{
   for(const q of ['Me gustaría reír y sentir que todavía podemos cambiar','Hoy me apetece desconectar','Quisiera volver a sonreír','Necesito distraerme','Tengo ganas de llorar','Quiero emocionarme']){
     const local=NekoTaste.plan(q)
     assert.equal(local.intent,'recommend',q)

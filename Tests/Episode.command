@@ -22,7 +22,7 @@ import Foundation
             let rejected=try read(change)
             precondition(rejected.isEmpty)
         }
-        print("Mika · edición, episodio y fecha comprobados")
+        print("Mika · edition, episode and date verified")
     }
 }
 SWIFT

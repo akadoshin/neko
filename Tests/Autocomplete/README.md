@@ -1,17 +1,17 @@
-# Buscador y autocompletado
+# Search and autocomplete
 
-En un Mac con las herramientas de Xcode, abre la carpeta de Neko y ejecuta el recorrido en una carpeta de resultados nueva.
+On a Mac with the Xcode tools installed, open the Neko directory and run the test with a new results directory.
 
 ```sh
-python3 -B Tests/Autocomplete/check.py ../prueba-buscador --runtime ../compilacion-buscador
+python3 -B Tests/Autocomplete/check.py ../search-results --runtime ../search-build
 ```
 
-La prueba usa el ejecutor `Tests/Explore/Runner.swift` y el compilador de `Tests/Explore/check.py`. Se crea una copia de producción con un punto de entrada de prueba, un identificador de paquete único, una ventana de WebKit fuera de pantalla y perfiles desechables. Los servicios de IA de pago no intervienen. Las consultas al catálogo sí necesitan conexión. Se pueden reutilizar las partes nativas de la compilación cuando las fuentes Swift y las condiciones de compilación coinciden.
+The test uses the runner in `Tests/Explore/Runner.swift` and the compiler in `Tests/Explore/check.py`. It builds a copy of the production app with a test entry point, a unique bundle identifier, an offscreen WebKit window and disposable profiles. It uses no paid AI services. Catalog queries need a network connection. The runner can reuse the native parts of the build when the Swift sources and build conditions match.
 
-La prueba controla los dos campos de búsqueda a 1280 × 805 y 860 × 550. Registra el rol y los estados accesibles, la opción activa, los límites visibles, la consulta y la ruta. También cuenta las llamadas con texto a `Catalog.feed` y `Catalog.list`. Ambos métodos siguen ejecutando las consultas reales y el contador no almacena su contenido. La comprobación de privacidad emplea un dominio de correo reservado y una URL de catálogo.
+The test operates both search fields at 1280 × 805 and 860 × 550. It records the accessibility role and states, active option, visible bounds, query and route. It also counts calls to `Catalog.feed` and `Catalog.list` that contain text. Both methods still run real queries. The counter never stores their contents. The privacy check uses a reserved email domain and a catalog URL.
 
-Además de títulos, alias, temporadas, composición en japonés y transposición de letras, se comprueban consultas por trama. Se contrasta la sugerencia con las señales de los índices semánticos de la aplicación, se repite la búsqueda con otro perfil que tiene desactivada la IA y se comprueba que un cambio rápido de consulta no imponga el resultado anterior.
+The suite covers titles, aliases, seasons, Japanese input composition, transposed letters and plot searches. It checks the suggestion against signals from the app's semantic indexes, repeats the search under another profile with AI turned off and verifies that a rapid query change prevents a stale result from taking over.
 
-El informe resumido está en `summary.json`. `report.jsonl` incluye los detalles por paso. Los tiempos incluyen el paso nativo, el intercambio con WebKit y la espera de la condición indicada. Excluyen la espera adicional para tomar la captura. El tiempo de los resultados en línea depende de la red. La versión anterior cambiaba la página al completar una pausa, de modo que el tiempo de las sugerencias locales y el de la antigua página de resultados miden eventos distintos.
+See `summary.json` for an overview and `report.jsonl` for details of each step. Timings include native processing, the WebKit round trip and the wait for the specified condition. They exclude the extra pause before the screenshot. Online results depend on network speed. The earlier version navigated to the results page after a pause, so its results page timing and the current local suggestion timing refer to different events.
 
-Para registrar el control anterior sin autocompletado, añade `--source /ruta/a/Neko-8.6 --baseline`. El control mide la reacción ante el mismo prefijo y comprueba la transición a resultados.
+To record a baseline without autocomplete, add `--source /path/to/Neko-8.6 --baseline`. The baseline measures the response to the same prefix and checks the transition to results.

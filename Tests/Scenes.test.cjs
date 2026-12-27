@@ -45,7 +45,7 @@ const factTurn=(overrides={})=>({
   items:[{...row('Referencia',{source:'index',image:'https://cdn.myanimelist.net/images/anime/7/1234.jpg'}),value:2858,episodes:2858,minutes:24,status:'ongoing'},
     {...row('Ficha'),value:220,episodes:220,minutes:23,status:'finished'}]
 })
-test('El ranking conserva las tarjetas del catálogo y limita las referencias a Buscar en Neko',()=>{
+test('Rankings retain catalog cards and limit references to Neko search',()=>{
   const turn=factTurn(),searches=[]
   const {made,root,cards}=scene(turn,{pic:src=>el('img','',src),searchTitle:item=>searches.push(item)})
   assert.equal(choose(turn),'facts')
@@ -73,14 +73,14 @@ test('El ranking conserva las tarjetas del catálogo y limita las referencias a 
   assert.doesNotMatch(local.className,/mk-spot/)
   assert.match(local.querySelector('.ns-open')['aria-description'],/220 episodios/)
 })
-test('Las fichas de índice no heredan acciones de reproducción al faltar la búsqueda',()=>{
+test('Index entries without search inherit no playback actions',()=>{
   const {cards}=scene(factTurn())
   assert.equal(cards[0].children.some(n=>n.tag==='button'),false)
   const mark=cards[0].querySelector('.ns-open').querySelector('.mk-fact-art')
   assert.equal(mark.textContent,'R')
   assert.equal(mark['aria-hidden'],'true')
 })
-test('Las unidades y leyendas se adaptan al dato pedido',()=>{
+test('Units and captions match the requested metric',()=>{
   for(const [metric,value,direction,badge,answer] of [
     ['episodes',1,'asc','Menos episodios','1 episodio'],
     ['year',1969,'asc','Más antigua','1969 estreno'],
@@ -96,7 +96,7 @@ test('Las unidades y leyendas se adaptan al dato pedido',()=>{
     assert.equal(cards[0].dataset.value,String(value))
   }
 })
-test('Las series con varios segmentos cuentan emisiones en la métrica y los datos secundarios',()=>{
+test('Multipart series count broadcasts in primary and secondary metrics',()=>{
   for(const [metric,value,main,extra] of [
     ['episodes',2858,'2.858 emisiones','24 min por emisión'],
     ['episodes',1,'1 emisión','24 min por emisión'],
@@ -113,7 +113,7 @@ test('Las series con varios segmentos cuentan emisiones en la métrica y los dat
     assert.doesNotMatch(card['aria-label'],/episodio/i)
   }
 })
-test('Las fichas individuales y comparaciones evitan presentar un máximo de catálogo',()=>{
+test('Individual cards and comparisons avoid catalog-wide maximum claims',()=>{
   const turn=factTurn({mode:'lookup',metric:'minutes'})
   turn.items=[{...row('Película',{type:'Película'}),value:125}]
   const {root}=scene(turn)
@@ -121,7 +121,7 @@ test('Las fichas individuales y comparaciones evitan presentar un máximo de cat
   assert.doesNotMatch(root.textContent,/Más episodios|por episodio|títulos/)
   assert.match(scene(factTurn({mode:'compare'})).root.textContent,/Comparación/)
 })
-test('Los datos vacíos, métricas desconocidas y ediciones no aptas no producen clasificaciones',()=>{
+test('Missing data, unknown metrics and ineligible editions yield no rankings',()=>{
   for(const bad of [{metric:'__proto__'},{mode:'a'},{direction:'none'},{source:''}]){
     assert.equal(choose(factTurn(bad)),null)
   }
@@ -132,7 +132,7 @@ test('Los datos vacíos, métricas desconocidas y ediciones no aptas no producen
   }
 })
 
-test('La búsqueda tiene su propia vista y se descartan comparaciones sin opciones',()=>{
+test('Search has a dedicated view and comparisons require options',()=>{
   assert.equal(choose({plan:{intent:'search'},items}),'search')
   assert.equal(choose({plan:{minutes:30},items:[third]}),null)
   assert.equal(choose({layout:'compare',items:[first]}),null)
@@ -140,7 +140,7 @@ test('La búsqueda tiene su propia vista y se descartan comparaciones sin opcion
     assert.equal(scene(value).root,null)
   }
 })
-test('Comparación conserva las opciones y destaca solo la elegida',()=>{
+test('Comparisons retain options and highlight only the chosen one',()=>{
   const {root,made,cards}=scene({layout:'compare',selected:1,items,plan:{minutes:90}})
   assert.match(root.className,/mk-compare/)
   assert.deepEqual(made,items.map(x=>x.item))
@@ -160,7 +160,7 @@ test('Comparación conserva las opciones y destaca solo la elegida',()=>{
     assert.deepEqual(scene({items:options,layout:'compare'}).made,options.map(x=>x.item))
   }
 })
-test('El gráfico temporal distingue episodios, películas, límites y fichas incompletas',()=>{
+test('Timing charts distinguish episodes, movies, limits and incomplete cards',()=>{
   const before=JSON.stringify(items)
   const {root,cards}=scene({plan:{minutes:90},items})
   assert.match(root.className,/mk-time/)
@@ -177,14 +177,14 @@ test('El gráfico temporal distingue episodios, películas, límites y fichas in
   const progress=row('Sol',{runtime:'',seconds:920,duration:1440})
   assert.match(scene({plan:{minutes:25},items:[progress]}).root.textContent,/24 min.*1 min libre$/)
 })
-test('La tendencia distingue la primera sugerencia sin asignar puestos globales',()=>{
+test('Trends highlight the first pick without global rankings',()=>{
   const {root,cards}=scene({plan:{trending:true},items})
   assert.match(root.className,/mk-trending/)
   assert.match(cards[0].textContent,/Para empezar/)
   assert.doesNotMatch(cards[1].textContent,/Para empezar|Tendencia en AniList/)
   assert.match(second.reason,/Tendencia en AniList/)
 })
-test('Los criterios proceden del vocabulario permitido y no de HTML, clases o rutas del modelo',()=>{
+test('Criteria use approved vocabulary rather than model markup, classes or paths',()=>{
   const turn={plan:{intent:'taste'},criteria:{genres:['Action','Acción','<b>Dudoso</b>'],themes:['Superación','url()'],format:'series',avoid:['Acción','Terror']},items}
   assert.deepEqual(criteria(turn),[['heart','Acción'],['episodes','Series'],['eyeOff','Sin terror'],['genre','Superación']])
   assert.equal(choose(turn),'taste')
@@ -193,13 +193,13 @@ test('Los criterios proceden del vocabulario permitido y no de HTML, clases o ru
   assert.equal(choose({layout:'<script>',plan:{minutes:'90'},items}),null)
   assert.doesNotMatch(scene(turn).root.textContent,/Dudoso|url\(/)
 })
-test('Los datos restaurados, el índice y el límite exclusivo coinciden en tarjetas de tiempo',()=>{
+test('Time cards agree on restored data, index and exclusive bounds',()=>{
   for(const values of [{runtime:'24'}, {runtime:'',runtimeMinutes:24},{runtime:'Pendiente',seconds:300,duration:1440}]){
     const {root}=scene({plan:{minutes:29,exclusive:true},items:[row('Dato',values)]})
     assert.match(root.textContent,/Menos de 30 min.*Un episodio · 24 min.*6 min libres/)
   }
 })
-test('Las vistas responden a la intención y conservan las fichas reales en el mismo orden',()=>{
+test('Views match intent and preserve actual card order',()=>{
   const rows=NekoStarters.rows().slice(0,4).map(item=>({item,reason:''}))
   const routes=[
     ['search',{intent:'search'}],['saved',{intent:'saved'}],
@@ -225,7 +225,7 @@ test('Las vistas responden a la intención y conservan las fichas reales en el m
   assert.equal(checks,36)
 })
 
-test('El seguimiento de una sola ficha muestra estudio y géneros documentados',()=>{
+test('Single-card follow-ups show documented studio and genres',()=>{
   const item=NekoStarters.rows().find(x=>x.slug==='sousou-no-frieren')
   const {root}=scene({items:[{item}],layout:'focus',plan:{intent:'recommend'}})
   assert.match(root.textContent,/Tu selección/)
@@ -234,7 +234,7 @@ test('El seguimiento de una sola ficha muestra estudio y géneros documentados',
   assert.doesNotMatch(root.textContent,/undefined|null/)
 })
 
-test('Las condiciones incluyen alternativas y exclusiones canónicas, sin etiquetas arbitrarias',()=>{
+test('Criteria support canonical alternatives and exclusions and reject arbitrary labels',()=>{
   const turn={plan:{intent:'recommend',anyGenre:true,genres:['Romance','Comedia'],
     avoidThemes:['Robots','<script>'],themes:['Amistad','Robots'],sports:['baloncesto','<b>'],avoidSports:['<a>']},items}
   const {root}=scene(turn)
@@ -243,7 +243,7 @@ test('Las condiciones incluyen alternativas y exclusiones canónicas, sin etique
   if(NekoTaste.sports)assert.match(root.textContent,/Baloncesto/)
 })
 
-test('Los intervalos de duración distinguen mínimos, máximos y el extremo excluido',()=>{
+test('Duration ranges distinguish minimum, maximum and excluded endpoint',()=>{
   const renderPlan=plan=>scene({items,plan}).root
   assert.match(renderPlan({minMinutes:20,minutes:90}).textContent,/De 20 min a 1 h 30 min/)
   assert.match(renderPlan({minMinutes:20,minutes:89,exclusive:true}).textContent,/De 20 min a menos de 1 h 30 min/)
@@ -254,14 +254,14 @@ test('Los intervalos de duración distinguen mínimos, máximos y el extremo exc
   assert.doesNotMatch(renderPlan({minMinutes:25}).textContent,/NaN|Infinity/)
 })
 
-test('La lista no afirma que una ficha histórica siga guardada y conserva todas las acciones',()=>{
+test('List views retain actions without assuming historic cards are still saved',()=>{
   const {cards}=scene({items:[{item:first.item,reason:'En tu lista'}],plan:{intent:'saved'}})
   assert.doesNotMatch(cards[0].textContent,/En tu lista/)
   assert.match(cards[0].textContent,/Aventura · Comedia/)
   assert.equal(cards[0].children.at(-1).className,'ns-pick-actions')
 })
 
-test('Continuar usa la posición de reproducción vigente y la comprueba de nuevo al pulsar',()=>{
+test('Continue uses live playback position and checks again on click',()=>{
   const plan={intent:'continue'}
   const original={...first.item,number:'1'}
   let latest={...original,number:'4',seconds:360,duration:1440}
@@ -280,7 +280,7 @@ test('Continuar usa la posición de reproducción vigente y la comprueba de nuev
   assert.match(block.textContent,/Sin progreso pendiente/)
 })
 
-test('Una película no muestra episodios, una parte conserva su número y el siguiente episodio no muestra una barra vacía',()=>{
+test('Movies omit episode counts, parts retain numbers and next episodes omit empty bars',()=>{
   const plan={intent:'continue'}
   const cases=[
     [{...second.item,number:'1',seconds:25,duration:5700},/1 h 35 min por ver/,/Episodio|Parte/],
@@ -295,7 +295,7 @@ test('Una película no muestra episodios, una parte conserva su número y el sig
   }
 })
 
-test('No se habilita reproducción si faltan datos o cambió el origen',()=>{
+test('Missing data or changed sources disable playback',()=>{
   const base={...first.item,number:'4',seconds:360,duration:1440}
   for(const patch of [{source:'tio'},{source:'hl'},{dismissed:true},{completed:true},{restart:true},
     {seconds:1440},{duration:0},{seconds:NaN},{duration:Infinity},{duration:-1},{seconds:-1}]){
@@ -303,7 +303,7 @@ test('No se habilita reproducción si faltan datos o cambió el origen',()=>{
     assert.doesNotMatch(root.textContent,/Episodio 4|Reanudar|NaN|Infinity|por ver/)
   }
 })
-test('La tabla de comparación da prioridad al género solicitado aunque la ficha lo tenga al final',()=>{
+test('Comparison tables prioritize the requested genre regardless of position',()=>{
   const first=row('Película',{genres:['Acción','Comedia','Ciencia ficción','Fantasía']})
   const turn={layout:'compare',plan:{intent:'recommend',genres:['Fantasía']},items:[first,second]}
   const {cards}=scene(turn)
@@ -311,7 +311,7 @@ test('La tabla de comparación da prioridad al género solicitado aunque la fich
   assert.doesNotMatch(cards[1].textContent,/Fantasía/)
   assert.equal(first.item.genres[0],'Acción')
 })
-test('Cuando Mika ya explicó la elección se muestran otros datos de la ficha sin duplicar su frase',()=>{
+test('Card details avoid repeating Mika explanations',()=>{
   const plan={intent:'recommend',profileOnly:true}
   const turn={plan,items:[{...first,reason:'Por tu interés en comedia'}],answer:'Empezaría por «Nubes» por tu interés en comedia.'}
   assert.doesNotMatch(scene(turn).root.textContent,/Por tu interés/)
@@ -323,7 +323,7 @@ const reference={title:'Nubes',score:9.3,year:2020,votes:123456}
 const rated=(items,ratings={})=>({layout:'ratings',route:'ratings',plan:{intent:'recommend',profileOnly:true},items,
   ratings:{mode:'higher',scale:10,source:'AniList',reference,...ratings}})
 
-test('Si nadie supera la referencia, Mika conserva la nota y la fuente sin rellenar con recomendaciones',()=>{
+test('No higher rating preserves reference score and source without recommendation filler',()=>{
   const turn=rated([],{tied:2,fetchedAt:1781200000,stale:true})
   const {root,made,cards}=scene(turn)
   assert.equal(choose(turn),'ratings')
@@ -338,7 +338,7 @@ test('Si nadie supera la referencia, Mika conserva la nota y la fuente sin relle
   assert.deepEqual(cards,[])
 })
 
-test('Las notas mayores muestran la diferencia exacta y conservan el orden y la identidad de las fichas',()=>{
+test('Higher scores show exact differences and preserve card order and identity',()=>{
   const turn=rated([{...second,score:10,votes:1},{...third,score:9.31},{...row('Empate'),score:9.3},{...row('Menor'),score:9.29}])
   const {root,made,cards}=scene(turn)
   assert.deepEqual(made,[second.item,third.item])
@@ -350,7 +350,7 @@ test('Las notas mayores muestran la diferencia exacta y conservan el orden y la 
   assert.equal(turn.items.length,4)
 })
 
-test('La consulta de empates presenta solo notas iguales y no muestra ninguna mejora',()=>{
+test('Tie queries show equal scores without improvement',()=>{
   const turn=rated([{...second,score:9.3},{...third,score:9.31},{...row('Menor'),score:9.29}],{mode:'tied'})
   const {root,cards}=scene(turn)
   assert.equal(root.dataset.mode,'tied')
@@ -360,7 +360,7 @@ test('La consulta de empates presenta solo notas iguales y no muestra ninguna me
   assert.doesNotMatch(root.textContent,/\+|por encima|Sol|Menor/)
 })
 
-test('La consulta de una sola nota evita duplicar el título y conserva los votos aunque falten en la fila',()=>{
+test('Single ratings avoid duplicate titles and retain votes missing from rows',()=>{
   for(const rows of [[],[{...first,score:9.3}]]){
     const {root,cards}=scene(rated(rows,{mode:'score'}))
     assert.equal(cards.length,rows.length)
@@ -369,7 +369,7 @@ test('La consulta de una sola nota evita duplicar el título y conserva los voto
   }
 })
 
-test('Las notas generales y comparadas no inventan una referencia, votos ni diferencias',()=>{
+test('General and comparative ratings require actual references, votes and differences',()=>{
   for(const mode of ['top','compare']){
     const {root,cards}=scene(rated([{...first,score:9.4,votes:0},{...second,score:9.4,votes:-1}],{mode,source:'MyAnimeList',reference:null}))
     assert.equal(root.dataset.mode,mode)
@@ -379,7 +379,7 @@ test('Las notas generales y comparadas no inventan una referencia, votos ni dife
   }
 })
 
-test('No se muestran notas de origen desconocido, escalas incompatibles ni valores que cambiarían al redondear',()=>{
+test('Hide unidentified sources, mismatched scales and rounding-sensitive values',()=>{
   const rows=[{...first,score:9.4}]
   for(const patch of [{source:''},{source:'<script>'},{scale:100},{reference:null},{mode:'tied',reference:null},
     {mode:'recommend'},{reference:{title:'',score:8}},{reference:{title:'Nubes',score:NaN}}]){
@@ -405,7 +405,7 @@ function order(head,klass){
 }
 const proposal=(mode,rows=[],ref=pivot)=>scene(rated(rows,{mode,source:'Nota Neko',reference:ref}))
 
-test('Con una edición verificable, la referencia usa la tarjeta real incluso sin resultados',()=>{
+test('Verified editions retain real reference cards even without results',()=>{
   for(const mode of ['higher','tied']){
     const {root,made,cards}=proposal(mode)
     assert.deepEqual(made,[first.item])
@@ -419,14 +419,14 @@ test('Con una edición verificable, la referencia usa la tarjeta real incluso si
     assert.doesNotMatch(feature.textContent,/(?:^| )0 votos|123\.456 votos|Empate/)
   }
 })
-test('Un identificador que apunta a otro título nunca habilita abrir esa ficha',()=>{
+test('Mismatched identifiers cannot open other titles',()=>{
   const {root,made}=proposal('higher',[],{...pivot,item:second.item})
   assert.equal(made.length,0)
   assert.equal(order(root,'mk-reference').length,1)
   assert.equal(order(root,'ns-open').length,0)
   assert.doesNotMatch(root.textContent,/Mar/)
 })
-test('El desglose separa las fuentes comparables de las notas externas y repetidas',()=>{
+test('Breakdowns separate comparable sources from external and duplicate scores',()=>{
   const {root}=proposal('higher')
   const [body]=order(root,'mk-sources')
   assert.match(body.textContent,/2 de 4 fuentes/)
@@ -440,7 +440,7 @@ test('El desglose separa las fuentes comparables de las notas externas y repetid
   assert.deepEqual(sources.map(s=>s.key),['imdb','mal','ani','jk'])
   assert.doesNotMatch(body.textContent,/172.001/)
 })
-test('La tarjeta de reseñas muestra una sola portada, votos separados y la mediana de la muestra',()=>{
+test('Review cards show one cover, separate votes and sample median',()=>{
   const panel={count:8,median:8.45,spread:4.2}
   const affinity='Comparte dos géneros con tu lista.'
   const {root,made,cards}=proposal('reviews',[{...pivot,affinity,panel}])
@@ -452,7 +452,7 @@ test('La tarjeta de reseñas muestra una sola portada, votos separados y la medi
   assert.equal(order(root,'mk-affinity')[0].textContent,affinity)
   assert.equal(order(root,'mk-rating-value')[0].textContent,'9,3')
 })
-test('Una única fuente solicitada puede representar la serie completa sin cambiar la valoración',()=>{
+test('A requested source can represent a complete series without changing its score',()=>{
   const only=[{...sources[0],used:true}]
   const {root}=proposal('score',[{...pivot,score:9.1,sources:only}],{...pivot,score:9.1,sources:only})
   assert.equal(order(root,'mk-sources')[0].open,true)
@@ -461,7 +461,7 @@ test('Una única fuente solicitada puede representar la serie completa sin cambi
   assert.match(root.textContent,/Serie completa/)
   assert.doesNotMatch(root.textContent,/Solo referencia|Fuera del cálculo|AniList/)
 })
-test('La afinidad respeta el orden que decidió el servidor y no altera la nota pública',()=>{
+test('Affinity respects server order and public ratings',()=>{
   const {root,made,cards}=proposal('affinity',[
     {...first,score:8.79,affinity:'Drama y aventuras'},
     {...second,score:9.1,affinity:'Aventuras'}],null)
@@ -470,7 +470,7 @@ test('La afinidad respeta el orden que decidió el servidor y no altera la nota 
   assert.deepEqual(order(root,'mk-affinity').map(x=>x.textContent),['Drama y aventuras','Aventuras'])
   assert.deepEqual(order(root,'mk-delta'),[])
 })
-test('Los canales inválidos, repetidos o sin información de uso y las muestras pequeñas se omiten',()=>{
+test('Omit invalid, duplicate or unmeasured channels and small samples',()=>{
   const extra=[sources[1],sources[1],{...sources[2],used:undefined},{...sources[0],value:10.01},null]
   const {root}=proposal('top',[{...first,score:9.4,sources:extra,panel:{count:2,median:5,spread:8}}],null)
   assert.equal(order(root,'mk-source-row').length,1)
@@ -478,7 +478,7 @@ test('Los canales inválidos, repetidos o sin información de uso y las muestras
   assert.doesNotMatch(root.textContent,/AniList|IMDb/)
 })
 
-test('Un turno 7.6 conserva la nota y recupera su tarjeta solo si corresponden el título y el año',()=>{
+test('Version 7.6 turns preserve scores and recover cards only for matching title and year',()=>{
   const old={...rated([]),ratingTarget:first.item}
   const {root,made}=scene(old)
   assert.deepEqual(made,[first.item])
@@ -494,7 +494,7 @@ test('Un turno 7.6 conserva la nota y recupera su tarjeta solo si corresponden e
 const reviewSample={source:'MyAnimeList',count:9,median:8.5,spread:4,topics:[
   {name:'Historia',count:5},{name:'Música',count:1},{name:'Animación',count:4},{name:'Personajes',count:6},
   {name:'historia',count:5},{name:'Sin base',count:10},{name:'Sin menciones',count:0}]}
-test('El panel de reseñas conserva las dos muestras y distingue los temas de las fuentes de la nota',()=>{
+test('Review panels keep both samples and distinguish themes from rating sources',()=>{
   const {root}=proposal('reviews',[{...pivot,reviewSample,panel:{count:8,median:7.5,spread:6}}])
   assert.equal(order(root,'mk-review-panel').length,1)
   const [sample]=order(root,'mk-review-sample')
@@ -505,7 +505,7 @@ test('El panel de reseñas conserva las dos muestras y distingue los temas de la
   assert.equal(order(root,'mk-rating-value')[0].textContent,'9,3')
   assert.equal(reviewSample.topics[0].name,'Historia')
 })
-test('Una muestra ajena, sin tamaño o incompleta no se presenta como evidencia de MyAnimeList',()=>{
+test('Foreign, unsized or incomplete samples cannot represent MyAnimeList evidence',()=>{
   for(const change of [{source:'AniList'},{count:0},{median:-1},{median:11},{median:null}]){
     const {root}=proposal('reviews',[{...pivot,reviewSample:{...reviewSample,...change}}])
     assert.equal(order(root,'mk-review-sample').length,0)
@@ -514,7 +514,7 @@ test('Una muestra ajena, sin tamaño o incompleta no se presenta como evidencia 
   assert.equal(order(root,'mk-review-sample').length,0)
 })
 
-test('La misma selección alterna entre lista y portadas sin rehacer sus acciones',()=>{
+test('Toggling between list and covers preserves selection and actions',()=>{
   for(const [plan,expected] of [[{},'list'],[{alternatives:true},'covers']]){
     const {root,cards,made}=scene({plan:{intent:'recommend',...plan},items})
     const [toggle]=order(root,'mk-arrange')
@@ -532,7 +532,7 @@ test('La misma selección alterna entre lista y portadas sin rehacer sus accione
   assert.equal(scene({plan:{intent:'recommend',format:'movie'},items:movies}).root.dataset.display,'covers')
   assert.equal(order(scene({plan:{intent:'recommend'},items:[first]}).root,'mk-arrange').length,0)
 })
-test('La cantidad de obras cambia la composición sin alterar la unidad del eje',()=>{
+test('Title counts change layout without changing axis units',()=>{
   const turn=factTurn({mode:'compare'})
   const {root}=scene(turn)
   assert.equal(root.dataset.view,'duel')
@@ -547,7 +547,7 @@ test('La cantidad de obras cambia la composición sin alterar la unidad del eje'
   turn.facts.mode='rank'
   assert.equal(scene(turn).root.dataset.view,'ranking')
 })
-test('El calendario de una maratón limita el ritmo y evita episodios inexistentes',()=>{
+test('Marathon schedules limit pace and use existing episodes',()=>{
   const turn=factTurn({mode:'lookup',byDay:2})
   turn.items=[{...first,value:5,episodes:5,minutes:23}]
   const changes=[]
@@ -568,7 +568,7 @@ test('El calendario de una maratón limita el ritmo y evita episodios inexistent
   assert.equal(one('mk-pace-rate').textContent,'5')
   assert.equal(turn.facts.byDay,2)
 })
-test('El año y el estudio necesitan composiciones distintas aunque compartan la misma fecha',()=>{
+test('Year and studio layouts differ even for identical dates',()=>{
   const turn=factTurn({mode:'lookup',metric:'year'})
   turn.items=[{...first,studio:'Estudio',value:2020}]
   assert.equal(scene(turn).root.dataset.view,'calendar')
@@ -582,7 +582,7 @@ test('El año y el estudio necesitan composiciones distintas aunque compartan la
   assert.equal(runtime.dataset.view,'runtime')
   assert.equal(order(runtime,'mk-runtime-sum').length,1)
 })
-test('Las reseñas pueden reunir dos muestras sin sumar los recuentos',()=>{
+test('Two review samples keep separate counts',()=>{
   const r={...pivot,panel:{count:6,median:8,spread:3},reviewSample:{source:'MyAnimeList',count:11,median:9,spread:2}}
   const {root}=proposal('reviews',[r],r)
   const [group]=order(root,'mk-review-pair')
@@ -591,7 +591,7 @@ test('Las reseñas pueden reunir dos muestras sin sumar los recuentos',()=>{
   assert.match(group.textContent,/6 reseñas de AniList.*11 reseñas de MyAnimeList/)
 })
 
-test('El ranking del perfil señala los géneros coincidentes y destaca todos los empates reales',()=>{
+test('Profile rankings show matching genres and highlight true ties',()=>{
   const turn=rated([{...first,score:9,affinity:'Aventura'},{...third,score:9,affinity:'Aventura'}],{
     mode:'top',reference:null,byGenre:true,profileGenres:['Adventure','Aventura','Ciencia ficción','desconocido']})
   const {root,cards}=scene(turn)

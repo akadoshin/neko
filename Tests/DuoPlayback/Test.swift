@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 #if !CHECKS
-#error("Este banco debe usar la interfaz de retorno local")
+#error("This harness requires the loopback interface")
 #endif
 
 private struct Failure: Error, CustomStringConvertible {
@@ -17,7 +17,7 @@ private func page(localFile: Bool) throws -> String {
     let app = try load("Resources/app.js")
     func fragment(_ start: String, _ end: String) throws -> String {
         guard let a = app.range(of: start), let b = app.range(of: end, range: a.upperBound..<app.endIndex)
-            else { throw Failure("No se encontró en app.js el enlace que empieza en \(start)") }
+            else { throw Failure("Missing app.js binding starting at \(start)") }
         return String(app[a.lowerBound..<b.lowerBound])
     }
     let harness = try load("Tests/DuoPlayback/Harness.js")
@@ -29,7 +29,7 @@ private func page(localFile: Bool) throws -> String {
     var mock = try load("Tests/Playback/mock.js")
     if localFile {
         guard let a = mock.range(of:"const setupMedia="), let b = mock.range(of:"let token=0"),
-              a.lowerBound < b.lowerBound else { throw Failure("No se encontró la fábrica de medios de prueba") }
+              a.lowerBound < b.lowerBound else { throw Failure("Missing media fixture factory") }
         mock.replaceSubrange(a.lowerBound..<b.lowerBound, with: """
             const setupMedia=(frame,name)=>{
                 const doc=frame.contentDocument,v=doc.createElement('video')
@@ -39,7 +39,7 @@ private func page(localFile: Bool) throws -> String {
                 v.dataset.host=name
                 v.preload='auto'
                 v.src=new URL('video.mp4',location.href).href
-                v.addEventListener('error',()=>errors.push('Fallo de vídeo '+v.error?.code))
+                v.addEventListener('error',()=>errors.push('Video error '+v.error?.code))
                 doc.body.append(v)
                 v.load()
             };
@@ -113,10 +113,10 @@ private struct Video: Decodable {
         guard message.frameInfo.isMainFrame,
               let data = message.body as? [String: Any],
               let action = data["action"] as? String,
-              let value = data["value"] as? [String: Any] else { issues.append("Mensaje inválido"); return }
+              let value = data["value"] as? [String: Any] else { issues.append("Invalid message"); return }
         if action == "duoAction" { actions.append(value["type"] as? String ?? "?") }
         else if action == "pulse" { pulses += 1 }
-        else { issues.append("Mensaje inesperado \(action)"); return }
+        else { issues.append("Unexpected message \(action)"); return }
         room.input(action, value)
     }
     func run(_ script: String) async throws {
@@ -124,7 +124,7 @@ private struct Video: Decodable {
     }
     func inspect() async throws -> Video {
         if !issues.isEmpty { throw Failure(issues.joined(separator: "\n")) }
-        guard let json = try await view.evaluateJavaScript("inspectPlayback()") as? String else { throw Failure("Sin estado WebKit") }
+        guard let json = try await view.evaluateJavaScript("inspectPlayback()") as? String else { throw Failure("Missing WebKit state") }
         let video = try JSONDecoder().decode(Video.self, from: Data(json.utf8))
         if !video.errors.isEmpty { throw Failure(video.errors.joined(separator: "\n")) }
         return video
@@ -147,14 +147,14 @@ private struct Video: Decodable {
     }
     static func run() async throws {
         let file = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath:$0, isDirectory:true).appendingPathComponent("duo.html") }
-        print(file == nil ? "Medios simulados" : "Reproducción local H.264")
+        print(file == nil ? "Medios simulados" : "Local H.264 playback")
         let html = try page(localFile: file != nil)
         if let file { try html.write(to:file, atomically:true, encoding:.utf8) }
         let a = Screen(html: html, file: file), b = Screen(html: html, file: file)
         let host = a.room, guest = b.room
         defer { a.close(); b.close() }
         for _ in 0..<150 where !a.loaded || !b.loaded { try await Task.sleep(for: .milliseconds(40)) }
-        try check(a.loaded && b.loaded, "Dos documentos WebKit aislados y fuera de pantalla")
+        try check(a.loaded && b.loaded, "Two isolated offscreen WebKit documents")
         try await a.run("startPlayback(5)")
         try await b.run("startPlayback(22)")
         @discardableResult func until(_ name: String, _ ready: (Video, Video) -> Bool) async throws -> (Video, Video) {
@@ -171,51 +171,51 @@ private struct Video: Decodable {
                 try await Task.sleep(for: .milliseconds(40))
             }
         }
-        try await until("Dos medios silenciados emiten pulsos independientes") {
+        try await until("Two muted media emit independent pulses") {
             $0.ready && $1.ready && $0.seconds >= 4.95 && $1.seconds >= 21.95 && a.pulses > 0 && b.pulses > 0
         }
         host.create()
-        try await until("La sala escucha únicamente en 127.0.0.1") { _, _ in
+        try await until("The room only listens to 127.0.0.1") { _, _ in
             host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address.hasPrefix("127.0.0.1:") == true
         }
         guest.join(host.invitation)
-        try await until("Los dos reproductores reciben la conexión y reconocen el episodio") {
+        try await until("The two players receive the connection and recognize the episode") {
             $0.paired && $1.paired && host.current?.valid == true && guest.current == host.current
         }
         host.propose()
-        try await until("La propuesta pausa al anfitrión y deja elegir al invitado") {
+        try await until("The proposal pauses the host and lets the guest choose") {
             $0.holding && $0.paused && !$1.holding && !$1.paused && guest.matches && host.peerLoaded
         }
         guest.toggleReady()
-        try await until("El invitado que acepta queda en pausa") {
+        try await until("Accepting guest remains paused") {
             $0.paused && $1.paused && $1.holding && host.peerReady
         }
         let start = ProcessInfo.processInfo.systemUptime
         host.toggleReady()
         for n in [3, 2, 1] {
-            try await until("Cuenta compartida en \(n) con los dos vídeos en el mismo punto") {
+            try await until("Shared countdown at \(n) with both videos at the same position") {
                 host.countdown == n && guest.countdown == n && $0.paused && $1.paused && abs($0.seconds - $1.seconds) < 0.12
             }
         }
-        let (x, _) = try await until("Ambos reproductores arrancan tras la cuenta") {
+        let (x, _) = try await until("Both players start after countdown") {
             !$0.paused && !$1.paused && host.playingTogether && guest.playingTogether
         }
-        try check(ProcessInfo.processInfo.systemUptime - start >= 2.95, "La cuenta espera tres segundos")
-        try await until("Avance simultáneo sostenido") {
+        try check(ProcessInfo.processInfo.systemUptime - start >= 2.95, "Countdown lasts three seconds")
+        try await until("Concurrent steady progress") {
             $0.seconds - x.seconds > 1.3 && abs($0.seconds - $1.seconds) < 0.4
         }
         if file != nil {
-            try await until("Ambos visores decodifican fotogramas reales de archivos locales H.264") {
+            try await until("Both viewers decode real local H.264 frames") {
                 $0.local && $1.local && $0.frames > 10 && $1.frames > 10
             }
         }
         try await b.run("media().currentTime+=8")
-        try await until("El pulso del anfitrión corrige una deriva de ocho segundos") {
+        try await until("Host pulse corrects eight seconds of drift") {
             abs($0.seconds - $1.seconds) < 0.4 && $0.seconds < x.seconds + 6
         }
-        try check(a.actions.isEmpty && b.actions.isEmpty, "La cuenta, el arranque y la corrección no producen órdenes de vuelta")
+        try check(a.actions.isEmpty && b.actions.isEmpty, "Countdown, startup and correction produce no echo commands")
         try await b.run("q('.np-play').click()")
-        try await until("La pausa del invitado alcanza a ambos") {
+        try await until("The guest pause reaches both") {
             $0.paused && $1.paused && host.paused && guest.paused
         }
         try await b.run("""
@@ -224,66 +224,66 @@ private struct Video: Decodable {
             s.dispatchEvent(new Event('input'))
             s.dispatchEvent(new Event('change'))
             """)
-        try await until("Un solo salto lleva los dos vídeos al segundo 40 sin reanudar") {
+        try await until("One seek moves both videos to second 40 while paused") {
             $0.seconds == 40 && $1.seconds == 40 && $0.paused && $1.paused
         }
         try await a.run("q('.np-settings').click();clickChoice('1,5×');q('.np-close').click()")
-        try await until("La velocidad de la interfaz se aplica en los dos lados") {
+        try await until("The interface speed is applied on both sides") {
             $0.rate == 1.5 && $1.rate == 1.5
         }
         try await a.run("window.dispatchEvent(new CustomEvent('neko-transport',{detail:'toggle'}))")
-        try await until("Reanudar desde el mando mantiene la posición y la velocidad") {
+        try await until("Resuming from remote preserves position and speed") {
             !$0.paused && !$1.paused && $0.seconds > 41 && abs($0.seconds - $1.seconds) < 0.4
         }
         if file == nil {
             try await b.run("media().readyState=2;media().dispatchEvent(new Event('waiting'))")
-            try await until("Al vaciarse el búfer del invitado solo se pausa al anfitrión") {
+            try await until("When the guest buffer is emptied, only the host is paused") {
                 $0.paused && !$1.paused && host.peerWaiting && guest.stalled
             }
             try await b.run("media().readyState=4;media().dispatchEvent(new Event('playing'))")
-            try await until("Los dos retoman al recuperarse el búfer") {
+            try await until("Both resume when the buffer recovers") {
                 !$0.paused && !$1.paused && !host.peerWaiting && !guest.stalled
             }
         }
         guest.react(.heart)
-        try await until("Un corazón llega una vez a cada pantalla") {
+        try await until("Each screen receives one heart") {
             $0.reactions == ["heart"] && $1.reactions == ["heart"]
         }
-        try await until("La reacción se retira y los relojes siguen juntos") {
+        try await until("Reaction disappears while clocks stay synchronized") {
             $0.reactions.isEmpty && $1.reactions.isEmpty && abs($0.seconds - $1.seconds) < 0.5
         }
-        try check(a.actions == ["rate","play"] && b.actions == ["pause","seek"], "Solo las cuatro acciones manuales atravesaron el puente")
-        try check(a.pulses < 60 && b.pulses < 60, "Pulsos sin bucles de realimentación")
+        try check(a.actions == ["rate","play"] && b.actions == ["pause","seek"], "Only the four manual actions crossed the bridge")
+        try check(a.pulses < 60 && b.pulses < 60, "Pulses without feedback loops")
         if file != nil {
             host.setMarathon(true)
             guest.setMarathon(true)
-            try await until("Acuerdo explícito para continuar con el episodio 4") { _,_ in host.agreed && guest.agreed }
+            try await until("Explicit agreement to continue episode 4") { _,_ in host.agreed && guest.agreed }
             try await a.run("q('.np-progress').value=74;q('.np-progress').dispatchEvent(new Event('input'))")
-            try await until("Dos finales H.264 abren el capítulo siguiente en pausa") {
+            try await until("Both H.264 videos finish and open the next episode paused") {
                 host.current?.number=="4" && guest.current?.number=="4" && host.countdown>0 && guest.countdown>0 &&
                 $0.holding && $1.holding && $0.paused && $1.paused
             }
-            // La cuenta de tres segundos se mide por separado del contador de fotogramas
-            // de WebKit, que puede actualizarse después del reloj de reproducción.
+            // Measure the three-second countdown independently of the WebKit
+            // frame counter, which can update after the playback clock.
             func together(_ x: Video, _ y: Video) -> Bool {
                 !x.paused && !y.paused && x.seconds>0.15 && y.seconds>0.15 &&
                 host.playingTogether && guest.playingTogether && abs(x.seconds-y.seconds)<0.5
             }
-            try await until("Se reanuda la reproducción sincronizada de las dos copias", together)
-            try await until("Las dos pantallas decodifican el episodio nuevo y siguen sincronizadas") {
+            try await until("Resume both copies in sync", together)
+            try await until("The two screens decode the new episode and remain synchronized") {
                 together($0,$1) && $0.local && $1.local && $0.frames>1 && $1.frames>1
             }
         }
         guest.leave()
-        try await until("Salir limpia ambas salas y la marca de sincronía") {
+        try await until("Leaving clears both rooms and the sync flag") {
             !$0.paired && !$1.paired && !$0.holding && !$1.holding && host.phase == .idle && guest.phase == .idle
         }
         try await b.run("q('.np-progress').value=65;q('.np-progress').dispatchEvent(new Event('input'))")
         try await Task.sleep(for: .milliseconds(250))
         let left = try await a.inspect(), right = try await b.inspect()
-        try check(left.seconds < 60 && right.seconds >= 65 && b.actions.count == 2, "Cada persona vuelve a controlar solo su reproductor")
-        try check(a.blocked + b.blocked == 0 && a.issues.isEmpty && b.issues.isEmpty, "Cero navegaciones externas y errores de enlace")
-        print("Pruebas superadas \(count)/\(count) · Pulsos \(a.pulses) y \(b.pulses)")
+        try check(left.seconds < 60 && right.seconds >= 65 && b.actions.count == 2, "Each person regains control of their own player")
+        try check(a.blocked + b.blocked == 0 && a.issues.isEmpty && b.issues.isEmpty, "Zero external navigations and link errors")
+        print("Tests passed \(count)/\(count) · Pulses \(a.pulses) and \(b.pulses)")
     }
     static func main() {
         let app = NSApplication.shared
@@ -293,7 +293,7 @@ private struct Video: Decodable {
                 try await run()
                 exit(0)
             } catch {
-                print("FALLO · \(error)")
+                print("FAIL · \(error)")
                 exit(1)
             }
         }

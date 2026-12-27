@@ -51,9 +51,9 @@ import ActivityKit
         } else {
             guard UIApplication.shared.applicationState == .active, state.playing else {return}
             do {
-                current = try Activity.request(attributes:Watching(session:UUID().uuidString),content:content)
+                current = try Activity.request(attributes:Watching(session:UUID().uuidString,language:NekoLanguage.current),content:content)
             } catch {
-                // Evita volver a solicitar una actividad por cada actualización del reproductor.
+                // Avoid requesting an activity on every player update.
                 dismissed = true
                 return
             }

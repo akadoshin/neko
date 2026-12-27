@@ -1,4 +1,4 @@
-// Se ejecuta en el mundo aislado de WebKit. No modifica ni intercepta el plan de Inicio.
+// Run in the isolated WebKit world without modifying or intercepting the Home plan.
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const until=async (test,ms=1600)=>{
   const end=performance.now()+ms
@@ -138,8 +138,8 @@ const quick=async()=>{
     checks.leave=!expanded().length
   }
   first.focus({preventScroll:true})
-  // La ventana de pruebas no recibe el foco del sistema. Entrar por la misma
-  // ruta de teclado que permite usar las acciones sin pasar el puntero.
+  // The test window cannot receive system focus. Enter through the
+  // keyboard path that exposes actions without hovering.
   move('ArrowDown')
   checks.opens=await until(()=>expanded().length===1)
   if(!checks.opens)return
@@ -285,7 +285,7 @@ const detail=async()=>{
   checks.identity=sheet.dataset.slug===button.dataset.slug&&sheet.getAttribute('aria-label')===button.querySelector('.tile-name').textContent
   checks.focus=main.inert&&d('.close-details')===document.activeElement
   await wait(1400)
-  // Al consolidar una edición, la ficha puede volver a montarse con la misma identidad.
+  // Consolidating an edition can remount a card under its existing identity.
   const current=()=>d('.backdrop:not(.closing) .sheet[role=dialog]')
   const jacket=()=>{
     const active=current()

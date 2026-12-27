@@ -24,13 +24,13 @@ codesign --force --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
 if [[ -e "$destination/Neko.app" ]]; then
   if [[ "$(plutil -extract CFBundleIdentifier raw "$destination/Neko.app/Contents/Info.plist")" != "$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")" ]]; then
-    echo "Ya existe otra aplicación con ese nombre." >&2; exit 1
+    echo "Another app already has that name." >&2; exit 1
   fi
   xcrun swift - "$bundle" "$destination/Neko.app" <<'SWIFT'
 import Darwin
 let paths = CommandLine.arguments
 if renamex_np(paths[1],paths[2],UInt32(RENAME_SWAP)) != 0 {
-    perror("No se pudo sustituir la aplicación. Se conserva la versión anterior")
+    perror("Could not replace the app. The previous version is still installed")
     exit(1)
 }
 SWIFT

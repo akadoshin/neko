@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 #if !CHECKS
-#error("Compile el banco aislado con CHECKS")
+#error("Build the isolated harness with CHECKS")
 #endif
 
 private final class Window:NSWindow {
@@ -20,7 +20,7 @@ private func page() throws -> String {
     let app=try read("Resources/app.js")
     func fragment(_ from:String,_ to:String)throws->String{
         guard let a=app.range(of:from),let b=app.range(of:to,range:a.upperBound..<app.endIndex) else {
-            throw Failure("No aparece el enlace del reproductor en app.js, \(from)")
+            throw Failure("Player binding missing from app.js, \(from)")
         }
         return String(app[a.lowerBound..<b.lowerBound])
     }
@@ -59,26 +59,26 @@ private func page() throws -> String {
         var count=0
         func execute(_ operation:String,_ url:URL) async throws {
             let output=try await web.callAsyncJavaScript("return await runTest(operation,url)",arguments:["operation":operation,"url":url.absoluteString],in:nil,contentWorld:.page)
-            guard let result=output as? [String:Any],let names=result["passed"] as? [String] else{throw Failure("Faltan resultados")}
+            guard let result=output as? [String:Any],let names=result["passed"] as? [String] else{throw Failure("Missing results")}
             for name in names {print("OK",name);count+=1}
             if let error=result["error"] as? String {throw Failure(error)}
         }
-        guard let first=handler.grant(video) else{throw Failure("Sin acceso a la película")}
+        guard let first=handler.grant(video) else{throw Failure("Movie inaccessible")}
         try await execute("film",first)
-        guard let second=handler.grant(video) else{throw Failure("Sin acceso al episodio")}
+        guard let second=handler.grant(video) else{throw Failure("Episode inaccessible")}
         try await execute("series",second)
-        guard let third=handler.grant(video) else{throw Failure("Sin acceso al vídeo de prueba")}
+        guard let third=handler.grant(video) else{throw Failure("Test video inaccessible")}
         try await execute("journal",third)
         handler.revoke()
         try await execute("revocado",second)
         try await execute("inválido",URL(string:"https://example.invalid/archivo.mp4")!)
-        print("OfflinePlayback · \(count) comprobaciones superadas")
+        print("OfflinePlayback · \(count) checks passed")
     }
     static func main(){
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task {@MainActor in
-            do {try await run();exit(0)}catch{print("FALLO",error);exit(2)}
+            do {try await run();exit(0)}catch{print("FAIL",error);exit(2)}
         }
         app.run()
     }

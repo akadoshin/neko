@@ -141,7 +141,7 @@ const server = http.createServer((req, res) => {
     line.closed = clock()
   })
 })
-// Cada 20 ms se reparte un único presupuesto entre todas las peticiones activas.
+// Divide a single budget among all active requests every 20 ms.
 const pump = setInterval(() => {
   if (!active.size) return
   const allotment = Math.floor((speed * 0.02) / active.size)
@@ -158,13 +158,13 @@ const pump = setInterval(() => {
     }
   }
 }, 20)
-// Estas dos funciones se ejecutan en WebKit. Solo se sustituye el origen del iframe.
+// Both functions run in WebKit. Replace only the iframe origin.
 function bootstrap() {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src')
   Object.defineProperty(HTMLIFrameElement.prototype, 'src', {
     ...descriptor,
     set(url) {
-      if (url !== 'https://jkanime.net/sample/3/') throw Error('Carga fuera del caso de prueba')
+      if (url !== 'https://jkanime.net/sample/3/') throw Error('Load outside test case')
       descriptor.set.call(this, '/sample/3/')
     },
   })
@@ -207,7 +207,7 @@ function instrument() {
   })
   holder.stat = details
   holder.framesSeen = []
-  if (!v.requestVideoFrameCallback) throw Error('Este WebKit no permite medir la presentación de fotogramas')
+  if (!v.requestVideoFrameCallback) throw Error('This WebKit cannot measure frame presentation')
   {
     function frame(_, info) {
       holder.framesSeen.push({ t: stamp(), time: info.mediaTime, count: info.presentedFrames })
@@ -255,7 +255,7 @@ async function run(browser, lap) {
     await p.waitForFunction(
       () =>
         globalThis.stat &&
-        // Lejos del límite entre grupos de fotogramas en 2,000 s.
+        // Stay away from the group of pictures boundary at 2.000 s.
         stat().pos >= (paired ? 1 : 2.25) &&
         framesSeen.length > 4 &&
         document.querySelector('.np-player').dataset.mode === 'media',
@@ -330,7 +330,7 @@ async function run(browser, lap) {
         while (performance.now() - sent < 8500) {
           const s = stat()
           if (!landed && !s.paused && !s.seeking && Math.abs(s.pos - goal) < 1 && s.state >= 2) landed = s
-          // Durante el retroceso, descarta imágenes tardías de la posición anterior.
+          // When rewinding, discard late frames from the previous position.
           frame = framesSeen.find(
             (f) => f.t >= sent && f.time > goal + 0.05 && f.time < goal + (mode === 'cached' ? 0.38 : 7),
           )
@@ -414,8 +414,8 @@ async function run(browser, lap) {
     assert(log.some((entry) => entry.range))
     for (const s of stages) {
       if (rev === 'work' && s.mode === 'burst')
-        assert.equal(s.writes.length, 1, 'Los seis saltos deben agruparse')
-      assert(s.continued, s.mode + ' no prosigue')
+        assert.equal(s.writes.length, 1, 'Six seeks must coalesce')
+      assert(s.continued, s.mode + ' does not continue')
       assert(
         s.frame &&
           s.lastFrames.at(-1).count > s.frame.count + 4 &&
@@ -424,7 +424,7 @@ async function run(browser, lap) {
           !s.final.seeking,
         s.mode + ' no avanza normalmente',
       )
-      assert(Math.abs(s.landed.pos - s.goal) < 0.4, s.mode + ' se perdió el destino')
+      assert(Math.abs(s.landed.pos - s.goal) < 0.4, s.mode + ' target lost')
     }
   } catch (e) {
     console.error({

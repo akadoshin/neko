@@ -1,4 +1,4 @@
-"""Contrasta recorridos reales con el mismo texto, perfil y contexto, sin reusar respuestas."""
+"""Compare real runs with identical text, profile and context without reusing responses."""
 from pathlib import Path
 import argparse
 import json
@@ -17,12 +17,12 @@ def collect(folder):
         if files is None:
             files = build
         if files != build:
-            raise ValueError(f'Compilaciones mezcladas en {folder}')
+            raise ValueError(f'Mixed builds in {folder}')
         specs = json.loads((suite / 'cases.json').read_text())
         summary = json.loads((suite / 'summary.json').read_text())
         turns = [r for r in map(json.loads, (suite / 'report.jsonl').read_text().splitlines()) if 'id' in r]
         if not summary['ok'] or len(specs) != len(turns):
-            raise ValueError(f'Batería incompleta en {suite}')
+            raise ValueError(f'Incomplete suite in {suite}')
         chain = []
         for spec, turn in zip(specs, turns):
             if not spec.get('follow'):
@@ -31,10 +31,10 @@ def collect(folder):
             k = (turn['profile'], tuple(chain))
             request = turn.get('routing', {}).get('id')
             if not request or request in requests or k in rows:
-                raise ValueError(f'Falta una consulta independiente para {spec["id"]}')
+                raise ValueError(f'Missing independent query for {spec["id"]}')
             requests.add(request)
             if turn['question'] != spec['q'] or turn['id'] != spec['id'] or not turn['ok']:
-                raise ValueError(f'Registro incorrecto en {spec["id"]}')
+                raise ValueError(f'Invalid record for {spec["id"]}')
             rows[k] = turn
     return rows, requests, files
 
@@ -47,10 +47,10 @@ def contrast(before, after):
     a, old_requests, old = before
     b, new_requests, new = after
     if old_requests & new_requests:
-        raise ValueError('Se repitió un identificador de consulta entre las dos pruebas')
+        raise ValueError('Query identifier reused between runs')
     matched = [k for k in b if k in a]
     if not matched:
-        raise ValueError('Sin consultas comparables')
+        raise ValueError('No comparable queries')
     measures = {
         'route': lambda t: t['route'],
         'view': lambda t: t['view'] or 'text',

@@ -1,7 +1,7 @@
 ;(() => {
   'use strict'
   if(window===top)return
-  // El documento de reserva de JK y sus vídeos del mismo origen deben nacer en pausa.
+  // The JK fallback document and its same-origin videos must start paused.
   let outer
   try{
     let frame=window

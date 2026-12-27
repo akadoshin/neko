@@ -12,7 +12,7 @@ const local=(changes={})=>({
 const id=x=>x.slug
 const snapshot=changes=>A.capture(local(changes))
 const tick=()=>new Promise(r=>setImmediate(r))
-test('La copia excluye claves, permisos, chats, descargas, fuentes privadas, enlaces y texto de búsqueda',()=>{
+test('Snapshots exclude keys, permissions, chats, downloads, private sources, links and queries',()=>{
   const state=local({apiKey:'secreto',conversation:['secreto'],rememberChat:true,assistantCloud:true,offline:['secreto'],
     saved:[{...show('a'),videoURL:'secreto',poster:'secreto',token:'secreto'},...['hl','ht','local','official'].map(source=>({...show('secreto'),source})),
       {...show('secreto'),isAdult:true},{...show('secreto'),genres:['Hentai']},show('https://secreto')],
@@ -32,7 +32,7 @@ test('La copia excluye claves, permisos, chats, descargas, fuentes privadas, enl
   assert.deepEqual(A.capture(state).history,[])
   assert.deepEqual(A.capture(state).intros,{})
 })
-test('Mil episodios comparten metadatos y el esquema ajeno no se acepta como biblioteca vacía',()=>{
+test('A thousand episodes share metadata and foreign schemas cannot become empty libraries',()=>{
   const s=snapshot({history:Array.from({length:1100},(_,i)=>ep(400,i+1,String(i+1)))})
   const wire=A.encode(s)
   assert.equal(wire.shows.length,1)
@@ -42,7 +42,7 @@ test('Mil episodios comparten metadatos y el esquema ajeno no se acepta como bib
   assert.throws(()=>A.decode({...wire,saved:[{...show('x'),source:'ht'}]}))
   assert.throws(()=>A.encode({...s,saved:Array(25000).fill(show('abc'))}),{code:'limit'})
 })
-test('Tres vías combinan nuevas listas, borrados, votos opuestos y progreso reciente incluso al retroceder',()=>{
+test('Three-way merges reconcile new lists, deletions, opposing votes and latest progress including rewinds',()=>{
   const old=snapshot({saved:[show('b'),show('a')],likes:[show('a')],genres:['Terror'],history:[ep(500,100)]})
   const here=snapshot({saved:[show('c'),show('a')],dislikes:[show('a')],genres:['Terror','Acción'],history:[ep(580,200)]})
   const there=snapshot({saved:[show('d'),show('b')],likes:[show('a')],avoidGenres:['Terror'],history:[ep(27,300)]})
@@ -55,13 +55,13 @@ test('Tres vías combinan nuevas listas, borrados, votos opuestos y progreso rec
   assert.equal(value.history[0].seconds,27)
   assert.deepEqual(A.combine(old,here,snapshot({history:[]})).history,[])
 })
-test('Enlazar por primera vez conserva las preferencias remotas y el progreso local más reciente',()=>{
+test('Initial linking preserves remote preferences and newer local progress',()=>{
   const tx=A.transaction(local({history:[ep(13,101)]}),snapshot(),snapshot({preferredFormat:'movie',autoNext:false,history:[ep(1020,100)]}),true)
   assert.equal(tx.next.preferredFormat,'movie')
   assert.equal(tx.next.autoNext,false)
   assert.equal(tx.next.history[0].seconds,13)
 })
-test('Una pausa del historial conserva la base anterior y evita resucitar eliminaciones al volver',()=>{
+test('Paused history keeps the previous base and prevents restoring deletions',()=>{
   const old=snapshot({history:[ep(100,80)]})
   const state=local({remember:false,history:[ep(100,80)]})
   const there=snapshot({saved:[show('b')],history:[ep(199,500,'2')]})
@@ -72,7 +72,7 @@ test('Una pausa del historial conserva la base anterior y evita resucitar elimin
   state.remember=true
   assert.deepEqual(A.transaction(state,tx.anchor,there,false).next.history,there.history)
 })
-test('Las señales de otro dispositivo quedan fuera del perfil que desactivó el aprendizaje',()=>{
+test('Disabled learning excludes other device signals',()=>{
   const state=local({learning:false})
   const remote=snapshot({history:[{...ep(100,500),leftAt:501,engaged:50}]})
   const tx=A.transaction(state,snapshot(),remote,true)
@@ -80,7 +80,7 @@ test('Las señales de otro dispositivo quedan fuera del perfil que desactivó el
   assert.equal(tx.anchor.history[0].leftAt,undefined)
   assert.equal(tx.merged.history[0].leftAt,501)
 })
-test('La aplicación local conserva lo privado, enlaces y portadas sin exportarlos',()=>{
+test('Local application preserves private data, links and covers without exporting them',()=>{
   const state=local({history:[{...ep(6,100),source:'ht'}],conversation:['privado'],saved:[{...show('x'),poster:'privado',legacyBookmarks:['privado']}]})
   const shelf={reset:rows=>state.history=rows,encode:()=>JSON.stringify(state)}
   const change=A.apply(state,snapshot({saved:[show('x')],history:[ep(90,200)]}),shelf)
@@ -119,7 +119,7 @@ async function device(state,remote,config={}){
         case 'accept':
           base=m.data||pending
           return ok
-        default:throw Error('Acción inesperada')
+        default:throw Error('Unexpected action')
       }
     }}}}})
   const shelf={reset:rows=>state.history=rows,encode:()=>JSON.stringify(state)}
@@ -127,7 +127,7 @@ async function device(state,remote,config={}){
   await tick()
   return {account,env,calls,get base(){return base},fire:async()=>{timer?.();await tick()}}
 }
-test('Dos equipos crean, combinan, eliminan y convergen sin reescribir la copia al consultar',async()=>{
+test('Two devices create, merge, delete and converge without writes on reads',async()=>{
   const remote={rev:0,value:null}
   const first=local({saved:[show('uno')],history:[ep(80,10)]}),second=local({saved:[show('dos')]})
   const mac=await device(first,remote,{linked:false}),phone=await device(second,remote,{linked:false})
@@ -148,7 +148,7 @@ test('Dos equipos crean, combinan, eliminan y convergen sin reescribir la copia 
   assert.deepEqual(A.capture(first),A.capture(second))
   assert.equal(remote.rev,4)
 })
-test('Al fallar la revisión se vuelve a leer la base antes de guardar cambios locales',async()=>{
+test('Revision conflicts reload the base before saving local changes',async()=>{
   const remote={rev:1,value:A.encode(snapshot({saved:[show('uno')]}))}
   const state=local({saved:[show('local')]})
   const d=await device(state,remote,{before:m=>{
@@ -160,7 +160,7 @@ test('Al fallar la revisión se vuelve a leer la base antes de guardar cambios l
   assert.deepEqual(state.saved.map(id),['local','dos'])
   assert.deepEqual(d.calls,['status','pull','push','pull','push','persist','accept'])
 })
-test('Un borrado local durante la subida no se revierte al recibir la respuesta',async()=>{
+test('Upload responses cannot undo concurrent local deletions',async()=>{
   const remote={rev:0,value:null}
   const state=local({saved:[show('a')]})
   let d
@@ -172,7 +172,7 @@ test('Un borrado local durante la subida no se revierte al recibir la respuesta'
   await d.account.run('sync')
   assert.deepEqual(remote.value.saved,[])
 })
-test('Un cambio de perfil, una pausa de reproducción o un fallo de persistencia evita aceptar la versión',async()=>{
+test('Profile changes, playback pauses and persistence failures block revision acceptance',async()=>{
   for(const reason of ['changed','busy','storage','offline']){
     const remote={rev:1,value:A.encode(snapshot({saved:[show('nuevo')]}))}
     const state=local()
@@ -190,7 +190,7 @@ test('Un cambio de perfil, una pausa de reproducción o un fallo de persistencia
     d.account.stop()
   }
 })
-test('Reintentos de conflicto acotados y reanudación al volver a estar en línea',async()=>{
+test('Conflict retries are bounded and resume on reconnection',async()=>{
   const remote={rev:0,value:null}
   let conflict=true
   const d=await device(local(),remote,{before:m=>conflict&&m.action==='push'?{ok:false,code:'conflict',message:'conflict'}:null})
@@ -200,7 +200,7 @@ test('Reintentos de conflicto acotados y reanudación al volver a estar en líne
   await d.fire()
   assert.equal(remote.rev,1)
 })
-test('Las portadas de otras fuentes y el formato de película se reconstruyen sin URLs remotas',()=>{
+test('Rebuild other source covers and movie format without remote URLs',()=>{
   const state=local()
   const source=(src,id)=>({...show(src),source:src,id,presentation:'film',poster:'https://ejemplo.invalid/falso'})
   const wire=A.encode(snapshot({saved:[source('av','230'),source('tio',155),source('tio','url/no')] }))
@@ -211,7 +211,7 @@ test('Las portadas de otras fuentes y el formato de película se reconstruyen si
   assert.equal(state.saved[2].poster,undefined)
   assert.equal(state.saved[1].presentation,'film')
 })
-test('Revocar aprendizaje quita señales que ya estaban en ese dispositivo',()=>{
+test('Revoking learning removes signals already on the device',()=>{
   const state=local({learning:false,history:[ep(100,500)]})
   const old=snapshot({history:[{...ep(100,500),leftAt:505,engaged:50}]})
   const tx=A.transaction(state,old,old,false)
@@ -219,7 +219,7 @@ test('Revocar aprendizaje quita señales que ya estaban en ese dispositivo',()=>
   assert.equal(tx.merged.history[0].engaged,undefined)
   assert.equal(tx.merged.history[0].seconds,100)
 })
-test('La sincronización automática inicia al volver, espera a que termine el vídeo y agrupa cambios',async()=>{
+test('Automatic sync starts on return, waits for playback to end and batches changes',async()=>{
   const remote={rev:1,value:A.encode(snapshot({genres:['Drama']}))}
   const state=local()
   const config={busy:true}

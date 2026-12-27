@@ -1,8 +1,8 @@
-# Saltos y continuidad en WebKit
+# Seeking and playback continuity in WebKit
 
-Requiere Bash, Node.js 20 o posterior, FFmpeg con libx264 y Playwright con WebKit capaz de reproducir H.264 y de ejecutar `requestVideoFrameCallback`. El banco no instala paquetes. Admite las rutas absolutas `NEKO_PLAYWRIGHT` al módulo local de Playwright o playwright-core y `NEKO_WEBKIT` al ejecutable si están fuera de la instalación predeterminada.
+The benchmark requires Bash, Node.js 20 or later, FFmpeg with libx264 and Playwright with a WebKit build that supports H.264 playback and `requestVideoFrameCallback`. It installs no packages. For nonstandard installations, set `NEKO_PLAYWRIGHT` to the absolute path of the local Playwright or playwright-core module and `NEKO_WEBKIT` to the absolute path of the executable.
 
-Desde la raíz del proyecto, ejecuta una de estas pruebas.
+Run one of these commands from the project root.
 
 ```sh
 bash Tests/SeekBenchmark/run.sh
@@ -10,12 +10,12 @@ bash Tests/SeekBenchmark/run.sh 007eecb
 LAPS=5 DELAY=140 SPEED=300000 bash Tests/SeekBenchmark/run.sh 007eecb
 ```
 
-La primera prueba lee los archivos actuales sin Git. Las otras también leen Neko 10.3 del historial local mediante `git show`, sin cambiar el árbol de trabajo. Se usan tres repeticiones por versión, 115 ms de latencia por petición y 360 000 bytes/s compartidos por todas las respuestas de vídeo. La primera línea indica el directorio temporal con los MP4 sintéticos, los registros por prueba y `results.json` con muestras y medianas.
+The first command reads the current files without Git. The others also read Neko 10.3 from local history using `git show`, leaving the working tree untouched. The defaults are three runs per version, 115 ms of latency per request and 360,000 bytes/s shared across all video responses. The first line identifies the temporary directory containing the synthetic MP4s, individual run logs and `results.json` with samples and medians.
 
-El banco ejecuta `mountPlayer` con un iframe local y un servidor HTTP con rangos en `127.0.0.1`. FFmpeg genera un H.264 de 150 s a 24 fps con semilla 104. Sin duración de catálogo y a partir de 2,25 s para evitar el límite entre fotogramas clave, se prueban seis avances de 10 s separados por 35 ms, un salto al segundo 116 y un retroceso breve. La prueba exige alcanzar el destino, seguir presentando fotogramas y agrupar los seis avances en una sola escritura en la versión actual. En una comprobación adicional con duración de catálogo de 24 min, una fuente de 4 min debe descartarse antes de reproducirse o guardar progreso.
+The benchmark runs `mountPlayer` with a local iframe and a range-enabled HTTP server on `127.0.0.1`. FFmpeg generates 150 seconds of H.264 at 24 fps using seed 104. With no catalog duration, playback starts at 2.25 s to avoid a keyframe boundary. The test performs six 10-second forward skips 35 ms apart, seeks to the 116-second mark and then skips back briefly. It requires the player to reach the target, continue presenting frames and combine the six skips into one write in the current version. A separate check sets the catalog duration to 24 minutes and requires the player to discard a 4-minute source before playback or saving progress.
 
-- `msFirstForwardFrame` mide desde la última orden hasta el primer fotograma presentado más de 50 ms después del destino en la línea temporal del vídeo.
-- `msFirstProgress` exige además avance superior a 100 ms y datos para seguir reproduciendo. Los bytes y las peticiones nuevas se cuentan desde la primera orden de cada gesto hasta confirmar ese avance.
-- `cachedAtStart` registra si WebKit ya tenía el destino en algún tramo de `buffered`. Los eventos `waiting` incluyen los provocados por el propio salto. `msWaitingAfterProgress` solo suma esperas iniciadas después de confirmar el avance durante los siguientes 1,8 segundos.
+- `msFirstForwardFrame` measures the time from the last command to the first frame presented more than 50 ms past the target on the video timeline.
+- `msFirstProgress` also requires more than 100 ms of progress and enough data to continue playback. New bytes and requests are counted from the first command in each gesture until progress is confirmed.
+- `cachedAtStart` records whether WebKit already had the target in a `buffered` range. The `waiting` events include those triggered by the seek itself. The `msWaitingAfterProgress` metric sums only waits that start in the 1.8 seconds after progress is confirmed.
 
-El tiempo varía con el equipo, la versión de WebKit y la carga del sistema. Este banco mide el comportamiento local del reproductor. No comprueba la velocidad ni el contenido de un proveedor externo.
+Timings vary with the device, WebKit version and system load. This benchmark measures local player behavior. It does not check the speed or content of an external provider.

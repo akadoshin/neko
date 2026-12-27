@@ -13,6 +13,7 @@ enum PocketLink:String {
 
 struct Watching:ActivityAttributes {
     let session:String
+    let language: String?
     struct ContentState:Codable,Hashable {
         let title:String
         let label:String
@@ -30,11 +31,11 @@ struct Watching:ActivityAttributes {
     }
 }
 
-// Los cambios de transporte se ejecutan en el proceso de Neko, sin exponer el historial.
+// Run transport actions in the Neko process without exposing viewing history.
 struct ToggleWatching:LiveActivityIntent {
-    static let title:LocalizedStringResource = "Reproducir o pausar en Neko"
+    static let title:LocalizedStringResource = "Play or pause in Neko"
     static let isDiscoverable = false
-    @Parameter(title:"Sesión") var session:String
+    @Parameter(title:"Session") var session:String
     @MainActor static var activate:((String)->Void)?
     init() {}
     init(session:String) {self.session=session}

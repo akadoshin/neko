@@ -1,8 +1,8 @@
 import Foundation
 import Accelerate
 
-/// Knowledge es el único propietario. Señal auxiliar para recuperar candidatos.
-/// La puntuación combina similitudes con sinopsis y etiquetas, no es una probabilidad.
+/// Knowledge owns this auxiliary signal for candidate retrieval.
+/// The score combines synopsis and tag similarity without estimating probability.
 final class Multilingual {
     private struct Piece {
         let logp,scale:Float
@@ -79,7 +79,7 @@ final class Multilingual {
             self.matrix=matrix
         }
 
-        // Segmentación Unigram por programación dinámica sobre el vocabulario reducido.
+        // Use dynamic programming for Unigram segmentation over the reduced vocabulary.
         func query(_ text:String) -> [Float]? {
             var cleaned=""
             for ch in text.precomposedStringWithCompatibilityMapping.lowercased() {

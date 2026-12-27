@@ -23,14 +23,14 @@ import Foundation
     static func main() async {
         do { try await verify() }
         catch {
-            print("Fallo · No se pudo consultar el ranking · \(error.localizedDescription)")
+            print("Failure · Could not query ranking · \(error.localizedDescription)")
             exit(1)
         }
     }
     static func verify() async throws {
         var checks=0
         func require(_ ok:Bool,_ name:String) {
-            guard ok else {print("Fallo · "+name);exit(1)}
+            guard ok else {print("Failure · "+name);exit(1)}
             checks+=1
         }
         let service=Leaderboard.shared
@@ -41,15 +41,15 @@ import Foundation
         func review(_ response:String,_ count:Int,_ kinds:Set<String>) throws -> Board {
             let board=try JSONDecoder().decode(Board.self,from:Data(response.utf8))
             let fresh=Int(Date().timeIntervalSince1970)-board.fetchedAt
-            require(board.source=="AniList" && !board.stale && (0...30).contains(fresh),"Fuente y hora actuales")
-            require(board.matches.count==count && board.matches.allSatisfy{$0.count<=8},"Correspondencia en orden")
-            require((1...50).contains(board.items.count),"Tamaño del ranking")
-            require(Set(board.items.map(\.id)).count==board.items.count,"Sin identificadores duplicados")
-            require(board.items.allSatisfy{kinds.contains($0.format)},"Formato del ranking")
+            require(board.source=="AniList" && !board.stale && (0...30).contains(fresh),"Current source and time")
+            require(board.matches.count==count && board.matches.allSatisfy{$0.count<=8},"Matching in order")
+            require((1...50).contains(board.items.count),"Ranking size")
+            require(Set(board.items.map(\.id)).count==board.items.count,"No duplicate identifiers")
+            require(board.items.allSatisfy{kinds.contains($0.format)},"Ranking format")
             let all=board.items+board.matches.flatMap{$0}
-            require(all.allSatisfy{(1...100).contains($0.averageScore) && $0.votes>0 && $0.id>0},"Escala y votos")
-            require(!all.contains{!Set($0.genres).isDisjoint(with:["Hentai","Ecchi","Adult"])},"Contenido general")
-            require(zip(board.items,board.items.dropFirst()).allSatisfy{$0.averageScore>=$1.averageScore},"Orden por nota")
+            require(all.allSatisfy{(1...100).contains($0.averageScore) && $0.votes>0 && $0.id>0},"Scale and votes")
+            require(!all.contains{!Set($0.genres).isDisjoint(with:["Hentai","Ecchi","Adult"])},"General content")
+            require(zip(board.items,board.items.dropFirst()).allSatisfy{$0.averageScore>=$1.averageScore},"Sort by rating")
             return board
         }
         let invalid=try [
@@ -62,41 +62,41 @@ import Foundation
         for bad in invalid {
             do {
                 _=try await service.handle(bad)
-                require(false,"Rechazo de entradas ajenas al ranking")
+                require(false,"Rejection of entries outside the ranking")
             } catch let e as URLError {
-                require(e.code == .badURL,"Validación antes de consultar la red")
+                require(e.code == .badURL,"Validation before consulting the network")
             }
         }
         let input=try query(["Sousou no Frieren","Haikyuu!!","Naruto","Steins;Gate"])
         async let first=service.handle(input)
         async let same=service.handle(input)
         let (fresh,combined)=try await (first,same)
-        require(fresh==combined,"Solicitudes simultáneas")
+        require(fresh==combined,"Simultaneous requests")
         let list=try review(fresh,4,["TV","TV_SHORT","ONA"])
         let ids=[154587,20464,20,9253]
         for (i,id) in ids.enumerated() {
             guard let item=list.matches[i].first(where:{$0.id==id}) else {
-                print("No se identificó la referencia \(id)"); exit(1)
+                print("Reference not found \(id)"); exit(1)
             }
-            require(item.format=="TV","Formato de la referencia")
+            require(item.format=="TV","Reference format")
             let other=list.items.filter{$0.id != id}
             let higher=other.filter{$0.averageScore>item.averageScore}
             let equal=other.filter{$0.averageScore==item.averageScore}
-            require(Set(higher.map(\.id)).isDisjoint(with:Set(equal.map(\.id))),"Separación de empates")
+            require(Set(higher.map(\.id)).isDisjoint(with:Set(equal.map(\.id))),"Separation of ties")
             if let top=list.items.first(where:{$0.id==id}) {
-                require(item.averageScore==top.averageScore,"Coincidencia de nota en ambas consultas")
+                require(item.averageScore==top.averageScore,"Matching scores in both queries")
             }
-            print("\(item.title) · \(item.averageScore)/100 · \(item.votes) votos · \(higher.count) superiores y \(equal.count) empates entre \(list.items.count) series")
+            print("\(item.title) · \(item.averageScore)/100 · \(item.votes) votes · \(higher.count) higher and \(equal.count) tied among \(list.items.count) series")
         }
         try await Task.sleep(for:.milliseconds(1100))
         let reused=try await service.handle(input)
-        require(fresh==reused,"Reutilización de la misma instantánea")
+        require(fresh==reused,"Reuse of the same snapshot")
         let films=try await service.handle(query(["Sousou no Frieren"],"movie"))
         let movies=try review(films,1,["MOVIE"])
-        require(movies.matches[0].contains{$0.id==154587 && $0.format=="TV"},"Referencia independiente del formato pedido")
+        require(movies.matches[0].contains{$0.id==154587 && $0.format=="TV"},"Reference independent of requested format")
         let all=try await service.handle(query([],"any"))
         _=try review(all,0,["MOVIE","TV","TV_SHORT","ONA","SPECIAL","OVA"])
-        print("\(checks) verificaciones aprobadas con datos reales de AniList.")
+        print("\(checks) checks passed with live AniList data.")
     }
 }
 SWIFT

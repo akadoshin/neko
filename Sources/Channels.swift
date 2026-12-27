@@ -30,11 +30,11 @@ struct ChannelVideo {
         let silent = ""
         #endif
         return """
-        <!doctype html><html lang="es"><head><meta charset="utf-8">
+        <!doctype html><html lang="\(NekoLanguage.current)"><head><meta charset="utf-8">
         <meta name="referrer" content="strict-origin-when-cross-origin">
         <style>html,body,iframe,#video{display:block;margin:0;border:0;width:100%;height:100%;background:#101013}
         #video:not(iframe){display:grid;place-items:center;font:16px -apple-system;color:#cbcbd2}</style>
-        </head><body><div id="video">Preparando el reproductor…</div>
+        </head><body><div id="video">\(NekoLanguage.text("Preparing the player…"))</div>
         <script>
         const generation=\(generation)
         const requested=\(playlist ? "null" : "'\(id)'")
@@ -73,7 +73,7 @@ struct ChannelVideo {
         function onYouTubeIframeAPIReady(){
           new YT.Player('video',{
             width:'100%',height:'100%',\(selected)
-            playerVars:{origin:'https://\(origin.host!)',hl:'es',playsinline:1\(list)\(start)},
+            playerVars:{origin:'https://\(origin.host!)',hl:'\(NekoLanguage.current)',playsinline:1\(list)\(start)},
             events:{
               onReady(event){
                 activePlayer=event.target
@@ -305,17 +305,17 @@ struct ChannelView: View {
 
     private var label: String {
         switch session.phase {
-        case .waiting: return "Preparando la reproducción…"
-        case .failed: return "El vídeo no está disponible"
-        case .blocked: return "Pulsa reproducir para empezar"
+        case .waiting: return NekoLanguage.text("Preparing playback…")
+        case .failed: return NekoLanguage.text("Video unavailable")
+        case .blocked: return NekoLanguage.text("Press Play to start")
         case .ready,.playing,.paused,.ended:
             if !title.isEmpty { return title }
-            return session.video.playlist ? "Lista de reproducción" : "Reproducción en Neko"
+            return session.video.playlist ? NekoLanguage.text("Playlist") : NekoLanguage.text("Playing in Neko")
         }
     }
 
     private var miniLabel: String {
-        mini ? "Restaurar ventana" : "Ver en miniatura"
+        mini ? NekoLanguage.text("Restore window") : NekoLanguage.text("Open mini player")
     }
 
     private var compactHeader: some View {
@@ -332,10 +332,10 @@ struct ChannelView: View {
                 Button { session.load() } label: {
                     Image(systemName:"arrow.clockwise").frame(width:30,height:30)
                 }
-                .help("Reintentar").accessibilityLabel("Reintentar")
+                .help(NekoLanguage.text("Retry")).accessibilityLabel(NekoLanguage.text("Retry"))
             }
             Button(action:onCast) {Image(systemName:"tv").frame(width:30,height:30)}
-                .help("Transmitir (⌘⇧T)").accessibilityLabel("Transmitir a otra pantalla")
+                .help(NekoLanguage.text("Cast (⌘⇧T)")).accessibilityLabel(NekoLanguage.text("Cast to another screen"))
             Button(action:onMini) {
                 Image(systemName:"pip.exit").frame(width:30,height:30)
             }
@@ -344,7 +344,7 @@ struct ChannelView: View {
             Button(action:onClose) {
                 Image(systemName:"xmark").frame(width:30,height:30)
             }
-            .help("Cerrar vídeo").accessibilityLabel("Cerrar vídeo")
+            .help(NekoLanguage.text("Close video")).accessibilityLabel(NekoLanguage.text("Close video"))
         }
         .font(.system(size:14,weight:.semibold))
         .buttonStyle(.borderless)
@@ -366,20 +366,20 @@ struct ChannelView: View {
                 session.load()
             } label: {
                 if session.phase == .failed {
-                    Label("Reintentar",systemImage:"arrow.clockwise")
+                    Label(NekoLanguage.text("Retry"),systemImage:"arrow.clockwise")
                 } else {
                     Image(systemName:"arrow.clockwise")
                 }
             }
             .buttonStyle(ServiceButton(accent:session.phase == .failed))
-            .help("Volver a cargar").accessibilityLabel("Volver a cargar")
+            .help(NekoLanguage.text("Reload")).accessibilityLabel(NekoLanguage.text("Reload"))
             Button(action:onCast) { Image(systemName:"tv") }
                 .buttonStyle(ServiceButton())
-                .help("Transmitir (⌘⇧T)").accessibilityLabel("Transmitir a otra pantalla")
+                .help(NekoLanguage.text("Cast (⌘⇧T)")).accessibilityLabel(NekoLanguage.text("Cast to another screen"))
             Button(action:onMini) { Image(systemName:"pip.enter") }
                 .buttonStyle(ServiceButton())
                 .help(miniLabel+" (⌘⇧M)").accessibilityLabel(miniLabel)
-            Button(action:onClose) { Label("Volver a Neko",systemImage:"arrow.left") }
+            Button(action:onClose) { Label(NekoLanguage.text("Return to Neko"),systemImage:"arrow.left") }
                 .buttonStyle(ServiceButton()).keyboardShortcut(.cancelAction)
         }
         .padding(.leading,88).padding(.trailing,24).padding(.top,7).frame(height:70)

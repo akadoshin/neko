@@ -26,7 +26,7 @@ const fixture=(row,overrides={})=>({
 const sources=rows=>Array.from(rows,row=>row.source)
 const numbers=rows=>Array.from(rows,row=>row.number)
 
-test('Títulos, aliases, idiomas, año y formato distinguen una serie de sus adaptaciones',()=>{
+test('Titles, aliases, languages, year and format distinguish adaptations',()=>{
   const api=sandbox()
   const a=show('jk',3,{title:'Café × Sol 2nd Season (2021)',synonyms:['Kohi to Taiyou Season 2']})
   const b=show('av',3,{title:'Cafe x Sol Temporada 2 (Latino)',type:'Serie'})
@@ -42,7 +42,7 @@ test('Títulos, aliases, idiomas, año y formato distinguen una serie de sus ada
   assert.equal(api.merge([[{...a,type:''}],[b],[{...c,type:'OVA'}]]).length,2)
   assert.equal(api.merge([[{...a,number:'02'}],[{...b,number:'2'},{...b,number:'2.5'}]],true).length,2)
 })
-test('Una ficha sin año nunca mezcla dos versiones con años diferentes',()=>{
+test('Undated cards keep versions from different years separate',()=>{
   const api=sandbox()
   const first=show('jk',3,{year:'1989'}),unknown=show('av',3,{year:''}),remake=show('tio')
   for(const order of [[first,unknown,remake],[unknown,remake,first],[first,remake,unknown]]){
@@ -50,7 +50,7 @@ test('Una ficha sin año nunca mezcla dos versiones con años diferentes',()=>{
   }
   assert.equal(api.matches({...first,title:'Órbita'},show('av',3,{year:'1989',title:'Orbita Latino'})),true)
 })
-test('Los canales se mezclan en la portada sin desplazar una edición completa ni duplicar la búsqueda',async()=>{
+test('Channels blend into Home without displacing complete editions or duplicating searches',async()=>{
   const a=show('jk',12),b=show('yt',2,{title:'Crystal Island',synonyms:[a.title]})
   const other=show('yt',2,{title:'Otras islas',slug:'otra'})
   const api=sandbox({jk:fixture(a),yt:fixture(b,{rows:[b,other],home:()=>({recent:[b,other]})})})
@@ -61,7 +61,7 @@ test('Los canales se mezclan en la portada sin desplazar una edición completa n
   assert.deepEqual(sources((await api.list({q:'Isla'})).items),['jk'])
   assert.equal(api.equivalent(a,b),false)
 })
-test('La equivalencia solo se registra tras verificar las fichas y se limpia al reiniciar',async()=>{
+test('Edition mappings require verified cards and clear on reset',async()=>{
   const a=show('jk',10),b=show('av',12),c=show('tio',11)
   const api=sandbox({jk:fixture(a),av:fixture(b),tio:fixture(c)})
   await api.list({q:'Isla'})
@@ -81,7 +81,7 @@ test('La equivalencia solo se registra tras verificar las fichas y se limpia al 
   api.reset()
   assert.equal(api.equivalent(a,b),false)
 })
-test('El relleno usa episodios reales y no duplica el número posterior a un hueco',()=>{
+test('Gap filling uses real episodes without duplicating the next number',()=>{
   const api=sandbox()
   const base=show('jk',3),full=show('av',4)
   const sparse={...base,total:2,entries:[base.entries[0],base.entries[2]]}
@@ -90,7 +90,7 @@ test('El relleno usa episodios reales y no duplica el número posterior a un hue
   assert.deepEqual(numbers(api.additional(base,[{...full,year:''}])),[])
   assert.deepEqual(numbers(api.additional(base,[{...full,source:'hl'}])),[])
 })
-test('Se comprueba el episodio paginado y nunca se inventan números a partir del total anunciado',async()=>{
+test('Pagination verifies episodes instead of inferring numbers from advertised totals',async()=>{
   const a=show('av',4),b=show('jk',99,{entries:undefined})
   const setup=wrong=>sandbox({av:fixture(a),jk:fixture(b,{
     episodes:async(row,p)=>({total:5,pages:3,items:[1,2,3,4,5].slice((p-1)*2,p*2)
@@ -106,12 +106,12 @@ test('Se comprueba el episodio paginado y nunca se inventan números a partir de
   assert.equal(broken.additional(a,await broken.editions(a)).length,0)
   assert.equal((await broken.backups({...a,number:'5'})).length,0)
 })
-test('Una ficha vacía puede recuperar los episodios verificados en otra edición',async()=>{
+test('Empty cards can recover verified episodes from another edition',async()=>{
   const a=show('jk',12,{entries:undefined}),b=show('av',3)
   const api=sandbox({jk:fixture(a,{episodes:async()=>({items:[],total:0,pages:1})}),av:fixture(b)})
   assert.deepEqual(numbers(api.additional(a,await api.editions(a))),['1','2','3'])
 })
-test('Una edición larga solo solicita páginas necesarias y conserva todos los episodios adicionales',async()=>{
+test('Long editions fetch necessary pages and keep additional episodes',async()=>{
   const a=show('av',12),b=show('jk',24,{entries:undefined})
   const requested=[]
   let active=0,peak=0
@@ -127,7 +127,7 @@ test('Una edición larga solo solicita páginas necesarias y conserva todos los 
   assert.deepEqual(requested,[1,7,8,9,10,11,12])
   assert.equal(peak,2)
 })
-test('Un origen lento no bloquea el respaldo listo y se incorpora al llegar',async()=>{
+test('Slow sources join when ready without blocking available backups',async()=>{
   const a=show('jk'),b=show('av'),c=show('tio')
   let release
   const late=new Promise(resolve=>{release=resolve})
@@ -140,7 +140,7 @@ test('Un origen lento no bloquea el respaldo listo y se incorpora al llegar',asy
   await new Promise(resolve=>setImmediate(resolve))
   assert.deepEqual(events,[['av'],['av','tio']])
 })
-test('El respaldo descarta números ambiguos, identificadores ajenos y temporadas incompatibles',async()=>{
+test('Backups reject ambiguous numbers, foreign identifiers and incompatible seasons',async()=>{
   const a=show('jk'),b=show('av'),c=show('tio',3,{title:'Isla de cristal Season 2'})
   const api=sandbox({jk:fixture(a),av:fixture(b),tio:fixture(c)})
   for(const number of ['02','1.5','0','4',undefined]){
@@ -149,7 +149,7 @@ test('El respaldo descarta números ambiguos, identificadores ajenos y temporada
   assert.equal((await api.backups({...a,number:'2',episodeId:'otro'})).length,0)
   assert.deepEqual(sources(await api.backups({...a,number:'2'})),['av'])
 })
-test('Un canal parcial queda al final y solo aporta episodios con video y pista',async()=>{
+test('Partial channels come last and require video and track for each episode',async()=>{
   const a=show('jk',12),b=show('av',12),videoURL='https://www.youtube.com/watch?v=aaaaaaaaaaa'
   const yt=show('yt',1,{tracks:{Latino:['aaaaaaaaaaa']}})
   const api=sandbox({jk:fixture(a),av:fixture(b),yt:fixture(yt,{rows:[yt],video:()=>videoURL})})
@@ -163,7 +163,7 @@ test('Un canal parcial queda al final y solo aporta episodios con video y pista'
   assert.equal(api.additional(empty,[yt])[0].videoURL,videoURL)
   assert.equal(api.additional(empty,[yt,b])[0].source,'av')
 })
-test('Las fuentes restringidas exigen IDs y un idioma común explícito, sin consultas a catálogos generales',async()=>{
+test('Restricted sources require IDs and an explicit shared language without general catalog queries',async()=>{
   const a=show('hl'),b=show('ht')
   let requests=0
   const adapter=(row,lang,id)=>fixture(row,{episode:async(slug,number)=>({
@@ -177,10 +177,10 @@ test('Las fuentes restringidas exigen IDs y un idioma común explícito, sin con
   assert.equal((await check('SUB_ES','EN')).length,0)
   assert.equal(requests,0)
 })
-test('Se comparte una petición simultánea sin guardar enlaces temporales ni errores',async()=>{
+test('Concurrent requests share work without caching temporary links or failures',async()=>{
   let calls=0
   const api=sandbox({av:{episode:async()=>{
-    if(++calls===1)throw Error('caducado')
+    if(++calls===1)throw Error('expired')
     return {version:calls}
   }}})
   const load=()=>api.episode('serie','2','av')
@@ -190,7 +190,7 @@ test('Se comparte una petición simultánea sin guardar enlaces temporales ni er
   assert.equal(first.version,2)
   assert.equal((await load()).version,3)
 })
-test('Un reinicio descarta las coincidencias que llegan tarde',async()=>{
+test('Reset discards late matches',async()=>{
   const a=show('jk'),b=show('av')
   let release
   const api=sandbox({jk:fixture(a),av:fixture(b,{series:()=>new Promise(resolve=>{release=resolve})})})

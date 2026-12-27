@@ -1,36 +1,36 @@
-# Fichas complementarias para la búsqueda de Mika
+# Supplementary listings for Mika search
 
-`Resources/story-supplement.js` contiene únicamente metadatos públicos de ediciones que carecen de una ficha fiable en la base principal. La generación lee SQLite en modo inmutable. No renumera sus registros, modifica perfiles ni calcula recomendaciones. El recurso no acredita que un título se pueda reproducir en una región o en un proveedor determinado.
+`Resources/story-supplement.js` contains only public metadata for editions without reliable listings in the main database. The generator reads SQLite in immutable mode. It leaves record numbers and profiles untouched and calculates no recommendations. The resource cannot establish whether a title is playable in a particular region or through a given provider.
 
-## Fuentes y atribución
+## Sources and attribution
 
-La proyección combina [anime-offline-database de manami-project, versión 2026-27 del 4 de julio de 2026](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27) y [Anime Dataset 2023 de Sajid (dbdmobile), versión 5 de Kaggle](https://www.kaggle.com/datasets/dbdmobile/myanimelist-dataset/versions/5), que recoge datos de MyAnimeList. La [copia de himedesu04/Animes](https://huggingface.co/datasets/himedesu04/Animes/blob/main/anime-dataset-2023.csv) contiene el mismo archivo CSV. La base derivada se ofrece bajo Open Database License 1.0 (ODbL) y sus contenidos bajo Database Contents License 1.0 (DbCL). Los textos completos se encuentran en [NekoIndex.LICENSE](../Resources/NekoIndex.LICENSE).
+The derived data combines [manami-project's anime-offline-database, release 2026-27 of July 4, 2026](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27) and [Sajid's Anime Dataset 2023 (dbdmobile), Kaggle version 5](https://www.kaggle.com/datasets/dbdmobile/myanimelist-dataset/versions/5), which collects MyAnimeList data. The [copy in himedesu04/Animes](https://huggingface.co/datasets/himedesu04/Animes/blob/main/anime-dataset-2023.csv) contains the same CSV file. The derived database is available under the Open Database License 1.0 (ODbL) and its contents under the Database Contents License 1.0 (DbCL). See [NekoIndex.LICENSE](../Resources/NekoIndex.LICENSE) for the full texts.
 
-## Reproducción
+## Reproducing the build
 
-Con los archivos de ambas ediciones descomprimidos y los recursos de NekoIndex y StoryTags presentes, ejecuta desde la raíz del proyecto lo siguiente.
+With the files from both releases extracted and the NekoIndex and StoryTags resources in place, run the following from the project root.
 
 ```sh
 set -eu
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
-python3 -B Tools/StorySupplement.py /ruta/a/aod.json /ruta/a/anime-dataset-2023.csv "$temp/story-supplement.js"
+python3 -B Tools/StorySupplement.py /path/to/aod.json /path/to/anime-dataset-2023.csv "$temp/story-supplement.js"
 node --check "$temp/story-supplement.js"
 cmp "$temp/story-supplement.js" Resources/story-supplement.js
 ```
 
-El script comprueba las huellas SHA-256 de entrada de [StoryTags](StoryTags.py) y [StoryTerms](StoryTerms.py), así como la edición y licencia de SQLite. Revisa el vocabulario y las condiciones de identidad al cambiar de fuente. Al omitir el destino se regenera el recurso distribuido. Su huella SHA-256 es `da2dc6f5e5a410d514b702ea378b8cce4eff698da9f35cca7fe98fa9b62e85ec`.
+The script checks the input SHA-256 hashes from [StoryTags](StoryTags.py) and [StoryTerms](StoryTerms.py), along with the SQLite edition and license. Review the vocabulary and identity criteria when changing sources. Omitting the destination rebuilds the distributed resource. Its SHA-256 is `da2dc6f5e5a410d514b702ea378b8cce4eff698da9f35cca7fe98fa9b62e85ec`.
 
-## Identidad y selección
+## Identity and selection
 
-* La ficha requiere coincidencia por MAL, año inicial, tipo y al menos un nombre normalizado, dos dominios de procedencia como mínimo, episodios conocidos y estado emitido o en emisión. Si las fuentes declaran recuentos de episodios distintos se descarta la edición.
-* Se excluyen los identificadores MAL y AniList existentes. También se excluye el mismo título normalizado en el mismo año y formato de StoryTags o de una ficha con dos o más fuentes. Una referencia aislada sin identificadores puede coexistir en SQLite. Para resolverla, prioriza la edición con identidad confirmada y conserva su año, medio y proveedores de origen.
-* El CSV debe acreditar género y clasificación G, PG, PG-13, R por violencia o lenguaje o R+ por desnudez leve. Se excluyen Rx y las clasificaciones desconocidas. Se descartan títulos, géneros y descripciones explícitos, así como marcadores de audiencia exclusivamente adulta.
-* Las etiquetas de temas o escenas señaladas en `INCIDENTAL` no determinan por sí solas la clasificación de toda la obra. Nunca pasan al recurso. En la categoría R por violencia o lenguaje, se retiran también las menciones de problemas sociales como el acoso sexual y las etiquetas específicas de fetiches. Se conservan los filtros independientes de sinopsis, clasificación, título y género.
-* Cada edición debe aportar un género reconocido, entre 1 y 24 etiquetas seguras y entre 4 y 96 palabras distintas. La frecuencia documental resuelve qué conservar en documentos largos. Las palabras se ordenan alfabéticamente, sin frases ni posiciones. No deben usarse como una sinopsis para mostrar.
+* A listing requires a match on MAL ID, start year, type and at least one normalized name, a minimum of two source domains, a known episode count and a status of aired or currently airing. Conflicting episode counts disqualify an edition.
+* Existing MAL and AniList identifiers are excluded. So is the same normalized title in the same year and format from StoryTags or a listing with at least two sources. An isolated reference without identifiers can coexist in SQLite. To resolve it, prioritize the edition with confirmed identity and retain its year, medium and source providers.
+* The CSV must confirm a genre and a rating of G, PG, PG-13, R for violence or language, or R+ for mild nudity. The generator excludes Rx and unknown ratings, explicit titles, genres and descriptions, and markers for adult-only audiences.
+* Theme and scene tags listed in `INCIDENTAL` do not by themselves determine the classification of an entire work. They never enter the resource. For R ratings due to violence or language, the generator also removes references to social issues such as sexual harassment and specific fetish tags. Independent synopsis, rating, title and genre filters remain in effect.
+* Each edition must supply a recognized genre, 1 to 24 safe tags and 4 to 96 distinct words. Document frequency determines which words to retain in long documents. The words appear alphabetically, without phrases or positions. Never display them as a synopsis.
 
-## Contrato y cobertura
+## Contract and coverage
 
-`globalThis.NekoStorySupplement()` devuelve una lista de fichas ordenadas por `id`. El identificador es 1.000.000 más el valor de `idMal` y pertenece a un espacio independiente de las claves de SQLite. `anilist` es el identificador de AniList. `title`, `aliases`, `year`, `type`, `genres`, `studios`, `minutes`, `episodes`, `status`, `origin`, `season`, `sources`, `picture` y `kind` describen la edición. `sources` cuenta dominios de metadatos, no servidores de vídeo. `picture` contiene una URL comprobada por patrón. `tags` es una lista de temas y `words` es un conjunto de palabras separado por espacios. `members` es el recuento histórico de miembros de la fuente, sin información personal.
+`globalThis.NekoStorySupplement()` returns a list of entries sorted by `id`. The identifier is 1,000,000 plus `idMal` in a namespace separate from SQLite keys. The `anilist` field holds the AniList identifier. The fields `title`, `aliases`, `year`, `type`, `genres`, `studios`, `minutes`, `episodes`, `status`, `origin`, `season`, `sources`, `picture` and `kind` describe the edition. The `sources` field counts metadata domains, excluding video servers. The `picture` field holds a URL validated against a pattern. The `tags` field lists themes and `words` holds a space-separated word set. The `members` field is the source's historical member count and contains no personal data.
 
-La edición revisada contiene 481 fichas, de las cuales 369 son de televisión, 78 películas y 34 ONA. Abarca 8.950 palabras distintas y 1.401 etiquetas en 828.380 bytes. Hay 15 clasificaciones G, 2 PG, 292 PG-13, 106 R y 66 R+. De los campos opcionales faltan 3 identificadores de AniList, 4 estudios, una duración, 16 orígenes y una temporada de estreno. Las ausencias se representan con cero, lista vacía, `unknown` o `undefined` según el campo.
+The reviewed release contains 481 entries, including 369 TV titles, 78 movies and 34 ONAs. It covers 8,950 distinct words and 1,401 tags in 828,380 bytes. Ratings include 15 G, 2 PG, 292 PG-13, 106 R and 66 R+. Missing optional values include 3 AniList IDs, 4 studios, one duration, 16 origins and one premiere season. The resource represents missing data with zero, an empty list, `unknown` or `undefined`, depending on the field.

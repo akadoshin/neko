@@ -1,8 +1,8 @@
 import Foundation
 import zlib
 
-// Ambas descargas son públicas e idénticas para cualquier título. Los identificadores
-// solicitados se cruzan en el Mac. Solo se conserva la intersección de los dos índices.
+// Both downloads are public and identical for every title. Match requested IDs
+// on the Mac and retain only the intersection of the two indexes.
 enum IMDb {
     private static let catalog = URL(string:"https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json")!
     private static let ratings = URL(string:"https://datasets.imdbws.com/title.ratings.tsv.gz")!
@@ -14,8 +14,8 @@ enum IMDb {
         return try index.response(anilist:anilist, mal:mal, movie:movie)
     }
 
-    // El chat inicia la descarga una sola vez. Si el índice aún no está listo,
-    // entrega las otras fuentes y lo incorpora en la siguiente consulta.
+    // Chat starts the download once. If the index is still loading, return other
+    // sources now and include IMDb on the next query.
     static func rankingIndex() async -> Index? {
         try? await cache.current(waitForDownload:false)
     }
@@ -87,7 +87,7 @@ enum IMDb {
                     pending = nil
                 }
             }
-            // El respaldo de hasta siete días sigue visible durante la actualización.
+            // Keep the backup visible during refresh for up to seven days.
             if let memory { return memory }
             guard waitForDownload, let pending else { throw URLError(.resourceUnavailable) }
             return try await pending.value
@@ -157,7 +157,7 @@ enum IMDb {
         for row in rows {
             let mal = row.mal_id ?? 0
             guard (0...9_999_999).contains(mal) else { continue }
-            // Claves negativas reservadas a los casos sin identificador de AniList.
+            // Reserve negative keys for entries without an AniList ID.
             let anime = row.anilist_id ?? -mal
             guard anime != 0, row.anilist_id == nil || (1...9_999_999).contains(anime) else { continue }
             if !seen.insert(anime).inserted { rejected.insert(anime) }
@@ -167,8 +167,8 @@ enum IMDb {
             guard let ids = row.imdb_id, ids.count == 1, let id = ids.first, valid(id:id),
                   let tmdb = row.themoviedb_id else { continue }
             let movie = row.type == "MOVIE"
-            // Una película puede apuntar a los episodios especiales de la serie en el mapa.
-            // Exigir el tipo correcto también en TMDB evita atribuirle la nota de la serie.
+            // A film can map to special episodes of a series. Also checking the TMDB
+            // type prevents the film from inheriting the rating of the series.
             if movie, let films = tmdb.movie, films.count == 1, let film = films.first, film>0, tmdb.tv == nil {
                 shows[id,default:[]].insert("movie\(film)")
             } else if ["TV","ONA"].contains(row.type ?? ""),let tv = tmdb.tv,tv>0,tmdb.movie == nil {
@@ -191,7 +191,7 @@ enum IMDb {
         return Index(fetched:now,date:date,entries:output)
     }
 
-    // Recorre el TSV en memoria sin construir cadenas para los ~1,7 millones de títulos ajenos.
+    // Scan the TSV in memory without building strings for ~1.7 million unrelated titles.
     private static func parse(_ gzip:Data,wanted:Set<Int>) throws -> [String:(score:Double,votes:Int)] {
         guard (18...Download.limit).contains(gzip.count) else { throw URLError(.badServerResponse) }
         let capacity = 64 * 1_048_576

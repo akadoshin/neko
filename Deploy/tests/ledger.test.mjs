@@ -16,14 +16,14 @@ const create=(changes={})=>{
     return {toArray:()=>records}
   }},{...options,...changes})
 }
-test('La jornada y el mes cambian a medianoche de Colombia',()=>{
+test('Daily and monthly periods roll over at midnight in Colombia',()=>{
   const end=Date.parse('2027-01-01T05:00:00Z')/1000
   assert.equal(periods(end-1).month,'2026-12')
   assert.equal(periods(end-1).resetAt,end)
   assert.equal(periods(end-1).monthReset,end)
   assert.equal(periods(end).month,'2027-01')
 })
-test('Precios en enteros con margen, límites cerrados ante configuración inválida',()=>{
+test('Uses integer prices with a margin and fails closed on invalid limits',()=>{
   assert.equal(charge('haiku',1000,1000),690)
   assert.equal(charge('luna',1000,1000),690)
   assert.equal(charge('mini',1000,1000),6038)
@@ -32,7 +32,7 @@ test('Precios en enteros con margen, límites cerrados ante configuración invá
   assert.equal(limits({MIKA_DAY_USD_CENTS:'abc'}).day,0)
   assert.throws(()=>charge('haiku',-1,20))
 })
-test('Dos equipos con la misma cuenta comparten cupo, una reserva en vuelo y un único cierre',()=>{
+test('Two devices on one account share a quota, one pending reservation, and one settlement',()=>{
   const l=create(),u=person()
   const g=l.reserve(u,plan,1700,now,'ticket')
   assert.equal(g.choice.engine,'haiku')
@@ -45,7 +45,7 @@ test('Dos equipos con la misma cuenta comparten cupo, una reserva en vuelo y un 
   assert.equal(l.bucket('month:2026-12').micros,l.bucket('model:2026-12:haiku').micros)
   assert.equal(l.usage(person('b'),now).remaining,40)
 })
-test('Una reserva sin respuesta cierra presupuesto antes de la siguiente y nunca se reembolsa por caducidad',()=>{
+test('Unanswered reservations count against the next request and are never refunded on expiry',()=>{
   const budget=charge('haiku',1700,160)
   const l=create({month:budget,day:budget})
   assert.ok(l.reserve(person(),plan,1700,now,'lost').ticket)
@@ -54,7 +54,7 @@ test('Una reserva sin respuesta cierra presupuesto antes de la siguiente y nunca
   assert.equal(l.reserve(person('b'),plan,1700,now+86400,'next').error,'quota')
   assert.ok(l.reserve(person('b'),plan,1700,periods(now).monthReset,'new').ticket)
 })
-test('Cambiar el identificador de invitado no reinicia el cupo de red',()=>{
+test('Changing a guest ID does not reset the network quota',()=>{
   const l=create()
   for(let i=0;i<40;i++){
     const id=String(i)
@@ -64,7 +64,7 @@ test('Cambiar el identificador de invitado no reinicia el cupo de red',()=>{
   assert.equal(l.reserve(person('again',false),plan,1800,now,'denied').error,'quota')
   assert.ok(l.reserve(person('other',false,'second'),plan,1800,now,'other').ticket)
 })
-test('Una ruta caída sale temporalmente de rotación, sin liberar un consumo no confirmado',()=>{
+test('Temporarily removes a failed route without releasing unconfirmed usage',()=>{
   const l=create()
   l.reserve(person(),plan,1800,now,'a')
   l.settle('a',null,true,60,now)
@@ -72,7 +72,7 @@ test('Una ruta caída sale temporalmente de rotación, sin liberar un consumo no
   assert.equal(l.reserve(person(),plan,1800,now,'b').choice.provider,'openai')
   assert.equal(l.reserve(person('b'),plan,1800,now+61,'c').choice.provider,'anthropic')
 })
-test('Las preguntas complejas pueden usar mini, el gasto alto reduce calidad antes de cortar el servicio',()=>{
+test('Complex questions may use mini. Heavy spending reduces quality before service stops',()=>{
   const complex=difficult({task:'reason',fields:{question:'Contrasta dos hipótesis sobre el tiempo'}})
   assert.equal(complex,true)
   const choices=routes('reason',complex,{openai:true,anthropic:true}).map(o=>({...o,provider:model(o.engine).provider}))
@@ -83,7 +83,7 @@ test('Las preguntas complejas pueden usar mini, el gasto alto reduce calidad ant
     l.settle(g.ticket,{tokensIn:200,tokensOut:70},false,0,now)
   }
 })
-test('Cada control de gasto se aplica a reservas simultáneas de redes distintas',()=>{
+test('Applies all spending controls to concurrent reservations from separate networks',()=>{
   const l=create({day:12000})
   const tickets=[]
   for(let i=0;i<200;i++){
@@ -95,7 +95,7 @@ test('Cada control de gasto se aplica a reservas simultáneas de redes distintas
   for(const k of tickets)l.settle(k,null,true,0,now)
   assert.equal(l.usage(person(),now+86400).remaining,40)
 })
-test('El último análisis puede cambiar de proveedor y conserva los dos cargos, con un solo cupo',()=>{
+test('The final analysis can switch providers while retaining both charges and using one slot',()=>{
   const l=create({guest:1}),u=person('last',false)
   const first=l.reserve(u,plan,1700,now,'first')
   const next={user:u,choices:[{engine:'mini',provider:'openai',maxTokens:160}],estimate:1700,ticket:'second'}
@@ -109,7 +109,7 @@ test('El último análisis puede cambiar de proveedor y conserva los dos cargos,
   l.settle(second.ticket,{tokensIn:390,tokensOut:21},false,0,now)
   assert.equal(l.reserve(u,plan,1700,now,'third').error,'quota')
 })
-test('Un saldo insuficiente para la reserva mensual indica el reinicio correcto',()=>{
+test('Insufficient monthly funds for a reservation yield the correct reset time',()=>{
   const l=create({month:charge('haiku',1700,160)-1})
   const err=l.reserve(person(),plan,1700,now,'no')
   assert.equal(err.available,false)

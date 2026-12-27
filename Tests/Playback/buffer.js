@@ -10,7 +10,7 @@ async function testBuffer(){
     control.value=at
     control.dispatchEvent(new Event('input'))
   }
-  await test('Un vídeo de cuatro minutos se descarta antes de emitir progreso y se retoma la copia válida',async()=>{
+  await test('Reject a four-minute video before reporting progress and resume the valid copy',async()=>{
     const reported=[],started=[]
     run({},{number:1151,info:{runtime:'24 min'},resume:515,
       airVideo:v=>{
@@ -18,46 +18,46 @@ async function testBuffer(){
         v.addEventListener('playing',()=>started.push(v.duration))
       },report:(_,pos,total)=>reported.push(total)})
     await ready('B')
-    assert(media().currentTime===515&&started.join()==='1440'&&!reported.includes(240),'Se mostró la pista rechazada o se perdió el punto de inicio')
-    assert(nekoRoutes.rejected('jk/1/a',{source:'jk',number:'1151',slug:'local'}),'El fallo no se vinculó al episodio')
-    assert(!nekoRoutes.read('jk/1/a'),'Se confundió un recurso incorrecto con una red lenta')
+    assert(media().currentTime===515&&started.join()==='1440'&&!reported.includes(240),'Rejected track displayed or start position lost')
+    assert(nekoRoutes.rejected('jk/1/a',{source:'jk',number:'1151',slug:'local'}),'Failure not linked to episode')
+    assert(!nekoRoutes.read('jk/1/a'),'A wrong resource was confused with a slow network')
   })
-  await test('No se usa un vídeo de muestra aunque coincida la duración',async()=>{
+  await test('Reject samples even when their duration matches',async()=>{
     run({},{airVideo:v=>Object.defineProperty(v,'currentSrc',{value:seen.length?'https://media.invalid/program.mp4':'https://media.invalid/demo.mp4'})})
     await ready('B')
-    assert(clicks.join()==='B','Cambio de copia incorrecto')
+    assert(clicks.join()==='B','Incorrect copy change')
   })
-  await test('Una serie de episodios breves puede durar cuatro minutos',async()=>{
+  await test('Short episodes may run for four minutes',async()=>{
     run({},{info:{runtime:'4 min'},airVideo:v=>v.duration=240})
     await ready('A')
-    assert(!clicks.length&&media().duration===240,'Se excluyó un formato corto legítimo')
+    assert(!clicks.length&&media().duration===240,'A legitimate short format was excluded')
   })
-  await test('Si todas son muestras no se reproduce ninguna ni se inicia un ciclo',async()=>{
+  await test('An all-sample list neither plays nor loops',async()=>{
     const reports=[]
     run({},{info:{duration:'24 min por episodio'},airVideo:v=>v.duration=240,report:(...args)=>reports.push(args)})
-    await ensure(()=>mode()==='error','Se aceptó un vídeo incompatible')
-    assert(!reports.length&&clicks.join()==='B'&&q('.np-message').textContent.includes('no coincide'),'Se alteró el historial o se repitió un intento')
+    await ensure(()=>mode()==='error','An incompatible video was accepted')
+    assert(!reports.length&&clicks.join()==='B'&&q('.np-message').textContent.includes('no coincide'),'History altered or an attempt repeated')
   })
-  await test('Los metadatos tardíos también descartan una duración incompatible',async()=>{
+  await test('Late metadata still rejects incompatible lengths',async()=>{
     run({},{info:{runtime:'22 min'},stuck:'A'})
-    await ensure(()=>!!media(),'No se creó la primera copia')
+    await ensure(()=>!!media(),'First copy not created')
     const v=media()
     v.readyState=1;v.duration=240
     v.dispatchEvent(new Event('loadedmetadata'))
     await ready('B')
-    assert(v.paused,'La muestra sigue sonando')
+    assert(v.paused,'Sample still audible')
   })
-  await test('Agrupa seis saltos fuera del búfer y conserva el último punto',async()=>{
+  await test('Coalesce six unbuffered seeks at the latest point',async()=>{
     run();await ready('A')
     const v=media()
     v.currentTime=180
     const writes=countWrites(v)
     for(let i=0;i<6;i++)q('.np-forward').click()
-    assert(q('.np-progress').value==='240'&&writes.length===0,'El reloj o la cola no siguieron la ráfaga')
-    await ensure(()=>writes.length>0,'No se ejecutó la orden')
-    assert(writes.join()==='240'&&!v.paused,'Se solicitaron tramos intermedios')
+    assert(q('.np-progress').value==='240'&&writes.length===0,'Clock or queue missed the seek burst')
+    await ensure(()=>writes.length>0,'Command not executed')
+    assert(writes.join()==='240'&&!v.paused,'Requested intermediate ranges')
   })
-  await test('Distingue la espera del salto de un corte justo después de reanudar',async()=>{
+  await test('Separate seek delay from a stall just after resuming',async()=>{
     run();await ready('A')
     const v=media()
     change(116)
@@ -74,65 +74,65 @@ async function testBuffer(){
     tick(530)
     v.dispatchEvent(new Event('playing'))
     q('.np-settings').click()
-    assert(q('.np-health .np-stat:nth-child(4) strong').textContent==='1','Se perdió el corte posterior o se contabilizó dos veces')
+    assert(q('.np-health .np-stat:nth-child(4) strong').textContent==='1','Subsequent stall lost or counted twice')
   })
-  await test('Un salto ya cargado es inmediato y un arrastre cancela el salto pendiente',async()=>{
+  await test('Buffered seeks are immediate and dragging cancels pending seeks',async()=>{
     run();await ready('A')
     const v=media(),writes=countWrites(v)
     q('.np-forward').click()
-    assert(writes.join()==='10','El tramo cargado esperó sin necesidad')
+    assert(writes.join()==='10','Unnecessary wait for buffered range')
     v.currentTime=60
     q('.np-forward').click()
     change(251)
     await delay(220)
-    assert(v.currentTime===251&&!writes.includes(70),'Se aplicó el salto antiguo')
+    assert(v.currentTime===251&&!writes.includes(70),'Stale seek applied')
   })
-  await test('Los intervalos de búfer remotos sobreviven al salto y las señales obsoletas no cambian el cursor',async()=>{
+  await test('Remote buffer ranges survive seeks and stale signals cannot move the cursor',async()=>{
     run({},{hl:true})
-    await ensure(()=>mode()==='media','No hay visor remoto')
+    await ensure(()=>mode()==='media','Missing remote viewer')
     const f=q('.np-episode'),bar=q('.np-progress')
     const ranges=[[0,36],[70,125],[184,195]]
     sendSynthetic(f,'progress',{ranges,seekId:0})
     const initial=bar.style.getPropertyValue('--np-ranges')
-    assert(initial.split('transparent').length===7,'Faltan tramos o se rellenaron huecos')
+    assert(initial.split('transparent').length===7,'Missing ranges or filled gaps')
     change(81)
     sendSynthetic(f,'timeupdate',{currentTime:20,seekId:0,ranges:[[0,36]]})
-    assert(+bar.value===81&&initial===bar.style.getPropertyValue('--np-ranges'),'Respuesta anterior revirtió el salto')
+    assert(+bar.value===81&&initial===bar.style.getPropertyValue('--np-ranges'),'Earlier reply reversed seek')
     sendSynthetic(f,'seeked',{currentTime:81,seekId:1,ranges,buffered:125})
     q('.np-settings').click()
-    assert(q('.np-health .np-stat:nth-child(3) strong').textContent.includes('44,0'),'Se contó un hueco como tiempo de reproducción')
+    assert(q('.np-health .np-stat:nth-child(3) strong').textContent.includes('44,0'),'Gap counted as playback time')
     sendSynthetic(f,'progress',{currentTime:81,seekId:1,ranges:[[70,125]],buffered:125})
-    assert(bar.style.getPropertyValue('--np-ranges').split('transparent').length===3,'Se fingió que seguía disponible un tramo descartado')
+    assert(bar.style.getPropertyValue('--np-ranges').split('transparent').length===3,'Discarded range reported available')
   })
-  await test('El visor remoto también descarta un vídeo de cuatro minutos',async()=>{
+  await test('Remote viewers also reject four-minute mismatches',async()=>{
     run({},{hl:true,connectedOnly:'A',info:{runtime:'24 min'}})
-    await ensure(()=>q('.np-player')?.dataset.connected,'Sin conexión al visor')
+    await ensure(()=>q('.np-player')?.dataset.connected,'Viewer not connected')
     sendSynthetic(q('.np-episode'),'playing',{duration:240})
-    await ensure(()=>mode()==='media'&&q('.np-episode').dataset.testHost==='B','No se sustituyó el visor')
-    assert(hosts.join()==='A,B','Se probaron rutas repetidas')
+    await ensure(()=>mode()==='media'&&q('.np-episode').dataset.testHost==='B','Viewer not replaced')
+    assert(hosts.join()==='A,B','Repeated routes tested')
   })
-  await test('Un salto sin datos elige antes una ruta probada y conserva el destino',async()=>{
+  await test('Empty seeks switch earlier to proven routes and retain the destination',async()=>{
     run({A:[1080,1],B:[720,2]});await ready('A')
     const v=media();v.currentTime=401;v.seeking=true;v.dispatchEvent(new Event('seeking'))
     tick(6300)
     await ready('B')
-    assert(media().currentTime===401,'Se perdió la posición de búsqueda')
+    assert(media().currentTime===401,'Seek position lost')
   })
-  await test('Un salto con datos en curso no abandona la conexión',async()=>{
+  await test('Seeks with incoming data preserve the connection',async()=>{
     run({A:[1080,1],B:[720,2]});await ready('A')
     const v=media();v.currentTime=401;v.seeking=true;v.dispatchEvent(new Event('seeking'))
     v.buffered={length:1,start:()=>400,end:()=>407}
     tick(6300)
-    assert(media()===v&&server()==='A','Se cambió de ruta mientras llegaban datos')
+    assert(media()===v&&server()==='A','Changed route as data arrived')
   })
-  await test('Un salto de seis segundos no se reinicia en otra copia que tarda once en abrir',async()=>{
+  await test('A six-second seek avoids restarting on an eleven-second copy',async()=>{
     run({A:[1080,1],B:[720,11]});await ready('A')
     const v=media();v.currentTime=401;v.seeking=true;v.dispatchEvent(new Event('seeking'))
     tick(6300)
-    assert(!clicks.length&&media()===v,'Se abandonó antes de tiempo por una ruta más lenta')
+    assert(!clicks.length&&media()===v,'Left early for a slower route')
     tick(5100)
     await ready('B')
-    assert(media().currentTime===401,'Se perdió el destino al agotarse el margen')
+    assert(media().currentTime===401,'Target lost when headroom ran out')
   })
   const coldSeek=(at=615)=>{
     const v=media()
@@ -141,53 +141,53 @@ async function testBuffer(){
     v.dispatchEvent(new Event('seeking'))
     return v
   }
-  await test('Sin historial, un salto explícito en vacío prueba otra copia y conserva el segundo exacto',async()=>{
+  await test('Without history an explicit empty seek tries another copy at the exact second',async()=>{
     run();await ready('A')
     coldSeek()
     tick(7400)
-    assert(!clicks.length,'Cambio prematuro')
+    assert(!clicks.length,'Premature change')
     tick(900)
     await ready('B')
-    assert(media().currentTime===615&&clicks.join()==='B','Se perdió el destino')
+    assert(media().currentTime===615&&clicks.join()==='B','Target lost')
     coldSeek(716)
     tick(12500)
-    assert(mode()==='media'&&clicks.join()==='B','Se abandonó la última ruta o se creó un ciclo')
+    assert(mode()==='media'&&clicks.join()==='B','The last route was abandoned or a cycle was created')
   })
-  await test('Sin historial, la elección de calidad modifica la tolerancia del salto',async()=>{
+  await test('Without history quality preference adjusts seek tolerance',async()=>{
     for(const [priority,limit] of [['smooth',6500],['quality',11000]]){
       run({},{priority});await ready('A')
       coldSeek()
       tick(limit-800)
-      assert(!clicks.length,'Plazo demasiado corto en '+priority)
+      assert(!clicks.length,'Deadline too short in '+priority)
       tick(950)
       await ready('B')
-      assert(media().currentTime===615,'Se perdió el destino en '+priority)
+      assert(media().currentTime===615,'Lost target for '+priority)
     }
   })
-  await test('Sin historial se respeta incluso una fracción de segundo recién recibida, la pausa y la ruta única',async()=>{
+  await test('Without history preserve fractional progress, pause and sole route',async()=>{
     run();await ready('A')
     const v=coldSeek()
     v.buffered={length:1,start:()=>615,end:()=>615.08}
     v.dispatchEvent(new Event('progress'))
     tick(9500)
-    assert(!clicks.length&&media()===v,'Se descartó una franja recién recibida')
+    assert(!clicks.length&&media()===v,'Freshly received range discarded')
     v.pause()
     coldSeek(700)
     tick(12500)
-    assert(!clicks.length&&v.paused,'Se reanudó o cambió estando en pausa')
+    assert(!clicks.length&&v.paused,'It resumed or changed while on pause')
     run({},{onlyNativeA:true});await ready('A')
     coldSeek()
     tick(12100)
-    assert(!clicks.length&&mode()==='media','Se abandonó la única fuente')
+    assert(!clicks.length&&mode()==='media','Sole source abandoned')
   })
-  await test('Arranque sin historial ni datos conserva doce segundos de margen y cambia tras dieciséis',async()=>{
+  await test('Cold startup retains twelve seconds of headroom and switches after sixteen',async()=>{
     run({},{stuck:'A',airVideo:v=>v.buffered={length:0}})
-    await ensure(()=>media()?.dataset.host==='A','No se montó la primera copia')
+    await ensure(()=>media()?.dataset.host==='A','The first copy was not mounted')
     tick(12500)
-    assert(!clicks.length,'Se interrumpió un inicio normal')
+    assert(!clicks.length,'Normal startup interrupted')
     tick(4100)
     await ready('B')
-    assert(clicks.join()==='B','No se recuperó el arranque vacío')
+    assert(clicks.join()==='B','Empty startup never recovered')
   })
   async function interruptRepeatedly(track,base=201){
     for(let i=0;i<4;i++){
@@ -197,32 +197,32 @@ async function testBuffer(){
       track.dispatchEvent(new Event('playing'))
       tick(1000)
     }
-    assert(!clicks.length,'Se cambió la ruta con pocos cortes')
+    assert(!clicks.length,'Route changed after too few stalls')
     track.currentTime=base+4
     track.dispatchEvent(new Event('waiting'))
     tick(400)
   }
-  await test('Una sucesión de cortes breves permite recuperar el mismo punto con una alternativa probada',async()=>{
+  await test('Repeated short stalls recover the same position using a proven alternative',async()=>{
     run({A:[1080,1],B:[720,2]});await ready('A')
     await interruptRepeatedly(media())
     await ready('B')
-    assert(media().currentTime===205&&clicks.join()==='B','Cambio de posición o más de una recuperación')
+    assert(media().currentTime===205&&clicks.join()==='B','Change of position or more than one recovery')
   })
-  await test('Los cortes breves no justifican un reinicio más lento ni cambiar justo al acabar',async()=>{
+  await test('Brief stalls avoid slow restarts and last-second switches',async()=>{
     run({A:[1080,1],B:[720,7]});await ready('A')
     await interruptRepeatedly(media())
-    assert(!clicks.length,'El cambio costaba más tiempo que las pausas')
+    assert(!clicks.length,'The change cost more time than pauses')
     run({A:[1080,1],B:[720,2]});await ready('A')
     await interruptRepeatedly(media(),1405)
-    assert(!clicks.length,'Se reinició el episodio en su último segundo')
+    assert(!clicks.length,'The episode was restarted in its last second')
   })
-  await test('La preferencia de calidad evita bajar resolución por pequeños cortes',async()=>{
+  await test('Quality preference prevents downgrades after minor stalls',async()=>{
     run({A:[1080,1],B:[720,2]},{priority:'quality'});await ready('A')
     media().videoHeight=1080
     await interruptRepeatedly(media())
-    assert(!clicks.length,'Se ignoró la preferencia de calidad')
+    assert(!clicks.length,'Quality preference ignored')
   })
-  await test('La reserva descarta el archivo corto y prepara el episodio correcto',async()=>{
+  await test('Standby rejects short files and prepares the correct episode',async()=>{
     const prior=globalThis.NekoPlan
     const row={source:'jk',slug:'local',number:'1151',runtime:'24 min'}
     globalThis.nekoRoutes=NekoRouting.book()
@@ -233,9 +233,9 @@ async function testBuffer(){
       clicks=[];seen=[];hosts=[]
       config={airVideo:v=>v.duration=seen.length?1440:240}
       reserve.prepare(row,0,'next')
-      await ensure(()=>reserve.ready(),'No quedó lista la segunda copia')
+      await ensure(()=>reserve.ready(),'The second copy was not ready')
       t=reserve.claim(row,0)?.transport
-      assert(t?.media?.duration===1440&&t.media.paused&&t.media.muted&&t.key==='jk/1/b','Reserva inválida')
+      assert(t?.media?.duration===1440&&t.media.paused&&t.media.muted&&t.key==='jk/1/b','Invalid standby')
     }finally{reserve.clear();t?.host.remove();globalThis.NekoPlan=prior}
   })
 }

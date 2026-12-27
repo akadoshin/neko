@@ -162,7 +162,7 @@
   .discovery>.status p{font-size:14px}
 }
 
-/* Cabecera de catálogo y reglas de entintado */
+/* Catalog header and inking rules. */
 .catalog:is(.discovery,.results) .section-heading h1{
   position:relative;font:italic 900 clamp(33px,3.42vw,62px)/1.11 "Avenir Next Condensed","Helvetica Neue",sans-serif;
   letter-spacing:-.029em;text-transform:uppercase;gap:11px

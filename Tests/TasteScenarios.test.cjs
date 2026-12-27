@@ -7,7 +7,7 @@ const get=slug=>cards.find(c=>c.slug===slug)
 const ask=(message,state={},items=cards)=>T.rank(items,state,T.plan(message))
 const titles=rows=>rows.map(row=>row.item.title)
 
-test('Las parejas de géneros distinguen disyunción, intersección y exclusión con las fichas de Neko',()=>{
+test('Genre pairs support unions, intersections and exclusions with Neko entries',()=>{
   const combinations=[]
   for(let i=0;i<T.genres.length;i++)for(const b of T.genres.slice(i+1)){
     const a=T.genres[i]
@@ -27,7 +27,7 @@ test('Las parejas de géneros distinguen disyunción, intersección y exclusión
   }
   assert.equal(combinations.length,T.genres.length*(T.genres.length-1)*3/2)
 })
-test('Tiempos escritos y abreviados, mínimos, ventanas y límites de duración',()=>{
+test('Written and abbreviated times, minimums, windows and runtime bounds',()=>{
   const values=[
     ['Menos de 25 minutos',0,24],['No más de 25 minutos',0,25],['No menos de 25 minutos',25,0],
     ['De 20 a 30 minutos',20,30],['Entre una y dos horas',60,120],['Entre 1h y 2h',60,120],
@@ -48,13 +48,13 @@ test('Tiempos escritos y abreviados, mínimos, ventanas y límites de duración'
     assert.equal(T.matches({type:'Película'},p),false)
   }
 })
-test('Los intervalos incompatibles no devuelven fichas fuera de los límites',()=>{
+test('Incompatible intervals never return entries outside bounds',()=>{
   for(const message of ['Menos de un minuto','De 50 a 25 minutos','Algo de menos de 1 minuto','Ni series ni películas']){
     assert.ok(T.plan(message).impossible,message)
     assert.deepEqual(ask(message),[])
   }
 })
-test('El final de una exclusión no invierte el formato o los temas posteriores',()=>{
+test('Ending an exclusion preserves later format and topic polarity',()=>{
   const values=[
     ['Necesito ciencia ficción y misterio sin terror en una serie','series',['Ciencia ficción','Misterio'],['Terror']],
     ['Me apetece una comedia que no sea romántica','any',['Comedia'],['Romance']],
@@ -81,7 +81,7 @@ test('El final de una exclusión no invierte el formato o los temas posteriores'
     }
   }
 })
-test('Exclusiones por tema y formato viajan por el hilo y se restablecen en una búsqueda nueva',()=>{
+test('Topic and format exclusions persist through follow-ups and reset on new searches',()=>{
   const a=T.plan('Serie de fantasía sin magia, de 15 a 30 minutos')
   const b=T.plan('otra sin terror',a)
   const c=T.plan('ahora solo películas sin límite de tiempo',b)
@@ -95,7 +95,7 @@ test('Exclusiones por tema y formato viajan por el hilo y se restablecen en una 
   assert.ok(ask('Robots y magia').every(({item})=>['Robots','Magia'].every(t=>T.subjects(item).includes(t))))
   assert.ok(ask('Viajes en el tiempo sin magia').every(({item})=>item.themes.includes('Viajes en el tiempo')&&!item.themes.includes('Magia')))
 })
-test('Una petición abierta no se confunde con un título literal ni comparte preferencias',()=>{
+test('Open-ended requests avoid literal title matches and preference sharing',()=>{
   for(const msg of ['Busca una comedia romántica','Quiero ver una de fútbol','Muéstrame una peli con robots',
     'Busca historias de viajes en el tiempo','Busca una RomCom','Quiero ver algo para mí','Busca algo como para reír',
     'Quiero ver la serie de deportes','Busca terror psicológico','Busca una peli de media hora','Quiero ver comedia o drama',
@@ -116,7 +116,7 @@ test('Una petición abierta no se confunde con un título literal ni comparte pr
   assert.equal(T.plan('Algo como Haikyuu!! con fútbol').query,'Haikyuu!!')
   assert.deepEqual(T.plan('Algo como Haikyuu!! con fútbol').sports,['fútbol'])
 })
-test('Un voto negativo elimina continuaciones y derivados solo en descubrimiento',()=>{
+test('Negative votes exclude sequels and spinoffs in discovery only',()=>{
   const blue=get('blue-lock'),ao=get('ao-no-hako')
   const state={genres:['Romance','Deportes'],preferredFormat:'series',avoidGenres:['Terror'],likes:[ao],dislikes:[blue],saved:[blue]}
   const picks=T.rank(cards,state,{profileOnly:true})
@@ -127,7 +127,7 @@ test('Un voto negativo elimina continuaciones y derivados solo en descubrimiento
   assert.deepEqual(titles(ask('Mi lista',state)),['Blue Lock'])
   assert.ok(titles(ask('Deportes',{})).includes('Blue Lock'))
 })
-test('Las preferencias de tono y el deporte concreto usan evidencia específica',()=>{
+test('Tone and sport preferences require specific evidence',()=>{
   const rows=[get('kimetsu-no-yaiba'),get('kaoru-hana-wa-rin-to-saku')]
   assert.ok(rows.every(Boolean))
   assert.equal(T.rank(rows,{}, {prefer:['Comedia']})[0].item,rows[1])
@@ -139,7 +139,7 @@ test('Las preferencias de tono y el deporte concreto usan evidencia específica'
   assert.deepEqual(T.plan('Algo para mí sin cocina ni isekai').avoidThemes,['Cocina','Otros mundos'])
   assert.ok(!T.matches(get('blue-lock'),T.plan('deportes sin fútbol')))
 })
-test('Los metadatos del índice de sesión se refrescan sin arrastrar etiquetas viejas',()=>{
+test('Session metadata refreshes without stale tags',()=>{
   const recent=NekoKnowledge.liveIndex({learning:true})
   const first=get('haikyuu')
   recent.add([{...first,sports:['voleibol']}])
@@ -149,7 +149,7 @@ test('Los metadatos del índice de sesión se refrescan sin arrastrar etiquetas 
   recent.add([first])
   assert.equal(recent.search('voleibol').length,0)
 })
-test('Las palabras de enlace no consumen el comienzo de un título ni un límite de tiempo',()=>{
+test('Connecting words preserve initial title words and time limits',()=>{
   for(const name of ['Death Note','Detective Conan','Serial Experiments Lain','Persona 4']){
     const pick=T.plan('Una serie como '+name+', pero sin comedia')
     assert.equal(pick.intent,'similar')
@@ -163,7 +163,7 @@ test('Las palabras de enlace no consumen el comienzo de un título ni un límite
     assert.equal(pick.query,'',text)
   }
 })
-test('La unidad de duración puede compartirse entre dos límites estrictos',()=>{
+test('Two strict bounds can share a time unit',()=>{
   for(const [text,low,high] of [
     ['Quiero una peli de más de una hora pero menos de dos',61,119],
     ['Capítulos de más de 15 minutos y menos de 25',16,24],
@@ -174,7 +174,7 @@ test('La unidad de duración puede compartirse entre dos límites estrictos',()=
     assert.deepEqual([plan.minMinutes||0,plan.minutes],[low,high],text)
   }
 })
-test('Un filtro descartado no equivale a excluir sus títulos y respeta el resto del hilo',()=>{
+test('Dropping a filter retains the thread without excluding its titles',()=>{
   const p=T.plan('¿Qué tengo a medias de ciencia ficción sin terror?')
   const q=T.plan('Solo lo que tenga comedia, sin filtrar por ciencia ficción',p)
   assert.deepEqual([p.intent,p.genres,p.avoid],['continue',['Ciencia ficción'],['Terror']])
@@ -184,7 +184,7 @@ test('Un filtro descartado no equivale a excluir sus títulos y respeta el resto
   const s=T.plan('Cero misterios, solo una serie de aventuras')
   assert.deepEqual([s.format,s.genres,s.avoid],['series',['Aventura'],['Misterio']])
 })
-test('Las descripciones colectivas y los pendientes tienen intenciones distintas',()=>{
+test('Group descriptions and watchlist questions have distinct intents',()=>{
   for(const q of ['¿Qué series estaba viendo?','¿Dónde iba en mis series?','¿Qué dejé a medio ver?']){
     assert.equal(T.plan(q).intent,'continue',q)
   }
@@ -194,7 +194,7 @@ test('Las descripciones colectivas y los pendientes tienen intenciones distintas
     assert.equal(T.plan(q).intent,'identify',q)
   }
 })
-test('Una franquicia como alias no hace exactas todas sus temporadas',()=>{
+test('Franchise aliases cannot produce exact matches for every season',()=>{
   const related=['Brisa 3rd Season','Brisa Part 2','Brisa: Regreso','Brisa']
     .map((title,i)=>({title,slug:'obra-'+i,aliases:['Brisa','Breeze'],source:'jk',type:'Serie'}))
   for(const query of ['Brisa','Breeze']){
@@ -207,7 +207,7 @@ test('Una franquicia como alias no hace exactas todas sus temporadas',()=>{
   const next={title:'Spy x Family Part 2',slug:'b',aliases:requests,type:'TV'}
   for(const q of requests)assert.equal(T.rank([next,first],{},T.plan('Busca «'+q+'»'))[0].item,first)
 })
-test('Unifica fichas de búsqueda de distintas fuentes sin perder homónimos, años ni películas',()=>{
+test('Merge cross-source search results while retaining namesakes, years and movies',()=>{
   const sole={title:'Brisa: el origen',slug:'brisa-el-origen',source:'jk',type:'Especial'}
   const second={...sole,source:'av',type:'TV'}
   const query=T.plan('Busca «Brisa»')
@@ -221,7 +221,7 @@ test('Unifica fichas de búsqueda de distintas fuentes sin perder homónimos, a�
   assert.equal(count({...sole,title:'Brisa'},unrelated),1)
   assert.equal(count(unrelated),1)
 })
-test('Se conservan todos los temas comprobados en las fichas aunque el perfil resuma seis',()=>{
+test('Entries keep all verified themes despite six-theme profile summaries',()=>{
   const row={...get('naruto'),themes:T.themes.slice(0,9)}
   assert.ok(T.subjects(row).includes(T.themes[8]))
   assert.equal(T.analyze({likes:[row]}).topics.length,6)
@@ -229,7 +229,7 @@ test('Se conservan todos los temas comprobados en las fichas aunque el perfil re
   assert.equal(T.plan('Me apetece ver algo entre amigos').themes,undefined)
   assert.deepEqual(T.plan('Quiero una rivalidad entre amigos').themes,['Amistad','Rivalidad'])
 })
-test('La sinopsis distingue deportes principales de menciones incidentales y otros usos de basket',()=>{
+test('Synopses distinguish featured sports, incidental mentions and other uses of basket',()=>{
   require('../Resources/plot-words.js')
   const sport=(title,name,genres=['Deportes'])=>T.sportsOf({title,genres,sports:[name]})
   assert.deepEqual(sport('Fruits Basket: Prelude','baloncesto',['Comedia','Romance']),[])
@@ -240,7 +240,7 @@ test('La sinopsis distingue deportes principales de menciones incidentales y otr
   assert.deepEqual(sport('Haikyuu!!','voleibol'),['voleibol'])
   assert.deepEqual(sport('Blue Lock','fútbol'),['fútbol'])
 })
-test('El descubrimiento favorece un inicio y varias evidencias sin ocultar una búsqueda directa',()=>{
+test('Discovery favors first installments and corroboration while preserving direct search',()=>{
   const source={title:'Otro mundo',type:'TV',genres:['Fantasía'],slug:'base',themes:['Otros mundos']}
   const next={...source,slug:'next',title:'Otro mundo Season 2',indexRank:1}
   const clear={...source,slug:'story',title:'Un lugar',summary:'Una persona reencarna en otra época'}

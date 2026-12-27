@@ -1,4 +1,4 @@
-"""Ejecuta las conversaciones de la batería completa en procesos aislados."""
+"""Run the full conversation suite in isolated processes."""
 from pathlib import Path
 import json,sys,argparse,subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -6,7 +6,7 @@ from contracts import parse,key
 
 here=Path(__file__).resolve().parent
 sets=here/'sets'
-groups=['medidas','pistas','descubrir','titulos','critica','ayuda','dialogo']
+groups=['measurements','clues','discover','titles','reviews','help','dialogue']
 legacy=['router','facts','scores','all','identify','recall']
 
 def run(name,dest,cache):
@@ -26,18 +26,18 @@ def main():
     p.add_argument('--runtime',type=Path)
     args=p.parse_args()
     dest=args.folder.resolve()
-    if dest.is_relative_to(here.parents[1]):p.error('Los resultados deben quedar fuera del proyecto')
+    if dest.is_relative_to(here.parents[1]):p.error('Keep output outside the project')
     cases=parse([sets/(name+'.json') for name in groups])
-    if len(cases)<500:raise ValueError('Se necesitan 500 preguntas distintas')
+    if len(cases)<500:raise ValueError('Requires 500 distinct questions')
     dest.mkdir(parents=True,mode=0o700,exist_ok=False)
     cache=args.runtime or dest/'runtime'
     names=groups+(legacy if args.regression else [])
     def start(n):return run(n,dest,cache)
     passed=[]
     if not args.runtime:
-        # Compilar una sola copia del entorno antes de poner en marcha el resto.
-        names.remove('ayuda')
-        passed.append(start('ayuda'))
+        # Build one copy of the environment before starting the others.
+        names.remove('help')
+        passed.append(start('help'))
     with ThreadPoolExecutor(max_workers=args.workers) as workers:
         passed.extend(workers.map(start,names))
     allcases=[json.loads((dest/name/'summary.json').read_text()) for name in groups]
@@ -49,16 +49,16 @@ def main():
         for g in legacy:
             for line in (dest/g/'report.jsonl').read_text().splitlines():
                 t=json.loads(line)
-                if t.get('id') and key(t['question']) in prompts:raise ValueError('Pregunta ya auditada '+t['question'])
+                if t.get('id') and key(t['question']) in prompts:raise ValueError('Previously audited question '+t['question'])
     ok=all(passed) and all(r['ok'] for r in allcases) and len(cases)==len(turns)==len(ids) and None not in ids
     from independent import audit
-    stats=audit([dest/'medidas/report.jsonl'])
+    stats=audit([dest/'measurements/report.jsonl'])
     import scores,editions
-    ratings=scores.audit([dest/'critica/report.jsonl'])
-    artwork=editions.audit(dest/'pistas/report.jsonl')
+    ratings=scores.audit([dest/'reviews/report.jsonl'])
+    artwork=editions.audit(dest/'clues/report.jsonl')
     ok=ok and not any(r['failed'] for r in (stats,ratings,artwork))
     fingerprints=[json.loads((dest/g/'build.json').read_text()) for g in groups+(legacy if args.regression else [])]
-    if any(m!=fingerprints[0] for m in fingerprints):raise ValueError('Versiones diferentes en una misma ejecución')
+    if any(m!=fingerprints[0] for m in fingerprints):raise ValueError('Mixed versions in the same run')
     summary=dict(ok=ok,turns=len(turns),topics=len({s['topic'] for s in cases}),models=len(ids),
                  followups=sum(bool(s.get('follow')) for s in cases),sqlite=stats,ratings=ratings,editions=artwork,
                  declined=[t['id'] for t in turns if t['routing'].get('status')=='declined'],

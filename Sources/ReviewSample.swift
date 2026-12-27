@@ -7,8 +7,8 @@ private final class ReviewTransport:NSObject,URLSessionTaskDelegate {
     }
 }
 
-// Muestra de reseñas de MAL, ordenadas por utilidad. Los textos son transitorios.
-// La salida y la caché solo contienen cifras y nombres fijos de los temas.
+// MAL review sample ordered by helpfulness. Text is transient.
+// Output and cache contain only numbers and predefined theme names.
 actor ReviewSample {
     static let shared=ReviewSample()
     private static let session:URLSession = {
@@ -48,8 +48,8 @@ actor ReviewSample {
         ("Mundo",["worldbuilding","ambientacion"],["world building","fictional world","fantasy world","the world of","construccion del mundo","mundo de fantasia","mundo ficticio"]),
         ("Emoción",["emotion","emotions","emotional","emotionally","emocion","emociones","emocional","emocionales","emocionante","emocionantes","emotivo","emotiva"],[])
     ]
-    // Palabras completas y expresiones delimitadas. Un tema se cuenta una sola
-    // vez en cada reseña, sin decidir si al autor le gustó o no.
+    // Match whole words and delimited phrases. Count a theme only once
+    // per review without inferring sentiment.
     static func mentions(_ body:String) -> Set<String> {
         let normalized=body.folding(options:[.caseInsensitive,.diacriticInsensitive,.widthInsensitive],
                                     locale:Locale(identifier:"es"))

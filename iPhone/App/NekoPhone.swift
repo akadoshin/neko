@@ -3,8 +3,13 @@ import WebKit
 import AVKit
 
 @main struct NekoPhone: App {
+    @AppStorage(NekoLanguage.key) private var languageChoice = "system"
+
     var body: some Scene {
-        WindowGroup { PhoneScreen().preferredColorScheme(.dark).tint(.neko) }
+        WindowGroup {
+            PhoneScreen().preferredColorScheme(.dark).tint(.neko)
+                .environment(\.locale, Locale(identifier: NekoLanguage.resolve(languageChoice)))
+        }
     }
 }
 
@@ -74,9 +79,9 @@ private struct PhoneScreen: View {
                         Image("Logo").resizable().scaledToFit().frame(width:84,height:84).accessibilityLabel("Neko")
                         if let error=browser.error {
                             Text(error).multilineTextAlignment(.center)
-                            Button("Volver a intentar") {browser.start(force:true)}
+                            Button(NekoLanguage.text("Try again")) {browser.start(force:true)}
                                 .buttonStyle(PhoneInkAction())
-                        } else {ProgressView().tint(.neko).accessibilityLabel("Abriendo Neko")}
+                        } else {ProgressView().tint(.neko).accessibilityLabel(NekoLanguage.text("Opening Neko"))}
                     }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity)
                         .background(Color("Ink").ignoresSafeArea())
                 }
@@ -133,7 +138,7 @@ private struct PhoneScreen: View {
             if let shelf=downloads.shelf {
                 PhoneDownloads(controller:downloads,shelf:shelf)
             } else {
-                ContentUnavailableView("Descargas no disponibles",systemImage:"externaldrive.badge.xmark",description:Text(downloads.error))
+                ContentUnavailableView(NekoLanguage.text("Downloads unavailable"),systemImage:"externaldrive.badge.xmark",description:Text(downloads.error))
             }
         }
         .sheet(isPresented:$duo.showing,onDismiss:{roomHeight = .large}) {
@@ -144,7 +149,7 @@ private struct PhoneScreen: View {
         .sheet(isPresented:$chooseOutput) {
             VStack(spacing:14) {
                 Text("AirPlay").font(.title2.bold())
-                Text("Toca el símbolo para elegir una pantalla o un altavoz cercano.")
+                Text(NekoLanguage.text("Tap the icon to choose a nearby display or speaker."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 PhoneOutput().frame(width:60,height:60)
             }.padding().presentationDetents([.height(248)]).presentationDragIndicator(.visible)
@@ -154,7 +159,7 @@ private struct PhoneScreen: View {
                 PhoneProvider(browser:browser,request:request,video:video)
                     .id(request.id)
             } else {
-                Button("Volver a Neko") { browser.closeChannel(request) }
+                Button(NekoLanguage.text("Return to Neko")) { browser.closeChannel(request) }
             }
         }
     }
@@ -216,7 +221,7 @@ private struct PhoneProvider: View {
             HStack(spacing:12) {
                 Button { browser.closeChannel(request) } label:{
                     Image(systemName:"chevron.down").frame(width:44,height:44)
-                }.accessibilityLabel("Cerrar vídeo")
+                }.accessibilityLabel(NekoLanguage.text("Close video"))
                 Text(request.title).lineLimit(1).font(.headline)
                 Spacer()
                 ChannelTimer(browser:browser,desk:browser.desk,playlist:session.video.playlist)
@@ -227,8 +232,8 @@ private struct PhoneProvider: View {
                 if session.phase == .waiting {ProgressView().allowsHitTesting(false)}
                 if session.phase == .failed {
                     VStack(spacing:20) {
-                        Text("El canal no pudo abrir el vídeo.")
-                        Button("Reintentar") {session.load()}.buttonStyle(PhoneInkAction())
+                        Text(NekoLanguage.text("The channel couldn't open the video."))
+                        Button(NekoLanguage.text("Retry")) {session.load()}.buttonStyle(PhoneInkAction())
                     }.frame(maxWidth:.infinity,maxHeight:.infinity).background(.black)
                 }
             }
@@ -250,22 +255,22 @@ private struct ChannelTimer:View {
     var body:some View {
         Menu {
             if let deadline=desk.deadline {
-                Text("Pausa a las \(deadline.formatted(date:.omitted,time:.shortened))")
+                Text((NekoLanguage.isEnglish ? "Pause at \(deadline.formatted(date:.omitted,time:.shortened))" : "Pausa a las \(deadline.formatted(date:.omitted,time:.shortened))"))
             }
             ForEach([15,30,45,60],id:\.self) { minutes in
-                Button("En \(minutes) minutos"){browser.setSleep(minutes)}
+                Button((NekoLanguage.isEnglish ? "In \(minutes) minutes" : "En \(minutes) minutos")){browser.setSleep(minutes)}
             }
             if !playlist {
-                Button("Al terminar este vídeo"){browser.setSleep(-1)}
+                Button(NekoLanguage.text("At the end of this video")){browser.setSleep(-1)}
             }
             if desk.sleep != 0 {
-                Button("Cancelar temporizador"){browser.setSleep(0)}
+                Button(NekoLanguage.text("Cancel timer")){browser.setSleep(0)}
             }
         } label:{
             Image(systemName:desk.sleep == 0 ? "moon":"moon.zzz.fill")
                 .frame(width:44,height:44)
         }
-        .accessibilityLabel("Temporizador")
-        .accessibilityValue(desk.sleep == 0 ? "Desactivado" : desk.sleep == -1 ? "Al terminar" : "Pausa programada")
+        .accessibilityLabel(NekoLanguage.text("Timer"))
+        .accessibilityValue(desk.sleep == 0 ? NekoLanguage.text("Off") : desk.sleep == -1 ? NekoLanguage.text("At the end") : NekoLanguage.text("Pause scheduled"))
     }
 }

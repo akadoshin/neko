@@ -1,8 +1,8 @@
 import AppKit
 import Combine
 
-/// La sesión y sus vistas se quedan en la ventana original. La salida externa
-/// presenta toda la superficie y el mando permanece en el otro escritorio.
+/// Keep the session and views in the original window. The external display
+/// shows the full surface and the remote stays on the other desktop.
 @MainActor final class TVWindow:NSObject,ObservableObject {
     @Published private(set) var screens:[NSScreen]
     @Published private(set) var active=false
@@ -66,11 +66,11 @@ import Combine
     }
 
     @discardableResult func present(_ window:NSWindow,on screen:NSScreen)->Bool {
-        // Se vuelve a consultar AppKit al pulsar el destino. Mientras estaba
-        // abierto el panel, el usuario pudo desconectar o sustituir una salida.
+        // Query AppKit again on selection. The user may have disconnected or
+        // replaced an output while the panel was open.
         let available=displays()
         #if CHECKS
-        // Permite usar una ventana invisible en un banco con un solo panel.
+        // Allow a hidden window in a single-display test harness.
         if !active {minimumDisplays=available.count==1 ? 1:2}
         #endif
         guard available.count>=minimumDisplays,!window.styleMask.contains(.fullScreen),window.attachedSheet==nil,
@@ -106,8 +106,8 @@ import Combine
         guard !adjusting,saved != nil else{return}
         adjusting=true
         defer {adjusting=false}
-        // AppKit recorta las ventanas con título al área del escritorio aunque
-        // sea transparente. En una salida secundaria hay que quitarlo del todo.
+        // AppKit clips titled windows to the desktop area even with a transparent
+        // title bar. Remove it entirely for a secondary display.
         if window.styleMask != .borderless {window.styleMask = .borderless}
         window.isMovable=false
         window.hasShadow=false
@@ -130,8 +130,8 @@ import Combine
 
     @objc private func frameChanged(){
         guard !adjusting,active else{return}
-        // Al desconectar un monitor AppKit también puede mover sus ventanas
-        // antes de notificar el cambio de pantallas.
+        // When a display disconnects, AppKit may move its windows before
+        // reporting the change.
         let available=displays()
         guard available.count>=minimumDisplays,let player,let destination,
               let live=available.first(where:{Self.identifier($0)==destination}),

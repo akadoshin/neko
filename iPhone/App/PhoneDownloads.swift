@@ -9,7 +9,7 @@ struct PhoneDownloads:View {
         controller.proposal?.clip.hidden == true || shelf.clips.contains(where:{$0.hidden}) || shelf.jobs.contains(where:{$0.clip.hidden})
     }
     private func visible(_ clip:OfflineClip)->Bool { !clip.hidden || revealing }
-    private func name(_ clip:OfflineClip)->String {visible(clip) ? clip.title:"Vídeo privado"}
+    private func name(_ clip:OfflineClip)->String {visible(clip) ? clip.title:NekoLanguage.text("Private video")}
     @State private var selecting=false
     @State private var enterLink=false
     @State private var url=""
@@ -19,36 +19,36 @@ struct PhoneDownloads:View {
         NavigationStack {
             List {
                 if hasHidden {
-                    Toggle("Mostrar títulos privados",isOn:$revealing)
+                    Toggle(NekoLanguage.text("Show private titles"),isOn:$revealing)
                 }
                 if let proposal=controller.proposal {
-                    Section("Guardar en este iPhone") {
+                    Section(NekoLanguage.text("Save on this iPhone")) {
                         Text(name(proposal.clip)).bold()
                         if visible(proposal.clip), let host=proposal.url.host {Text(host).font(.footnote).foregroundStyle(.secondary)}
-                        Button("Descargar vídeo") {controller.download()}
-                        Button("Cancelar",role:.cancel) {controller.dismissProposal()}
+                        Button(NekoLanguage.text("Download video")) {controller.download()}
+                        Button(NekoLanguage.text("Cancel"),role:.cancel) {controller.dismissProposal()}
                     }
                 }
                 if !shelf.notice.isEmpty {
                     Section {Text(shelf.notice).font(.callout)}
                 }
                 if !shelf.jobs.isEmpty {
-                    Section("Transferencias") {
+                    Section(NekoLanguage.text("Transfers")) {
                         ForEach(shelf.jobs) {job in
                             VStack(alignment:.leading,spacing:10) {
                                 Text(name(job.clip)).bold()
                                 ProgressView(value:job.progress)
-                                if job.held {Text("Esperando a que mejore la conexión").font(.caption)}
+                                if job.held {Text(NekoLanguage.text("Waiting for a better connection")).font(.caption)}
                                 if case .failed(let reason)=job.state {Text(reason).font(.caption)}
                                 HStack {
                                     Text(size(job.bytes)).font(.caption).foregroundStyle(.secondary)
                                     Spacer()
                                     switch job.state {
-                                    case .failed: Button("Reintentar"){shelf.resume(job.id)}
-                                    case .paused: Button("Reanudar"){shelf.resume(job.id)}
-                                    default: if !job.url.isFileURL {Button("Pausar"){shelf.pause(job.id)}}
+                                    case .failed: Button(NekoLanguage.text("Retry")){shelf.resume(job.id)}
+                                    case .paused: Button(NekoLanguage.text("Resume")){shelf.resume(job.id)}
+                                    default: if !job.url.isFileURL {Button(NekoLanguage.text("Pause playback")){shelf.pause(job.id)}}
                                     }
-                                    Button("Cancelar",role:.destructive){shelf.cancel(job.id)}
+                                    Button(NekoLanguage.text("Cancel"),role:.destructive){shelf.cancel(job.id)}
                                 }.buttonStyle(.borderless).frame(minHeight:42)
                             }
                         }
@@ -58,8 +58,8 @@ struct PhoneDownloads:View {
                     if shelf.clips.isEmpty && shelf.jobs.isEmpty && controller.proposal == nil {
                         VStack(alignment:.leading,spacing:10) {
                             Image(systemName:"square.and.arrow.down.on.square.fill").font(.largeTitle).foregroundStyle(Color.neko)
-                            Text("Para ver sin conexión").font(.title3.bold())
-                            Text("Guarda un vídeo compatible desde el reproductor o importa tus archivos MP4, M4V y MOV.").foregroundStyle(.secondary)
+                            Text(NekoLanguage.text("Watch offline")).font(.title3.bold())
+                            Text(NekoLanguage.text("Save a compatible video from the player or import MP4, M4V and MOV files.")).foregroundStyle(.secondary)
                         }.padding(.vertical,10)
                     }
                     ForEach(shelf.clips) {clip in
@@ -76,46 +76,46 @@ struct PhoneDownloads:View {
                                     }
                                     Spacer()
                                 }.frame(minHeight:48).contentShape(Rectangle())
-                            }.buttonStyle(.plain).accessibilityHint("Reproducir en Neko")
+                            }.buttonStyle(.plain).accessibilityHint(NekoLanguage.text("Play in Neko"))
                             Menu {
-                                Button("Ver desde el principio",systemImage:"gobackward"){controller.play(clip.id,restart:true)}
-                                ShareLink(item:shelf.file(clip)) {Label("Compartir copia",systemImage:"square.and.arrow.up")}
-                                Button("Eliminar del iPhone",systemImage:"trash",role:.destructive){removing=clip}.disabled(shelf.current==clip.id)
+                                Button(NekoLanguage.text("Watch from the beginning"),systemImage:"gobackward"){controller.play(clip.id,restart:true)}
+                                ShareLink(item:shelf.file(clip)) {Label(NekoLanguage.text("Share copy"),systemImage:"square.and.arrow.up")}
+                                Button(NekoLanguage.text("Remove from iPhone"),systemImage:"trash",role:.destructive){removing=clip}.disabled(shelf.current==clip.id)
                             } label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}
-                                .accessibilityLabel("Opciones de \(name(clip))")
+                                .accessibilityLabel((NekoLanguage.isEnglish ? "Options for \(name(clip))" : "Opciones de \(name(clip))"))
                         }
                     }
                 } header:{
                     HStack {Text(controller.name);Spacer();Text(size(shelf.used))}
                 }
                 Section {
-                    Button {selecting=true} label:{Label("Importar de Archivos",systemImage:"folder")}
-                    Button {enterLink=true} label:{Label("Añadir enlace directo",systemImage:"link")}
-                    Toggle("Preferir la copia descargada",isOn:Binding(get:{shelf.preferLocal},set:shelf.setPreference))
-                } footer:{Text("Las descargas se guardan en el perfil activo. Mantén la app abierta mientras se transfieren.")}
+                    Button {selecting=true} label:{Label(NekoLanguage.text("Import from Files"),systemImage:"folder")}
+                    Button {enterLink=true} label:{Label(NekoLanguage.text("Add direct link"),systemImage:"link")}
+                    Toggle(NekoLanguage.text("Prefer downloaded copy"),isOn:Binding(get:{shelf.preferLocal},set:shelf.setPreference))
+                } footer:{Text(NekoLanguage.text("Downloads belong to the active profile. Keep the app open during transfers."))}
             }
             .scrollContentBackground(.hidden).background(Color("Ink"))
             .onReceive(NotificationCenter.default.publisher(for:UIApplication.didEnterBackgroundNotification)) { _ in revealing=false }
-            .navigationTitle("Descargas")
-            .toolbar {ToolbarItem(placement:.confirmationAction) {Button("Listo"){controller.hide()}}}
+            .navigationTitle(NekoLanguage.text("Downloads"))
+            .toolbar {ToolbarItem(placement:.confirmationAction) {Button(NekoLanguage.text("Done")){controller.hide()}}}
             .fileImporter(isPresented:$selecting,allowedContentTypes:[.mpeg4Movie,.quickTimeMovie,UTType(filenameExtension:"m4v") ?? .mpeg4Movie],allowsMultipleSelection:true) {result in
                 guard controller.shelf === shelf else {return}
                 do {
                     for selected in try result.get() {
                         if let clip=OfflineClip.own(selected) {shelf.enqueue(clip,url:selected)}
-                        else {shelf.notice="El formato del archivo no es compatible."}
+                        else {shelf.notice=NekoLanguage.text("Unsupported file format.")}
                     }
-                } catch {shelf.notice="No se pudo abrir la selección."}
+                } catch {shelf.notice=NekoLanguage.text("Couldn't open the selection.")}
             }
-            .alert("Añadir vídeo",isPresented:$enterLink) {
+            .alert(NekoLanguage.text("Add video"),isPresented:$enterLink) {
                 TextField("https://…",text:$url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                TextField("Título opcional",text:$title)
-                Button("Cancelar",role:.cancel){url="";title=""}
-                Button("Guardar"){if controller.add(url,title:title){url="";title=""}}.disabled(url.isEmpty)
-            } message: { Text("Usa un enlace HTTPS directo a un archivo que puedas guardar.") }
-            .alert("¿Eliminar la copia?",isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing) {clip in
-                Button("Cancelar",role:.cancel){}
-                Button("Eliminar",role:.destructive){shelf.remove(clip.id)}
+                TextField(NekoLanguage.text("Optional title"),text:$title)
+                Button(NekoLanguage.text("Cancel"),role:.cancel){url="";title=""}
+                Button(NekoLanguage.text("Save")){if controller.add(url,title:title){url="";title=""}}.disabled(url.isEmpty)
+            } message: { Text(NekoLanguage.text("Use a direct HTTPS link to a file you have permission to save.")) }
+            .alert(NekoLanguage.text("Delete this copy?"),isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing) {clip in
+                Button(NekoLanguage.text("Cancel"),role:.cancel){}
+                Button(NekoLanguage.text("Delete"),role:.destructive){shelf.remove(clip.id)}
             } message:{clip in Text(name(clip))}
         }
     }

@@ -31,6 +31,7 @@ import Foundation
 
     private static let index = "profiles.v1"
     private static let backup = "profiles.v1.backup"
+    private static let automaticName = "profiles.main.automaticName"
     private static let limit = 8
     private static let dateFormat: DateFormatter = {
         let f = DateFormatter()
@@ -45,7 +46,7 @@ import Foundation
     private var directory: Directory
     var beforeRemoving: ((String) throws -> Void)?
     var id: String { directory.active }
-    var activeName:String { directory.profiles.first{$0.id==id}?.name ?? "Mi perfil" }
+    var activeName:String { directory.profiles.first{$0.id==id}?.name ?? NekoLanguage.text("My profile") }
     var main: Bool { id == "main" }
 
     init(_ defaults: UserDefaults) {
@@ -53,13 +54,32 @@ import Foundation
         if let loaded = Self.read(defaults.data(forKey:Self.index)) {
             directory = loaded
         } else {
-            let first = Profile(id:"main", name:"Mi perfil", avatar:0, color:0, created:Self.dateFormat.string(from:Date()))
-            directory = Self.read(defaults.data(forKey:Self.backup)) ?? Directory(active:first.id, profiles:[first])
+            let first = Profile(id:"main", name:NekoLanguage.text("My profile"), avatar:0, color:0, created:Self.dateFormat.string(from:Date()))
+            if let backup = Self.read(defaults.data(forKey:Self.backup)) {
+                directory = backup
+            } else {
+                directory = Directory(active:first.id,profiles:[first])
+                defaults.set(first.name,forKey:Self.automaticName)
+            }
             save()
         }
+        refreshDefaultName()
     }
 
-    // El perfil principal conserva directamente la biblioteca de las versiones anteriores.
+    // Only the initial name generated on this device follows a language change.
+    // Treat existing unmarked directories and any user edit as authoritative.
+    func refreshDefaultName() {
+        let label=NekoLanguage.text("My profile")
+        guard let first=directory.profiles.first, first.id=="main", first.name != label,
+              defaults.string(forKey:Self.automaticName)==first.name,
+              defaults.data(forKey:Self.index)==encoded(),
+              !directory.profiles.dropFirst().contains(where:{ Self.identity($0.name)==Self.identity(label) }) else {return}
+        directory.profiles[0].name=label
+        save()
+        defaults.set(label,forKey:Self.automaticName)
+    }
+
+    // Keep the library from earlier versions on the primary profile.
     private static func prefix(_ id: String) -> String { "profile.\(id)." }
     func key(_ name: String) -> String { main ? name : Self.prefix(id) + name }
 
@@ -96,7 +116,7 @@ import Foundation
     private func encoded() -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        // El índice contiene exclusivamente cadenas y enteros ya validados.
+        // The index contains only validated strings and integers.
         return try! encoder.encode(directory)
     }
 
@@ -110,10 +130,10 @@ import Foundation
 
     @discardableResult func change(_ json: String) throws -> String {
         guard json.utf8.count <= 4096, let request = try? JSONDecoder().decode(Request.self,from:Data(json.utf8)) else {
-            throw Failure("No se pudo leer la solicitud de perfil.")
+            throw Failure(NekoLanguage.text("Couldn't read the profile request."))
         }
         guard request.active == id, defaults.data(forKey:Self.index) == encoded() else {
-            throw Failure("El perfil cambió. Vuelve a abrir el selector.")
+            throw Failure(NekoLanguage.text("The profile changed. Reopen the profile picker."))
         }
         let index = directory.profiles.firstIndex { $0.id == request.id }
         var removed: String?
@@ -121,39 +141,40 @@ import Foundation
         case .create, .edit:
             let existing: Profile?
             if request.action == .edit {
-                guard let index else { throw Failure("Este perfil ya no existe.") }
+                guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
                 existing = directory.profiles[index]
             } else {
-                guard directory.profiles.count < Self.limit else { throw Failure("Puedes tener hasta ocho perfiles.") }
+                guard directory.profiles.count < Self.limit else { throw Failure(NekoLanguage.text("You can have up to eight profiles.")) }
                 existing = nil
             }
             guard let name = Self.displayName(request.name ?? existing?.name ?? "") else {
-                throw Failure("Escribe un nombre visible de hasta 24 caracteres.")
+                throw Failure(NekoLanguage.text("Enter a visible name of up to 24 characters."))
             }
             guard !directory.profiles.contains(where:{
                 $0.id != existing?.id && Self.identity($0.name) == Self.identity(name)
-            }) else { throw Failure("Ya hay un perfil con ese nombre.") }
+            }) else { throw Failure(NekoLanguage.text("Another profile already has this name.")) }
             let avatar = request.avatar ?? existing?.avatar ?? 0
             let color = request.color ?? existing?.color ?? 0
             guard (0...7).contains(avatar), (0...7).contains(color) else {
-                throw Failure("Elige un avatar y un color disponibles.")
+                throw Failure(NekoLanguage.text("Choose an available avatar and color."))
             }
             let profile = Profile(id:existing?.id ?? UUID().uuidString.lowercased(), name:name, avatar:avatar, color:color,
                                   created:existing?.created ?? Self.dateFormat.string(from:Date()))
             if request.action == .edit, let index {
+                if existing?.id=="main", existing?.name != name {defaults.removeObject(forKey:Self.automaticName)}
                 directory.profiles[index] = profile
             } else {
                 directory.profiles.append(profile)
                 directory.active = profile.id
             }
         case .switch:
-            guard let index else { throw Failure("Este perfil ya no existe.") }
+            guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
             directory.active = directory.profiles[index].id
         case .delete:
-            guard let index else { throw Failure("Este perfil ya no existe.") }
+            guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
             let target = directory.profiles[index].id
-            guard target != "main" else { throw Failure("El perfil principal siempre se conserva.") }
-            guard target != id else { throw Failure("Cambia de perfil antes de eliminar este.") }
+            guard target != "main" else { throw Failure(NekoLanguage.text("The primary profile can't be deleted.")) }
+            guard target != id else { throw Failure(NekoLanguage.text("Switch profiles before deleting this one.")) }
             try beforeRemoving?(target)
             removed = directory.profiles.remove(at:index).id
         }
@@ -168,8 +189,8 @@ import Foundation
     }
 }
 
-// Toda la compatibilidad de lectura se limita a esta frontera de importación.
-// Un perfil nuevo jamás consulta los datos del principal.
+// Keep compatibility reads at this import boundary.
+// A new profile never reads data from the primary one.
 extension ProfileStore {
     private struct ArchivedLink: Decodable {
         let url: URL

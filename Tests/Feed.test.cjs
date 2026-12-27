@@ -28,7 +28,7 @@ function provider(key,pages,calls){
     return page(p,pages.length,pages[p-1].map(item=>typeof item==='string'?card(key,item):item))
   }}
 }
-test('Cada origen termina en su propia página y nunca se reinicia al solicitar más',async()=>{
+test('Each source ends on its own page without restarting on load more',async()=>{
   const calls=[]
   const api=setup({jk:provider('jk',[['obra'],['otra'],['fin']],calls),
     av:provider('av',[['obra-av'],['otra-av']],calls),hl:provider('hl',[['edicion']],calls)})
@@ -43,7 +43,7 @@ test('Cada origen termina en su propia página y nunca se reinicia al solicitar 
   assert.equal((await feed.next()).done,true)
   assert.deepEqual(calls,['jk1','av1','hl1','jk2','av2','jk3'])
 })
-test('Los nombres, aliases e identificadores de lotes anteriores no reaparecen. Las temporadas y años distintos sí',async()=>{
+test('Names, aliases and IDs stay unique across batches while distinct seasons and years remain',async()=>{
   const calls=[]
   const a=card('jk','uno','Café en órbita',{synonyms:['Orbital Coffee']})
   const api=setup({jk:provider('jk',[[a],[a],['nueva']],calls),av:provider('av',[
@@ -55,7 +55,7 @@ test('Los nombres, aliases e identificadores de lotes anteriores no reaparecen. 
   assert.deepEqual(slugs(batch),['nueva','otra','remake'])
   assert.equal(batch.done,true)
 })
-test('Las respuestas tardías se integran una sola vez sin iniciar ninguna página adicional',async()=>{
+test('Late responses integrate once without requesting more pages',async()=>{
   const calls=[],late=deferred(),notified=deferred()
   const api=setup({jk:provider('jk',[['isla'],['bosque']],calls),av:{list:async({p})=>{
     calls.push('av'+p)
@@ -82,7 +82,7 @@ test('Las respuestas tardías se integran una sola vez sin iniciar ninguna pági
   assert.deepEqual(slugs(last),['bosque'])
   assert.deepEqual(calls,['jk1','av1','jk2'])
 })
-test('Si la interfaz sigue pidiendo contenido, next recoge la respuesta tardía sin competir con drain',async()=>{
+test('Next collects late results without competing with drain while the UI needs more',async()=>{
   const calls=[],late=deferred(),api=setup({jk:provider('jk',[['uno']],calls),av:{list:()=>late.promise}})
   const feed=api.feed()
   let notified=false
@@ -96,7 +96,7 @@ test('Si la interfaz sigue pidiendo contenido, next recoge la respuesta tardía 
   assert.equal(notified,false)
   assert.equal(feed.drain(),null)
 })
-test('Se puede cerrar o reiniciar una vista en vuelo, sin aplicar sus resultados a la siguiente',async()=>{
+test('Closing or restarting an active view isolates its pending results',async()=>{
   for(const method of ['close','reset']){
     const delayed=deferred()
     const api=setup({jk:{list:()=>delayed.promise}})
@@ -117,7 +117,7 @@ test('Se puede cerrar o reiniciar una vista en vuelo, sin aplicar sus resultados
     assert.equal((await feed.next()).done,true)
   }
 })
-test('La restauración conserva cursores y deduplicación sin guardar portadas ni respuestas enteras',async()=>{
+test('Restoration preserves cursors and deduplication without storing covers or full responses',async()=>{
   const calls=[]
   const api=setup({jk:provider('jk',[[card('jk','uno','Isla',{poster:'raw-photo-url',summary:'contenido de ficha'})]],calls),
     av:provider('av',[['dos'],[card('av','otro','Isla'),'tres']],calls)})
@@ -134,7 +134,7 @@ test('La restauración conserva cursores y deduplicación sin guardar portadas n
   const other=api.feed({q:'Otra'},'all',JSON.parse(text))
   assert.deepEqual(slugs(await other.next()),['uno','dos'])
 })
-test('Volver atrás comparte la lectura pendiente, aunque cambie la instancia del feed',async()=>{
+test('Back navigation shares pending loads across feed instances',async()=>{
   let requests=0
   const delayed=deferred()
   const api=setup({av:{list:async()=>{requests++;return delayed.promise}}})
@@ -152,12 +152,12 @@ test('Volver atrás comparte la lectura pendiente, aunque cambie la instancia de
   assert.deepEqual(slugs(await legacy),['isla'])
   assert.equal(requests,1)
 })
-test('Un fallo conserva su cursor y no detiene a otros orígenes. El reintento no repite páginas válidas',async()=>{
+test('Source failures preserve cursors, other sources and completed pages on retry',async()=>{
   let attempts=0
   const calls=[]
   const api=setup({jk:provider('jk',[['isla']],calls),av:{list:async({p})=>{
     calls.push('av'+p)
-    if(++attempts<3)throw new Error('temporal')
+    if(++attempts<3)throw new Error('temporary')
     return page(1,1,[card('av','bosque')])
   }}})
   const feed=api.feed()
@@ -171,7 +171,7 @@ test('Un fallo conserva su cursor y no detiene a otros orígenes. El reintento n
   assert.equal(recovered.done,true)
   assert.deepEqual(calls,['jk1','av1','av1','av1'])
 })
-test('Una serie de páginas vacías se detiene y reanuda después sin omitir coincidencias',async()=>{
+test('Consecutive empty pages pause and resume without skipping matches',async()=>{
   const called=[]
   const feed=setup({av:provider('av',[[],[],[],['visible']],called)}).feed()
   await assert.rejects(feed.next(),error=>error.missing[0]==='av')
@@ -179,7 +179,7 @@ test('Una serie de páginas vacías se detiene y reanuda después sin omitir coi
   assert.deepEqual(slugs(await feed.next()),['visible'])
   assert.deepEqual(called,['av1','av2','av3','av4'])
 })
-test('Los proveedores que devuelven su última página repetida se agotan sin bucles',async()=>{
+test('Repeating the last page exhausts the provider without loops',async()=>{
   for(const clamp of [false,true]){
     const calls=[]
     const feed=setup({av:{list:async({p})=>{
@@ -193,7 +193,7 @@ test('Los proveedores que devuelven su última página repetida se agotan sin bu
     assert.deepEqual(calls,clamp?[1,2]:[1,2,3])
   }
 })
-test('El salto en una serie larga comprueba solo las páginas visibles y no necesita precargar cientos de episodios',async()=>{
+test('Long series jumps only check visible pages without preloading hundreds of episodes',async()=>{
   const base={...card('av','serie','Serie'),total:2,entries:[{number:'1'},{number:'2'}]}
   const other={...card('jk','obra','Serie'),total:1200,id:'jk42'}
   const requested=[]
@@ -214,8 +214,8 @@ test('El salto en una serie larga comprueba solo las páginas visibles y no nece
   assert.equal(api.episodeLimit(base,[]),0)
 })
 
-test('Inicio permite seguir consultando el índice si fallan todas las portadas activas',async()=>{
-  const unavailable={home:async()=>{throw Error('sin respuesta')}}
+test('Home can still query the index when all live covers fail',async()=>{
+  const unavailable={home:async()=>{throw Error('no response')}}
   const api=setup({jk:unavailable,av:unavailable})
   await assert.rejects(api.home())
   const rows=await api.home('all',{allowEmpty:true})
@@ -224,7 +224,7 @@ test('Inicio permite seguir consultando el índice si fallan todas las portadas 
   assert.deepEqual(Array.from(rows.missing),['jk','av'])
   assert.equal(rows.latest.length,0)
 })
-test('Una portada tardía amplía el catálogo ya mostrado, sin repetir solicitudes ni cruzar sesiones',async()=>{
+test('Late covers expand the displayed catalog without repeated requests or session leaks',async()=>{
   for(const reset of [false,true]){
     const late=deferred(),updates=[]
     let calls=0
@@ -243,11 +243,11 @@ test('Una portada tardía amplía el catálogo ya mostrado, sin repetir solicitu
     assert.equal(current.latest.length,1)
   }
 })
-test('Una ficha indexada puede abrir otra fuente solo si la edición está confirmada y tiene episodios',async()=>{
+test('Indexed entries open another source only with verified edition and episodes',async()=>{
   for(const [year,total,expected] of [['2025',1,true],['2024',1,false],['2025',0,false]]){
     const primary=card('jk','rio','El río',{indexed:true})
     const alternative=card('av','rio-tv','El río',{year,total,entries:total?[{number:'1'}]:[]})
-    const api=setup({jk:{series:async()=>{throw Error('portada temporalmente ausente')}},
+    const api=setup({jk:{series:async()=>{throw Error('cover temporarily unavailable')}},
       av:{list:async()=>page(1,1,[alternative]),series:async()=>alternative}})
     if(expected)assert.equal((await api.openIndexed(primary)).slug,'rio-tv')
     else await assert.rejects(api.openIndexed(primary))

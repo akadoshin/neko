@@ -12,7 +12,7 @@ for asset in Resources/*.{js,css,svg}; do
     : > "$root/Resources/${asset:t}"
 done
 cat > "$root/Resources/shell.html" <<'HTML'
-<!doctype html><html lang="es"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><title>Pruebas locales de Neko</title><body></body></html>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><title>Local Neko tests</title><body></body></html>
 HTML
 cat > "$base/Native.swift" <<'SWIFT'
 import AppKit
@@ -65,31 +65,31 @@ import WebKit
         @MainActor func runJS(_ script:String = "return await homeProbe()") async throws -> String {
            try await browser.view.callAsyncJavaScript(script,arguments:[:],in:nil,contentWorld:browser.world) as? String ?? ""
         }
-        check(try await runJS() == "cancelled","IA desactivada al iniciar")
+        check(try await runJS() == "cancelled","AI disabled when starting")
         browser.handle("persist",value:#"{"assistantAI":true}"#)
-        check(try await runJS("return await homeProbe(undefined,{profileID:'copia'})") == "rejected","Perfil distinto")
-        check(try await runJS("return await homeProbe(undefined,{session:'antigua'})") == "rejected","Sesión distinta")
-        check(try await runJS("return await homeProbe('x'.repeat(24577))") == "cancelled","Solicitud demasiado grande")
-        check(try await runJS("return await homeProbe('{}')") == "invalid","Esquema inválido")
-        check(try await runJS("return await Promise.all([homeProbe(),homeProbe('stop')]).then(x=>x.join('|'))")=="cancelled|cancelled","Cancelación antes de iniciar")
-        check(try await runJS()=="ok-1","Selección real devuelta al cliente")
-        check(try await runJS("return await Promise.all([homeProbe(),homeProbe()]).then(x=>x.join('|'))")=="cancelled|ok-1","Solo la próxima respuesta se acepta")
-        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Iniciar cálculo")
+        check(try await runJS("return await homeProbe(undefined,{profileID:'copia'})") == "rejected","Different Profile")
+        check(try await runJS("return await homeProbe(undefined,{session:'antigua'})") == "rejected","Different session")
+        check(try await runJS("return await homeProbe('x'.repeat(24577))") == "cancelled","Request too big")
+        check(try await runJS("return await homeProbe('{}')") == "invalid","Invalid schema")
+        check(try await runJS("return await Promise.all([homeProbe(),homeProbe('stop')]).then(x=>x.join('|'))")=="cancelled|cancelled","Cancellation before starting")
+        check(try await runJS()=="ok-1","Real selection returned to client")
+        check(try await runJS("return await Promise.all([homeProbe(),homeProbe()]).then(x=>x.join('|'))")=="cancelled|ok-1","Only the latest response is accepted")
+        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Start calculation")
         browser.handle("persist",value:#"{"assistantAI":false}"#)
-        check(try await runJS("return await globalThis.task")=="cancelled","Revocar IA en curso")
-        check(try await runJS()=="cancelled","Revocar IA persiste")
+        check(try await runJS("return await globalThis.task")=="cancelled","Revoke AI during calculation")
+        check(try await runJS()=="cancelled","Revocation persists")
         browser.handle("persist",value:#"{"assistantAI":true}"#)
         browser.handle("screen",value:"player")
-        check(try await runJS()=="cancelled","No calcular durante el vídeo")
+        check(try await runJS()=="cancelled","Do not calculate during the video")
         browser.handle("screen",value:"home")
-        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Cálculo tras el vídeo")
+        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Calculation after the video")
         browser.handle("persist",value:#"{"assistantAI":true,"learning":false}"#)
-        check(try await runJS("return await globalThis.task")=="cancelled","Cambiar aprendizaje cancela")
-        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Calcular sin aprendizaje")
+        check(try await runJS("return await globalThis.task")=="cancelled","Learning changes cancel computation")
+        check(try await runJS("globalThis.task=homeProbe();return 'started'")=="started","Calculate without learning")
         browser.handle("persist",value:#"{"assistantAI":true,"learning":false,"remember":false}"#)
-        check(try await runJS("return await globalThis.task")=="cancelled","Desactivar historial cancela")
-        check(try await runJS("return await Promise.all([homeProbe(),window.webkit.messageHandlers.companion.postMessage({session:globalThis.nekoSession,profileID:globalThis.profileBook.active,value:'prewarm'})]).then(x=>x[0])")=="cancelled","Mika tiene prioridad")
-        print("Pruebas de puente superadas",total)
+        check(try await runJS("return await globalThis.task")=="cancelled","Disabling history cancels computation")
+        check(try await runJS("return await Promise.all([homeProbe(),window.webkit.messageHandlers.companion.postMessage({session:globalThis.nekoSession,profileID:globalThis.profileBook.active,value:'prewarm'})]).then(x=>x[0])")=="cancelled","Mika takes priority")
+        print("Bridge tests passed",total)
     }
     @MainActor static func main() {
         let app = NSApplication.shared
@@ -101,5 +101,5 @@ import WebKit
     }
 }
 SWIFT
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS "$base/Native.swift" Sources/{Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,OfflineScheme,Browser,Source,Rules,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,Availability}.swift -o "$root/MacOS/Neko"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS "$base/Native.swift" Sources/{NekoLanguage,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,OfflineScheme,Browser,Source,Rules,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,Availability}.swift -o "$root/MacOS/Neko"
 "$root/MacOS/Neko"

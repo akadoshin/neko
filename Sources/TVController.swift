@@ -61,7 +61,7 @@ private final class TVPanel:NSPanel {
         if panel==nil {
             let w=TVPanel(contentRect:NSRect(x:0,y:0,width:388,height:425),styleMask:.borderless,backing:.buffered,defer:false)
             w.owner=self
-            w.title="Transmitir desde Neko"
+            w.title=NekoLanguage.text("Cast from Neko")
             w.isOpaque=false;w.backgroundColor = .clear
             w.isReleasedWhenClosed=false;w.hasShadow=true
             w.isRestorable=false;w.isMovableByWindowBackground=true
@@ -142,8 +142,8 @@ private final class TVPanel:NSPanel {
         let wasFull=window.styleMask.contains(.fullScreen)
         if wasMini {b.setMini(false)}
         if wasFull {window.toggleFullScreen(nil)}
-        // El modo mini restaura sus límites y la pantalla completa sale de su
-        // espacio antes de tomar la instantánea de geometría del reproductor.
+        // Restore mini player bounds and leave the full-screen space before
+        // capturing player geometry.
         transition=Task { @MainActor [weak self,weak b,weak window] in
             do {
                 if wasMini || wasFull {
@@ -161,7 +161,7 @@ private final class TVPanel:NSPanel {
             guard let b,let window,b.watching,b.ready,!b.mini,!b.wireless,window === b.view.window,
                   let live=self.output.screens.first(where:{TVWindow.identifier($0)==dest}),
                   self.output.present(window,on:live) else{
-                self.message="No pude mover la ventana. Revisa la conexión y vuelve a elegir la pantalla."
+                self.message=NekoLanguage.text("Couldn't move the window. Check the connection and select the display again.")
                 return
             }
             b.presentationChanged(true)
@@ -186,25 +186,30 @@ private final class TVPanel:NSPanel {
     func settings(_ value:Settings){
         #if !CHECKS
         if !NSWorkspace.shared.open(value.url) {
-            message="Abre Ajustes del Sistema y elige "+(value == .screens ? "Pantallas.":"Sonido → Salida.")
+            message=NekoLanguage.text("Open System Settings and select ")+(value == .screens ? NekoLanguage.text("Displays."):NekoLanguage.text("Sound → Output."))
         }
         #endif
     }
     static var chrome:URL? {NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.google.Chrome")}
-    static var castPage:URL? {Bundle.main.url(forResource:"Transmitir",withExtension:"html")}
+    static var castPage:URL? {
+        guard let page=Bundle.main.url(forResource:"Cast",withExtension:"html"),
+              var components=URLComponents(url:page,resolvingAgainstBaseURL:false) else {return nil}
+        components.fragment=NekoLanguage.current
+        return components.url
+    }
     func chromeCast(){
         guard let app=Self.chrome,let page=Self.castPage,page.isFileURL else{
-            message="Para esta opción necesitas Google Chrome y la página de transmisión de Neko."
+            message=NekoLanguage.text("This option requires Google Chrome and Neko's casting page.")
             return
         }
         #if !CHECKS
         hide()
-        // Solo la página empaquetada. Los identificadores del episodio y los
-        // parámetros de la sesión nunca forman parte de esta dirección.
+        // Open only the bundled page. Exclude episode identifiers and session
+        // parameters from this URL.
         NSWorkspace.shared.open([page],withApplicationAt:app,configuration:.init()){[weak self] _,error in
             if error != nil {Task { @MainActor in
                 self?.show()
-                self?.message="Chrome no pudo abrir la vista para transmitir."
+                self?.message=NekoLanguage.text("Chrome couldn't open the casting view.")
             }}
         }
         #endif

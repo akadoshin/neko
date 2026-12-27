@@ -51,15 +51,15 @@ private func timecode(_ seconds:Double)->String {
     private var hasPrivate:Bool {
         shelf.clips.contains{$0.hidden} || shelf.jobs.contains{$0.clip.hidden} || controller.proposal?.clip.hidden==true
     }
-    private func name(_ c:OfflineClip)->String {c.hidden && !showNames ? "Vídeo privado":c.title}
+    private func name(_ c:OfflineClip)->String {c.hidden && !showNames ? NekoLanguage.text("Private video"):c.title}
     private func label(_ c:OfflineClip)->String {
         if c.hidden && !showNames {return ""}
         if !c.label.isEmpty {return c.label}
         switch c.presentation {
-        case "film":return "Película"
-        case "series":return "Episodio "+c.number
-        case "parts":return "Parte "+c.number
-        default:return "Especial"
+        case "film":return NekoLanguage.text("Movie")
+        case "series":return NekoLanguage.text("Episode ")+c.number
+        case "parts":return NekoLanguage.text("Part ")+c.number
+        default:return NekoLanguage.text("Special")
         }
     }
     private func resetForm(){adding=false;address="";title=""}
@@ -72,27 +72,27 @@ private func timecode(_ seconds:Double)->String {
                     .foregroundStyle(ink,mint).background(ink,in:Circle()).offset(x:18,y:11)
             }.frame(width:49,height:48).rotationEffect(.degrees(-8)).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:3){
-                Text("Descargas").font(.system(size:25,weight:.heavy,design:.rounded))
+                Text(NekoLanguage.text("Downloads")).font(.system(size:25,weight:.heavy,design:.rounded))
                 Text(controller.name).lineLimit(1).foregroundStyle(mist)
             }
             Spacer()
             if hasPrivate {
-                iconButton(showNames ? "eye.slash":"eye",showNames ? "Ocultar títulos privados":"Mostrar títulos privados"){showNames.toggle()}
+                iconButton(showNames ? "eye.slash":"eye",showNames ? NekoLanguage.text("Hide private titles"):NekoLanguage.text("Show private titles")){showNames.toggle()}
             }
-            iconButton("folder","Abrir carpeta de este perfil en Finder"){NSWorkspace.shared.open(shelf.directory)}
-            iconButton("xmark","Cerrar descargas"){controller.hide()}
+            iconButton("folder",NekoLanguage.text("Open this profile's folder in Finder")){NSWorkspace.shared.open(shelf.directory)}
+            iconButton("xmark",NekoLanguage.text("Close downloads")){controller.hide()}
         }.padding(.horizontal,20).padding(.vertical,16)
         .background(LinearGradient(colors:[mango.opacity(0.11),.clear],startPoint:.topLeading,endPoint:.trailing))
     }
     private var linkForm:some View {
         VStack(alignment:.leading,spacing:10){
-            Text("Archivo de vídeo por HTTPS").font(.headline)
-            SecureField("Pega el enlace directo",text:$address).modifier(PanelInput(icon:"link",tint:mint))
-            TextField("Nombre en tu biblioteca (opcional)",text:$title).modifier(PanelInput(icon:"textformat",tint:mint))
+            Text(NekoLanguage.text("HTTPS video file")).font(.headline)
+            SecureField(NekoLanguage.text("Paste the direct link"),text:$address).modifier(PanelInput(icon:"link",tint:mint))
+            TextField(NekoLanguage.text("Name in your library (optional)"),text:$title).modifier(PanelInput(icon:"textformat",tint:mint))
             HStack {
-                Text("Solo enlaces públicos que tengas permiso para guardar.").font(.callout).foregroundStyle(mist).fixedSize(horizontal:false,vertical:true)
+                Text(NekoLanguage.text("Only public links you have permission to save.")).font(.callout).foregroundStyle(mist).fixedSize(horizontal:false,vertical:true)
                 Spacer()
-                saveAction("Añadir","arrow.down.to.line",mint){
+                saveAction(NekoLanguage.text("Add"),"arrow.down.to.line",mint){
                     if controller.add(address,title:title) {resetForm();search=""}
                 }.disabled(address.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
@@ -100,14 +100,14 @@ private func timecode(_ seconds:Double)->String {
     }
     private func proposal(_ p:OfflineController.Proposal)->some View {
         VStack(alignment:.leading,spacing:10){
-            Label("Guardar sin conexión",systemImage:"arrow.down.to.line").font(.headline).foregroundStyle(mint)
+            Label(NekoLanguage.text("Save offline"),systemImage:"arrow.down.to.line").font(.headline).foregroundStyle(mint)
             Text(name(p.clip)).font(.system(size:19,weight:.bold)).lineLimit(2)
             Text([label(p.clip),p.clip.height>0 ? "\(p.clip.height)p":"",p.clip.hidden && !showNames ? "":p.url.host ?? ""].filter{!$0.isEmpty}.joined(separator:"  ·  "))
                 .lineLimit(1).foregroundStyle(mist)
-            Text("Guarda solo vídeos autorizados. Deja Neko abierta hasta que termine.").font(.callout).foregroundStyle(mist).fixedSize(horizontal:false,vertical:true)
+            Text(NekoLanguage.text("Only save authorized videos. Keep Neko open until the download finishes.")).font(.callout).foregroundStyle(mist).fixedSize(horizontal:false,vertical:true)
             HStack {
-                saveAction("Descargar","arrow.down.circle.fill",mint){controller.download()}
-                saveAction("Cancelar","xmark"){controller.dismissProposal()}
+                saveAction(NekoLanguage.text("Download"),"arrow.down.circle.fill",mint){controller.download()}
+                saveAction(NekoLanguage.text("Cancel"),"xmark"){controller.dismissProposal()}
             }
         }.frame(maxWidth:.infinity,alignment:.leading).padding(16)
         .background(mint.opacity(0.09),in:RoundedRectangle(cornerRadius:15))
@@ -120,7 +120,7 @@ private func timecode(_ seconds:Double)->String {
                     Capsule().fill(color).frame(width:box.size.width*min(1,max(0,value)))
                 }
         }.frame(height:5)
-            .accessibilityElement().accessibilityLabel("Progreso").accessibilityValue("\(Int(value*100)) %")
+            .accessibilityElement().accessibilityLabel(NekoLanguage.text("Progress")).accessibilityValue("\(Int(value*100)) %")
     }
     private func jobRow(_ job:OfflineJob)->some View {
         HStack(spacing:10){
@@ -128,11 +128,11 @@ private func timecode(_ seconds:Double)->String {
                 Text([name(job.clip),label(job.clip)].filter{!$0.isEmpty}.joined(separator:"  ·  ")).font(.headline).lineLimit(2)
                 Group {
                     switch job.state {
-                    case .queued:Text("En cola")
+                    case .queued:Text(NekoLanguage.text("Queued"))
                     case .failed(let message):Text(message).foregroundStyle(mango).fixedSize(horizontal:false,vertical:true)
                     case .paused,.loading:
-                        let state=job.held ? "Esperando a que mejore la conexión":job.state == .paused ? "En pausa":job.url.isFileURL ? "Importando":"Descargando"
-                        let details=job.size.map{ "  ·  \(weight(job.bytes)) de \(weight($0))" } ?? ""
+                        let state=job.held ? NekoLanguage.text("Waiting for a better connection"):job.state == .paused ? NekoLanguage.text("Paused"):job.url.isFileURL ? NekoLanguage.text("Importing"):NekoLanguage.text("Downloading")
+                        let details=job.size.map{ (NekoLanguage.isEnglish ? "  ·  \(weight(job.bytes)) of \(weight($0))" : "  ·  \(weight(job.bytes)) de \(weight($0))") } ?? ""
                         Text(state+details).monospacedDigit()
                         if let fraction=job.progress {bar(fraction,color:job.state == .paused ? mango:mint)}
                         else if job.state == .loading {ProgressView().progressViewStyle(.linear).tint(mint).controlSize(.small)}
@@ -141,16 +141,16 @@ private func timecode(_ seconds:Double)->String {
             }
             Spacer()
             switch job.state {
-            case .paused:iconButton("arrow.down.to.line","Reanudar",mint){shelf.resume(job.id)}
-            case .failed:iconButton("arrow.clockwise","Reintentar"){shelf.resume(job.id)}
-            default:if !job.url.isFileURL {iconButton("pause.fill","Pausar"){shelf.pause(job.id)}}
+            case .paused:iconButton("arrow.down.to.line",NekoLanguage.text("Resume"),mint){shelf.resume(job.id)}
+            case .failed:iconButton("arrow.clockwise",NekoLanguage.text("Retry")){shelf.resume(job.id)}
+            default:if !job.url.isFileURL {iconButton("pause.fill",NekoLanguage.text("Pause playback")){shelf.pause(job.id)}}
             }
-            iconButton("xmark","Cancelar y retirar de la cola"){shelf.cancel(job.id)}
+            iconButton("xmark",NekoLanguage.text("Cancel and remove from queue")){shelf.cancel(job.id)}
         }.padding(.vertical,6)
     }
     private func clipRow(_ clip:OfflineClip)->some View {
         let playing=shelf.current==clip.id
-        let prompt=playing ? "Volver al vídeo":clip.complete ? "Volver a ver":clip.seconds>0 ? "Reanudar":"Reproducir"
+        let prompt=playing ? NekoLanguage.text("Return to video"):clip.complete ? NekoLanguage.text("Watch again"):clip.seconds>0 ? NekoLanguage.text("Resume"):NekoLanguage.text("Play")
         let info=[label(clip),clip.height>0 ? "\(clip.height)p":nil,timecode(clip.duration),weight(clip.bytes)].compactMap{$0}.filter{!$0.isEmpty}.joined(separator:"  ·  ")
         return HStack(spacing:10){
             iconButton(playing ? "waveform":clip.complete ? "arrow.counterclockwise":"play.fill",prompt,playing ? mango:mint){controller.play(clip.id)}
@@ -158,7 +158,7 @@ private func timecode(_ seconds:Double)->String {
                 Text(name(clip)).font(.system(size:15,weight:.bold)).lineLimit(2)
                 Text(info).font(.callout).foregroundStyle(mist).lineLimit(2).monospacedDigit()
                 if clip.complete {
-                    Label("Visto",systemImage:"checkmark.circle.fill").font(.caption).foregroundStyle(mint)
+                    Label(NekoLanguage.text("Watched"),systemImage:"checkmark.circle.fill").font(.caption).foregroundStyle(mint)
                 } else if clip.seconds>0 {
                     HStack {
                         bar(clip.seconds/clip.duration,color:mango)
@@ -166,24 +166,24 @@ private func timecode(_ seconds:Double)->String {
                     }
                 }
             }.frame(maxWidth:.infinity,alignment:.leading)
-            if clip.remaining>0 {iconButton("backward.end.fill","Desde el principio"){controller.play(clip.id,restart:true)}}
-            iconButton("square.and.arrow.up","Guardar como…"){controller.export(clip.id)}.disabled(controller.saving)
-            iconButton("trash",playing ? "Cierra el vídeo para eliminarlo":"Eliminar descarga"){controller.remove(clip.id)}.disabled(playing)
+            if clip.remaining>0 {iconButton("backward.end.fill",NekoLanguage.text("From the beginning")){controller.play(clip.id,restart:true)}}
+            iconButton("square.and.arrow.up",NekoLanguage.text("Save As…")){controller.export(clip.id)}.disabled(controller.saving)
+            iconButton("trash",playing ? NekoLanguage.text("Close the video to delete it"):NekoLanguage.text("Delete download")){controller.remove(clip.id)}.disabled(playing)
         }.padding(.vertical,7).accessibilityElement(children:.contain)
     }
     private var library:some View {
         let filtered=shelf.clips.filter{search.isEmpty || (name($0)+" "+label($0)).localizedStandardContains(search)}
         return VStack(alignment:.leading,spacing:6){
             HStack {
-                Text("Disponibles · \(shelf.clips.count)").font(.headline)
+                Text((NekoLanguage.isEnglish ? "Available · \(shelf.clips.count)" : "Disponibles · \(shelf.clips.count)")).font(.headline)
                 Spacer()
                 if shelf.clips.count>1 || !search.isEmpty {
-                    TextField("Buscar en descargas",text:$search)
+                    TextField(NekoLanguage.text("Search Downloads"),text:$search)
                         .modifier(PanelInput(icon:"magnifyingglass",tint:mint)).frame(maxWidth:230)
-                    if !search.isEmpty {iconButton("xmark","Borrar búsqueda"){search=""}}
+                    if !search.isEmpty {iconButton("xmark",NekoLanguage.text("Clear search")){search=""}}
                 }
             }
-            if filtered.isEmpty {Text("No hay coincidencias en este perfil.").foregroundStyle(mist).padding(.top,10)}
+            if filtered.isEmpty {Text(NekoLanguage.text("No matches in this profile.")).foregroundStyle(mist).padding(.top,10)}
             LazyVStack(spacing:0) {
                 ForEach(filtered){item in
                     clipRow(item)
@@ -196,8 +196,8 @@ private func timecode(_ seconds:Double)->String {
         VStack(spacing:11){
             Image(systemName:"film.stack").font(.system(size:40,weight:.medium)).foregroundStyle(mango)
                 .rotationEffect(.degrees(-9)).padding(.bottom,5).accessibilityHidden(true)
-            Text("Tu próxima sesión sin conexión").font(.system(size:18,weight:.bold,design:.rounded))
-            Text("En los ajustes del reproductor elige «Descargar para ver sin conexión» o importa tus propios vídeos.")
+            Text(NekoLanguage.text("Your next offline session")).font(.system(size:18,weight:.bold,design:.rounded))
+            Text(NekoLanguage.text("Choose Download for offline viewing in player settings or import your own videos."))
                 .lineSpacing(2).foregroundStyle(mist).frame(maxWidth:335).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
             Text("MP4   ·   M4V   ·   MOV").font(.system(size:11,weight:.bold,design:.monospaced)).foregroundStyle(mint)
         }.padding(.vertical,24).frame(maxWidth:.infinity)
@@ -207,12 +207,12 @@ private func timecode(_ seconds:Double)->String {
             ScrollView{
                 VStack(alignment:.leading,spacing:16){
                     HStack(spacing:10){
-                        saveAction("Importar","plus.rectangle.on.folder",mango){controller.chooseFiles()}
-                        saveAction(adding ? "Cancelar":"Desde enlace",adding ? "xmark":"link"){
+                        saveAction(NekoLanguage.text("Import"),"plus.rectangle.on.folder",mango){controller.chooseFiles()}
+                        saveAction(adding ? NekoLanguage.text("Cancel"):NekoLanguage.text("From link"),adding ? "xmark":"link"){
                             if adding {resetForm()} else {controller.dismissProposal();adding=true;shelf.notice=""}
                         }
                         Spacer()
-                        if controller.saving {ProgressView().controlSize(.small);Text("Guardando…").foregroundStyle(mist)}
+                        if controller.saving {ProgressView().controlSize(.small);Text(NekoLanguage.text("Saving…")).foregroundStyle(mist)}
                     }.id("top")
                     if let p=controller.proposal {proposal(p)}
                     if adding {linkForm}
@@ -220,15 +220,15 @@ private func timecode(_ seconds:Double)->String {
                         HStack {
                             Text(shelf.notice).fixedSize(horizontal:false,vertical:true)
                             Spacer()
-                            iconButton("xmark","Descartar aviso"){shelf.notice=""}
+                            iconButton("xmark",NekoLanguage.text("Dismiss notice")){shelf.notice=""}
                         }.padding(10).background(mango.opacity(0.11),in:RoundedRectangle(cornerRadius:12))
                     }
                     if !shelf.jobs.isEmpty {
                         VStack(alignment:.leading,spacing:7){
                             let active=shelf.jobs.contains{if case .failed=$0.state {return false};return true}
-                            Text((active ? "Cola":"Pendientes de revisión")+" · \(shelf.jobs.count)").font(.headline).foregroundStyle(active ? mint:mango)
+                            Text((active ? NekoLanguage.text("Queue"):NekoLanguage.text("Needs review"))+" · \(shelf.jobs.count)").font(.headline).foregroundStyle(active ? mint:mango)
                             ForEach(shelf.jobs){job in jobRow(job)}
-                            if active {Text("Mantén Neko abierta hasta terminar.").font(.callout).foregroundStyle(mist)}
+                            if active {Text(NekoLanguage.text("Keep Neko open until finished.")).font(.callout).foregroundStyle(mist)}
                         }
                     }
                     if !shelf.clips.isEmpty {library}
@@ -247,12 +247,12 @@ private func timecode(_ seconds:Double)->String {
             Divider()
             HStack(spacing:14){
                 VStack(alignment:.leading,spacing:4){
-                    Label(weight(shelf.used)+" en Neko",systemImage:"internaldrive").font(.headline)
-                    if let n=shelf.space {Text(weight(n)+" libres en el Mac").foregroundStyle(mist).font(.callout)}
+                    Label(weight(shelf.used)+NekoLanguage.text(" in Neko"),systemImage:"internaldrive").font(.headline)
+                    if let n=shelf.space {Text(weight(n)+NekoLanguage.text(" free on this Mac")).foregroundStyle(mist).font(.callout)}
                 }
                 Spacer()
-                Toggle("Preferir copias locales",isOn:Binding(get:{shelf.preferLocal},set:{shelf.setPreference($0)}))
-                    .toggleStyle(.switch).tint(mint).foregroundStyle(.white).help("Al reproducir desde el catálogo usa la descarga del mismo episodio y edición, incluso con conexión.")
+                Toggle(NekoLanguage.text("Prefer local copies"),isOn:Binding(get:{shelf.preferLocal},set:{shelf.setPreference($0)}))
+                    .toggleStyle(.switch).tint(mint).foregroundStyle(.white).help(NekoLanguage.text("Play the download of the same episode and edition from the catalog, even when online."))
             }.padding(.horizontal,22).padding(.vertical,16).background(.white.opacity(0.025))
         }
         .font(.system(size:13)).foregroundStyle(.white)

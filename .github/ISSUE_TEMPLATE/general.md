@@ -1,10 +1,10 @@
 ---
-name: Otra incidencia o sugerencia
-about: Cuéntanos qué te gustaría mejorar en Neko
+name: Other issue or suggestion
+about: Tell us what you would like to improve in Neko
 ---
 
-## Qué ha pasado o qué propones
+## What happened or what you propose
 
-## Versión, equipo y pasos para comprobarlo
+## Version, device and steps to reproduce
 
-Evita compartir claves, historiales privados, archivos de cuentas, enlaces directos de vídeo o códigos de salas.
+Please omit keys, private histories, account files, direct video links and room codes.

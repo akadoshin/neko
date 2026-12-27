@@ -1,5 +1,5 @@
-// Sólo admite las proyecciones generadas en el despliegue. No hay un proxy de URL,
-// una consulta por persona ni una clave de caché derivada del texto del buscador.
+// Accept only projections generated at deployment. Do not proxy URLs,
+// send per-user queries, or derive cache keys from search text.
 const base='/v1/catalog'
 const fields={
   'Cache-Control':'public, max-age=21600, stale-if-error=86400',

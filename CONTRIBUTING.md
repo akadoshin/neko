@@ -1,18 +1,18 @@
-# Participar en Neko
+# Contributing to Neko
 
-Puedes mejorar la navegación con teclado, las etiquetas de VoiceOver, la portada, los filtros o las respuestas de Mika. Para empezar, descarga las fuentes o clona el repositorio y crea una rama para tu cambio.
+You can improve keyboard navigation, VoiceOver labels, the home screen, filters or Mika's answers. Download the source or clone the repository and create a branch for your change.
 
-## Antes de enviar una aportación
+## Before submitting
 
-- Documenta el comportamiento esperado, qué ocurrió y cómo reproducirlo. Incluye plataforma, versión del sistema y de Neko.
-- Usa perfiles de prueba. Borra nombres reales, historial, códigos de invitación, direcciones de red, cookies, claves y enlaces personales de tus capturas y registros.
-- Conserva los avisos de atribución de datos y modelos. Documenta el origen y la licencia de cualquier recurso que incorpores.
-- Evita introducir archivos de episodios o datos protegidos en el repositorio. Una corrección de reproducción se puede probar con un clip local propio.
+- Describe the expected behavior, what happened and how to reproduce it. Include the platform, OS version and Neko version.
+- Use test profiles. Remove real names, history, invitation codes, network addresses, cookies, keys and personal links from screenshots and logs.
+- Keep the attribution notices for data and models. Document the origin and license of any assets you add.
+- Keep episode files and protected data out of the repository. You can test playback fixes with a local clip you own.
 
-## Pruebas
+## Tests
 
-Ejecuta `node --test Tests/*.test.cjs Tools/editorial.test.mjs` con Node 22 o posterior. Para la recuperación local de historias usa `Tests/StoryRecovery.command`. Los scripts `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh` y `Tests/DuoRoom/run.sh` cubren las salas en un entorno de prueba.
+Run `node --test Tests/*.test.cjs Tools/editorial.test.mjs` with Node 22 or later. Use `Tests/StoryRecovery.command` for local plot retrieval. The scripts `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh` and `Tests/DuoRoom/run.sh` exercise rooms in a test environment.
 
-En Mac, ejecuta `./build.command`. Para iPhone abre `Neko.xcodeproj`, selecciona un simulador de prueba y ejecuta ⌘U. Para cambios en la web revisa el menú, las descargas, el recorrido con teclado y la preferencia de movimiento reducido en pantalla ancha y estrecha.
+On Mac, run `./build.command`. For iPhone, open `Neko.xcodeproj`, select a test simulator and press ⌘U. For website changes, check the menu, downloads, keyboard navigation and reduced motion on both wide and narrow screens.
 
-Si el repositorio remoto está disponible, envía una solicitud de cambios con los resultados. También puedes generar un parche con `git format-patch -1`. Una posible vulnerabilidad debe comunicarse en privado al responsable del proyecto.
+If the remote repository is available, open a pull request with your results. You can also generate a patch with `git format-patch -1`. Report potential vulnerabilities privately to the project maintainer.

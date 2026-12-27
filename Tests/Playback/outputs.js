@@ -1,5 +1,5 @@
-// Las pruebas sustituyen solo la frontera con el selector del sistema.
-// El DOM, los iframes anidados, el montaje y los controles son los de WebKit.
+// Only replace the interface to the system picker.
+// WebKit provides the DOM, nested iframes, mounting and controls.
 function mockOutput(v){
     const value=initial=>({value:initial,writable:true,configurable:true})
     Object.defineProperties(v,{
@@ -32,57 +32,57 @@ async function testOutputs(){
         v.dispatchEvent(ev)
     }
     const open=()=>q('.np-outputs').open
-    await test('Transmitir · sin panel nativo no aparece el control',async()=>{
+    await test('Casting · hide control without native panel',async()=>{
         run({}, {airVideo:mockOutput}); await ready('A')
         show()
-        assert(q('.np-cast').hidden&&!open()&&!media().requests,'Se mostró una opción sin soporte')
+        assert(q('.np-cast').hidden&&!open()&&!media().requests,'Shown an option without support')
     })
-    await test('Transmitir · el menú del Mac prepara el selector sin abrir AirPlay automáticamente',async()=>{
+    await test('Casting · Mac menu prepares picker without starting AirPlay',async()=>{
         const {calls,states}=setup(); await ready('A')
         const v=media(),trigger=q('.np-cast')
-        assert(trigger.title.includes('Transmitir')&&trigger.querySelector('.glyph-sendScreen'),'Etiqueta o icono ausente')
-        assert(trigger.getAttribute('aria-keyshortcuts')==='Meta+Shift+T','Falta el atajo')
+        assert(trigger.title.includes('Transmitir')&&trigger.querySelector('.glyph-sendScreen'),'Label or icon missing')
+        assert(trigger.getAttribute('aria-keyshortcuts')==='Meta+Shift+T','Shortcut missing')
         q('.np-settings').click()
         show()
-        assert(hidden()&&open()&&trigger.getAttribute('aria-expanded')==='true','No se alternaron los paneles')
-        assert(!calls.length&&JSON.stringify(states)==='[[false,true]]'&&!v.requests,'Se abrió una salida sin pulsación')
-        assert(document.activeElement===q('.np-airplay'),'El foco no está en AirPlay')
+        assert(hidden()&&open()&&trigger.getAttribute('aria-expanded')==='true','The panels were not alternated')
+        assert(!calls.length&&JSON.stringify(states)==='[[false,true]]'&&!v.requests,'Output opened without user action')
+        assert(document.activeElement===q('.np-airplay'),'The focus is not on AirPlay')
         state(v)
-        assert(q('.np-airplay').innerText.includes('disponibles')&&!v.requests,'Disponibilidad sin actualizar')
+        assert(q('.np-airplay').innerText.includes('disponibles')&&!v.requests,'Stale availability')
         window.dispatchEvent(new KeyboardEvent('keydown',{key:'k'}))
-        assert(open()&&!v.paused,'El menú interfirió con la reproducción')
+        assert(open()&&!v.paused,'The menu interfered with playback')
         window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))
-        assert(!open()&&document.activeElement===trigger&&trigger.getAttribute('aria-expanded')==='false','Escape no devolvió el foco')
+        assert(!open()&&document.activeElement===trigger&&trigger.getAttribute('aria-expanded')==='false','Escape did not return focus')
         trigger.click()
         q('.np-outputs-more').click()
-        assert(!open()&&!v.requests&&JSON.stringify(calls)==='[[]]','No se abrió el panel vacío de datos')
+        assert(!open()&&!v.requests&&JSON.stringify(calls)==='[[]]','Panel failed to open with empty data')
     })
-    await test('Transmitir · asociar, cambiar y volver con eventos del receptor',async()=>{
+    await test('Casting · pair, switch and return via receiver events',async()=>{
         const {calls,states}=setup();await ready('A')
         const v=media(),button=q('.np-cast')
         button.click()
         q('.np-airplay').click()
-        assert(v.requests===1&&states.length===1,'Se anunció una conexión sin confirmación')
+        assert(v.requests===1&&states.length===1,'An unconfirmed connection was announced')
         change(v,true);change(v,true)
-        assert(!open()&&button.title.includes('Cambiar')&&q('.np-air-output'),'Estado activo ausente')
+        assert(!open()&&button.title.includes('Cambiar')&&q('.np-air-output'),'Active State absent')
         button.click()
-        assert(q('.np-airplay').innerText.includes('Mac'),'No se indica cómo volver')
+        assert(q('.np-airplay').innerText.includes('Mac'),'Not indicated how to return')
         q('.np-airplay').click()
         change(v,false)
-        assert(!open()&&v.requests===2&&!q('.np-air-output')&&!calls.length,'La desconexión quedó pendiente')
-        assert(JSON.stringify(states)==='[[false,true],[true,true],[false,true]]','Eventos duplicados o inconsistentes')
+        assert(!open()&&v.requests===2&&!q('.np-air-output')&&!calls.length,'Disconnection is pending')
+        assert(JSON.stringify(states)==='[[false,true],[true,true],[false,true]]','Duplicate or inconsistent events')
     })
-    await test('Transmitir · una URL local, políticas restrictivas o falta de API usan el panel nativo',async()=>{
+    await test('Casting · local URLs, restrictions and missing APIs use native panel',async()=>{
         for(const configure of [v=>v.currentSrc='blob:local',v=>v.currentSrc='file:///ruta',
             v=>v.disableRemotePlayback=true,v=>v.webkitWirelessVideoPlaybackDisabled=true,
             v=>v.setAttribute('x-webkit-airplay','deny'),v=>v.webkitShowPlaybackTargetPicker=null]){
             const {calls,states}=setup({airVideo:v=>{mockOutput(v);configure(v)}})
             await ready('A')
             q('.np-cast').click()
-            assert(!open()&&!media().requests&&!states.length&&JSON.stringify(calls)==='[[]]','Se forzó una opción incompatible')
+            assert(!open()&&!media().requests&&!states.length&&JSON.stringify(calls)==='[[]]','An incompatible option was forced')
         }
     })
-    await test('Transmitir · al extender la ventana el acceso abre el mando del Mac',async()=>{
+    await test('Casting · extending the window opens the Mac remote',async()=>{
         const {calls}=setup()
         await ready('A')
         try{
@@ -90,38 +90,38 @@ async function testOutputs(){
             document.body.classList.add('neko-tv')
             window.dispatchEvent(new Event('neko-full'))
             cast.click()
-            assert(cast.title.includes('Mando')&&calls.length===1&&!open(),'El control no llegó al mando')
+            assert(cast.title.includes('Mando')&&calls.length===1&&!open(),'Remote did not receive control')
             show()
-            assert(open()&&!media().requests,'El panel del Mac no pudo mostrar la selección de AirPlay')
+            assert(open()&&!media().requests,'The Mac panel could not display the AirPlay selection')
             q('.np-output-close').click()
             document.body.classList.remove('neko-tv')
             window.dispatchEvent(new Event('neko-full'))
             cast.click()
-            assert(cast.title.includes('Transmitir')&&open()&&calls.length===1,'No se restauró el selector de vídeo')
+            assert(cast.title.includes('Transmitir')&&open()&&calls.length===1,'Video Selector Not Restored')
         }finally{document.body.classList.remove('neko-tv')}
     })
-    await test('Transmitir · la pérdida de capacidad cierra el diálogo y vuelve al panel',async()=>{
+    await test('Casting · lost capability closes dialog and restores panel',async()=>{
         const {states,calls}=setup()
         await ready('A')
         const v=media()
         show()
         v.currentSrc='blob:local'
         v.dispatchEvent(new Event('emptied'))
-        assert(!open()&&JSON.stringify(states)==='[[false,true],[false,false]]','Se ocultó un cambio de compatibilidad')
+        assert(!open()&&JSON.stringify(states)==='[[false,true],[false,false]]','Compatibility change hidden')
         show()
-        assert(calls.length===1&&!v.requests,'Quedó accesible una salida obsoleta')
+        assert(calls.length===1&&!v.requests,'An obsolete output was accessible')
     })
-    await test('Transmitir · fallo del selector con acceso a las demás pantallas',async()=>{
+    await test('Casting · picker failure keeps other displays accessible',async()=>{
         const {calls}=setup()
         await ready('A')
-        media().webkitShowPlaybackTargetPicker=()=>{throw Error('Sin destino')}
+        media().webkitShowPlaybackTargetPicker=()=>{throw Error('Missing destination')}
         show()
         q('.np-airplay').click()
-        assert(open()&&q('.np-airplay').innerText.includes('No se pudo'),'Falta el mensaje de recuperación')
+        assert(open()&&q('.np-airplay').innerText.includes('No se pudo'),'Missing Recovery Message')
         q('.np-outputs-more').click()
-        assert(!open()&&calls.length===1,'El fallo dejó al usuario encerrado')
+        assert(!open()&&calls.length===1,'The failure left the user locked')
     })
-    await test('Transmitir · API remota estándar y cancelación de la persona',async()=>{
+    await test('Casting · standard remote API and user cancellation',async()=>{
         let requests=0
         const {states}=setup({airVideo:v=>{
             mockOutput(v)
@@ -133,28 +133,28 @@ async function testOutputs(){
         }})
         await ready('A')
         show()
-        assert(open()&&!requests,'Se envió una orden antes del gesto')
+        assert(open()&&!requests,'An order was sent before the gesture')
         q('.np-airplay').click()
         await delay(5)
-        assert(!open()&&requests===1&&states.length===1,'Cancelar no cerró el diálogo')
+        assert(!open()&&requests===1&&states.length===1,'Cancel did not close the dialog')
         const r=media().remote
         r.state='connected'
         r.dispatchEvent(new Event('connect'))
         r.state='disconnected'
         r.dispatchEvent(new Event('disconnect'))
-        assert(JSON.stringify(states)==='[[false,true],[true,true],[false,true]]','El estado del receptor se perdió')
+        assert(JSON.stringify(states)==='[[false,true],[true,true],[false,true]]','The receiver’s status was lost')
     })
-    await test('Transmitir · un visor por mensajes y un visor externo solo abren el panel',async()=>{
+    await test('Casting · message and external viewers only open the panel',async()=>{
         for(const external of [true,false]){
             const {calls,states}=setup({hl:true,source:'ht',connectedOnly:external?'A':'',duo:()=>{},info:{next:'5',prev:'3'}})
-            await ensure(()=>mode()===(external?'external':'media'),'No se abrió el visor')
+            await ensure(()=>mode()===(external?'external':'media'),'Viewer failed to open')
             const trigger=q('.np-cast')
-            assert(trigger.offsetWidth&&trigger.getBoundingClientRect().right<innerWidth,'Botón de envío oculto')
+            assert(trigger.offsetWidth&&trigger.getBoundingClientRect().right<innerWidth,'Cast button hidden')
             trigger.click()
-            assert(!open()&&JSON.stringify(calls)==='[[]]'&&!states.length,'Salida directa fuera del medio local')
+            assert(!open()&&JSON.stringify(calls)==='[[]]'&&!states.length,'Direct output outside local environment')
         }
     })
-    await test('Transmitir · salir limpia los observadores del medio y la sesión',async()=>{
+    await test('Casting · exit clears media and session observers',async()=>{
         const {calls,states}=setup()
         await ready('A')
         const v=media()
@@ -164,6 +164,6 @@ async function testOutputs(){
         change(v,false)
         change(v,true)
         show()
-        assert(!calls.length&&JSON.stringify(states)==='[[false,true],[true,true],[false,false]]','La sesión dejó eventos obsoletos')
+        assert(!calls.length&&JSON.stringify(states)==='[[false,true],[true,true],[false,false]]','Session left obsolete events')
     })
 }

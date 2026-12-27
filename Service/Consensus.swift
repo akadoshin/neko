@@ -1,7 +1,7 @@
 import Foundation
 
-// Las filas son una proyección numérica del catálogo de esta consulta.
-// No se reciben nombres, textos, credenciales o identificadores del perfil.
+// Rows contain only numeric catalog data for this query.
+// Names, free text, credentials, and profile identifiers stay outside the service.
 enum Consensus {
     typealias Object = [String:Any]
     private static let channels = ["ani","mal","imdb","jk","tio"]
@@ -17,7 +17,7 @@ enum Consensus {
             var active=0,values=[Int]()
             for (i,m) in input.prefix(5).enumerated() {
                 guard (-1000...1000).contains(m) else {throw invalid}
-                // Una nota negativa es información adicional, p. ej. IMDb de toda la serie.
+                // A negative score marks supplemental information, such as a series-wide IMDb score.
                 if m>0 || (m<0 && i==2 && wholeSeries) {active |= 1<<i}
                 values.append(abs(m))
             }
@@ -54,7 +54,7 @@ enum Consensus {
         let common=anchors.reduce(universe){$0 & $1.mask}
         let ranking=action=="top" || action=="higher" || action=="tied"
         let pool=ranking ? Array(records.dropFirst(n)):Array(anchors)
-        // Índice por conjunto de fuentes. Solo se comparan notas medidas con la misma base.
+        // Index by source set. Only compare scores based on the same sources.
         var buckets=[[Row]](repeating:[],count:universe+1)
         for row in pool {
             let shared=common & row.mask
@@ -65,8 +65,8 @@ enum Consensus {
             }
         }
         if use==0 && ranking {
-            // Priorizar diversidad con cobertura. Una fuente de una única ficha no
-            // puede desplazar a dos fuentes compartidas por muchas series.
+            // Balance variety with coverage. A source that covers one entry
+            // cannot displace two sources shared by many series.
             let maxCoverage=buckets.map(\.count).max() ?? 0
             let minimum=min(8,max(1,(maxCoverage+5)/6))
             let choices=(1...universe).filter{buckets[$0].count>=minimum}

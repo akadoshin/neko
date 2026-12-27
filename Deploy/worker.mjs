@@ -6,7 +6,7 @@ export async function sponsorPage(login,request=fetch) {
       method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(3500),
       headers:{'User-Agent':'Neko-Sponsors-Status/1'}
     })
-    // GitHub redirige los perfiles sin patrocinios a su página de usuario.
+    // GitHub redirects profiles without sponsorships to their user page.
     if(response.status===200&&!response.redirected&&response.headers.get('content-type')?.startsWith('text/html'))return page
   }catch{}
   return null

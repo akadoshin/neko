@@ -1,6 +1,6 @@
 ;(()=>{
   'use strict'
-  // Términos desordenados. Cada palabra aporta una sola señal en cada obra.
+  // Unordered terms. Each word contributes one signal per title.
   const token=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[a-z]{2,}/g)||[]
   function stem(w){
     if(w.length<=3)return w
@@ -12,8 +12,8 @@
   const terms=s=>new Set(token(s).filter(w=>!common.has(w)).map(stem))
   let index,additional
   const key=name=>NekoPlatforms.name(name).key
-  // Estas ediciones cuentan con identidades cruzadas y un espacio propio de ID.
-  // La tabla de alias se abre aparte para evitar armar el índice de tramas al pedir un año.
+  // These editions have cross-referenced identities and their own ID namespace.
+  // Open the alias table separately to avoid building the plot index for a year lookup.
   function supplement(){
     if(additional)return additional
     const rows=[],byName=new Map()
@@ -37,8 +37,8 @@
     if(!name||verified.some(d=>d.exact))return primary
     const requested=key(name)
     const candidates=supplement().byName.get(requested)||[]
-    // Un alias del suplemento solo completa una búsqueda sin resolver. Cuando
-    // el índice ya verificó un alias, únicamente gana un título principal.
+    // A supplemental alias can only complete an unresolved search. Once
+    // the index verifies an alias, only a primary title can outrank it.
     const found=candidates.filter(d=>(!format||format==='any'||format===d.kind)&&
       (!verified.length||key(d.title)===requested)&&
       !primary.some(p=>p.idMal&&p.idMal===d.idMal||p.anilist&&p.anilist===d.anilist))
@@ -92,8 +92,8 @@
         hit.total+=weight*(doc.words.includes(word)?1:.76)
       }
     }
-    // Una palabra compuesta solo aporta apoyo a una obra que ya tiene
-    // coincidencias directas. Nunca introduce un candidato por sí misma.
+    // A compound word can only support a title with existing
+    // direct matches. It never introduces a candidate on its own.
     const compound=[...primary].filter(w=>expanded.has(w)&&w.length>=3)
     for(const hit of matches.values()){
       if(hit.count<2)continue

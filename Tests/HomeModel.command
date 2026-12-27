@@ -10,7 +10,7 @@ import Foundation
     typealias Row = [String:Any]
     static var checks = 0
     static func check(_ ok: Bool, _ label: String) {
-        guard ok else { print("FALLO " + label); exit(1) }
+        guard ok else { print("FAIL " + label); exit(1) }
         checks += 1
         print("OK " + label)
     }
@@ -56,64 +56,75 @@ import Foundation
         let format = profile([],[],"movie")
         let single = profile(["Deportes"],choices:[catalog[2]])
         let input = HomeModel.Input.parse(raw(sports))!
-        check(input.choices.count == 16 && input.seeds.count == 1,"16 fichas, una referencia")
-        check(HomeModel.Input.parse(raw(profile([]))) == nil,"Sin señal no se inventa una preferencia")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[]))) == nil,"Catálogo vacío")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:catalog+[catalog[1]]))) == nil,"Límite de fichas")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[catalog[1],catalog[1]]))) == nil,"Identidad repetida")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(17,"Anime",[],[])]))) == nil,"Fuera de rango")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"https://example.com",[],[])]))) == nil,"URL excluida")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"Correo@example.com",[],[]),catalog[2]])))?.choices.count == 1,"Aísla fichas inválidas")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"+18",[],[])]))) == nil,"Excluye ficha restringida")
-        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"sk-"+String(repeating:"z",count:26),[],[])]))) == nil,"Excluye credenciales")
-        check(HomeModel.Input.parse(raw(profile(["Mis datos\n"],choices:[catalog[0]]))) == nil,"Descarta etiquetas manipuladas")
+        check(input.choices.count == 16 && input.seeds.count == 1,"16 cards, one reference")
+        check(HomeModel.Input.parse(raw(profile([]))) == nil,"No inferred preference without evidence")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[]))) == nil,"Empty Catalog")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:catalog+[catalog[1]]))) == nil,"Card limit")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[catalog[1],catalog[1]]))) == nil,"Repeated identity")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(17,"Anime",[],[])]))) == nil,"Out of range")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"https://example.com",[],[])]))) == nil,"URL excluded")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"Correo@example.com",[],[]),catalog[2]])))?.choices.count == 1,"Isolate invalid cards")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"+18",[],[])]))) == nil,"Exclude restricted entries")
+        check(HomeModel.Input.parse(raw(profile(["Misterio"],choices:[card(1,"sk-"+String(repeating:"z",count:26),[],[])]))) == nil,"Excludes credentials")
+        check(HomeModel.Input.parse(raw(profile(["Mis datos\n"],choices:[catalog[0]]))) == nil,"Discard manipulated tags")
         var privateInput = sports
         privateInput["conversation"] = "texto privado"
         let minimal = try JSONEncoder().encode(HomeModel.Input.parse(raw(privateInput))!)
-        check(!String(decoding:minimal,as:UTF8.self).contains("privado"),"Sin conversación en la inferencia")
-        check(input.validate(lead:2,picks:[],focus:"Misterio") == nil,"La portada respeta formato y señales")
+        check(!String(decoding:minimal,as:UTF8.self).contains("privado"),"No conversation in the inference")
+        check(input.validate(lead:2,picks:[],focus:"Misterio") == nil,"The cover respects format and signals")
         let valid = result(input.validate(lead:3,picks:[3,18,1,1,0,-1,5],focus:"Terror")!)
-        check(valid["picks"] as? [Int] == [3,1,5],"Solo IDs habilitados, sin duplicados")
-        check(valid["focus"] as? String == "","Descarta el tema sin respaldo")
-        check(input.threads == ["Deportes"], "Solo intereses compartidos por cuatro candidatas si existen")
+        check(valid["picks"] as? [Int] == [3,1,5],"Enabled IDs only, no duplicates")
+        check(valid["focus"] as? String == "","Discard unsupported themes")
+        check(input.threads == ["Deportes"], "Require four candidates sharing an interest when available")
+        if NekoLanguage.isEnglish {
+            let grouped = result(input.validate(lead:3,picks:[1,5,10],focus:"Deportes",
+                                                thread:"Deportes",headline:"Sports at the limit")!)
+            let collection = grouped["collection"] as? Row
+            check(collection?["title"] as? String == "Sports at the limit" &&
+                  grouped["focus"] as? String == "Deportes", "Localize headlines and keep canonical profile tags")
+            let unsupported = result(input.validate(lead:3,picks:[1,5,10],focus:"Deportes",
+                                                   thread:"Deportes",headline:"Sports and mystery")!)
+            check((unsupported["collection"] as? Row)?["title"] as? String == "Sports", "Reject unsupported English themes")
+            return
+        }
         let grouped = result(input.validate(lead:3,picks:[3,18,1,1,0,-1,5],focus:"Deportes",
                                             thread:"Deportes",headline:"Deportes en equipo")!)
         let collection = grouped["collection"] as? Row
         check(collection?["title"] as? String == "Deportes en equipo" &&
-              collection?["picks"] as? [Int] == [1,5,10], "Trío por afinidad, sin repetir portada")
+              collection?["picks"] as? [Int] == [1,5,10], "Three related picks without repeating the hero")
         for bad in ["Deportes y misterio","Deportes con Naruto","Deportes mejores del año","The top sports",
                     "Deportes en <script>","Deportes\nfantasía","Deportes de equipo","Deportes en 2035"] {
             let guarded = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Deportes",headline:bad)!)
             check((guarded["collection"] as? Row)?["title"] as? String == "Deportes",
-                  "Se conserva solo el tema ante un título inválido")
+                  "Invalid titles retain only the theme")
         }
         let unsupported = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Música",headline:"Música en la noche")!)
-        check(unsupported["collection"] == nil && unsupported["lead"] as? Int == 1, "Tema inventado no afecta la portada")
+        check(unsupported["collection"] == nil && unsupported["lead"] as? Int == 1, "Invented themes leave the hero intact")
         let four = HomeModel.Input.parse(raw(profile(["Deportes","Misterio"],
             choices:[catalog[0],catalog[2],catalog[4],catalog[6]])))!
         let small = result(four.validate(lead:1,picks:[3,5,7],focus:"Deportes",thread:"Deportes")!)
-        check(small["collection"] == nil, "No completar un tema con títulos ajenos ni repetir la portada")
+        check(small["collection"] == nil, "Never fill themes with unrelated titles or repeat the hero")
         let together = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
                                            headline:"deportes: al límite")!)
         let trio = together["collection"] as? Row
         check(trio?["picks"] as? [Int] == [3,1,5] && trio?["title"] as? String == "Deportes, al límite",
-              "En un grupo justo, orden del modelo y puntuación normalizada")
+              "Respect model order and normalized scores in a minimal group")
         let expression = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
                                             headline:"pasión en cada paso")!)
         check((expression["collection"] as? Row)?["title"] as? String == "Deportes, pasión en cada paso",
-              "La metáfora conserva el tema comprobado")
+              "The metaphor retains the proven theme")
         let model = HomeModel()
         let stamp = model.generation
         model.cancel()
         let old = await model.plan(raw(sports),generation:stamp)
-        check(old == HomeModel.stopped,"Generación caducada")
+        check(old == HomeModel.stopped,"Expired generation")
         if ProcessInfo.processInfo.environment["NEKO_AI_LIVE"] == "1" {
-            guard Companion.status == "available" else { print("Apple Intelligence no disponible");exit(2) }
+            guard Companion.status == "available" else { print("Apple Intelligence unavailable");exit(2) }
             let task = Task { await model.plan(raw(sports)) }
             try await Task.sleep(for:.milliseconds(50))
             model.cancel()
             let stopped = await task.value
-            check(stopped == HomeModel.stopped,"Cancelación durante la inferencia real")
+            check(stopped == HomeModel.stopped,"Cancellation during actual inference")
             let cases: [(String, Row, [Int])] = [
                 ("deportes",sports,[1,3,5,10]), ("investigación",genres,[4,7,8,11,13]),
                 ("cine romántico",movies,[6,14]), ("afinidad de referencia",seed,[16]),
@@ -133,28 +144,29 @@ import Foundation
                       "Apple Intelligence · \(label) · \(elapsed) ms · \(response)")
                 check(picks.first == lead && Set(picks).count == picks.count &&
                       picks.allSatisfy({ id in expected.contains(id) && prepared.choices.contains { $0.id == id } }),
-                      "Orden de candidatos válido")
+                      "Order of valid candidates")
                 check(focus.isEmpty && prepared.interests.isEmpty || prepared.interests.contains(focus) &&
                       prepared.choices.contains(where: { $0.id == lead && $0.tags.contains(focus) }),
-                      "Tema de portada verificable")
+                      "Verifiable cover theme")
                 if expected.count >= 4 {
                     let collection = answer["collection"] as? Row
                     let ids = collection?["picks"] as? [Int] ?? []
                     let title = collection?["title"] as? String ?? ""
                     check(ids.count == 3 && Set(ids).count == 3 && !ids.contains(lead) && ids.allSatisfy(expected.contains),
-                          "Tres sugerencias válidas distintas de portada")
+                          "Three valid picks distinct from the hero")
                     check(prepared.threads.contains { tag in
                         EditorialPolicy.fold(title).contains(EditorialPolicy.fold(tag)) &&
                         ids.allSatisfy { id in prepared.covers.contains { $0.id == id && $0.tags.contains(tag) } }
-                    }, "El tema del título está respaldado en las tres fichas")
+                    }, "All three cards support the headline theme")
                 } else {
-                    check(answer["collection"] == nil, "No se inventa una colección escasa")
+                    check(answer["collection"] == nil, "Avoid collections with insufficient evidence")
                 }
             }
         }
-        print("Comprobaciones de portada superadas \(checks)")
+        print("Home checks passed \(checks)")
     }
 }
 SWIFT
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{HomeModel,Editorial,Companion,Glossary,StoryModel,SettingHelp}.swift "$base/Test.swift" -o "$base/home"
-"$base/home"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{NekoLanguage,HomeModel,Editorial,Companion,Glossary,StoryModel,SettingHelp}.swift "$base/Test.swift" -o "$base/home"
+"$base/home" -NekoLanguage es
+"$base/home" -NekoLanguage en

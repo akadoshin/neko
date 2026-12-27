@@ -1,44 +1,44 @@
-# Recuperación semántica de tramas en español
+# Semantic plot retrieval in Spanish
 
-Mika busca argumentos por significado en un conjunto de sinopsis de los directorios públicos de JKAnime. La edición del índice es la misma que en [las pistas léxicas](Clues.md). La proyección usa los identificadores canónicos de Neko y las 2.439 sinopsis que pasaron los filtros de formato, edición y procedencia de `plot_words.py`. Los créditos de los metadatos están en [NekoIndex.LICENSE](../Resources/NekoIndex.LICENSE).
+Mika searches by meaning across synopses from JKAnime's public directories. The index release matches the one used for [lexical clues](Clues.md). The derived data uses Neko's canonical identifiers and the 2,439 synopses that passed the format, edition and provenance filters in `plot_words.py`. See [NekoIndex.LICENSE](../Resources/NekoIndex.LICENSE) for metadata credits.
 
-## Cómo se prepara
+## Preparation
 
-Ejecuta estas órdenes desde la raíz del código de Neko en macOS con las herramientas de Xcode. Necesitas los mismos listados de `animes1` a `animes119` y de `peliculas1` a `peliculas16` empleados en `plot-words.js`. El corpus temporal debe quedar fuera de la aplicación.
+Run these commands from the Neko source root on macOS with the Xcode tools installed. Use the same listings from `animes1` through `animes119` and `peliculas1` through `peliculas16` as for `plot-words.js`. Keep the temporary corpus outside the app.
 
 ```sh
 set -eu
 umask 077
-pages=/ruta/a/listados
+pages=/path/to/listings
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 python3 -B Tools/plot_words.py "$pages" --corpus "$temp/corpus.json"
-xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library Tools/PlotVectors.swift -o "$temp/vectorizar"
-"$temp/vectorizar" "$temp/corpus.json" "$temp/NekoPlots.bin"
+xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library Tools/PlotVectors.swift -o "$temp/vectorize"
+"$temp/vectorize" "$temp/corpus.json" "$temp/NekoPlots.bin"
 shasum -a 256 "$temp/NekoPlots.bin"
 cmp Resources/NekoPlots.bin "$temp/NekoPlots.bin"
 ```
 
-La opción `--corpus` comprueba la proyección léxica completa antes de exportar las sinopsis de origen. Aborta si cambia la edición o si ya existe el destino. El modo normal sigue generando `Resources/plot-words.js`. Al renovar el catálogo, regenera primero los datos léxicos, comprueba las coincidencias y sustituye el binario y el índice en la misma compilación.
+The `--corpus` option checks the entire lexical projection before exporting the source synopses. It stops if the edition changes or the target already exists. Normal mode still generates `Resources/plot-words.js`. When refreshing the catalog, rebuild the lexical data first, verify matches and replace the binary and index in the same build.
 
-## Datos y cálculo
+## Data and computation
 
-- `Tools/PlotVectors.swift` usa el modelo de oraciones en español de Natural Language. Cada vector se cuantiza por su máximo absoluto a 640 enteros con signo de ocho bits. El archivo mide 1.570.740 bytes. Contiene una cabecera de 24 bytes con la firma ASCII `NEKOPLT1` y cuatro enteros UInt32 en orden little-endian que indican la fecha de la base en formato AAAAMMDD, la revisión del modelo, el número de dimensiones y el número de filas. Cada fila incluye un identificador UInt32 y sus componentes. No se distribuyen los textos completos en el archivo ni se usan mensajes o preferencias de perfiles para prepararlo.
-- `Sources/PlotVectors.swift` carga la matriz al recibir la primera consulta. Valida el tamaño, la revisión local del modelo, la dimensión y el orden de los identificadores. Si recibe `indexDate`, compara también la fecha con la de SQLite. Ante un archivo ausente, una revisión incompatible o una incoherencia estructural se conserva la búsqueda por otras vías. `release()` libera la matriz y permite recargarla. La instancia se usa desde el actor que atiende las consultas del índice.
-- El texto para la búsqueda semántica omite fórmulas de petición al principio y al final. Esto evita que la frase interrogativa pese más que las pistas breves. El texto de la conversación se conserva.
-- Las filas unitarias permiten calcular el coseno. Para reducir el efecto de las direcciones muy frecuentes, el motor estima la media y la dispersión de las filas del corpus al cargarlo. Si X es la matriz centrada y L el factor de Cholesky de XᵀX + 0,01 I, proyecta con L⁻¹ tanto las filas como la consulta centrada y vuelve a normalizar. La puntuación promedia el coseno inicial y el de la proyección. La regularización limita el peso de direcciones de varianza casi nula. Si esa proyección falla, queda el coseno inicial. La transformación se calcula con el corpus público y no ajusta los pesos del modelo de Apple.
-- El resultado es una lista de pares de identificador y similitud. La similitud sirve para recuperar candidatos y no equivale a una probabilidad de acierto. La decisión debe contrastarse con títulos, etiquetas, formato, año y pistas de la sinopsis. El vector por sí solo no establece si una obra está disponible para reproducir.
+- `Tools/PlotVectors.swift` uses the Spanish sentence model from Natural Language. It quantizes each vector using its maximum absolute value to produce 640 signed eight-bit integers. The file contains 1,570,740 bytes. Its 24-byte header includes the ASCII signature `NEKOPLT1` and four little-endian UInt32 values for the database date in YYYYMMDD format, model revision, dimension count and row count. Each row holds a UInt32 identifier and its components. The file excludes full text, and its preparation uses no profile messages or preferences.
+- `Sources/PlotVectors.swift` loads the matrix on the first query. It validates the size, local model revision, dimension and identifier order. If supplied, it compares `indexDate` with the SQLite date. Other search routes remain available if the file is missing, the revision is incompatible or the structure is inconsistent. Calling `release()` frees the matrix and allows it to reload. The actor handling index queries uses this instance.
+- The semantic search text omits standard request phrases at the beginning and end. This keeps the question wording from outweighing brief clues. The conversation text stays intact.
+- Unit-length rows allow cosine calculation. To reduce the influence of frequent directions, the engine estimates the mean and scatter of the corpus rows at load time. Given centered matrix X and Cholesky factor L of XᵀX + 0.01 I, it projects both the rows and the centered query with L⁻¹ and normalizes them again. The score averages the original cosine and the projected cosine. Regularization limits the influence of directions with near-zero variance. If projection fails, the original cosine remains available. The transformation uses the public corpus and leaves Apple's model weights unchanged.
+- The result is a list of identifier and similarity pairs. Similarity supports candidate retrieval and does not represent a probability of success. Check the decision against titles, tags, format, year and synopsis clues. A vector alone cannot establish playback availability.
 
-## Contraste de la recuperación
+## Comparing retrieval methods
 
-En una prueba local de 180 consultas, 152 tenían un título esperado que coincidía con una obra del corpus. Se inspeccionó el puesto del primer título válido antes de cualquier verificación posterior. La tabla mide únicamente la recuperación semántica. Las variantes se compararon sobre la misma muestra de desarrollo, sin estimar precisión en usuarios nuevos.
+In a local test of 180 queries, 152 had an expected title matching a work in the corpus. The test inspected the rank of the first valid title before any further checks. The table measures semantic retrieval only. All variants used the same development sample, which cannot estimate accuracy for new users.
 
-| Variante | Primer puesto | Entre los primeros 24 |
+| Variant | First place | Top 24 |
 | --- | ---: | ---: |
-| Coseno del mensaje completo | 6 | 35 |
-| Coseno de la descripción | 19 | 68 |
-| Descripción y ambos cosenos | 50 | 96 |
+| Full-message cosine | 6 | 35 |
+| Description cosine | 19 | 68 |
+| Description with both cosines | 50 | 96 |
 
-La frase breve de la captura, con o sin la pregunta final, situó en primer lugar la edición de 1998 de *Serial Experiments Lain*. Las tres primeras similitudes fueron 0,4240, 0,3795 y 0,3778. En contraste, una descripción del cuaderno que mata al escribir un nombre obtuvo 0,4831 para otra historia. Por eso un umbral fijo de similitud es insuficiente.
+The short phrase from the screenshot, with or without the final question, ranked the 1998 edition of *Serial Experiments Lain* first. The top three similarities were 0.4240, 0.3795 and 0.3778. A description of a notebook that kills anyone whose name is written in it scored 0.4831 for a different story. A fixed similarity threshold is therefore insufficient.
 
-Con el ejecutable optimizado, la primera consulta de diagnóstico tardó 56 ms y la mediana de las siguientes fue de 4 ms en el equipo de prueba. Esos tiempos incluyen el cálculo local con las 2.439 filas. El diálogo, la planificación y la red se miden por separado.
+With the optimized executable, the first diagnostic query took 56 ms and subsequent queries had a median of 4 ms on the test machine. These timings include local computation across all 2,439 rows. Dialogue, planning and network activity are measured separately.

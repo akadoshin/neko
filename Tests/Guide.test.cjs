@@ -2,9 +2,9 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 for(const source of ['platforms','taste','guide','mika','scoreboard'])require('../Resources/'+source+'.js')
 
-test('Las guías remiten a secciones reales sin datos privados ni navegación libre',()=>{
+test('Guides link to real sections without private data or arbitrary navigation',()=>{
   const actions=new Set()
-  for(const row of require('./MikaScenarios/sets/ayuda.json')){
+  for(const row of require('./MikaScenarios/sets/help.json')){
     const guide=NekoGuide.resolve(row.q)
     assert.ok(guide,row.q)
     assert.ok(guide.steps.length>0&&guide.steps.length<=2&&guide.answer.trim())
@@ -12,11 +12,11 @@ test('Las guías remiten a secciones reales sin datos privados ni navegación li
   }
   assert.deepEqual(actions,new Set(['profile','settings','manage']))
 })
-test('Una consulta sobre una obra o sobre el perfil conserva su propia herramienta',()=>{
-  for(const batch of ['pistas','dialogo','titulos','medidas','descubrir','critica'])
+test('Title and profile questions keep dedicated tools',()=>{
+  for(const batch of ['clues','dialogue','titles','measurements','discover','reviews'])
     for(const row of require('./MikaScenarios/sets/'+batch+'.json'))assert.equal(NekoGuide.resolve(row.q),undefined,row.q)
 })
-test('Ante un rechazo la app conserva la trazabilidad y descarta los proveedores externos',async()=>{
+test('Refusals retain traceability and skip external providers',async()=>{
   const id='12345678-5678-4567-9876-122233334444'
   globalThis.companionStatus='available'
   const response=await NekoMika.plan({state:{assistantAI:true},rows:[],message:'¿Qué anime era?',live:()=>true,
@@ -28,7 +28,7 @@ test('Ante un rechazo la app conserva la trazabilidad y descarta los proveedores
   assert.deepEqual(response.providers,[])
   assert.equal(NekoMika.record({status:'declined',id:'inventado',ms:1}),undefined)
 })
-test('El enrutador diferencia ausencia de contexto, cambio de fuente y consulta de formatos',()=>{
+test('Routing distinguishes missing context, source changes and format requests',()=>{
   const next='¿Por qué la segunda opción?'
   assert.equal(NekoMika.clues(next,NekoTaste.plan(next),[]).referring,true)
   const explain='¿Cómo distinguir una ONA de una serie de TV?'
@@ -62,7 +62,7 @@ const functions=[
   ['¿Cómo uso Chromecast?', 'Google Cast','sonido sigue en el Mac']
 ]
 for(const [question,step,fact] of functions){
-  test('Guía del Mac · '+question,()=>{
+  test('Mac guide · '+question,()=>{
     const row=NekoGuide.resolve(question)
     assert.ok(row)
     const evidence=NekoGuide.evidence(row,{name:'Privado',token:'secreto',undefined:true})
@@ -72,13 +72,13 @@ for(const [question,step,fact] of functions){
     assert.ok(evidence[1].includes(fact))
     assert.ok(evidence.every(s=>Buffer.byteLength(s)<=380&&!/Privado|secreto/.test(s)))
     const el=(tag,cls,text)=>({tag,cls,text,style:{},dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes)}})
-    const forbidden=()=>assert.fail('No se ofrece una acción de navegación para un menú nativo')
+    const forbidden=()=>assert.fail('Native menus offer no navigation action')
     const view=NekoGuide.render({turn:{route:'guide',question,items:[],answer:'Respuesta'},el,btn:forbidden,open:forbidden,state:{}})
     assert.equal(view.dataset.view,'guide')
     assert.deepEqual(view.children[0].children.map(node=>node.text),evidence[0].split(' › '))
   })
 }
-test('Las rutas del Mac no sustituyen una recomendación ni aceptan evidencia fabricada',()=>{
+test('Mac routes reject fabricated evidence and preserve recommendations',()=>{
   for(const q of ['¿Qué puedo ver con mi pareja?', 'Quiero ver «Dúo»','¿Qué series puedo descargar?',
     '¿Qué anime me recomiendas para ver juntos?', 'Quiero ver una serie con mi pareja','¿Qué ver en mi TV?',
     '¿Cómo se llama la película de una pareja a distancia?','¿Cómo guardo el episodio en mi lista?']){
@@ -86,13 +86,15 @@ test('Las rutas del Mac no sustituyen una recomendación ni aceptan evidencia fa
   }
   assert.deepEqual(NekoGuide.evidence({destination:'duo',facts:['Inventado']},{}),[])
 })
-test('Las guías del Mac conservan los atajos y controles declarados en Swift',()=>{
+test('Mac guides match Swift shortcuts and controls',()=>{
   const read=file=>require('node:fs').readFileSync(require('node:path').join(__dirname,'../Sources/',file+'.swift'),'utf8')
   const app=read('App'),sources=[app,read('OfflineView'),read('Desk'),read('DuoPanel'),read('TVControls')].join('\n')
+  const labels=new Map(Array.from(read('NekoLanguage').matchAll(/^\s*"([^"]+)":\s*"([^"]+)"/gm),([,key,value])=>[key,value]))
+  const localized=sources.replace(/NekoLanguage\.text\("([^"]+)"(?:, language:language)?\)/g,(_,key)=>JSON.stringify(labels.get(key)??key))
   for(const [question] of functions){
     const row=NekoGuide.resolve(question)
     for(const step of row.steps){
-      for(const part of step.split(' o '))assert.ok(sources.includes('"'+part+'"'),part)
+      for(const part of step.split(' o '))assert.ok(localized.includes('"'+part+'"'),part)
     }
     for(const [,symbol,letter] of row.answer.matchAll(/⌘(⇧|⌥)([A-Z])/g)){
       const modifier=symbol==='⇧'?'shift':'option'
@@ -101,7 +103,7 @@ test('Las guías del Mac conservan los atajos y controles declarados en Swift',(
     }
   }
 })
-test('La guía lleva al cupo y al control de privacidad en el perfil',()=>{
+test('The guide links to quota and privacy controls in the profile',()=>{
   for(const q of ['¿Dónde veo el cupo de Mika?', '¿Cuántos análisis me quedan?', '¿Cómo desactivo los análisis en línea?']){
     const guide=NekoGuide.resolve(q)
     assert.equal(guide?.key,'assistantCloud',q)

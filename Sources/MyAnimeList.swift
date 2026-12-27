@@ -123,8 +123,8 @@ enum MyAnimeList {
             recent.removeAll { time.timeIntervalSince($0) >= 60 }
             guard time >= retryAt, recent.count < 30 else {return "{}"}
             if pending.count>=2 || recent.suffix(2).filter({time.timeIntervalSince($0)<1}).count>=2 {
-                // Una ficha recién abierta puede ocupar un cupo de la primera ventana.
-                // Con cuatro referencias en el chat se pueden necesitar dos ventanas más.
+                // A newly opened entry can use one slot in the first window.
+                // Four chat references may need two more windows.
                 guard waits>0 else {return "{}"}
                 try await Task.sleep(for:.milliseconds(1100))
                 return try await lookup(mal:mal,waits:waits-1)
@@ -159,7 +159,7 @@ enum MyAnimeList {
         }
 
         private func fetch(_ mal:Int) async throws -> String {
-            // Tenrai conserva el esquema de Jikan v4. Solo se consulta un ID verificado.
+            // Tenrai uses the Jikan v4 schema. Only query a verified ID.
             let url=URL(string:"https://api.tenrai.org/v1/anime/\(mal)")!
             var request=URLRequest(url:url)
             request.setValue("application/json",forHTTPHeaderField:"Accept")

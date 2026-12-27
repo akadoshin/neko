@@ -197,8 +197,8 @@ def studio_labels(mal):
     return {key:c.most_common(1)[0][0] for key,c in choices.items()}
 
 
-# Las fechas de emisión del directorio permiten desambiguar homónimos y
-# contrastar estrenos posteriores al corte de la base de datos de julio.
+# The directory’s air dates distinguish titles with identical names and
+# help verify premieres after the July database cutoff.
 MONTHS = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split()
 JK_GENRES = {catalog.key(g): g for g in catalog.GENRES}
 JK_GENRES.update({'scifi':'Ciencia ficción', 'cosasdelavida':'Recuentos de la vida', 'thriller':'Suspenso'})
@@ -230,15 +230,15 @@ def checked_details(file,as_of):
 
 
 def written(value):
-    # Se conserva el ordinal de temporada. Solo se normaliza la forma de escribirlo.
+    # Preserve the season number. Normalize only the spelling of its ordinal.
     value = re.sub(r'\s*\((TV|Original)\)', '',value,flags=re.I)
     value = re.sub(r'(\d+)(?:nd|st|th|rd) season|season (\d+)',lambda m:m[1] or m[2],value,flags=re.I)
     return re.sub('ou|oo','o',catalog.key(value))
 
 
 def recent_editions(aod,as_of):
-    # Este recorrido usa el mismo archivo AOD verificado en editions(). Una
-    # producción anunciada necesita confirmación de emisión en la ficha actual.
+    # This pass uses the same AOD file verified in editions(). An announced
+    # production requires confirmation of airing in the current listing.
     data = aod.read_bytes()
     if sha256(data).hexdigest() != tags.REVIEWED:
         raise ValueError('Verify the public database release')
@@ -285,7 +285,7 @@ def additional(entries,by_name,details,aod,as_of):
         title = catalog.clean(row['title'])
         key = catalog.key(title)
         if row['slug'] not in details:
-            # Un sufijo como «(Movie)» puede formar parte del nombre oficial.
+            # A suffix such as “(Movie)” may be part of the official title.
             if re.search(r'\('+kind+r'\)$',title,re.I):
                 candidates = [pair for pair in by_name[kind,key] if pair[1]['primary_name']==key]
                 if len(candidates)==1 and (not row.get('year') or str(row['year'])==str(candidates[0][0]['year'])):

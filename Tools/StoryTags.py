@@ -1,13 +1,13 @@
-"""Extrae las etiquetas de trama públicas de la misma edición que NekoIndex.
+"""Extract public plot tags from the same release as NekoIndex.
 
-Desde la raíz del proyecto, con el JSON descomprimido de anime-offline-database
-de la distribución usada para preparar el índice:
+Run from the project root with the extracted anime-offline-database JSON
+from the release used to build the index.
 
-    python3 -B Tools/StoryTags.py /ruta/a/aod.json Resources/story-tags.js
+    python3 -B Tools/StoryTags.py /path/to/aod.json Resources/story-tags.js
 
-La huella corresponde a la distribución revisada. Al cambiar de edición hay que
-volver a revisar los términos añadidos y reconstruir NekoIndex. No hay llamadas
-de red ni acceso a perfiles. Se distribuye bajo ODbL 1.0 y DbCL 1.0.
+The fingerprint identifies the reviewed release. When changing releases,
+review the new terms and rebuild NekoIndex. This tool makes no network
+requests and reads no profiles. Distributed under ODbL 1.0 and DbCL 1.0.
 """
 import argparse
 from collections import Counter
@@ -27,15 +27,15 @@ REVIEWED = '395be786fb2f98f1fca9e963911b9332110098a080e7e2569902bbc5641d1a41'
 FORMATS = {'TV': 'series', 'ONA': 'series', 'MOVIE': 'movie'}
 LIMIT = 24
 
-# Además de la exclusión de adultos del índice compartido, descartamos
-# material con marcadores explícitos. Los descriptores técnicos, de audiencia,
-# de distribución, sexuales y de spoiler no se usan como pistas.
+# Exclude adult content as in the shared index and discard material
+# with explicit markers. Ignore tags about technology, audience,
+# distribution, sexual content, and spoilers when looking for clues.
 ADULT = re.compile(
     r"\b(?:adult only|adults only|hentai\w*|ecchi|eroge|xxx|porn\w*|nsfw|erotic\w*|"
     r"explicit\w*|loli(?:con)?|shota(?:con)?|smut|ahegao|irrumatio|masturbation|"
     r"sexual fantasies|bondage|femdom|fetish|nopan|netorare|ero guro)\b|18\+|\br-18", re.I)
-# Los nombres propios y siglas de los títulos pueden coincidir con etiquetas
-# temáticas. Las palabras ambiguas se descartan como pista, no como título.
+# Names and acronyms in titles can match theme tags. Exclude
+# ambiguous words from clues while retaining them in titles.
 EXPLICIT_TITLE = re.compile(
     r"\b(?:sex(?:ual\w*|y)?|naked|nud[ei]\w*|bra(?:ssiere)?|boobs?|incest|rape|"
     r"breasts?|lingerie|panties|oppai|prostitution|groping|aphrodisiac)\b", re.I)
@@ -90,7 +90,7 @@ def keep(tag):
 def project(source):
     data = source.read_bytes()
     if sha256(data).hexdigest() != REVIEWED:
-        raise ValueError('La distribución es distinta de la revisada. Verifica su origen y vocabulario.')
+        raise ValueError('The release differs from the reviewed version. Check its origin and vocabulary.')
     raw = json.loads(data)
     uri = (ROOT / 'Resources/NekoIndex.sqlite').as_uri() + '?mode=ro&immutable=1'
     with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -100,7 +100,7 @@ def project(source):
                                        f.links,f.mal,f.ani FROM cards c LEFT JOIN facts f USING(id)""")}
     if (raw['lastUpdate'] != meta['date'] or raw['license']['url'] != meta['license']
             or len(raw['data']) != int(meta['records'])):
-        raise ValueError('NekoIndex y el catálogo no corresponden a la misma edición')
+        raise ValueError('NekoIndex and the catalog belong to different releases')
 
     records = []
     frequencies = Counter()
@@ -110,21 +110,21 @@ def project(source):
         title = catalog.clean(row['title'])
         year, kind = row['animeSeason'].get('year') or 0, row['type']
         tags = set(row['tags'])
-        # Reproducir exactamente la numeración de index.py antes de aplicar
-        # los filtros específicos de esta proyección.
+        # Reproduce the exact numbering from index.py before applying
+        # the filters specific to this projection.
         if (not catalog.safe(title) or 'sex' in tags or any(catalog.EXCLUDE.search(t) for t in tags)
                 or row['status'] == 'UPCOMING' or year > last_year or kind == 'UNKNOWN'):
             continue
         rid += 1
         if edition.get(rid, ())[:3] != (title, year, kind):
-            raise ValueError(f'No coincide la identidad de la edición {rid}')
+            raise ValueError(f'Identity mismatch for edition {rid}')
         links, known = edition[rid][3:]
         if (not known or links < 2 or kind not in FORMATS or not 1900 < year <= last_year
                 or not 2 <= len(title) <= 100 or not catalog.key(title) or '\\' in title
                 or re.search(r'\d{7,}', title) or ADULT.search(title) or EXPLICIT_TITLE.search(title)
                 or any(ADULT.search(t) for t in tags)):
             continue
-        # Mantener la etiqueta original y agrupar diferencias de puntuación.
+        # Keep the original tag and group punctuation variants.
         terms = {}
         for tag in sorted(tags):
             if keep(tag):
@@ -133,9 +133,9 @@ def project(source):
             records.append((rid, title, year, FORMATS[kind], terms))
             frequencies.update(terms.keys())
     if rid != len(edition):
-        raise ValueError('Faltan ediciones en el catálogo')
+        raise ValueError('Missing editions in the catalog')
 
-    # Menor frecuencia documental equivale a mayor IDF. Desempate estable.
+    # Lower document frequency means higher IDF. Break ties consistently.
     result = []
     for i, title, year, kind, terms in records:
         ranked = sorted(terms, key=lambda key: (frequencies[key], key))
@@ -146,14 +146,14 @@ def project(source):
 def write(source, target):
     date, records = project(source)
     if not records:
-        raise ValueError('Sin obras con evidencia suficiente')
+        raise ValueError('No titles with sufficient evidence')
     payload = json.dumps(records, ensure_ascii=False, separators=(',', ':'))
     payload = (payload.replace('<', r'\u003c').replace('>', r'\u003e')
                .replace('\u2028', r'\u2028').replace('\u2029', r'\u2029'))
     target.write_text(f'// anime-offline-database · {date} · ODbL 1.0 · DbCL 1.0 · NekoIndex.LICENSE · Tools/StoryTags.py\n'
                       f';globalThis.NekoStoryTags=()=>{payload}\n', encoding='utf-8')
     tags = Counter(tag for *_, terms in records for tag in terms)
-    print(len(records), 'obras,', len(tags), 'etiquetas,', sum(tags.values()), 'relaciones,',
+    print(len(records), 'titles,', len(tags), 'tags,', sum(tags.values()), 'relationships,',
           target.stat().st_size, 'bytes')
 
 

@@ -9,7 +9,7 @@ const stars=anime('Estrellas',['Romance','Fantasía'],{type:'Película',duration
 const sea=anime('Mareas',['Romance','Terror'],{type:'Película',duration:'80 min'})
 const progress=(row,number=1,seconds=1400)=>({...row,seconds,number,duration:1400})
 const choices=(rows,state,request,ref)=>rank(rows,state,request,ref).map(row=>row.item.slug)
-test('Los géneros del catálogo se traducen al vocabulario del perfil',()=>{
+test('Catalog genres map to profile vocabulary',()=>{
   assert.equal(genre('accion'),'Acción')
   assert.equal(genre('Science Fiction'),'Ciencia ficción')
   assert.equal(genre('slice-of-life'),'Recuentos de la vida')
@@ -17,7 +17,7 @@ test('Los géneros del catálogo se traducen al vocabulario del perfil',()=>{
   assert.equal(genre('sci-fi'),'Ciencia ficción')
   assert.equal(genre('Género desconocido'),'')
 })
-test('Reconoce consultas explícitas en español sin enviar la conversación completa',()=>{
+test('Explicit Spanish queries work without transmitting full conversations',()=>{
   for(const [input,title] of [['Busca Hunter x Hunter','Hunter x Hunter'],['busca El viaje de Chihiro','El viaje de Chihiro'],
     ['Quiero ver "Mi vecino Totoro"','Mi vecino Totoro'],['¿Dónde puedo ver One Piece?','One Piece']]){
     const p=plan(input)
@@ -35,7 +35,7 @@ test('Reconoce consultas explícitas en español sin enviar la conversación com
   assert.equal(plan('¿qué tengo en mi lista?').intent,'saved')
   assert.equal(plan('Hola').intent,'chat')
 })
-test('Las restricciones se conservan en un turno de seguimiento y no pasan a la consulta siguiente',()=>{
+test('Constraints persist through follow-ups and reset for new queries',()=>{
   const previous=plan('Quiero algo como Naruto, sin terror ni romance')
   assert.equal(previous.intent,'similar')
   assert.equal(previous.query,'Naruto')
@@ -52,7 +52,7 @@ test('Las restricciones se conservan en un turno de seguimiento y no pasan a la 
   assert.equal(plan('otra como One Piece pero más corta').query,'One Piece')
   assert.equal(plan('algo como lo que tengo en mi lista').query,'')
 })
-test('Una película de romance sin terror aplica todos los filtros y comprueba el tiempo',()=>{
+test('Romance movie requests without horror apply all filters and check runtime',()=>{
   const list=[luna,stars,sea,anime('Otra',['Romance'],{type:'Pelicula'}),anime('Larga',['Romance'],{type:'MOVIE',duration:'2 h'})]
   const query=plan('película de romance sin terror de máximo 90 minutos')
   assert.deepEqual(query.genres,['Romance'])
@@ -67,7 +67,7 @@ test('Una película de romance sin terror aplica todos los filtros y comprueba e
   assert.deepEqual(choices([anime('Incierta')],{},plan('Sin terror')),[])
   assert.deepEqual(choices([anime('Diez',[],{runtime:'10 min'})],{},plan('serie de menos de media hora')),['Diez'])
 })
-test('Una edición repetida no duplica géneros ni estadísticas y se conservan años, formatos y partes',()=>{
+test('Repeated editions retain years, formats and parts without duplicating genres or statistics',()=>{
   const other={...luna,slug:'otra',source:'av'}
   assert.equal(same(luna,other),true)
   assert.equal(same(luna,{...other,type:'Película'}),false)
@@ -86,7 +86,7 @@ test('Una edición repetida no duplica géneros ni estadísticas y se conservan 
   assert.deepEqual(result.studios,['Norte'])
   assert.deepEqual(choices([luna,other],{},{}),['Luna'])
 })
-test('Los datos de cada perfil cambian la selección sin persistir al cambiar de perfil',()=>{
+test('Profile-based selections stay isolated across profile changes',()=>{
   const first={likes:[luna]},second={likes:[sol]}
   const action=anime('Viento',['Acción'])
   assert.equal(choices([action,stars],first,{})[0],'Estrellas')
@@ -99,7 +99,7 @@ test('Los datos de cada perfil cambian la selección sin persistir al cambiar de
   assert.equal(noLearning.genres[0].name,'Música')
   assert.ok(!noLearning.genres.some(g=>g.name==='Acción'))
 })
-test('No expone ni recomienda el catálogo privado, contenido descartado ni sus alias',()=>{
+test('Private catalogs, dismissals and aliases remain hidden from recommendations',()=>{
   const privateRows=[{...sol,source:'hl'},{...sol,source:'ht'},anime('H',['Hentai']),{...sol,isAdult:true}]
   const state={history:privateRows.map(r=>progress(r)),likes:privateRows,saved:privateRows,rememberHL:true}
   assert.deepEqual(analyze(state),analyze({}))
@@ -107,7 +107,7 @@ test('No expone ni recomienda el catálogo privado, contenido descartado ni sus 
   assert.deepEqual(choices([luna,{...luna,source:'av'},sol],{dislikes:[luna]},{}),['Sol'])
   assert.deepEqual(choices([luna,sol],{history:[progress(luna)]},{}),['Sol'])
 })
-test('Los similares tienen evidencia compartida y no mezclan temporadas de la misma serie',()=>{
+test('Similar titles share evidence without mixing seasons of one series',()=>{
   const result=rank([luna,anime('Luna 2nd Season',['Fantasía']),sol,stars],{},plan('algo como Luna'),luna)
   assert.deepEqual(result.map(r=>r.item.slug),['Estrellas'])
   assert.match(result[0].reason,/fantasía|romance/i)
@@ -116,14 +116,14 @@ test('Los similares tienen evidencia compartida y no mezclan temporadas de la mi
   assert.deepEqual(rank([stars],{},plan('como Origen'),withoutTags),[])
   assert.deepEqual(choices([stars,sol],{},plan('como Origen'),{...withoutTags,related:[stars]}),['Estrellas'])
 })
-test('La búsqueda usa títulos y sinónimos, y la biblioteca respeta cada modo',()=>{
+test('Search uses titles and synonyms and the library respects each mode',()=>{
   const named={...luna,synonyms:['Moon']}
   assert.deepEqual(choices([named,sol],{likes:[named]},plan('Busca Moon')),['Luna'])
   assert.deepEqual(choices([named,sol],{saved:[sol]},plan('Mi lista')),['Sol'])
   assert.deepEqual(choices([named,sol],{}, {exclude:[luna]}),['Sol'])
   assert.deepEqual(choices([luna,sol],{history:[progress(luna)]},plan('continuar')),['Luna','Sol'])
 })
-test('Diversifica empates, acota la respuesta y no modifica el catálogo',()=>{
+test('Break ties with variety and bound responses without catalog changes',()=>{
   const list=Object.freeze(Array.from({length:50},(_,i)=>Object.freeze(anime('Serie '+i,[i===42?'Aventura':'Misterio']))))
   const out=rank(list,{},{})
   assert.equal(out.length,20)
@@ -132,7 +132,7 @@ test('Diversifica empates, acota la respuesta y no modifica el catálogo',()=>{
   assert.deepEqual(rank(list,{},{}),out)
 })
 
-test('Las recomendaciones aplazan próximos estrenos y la búsqueda los conserva',()=>{
+test('Recommendations defer upcoming titles while search retains them',()=>{
   const next=anime('Futura',['Comedia'],{year:new Date().getFullYear()+1})
   const pending=anime('Pendiente',['Comedia'],{status:'Por estrenar'})
   assert.deepEqual(choices([next,pending,sol],{}),['Sol'])
@@ -142,7 +142,7 @@ test('Las recomendaciones aplazan próximos estrenos y la búsqueda los conserva
   assert.equal(plan('«Yuki»').query,'Yuki')
 })
 
-test('La relevancia del índice no anula filtros ni cambia búsquedas directas o continuar',()=>{
+test('Index relevance respects filters, direct searches and continue actions',()=>{
   const indexed=(row,indexRank)=>({...row,indexRank})
   const candidate=indexed(sol,1)
   assert.equal(rank([candidate])[0].score,8)
@@ -158,7 +158,7 @@ test('La relevancia del índice no anula filtros ni cambia búsquedas directas o
   assert.equal(rank([candidate],{},plan('Continuar'))[0].score,0)
   assert.equal(rank([candidate],{saved:[sol]},plan('Mi lista'))[0].score,0)
 })
-test('La búsqueda por clave mantiene las reglas completas de identidad al clasificar',()=>{
+test('Key lookup preserves all ranking identity rules',()=>{
   const alias={...luna,slug:'segunda',source:'av',title:'Reedición',synonyms:['Luna']}
   const editions={...luna,slug:'tercera',source:'ta',title:'Versión',editions:['jk:Luna']}
   const sameMal={...luna,slug:'cuarta',source:'av',idMal:123,title:'Versión alternativa'}
@@ -175,13 +175,13 @@ test('La búsqueda por clave mantiene las reglas completas de identidad al clasi
   const watched=analyze({history:[progress(original,1),progress(duplicate,1),progress(original,2),progress(alias,2)]})
   assert.equal(watched.finished,2)
 })
-test('Un género evitado no vuelve al perfil por Mi lista, el historial u otra señal',()=>{
+test('Avoided genres cannot reenter profiles via lists, history or other signals',()=>{
   const result=analyze({likes:[luna],saved:[sea],history:[progress(stars)],avoidGenres:['Romance']})
   assert.deepEqual(result.genres.map(x=>x.name),['Fantasía','Terror'])
   assert.doesNotMatch(result.summary,/romance/i)
   assert.equal(rank([stars],{avoidGenres:['Romance']},plan('Quiero romance')).length,1)
 })
-test('Comprende la duración compacta y corrige géneros negados al continuar la frase',()=>{
+test('Compact duration parsing and negated genre corrections work in follow-ups',()=>{
   for(const [q,n] of [['menos de 2h30min',149],['1 h 30',90],['1h30',90],['una hora y cuarto',75],['menos de un cuarto de hora',14]]){
     assert.equal(plan(q).minutes,n,q)
   }
@@ -193,7 +193,7 @@ test('Comprende la duración compacta y corrige géneros negados al continuar la
   assert.deepEqual(plan('Menos de un cuarto de hora de aventuras').genres,['Aventura'])
   assert.equal(plan('Busca El viaje sin nombre').query,'El viaje sin nombre')
 })
-test('La duración numérica y la guardada al empaquetar una respuesta son equivalentes',()=>{
+test('Numeric runtimes match those saved in packaged responses',()=>{
   for(const row of [{runtime:25},{runtime:'25'},{runtimeMinutes:25},{runtime:'',duration:1500,seconds:20},
     {runtime:'pendiente',runtimeMinutes:'25'}]){
     assert.equal(NekoTaste.runtime(row),25)
@@ -206,7 +206,7 @@ test('La duración numérica y la guardada al empaquetar una respuesta son equiv
   }
 })
 
-test('Las recomendaciones reservan sitio a intereses distintos aunque muchos favoritos pertenezcan a otro género',()=>{
+test('Recommendations retain varied interests despite favorites concentrated in another genre',()=>{
   const likes=Array.from({length:5},(_,i)=>anime('Favorito '+i,['Acción']))
   const action=Array.from({length:10},(_,i)=>anime('Emisión '+i,['Acción']))
   const calm=anime('Recuerdos',['Recuentos de la vida'])
@@ -218,13 +218,13 @@ test('Las recomendaciones reservan sitio a intereses distintos aunque muchos fav
   assert.deepEqual(choices([sea],state,{profileOnly:true}),[])
   assert.equal(choices([sea],state,plan('Busca Mareas'))[0],'Mareas')
 })
-test('Un género favorito y una tendencia compatible conservan una razón comprobable',()=>{
+test('Favorite genres and compatible trends retain verifiable reasons',()=>{
   const fresh=anime('Nueva',['Acción'],{trendRank:1})
   assert.match(rank([fresh],{likes:[sol],ratingsOnline:true})[0].reason,/acción con «Sol».*AniList/)
   assert.doesNotMatch(rank([fresh],{likes:[sol],ratingsOnline:false})[0].reason,/AniList/)
   assert.doesNotMatch(rank([fresh],{saved:[sol],learning:false})[0].reason,/Sol/)
 })
-test('Una franquicia ocupa una sola plaza de descubrimiento y conserva las ediciones en búsqueda y Mi lista',()=>{
+test('Discovery allocates one slot per franchise while search and lists preserve editions',()=>{
   const episodes=['Brisa Azul: Amanecer','Brisa Azul 2nd Season','Brisa Azul Parte 2','Brisa Azul III','Brisa Azul 3','Brisa Azul']
     .map(title=>anime(title,['Misterio']))
   const state={genres:['Misterio']}
@@ -237,7 +237,7 @@ test('Una franquicia ocupa una sola plaza de descubrimiento y conserva las edici
   assert.equal(rank(episodes,state,plan('Busca Brisa Azul')).length,episodes.length)
   assert.equal(rank(episodes,state,plan('Continuar')).length,episodes.length)
 })
-test('La diversidad no borra títulos afines en un perfil que solo escoge formato',()=>{
+test('Diversity retains related titles for format-only profiles',()=>{
   const films=Array.from({length:28},(_,i)=>anime('Cine '+i,['Fantasía','Drama'],{type:'Película'}))
   const picks=rank([...films,sol],{preferredFormat:'movie'},{profileOnly:true})
   assert.equal(picks.length,20)

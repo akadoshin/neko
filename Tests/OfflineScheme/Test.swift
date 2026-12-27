@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 #if !CHECKS
-#error("Compile el banco aislado con CHECKS")
+#error("Build the isolated harness with CHECKS")
 #endif
 
 private final class Window:NSWindow {
@@ -37,7 +37,7 @@ private final class Probe:NSObject,WKURLSchemeTask {
 @main @MainActor private struct Test {
     static var passed=0
     static func check(_ ok:Bool,_ name:String){
-        guard ok else{print("FALLO",name);exit(1)}
+        guard ok else{print("FAIL",name);exit(1)}
         passed+=1;print("OK",name)
     }
     static func run() async throws {
@@ -57,11 +57,11 @@ private final class Probe:NSObject,WKURLSchemeTask {
         let link=folder.appendingPathComponent("link.mp4")
         try Data().write(to:empty)
         try FileManager.default.createSymbolicLink(at:link,withDestinationURL:url)
-        check(handler.grant(empty)==nil && handler.grant(link)==nil,"Sin acceso a ficheros vacíos ni enlaces")
-        check(handler.grant(folder)==nil && handler.grant(URL(string:"https://example.invalid/video.mp4")!)==nil,"Solo se abre un fichero local")
+        check(handler.grant(empty)==nil && handler.grant(link)==nil,"No access to empty files or links")
+        check(handler.grant(folder)==nil && handler.grant(URL(string:"https://example.invalid/video.mp4")!)==nil,"Open local files only")
         guard let addr=handler.grant(url) else {throw URLError(.cannotOpenFile)}
         defer {handler.revoke()}
-        check(addr.host=="video" && addr.scheme==OfflineScheme.scheme && addr.lastPathComponent != url.lastPathComponent && !addr.path.contains(folder.lastPathComponent),"Dirección sin ruta persistente")
+        check(addr.host=="video" && addr.scheme==OfflineScheme.scheme && addr.lastPathComponent != url.lastPathComponent && !addr.path.contains(folder.lastPathComponent),"URL omits persistent path")
         web.loadHTMLString("""
         <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src neko-media:"><body><video width="640" height="360" playsinline muted></video></body>
         """,baseURL:URL(string:"https://jkanime.net/"))
@@ -83,18 +83,18 @@ private final class Probe:NSObject,WKURLSchemeTask {
         v.play().catch(()=>{})
         return until(()=>v.currentTime>0.35 && v.videoWidth===640 && v.videoHeight===360 && Math.abs(v.duration-40)<0.1 && !v.error)
         """)
-        check(playing,"Reproducción H.264 local en WKWebView aislado")
-        check(try await script("return until(()=>v.getVideoPlaybackQuality().totalVideoFrames>0)"),"Se decodifican fotogramas")
+        check(playing,"Play local H.264 in isolated WKWebView")
+        check(try await script("return until(()=>v.getVideoPlaybackQuality().totalVideoFrames>0)"),"Frames are decoded")
         check(try await script("""
         v.pause()
         const start=v.currentTime
         await new Promise(done=>setTimeout(done,250))
         return Math.abs(start-v.currentTime)<0.05 && v.paused
-        """),"La pausa conserva la posición")
-        check(try await script("v.currentTime=32; return until(()=>v.paused && !v.seeking && Math.abs(v.currentTime-32)<0.1 && v.readyState>=2)"),"Salto al final en pausa")
-        check(try await script("v.play().catch(()=>{});return until(()=>v.currentTime>32.3 && !v.paused)"),"Continuar desde el segundo guardado")
-        check(try await script("v.currentTime=5;return until(()=>v.currentTime>5.15 && v.currentTime<7 && !v.seeking && !v.paused)"),"Salto hacia atrás sin perder la reproducción")
-        check(try await script("v.pause();v.removeAttribute('src');v.load();return true"),"Desmontar el elemento de vídeo")
+        """),"Pause preserves position")
+        check(try await script("v.currentTime=32; return until(()=>v.paused && !v.seeking && Math.abs(v.currentTime-32)<0.1 && v.readyState>=2)"),"Seek to the end while paused")
+        check(try await script("v.play().catch(()=>{});return until(()=>v.currentTime>32.3 && !v.paused)"),"Resume at saved position")
+        check(try await script("v.currentTime=5;return until(()=>v.currentTime>5.15 && v.currentTime<7 && !v.seeking && !v.paused)"),"Seek backward without stopping playback")
+        check(try await script("v.pause();v.removeAttribute('src');v.load();return true"),"Unmount video element")
         let file=try FileHandle(forReadingFrom:url)
         defer {try? file.close()}
         let size=Int64(try file.seekToEnd())
@@ -108,17 +108,17 @@ private final class Probe:NSObject,WKURLSchemeTask {
         }
         let head=Probe(addr,method:"HEAD")
         start(head)
-        check(head.ok && head.response?.statusCode==200 && head.response?.expectedContentLength==size && head.chunks==0,"HEAD indica tamaño sin leer datos")
-        check(head.response?.value(forHTTPHeaderField:"Cache-Control")=="no-store" && head.response?.value(forHTTPHeaderField:"Accept-Ranges")=="bytes","Sin caché persistente y con rangos")
+        check(head.ok && head.response?.statusCode==200 && head.response?.expectedContentLength==size && head.chunks==0,"HEAD indicates size without reading data")
+        check(head.response?.value(forHTTPHeaderField:"Cache-Control")=="no-store" && head.response?.value(forHTTPHeaderField:"Accept-Ranges")=="bytes","Support ranges without persistent cache")
         let data=Probe(addr,"bytes=15-550000"),suffix=Probe(addr,"bytes=-60"),overlap=Probe(addr,"bytes=\(size-18)-\(size+900)")
         for probe in [data,suffix,overlap] {start(probe)}
         try await wait(data,suffix,overlap)
-        check(data.ok && data.response?.statusCode==206 && data.response?.value(forHTTPHeaderField:"Content-Range")=="bytes 15-550000/\(size)","Respuesta parcial válida")
-        check(data.maxChunk<=192*1024 && data.chunks>=3,"Lecturas acotadas para solicitudes largas")
-        check(try bytes(15,550000-15+1)==data.received,"Los datos del rango largo son exactos")
-        check(try bytes(size-60,60)==suffix.received && suffix.ok,"Leer los últimos bytes en paralelo")
-        check(try bytes(size-18,18)==overlap.received && overlap.ok,"Recortar una solicitud que alcanza el final")
-        check(OfflineScheme.interval("bytes=30-",size:100)==30..<100 && OfflineScheme.interval("bytes=-400",size:90)==0..<90,"Intervalos abiertos y sufijos largos")
+        check(data.ok && data.response?.statusCode==206 && data.response?.value(forHTTPHeaderField:"Content-Range")=="bytes 15-550000/\(size)","Valid partial reply")
+        check(data.maxChunk<=192*1024 && data.chunks>=3,"Short reads for long requests")
+        check(try bytes(15,550000-15+1)==data.received,"Long range data are accurate")
+        check(try bytes(size-60,60)==suffix.received && suffix.ok,"Read final bytes in parallel")
+        check(try bytes(size-18,18)==overlap.received && overlap.ok,"Trim a request that reaches the end")
+        check(OfflineScheme.interval("bytes=30-",size:100)==30..<100 && OfflineScheme.interval("bytes=-400",size:90)==0..<90,"Open intervals and long suffixes")
         for invalid in ["bytes=-0","bytes=-","bytes=8-6","bytes=\(size)-","bytes=3-4,8-9","bytes=18446744073709551615-","otra=1-2"] {
             let p=Probe(addr,invalid)
             start(p)
@@ -129,30 +129,30 @@ private final class Probe:NSObject,WKURLSchemeTask {
         let origin=Probe(addr)
         origin.request.setValue("https://example.invalid",forHTTPHeaderField:"Origin")
         for p in [foreign,origin,Probe(addr,method:"POST"),Probe(addr.appendingPathComponent("otra"))] {start(p)
-            check(p.ended==1 && p.error != nil && p.response==nil && p.chunks==0,"Descartar peticiones ajenas al documento, método o permiso")
+            check(p.ended==1 && p.error != nil && p.response==nil && p.chunks==0,"Reject mismatched documents, methods and permissions")
         }
         let cancelled=Probe(addr),inFlight=Probe(addr)
         start(cancelled)
         handler.webView(web,stop:cancelled)
         start(inFlight)
         let next=handler.grant(url)
-        check(next != nil && next != addr,"Un nuevo permiso sustituye al anterior")
+        check(next != nil && next != addr,"A new permit replaces the previous one")
         try await Task.sleep(for:.milliseconds(150))
-        check(cancelled.ended==0 && cancelled.chunks==0,"No se envían eventos tras la cancelación del visor")
-        check(inFlight.ended==1 && inFlight.error != nil && inFlight.chunks==0,"La revocación interrumpe la lectura anterior")
+        check(cancelled.ended==0 && cancelled.chunks==0,"No events after viewer cancellation")
+        check(inFlight.ended==1 && inFlight.error != nil && inFlight.chunks==0,"Revocation interrupts previous read")
         let old=Probe(addr)
         start(old)
-        check(old.error != nil && old.chunks==0,"El permiso anterior queda inservible")
+        check(old.error != nil && old.chunks==0,"Previous permission invalidated")
         let current=Probe(next!,"bytes=0-1")
         start(current)
         try await wait(current)
-        check(current.ok && current.received.count==2,"La nueva lectura funciona")
+        check(current.ok && current.received.count==2,"The new reading works")
         handler.revoke()
         handler.revoke()
         let closed=Probe(next!)
         start(closed)
-        check(closed.error != nil && closed.chunks==0,"Salir del reproductor invalida el acceso")
-        print("OfflineScheme · \(passed) comprobaciones superadas")
+        check(closed.error != nil && closed.chunks==0,"Quitting the player invalidates access")
+        print("OfflineScheme · \(passed) checks passed")
     }
     static func main(){
         let app=NSApplication.shared

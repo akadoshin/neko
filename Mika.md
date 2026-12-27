@@ -1,136 +1,138 @@
-# Mika en Neko 10.7
+# Mika in Neko 10.8
 
-La selección de Inicio utiliza el catálogo compatible y las señales permitidas para cada perfil. Si falta la clasificación del proveedor, se puede ofrecer una selección identificada por nota del índice local. En el buscador, los cambios de año y formato invalidan los datos de otra edición. En las consultas por nombre, un alias secundario no debe desplazar una coincidencia del índice principal.
+Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
-El planificador del servicio y el cliente limitan el análisis externo a consultas aptas, con las condiciones de permiso del perfil. Las preguntas privadas sobre la lista, los gustos o la continuidad quedan protegidas también cuando Apple Intelligence falla. Las fichas de archivos personales no se usan como referencias públicas.
+The service planner and the client limit external analysis to eligible queries under the profile's permissions. Private questions about lists, preferences or where to resume stay protected even when Apple Intelligence fails. Details from personal files are excluded from public references.
 
-## Análisis en línea y privacidad
+Mika uses the selected app language for new replies. The original question is retained in the conversation. Local searches resolve English and Spanish filters to the same catalog values. The local title index covers exact names and aliases, even when the network is unavailable. Titles, third-party summaries and past messages keep their original wording.
 
-Mika está lista desde la primera sesión, sin registro ni claves de API del usuario. **Análisis en línea** viene activo por defecto en los perfiles nuevos. Para que la IA trabaje solo en el dispositivo, abre **Mi perfil → Mika y mi privacidad**, conserva **Usar IA en Mika** y desactiva **Análisis en línea**. Apaga también **Usar IA en Mika** si prefieres el modo de catálogo. El acceso a fuentes de catálogo y vídeo tiene sus propios ajustes.
+## Online analysis and privacy
 
-Cuando el modelo local no aporta un candidato para una búsqueda por pistas, Mika puede pedir un título al servidor. La app contrasta el resultado con el índice y las pistas de la trama antes de mostrar una ficha. Si el modelo rechaza explícitamente una petición, esa consulta se detiene. La etiqueta de cada respuesta ayuda a distinguir el catálogo, la IA local y el análisis en línea.
+Mika is ready from the first session. You can use it without registering or providing an API key. **Online analysis** is on by default for new profiles. To keep AI processing on the device, open **My profile → Mika and my privacy**, leave **Use AI in Mika** on and turn off **Online analysis**. Turn off **Use AI in Mika** as well if you prefer catalog mode. Catalog and video sources have their own access settings.
 
-### Datos que salen del dispositivo
+When the local model cannot suggest a candidate from your clues, Mika can ask the server for a title. The app checks the result against its index and your plot clues before showing a card. An explicit model refusal stops the request. Each reply has a label identifying the catalog, local AI or online analysis as its source.
 
-La conexión usa TLS. El servidor de Neko recibe en claro la pregunta apta del turno actual y, según la tarea, los datos públicos necesarios de una obra o episodio. El proveedor elegido también puede leer ese contenido. El cifrado de la copia de sincronización es independiente. La app no adjunta credenciales personales, chats anteriores, gustos, listas ni historial de reproducción al modelo. Las recomendaciones se ajustan al perfil en el dispositivo. Evita incluir información personal en la pregunta, incluso con los filtros de privacidad activos.
+### Data that leaves the device
 
-El servidor selecciona automáticamente un modelo de OpenAI o Anthropic según la tarea, su complejidad y la disponibilidad. Valida los campos y la estructura de la respuesta antes de entregarla. Una incidencia de acceso o disponibilidad puede provocar un segundo intento con el otro proveedor. Para los plazos de conservación, consulta [OpenAI](https://developers.openai.com/api/docs/guides/your-data) y [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
+The connection uses TLS. Neko's server can read the eligible question from the current turn and, depending on the task, the required public information about a title or episode. The selected provider can also read this content. The sync copy uses separate encryption. The app keeps personal credentials, previous chats, preferences, lists and playback history out of model requests. It personalizes recommendations on the device. Avoid including personal information in your question, even with privacy filters enabled.
 
-### Cupo y reutilización
+The server automatically selects an OpenAI or Anthropic model based on the task, its complexity and provider availability. It validates the response structure and fields before returning the result. An access or availability issue may trigger a second attempt with the other provider. See the retention policies for [OpenAI](https://developers.openai.com/api/docs/guides/your-data) and [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
 
-| Acceso | Análisis en línea diarios |
+### Quotas and reuse
+
+| Access | Daily online analyses |
 | --- | --- |
-| Invitado | Hasta 8 por instalación |
-| Cuenta vinculada | Hasta 40 entre todos sus dispositivos |
+| Guest | Up to 8 per installation |
+| Linked account | Up to 40 across all devices |
 
-Con el análisis en línea activo, revisa el saldo en **Mi perfil → Mika y mi privacidad**. Pulsa **Actualizar cupo de Mika** para consultar el uso más reciente. El cupo se renueva a medianoche, hora de Colombia. El servicio también aplica límites de frecuencia y presupuesto compartido. Si se agota el cupo o falla la red, puedes seguir usando el catálogo y las funciones locales disponibles.
+With online analysis enabled, check your remaining allowance in **My profile → Mika and my privacy**. Select **Refresh Mika quota** to see the latest usage. The allowance resets at midnight in Colombia. The service also enforces rate limits and a shared spending budget. If you run out of analyses or lose connectivity, you can still use the catalog and available local features.
 
-El servidor agrupa solicitudes idénticas en curso y reutiliza respuestas validadas en memoria dentro de la misma cuenta o perfil invitado. La caché dura hasta cinco minutos para identificación y análisis de preguntas, y hasta treinta para fichas y resúmenes de episodios. Un acierto de caché evita una llamada al modelo. El índice de catálogo común se gestiona por separado. Consulta la [guía de operación de Mika](Deploy/Mika.md).
+The server combines identical requests in flight and reuses validated responses in memory within the same account or guest profile. Cache entries last up to five minutes for identification and question analysis, and up to thirty minutes for title analyses and episode summaries. A cache hit saves a model call. The shared catalog index runs separately. See [Operating Mika](Deploy/Mika.md).
 
-## Recordar sin spoilers
+## Spoiler-free recaps
 
-En **Ruta de saga**, la opción aparece al completar al menos el primer episodio de una serie. Se calcula la última secuencia continua de episodios completados. Al pedir el resumen, se vuelve a verificar ese tramo en el perfil actual. Solo una edición inequívoca con varias fuentes del índice permite consultar el episodio concreto en Tenrai. La consulta de metadatos utiliza el identificador de MyAnimeList y el número de episodio. Se comprueban su URL canónica, número, fecha de emisión y disponibilidad de la sinopsis.
+In **Saga guide**, the recap option appears once you finish at least the first episode of a series. The app finds the last continuous sequence of completed episodes and checks it again against the active profile when you request a recap. It can query Tenrai for a specific episode only when several sources in the index identify the edition unambiguously. The metadata lookup uses the MyAnimeList ID and episode number. It checks the canonical URL, number, air date and availability of a synopsis.
 
-El modelo recibe únicamente la sinopsis pública de ese episodio. No recibe el historial, la sinopsis general ni los episodios posteriores. Se exige una frase de respaldo presente en la fuente y se descartan referencias explícitas al futuro. La frase de respaldo se usa para validar la respuesta y se omite en la interfaz. La interpretación puede contener errores. Ante datos insuficientes o ajustes de red desactivados solo se indica el punto de reanudación.
+The model receives only the public synopsis for that episode. It has no access to your history, the series synopsis or later episodes. Each answer must include a supporting phrase present in the source. The app discards explicit references to future events and uses the supporting phrase for validation without displaying it. Interpretations may contain errors. When data is insufficient or network access is off, the app shows just the resume point.
 
-## Primeros pasos
+## Getting started
 
-Puedes volver a un paso anterior para revisar tus géneros y favoritos. Los iconos y el color se ajustan al perfil. Al abrir una conversación nueva, las preguntas iniciales dependen de la información disponible. Las tarjetas de las respuestas conservan las portadas y los controles contextuales.
+You can return to an earlier setup step to review your genres and favorites. Icons and colors adapt to the profile. Suggested questions in each new conversation depend on the information available. Reply cards retain cover art and contextual controls.
 
-En Preferencias, General reúne el consejo de ajustes y el movimiento de la interfaz. Catálogo controla las valoraciones en internet. El apartado Privacidad gestiona el historial por tipo de contenido.
+In Preferences, General contains settings suggestions and interface motion controls. Catalog controls online ratings. Privacy manages history by content type.
 
-## Orden del Top
+## Ranking order
 
-Inicio y Novedades comparten la misma vista de puestos. La clasificación respeta el orden de los datos de origen. `NekoHome.describe` añade los metadatos disponibles para la edición. El progreso del perfil determina la acción de reproducción y Mi lista conserva su estado. Recorrer las miniaturas no entrena las preferencias ni provoca llamadas a los modelos.
+Home and What's new share a ranking view. It preserves the source order. `NekoHome.describe` adds the available metadata for each edition. Profile progress determines the playback action, and My list keeps its current state. Browsing thumbnails neither trains preferences nor triggers model calls.
 
-## Colecciones de Inicio
+## Home collections
 
-La portada y la colección comparten una petición opcional a Apple Intelligence. El Mac recibe un máximo de 16 candidatas compatibles y cuatro referencias públicas. Elige la portada, propone un tema y ordena otras candidatas. HomeModel valida el resultado y solo acepta tres identificadores distintos de la portada que compartan ese tema. Si el titular no pasa las reglas editoriales se conserva el nombre del tema.
+The featured title and collection share one optional Apple Intelligence request. The Mac receives up to 16 eligible candidates and four public references. It selects the featured title, suggests a theme and ranks other candidates. `HomeModel` validates the result. It accepts exactly three distinct IDs that share the theme and differ from the featured title. If the headline fails the editorial checks, the app uses the theme name.
 
-El cliente reserva el trío antes de componer la portada y las filas personalizadas. Contrasta los identificadores con el lote, comprueba la intersección de etiquetas y excluye las mismas sagas en la selección. Los episodios recientes y los rankings son listados independientes. Cuando no hay modelo o propuesta válida, la variante «Según tus gustos» combina etiquetas de los primeros 48 títulos elegibles. En los perfiles sin señales no se atribuye una elección a Mika.
+The client reserves the three titles before assembling the featured section and personalized rows. It checks the IDs against the candidate batch, verifies shared tags and excludes repeated franchises from the selection. Recent episodes and rankings have independent lists. If the model is unavailable or its proposal is invalid, **Based on your taste** combines tags from the first 48 eligible titles. Profiles without preference signals receive no picks attributed to Mika.
 
-La ficha flotante usa los metadatos ya disponibles en el índice y las imágenes de la tarjeta. El puntero debe permanecer 300 ms y la vista aparece en la capa superior de WebKit. Al desplazarse, cambiar de perfil o salir de la tarjeta, la app retira la ficha. Las imágenes de la colección se solicitan de forma diferida. El fondo de azotea se creó una vez para Neko y se incluye en la aplicación.
+The hover card uses metadata already in the index and images from the original card. After the pointer stays over a card for 300 ms, the preview appears in WebKit's top layer. Scrolling, switching profiles or moving away dismisses it. Collection images load on demand. The rooftop background was created once for Neko and ships with the app.
 
-## Buscador
+## Search
 
-El buscador global y el de Explorar comparten la interfaz de `autocomplete.js` y la resolución de títulos de `typeahead.js`. La consulta se clasifica con el índice de títulos y el intérprete local de filtros. Un nombre preciso se resuelve por texto. En una frase con pistas se usa la operación nativa `suggest` si la IA del perfil está activada. El chat solo se abre al pedirlo.
+Global search and Explore share the `autocomplete.js` interface and the title resolution logic in `typeahead.js`. The title index and local filter interpreter classify the query. A precise name uses text matching. For a phrase containing clues, the app calls the native `suggest` operation if the profile has AI enabled. Chat opens only on request.
 
-Para la trama, `Knowledge.swift` combina las similitudes de los índices español y multilingüe con términos de sinopsis y temas del catálogo. La aplicación exige una correspondencia de nombre, año y formato para enlazar las propuestas a fichas que se puedan abrir y vuelve a comprobar los filtros. La puntuación ordena candidatos y no representa una probabilidad. El orden puede cambiar según la cobertura de los índices locales y los metadatos de cada edición.
+For plot searches, `Knowledge.swift` combines similarity scores from the Spanish and multilingual indexes with synopsis terms and catalog themes. The app requires a name, year and format match before linking suggestions to cards you can open. It also rechecks filters. Scores determine ranking and carry no probability estimate. The order can vary with local index coverage and the metadata available for each edition.
 
-Tras 185 ms sin cambios se solicita la inferencia. Se mantiene una operación en curso y una pendiente que se sustituye al seguir escribiendo. Hasta doce consultas con resultados se reutilizan en memoria por texto normalizado y formato. Las respuestas se validan contra el campo, la vista y la petición actual. Un cambio de perfil invalida también la memoria de sugerencias.
+Inference starts after 185 ms without changes. The app keeps one operation in flight and one pending, replacing the pending operation as you type. An in-memory cache holds up to twelve queries with results, keyed by normalized text and format. The app checks responses against the current field, view and request. Changing profiles also clears the suggestion cache.
 
-Ejecuta `node --test Tests/Typeahead.test.cjs Tests/Autocomplete.test.cjs`, `Tests/SuggestVectors.command` y `Tests/Knowledge.command`. El recorrido de WebKit se explica en [Tests/Autocomplete](Tests/Autocomplete/README.md).
+Run `node --test Tests/Typeahead.test.cjs Tests/Autocomplete.test.cjs`, `Tests/SuggestVectors.command` and `Tests/Knowledge.command`. [Tests/Autocomplete](Tests/Autocomplete/README.md) describes the WebKit walkthrough.
 
-## Explorar
+## Explore
 
-El canal `explorePlan` valida el origen, la sesión y el perfil. Comparte los controles de prioridad y cancelación con Inicio. `ExploreModel.swift` utiliza Foundation Models con un esquema acotado por los campos que admite la consulta. Recibe la frase junto a los géneros y temas disponibles. La evaluación de afinidad se ejecuta por separado en el Mac. Al escribir o cambiar de vista se descarta cualquier respuesta anterior.
+The `explorePlan` channel validates the origin, session and profile. It shares priority and cancellation controls with Home. `ExploreModel.swift` uses Foundation Models with a schema restricted to the fields the query supports. It receives the phrase alongside the available genres and themes. The Mac evaluates affinity separately. Typing or switching views invalidates earlier responses.
 
-`explore.js` cruza propuestas y condiciones expresas, conserva los filtros compatibles y corrige cotas estrictas. Mantiene separadas las selecciones en edición, aplicadas y guardadas. Si no hay modelo, indica el uso de las reglas locales. Las búsquedas literales por título pueden ampliarse en los catálogos en línea. La conversación de Mika no almacena consultas de Explorar.
+`explore.js` reconciles proposals with explicit conditions, keeps compatible filters and adjusts strict bounds. It tracks draft, applied and saved selections separately. When no model is available, it tells you that local rules are in use. Literal title searches can extend to online catalogs. Mika's conversation history excludes Explore queries.
 
-El índice tiene fecha propia y las notas pueden diferir de las valoraciones actuales de una ficha. Las coincidencias aproximadas de escritura solo ofrecen sugerencias. No se relaja de forma automática ninguna condición. En una búsqueda que devuelve cero resultados, los recuentos alternativos usan el mismo motor y conservan las exclusiones.
+The index has its own snapshot date. Its scores may differ from the current ratings on a title card. Approximate spelling matches produce suggestions only. The app never relaxes a condition automatically. When a search returns no results, the same engine computes alternative counts while preserving exclusions.
 
-## Inicio
+## Home
 
-El archivo local y las fuentes en vivo se resuelven por ruta, formato y año. El índice contiene 3.772 ediciones. Se aprovechan también las fichas de la selección inicial con rutas distintas. El conjunto estratificado para elegir favoritos tiene 574 títulos. La ausencia de novedades del proveedor se registra por separado de la disponibilidad de su adaptador. Las respuestas de portada tardías se aceptan dentro del plazo de la solicitud si la sesión sigue activa.
+The app matches local records and live sources by path, format and year. The index contains 3,772 editions. It also uses cards from the initial selection that have distinct paths. The stratified pool for choosing favorites contains 574 titles. The app tracks missing updates from a provider separately from the availability of its adapter. It accepts late featured-title responses within the request deadline if the session is still active.
 
-El orden de Inicio se calcula sobre el conjunto elegible antes del límite de las respuestas del chat. Las familias se agrupan en la presentación, con ayuda de los alias de la edición original. La selección mixta reserva espacio primero para los géneros con menos títulos. Las filas de un género se completan con grupos por formato, duración, año, nota y afinidad según los datos disponibles. El modelo trabaja con una selección acotada. Los carruseles cargan las tarjetas próximas a la pantalla.
+Home ranks the full eligible set before applying the chat response limit. The presentation layer groups title families using aliases from the original edition. Mixed selections reserve space for genres with fewer titles first. Where data allows, rows for a single genre include groups by format, runtime, year, score and affinity. The model works with a bounded selection. Carousels load cards near the viewport.
 
-Al solicitar otra selección se aplazan las familias ya mostradas hasta agotar las alternativas. La rotación dura la sesión y se descarta al cambiar de perfil o ajustar preferencias. Las pruebas incluyen `node --test Tests/HomeCoverage.test.cjs Tests/Feed.test.cjs` y el [recorrido de cobertura en WebKit](Tests/Home/README.md).
+Requesting another selection defers previously shown families until the alternatives run out. Rotation lasts for the session and resets when you change profiles or adjust preferences. Tests include `node --test Tests/HomeCoverage.test.cjs Tests/Feed.test.cjs` and the [WebKit coverage walkthrough](Tests/Home/README.md).
 
-La selección de Inicio usa `home.js` y `HomeModel.swift`. Comparte la identidad de ediciones y el análisis de `taste.js` con el chat. Cruza las fichas de catálogo y directorio con los metadatos disponibles. La afinidad explícita, los intereses compartidos entre obras y el apoyo de las valoraciones intervienen en el orden. Se evita ofrecer una secuela de la misma familia mientras queda una temporada pendiente. La identificación de familias depende de los nombres y las etiquetas del catálogo.
+Home uses `home.js` and `HomeModel.swift`. It shares edition identity and `taste.js` analysis with chat. It matches catalog and directory cards with available metadata. Explicit preferences, interests shared across works and rating evidence influence the order. Home avoids suggesting a sequel while a season in the same family remains unfinished. Family identification depends on catalog names and tags.
 
-La primera selección se puede utilizar durante el cálculo. El puente `homePlan` valida sesión y perfil. Apple Intelligence recibe hasta 16 candidatas y cuatro referencias generales, con géneros, temas, formato y títulos. El modelo elige identificadores bajo un esquema dinámico y el cliente conserva el control de los enlaces y las explicaciones. No se envían perfiles a proveedores externos. Se cancela la tarea al revocar el permiso, cambiar de perfil, consultar el chat o reproducir vídeo. Si ya se interactuó con la portada, una respuesta tardía se reserva en memoria para la próxima visita.
+The initial selection remains usable while the app computes the next one. The `homePlan` bridge validates the session and profile. Apple Intelligence receives up to 16 candidates and four general references, including genres, themes, formats and titles. The model selects IDs under a dynamic schema. The client controls links and explanations. Profiles stay off external providers' servers. Revoking permission, changing profiles, using chat or starting video cancels the task. If you already interacted with the featured title, the app saves a late response in memory for your next visit.
 
-La selección local se mantiene si se desactiva la IA, si el Mac está en bajo consumo o si el modelo no responde. Los perfiles sin evidencia reciben el catálogo general y un acceso directo para configurar gustos.
+The local selection stays in place when AI is off, the Mac is in Low Power Mode or the model fails to respond. Profiles without enough evidence get the general catalog and a shortcut to set their preferences.
 
-## Recorrido de un mensaje
+## How a message becomes a reply
 
-1. **Captura y privacidad.** `studio.js` captura el mensaje y guarda el estado del perfil activo. `taste.js` filtra texto privado y extrae condiciones explícitas. La conversación pertenece a un perfil. Cambiar de perfil invalida las operaciones pendientes.
-2. **Planificación.** `curator.js` separa la preparación (`prepare`), la resolución (`ask`) y la presentación (`present`). `mika.js` construye la petición que procesa `Companion.swift` en el Mac. La decisión del modelo y el motor que produce la respuesta se registran por separado. Solo se acepta una ampliación externa con proveedor disponible, consentimiento y evidencia pública permitida.
-3. **Selección de herramienta.** `Director.swift` decide el recorrido a partir de la solicitud, los indicadores estructurados y las referencias disponibles. Las acciones sobre Mi lista requieren una instrucción explícita. Los botones para consultar ajustes solo abren el panel correcto.
-4. **Resolución.** Se separan las consultas medibles, el descubrimiento, la interpretación y las acciones. Cada módulo obtiene su propia evidencia y conserva los identificadores de edición. Los años y formatos incompatibles se descartan. Los datos de recepción y el progreso tienen controles distintos.
-5. **Presentación.** NekoService devuelve un tipo de vista. `scenes.js` y `guide.js` seleccionan componentes nativos de la interfaz web y `studio.js` enlaza las acciones con el perfil activo. Los controles interactivos, los enlaces y las imágenes se construyen en la aplicación. El modelo no entrega HTML ejecutable.
+1. **Capture and privacy.** `studio.js` captures the message and saves the active profile's state. `taste.js` filters private text and extracts explicit conditions. Each conversation belongs to a profile. Changing profiles invalidates pending operations.
+2. **Planning.** `curator.js` separates preparation (`prepare`), resolution (`ask`) and presentation (`present`). `mika.js` constructs the request that `Companion.swift` processes on the Mac. The app records the model's decision separately from the engine that produces the answer. External analysis requires an available provider, consent and permitted public evidence.
+3. **Tool selection.** `Director.swift` chooses a route based on the request, structured indicators and available references. My list actions require an explicit instruction. Settings buttons only open the relevant panel.
+4. **Resolution.** Separate modules handle measurable questions, discovery, interpretation and actions. Each gathers its own evidence and preserves edition IDs. Incompatible years and formats are excluded. Reception data and progress have distinct controls.
+5. **Presentation.** `NekoService` returns a view type. `scenes.js` and `guide.js` select the web interface's built-in components, and `studio.js` binds actions to the active profile. The app constructs interactive controls, links and images. The model cannot supply executable HTML.
 
-## Identificación por memoria
+## Identifying a title from memory
 
-El sistema separa cuatro decisiones.
+The system makes four separate decisions.
 
-1. **Intención.** Si el texto puede ser una escena o una petición de recomendaciones, `StoryModel.goal` usa una salida restringida de Apple Intelligence. No recibe gustos, nombres de la lista ni el historial. Para completar un recuerdo anterior se añade solo la pista de ese hilo. Una selección explícita de formato tiene prioridad sobre la extracción de filtros de recomendaciones.
-2. **Recuperación.** Se buscan hipótesis por título y alias, términos y temas de la obra, vectores de frases en español y vectores multilingües. Cuando la propuesta y la búsqueda semántica no convergen, el modelo puede traducir el recuerdo y generar términos alternativos. Se consultan palabras y etiquetas en inglés mediante un índice invertido de frecuencia documental con normalización por longitud. Los datos de tramas se cargan bajo demanda. Los dos índices vectoriales se liberan junto con la memoria semántica.
-3. **Contraste.** `story-match.js` combina posiciones de cada canal. Los parámetros de puntuación y los límites de memoria son reglas de ingeniería. El recuento histórico de miembros se aplica a candidatos ya presentes, nunca aporta por sí solo una obra. El conjunto de hasta ocho opciones conserva alternativas de canales distintos. Si hace falta comparar, la respuesta del modelo se limita a una posición o una abstención. Se controlan las ediciones, las discrepancias entre señales, el formato y las secuelas. Una coincidencia débil puede provocar una aclaración. Las ponderaciones no son probabilidades.
-4. **Respuesta.** La ficha vuelve a validarse contra hechos del índice de Neko o contra el suplemento de ediciones con año, tipo y referencias cruzadas. Las búsquedas de reproducción aceptan solo nombres verificados. Cuando la propuesta y los índices coinciden se puede generar una pregunta de reconocimiento a partir de las palabras documentadas. El control de términos reduce invenciones pero no demuestra cada oración. Las explicaciones de conceptos y ajustes se generan a partir del glosario y de la configuración consultable. El modelo no puede cambiar opciones mediante esas respuestas.
+1. **Intent.** When a message could describe a scene or ask for recommendations, `StoryModel.goal` uses constrained Apple Intelligence output. It receives no preferences, saved titles or history. For a follow-up to an earlier memory, the app adds only the clue from that thread. An explicit format selection takes precedence over filters inferred for recommendations.
+2. **Retrieval.** The app looks for candidates using titles and aliases, terms and themes, Spanish sentence vectors and multilingual vectors. When the proposed title and semantic search disagree, the model can translate the memory and generate alternative terms. It searches English words and tags through a document-frequency inverted index with length normalization. Plot data loads on demand. Both vector indexes are released with the semantic cache.
+3. **Verification.** `story-match.js` combines ranks from each channel. Scoring parameters and memory limits are engineering choices. Historical member counts can affect existing candidates but cannot introduce a title on their own. Up to eight options preserve alternatives from different channels. If a comparison is needed, the model can return only a position or abstain. Checks cover editions, conflicting signals, format and sequels. Weak matches may trigger a clarifying question. The weights have no probabilistic interpretation.
+4. **Answer.** The app revalidates the card against facts in Neko's index or the supplemental editions dataset, including year, type and cross-references. Playback searches accept only verified names. When the proposal and indexes agree, documented terms can support a question that helps you recognize the title. Checking terms reduces invented details but cannot verify every sentence. Explanations of concepts and settings draw on the glossary and readable configuration. The model cannot change settings through these answers.
 
-Los componentes de la inferencia local y sus datos están documentados en [vectores de frases](Tools/PlotVectors.md), [vectores multilingües](Tools/Multilingual.md), [vocabularios](Tools/StoryTerms.md) y [ediciones suplementarias](Tools/StorySupplement.md). Las licencias están en `Resources/NekoIndex.LICENSE` y `Resources/NekoMulti.LICENSE`. El suplemento amplía el reconocimiento y los datos de una obra con nombre. No altera las clasificaciones globales del SQLite original ni da permisos de reproducción adicionales.
+For local inference components and datasets, see [sentence vectors](Tools/PlotVectors.md), [multilingual vectors](Tools/Multilingual.md), [vocabularies](Tools/StoryTerms.md) and [supplemental editions](Tools/StorySupplement.md). Licenses are in `Resources/NekoIndex.LICENSE` and `Resources/NekoMulti.LICENSE`. The supplement improves recognition and adds information for named titles. It leaves the original SQLite rankings unchanged and grants no additional playback rights.
 
-Si el modelo declina una petición, la interfaz registra la negativa y conserva la consulta a datos locales. No se reenvía ese texto a otro proveedor. Con IA desactivada se omite la generación y la búsqueda de vectores de historias. El modo de catálogo conserva textos operativos y las opciones que sí funcionan en ese estado.
+When the model declines a request, the interface records the refusal and preserves the local data lookup. The app never forwards the declined text to another provider. Turning off AI skips generation and story vector search. Catalog mode retains operational messages and the options available in that state.
 
-## Criterios por tipo de pregunta
+## Criteria by question type
 
-| Objetivo | Evidencia y control | Qué ocurre si faltan datos |
+| Goal | Evidence and checks | When data is missing |
 | --- | --- | --- |
-| Identificar | `identify.js` pesa las palabras de la trama y los temas, descarta contradicciones y contrasta las propuestas con el índice de referencia. | Pedir otra pista o mostrar ediciones distintas cuando esté justificado. |
-| Medir | `facts.js` separa la unidad, el intervalo, el año, el alcance y las referencias. El índice en SQLite proporciona los valores. | Indicar el límite y evitar cifras de relleno. |
-| Recomendar | `taste.js` aplica exclusiones y filtros obligatorios antes de ordenar. Las coincidencias de catálogo y del índice compiten con obras conocidas. | Comunicar restricciones incompatibles o ausencia de resultados. |
-| Contrastar notas | `scoreboard.js` conserva el objetivo. `reception.js` cruza las ediciones y fuentes. `Consensus.swift` opera en centésimas y evita duplicar señales. | Señalar la fuente que falta. Una nota disponible para la serie completa no se atribuye automáticamente a una temporada. |
-| Localizar un ajuste | `guide.js` resuelve el destino entre Perfiles, Preferencias y Mi perfil. La aplicación consulta el estado al mostrar la ruta. | Solo se ofrecen destinos conocidos. Los cambios se hacen desde el panel. |
-| Analizar | Las sinopsis, los géneros, los alias y el título ayudan a contextualizar la interpretación. El glosario incluye formatos y conceptos básicos. | Aclarar una referencia ambigua. Los análisis libres admiten errores y diferencias de interpretación. |
+| Identify | `identify.js` weighs plot terms and themes, rejects contradictions and checks proposals against the reference index. | Ask for another clue or show different editions when justified. |
+| Measure | `facts.js` separates the unit, range, year, scope and references. The SQLite index supplies the values. | State the limit and avoid made-up numbers. |
+| Recommend | `taste.js` applies exclusions and required filters before ranking. Matches from the catalog and index compete with familiar works. | Explain conflicting constraints or the lack of results. |
+| Compare ratings | `scoreboard.js` retains the target. `reception.js` matches editions and sources. `Consensus.swift` uses hundredths and avoids double-counting signals. | Identify the missing source. A score for an entire series never transfers automatically to one season. |
+| Find a setting | `guide.js` chooses among Profiles, Preferences and My profile. The app reads the current state when showing the path. | Offer only known destinations. Users make changes in the panel. |
+| Analyze | Synopses, genres, aliases and the title give context to the interpretation. The glossary covers formats and basic concepts. | Clarify ambiguous references. Open-ended analysis may contain errors and differences of interpretation. |
 
-## Seguimientos y preferencias
+## Follow-ups and preferences
 
-Cuando se pregunta por una posición después de ampliar una tarjeta, la referencia se resuelve contra la selección anterior. Para explicar la trama, el motor busca una sinopsis en la ficha, en las copias ya cargadas y en los datos recientes del catálogo. Si faltan, la búsqueda adicional usa solo el título de la ficha seleccionada y espera como máximo 1,8 segundos. Antes de mostrar una frase comprueba identidad de edición, formato, año y posibles datos privados. Una referencia ambigua o sin sinopsis no debe terminar en una recomendación por afinidad. Si se cambia de perfil, la solicitud pierde vigencia.
+When you ask about a position after expanding a card, the app resolves the reference against the previous selection. To explain a plot, the engine looks for a synopsis on the card, in previously loaded copies and in recent catalog data. If none is available, it searches using only the selected card's title and waits up to 1.8 seconds. Before showing a sentence, the engine checks edition identity, format, year and possible private information. An ambiguous reference or missing synopsis should never turn into an affinity recommendation. Changing profiles invalidates the request.
 
-Las explicaciones distinguen los géneros escogidos en el perfil de los que sugiere la actividad. Una pregunta por el nombre de un personaje admite nombres que no aparezcan en el mensaje. La instrucción de ceñirse a las situaciones de la premisa se reserva al análisis temático.
+Explanations distinguish genres chosen in the profile from interests suggested by activity. A question asking for a character's name permits names absent from the message. Only thematic analysis limits the answer to situations in the premise.
 
-## Decisiones y alternativas evaluadas
+## Design choices and alternatives considered
 
-- **Interpretación y cálculo.** Para una consulta cuantitativa, el modelo interpreta la petición y el índice determina la cifra. El verificador vuelve a calcular los resultados con una lectura independiente de SQLite, incluido el conjunto de candidatos antes de ordenarlo. Una comparación basada solo en el texto no detecta una cifra correcta asociada a otra edición.
-- **Búsqueda y personalización.** Una búsqueda literal conserva la intención de encontrar una edición. Las recomendaciones sí admiten afinidad y variedad. El índice de pistas permite encontrar una obra aunque el modelo proponga una secuela. Un rechazo se conserva como tal y no inicia una consulta a otro proveedor.
-- **Disponibilidad.** Las fichas del índice y las del catálogo tienen acciones distintas. Se puede identificar una obra sin que haya una edición reproducible comprobada. La comprobación de vídeo se hace en el reproductor.
-- **Caché.** Se comparte una consulta en curso con la misma clave. La caché temporal de clasificaciones respeta los límites existentes y la directiva de no almacenar. Ante un fallo de red, solo se reutiliza una lista guardada del mismo formato y se marca como anterior. El emparejamiento de títulos exige una coincidencia antes de vincular notas. El resto del perfil permanece en el Mac.
-- **Pruebas.** Las preguntas se envían por el formulario real. Solo los casos enlazados mantienen el hilo. Los oráculos se guardan fuera de los recursos de producción y se aplican después de obtener la respuesta. La prueba a dos tamaños detecta problemas provocados por datos reales. La matriz adicional fuerza textos largos, anchuras extremas, distintos conteos y controles interactivos.
+- **Interpretation and calculation.** For quantitative questions, the model interprets the request and the index provides the figure. The verifier independently reads SQLite and recomputes the results, including the candidate set before sorting. Comparing text alone can miss a correct number attached to the wrong edition.
+- **Search and personalization.** A literal search preserves the intent to find a specific edition. Recommendations allow affinity and variety. The clue index can find a work even when the model suggests a sequel. A refusal remains a refusal and never triggers a request to another provider.
+- **Availability.** Index cards and catalog cards offer different actions. The app can identify a work before it verifies a playable edition. The player checks the video.
+- **Caching.** Requests with the same key share an operation in flight. The temporary ranking cache respects existing limits and the no-store directive. After a network failure, the app reuses only a saved list in the same format and marks it as an earlier result. Ratings require a title match before linking. The rest of the profile stays on the Mac.
+- **Testing.** Tests submit questions through the actual form. Only linked scenarios keep the conversation thread. Test oracles live outside production resources and run after the answer arrives. Testing at two sizes exposes issues caused by real data. An additional matrix exercises long text, extreme widths, different item counts and interactive controls.
 
-## Límites de la verificación
+## Verification limits
 
-El índice es una instantánea. Las calificaciones en línea, los títulos ofrecidos y los resultados del modelo pueden cambiar. El perfil de la batería nueva tiene deportes y romance, una exclusión de terror, tres títulos guardados y dos en curso. Las regresiones también prueban otros perfiles y la IA apagada. El historial de prueba, los registros detallados y las capturas nunca se usan como entrada de entrenamiento.
+The index is a snapshot. Online ratings, available titles and model responses may change. The new test suite uses a profile with sports and romance preferences, a horror exclusion, three saved titles and two in progress. Regression tests also cover other profiles and AI turned off. Test history, detailed logs and screenshots never serve as training inputs.
 
-Las pruebas automáticas verifican estructura, datos y un conjunto de criterios semánticos. La calidad de opiniones, matices y ausencia de spoilers requiere lectura humana. Estos recorridos se ejecutan sin credenciales de nube y no certifican la disponibilidad de otros proveedores ni la reproducción de vídeo.
+Automated tests check structure, data and a set of semantic criteria. Assessing opinions, nuance and the absence of spoilers requires human review. These walkthroughs run without cloud credentials. They cannot certify availability of other providers or video playback.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Las curvas se exportan desde Tools/duo-art.mjs y se interpretan una sola vez.
+// Parse the curves exported by Tools/duo-art.mjs only once.
 enum DuoInk {
     struct Layer {
         let color:Color
@@ -20,7 +20,7 @@ enum DuoInk {
         case .fire:fire
         }
     }
-    // TRAZOS
+    // STROKES
     static let duo = [
         Layer(0x191621, "8.78 81.47 m 13.09 60.08 25.37 28.93 32.65 23.64 c 35.76 21.38 39.82 24.78 q 48.08 30.68 58.94 43.44 63.94 52.5 c 77.82 51.94 91.75 56.91 q 99.3 49.83 115.5 40.44 125.18 37.38 c 129.95 36.3 131.04 41.07 q 133.82 52.54 136.87 79.69 134.22 102.25 c 137.28 111.93 135.38 118.07 q 114.33 117.49 l 133.21 126 l 131.46 131.24 128.06 135.3 q 109.65 129.63 l 121.69 140.73 l 108.79 152.48 85.84 158.04 61.62 154.2 c 36.51 150.23 18.05 139.02 8.66 122.83 c 23.54 115.99 l 4.28 115.69 l 2.16 111.68 2.25 105.26 q 21.94 102.86 l 2.64 97.04 l 3.92 88.97 8.78 81.47 q h"),
         Layer(0xFF7140, "12.08 82.18 m 16.16 61.93 27.8 32.43 34.68 27.43 c 37.64 25.28 41.48 28.5 q 49.3 34.1 59.58 46.17 64.31 54.76 c 77.46 54.23 90.64 58.93 q 97.8 52.23 113.14 43.34 122.31 40.43 c 126.82 39.41 127.85 43.92 q 130.48 54.79 133.38 80.5 130.86 101.87 c 133.76 111.04 131.97 116.85 q 112.03 116.3 l 129.91 124.36 l 128.26 129.32 125.04 133.16 q 107.6 127.79 l 119 138.3 l 106.79 149.43 85.05 154.69 62.12 151.06 c 38.34 147.29 20.86 136.69 11.97 121.35 c 26.06 114.87 l 7.82 114.6 l 5.81 110.8 5.9 104.72 q 24.54 102.44 l 6.26 96.94 l 7.47 89.29 12.08 82.18 q h"),
@@ -80,7 +80,7 @@ enum DuoInk {
         Layer(0x191621, "63 46 m 46 32 64 12 q 70 24 l 81 16 81 2 q 99 11 98 28 q 108 19 l 116 36 98 47 q h"),
         Layer(0xFFDA52, "67 42 m 58 32 64 24 q 70 33 l 83 21 85 15 q 95 25 91 39 q 103 31 l 96 42 l h")
     ]
-    // FIN
+    // END
 }
 
 struct DuoArt:View {
@@ -140,9 +140,9 @@ struct DuoNextSwitch:View {
                 Text(room.marathonText).font(.callout.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
             }
             .toggleStyle(.switch)
-            .accessibilityLabel("Siguiente episodio juntos")
-            .accessibilityHint("Se abrirá cuando ambos terminen, solo si los dos activan esta opción.")
-            .help("Los dos deben activar esta opción. Cada vídeo se abrirá en pausa hasta que el otro esté listo.")
+            .accessibilityLabel(NekoLanguage.text("Next episode together"))
+            .accessibilityHint(NekoLanguage.text("The next episode opens when both of you finish and both have enabled this option."))
+            .help(NekoLanguage.text("Both of you need to turn this on. Each video will start paused until the other player is ready."))
         }
     }
 }
@@ -155,9 +155,9 @@ struct DuoNextWait:View {
                 if room.countdown>0 {
                     Text("\(room.countdown)").font(.title2.bold()).monospacedDigit()
                 } else { ProgressView().controlSize(.small) }
-                Text(room.advancing ? "Preparando el siguiente episodio…" : room.marathonText).font(.headline)
+                Text(room.advancing ? NekoLanguage.text("Preparing the next episode…") : room.marathonText).font(.headline)
             }
-            Button("Detener avance"){room.cancelAdvance()}.buttonStyle(.bordered)
+            Button(NekoLanguage.text("Stop autoplay")){room.cancelAdvance()}.buttonStyle(.bordered)
         }
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-// Transporte local de una sola sesión. Solo acepta operaciones por los canales del proceso padre.
+// Single-session local transport. Accept operations only through the parent process pipes.
 @main struct NekoService {
     typealias Object = [String:Any]
     @MainActor private static func handle(_ bytes:Data) async -> Object {

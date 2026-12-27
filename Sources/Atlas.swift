@@ -240,7 +240,7 @@ actor Atlas {
             try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
             try data.write(to:file,options:.atomic)
         } catch {
-            // La memoria sigue siendo útil si macOS no permite escribir la caché.
+            // Keep the memory cache usable when macOS denies writes to disk.
             try? FileManager.default.removeItem(at:file)
         }
     }

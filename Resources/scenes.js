@@ -1,5 +1,6 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const list=value=>Array.isArray(value)?value:[]
   const text=value=>typeof value==='string'?value.trim():''
   const unique=values=>[...new Set(values)]
@@ -11,16 +12,16 @@
   function format(item){
     const type=text(item.type||item.format)
     const kind=NekoTaste.format(item)
-    if(kind==='movie')return 'Película'
+    if(kind==='movie')return uiText('Película')
     if(/^(ova|ona)$/i.test(type))return type.toUpperCase()
-    if(kind==='series')return 'Serie'
-    if(kind==='special')return /^(corto|short)$/i.test(type)?'Corto':'Especial'
+    if(kind==='series')return uiText('Serie')
+    if(kind==='special')return /^(corto|short)$/i.test(type)?uiText('Corto'):uiText('Especial')
     return ''
   }
   const episode=item=>NekoTaste.format(item)==='series'
   const runtime=item=>{
     const n=duration(item)
-    return n?label(n)+(episode(item)?' por episodio':''):''
+    return n?label(n)+(episode(item)?uiText(' por episodio'):''):''
   }
   const clean=values=>unique(list(values).map(NekoTaste.genre).filter(Boolean))
   const genres=values=>unique(list(values).map(text).filter(Boolean).map(s=>NekoTaste.genre(s)||s.slice(0,40)))
@@ -32,31 +33,31 @@
     const themes=unique(list(from.themes).filter(t=>NekoTaste.themes.includes(t)))
     const excluded=unique(list(plan.avoidThemes).filter(t=>NekoTaste.themes.includes(t)))
     const sports=key=>unique(list(plan[key]).filter(g=>NekoTaste.sports?.includes(g)))
-    const chips=chosen.length>1&&plan.anyGenre===true?[['genre',chosen.join(' o ')]]:chosen.map(title=>['heart',title])
-    if(from.format==='movie'||from.format==='series')chips.push(from.format==='movie'?['cinema','Películas']:['episodes','Series'])
-    for(const g of unique([...omitted,...excluded,...sports('avoidSports')]))chips.push(['eyeOff','Sin '+g.toLowerCase()])
-    for(const name of sports('sports'))chips.push(['bolt',name[0].toUpperCase()+name.slice(1)])
-    for(const topic of themes)if(!excluded.includes(topic))chips.push(['genre',topic])
+    const chips=chosen.length>1&&plan.anyGenre===true?[['genre',chosen.map(uiText).join(uiText(' o '))]]:chosen.map(title=>['heart',uiText(title)])
+    if(from.format==='movie'||from.format==='series')chips.push(from.format==='movie'?['cinema',uiText('Películas')]:['episodes','Series'])
+    for(const g of unique([...omitted,...excluded,...sports('avoidSports')]))chips.push(['eyeOff',uiText('Sin ')+uiText(g).toLowerCase()])
+    for(const name of sports('sports'))chips.push(['bolt',uiText(name)[0].toUpperCase()+uiText(name).slice(1)])
+    for(const topic of themes)if(!excluded.includes(topic))chips.push(['genre',uiText(topic)])
     if(!chips.length&&(plan.intent==='taste'||turn.layout==='taste')){
       const shared=new Map()
       for(const row of list(turn.items)){
         for(const g of clean(row?.item?.genres))shared.set(g,(shared.get(g)||0)+1)
       }
       for(const [g,count] of [...shared].sort((a,b)=>b[1]-a[1])){
-        if(count>=2&&chips.length<3)chips.push(['genre',g+' · '+count+' de '+turn.items.length])
+        if(count>=2&&chips.length<3)chips.push(['genre',uiText(g)+' · '+count+uiText(' de ')+turn.items.length])
       }
     }
     return chips.slice(0,6)
   }
   const names=Object.freeze({
-    compare:'Comparación',focus:'Detalle de la elección',time:'Tiempo disponible',trending:'Tendencias',
-    taste:'Tus preferencias',continue:'Continuar viendo',saved:'Tu lista',search:'Resultados de búsqueda',
-    similar:'Títulos similares',recommend:'Recomendaciones',ratings:'Calificaciones',facts:'Datos de catálogo'
+    compare:uiText('Comparación'),focus:uiText('Detalle de la elección'),time:uiText('Tiempo disponible'),trending:uiText('Tendencias'),
+    taste:uiText('Tus preferencias'),continue:uiText('Continuar viendo'),saved:uiText('Tu lista'),search:uiText('Resultados de búsqueda'),
+    similar:uiText('Títulos similares'),recommend:uiText('Recomendaciones'),ratings:uiText('Calificaciones'),facts:uiText('Datos de catálogo')
   })
-  const points=new Intl.NumberFormat('es-CO',{minimumFractionDigits:1,maximumFractionDigits:2})
-  const votes=new Intl.NumberFormat('es-CO')
-  const day=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',year:'numeric'})
-  const ballots=n=>Number.isSafeInteger(n)&&n>0?votes.format(n)+(n===1?' voto':' votos'):''
+  const points=new Intl.NumberFormat(globalThis.NekoLocale?.english?'en-US':'es-CO',{minimumFractionDigits:1,maximumFractionDigits:2})
+  const votes=new Intl.NumberFormat(globalThis.NekoLocale?.english?'en-US':'es-CO')
+  const day=new Intl.DateTimeFormat(globalThis.NekoLocale?.english?'en-US':'es-CO',{day:'numeric',month:'short',year:'numeric'})
+  const ballots=n=>Number.isSafeInteger(n)&&n>0?votes.format(n)+(n===1?uiText(' voto'):uiText(' votos')):''
   const hundredths=n=>Math.round(n*100)
   const validScore=n=>Number.isFinite(n)&&n>0&&n<=10&&Math.abs(hundredths(n)-n*100)<1e-7
   function channels(row){
@@ -75,23 +76,23 @@
     const higher=mode==='higher'
     const view=({score:'score',reviews:'reviews',compare:'scores',top:'leaderboard',tied:'ties',higher:'benchmark',affinity:'affinity'})[mode]
     Object.assign(shell.dataset,{mode,source,view})
-    shell.setAttribute('aria-label','Calificaciones de '+source+' sobre diez')
+    shell.setAttribute('aria-label',uiText('Calificaciones de ')+source+uiText(' sobre diez'))
     const stamp=Number.isSafeInteger(fetchedAt)&&fetchedAt>=946684800&&fetchedAt<4102444800?day.format(fetchedAt*1000):''
     const label=el('div','mk-rating-source')
     label.append(badge('fullStar',source,'mk-label'))
-    const details=[stale?'Datos guardados':'',stamp].filter(Boolean).join(' · ')
+    const details=[stale?uiText('Datos guardados'):'',stamp].filter(Boolean).join(' · ')
     if(details)label.append(el('span','mk-rating-date',details))
     shell.append(label)
     const genres=mode==='top'&&ratings.byGenre?unique(list(ratings.profileGenres).map(NekoTaste.genre).filter(Boolean)):[]
     if(genres.length){
       shell.dataset.scope='profile'
       const group=el('div','mk-preferences')
-      const caption=ratings.learned?'Según tu actividad':'Tus géneros'
+      const caption=ratings.learned?uiText('Según tu actividad'):uiText('Tus géneros')
       group.setAttribute('role','group')
-      group.setAttribute('aria-label',caption+' · Basta con que coincida uno')
+      group.setAttribute('aria-label',caption+uiText(' · Basta con que coincida uno'))
       group.append(el('span','mk-preference-title',caption))
       for(const genre of genres){
-        const tag=el('span','mk-preference',genre)
+        const tag=el('span','mk-preference',uiText(genre))
         tag.dataset.genre=genre
         tag.prepend(icon(globalThis.nekoGenreIcon(genre),15))
         group.append(tag)
@@ -106,7 +107,7 @@
       if(individual)stat.style.backgroundImage='conic-gradient(var(--accent) '+(10*n)+'%, var(--line) 0)'
       stat.append(line)
       if(delta>0)stat.append(el('span','mk-delta','+'+points.format(delta/100)))
-      else if(delta===0)stat.append(el('span','mk-tie','Empate'))
+      else if(delta===0)stat.append(el('span','mk-tie',uiText('Empate')))
       return stat
     }
     function sourceList(rows,name){
@@ -114,8 +115,8 @@
       disclosure.open=individual
       const used=rows.filter(r=>r.used)
       const toggle=el('summary','mk-sources-toggle')
-      const amount=(used.length<rows.length?used.length+' de ':'')+(rows.length===1?'1 fuente':rows.length+' fuentes')
-      toggle.setAttribute('aria-label','Desglose de '+name+' · '+amount)
+      const amount=(used.length<rows.length?used.length+uiText(' de '):'')+(rows.length===1?uiText('1 fuente'):rows.length+uiText(' fuentes'))
+      toggle.setAttribute('aria-label',uiText('Desglose de ')+name+' · '+amount)
       toggle.append(badge('signal',amount,'mk-sources-count'))
       const preview=el('span','mk-sources-mini')
       for(const r of used.slice(0,3)){
@@ -131,7 +132,7 @@
         const title=el('div','mk-source-title')
         title.append(el('span','',r.label))
         const detail=text(r.detail).slice(0,110)
-        const scope=r.used?'':r.reference?'Solo referencia':'Fuera del cálculo'
+        const scope=r.used?'':r.reference?uiText('Solo referencia'):uiText('Fuera del cálculo')
         const note=[detail,scope].filter(Boolean).join(' · ')
         if(note)title.append(el('small','mk-source-note',note))
         const figure=el('span','mk-source-value',points.format(r.value))
@@ -147,12 +148,12 @@
         !Number.isFinite(sample.median)||sample.median<0||sample.median>10)return
       const group=el('div','mk-review-sample')
       group.setAttribute('role','group')
-      group.setAttribute('aria-label','Muestra de reseñas de MyAnimeList, fuera del cálculo de la nota')
-      const count=sample.count+(sample.count===1?' reseña':' reseñas')+' de MyAnimeList'
+      group.setAttribute('aria-label',uiText('Muestra de reseñas de MyAnimeList, fuera del cálculo de la nota'))
+      const count=sample.count+(sample.count===1?uiText(' reseña'):uiText(' reseñas'))+uiText(' de MyAnimeList')
       group.append(badge('deck',count,'mk-sample-caption'),
-        el('span','mk-sample-median','Mediana '+points.format(sample.median)+'/10'))
+        el('span','mk-sample-median',uiText('Mediana ')+points.format(sample.median)+'/10'))
       if(sample.count>1&&Number.isFinite(sample.spread)&&sample.spread>=0&&sample.spread<=10){
-        group.append(el('span','mk-sample-spread','Diferencia máxima '+points.format(sample.spread)))
+        group.append(el('span','mk-sample-spread',uiText('Diferencia máxima ')+points.format(sample.spread)))
       }
       const seen=new Set()
       const topics=el('div','mk-sample-topics')
@@ -169,7 +170,7 @@
         if(seen.size===3)break
       }
       if(seen.size){
-        topics.prepend(el('span','mk-sample-heading','Menciones en la muestra'))
+        topics.prepend(el('span','mk-sample-heading',uiText('Menciones en la muestra')))
         group.append(topics)
       }
       return group
@@ -184,9 +185,9 @@
       if(p&&Number.isSafeInteger(p.count)&&p.count>=3&&Number.isFinite(p.median)&&p.median>=0&&p.median<=10){
         review=el('div','mk-review-panel')
         const range=Number.isFinite(p.spread)&&p.spread>=0&&p.spread<=10
-        review.append(badge('deck',p.count+' reseñas de AniList','mk-review-caption'),
-          el('span','','Mediana '+points.format(p.median)+'/10'))
-        if(range)review.append(el('span','','Diferencia máxima '+points.format(p.spread)))
+        review.append(badge('deck',p.count+uiText(' reseñas de AniList'),'mk-review-caption'),
+          el('span','',uiText('Mediana ')+points.format(p.median)+'/10'))
+        if(range)review.append(el('span','',uiText('Diferencia máxima ')+points.format(p.spread)))
       }
       const sample=mode==='reviews'?reviewSample(row.reviewSample):null
       if(review&&sample){
@@ -201,7 +202,7 @@
       const feature=anchor||individual||genres.length&&!ratings.missingLeader&&row.score===items[0]?.score
       const item=row.item
       const metadata=[format(item),year(item)||year(row)]
-      if(genres.length)metadata.push(genres.filter(g=>list(item.genres).map(NekoTaste.genre).includes(g)).join(' · '))
+      if(genres.length)metadata.push(genres.filter(g=>list(item.genres).map(NekoTaste.genre).includes(g)).map(uiText).join(' · '))
       else if(!rows.length)metadata.push(ballots(row.votes))
       else if(feature)metadata.push(runtime(item)||relevant(item).slice(0,2).join(' · '))
       else metadata.push(relevant(item).slice(0,2).join(' · '))
@@ -217,8 +218,8 @@
         card.dataset.score=String(row.score)
       }
       open.after(score(row.score,delta))
-      const comparison=anchor?'Referencia':higher?points.format(delta/100)+' por encima de '+ref.title:mode==='tied'?'Empate con '+ref.title:''
-      open.setAttribute('aria-description',[info,points.format(row.score)+' sobre diez en '+source,comparison].filter(Boolean).join('. '))
+      const comparison=anchor?uiText('Referencia'):higher?points.format(delta/100)+uiText(' por encima de ')+ref.title:mode==='tied'?uiText('Empate con ')+ref.title:''
+      open.setAttribute('aria-description',[info,points.format(row.score)+uiText(' sobre diez en ')+source,comparison].filter(Boolean).join('. '))
       evidence(card,row,rows)
       return card
     }
@@ -256,10 +257,10 @@
     return ref||rows.length?rows:null
   }
   const factKinds=Object.freeze({
-    episodes:['episodes','Más episodios','Menos episodios','Episodios'],
-    year:['year','Más reciente','Más antigua','Año de estreno'],
-    minutes:['clock','Mayor duración','Menor duración','Duración'],
-    totalMinutes:['clock','Mayor duración total','Menor duración total','Duración total']
+    episodes:['episodes',uiText('Más episodios'),uiText('Menos episodios'),uiText('Episodios')],
+    year:['year',uiText('Más reciente'),uiText('Más antigua'),uiText('Año de estreno')],
+    minutes:['clock',uiText('Mayor duración'),uiText('Menor duración'),uiText('Duración')],
+    totalMinutes:['clock',uiText('Mayor duración total'),uiText('Menor duración total'),uiText('Duración total')]
   })
   const validFact=n=>Number.isSafeInteger(n)&&n>0&&n<100000000
   function factsAvailable(data,items){
@@ -269,15 +270,15 @@
       (data.metric!=='year'||year({year:r.value})))
   }
   function episodeUnit(row,n){
-    if(row.multiSegment)return n===1?'emisión':'emisiones'
-    return n===1?'episodio':'episodios'
+    if(row.multiSegment)return n===1?uiText('emisión'):'emisiones'
+    return n===1?uiText('episodio'):uiText('episodios')
   }
   function factMeasure(row,metric){
     const n=row.value
-    if(metric==='year')return [String(n),'estreno']
+    if(metric==='year')return [String(n),uiText('estreno')]
     if(metric==='episodes')return [votes.format(n),episodeUnit(row,n)]
-    if(metric==='totalMinutes')return [label(n),'en total']
-    return [votes.format(n),episode(row.item)?'min por '+episodeUnit(row,1):'min']
+    if(metric==='totalMinutes')return [label(n),uiText('en total')]
+    return [votes.format(n),episode(row.item)?uiText('min por ')+episodeUnit(row,1):'min']
   }
   function factView(data,rows){
     if(data.mode==='rank')return 'ranking'
@@ -296,7 +297,7 @@
     const caption=el('span','mk-pace-length'),stepper=el('div','mk-stepper')
     const total=el('div','mk-pace-total')
     const unit=episodeUnit(row,2)
-    controls.append(el('span','mk-pace-name',unit[0].toUpperCase()+unit.slice(1)+' al día'),stepper)
+    controls.append(el('span','mk-pace-name',unit[0].toUpperCase()+unit.slice(1)+uiText(' al día')),stepper)
     const limit=Math.min(999,Math.max(initial,count))
     let speedNow=initial
     const button=(direction,action,glyph,hint)=>{
@@ -307,14 +308,14 @@
       b.onclick=()=>update(speedNow+direction)
       return b
     }
-    const down=button(-1,'down','remove','Reducir el ritmo diario')
-    const up=button(1,'up','plus','Aumentar el ritmo diario')
+    const down=button(-1,'down','remove',uiText('Reducir el ritmo diario'))
+    const up=button(1,'up','plus',uiText('Aumentar el ritmo diario'))
     stepper.append(down,speed,up)
     total.append(days,caption)
     total.setAttribute('aria-live','polite')
     total.setAttribute('aria-atomic','true')
     const week=el('div','mk-pace-week')
-    week.setAttribute('aria-label','Primeros días de visionado')
+    week.setAttribute('aria-label',uiText('Primeros días de visionado'))
     week.setAttribute('role','list')
     function update(n){
       if(n<1||n>limit)return
@@ -324,22 +325,22 @@
       up.disabled=n===limit
       speed.textContent=String(n)
       days.dataset.days=String(d)
-      days.replaceChildren(el('b','',votes.format(d)),el('span','',d===1?'día':'días'))
+      days.replaceChildren(el('b','',votes.format(d)),el('span','',d===1?uiText('día'):uiText('días')))
       const last=count-(d-1)*n
-      const daily=time?label(time*Math.min(n,count))+(d===1?' en total':' al día'):''
-      caption.textContent=[daily,last!==n&&d>1?'Último día · '+last+' '+episodeUnit(row,last):''].filter(Boolean).join(' · ')
+      const daily=time?label(time*Math.min(n,count))+(d===1?uiText(' en total'):uiText(' al día')):''
+      caption.textContent=[daily,last!==n&&d>1?uiText('Último día · ')+last+' '+episodeUnit(row,last):''].filter(Boolean).join(' · ')
       const windows=[]
       for(let i=0;i<Math.min(7,d);i++){
         const first=i*n+1,end=Math.min(first+n-1,count)
         const range=first===end?String(first):first+'–'+end
         const cell=el('div','mk-day')
         cell.setAttribute('role','listitem')
-        cell.setAttribute('aria-label','Día '+(i+1)+', '+(row.multiSegment?'emisiones':'episodios')+' '+range)
-        cell.append(el('small','','Día '+(i+1)),el('b','',range))
+        cell.setAttribute('aria-label',uiText('Día ')+(i+1)+', '+(row.multiSegment?'emisiones':uiText('episodios'))+' '+range)
+        cell.append(el('small','',uiText('Día ')+(i+1)),el('b','',range))
         windows.push(cell)
       }
       week.replaceChildren(...windows)
-      if(onPace&&speedNow!==n)onPace(n===initial?'':'Con '+n+' '+episodeUnit(row,n)+' al día, ver '+votes.format(count)+' '+episodeUnit(row,count)+' de «'+row.item.title+'» te tomaría '+votes.format(d)+(d===1?' día.':' días.'))
+      if(onPace&&speedNow!==n)onPace(n===initial?'':uiText('Con ')+n+' '+episodeUnit(row,n)+uiText(' al día, ver ')+votes.format(count)+' '+episodeUnit(row,count)+uiText(' de «')+row.item.title+uiText('» te tomaría ')+votes.format(d)+(d===1?uiText(' día.'):uiText(' días.')))
       speedNow=n
     }
     card.append(controls,total,week)
@@ -349,13 +350,13 @@
   function pairSummary(metric,items,el,badge){
     const [left,right]=items
     const bar=el('div','mk-versus')
-    bar.append(badge('deck','Comparación','mk-label'))
+    bar.append(badge('deck',uiText('Comparación'),'mk-label'))
     const comparable=metric!=='episodes'||!!left.multiSegment===!!right.multiSegment
     if(comparable){
       const diff=Math.abs(left.value-right.value)
-      const unit=metric==='episodes'?episodeUnit(left,diff):metric==='year'?(diff===1?'año':'años'):''
+      const unit=metric==='episodes'?episodeUnit(left,diff):metric==='year'?(diff===1?uiText('año'):uiText('años')):''
       const amount=unit?votes.format(diff)+' '+unit:label(diff)
-      bar.append(el('span','mk-gap',diff?amount+' de diferencia':'Empate'))
+      bar.append(el('span','mk-gap',diff?amount+uiText(' de diferencia'):uiText('Empate')))
     }
     return bar
   }
@@ -366,7 +367,7 @@
     if(reason)title.append(el('span','ns-reason',reason))
     if(pic&&item.image)face.append(pic(item.image,'',true))
     const initial=item.title.match(/[\p{L}\p{N}]/u)?.[0]
-    const fallback=el('div','mk-fact-art',initial?.toLocaleUpperCase('es')||'')
+    const fallback=el('div','mk-fact-art',initial?.toLocaleUpperCase(globalThis.NekoLocale?.english?'en-US':'es')||'')
     fallback.setAttribute('aria-hidden','true')
     face.append(fallback)
     face.append(title)
@@ -374,8 +375,8 @@
     if(typeof searchTitle==='function'){
       const action=el('button','mk-fact-search')
       action.type='button'
-      action.append(icon('search',15),el('span','','Buscar en Neko'))
-      action.setAttribute('aria-label','Buscar en Neko · '+item.title)
+      action.append(icon('search',15),el('span','',uiText('Buscar en Neko')))
+      action.setAttribute('aria-label',uiText('Buscar en Neko · ')+item.title)
       action.onclick=()=>searchTitle(item)
       card.append(action)
     }
@@ -386,7 +387,7 @@
     const view=factView(facts,items)
     const [glyph,desc,asc,caption]=factKinds[metric]
     const header=el('div','mk-fact-source')
-    const scope=validFact(checked)&&mode==='rank'?' · '+votes.format(checked)+(checked===1?' título':' títulos'):''
+    const scope=validFact(checked)&&mode==='rank'?' · '+votes.format(checked)+(checked===1?uiText(' título'):uiText(' títulos')):''
     header.append(badge(glyph,source+scope,'mk-label'))
     Object.assign(shell.dataset,{view,mode,metric,direction,source,checked:String(validFact(checked)?checked:0)})
     if(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))){
@@ -398,7 +399,7 @@
     shell.append(header)
     const pair=view==='duel'
     if(pair)shell.append(pairSummary(metric,items,el,badge))
-    if(view==='comparison')shell.append(badge(glyph,'Comparación · '+caption,'mk-label mk-chart-heading'))
+    if(view==='comparison')shell.append(badge(glyph,uiText('Comparación · ')+caption,'mk-label mk-chart-heading'))
     const measure=items.length>1&&view!=='ranking'&&metric!=='year'&&
       (metric!=='episodes'||items.every(r=>!!r.multiSegment===!!items[0].multiSegment))
     const max=Math.max(...items.map(r=>r.value))
@@ -408,8 +409,8 @@
       const count=metric!=='episodes'&&episode(item)&&validFact(row.episodes)?
         votes.format(row.episodes)+' '+episodeUnit(row,row.episodes):''
       const cost=!['minutes','totalMinutes'].includes(metric)&&minutes(row.minutes)?
-        label(row.minutes)+(episode(item)?' por '+episodeUnit(row,1):''):''
-      const status=episode(item)?({ongoing:'En emisión',finished:'Finalizada'})[row.status]:''
+        label(row.minutes)+(episode(item)?(globalThis.NekoLocale?.english?' per ':uiText(' por '))+episodeUnit(row,1):''):''
+      const status=episode(item)?({ongoing:uiText('En emisión'),finished:uiText('Finalizada')})[row.status]:''
       const info=[format(item),metric!=='year'&&(year(row)||year(item)),status].filter(Boolean).join(' · ')
       const reason=text(row.reason)||[count,cost].filter(Boolean).join(' · ')
       const index=item.source==='index'
@@ -428,13 +429,13 @@
       }else if(view==='pace'){
         card.append(schedule({el,icon,badge,row,initial:facts.byDay,onPace}))
       }else if(view==='profile'||view==='calendar'||view==='runtime'){
-        const attribute=({studio:['studio','Estudio de animación',text(row.studio)||studio(item)],
-          genres:['genre','Géneros',genres(item.genres).slice(0,8).join(' · ')],
-          status:['status','Estado en el índice',status]})[facts.attribute]
-        const subject=metric==='episodes'&&row.multiSegment?'Emisiones':caption
+        const attribute=({studio:['studio',uiText('Estudio de animación'),text(row.studio)||studio(item)],
+          genres:['genre',uiText('Géneros'),genres(item.genres).slice(0,8).map(uiText).join(' · ')],
+          status:['status',uiText('Estado en el índice'),status]})[facts.attribute]
+        const subject=metric==='episodes'&&row.multiSegment?uiText('Emisiones'):caption
         if(Array.isArray(attribute)){
           const mark=el('div','mk-attribute')
-          const value=attribute[2]||'Sin confirmar'
+          const value=attribute[2]||uiText('Sin confirmar')
           mark.append(badge(attribute[0],attribute[1],'mk-label'),el('strong','mk-attribute-value',value.replace(/^./,s=>s.toUpperCase())))
           card.append(mark)
           card.dataset.attribute=facts.attribute
@@ -444,7 +445,7 @@
           const formula=el('div','mk-runtime-sum')
           formula.append(badge('episodes',votes.format(row.episodes)+' '+episodeUnit(row,row.episodes),'mk-count'),
             el('span','mk-times','×'),badge('clock',label(row.minutes),'mk-length'))
-          formula.setAttribute('aria-label','Cálculo de duración sin pausas')
+          formula.setAttribute('aria-label',uiText('Cálculo de duración sin pausas'))
           card.append(formula)
         }
       }
@@ -470,8 +471,8 @@
     const min=minutes(plan.minMinutes),bound=minutes(plan.minutes)
     const strict=bound&&plan.exclusive===true
     const max=bound+(strict?1:0)
-    const title=!max?'Desde '+label(min):!min?(strict?'Menos de ':'Hasta ')+label(max):
-      min===max&&!strict?'Duración · '+label(min):'De '+label(min)+' a '+(strict?'menos de ':'')+label(max)
+    const title=!max?uiText('Desde ')+label(min):!min?(strict?uiText('Menos de '):uiText('Hasta '))+label(max):
+      min===max&&!strict?uiText('Duración · ')+label(min):uiText('De ')+label(min)+' a '+(strict?'menos de ':'')+label(max)
     return {min,max,bound,title}
   }
   function pending(item,rows){
@@ -486,23 +487,23 @@
     const part=mark.presentation==='parts'
     const solo=mark.presentation==='single'||!part&&NekoTaste.format(mark)==='movie'
     const n=!solo&&/^\d{1,6}(\.\d{1,2})?$/.test(String(number))?String(number):''
-    const name=n?(part?'Parte ':'Episodio ')+n:''
+    const name=n?(part?uiText('Parte '):uiText('Episodio '))+n:''
     if(mark.advance){
       if(solo)return null
-      return {caption:name||(part?'Siguiente parte':'Siguiente episodio'),action:part?'Ver parte':'Ver episodio',progress:0}
+      return {caption:name||(part?uiText('Siguiente parte'):uiText('Siguiente episodio')),action:part?uiText('Ver parte'):uiText('Ver episodio'),progress:0}
     }
     const left=Math.ceil((duration-seconds)/60)
-    return {caption:[name,label(left)+' por ver'].filter(Boolean).join(' · '),action:'Reanudar',progress:100*seconds/duration}
+    return {caption:[name,label(left)+uiText(' por ver')].filter(Boolean).join(' · '),action:uiText('Reanudar'),progress:100*seconds/duration}
   }
   function selectionTools(shell,el,icon,posters){
     const control=el('button','mk-arrange')
     control.type='button'
     function show(enabled){
       shell.dataset.display=enabled?'covers':'list'
-      const title=enabled?'Mostrar como lista':'Mostrar portadas'
+      const title=enabled?uiText('Mostrar como lista'):uiText('Mostrar portadas')
       control.title=title
       control.setAttribute('aria-label',title)
-      control.replaceChildren(icon(enabled?'list':'gallery',16),el('span','',enabled?'Lista':'Portadas'))
+      control.replaceChildren(icon(enabled?'list':'gallery',16),el('span','',enabled?uiText('Lista'):uiText('Portadas')))
     }
     control.onclick=()=>show(shell.dataset.display!=='covers')
     show(posters)
@@ -515,7 +516,7 @@
     const wanted=clean(turn.plan?.genres)
     function relevant(item){
       const tags=genres(item.genres)
-      return unique([...wanted.filter(g=>tags.includes(g)),...tags])
+      return unique([...wanted.filter(g=>tags.includes(g)),...tags]).map(uiText)
     }
     const view=({continue:'resume',time:'budget',taste:'taste',recommend:'selection',focus:'detail',compare:'compare'})[kind]
     if(view)shell.dataset.view=view
@@ -555,13 +556,13 @@
     }
     if(kind==='search'&&turn.route==='identify'){
       shell.dataset.view='clues'
-      shell.setAttribute('aria-label','Coincidencias con tu descripción')
+      shell.setAttribute('aria-label',uiText('Coincidencias con tu descripción'))
       items.forEach((row,i)=>{
         const item=row.item
         const info=[format(item),year(item),runtime(item)].filter(Boolean).join(' · ')
         const card=item.source==='index'?indexCard({el,icon,pic,searchTitle},item,info,row.reason):make(row)
         card.dataset.kind=item.source==='index'?'index':'local'
-        const caption=items.length>1?(i?'Otra versión':'Versión anterior'):'Posible coincidencia'
+        const caption=items.length>1?(i?uiText('Otra versión'):uiText('Versión anterior')):uiText('Posible coincidencia')
         const mark=badge(items.length>1?'year':'search',caption,'mk-label')
         card.querySelector('.ns-open>span:last-child')?.prepend(mark)
         grid.append(card)
@@ -569,8 +570,8 @@
     }else if(kind==='facts'){
       showFacts({facts:turn.facts,items,el,icon,shell,grid,badge,make,spotlight,pic,searchTitle,meter,onPace})
     }else if(kind==='ratings'){
-      // Los turnos de 7.6 guardaban la ficha aparte. Recuperar la portada
-      // no debe modificar la nota histórica ni abrir otra edición.
+      // Version 7.6 stored the entry separately for each turn. Restoring its cover
+      // must preserve the historical score and avoid opening a different edition.
       let ratings=turn.ratings
       const ref=ratings.reference,target=turn.ratingTarget
       if(ref&&!ref.item&&NekoTaste.allowed(target)&&target.title===ref.title&&
@@ -581,17 +582,17 @@
     }else if(kind==='compare'){
       const picked=Number.isInteger(turn.selected)?turn.selected:-1
       const details=[
-        ['Formato',format],['Año',year],['Duración',runtime],
-        ['Géneros',item=>relevant(item).slice(0,3).join(' · ')],['Estudio',studio]
+        [uiText('Formato'),format],[uiText('Año'),year],[uiText('Duración'),runtime],
+        [uiText('Géneros'),item=>relevant(item).slice(0,3).join(' · ')],[uiText('Estudio'),studio]
       ].filter(([,value])=>items.some(row=>value(row.item)))
       items.forEach((row,i)=>{
         const card=make(row,''),chosen=!turn.unmatched&&i===picked
         if(chosen)card.classList.add('mk-selected')
-        const tag=badge(chosen?'glint':'deck',chosen?'Mika recomienda':'Opción '+(i+1),'mk-label')
+        const tag=badge(chosen?'glint':'deck',chosen?uiText('Mika recomienda'):uiText('Opción ')+(i+1),'mk-label')
         const facts=el('dl','mk-facts')
         for(const [name,value] of details){
           const field=el('div','mk-field')
-          field.append(el('dt','',name),el('dd','',value(row.item)||'Sin datos'))
+          field.append(el('dt','',name),el('dd','',value(row.item)||uiText('Sin datos')))
           facts.append(field)
         }
         card.prepend(tag)
@@ -603,16 +604,16 @@
       shell.append(badge('clock',title,'mk-label'))
       for(const row of items){
         const cost=duration(row.item)
-        const reason=text(row.reason).replace(/ · \d+ min( por episodio)?$/,'')
-        const card=make(row,reason,[format(row.item),year(row.item),!cost?'Duración desconocida':''].filter(Boolean).join(' · '))
+        const reason=text(row.reason).replace(/ · \d+ min( por episodio| per episode)?$/,'')
+        const card=make(row,reason,[format(row.item),year(row.item),!cost?uiText('Duración desconocida'):''].filter(Boolean).join(' · '))
         if(cost){
           const time=el('div','mk-budget')
           const gap=max-cost
           const exceeds=bound&&cost>bound
-          const caption=cost<min?'Por debajo del mínimo':!max?'Cumple el mínimo':exceeds?
-            gap===0?'Alcanza el límite excluido':'Excede el límite en '+label(-gap):gap===0?'Tiempo justo':
-            label(gap)+(gap===1||gap===60?' libre':' libres')
-          const description=episode(row.item)?'Un episodio · '+label(cost):label(cost)
+          const caption=cost<min?uiText('Por debajo del mínimo'):!max?uiText('Cumple el mínimo'):exceeds?
+            gap===0?uiText('Alcanza el límite excluido'):uiText('Excede el límite en ')+label(-gap):gap===0?uiText('Tiempo justo'):
+            label(gap)+(gap===1||gap===60?uiText(' libre'):uiText(' libres'))
+          const description=episode(row.item)?uiText('Un episodio · ')+label(cost):label(cost)
           time.append(el('span','',description))
           if(max)time.append(meter(cost*100/max))
           if(cost<min||exceeds)time.classList.add('mk-exceeds')
@@ -627,8 +628,8 @@
       for(const row of items){
         const mark=pending(row.item,rows)
         const state=resumeInfo(mark)
-        const length=state?.progress?label(Math.ceil(mark.duration/60))+(episode(mark)?' por episodio':''):runtime(row.item)
-        const card=make(row,state?'':rows?'Sin progreso pendiente':text(row.reason),
+        const length=state?.progress?label(Math.ceil(mark.duration/60))+(episode(mark)?uiText(' por episodio'):''):runtime(row.item)
+        const card=make(row,state?'':rows?uiText('Sin progreso pendiente'):text(row.reason),
           [format(row.item),year(row.item),length].filter(Boolean).join(' · '))
         if(state){
           const block=el('div','mk-resume')
@@ -643,7 +644,7 @@
             button.onclick=()=>{
               const latest=pending(row.item,live())
               if(resumeInfo(latest))play(latest)
-              else block.replaceChildren(badge('history','Sin progreso pendiente','mk-remains'))
+              else block.replaceChildren(badge('history',uiText('Sin progreso pendiente'),'mk-remains'))
             }
             block.append(button)
           }
@@ -669,10 +670,10 @@
         const repeated=[...hits].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,3)
         if(repeated.length){
           const panel=el('div','mk-signal-map')
-          panel.append(badge('signal','En esta selección','mk-label'))
+          panel.append(badge('signal',uiText('En esta selección'),'mk-label'))
           for(const [name,n] of repeated){
             const line=el('div','mk-common')
-            line.append(el('span','',name),meter(100*n/items.length),el('span','',n+' de '+items.length))
+            line.append(el('span','',name),meter(100*n/items.length),el('span','',n+uiText(' de ')+items.length))
             panel.append(line)
           }
           shell.append(panel)
@@ -681,29 +682,29 @@
       items.forEach((row,i)=>{
         const item=row.item
         let reason=text(row.reason)
-        if(kind==='trending')reason=reason.replace(/^Tendencia en AniList · /,'')
+        if(kind==='trending')reason=reason.replace( /^(?:Tendencia en AniList|Trending on AniList) · /,'')
         if(!i&&reason&&text(turn.answer).toLowerCase().includes(reason.toLowerCase())){
           if(kind==='focus')reason=''
           if(kind==='recommend')reason=relevant(item).slice(0,3).join(' · ')
         }
         if(kind==='saved')reason=relevant(item).slice(0,2).join(' · ')
-        const exact=kind==='search'&&reason==='Coincide con tu búsqueda'
+        const exact=kind==='search'&&reason===uiText('Coincide con tu búsqueda')
         if(kind==='search')reason=[studio(item),...relevant(item).slice(0,2)].filter(Boolean).join(' · ')
         const card=make(row,reason)
         if(!i){
-          if(kind==='trending')spotlight(card,'flame','Para empezar')
-          if(kind==='recommend')spotlight(card,'glint',turn.plan?.profileOnly?'Para ti':'Mi elección')
-          if(kind==='similar')spotlight(card,'related','En la misma línea')
+          if(kind==='trending')spotlight(card,'flame',uiText('Para empezar'))
+          if(kind==='recommend')spotlight(card,'glint',turn.plan?.profileOnly?uiText('Para ti'):uiText('Mi elección'))
+          if(kind==='similar')spotlight(card,'related',uiText('En la misma línea'))
           if(kind==='focus'){
             card.classList.add('mk-inspect')
-            card.querySelector('.ns-open>span').prepend(badge('bookmark','Tu selección','mk-label'))
+            card.querySelector('.ns-open>span').prepend(badge('bookmark',uiText('Tu selección'),'mk-label'))
           }
-          if(exact)spotlight(card,'search','Coincide con tu búsqueda')
+          if(exact)spotlight(card,'search',uiText('Coincide con tu búsqueda'))
         }
         if(kind==='focus'){
           const tags=el('div','mk-criteria')
           if(studio(item))tags.append(badge('studio',studio(item),'mk-chip'))
-          for(const genre of relevant(item).slice(0,3))tags.append(badge('genre',genre,'mk-chip'))
+          for(const genre of relevant(item).slice(0,3))tags.append(badge('genre',uiText(genre),'mk-chip'))
           if(tags.children.length)card.append(tags)
         }
         grid.append(card)

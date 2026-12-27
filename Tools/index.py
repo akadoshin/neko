@@ -1,4 +1,4 @@
-"""Crea el índice público reproducible sin leer perfiles ni consultar catálogos de vídeo."""
+"""Build a reproducible public index without reading profiles or querying video catalogs."""
 import argparse, collections, datetime, json, pathlib, re, sqlite3, unicodedata
 
 GENRES={
@@ -44,8 +44,8 @@ def key(value):
 def safe(value):
     return 1<=len(value)<=160 and not (re.search(r'http|www\.|[<>@]|sk-[a-z0-9_-]{10}',value,re.I) or EXCLUDE.search(value))
 
-# Los campos externos sólo viven en la proyección descriptiva. No entran en
-# el índice de relevancia, en el vocabulario ni en el cálculo de vectores.
+# External fields appear only in the descriptive projection. Exclude them
+# from the relevance index, vocabulary, and vector calculations.
 POSTER=re.compile(r'https://(?:cdn\.myanimelist\.net/images/anime/[1-9]\d{0,8}/[1-9]\d{0,10}\.jpg|s4\.anilist\.co/file/anilistcdn/media/anime/cover/(?:small|medium|large)/(?!default\.)[A-Za-z0-9_-]{1,64}\.(?:jpg|png))')
 SOURCE=re.compile(r'https://(anilist\.co|myanimelist\.net)/anime/([1-9]\d{0,6})/?')
 
@@ -68,9 +68,9 @@ def fact_row(i,row,card):
                 minutes=card['minutes'],conflict=0)
 
 def insert_facts(db,facts):
-    # Un registro aislado puede llamar "terminada" a una serie en emisión.
-    # Evitar sumar capítulos de espejos. Año y formato forman parte de la edición.
-    # Identificadores distintos de una misma fuente impiden fusionar dos obras.
+    # One record may mark an ongoing series as complete.
+    # Avoid counting mirrored episodes twice. Year and format identify an edition.
+    # Different IDs from the same source prevent two titles from merging.
     def priority(r):
         return (int(bool(r['mal']))+int(bool(r['ani'])),r['links'],bool(r['poster']),bool(r['episodes']),-r['id'])
     canonical=[]
@@ -100,7 +100,7 @@ def insert_facts(db,facts):
 
 
 def write(source,target):
-    if target.exists():raise ValueError('Se requiere un destino nuevo.')
+    if target.exists():raise ValueError('Choose a new destination.')
     db=sqlite3.connect(target)
     db.executescript("""
     PRAGMA user_version=1;
@@ -152,7 +152,7 @@ def write(source,target):
         if not 1<=minutes<=720:minutes=0
         studios=[s for s in row.get('studios',[]) if safe(s)][:2]
         pop=(row.get('score') or {}).get('median') or 0
-        # Prior suave para el desempate en recuperación. No es una valoración para mostrar.
+        # Use a weak prior to break retrieval ties. Never display it as a rating.
         quality=.48*min(9,max(0,pop)) + .36*min(10,len(row['sources'])) + (1 if kind in ('TV','MOVIE') else 0)
         quality+=.3 if minutes>=12 else 0
         if 'sequel' in tags:quality-=.65

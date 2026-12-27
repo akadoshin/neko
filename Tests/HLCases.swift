@@ -43,7 +43,7 @@ import WebKit
                 """, ["text":value])
         }
         func finish() -> Never {
-            Checks.note("Pruebas: \(Checks.checks). Fallos: \(Checks.failed).")
+            Checks.note("Tests: \(Checks.checks). Failures: \(Checks.failed).")
             exit(Checks.failed == 0 ? 0 : 1)
         }
 
@@ -58,9 +58,9 @@ import WebKit
         let library = "document.querySelectorAll('.library .hit')"
 
         guard await until("\(origin) && \(integrated) && typeof globalThis.nekoCommand === 'function' && ['jk','hl','av','tio','ht','yt'].every(key=>Catalog.adapters.has(key))",
-                          "Iniciar el catálogo completo sin elegir fuentes") else { finish() }
+                          "Start full catalog without selecting sources") else { finish() }
         _ = await js("void(globalThis.sameDocument = document)")
-        Checks.expect(b.strict, "Protección inicial activa")
+        Checks.expect(b.strict, "Active initial protection")
         await check("""
             (() => {
                 const prior = (title,seconds) => ({
@@ -74,7 +74,7 @@ import WebKit
                     state.history.some(x=>x.source==='jk' && x.seconds===17) &&
                     state.history.some(x=>x.source==='hl' && x.seconds===39)
             })()
-            """, "Conservar guardados y progreso de dos series con el mismo identificador")
+            """, "Preserve saved items and progress for two series sharing one ID")
         await check("""
             (() => {
                 const a = NekoLibrary.restoreState({}, {remember:false}, {historyVersion:2,remember:true})
@@ -83,38 +83,38 @@ import WebKit
                 return !a.remember && a.rememberHL && b.remember && !b.rememberHL &&
                        !c.saved.length && !c.history.length
             })()
-            """, "Respetar las dos preferencias de historial y las eliminaciones posteriores a la migración")
+            """, "Respect both history settings and deletions after migration")
         guard await until("""
             [...document.querySelectorAll('.rail')].some(row =>
                 row.querySelector('.tile[data-source=jk] .hit[data-source=jk]') &&
                 row.querySelector('.tile[data-source=hl] .hit[data-source=hl]'))
-            """, "Compartir una misma fila entre las dos fuentes") else { finish() }
-        await check("!!(\(privateImages)) && \(clean)", "Inicio sin imágenes privadas, reproductores ni comentarios")
+            """, "Share a row across both sources") else { finish() }
+        await check("!!(\(privateImages)) && \(clean)", "Home omits private images, players and comments")
         await click("#profile")
-        await check("\(hidden) && document.querySelector('#profile')?.getAttribute('aria-expanded')==='true'", "Abrir preferencias con las portadas privadas ocultas")
-        await check("\(remember) === 'true' && \(rememberHL) === 'true'", "Progreso activado en ambas fuentes")
+        await check("\(hidden) && document.querySelector('#profile')?.getAttribute('aria-expanded')==='true'", "Open preferences with hidden private covers")
+        await check("\(remember) === 'true' && \(rememberHL) === 'true'", "Progress enabled in both sources")
         await click(".settings [data-key=rememberHL]")
-        await check("\(remember) === 'true' && \(rememberHL) === 'false'", "Desactivar solo el progreso de HentaiLA")
+        await check("\(remember) === 'true' && \(rememberHL) === 'false'", "Deactivate only HentaiLA progress")
         await command("back")
         await check("document.activeElement===document.querySelector('#profile') && \(integrated) && !!(\(privateImages))",
-                    "Volver al perfil sin revelar portadas ni abrir un selector")
+                    "Return to profile without revealing covers or opening a selector")
         let saveJK = ".issue-latest .tile-actions .save[data-source=jk]"
-        guard await until("document.querySelector('\(saveJK)')", "Acceso rápido para guardar una serie de JKAnime"),
+        guard await until("document.querySelector('\(saveJK)')", "Quick action to save a JKAnime series"),
               let initial = await js("document.querySelector('\(saveJK)').dataset.save") as? String else { finish() }
         await click(saveJK)
-        await until("document.querySelector('\(saveJK)')?.getAttribute('aria-pressed')==='true'", "Guardar una serie de JKAnime")
+        await until("document.querySelector('\(saveJK)')?.getAttribute('aria-pressed')==='true'", "Save a JKAnime series")
 
         await search("Natsuzuma")
         await until("document.querySelector('.results .grid .hit[data-source=hl][data-slug=natsuzuma]') && \(integrated)",
-                    "Encontrar un título de HentaiLA con la búsqueda común")
+                    "Find a HentaiLA title with the common search")
         await search("https://hentaila.com/media/shachiku-cinderella/1")
         guard await until("""
             \(selected)?.querySelector('.save[data-source=hl][data-save=shachiku-cinderella]') &&
             \(selected)?.querySelector('.chapter[data-number="1"]') &&
             !document.querySelector('dialog[open]') && \(integrated) && \(origin)
-            """, "Abrir la ficha del episodio desde un enlace sin confirmación ni cambio de catálogo") else { finish() }
-        await check("\(clean) && !!(\(privateImages)) && !document.querySelector('.sheet .glyph-external,.sheet .roll-open,.sheet a[href]')", "Ficha privada sin reproducción ni saltos a otras aplicaciones")
-        await check("!document.querySelector('.sheet .seen-toggle') && document.querySelector('#resumeQuick')?.hidden", "El historial desactivado no propone guardar ni retomar estos episodios")
+            """, "Open episode details via link without confirmation or catalog change") else { finish() }
+        await check("\(clean) && !!(\(privateImages)) && !document.querySelector('.sheet .glyph-external,.sheet .roll-open,.sheet a[href]')", "Private details without playback or external app launches")
+        await check("!document.querySelector('.sheet .seen-toggle') && document.querySelector('#resumeQuick')?.hidden", "The disabled history does not propose to save or resume these episodes")
         await check("""
             (()=>{
                 const rows=[...document.querySelectorAll('.sheet .chapter')].map(n=>n.dataset.number)
@@ -125,7 +125,7 @@ import WebKit
                     wrappers.length>0 && wrappers.every((w,i)=>w.getAttribute('role')==='listitem' &&
                         +w.getAttribute('aria-posinset')===i+1 && +w.getAttribute('aria-setsize')===count)
             })()
-            """, "Lista continua de episodios sin duplicados, con posición accesible y reproducción directa")
+            """, "Continuous episode list with unique entries, accessible position and direct playback")
         await check("""
             (async () => {
                 const item = await globalThis.Catalog.episode('shachiku-cinderella','1','hl')
@@ -138,7 +138,7 @@ import WebKit
                         typeof entry.server === 'string' && entry.server.trim().length > 0
                 })
             })()
-            """, "Consultar servidores HTTPS del episodio sin iniciar reproducción")
+            """, "Check HTTPS episode servers without starting playback")
         await check("""
             (async()=>{
                 const item=await Catalog.episode('shachiku-cinderella','1','hl')
@@ -148,8 +148,8 @@ import WebKit
                         nekoHosts.includes(url.hostname)&&/^\\/(?:play\\/|embed\\/|embed-|e\\/)[a-z0-9._-]+\\/?$/i.test(url.pathname)
                 })
             })()
-            ""","Al menos un servidor del episodio coincide con la lista y las rutas de Neko")
-        await check(clean, "Consultar servidores no crea vídeos ni marcos")
+            ""","At least one episode server matches the Neko list and paths")
+        await check(clean, "Server queries create no videos or frames")
         await click(".sheet[data-source=hl] .save[data-save=shachiku-cinderella]")
         await command("back")
         await command("saved")
@@ -157,22 +157,22 @@ import WebKit
             \(library).length === 2 && document.querySelector('.library .hit[data-source=jk]') &&
             document.querySelector('.library .hit[data-source=hl][data-slug=shachiku-cinderella]')
             """
-        guard await until(mixed, "Mostrar los dos guardados en una misma lista") else { finish() }
+        guard await until(mixed, "Show both saved items together") else { finish() }
         await check("document.querySelector('.library .hit[data-source=jk]')?.dataset.slug === original",
-                    "El guardado inicial conserva su identificador", ["original":initial])
+                    "The initial saved item retains its identifier", ["original":initial])
         await check("\(integrated) && !!(\(privateImages)) && \(origin) && globalThis.sameDocument === document",
-                    "Mi lista conserva la privacidad y no necesita elegir una fuente")
+                    "My list retains privacy and does not need to choose a source")
         await click("#profile")
-        await check("\(hidden) && \(remember) === 'true' && \(rememberHL) === 'false'", "Conservar los ajustes independientes en Mi lista")
+        await check("\(hidden) && \(remember) === 'true' && \(rememberHL) === 'false'", "Keep independent settings on My List")
         await command("back")
         await command("home")
         await until("document.querySelector('.issue-latest .hit[data-source=jk]') && document.querySelector('.issue-latest .hit[data-source=hl]') && \(integrated)",
-                    "Ver todas las novedades al salir de Mi lista")
+                    "Show all releases when leaving My List")
         await command("saved")
-        await until(mixed, "Conservar ambos guardados al volver a la lista común")
+        await until(mixed, "Retain both saved items on returning to combined list")
         await click(".library .save[data-source=hl]")
         await until("\(library).length === 1 && document.querySelector('.library .hit[data-source=jk]') && !document.querySelector('img[data-private]')",
-                    "Quitar un guardado sin alterar la otra fuente")
+                    "Remove a saved one without altering the other source")
 
         await click("#profile")
         await check("""
@@ -192,19 +192,19 @@ import WebKit
                     preview.remove()
                 }
             })()
-            """, "Mostrar y ocultar una portada de prueba en Preferencias sin afectar los guardados")
+            """, "Show and hide a test cover in Preferences without changing saved items")
         await command("back")
         await command("browse")
         await until("document.querySelector('.discovery .grid .hit[data-source=jk]') && document.querySelector('.discovery .grid .hit[data-source=hl]') && \(integrated)",
-                    "Explorar ambas fuentes en una sola cuadrícula")
-        await check("!!(\(privateImages)) && \(clean)", "Explorar mantiene ocultas las imágenes privadas")
+                    "Explore both sources in a single grid")
+        await check("!!(\(privateImages)) && \(clean)", "Explore keeps private images hidden")
         await command("settings")
-        await check("\(hidden) && \(remember) === 'true' && \(rememberHL) === 'false'", "La navegación conserva la privacidad y el historial")
+        await check("\(hidden) && \(remember) === 'true' && \(rememberHL) === 'false'", "Navigation retains privacy and history")
         await click(".settings [data-key=rememberHL]")
-        await check("\(remember) === 'true' && \(rememberHL) === 'true'", "Reactivar el progreso de HentaiLA")
+        await check("\(remember) === 'true' && \(rememberHL) === 'true'", "Reactivate HentaiLA's progress")
         await command("back")
         await command("home")
-        await until("document.querySelector('.issue-latest .hit[data-source=hl]') && document.querySelector('.issue-latest .hit[data-source=jk]')","Episodios de ambas fuentes al volver a Inicio")
+        await until("document.querySelector('.issue-latest .hit[data-source=hl]') && document.querySelector('.issue-latest .hit[data-source=jk]')","Episodes from both sources back to Home")
         await check("""
             (async()=>{
                 if(!globalThis.testing)return false
@@ -241,20 +241,20 @@ import WebKit
                     globalThis.mountPlayer=player
                 }
             })()
-            ""","Unir el progreso de dos fuentes y reanudar el último episodio desde el atajo")
+            ""","Merge progress across sources and resume latest episode via shortcut")
         await click(".resumeZone .tile[data-source=jk] button[aria-label='Quitar de Seguir viendo']")
         await until("""
             document.querySelectorAll('.resumeZone .hit').length===1 &&
             document.querySelector('.resumeZone .hit[data-source=hl]') &&
             document.querySelector('.issue-latest .hit[data-source=jk] .progress') &&
             document.querySelector('#resumeQuick:not([hidden])')
-            """, "Retirar un episodio de Seguir viendo conserva la otra serie y el avance de la tarjeta original")
+            """, "Removing from Continue Watching preserves the other series and original card progress")
         await check("!performance.getEntriesByType('resource').some(r=>r.name.startsWith('https://cdn.hentaila.com/') || r.name.startsWith('https://hentai.tv/uploads/'))",
-                    "No descargar portadas privadas por defecto")
+                    "Do not download private covers by default")
         await check("!performance.getEntriesByType('resource').some(r=>/[./](adtng|tsyndicate|googletagmanager)[.]com[/]/i.test(r.name))",
-                    "Sin solicitudes a anunciantes conocidos")
-        await check("\(integrated) && \(clean) && \(origin) && globalThis.sameDocument === document", "Una sola interfaz sin vídeo ni comentarios")
-        Checks.expect(!b.watching && b.strict, "Final sin reproducción y con protección activa")
+                    "No requests to known advertisers")
+        await check("\(integrated) && \(clean) && \(origin) && globalThis.sameDocument === document", "A single interface without video or comments")
+        Checks.expect(!b.watching && b.strict, "Finish without playback and with protection active")
         finish()
     }
 }

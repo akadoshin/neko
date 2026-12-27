@@ -5,8 +5,8 @@
   const finite=(n,max)=>Number.isFinite(n)&&n>=0&&n<=max
   const clean=s=>String(s||'').trim().replace(/[^a-z0-9._-]/gi,'').slice(0,45).toLowerCase()
   const key=(source,language,name)=>[source,clean(language)||'sub',clean(name)].join('/')
-  // Los identificadores son locales a cada catálogo. Una discrepancia explícita
-  // invalida una copia aunque coincidan la ruta y el número publicados.
+  // IDs are local to each catalog. An explicit mismatch rules out a copy
+  // even if the published route and episode number match.
   const sameEpisode=(a,b)=>(a.source||'jk')===(b.source||'jk')&&a.slug===b.slug&&
     String(a.number)===String(b.number)&&['id','episodeId'].every(k=>!a[k]||!b[k]||String(a[k])===String(b[k]))
   const heightOf=media=>finite(media?.videoHeight,8640)?Math.round(media.videoHeight):0
@@ -42,7 +42,7 @@
     }catch{}
   }
   const ahead=(media,at)=>{
-    // WebKit puede invalidar el elemento mientras cambia el documento del visor.
+    // WebKit may invalidate the element while the viewer document changes.
     try{
       const time=at??media?.currentTime,ranges=media?.buffered
       if(!ranges||!Number.isFinite(time))return 0
@@ -62,8 +62,8 @@
     (v.cuts===undefined||Number.isSafeInteger(v.cuts)&&finite(v.cuts,250000))&&
     (v.seeks===undefined&&v.seekTime===undefined||
       Number.isSafeInteger(v.seeks)&&v.seeks>0&&v.seeks<=250000&&finite(v.seekTime,86400))
-  // Solo se guardan agregados numéricos por ruta. El título, la URL y los
-  // destinos de los saltos no forman parte de la configuración del perfil.
+  // Store only numeric aggregates per route. The title, URL, and
+  // seek targets never enter the profile settings.
   const fields=['at','height','load','play','wait','fail','loss','prepared','cuts','seeks','seekTime']
   function measurement(sample){
     const row={}
@@ -87,8 +87,8 @@
     }
     const stats=new Map()
     const observed=new Map()
-    // Un vídeo equivocado invalida ese recurso, no el servidor entero. La
-    // cuarentena es volátil y nunca transfiere títulos entre perfiles.
+    // The wrong video invalidates that resource alone. Quarantine
+    // stays in memory and never transfers titles across profiles.
     const blocked=new Map()
     function resource(name,item){
       if(!routeKey(name)||!item?.slug||item.number==null)return ''
@@ -145,15 +145,15 @@
       const now=Date.now()
       let weight=0,good=0,fails=0,stall=0,load=0,res=0,known=0,loss=0,frames=0
       let starts=0,proven=false,repeats=0,seekTime=0,seeks=0
-      // Con muchos episodios seguidos, los seis registros pueden tener la
-      // misma edad práctica. Dar más peso a las condiciones de la última sesión.
+      // After several consecutive episodes, all six records may be about
+      // the same age. Give more weight to the latest session’s conditions.
       for(const [i,s] of samples.entries()){
         const age=Math.max(0,now-s.at),w=1/Math.pow(2,age/halfLife+(samples.length-1-i)/2)
         weight+=w
         if(s.fail){fails+=w;continue}
         good+=w
         if(s.seeks){
-          // Una ráfaga de saltos no equivale a muchas sesiones independientes.
+          // A burst of seeks does not represent multiple independent sessions.
           const count=Math.min(4,s.seeks)*w
           seekTime+=count*s.seekTime/s.seeks
           seeks+=count
@@ -174,7 +174,7 @@
         proven,seek:seeks?seekTime/seeks:null,repeats:good?repeats/good:0,stall:good?stall/good:0,loss:frames?loss/frames:0,
         failure:fails/weight,cooling:last.fail&&now-last.at<600000}
     }
-    // Solo totales recientes de anime general. Excluye intentos fallidos y pruebas breves.
+    // Use only recent totals for general anime. Exclude failed attempts and brief tests.
     function recentPlayback(){
       const now=Date.now(), recent=[]
       for(const [name,rows] of stats){
@@ -200,8 +200,8 @@
       const quality=height?Math.min(2,Math.max(-1,(height-540)/540)):0
       const dropped=Math.min(.15,Math.max(0,row.loss-.01))*(smooth?320:210)
       const interruptions=Math.min(36,row.repeats*(smooth?14:priority==='auto'?11:7))
-      // Un salto en memoria apenas debe cambiar la decisión. Las esperas al
-      // buscar se miden aparte para no contabilizarlas de nuevo como cortes.
+      // A buffered seek should barely affect the decision. Measure seek
+      // delays separately to avoid counting them again as stalls.
       const seeking=Math.min(50,Math.max(0,(row.seek??0)-.8)*(smooth?10:priority==='auto'?7:4))
       const slowStart=Math.min(30,Math.max(0,(row.load??0)-8)*(smooth?2:1.15))
       if(priority==='auto'){
@@ -241,8 +241,8 @@
     }
     function editions(rows,lang='SUB',format='series'){
       const ranked=[]
-      // En cine, la compatibilidad del visor por sí sola no acredita un arranque rápido.
-      // Esta prioridad inicial solo se usa mientras falten mediciones de esa conexión.
+      // For movies, viewer compatibility alone cannot establish fast startup.
+      // Use this initial priority only until measurements for that connection are available.
       const untested=priority==='smooth'||priority==='auto'&&format==='film'?5:15
       for(const row of rows){
         const source=row?.source
@@ -259,8 +259,8 @@
           const eligible=known.filter(name=>!rejected(name,row))
           if(eligible.length)value=Math.max(...eligible.map(name=>score(name,row.slug)))
           else{
-            // JK revela los servidores al abrir la página. Si el único vídeo
-            // conocido era incorrecto, probar primero las demás ediciones.
+            // JK reveals its servers when the page opens. If the only
+            // known video was incorrect, try other editions first.
             const failed=source==='jk'&&[...blocked.keys()].some(id=>
               id.startsWith(prefix)&&id.endsWith('/'+row.slug+'/'+row.number)&&denied(id))
             value=failed?-300:source==='jk'?10:0
@@ -278,8 +278,8 @@
   }
   const canPrefetch=()=>!globalThis.document?.hidden&&navigator.onLine!==false&&
     !navigator.connection?.saveData&&!['slow-2g','2g'].includes(navigator.connection?.effectiveType)&&!globalThis.nekoLimitPrefetch
-  // Medir cobertura continua en segundos de reloj. Los segmentos pueden llegar
-  // en ráfagas, por lo que no se estima la velocidad con dos eventos sucesivos.
+  // Measure continuous coverage in wall-clock seconds. Segments can arrive
+  // in bursts, so two consecutive events cannot establish throughput.
   function prefetchGuard(){
     let running=false,conservative=false,history=[],rate=1
     function reset(risk=false){
@@ -299,8 +299,8 @@
       const first=history[0],elapsed=first.left-left
       const drain=elapsed>=4?(first.ahead-ahead)/elapsed:0
       const covered=ahead>0&&ahead+.05>=left
-      // Margen distinto para empezar y mantener. Si se retira una reserva por
-      // riesgo, no volver a gastar datos hasta tener el final en memoria.
+      // Use separate margins for starting and continuing. If a preload is
+      // dropped due to risk, wait until the ending is buffered before using more data.
       const risk=ahead<7||drain>.25&&ahead<left*drain+3
       if(!covered&&running&&risk)conservative=true
       const safe=running?!risk:!conservative&&cuts<2&&!risk&&ahead>=(cuts?18:12)
@@ -351,16 +351,16 @@
       },
       pause(){seeking=null;add();recover()},
       seek(requested=false){
-        // El evento seeking puede llegar después de asignar currentTime.
-        // Un nuevo destino explícito sí sustituye al anterior.
+        // The seeking event may arrive after currentTime is set.
+        // A new explicit target replaces the previous one.
         if(first!==null&&(since!==null||stalled!==null||seeking!==null)&&
            (requested||seeking===null))seeking=now()
         add();stalled=null;recentStalls.length=0
       },
       seeked,
       get repeated(){return recent().filter(entry=>entry.ms>=1500).length>=2},
-      // Solo se propone cambiar durante un corte, nunca en mitad de una
-      // reproducción fluida. La alternativa debe recuperar el tiempo perdido.
+      // Suggest switching only during a stall. Let smooth playback
+      // continue. The alternative must make up for lost time.
       get interruptionBudget(){
         if(stalled===null||now()-stalled<350||recentStalls.length<4)return 0
         const window=recent()

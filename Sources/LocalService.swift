@@ -29,7 +29,7 @@ import Darwin
         worker=nil
         request=nil
     }
-    // Una operación a la vez. El propietario de la sesión se ocupa de las cancelaciones.
+    // Run one operation at a time. The session owner handles cancellation.
     private static var request: UUID?
     static func direct(_ card:String) async throws -> String {
         guard request==nil else {throw Failure.busy}

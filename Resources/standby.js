@@ -3,16 +3,16 @@
   const id=row=>[row.source||'jk',row.slug,String(row.number)].join(':')
   const prefs=row=>[nekoRoutes.priority,nekoRoutes.trackFor(row.source||'jk')].join('/')
   const valid=row=>/^[a-z0-9._-]+$/i.test(row.slug)&&/[a-z0-9]/i.test(row.slug)&&/^\d+(\.\d+)?$/.test(String(row.number))
-  // Duración editorial en minutos. Los números del historial son segundos
-  // observados y podrían pertenecer precisamente al archivo equivocado.
+  // Published runtime in minutes. History records observed seconds
+  // and may describe the very file we need to reject.
   function bounds(row,owner=row){
     const minutes=ep=>Catalog.runtimeMinutes?.(ep?.runtime)||Catalog.runtimeMinutes?.(ep?.duration)||0
     const lookup=ep=>globalThis.NekoExplore?.indexed?.(ep)
     const expected=minutes(owner)||minutes(lookup(owner))||minutes(row)||(owner!==row?minutes(lookup(row)):0)
     const kind=owner.presentation||Catalog.presentation?.(owner)
     const split=kind==='parts'||!Number.isInteger(Number(row.number))
-    // Las aperturas y los créditos varían entre ediciones. Se descartan solo
-    // diferencias grandes y no se impone un máximo editorial a los especiales.
+    // Intros and credits vary by edition. Reject only large discrepancies
+    // and avoid imposing a published runtime cap on specials.
     const floor=!split&&expected>=8?Math.min(900,Math.floor(expected*30)):0
     const short=expected>0&&expected<=2||kind==='single'||split
     return {minDuration:floor||(short?1:60),maxDuration:36000}
@@ -34,8 +34,8 @@
     }catch{return false}
   }
   const access=frame=>{try{return frame.contentDocument}catch{return null}}
-  // WebKit puede mantener isConnected en un vídeo cuyo documento ya no se
-  // muestra en el iframe. Comprobar la cadena completa antes de promoverlo.
+  // WebKit may keep isConnected true for a video whose document is
+  // no longer in the iframe. Verify the full chain before promoting it.
   function attached(t){
     if(!t?.frame.isConnected)return false
     if(!t.media)return true
@@ -55,7 +55,7 @@
     if(!media.muted)media.muted=true
     if(!media.paused)media.pause()
   }
-  // Un iframe conectado no se debe mover a otro padre al activarse. WebKit lo recargaría.
+  // Keep the connected iframe under its current parent on activation or WebKit will reload it.
   function conceal({host,stage,frame}){
     host.inert=true
     host.className='neko-reserve'
@@ -73,7 +73,7 @@
     frame.className='np-episode'
     delete frame.dataset.nekoStandby
   }
-  // Los mismos candidatos y reglas de calidad se utilizan al precargar y al reproducir.
+  // Preloading and playback share the same candidates and quality rules.
   function servers(doc){
     const language=doc?.querySelector('#deflang')
     const unique=new Map()
@@ -102,7 +102,7 @@
       slot.transport?.host.remove()
       slot=null
     }
-    // Conserva el plan hasta su vencimiento para no reintentar con cada timeupdate.
+    // Keep the plan until it expires to avoid retrying on each timeupdate.
     function abandon(s){
       if(slot!==s)return
       clearTimeout(poll)
@@ -280,8 +280,8 @@
       return !!(media&&!wrong(media,slot.limits)&&media.paused&&media.muted&&!media.seeking&&
         media.readyState>=3&&enough(NekoRouting.ahead(media))&&Math.abs(media.currentTime-slot.at)<1.5)
     }
-    // El plan sigue sirviendo para la reproducción aunque ya no quede margen
-    // para mantener otro visor. Un fallo del visor no da permiso para recrearlo.
+    // The plan remains useful for playback even if there is no room for
+    // another viewer. A viewer failure does not authorize rebuilding it.
     function withdraw(){
       const s=slot
       if(s?.reason!=='next'||s.events.signal.aborted)return

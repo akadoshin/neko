@@ -44,10 +44,10 @@ struct Shell: View {
                         Image(nsImage:logo).resizable().scaledToFit().frame(width:70,height:70)
                             .rotationEffect(.degrees(-7)).accessibilityHidden(true)
                     }
-                    Text("Neko no pudo iniciar").font(.system(size:34,weight:.black).italic())
+                    Text(NekoLanguage.text("Neko couldn't start")).font(.system(size:34,weight:.black).italic())
                     Text(b.error ?? "").foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .frame(maxWidth:490).textSelection(.enabled)
-                    Button { b.start(force:true) } label: { Label("Volver a intentar",systemImage:"arrow.clockwise") }
+                    Button { b.start(force:true) } label: { Label(NekoLanguage.text("Try again"),systemImage:"arrow.clockwise") }
                         .buttonStyle(ServiceButton(accent:true)).keyboardShortcut(.defaultAction).padding(.top,8)
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
                     .background(RadialGradient(colors:[Color(red:0.19,green:0.125,blue:0.12),Color(red:0.06,green:0.06,blue:0.075)],center:.center,startRadius:0,endRadius:400))
@@ -63,7 +63,7 @@ struct Shell: View {
                     .zIndex(1)
             }
         }
-            // En mini la proporción nativa fija la altura sin sumar la barra de título oculta.
+            // In mini mode, the native aspect ratio determines height without the hidden title bar.
             .frame(minWidth:minimum.width,minHeight:b.mini ? 1 : minimum.height)
             .background(FloatingWindow(mini:b.mini,channel:b.activeChannel != nil,reduceMotion:reduced)
                 .allowsHitTesting(false).accessibilityHidden(true))

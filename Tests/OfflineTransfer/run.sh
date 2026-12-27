@@ -15,7 +15,7 @@ ffmpeg -nostdin -v error -f lavfi -i 'testsrc2=size=320x180:rate=24:duration=5' 
 ffmpeg -nostdin -v error -f lavfi -i 'anullsrc=r=44100:cl=mono' -t 2 -c:a aac "$dir/audio.mp4"
 python3 -B Tests/OfflineTransfer/server.py "$dir" &
 pid=$!
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS Sources/OfflineTransfer.swift Tests/OfflineTransfer/Test.swift -o "$dir/test"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS Sources/NekoLanguage.swift Sources/OfflineTransfer.swift Tests/OfflineTransfer/Test.swift -o "$dir/test"
 "$dir/test" "$dir"
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library Sources/OfflineTransfer.swift Tests/OfflineTransfer/Test.swift -o "$dir/testAddresses"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library Sources/NekoLanguage.swift Sources/OfflineTransfer.swift Tests/OfflineTransfer/Test.swift -o "$dir/testAddresses"
 "$dir/testAddresses"

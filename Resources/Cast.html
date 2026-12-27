@@ -106,6 +106,35 @@ Neko <span>Google Cast · Desde Chrome</span>
 'use strict'
 const get=id=>document.getElementById(id)
 const picture=get('picture'), pick=get('pick'), clean=get('clean'), stop=get('stop')
+const language=['en','es'].includes(location.hash.slice(1))
+  ? location.hash.slice(1)
+  : /^en(?:-|$)/i.test(navigator.language)?'en':'es'
+const local=(english,spanish)=>language==='en'?english:spanish
+document.documentElement.lang=language
+if(language==='en'){
+  document.title='Neko · Cast to TV'
+  picture.setAttribute('aria-label','Preview of the selected window')
+  const copy={
+    'header span':'Google Cast · From Chrome',
+    '#intro small':'01 / WINDOW',
+    '#intro h1':'Choose the Neko window',
+    '#intro p:first-of-type':'Play the video in Neko. Select <strong>Window</strong> in Chrome’s picker and check the preview before casting to your TV.',
+    '#intro p:last-of-type':'Anything you open in that window will be visible. This page saves no recordings. <strong>Audio stays on your Mac.</strong>',
+    '#preview small':'02 / TV',
+    '#preview h1':'Cast this tab',
+    '#preview p:first-of-type':'Make sure the preview shows Neko. You can still see it on your Mac.',
+    '#preview p:nth-of-type(2)':'In Chrome, choose <strong>⋮ → Cast, save, and share → Cast… → Sources → Cast tab</strong>. Select a TV on the same Wi-Fi network.',
+    '#preview p:last-of-type':'Turn on <strong>Video only</strong> to hide the controls. Move your pointer to show them or press Esc to stop capturing. Audio stays on your Mac.',
+    '#pick span':'Choose window',
+    '#clean':'Video only',
+    '#stop':'Stop capture',
+    '#help summary':'Can’t find your TV or the window picker?',
+    '#help p:first-of-type':'Update Chrome and connect both devices to the same Wi-Fi network. If macOS asks, check Chrome’s screen recording permission and, on macOS 15 or later, local network access under Privacy &amp; Security. Some protected videos may appear black.',
+    '#help p:nth-of-type(2)':'To share your desktop from Chrome, choose <strong>⋮ → Cast, save, and share → Cast… → Sources → Cast screen</strong>. Select the TV and return to Neko. Everyone can see your entire screen, including notifications and other windows. Audio may stay on your Mac.',
+    '#help p:last-of-type':'To disconnect your TV, select <strong>Stop casting</strong> in Chrome. Stopping capture here only removes the picture from this tab.'
+  }
+  for(const [selector,text] of Object.entries(copy))document.querySelector(selector).innerHTML=text
+}
 let stream=null, revision=0, idle=0, monitor=0
 const endTracks=source=>source?.getTracks().forEach(t=>t.stop())
 function valid(source){
@@ -123,7 +152,7 @@ function mode(on){
   clearTimeout(idle)
   document.body.classList.remove('awake')
   document.body.classList.toggle('clean',on)
-  clean.textContent=on?'Mostrar guía':'Solo imagen'
+  clean.textContent=on?local('Show guide','Mostrar guía'):local('Video only','Solo imagen')
   if(on){clean.blur();wake()}
 }
 function reset(message=''){
@@ -140,13 +169,13 @@ function reset(message=''){
   get('status').textContent=message
   if(message)pick.focus({preventScroll:true})
 }
-const done='Captura detenida. Si estás transmitiendo, pulsa Detener transmisión en Chrome para desconectar la TV.'
-const wrong='Elige la opción Ventana y selecciona Neko. Se descartó la captura.'
+const done=local('Capture stopped. Select Stop casting in Chrome to disconnect your TV.','Captura detenida. Si estás transmitiendo, pulsa Detener transmisión en Chrome para desconectar la TV.')
+const wrong=local('Select Window and choose Neko. The capture was discarded.','Elige la opción Ventana y selecciona Neko. Se descartó la captura.')
 async function select(){
   if(stream||pick.disabled)return
   const request=++revision
   pick.disabled=true
-  get('status').textContent='Esperando tu elección…'
+  get('status').textContent=local('Waiting for your selection…','Esperando tu elección…')
   try{
     const source=await navigator.mediaDevices.getDisplayMedia({
       video:{displaySurface:'window',frameRate:{ideal:30,max:60}},
@@ -173,7 +202,7 @@ async function select(){
   }catch(e){
     if(request!==revision)return
     const cancelled=e.name==='NotAllowedError'||e.name==='AbortError'
-    reset(cancelled?'Se canceló la selección o Chrome no tiene permiso. Puedes volver a intentarlo.':'No pudimos mostrar la ventana. Revisa los permisos de Chrome o prueba la alternativa de abajo.')
+    reset(cancelled?local('Selection canceled or Chrome lacks permission. Try again.','Se canceló la selección o Chrome no tiene permiso. Puedes volver a intentarlo.'):local('Could not show the window. Check Chrome permissions or try the alternative below.','No pudimos mostrar la ventana. Revisa los permisos de Chrome o prueba la alternativa de abajo.'))
   }
 }
 pick.addEventListener('click',select)
@@ -186,7 +215,7 @@ window.addEventListener('pagehide',()=>{if(stream||pick.disabled)reset()})
 if(!isSecureContext||typeof navigator.mediaDevices?.getDisplayMedia!=='function'){
   pick.hidden=true
   get('help').open=true
-  get('status').textContent='Este navegador no permite elegir una ventana. Prueba compartir pantalla desde Chrome.'
+  get('status').textContent=local('This browser cannot select a window. Try sharing your screen from Chrome.','Este navegador no permite elegir una ventana. Prueba compartir pantalla desde Chrome.')
 }
 </script>
 </body>

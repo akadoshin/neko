@@ -34,7 +34,7 @@ function setup(catalog={}){
       next[1].fn()
       await flush()
     }
-    assert.fail('Temporizadores de selección en bucle')
+    assert.fail('Selection timers looping')
   }
   const stats=scope.nekoRoutes
   function measure(key,height,load,extra={},series='serie'){
@@ -43,7 +43,7 @@ function setup(catalog={}){
   return {scope,plan:scope.NekoPlan,stats,router:scope.NekoRouting,measure,advance,alarms,network:scope.navigator}
 }
 
-test('La primera carga concede más tiempo a Calidad que a Fluidez sin bloquear el episodio disponible',async()=>{
+test('Quality gets more startup time than Smoothness without blocking ready episodes',async()=>{
   for(const [priority,grace] of [['smooth',110],['auto',480],['quality',950]]){
     const {plan,stats,advance,alarms}=setup({backups:pending})
     stats.priority=priority
@@ -63,7 +63,7 @@ test('La primera carga concede más tiempo a Calidad que a Fluidez sin bloquear 
   }
 })
 
-test('La búsqueda inicial sin vídeo listo caduca aunque no responda el catálogo',async()=>{
+test('Initial searches with no playable video expire even on catalog timeout',async()=>{
   const {plan,advance,alarms}=setup({episode:pending,backups:pending})
   let result
   const attempt=plan.open(av).take().then(row=>{result=row})
@@ -75,7 +75,7 @@ test('La búsqueda inicial sin vídeo listo caduca aunque no responda el catálo
   assert.equal(alarms.size,0)
 })
 
-test('Un resultado tardío sirve de respaldo sin interrumpir el episodio ya abierto',async()=>{
+test('Late results become backups without interrupting playback',async()=>{
   let offer
   const {plan,advance,alarms}=setup({backups:(_,cb)=>{offer=cb;return pending()}})
   const run=plan.open(jk)
@@ -89,7 +89,7 @@ test('Un resultado tardío sirve de respaldo sin interrumpir el episodio ya abie
   assert.equal(alarms.size,0)
 })
 
-test('Una edición resuelta se reutiliza, se ignoran repetidos, números erróneos y respuestas de otro título',async()=>{
+test('Reuse resolved editions and reject duplicates, wrong numbers and unrelated titles',async()=>{
   const calls=[]
   const {plan}=setup({
     backups:async(_,offer)=>{offer([sub,sub,jk,{...av,number:'2'}]);return [sub,jk,av,av]},
@@ -103,7 +103,7 @@ test('Una edición resuelta se reutiliza, se ignoran repetidos, números erróne
   assert.deepEqual(calls,[['serie','1','av']])
 })
 
-test('La preferencia DUB espera por el audio, recurre a SUB solo al inicio y conserva el idioma al recuperar',async()=>{
+test('DUB waits for audio, allows SUB at startup and preserves language on recovery',async()=>{
   let offer
   const {plan,stats,advance}=setup({backups:(_,cb)=>{offer=cb;return pending()}})
   stats.language='DUB'
@@ -125,7 +125,7 @@ test('La preferencia DUB espera por el audio, recurre a SUB solo al inicio y con
   assert.equal(other.stats.editions([jk,sub],'DUB').length,0)
 })
 
-test('La recuperación no cambia a una pista de canal con otro idioma',async()=>{
+test('Recovery never switches to a different channel language',async()=>{
   const yt={...jk,source:'yt',language:'Latino'}
   const {plan}=setup({backups:()=>[yt]})
   const run=plan.open(jk)
@@ -135,7 +135,7 @@ test('La recuperación no cambia a una pista de canal con otro idioma',async()=>
   assert.equal(run.canRetry('DUB'),false)
 })
 
-test('Elige por resolución, velocidad, estabilidad y fotogramas, con penalización temporal tras una caída',async()=>{
+test('Select by resolution, speed, stability and frames with temporary failure penalties',async()=>{
   const high={...av,embeds:{SUB:[embed(hostA)]}}
   const {plan,stats,measure,advance}=setup({backups:()=>[high,sub]})
   const a='av/sub/'+hostA,b='tio/sub/'+hostB
@@ -160,7 +160,7 @@ test('Elige por resolución, velocidad, estabilidad y fotogramas, con penalizaci
   assert.equal(stats.read(a),null)
 })
 
-test('Un mismo vídeo no se vuelve a cargar desde otra ficha y sus alternativas independientes se conservan',async()=>{
+test('Repeated videos stay loaded and independent alternatives remain available',async()=>{
   const same=embed(hostA)
   const other=embed(hostB)
   for(const remaining of [[],[other]]){
@@ -177,7 +177,7 @@ test('Un mismo vídeo no se vuelve a cargar desde otra ficha y sus alternativas 
   }
 })
 
-test('La precarga se comparte, se consume una vez, caduca y se descarta al limpiar',async()=>{
+test('Preloads are shared, single-use, expiring and cleared on reset',async()=>{
   const calls=[]
   const {plan,advance,network}=setup({backups:row=>{calls.push(row.number);return []}})
   const warm=number=>plan.warm({...jk,number})
@@ -208,7 +208,7 @@ test('La precarga se comparte, se consume una vez, caduca y se descarta al limpi
   assert.deepEqual(calls.slice(6),['4','5','6','7','4'])
 })
 
-test('El reproductor y el plan limitan la selección a enlaces integrables y métricas observadas',()=>{
+test('Player and plan accept only embeddable links and observed metrics',()=>{
   const {stats,router}=setup()
   const invalid=['http://www.mp4upload.com/embed/a','https://www.mp4upload.com:8080/embed/a',
     'https://user@www.mp4upload.com/embed/a','https://www.mp4upload.com.evil.invalid/embed/a',
@@ -225,7 +225,7 @@ test('El reproductor y el plan limitan la selección a enlaces integrables y mé
   assert.equal(attempt.sample({getVideoPlaybackQuality(){throw Error()}}).loss,undefined)
 })
 
-test('Si el usuario cambia a DUB, se omite el enlace agotado en ese idioma y se conserva la alternativa',async()=>{
+test('Switching to DUB skips exhausted links and retains alternatives',async()=>{
   const first={...av,embeds:{SUB:[embed(hostA)],DUB:[embed(hostB,'doblado')]}}
   const other=embed(hostA,'doblado2')
   const second={...tio,embeds:{DUB:[{url:'https://WWW.YOURUPLOAD.COM:443/embed/doblado#tiempo'},other]}}
@@ -241,7 +241,7 @@ test('Si el usuario cambia a DUB, se omite el enlace agotado en ese idioma y se 
   assert.equal(episode.canRetry('DUB'),false)
 })
 
-test('Las preferencias por idioma de cada ámbito son independientes y no se serializan',async()=>{
+test('Language preferences stay separate per scope and are never serialized',async()=>{
   const {stats,plan,router}=setup({
     episode:async(slug,number,source)=>({source,slug,number,embeds:{SUB:[embed(hostA)],EN:[embed(hostB)]}})
   })
@@ -263,7 +263,7 @@ test('Las preferencias por idioma de cada ámbito son independientes y no se ser
   assert.equal(restored.trackFor('jk'),'SUB')
 })
 
-test('Tras un fallo usa la mejor alternativa verificada y conserva el último enlace disponible',async()=>{
+test('Failure selects the best verified replacement and retains the last available link',async()=>{
   const high={...av,embeds:{SUB:[embed(hostA),embed('test.invalid')]}}
   const {plan,measure}=setup({backups:()=>[high,sub]})
   measure('av/sub/'+hostA,1080,1)
@@ -279,7 +279,7 @@ test('Tras un fallo usa la mejor alternativa verificada y conserva el último en
   assert.equal(await run.take('SUB'),null)
 })
 
-test('Un canal con varias pistas aporta el idioma solicitado y respeta episodios ausentes',async()=>{
+test('Multitrack channels respect requested language and missing episodes',async()=>{
   const yt={...jk,source:'yt',language:'Latino',tracks:{Latino:['a'],Subtitulado:['b']}}
   const {plan}=setup({backups:()=>[yt]})
   const run=plan.open(jk)
@@ -290,7 +290,7 @@ test('Un canal con varias pistas aporta el idioma solicitado y respeta episodios
   assert.equal(await another.take('SUB'),null)
 })
 
-test('Auto en cine prioriza el arranque interno sin mediciones y aprende de la calidad real',async()=>{
+test('Movie Auto prefers integrated startup without measurements and learns actual quality',async()=>{
   const movie={...jk,presentation:'film'}
   const copy={...av,embeds:{SUB:[embed(hostA)]}}
   const {plan,stats,measure}=setup({backups:()=>[copy]})
@@ -308,7 +308,7 @@ test('Auto en cine prioriza el arranque interno sin mediciones y aprende de la c
   assert.equal((await plan.open(movie).take()).source,'jk')
 })
 
-test('Una reserva descuenta solo la espera ya transcurrida con un candidato listo',async()=>{
+test('Standby deducts elapsed wait only while a candidate is ready',async()=>{
   for(const [priority,budget] of [['smooth',110],['auto',480],['quality',950]]){
     for(const elapsed of [50,budget,budget+1000]){
       let requests=0,choice
@@ -330,7 +330,7 @@ test('Una reserva descuenta solo la espera ya transcurrida con un candidato list
   }
 })
 
-test('La consulta pendiente sin candidato no gasta la ventana para elegir otra edición',async()=>{
+test('Pending queries without candidates preserve the edition selection window',async()=>{
   let resolveEpisode,offer,choice
   const {plan,advance,measure}=setup({
     backups:(_,callback)=>{offer=callback;return pending()},
@@ -350,7 +350,7 @@ test('La consulta pendiente sin candidato no gasta la ventana para elegir otra e
   assert.equal(choice.source,'tio')
 })
 
-test('Cambiar de audio o prioridad invalida el tiempo de espera de la precarga',async()=>{
+test('Audio or priority changes invalidate preload waiting time',async()=>{
   for(const changeAudio of [false,true]){
     let offer,choice
     const {plan,stats,advance}=setup({backups:(_,cb)=>{offer=cb;return pending()}})
@@ -369,7 +369,7 @@ test('Cambiar de audio o prioridad invalida el tiempo de espera de la precarga',
   }
 })
 
-test('El arranque de un visor reutilizado no infla la rapidez de la conexión original',()=>{
+test('Reused viewers do not inflate original connection speed',()=>{
   const {stats,measure}=setup()
   const a='av/sub/'+hostA,b='tio/sub/'+hostB
   const choices=[{key:a,native:true},{key:b,native:true}]
@@ -386,7 +386,7 @@ test('El arranque de un visor reutilizado no infla la rapidez de la conexión or
   assert.equal(stats.replacement(choices,new Set([b]),false).key,a)
 })
 
-test('La conmutación preventiva exige una muestra reciente y suficiente. El fallo duro permite cualquier nativo',async()=>{
+test('Preventive switching requires recent sufficient evidence while hard failures allow any native route',async()=>{
   const {stats,measure,advance}=setup()
   const key='jk/1/desu',choice={native:true,key}
   const select=()=>stats.replacement([choice],new Set(),true)
@@ -399,7 +399,7 @@ test('La conmutación preventiva exige una muestra reciente y suficiente. El fal
   assert.equal(stats.replacement([choice],new Set(),false),choice)
 })
 
-test('Con la misma espera total se penaliza la repetición de cortes incluso si la sesión estaba preparada',()=>{
+test('Equal total waiting penalizes repeated stalls even in prepared sessions',()=>{
   const {stats,measure}=setup()
   const a='av/sub/'+hostA,b='tio/sub/'+hostB
   const choices=[{key:a,native:true},{key:b,native:true}]
@@ -418,7 +418,7 @@ test('Con la misma espera total se penaliza la repetición de cortes incluso si 
   assert.equal(stats.replacement(choices,new Set(),true),undefined)
 })
 
-test('El recuento de cortes ignora la espera inicial, las pausas y los saltos',()=>{
+test('Stall counts exclude startup, pauses and seeks',()=>{
   const {router}=setup()
   let now=0
   const attempt=router.attempt(()=>now)
@@ -442,7 +442,7 @@ test('El recuento de cortes ignora la espera inicial, las pausas y los saltos',(
   assert.equal(attempt.sample(null).wait,1.25)
 })
 
-test('Conserva la compatibilidad de muestras anteriores, persiste el tipo de arranque y rechaza marcas corruptas',()=>{
+test('Legacy measurements remain compatible, startup type persists and corrupt marks are rejected',()=>{
   const {router}=setup()
   const key='av/sub/'+hostA
   const sample={at:Date.now(),height:1080,load:4,play:60,wait:0,fail:false}
@@ -458,7 +458,7 @@ test('Conserva la compatibilidad de muestras anteriores, persiste el tipo de arr
   assert.equal(restored.read(key).load,4)
   assert.ok(restored.read(key).repeats>0)
 })
-test('Un canal integrado con la pista elegida precede al cambio automático de idioma',async()=>{
+test('An integrated channel in the chosen language precedes automatic language changes',async()=>{
   const yt={...jk,source:'yt',language:'Subtitulado',tracks:{Subtitulado:['a'],Latino:['b']}}
   const {plan,stats}=setup({backups:()=>[yt]})
   stats.language='DUB'
@@ -471,7 +471,7 @@ test('Un canal integrado con la pista elegida precede al cambio automático de i
   assert.equal((await run.take('SUB')).source,'jk')
 })
 
-test('Un enlace caducado se retira sin otra apertura, limpiar y consumir cancelan el temporizador',async()=>{
+test('Expired links close without reopening and clearing or consuming cancels the timer',async()=>{
   const {plan,advance,alarms}=setup()
   plan.warm(jk)
   await flush()
@@ -484,7 +484,7 @@ test('Un enlace caducado se retira sin otra apertura, limpiar y consumir cancela
   assert.equal(alarms.size,0)
 })
 
-test('Calentar en segundo plano no inicia consultas y un cambio de red invalida las preparadas',async()=>{
+test('Background warmup starts no queries and network changes invalidate prepared results',async()=>{
   let calls=0
   const doc={hidden:true}
   const listeners={}
@@ -503,7 +503,7 @@ test('Calentar en segundo plano no inicia consultas y un cambio de red invalida 
   await scope.NekoPlan.open(jk).take()
   assert.equal(calls,2)
 })
-test('La misma ruta no basta si el catálogo identifica otra obra u otro episodio',async()=>{
+test('Matching paths alone cannot override distinct catalog titles or episodes',async()=>{
   const episode={...av,id:'10',episodeId:'102'}
   for(const altered of [{id:'11'},{episodeId:'103'}]){
     const {plan}=setup({episode:async()=>({...episode,...altered,embeds:dub.embeds})})
@@ -512,7 +512,7 @@ test('La misma ruta no basta si el catálogo identifica otra obra u otro episodi
   const {plan}=setup({episode:async()=>({...episode,id:10,episodeId:102,embeds:dub.embeds})})
   assert.equal((await plan.open(episode).take()).source,'av')
 })
-test('Un cambio de identificador invalida la precarga sin afectar el destino solicitado',async()=>{
+test('Identifier changes invalidate preload without changing destination',async()=>{
   const original={...jk,id:'5',episodeId:'14'}
   for(const change of [{id:'6'},{episodeId:'15'}]){
     const {plan}=setup()
@@ -524,7 +524,7 @@ test('Un cambio de identificador invalida la precarga sin afectar el destino sol
   }
 })
 
-test('La red limitada impide calentar la ficha y permite abrir el episodio de forma expresa',async()=>{
+test('Constrained networks disable card warmup but allow explicit playback',async()=>{
   let requests=0
   const {plan,scope,alarms}=setup({backups:async()=>{requests++;return []}})
   scope.nekoLimitPrefetch=true

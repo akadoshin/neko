@@ -1,4 +1,4 @@
-/* Ejecutar con Node y WebKit de Playwright. No abre páginas de terceros. */
+/* Run with Node and Playwright WebKit. No third-party pages are opened. */
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -18,7 +18,7 @@ function install() {
   let minutes = 0
   globalThis.webkit = {messageHandlers:{neko:{postMessage:packet=>{
     if (packet.action !== 'phoneSleep') return
-    if (packet.session !== nekoSession || packet.profileID !== profileBook.active) throw Error('Perfil o sesión incorrectos')
+    if (packet.session !== nekoSession || packet.profileID !== profileBook.active) throw Error('Incorrect profile or session')
     if (packet.value !== 'state') {
       timers.push(packet.value)
       minutes = packet.value
@@ -85,7 +85,7 @@ async function test(browser,width,height) {
     assert.deepEqual(await p.evaluate(()=>[media().paused,media().currentTime]),[true,10])
     assert.deepEqual(await p.evaluate(()=>errors),[])
     assert.deepEqual(failures,[])
-    console.log('OK',width,height,'temporizador, recuperación, cancelación, miniatura y salto en pausa')
+    console.log('OK',width,height,'timer, recovery, cancellation, floating player and paused seeking')
   } finally {await p.close()}
 }
 

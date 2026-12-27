@@ -264,7 +264,7 @@ html.still .backdrop,html.still .backdrop * {animation:none!important;transition
   .backdrop .chapter:is(:hover,:focus-visible) :is(.chapter-image,.chapter-image img) {transform:none}
 }
 
-/* Ficha de serie. Las viñetas son fotogramas de fondo y la portada se conserva completa. */
+/* Series details. Background panels use stills and the full cover stays visible. */
 .backdrop .sheet:not(.cinema) .detail-art:has(.nd-print img) {
   --nd-width:clamp(147px,min(18vw,26vh),245px);
   --nd-right:clamp(66px,7vw,114px);

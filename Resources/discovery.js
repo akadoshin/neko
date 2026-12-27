@@ -1,5 +1,6 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const views=Object.freeze({search:'index',saved:'shelf',trending:'pulse',similar:'connections'})
   const text=s=>typeof s==='string'?s.trim():''
   const symbols={index:'catalog',shelf:'bookmark',pulse:'flame',connections:'deck'}
@@ -17,7 +18,7 @@
         card.classList.remove('mk-spot')
         face.querySelector('.mk-label')?.remove()
       }
-      // Conservar la imagen original con sus controles de privacidad y carga diferida.
+      // Preserve the original image, privacy controls and lazy loading.
       const image=face.querySelector('img')
       const cover=el('span','mk-jacket')
       cover.setAttribute('aria-hidden','true')
@@ -25,15 +26,15 @@
       if(image)cover.append(image)
       face.prepend(cover)
       if(view==='index'){
-        const exact=text(row.reason)==='Coincide con tu búsqueda'
+        const exact=text(row.reason)===uiText('Coincide con tu búsqueda')
         const number=el('span','mk-index-no',String(i+1).padStart(2,'0'))
         number.setAttribute('aria-hidden','true')
-        const ordinal='Resultado '+(i+1)+' de '+cards.length
-        card.setAttribute('aria-label',ordinal+(exact?' · Coincide con tu búsqueda':''))
+        const ordinal=uiText('Resultado ')+(i+1)+uiText(' de ')+cards.length
+        card.setAttribute('aria-label',ordinal+(exact?uiText(' · Coincide con tu búsqueda'):''))
         if(exact){
           card.dataset.match='exact'
           const match=el('span','mk-index-match')
-          match.append(icon('search',13),el('span','','Coincidencia exacta'))
+          match.append(icon('search',13),el('span','',uiText('Coincidencia exacta')))
           label.before(match)
         }
         card.prepend(number)
@@ -44,16 +45,16 @@
         link.setAttribute('aria-hidden','true')
         link.append(icon(glyph,16))
         card.prepend(link)
-        // Solo omitir un título repetido si la respuesta ya identifica la misma referencia.
-        if(query&&text(turn.answer).includes(query)&&note.startsWith('Comparte ')&&note.endsWith(' con '+query)){
-          reason.textContent=note.slice(0,-(' con '+query).length)
+        // Omit a repeated title only when the response already identifies the same reference.
+        if(query&&text(turn.answer).includes(query)&&note.startsWith(uiText('Comparte '))&&note.endsWith(uiText(' con ')+query)){
+          reason.textContent=note.slice(0,-(uiText(' con ')+query).length)
         }
       }else if(view==='pulse'){
-        // El orden personalizado de Mika no equivale a una posición en AniList.
+        // Mika's personalized order is independent of AniList rankings.
         const rank=row.trendRank
         const marker=el('span','mk-trend-rank')
         if(Number.isInteger(rank)&&rank>=1&&rank<=24){
-          const position='Puesto '+rank+' en la lista de tendencias de AniList'
+          const position=uiText('Puesto ')+rank+uiText(' en la lista de tendencias de AniList')
           card.dataset.rank=String(rank)
           marker.textContent='#'+rank
           face.title=[face.title,position].filter(Boolean).join(' · ')

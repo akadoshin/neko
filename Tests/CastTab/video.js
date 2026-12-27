@@ -1,5 +1,5 @@
 'use strict'
-// Fuente de prueba en memoria. No se abre el selector de ventanas.
+// In-memory test source. The window picker stays closed.
 const canvas=document.createElement('canvas')
 canvas.width=320
 canvas.height=180
@@ -10,7 +10,7 @@ let surface='window'
 const originalSettings=track.getSettings.bind(track)
 track.getSettings=()=>({...originalSettings(),displaySurface:surface})
 Object.defineProperty(navigator,'mediaDevices',{value:{getDisplayMedia:async()=>fixture}})
-// PRUEBAS
+// TESTS
 ;(async()=>{
   const output=document.createElement('output')
   output.id='testResult'
@@ -27,16 +27,16 @@ Object.defineProperty(navigator,'mediaDevices',{value:{getDisplayMedia:async()=>
     el('pick').click()
     const v=el('picture')
     for(let i=0; i<65&&(v.hidden||v.readyState<2); i++)await frame()
-    ok(!v.hidden&&v.srcObject===fixture,'renderizado de MediaStream local')
-    ok(v.videoWidth===320&&v.videoHeight===180&&!v.paused&&v.muted,'imagen real sin audio')
+    ok(!v.hidden&&v.srcObject===fixture,'local MediaStream rendering')
+    ok(v.videoWidth===320&&v.videoHeight===180&&!v.paused&&v.muted,'real image without audio')
     el('clean').click()
     await frame()
-    ok(v.clientWidth===innerWidth&&v.clientHeight===innerHeight,'reproducción sin controles')
+    ok(v.clientWidth===innerWidth&&v.clientHeight===innerHeight,'playback without controls')
     surface='monitor'
     await new Promise(r=>setTimeout(r,1150))
-    ok(v.srcObject===null&&v.hidden&&track.readyState==='ended','interrupción si cambia la superficie')
-    output.textContent='OK '+n+' · MediaStream de lienzo local'
-  }catch(e){output.textContent='FALLO '+e.message}
+    ok(v.srcObject===null&&v.hidden&&track.readyState==='ended','interruption if the surface changes')
+    output.textContent='OK '+n+' · Local canvas MediaStream'
+  }catch(e){output.textContent='FAIL '+e.message}
   track.stop()
   document.body.replaceChildren(output)
 })()

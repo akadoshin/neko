@@ -57,7 +57,7 @@ private final class OffscreenWindow:NSWindow {
                 """,baseURL:nil)
                 try await Task.sleep(for:.milliseconds(600))
                 let result=try await view.callAsyncJavaScript("return await runAll()",arguments:[:],in:nil,contentWorld:.page)
-                print(result ?? "Sin resultados")
+                print(result ?? "No results")
                 var rows=(result as? String ?? "").split(separator:"\n").map(String.init)
                 let captures=ProcessInfo.processInfo.environment["NEKO_MINI_CAPTURES"]
                 for width in [960,860,720,480,390,320] {
@@ -67,8 +67,8 @@ private final class OffscreenWindow:NSWindow {
                     for scene in scenes {
                         let report=try await view.callAsyncJavaScript("""
                             try {return await checkMini(size, scene, embed)}
-                            catch(e){return 'FALLO  '+scene+' en '+size+' · '+e.message}
-                            """, arguments:["size":width,"scene":scene,"embed":embed],in:nil,contentWorld:.page) as? String ?? "FALLO sin resultado"
+                            catch(e){return 'FAIL  '+scene+' at '+size+' · '+e.message}
+                            """, arguments:["size":width,"scene":scene,"embed":embed],in:nil,contentWorld:.page) as? String ?? "FAIL no result"
                         rows.append(report)
                         print(report)
                         if let captures {
@@ -92,8 +92,8 @@ private final class OffscreenWindow:NSWindow {
                     if scene=="mini" {window.setContentSize(NSSize(width:320,height:180))}
                     let report=try await view.callAsyncJavaScript("""
                         try {return await checkLocal(url,scene)}
-                        catch(e){return 'FALLO  '+scene+' local · '+e.message}
-                        """,arguments:["url":url.absoluteString,"scene":scene],in:nil,contentWorld:.page) as? String ?? "FALLO sin resultado"
+                        catch(e){return 'FAIL  '+scene+' local · '+e.message}
+                        """,arguments:["url":url.absoluteString,"scene":scene],in:nil,contentWorld:.page) as? String ?? "FAIL no result"
                     rows.append(report)
                     print(report)
                     if let captures {
@@ -106,7 +106,7 @@ private final class OffscreenWindow:NSWindow {
                 handler.revoke()
                 window.orderOut(nil)
                 let good=rows.filter{$0.hasPrefix("OK ")}.count
-                print("Pruebas superadas \(good)/\(rows.count). Navegaciones externas bloqueadas \(guardrail.blocked).")
+                print("Tests passed \(good)/\(rows.count). External navigations blocked \(guardrail.blocked).")
                 guard !rows.isEmpty,good==rows.count,guardrail.blocked==0 else { exit(1) }
                 exit(0)
             }catch{print((error as NSError).userInfo);exit(2)}

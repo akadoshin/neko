@@ -15,7 +15,7 @@
     })
     return index={docs,facets}
   }
-  // Distancia de una inserción, pérdida, sustitución o transposición adyacente.
+  // Allow one insertion, deletion, substitution or adjacent transposition.
   function near(a,b){
     if(Math.abs(a.length-b.length)>1)return false
     let i=0
@@ -24,8 +24,8 @@
     if(a.length<b.length)return b.slice(i+1)===a.slice(i)
     return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&b[i]===a[i+1]&&a.slice(i+2)===b.slice(i+2)
   }
-  // El mismo alcance de negación se aplica a etiquetas y palabras de trama.
-  // «No recuerdo» no elimina la pista que viene después de «recuerdo».
+  // Use the same negation scope for tags and plot words.
+  // “No recuerdo” should preserve the clue that follows “recuerdo”.
   const exclusion=/(?:^| )(?:sin|excepto|menos|no(?: era| eran| son| es| hay| tiene)?|not|without) (?:un |una |los |las |el |la |the |a |an )?$/
   const excluded=(q,i)=>exclusion.test(q.slice(0,i))
   function detect(q,facets){
@@ -83,8 +83,8 @@
     }
     return found.sort((a,b)=>b.score-a.score||a.id-b.id)
   }
-  // El cruce con las sinopsis reutiliza una sola detección, incluso cuando
-  // una obra no entra entre los diez primeros resultados por etiquetas.
+  // Reuse one detection pass when matching synopses, even for works
+  // outside the top ten tag results.
   function select(text,format,year,ids=[]){
     const wanted=new Set(ids)
     return rank(text,format,year).filter((row,i)=>i<10||wanted.has(row.id))

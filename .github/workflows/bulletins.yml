@@ -1,4 +1,4 @@
-name: Actualizar calendario y tendencias
+name: Refresh schedule and trends
 on:
   schedule:
     - cron: '13,43 * * * *'
@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: Deploy
-      - name: Publicar dos resúmenes de datos públicos
+      - name: Publish two public data summaries
         run: node Deploy/refresh.mjs
         env:
           NEKO_BULLETIN: ${{ secrets.NEKO_BULLETIN }}

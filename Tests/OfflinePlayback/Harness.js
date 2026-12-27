@@ -29,7 +29,7 @@
       if(failures.length)break
       await delay(70)
     }
-    test(false,name+' (estado '+q('.np-player')?.dataset.mode+', vídeo '+q('video')?.readyState+')')
+    test(false,name+'  (state '+q('.np-player')?.dataset.mode+', video'+q('video')?.readyState+')')
   }
   const passed=[]
   const mode=()=>q('.np-player')?.dataset.mode
@@ -59,8 +59,8 @@
     return q('video')
   }
   const close=v=>{
-    test(closeMovie(true)===false,'No se reserva la sesión local al salir')
-    test(!q('video')&&!q('.np-player')&&v.paused&&!v.hasAttribute('src'),'Se retira el vídeo y se libera el medio')
+    test(closeMovie(true)===false,'Leaving releases local session')
+    test(!q('video')&&!q('.np-player')&&v.paused&&!v.hasAttribute('src'),'Video removed and media released')
   }
   globalThis.runTest=async(operation,url)=>{
     try{
@@ -68,61 +68,61 @@
         await sceneTest(url)
       }else if(operation==='film'){
         const v=mount(url,6)
-        await until(()=>mode()==='media'&&v.currentTime>6.15&&!v.paused,'Continuar una película en su posición real')
-        await until(()=>v.getVideoPlaybackQuality().totalVideoFrames>0,'El reproductor decodifica H.264')
-        test(v.currentSrc===url&&v.videoWidth===640&&v.videoHeight===360&&Math.abs(v.duration-40)<.1,'Dimensiones y duración del fichero real')
-        test(q('.np-player').dataset.source==='local'&&!q('iframe')&&!q('.np-next')&&!q('.np-prev'),'Modo local sin iframe ni episodios para películas')
-        test(q('.np-quality').textContent.includes('Sin conexión')&&q('.np-details').textContent==='Descargas','Botones de almacenamiento y calidad locales')
-        test(last('pulse')?.privateVideo===true&&last('pulse').title==='Vídeo privado','El control del sistema recibe solo un título neutro')
+        await until(()=>mode()==='media'&&v.currentTime>6.15&&!v.paused,'Continue movie at actual position')
+        await until(()=>v.getVideoPlaybackQuality().totalVideoFrames>0,'Player decodes H.264')
+        test(v.currentSrc===url&&v.videoWidth===640&&v.videoHeight===360&&Math.abs(v.duration-40)<.1,'Real file dimensions and runtime')
+        test(q('.np-player').dataset.source==='local'&&!q('iframe')&&!q('.np-next')&&!q('.np-prev'),'Offline movies omit frames and episodes')
+        test(q('.np-quality').textContent.includes('Sin conexión')&&q('.np-details').textContent==='Descargas','Local storage and quality buttons')
+        test(last('pulse')?.privateVideo===true&&last('pulse').title==='Vídeo privado','System controls receive only a neutral title')
         click('play')
-        await until(()=>v.paused&&last('localProgress')?.seconds>=6,'La pausa guarda el progreso')
+        await until(()=>v.paused&&last('localProgress')?.seconds>=6,'Pause saves progress')
         const position=v.currentTime
         await delay(250)
-        test(Math.abs(v.currentTime-position)<.05&&last('localProgress').id==='first'&&last('localProgress').lease==='transient','Posición estable asociada a la copia y a la sesión')
+        test(Math.abs(v.currentTime-position)<.05&&last('localProgress').id==='first'&&last('localProgress').lease==='transient','Stable position tied to copy and session')
         click('forward')
-        await until(()=>!v.seeking&&v.paused&&Math.abs(v.currentTime-position-10)<.15,'Avanzar diez segundos en pausa')
+        await until(()=>!v.seeking&&v.paused&&Math.abs(v.currentTime-position-10)<.15,'Seek forward ten seconds while paused')
         click('rewind')
-        await until(()=>!v.seeking&&Math.abs(v.currentTime-position)<.15,'Retroceder diez segundos')
+        await until(()=>!v.seeking&&Math.abs(v.currentTime-position)<.15,'Rewind ten seconds')
         goto(29)
-        await until(()=>!v.seeking&&Math.abs(last('localProgress').seconds-29)<.15,'La barra guarda un salto al segundo 29')
-        test(q('.np-progress').getAttribute('aria-valuetext')==='0:29 de 0:40','Posición y duración accesibles')
+        await until(()=>!v.seeking&&Math.abs(last('localProgress').seconds-29)<.15,'Timeline saves seek to second 29')
+        test(q('.np-progress').getAttribute('aria-valuetext')==='0:29 de 0:40','Accessible position and duration')
         click('settings')
-        test(q('.np-panel').textContent.includes('Archivo local')&&!q('.np-panel').textContent.includes('Prioridad'),'El panel no permite elegir servidores')
+        test(q('.np-panel').textContent.includes('Archivo local')&&!q('.np-panel').textContent.includes('Prioridad'),'Panel excludes server selection')
         click('download')
-        test(received('downloads').length===1&&!received('download').length,'El botón vuelve a Descargas sin volver a guardar')
+        test(received('downloads').length===1&&!received('download').length,'Button returns to Downloads without saving again')
         transport('toggle')
-        await until(()=>!v.paused&&v.currentTime>29.2,'Reanudar con el control de transporte')
+        await until(()=>!v.paused&&v.currentTime>29.2,'Resume via transport controls')
         transport('pause')
-        await until(()=>v.paused,'Pausar desde el control de transporte')
+        await until(()=>v.paused,'Pause via transport controls')
         click('play')
         goto(39.4)
-        await until(()=>mode()==='ended'&&last('localProgress').seconds===v.duration,'Completar la película y notificar su duración')
-        test(received('finished').length===1&&q('.np-finale').textContent.includes('Fin de la película'),'Mostrar el final de película una sola vez')
+        await until(()=>mode()==='ended'&&last('localProgress').seconds===v.duration,'Movie completion reports runtime')
+        test(received('finished').length===1&&q('.np-finale').textContent.includes('Fin de la película'),'Show movie ending once')
         click('secondary')
-        await until(()=>mode()==='media'&&!v.paused&&v.currentTime<3,'Volver a ver desde el principio')
+        await until(()=>mode()==='media'&&!v.paused&&v.currentTime<3,'Replay from start')
         close(v)
         const count=events.length
         transport('toggle')
         await delay(320)
-        test(events.length===count,'No quedan controles activos ni envíos después de cerrar')
+        test(events.length===count,'No active controls or messages after closing')
       }else if(operation==='series'){
         const v=mount(url,37,'series')
-        await until(()=>mode()==='media'&&v.currentTime>37,'Abrir episodio sin precargar servidores')
-        test(!q('.np-next').hidden,'Siguiente episodio disponible')
+        await until(()=>mode()==='media'&&v.currentTime>37,'Open episode without preloading servers')
+        test(!q('.np-next').hidden,'Next episode available')
         goto(39.4)
-        await until(()=>last('localPlay')?.id==='second','La reproducción automática solicita la siguiente copia local')
-        test(received('localPlay').length===1&&!last('localPlay').restart,'Se solicita una sola vez y se conserva el progreso')
+        await until(()=>last('localPlay')?.id==='second','Autoplay requests next local copy')
+        test(received('localPlay').length===1&&!last('localPlay').restart,'One request with progress preserved')
         close(v)
       }else{
         const v=mount(url)
-        await until(()=>mode()==='error','Mostrar un error local con un permiso '+operation)
-        test(q('.np-message').textContent.includes('No se pudo abrir la copia')&&!v.hasAttribute('src'),'Descartar el medio inválido sin cambiar a la red')
+        await until(()=>mode()==='error','Show local error with permission '+operation)
+        test(q('.np-message').textContent.includes('No se pudo abrir la copia')&&!v.hasAttribute('src'),'Discard invalid media without network fallback')
         click('primary')
-        test(last('exit')===undefined&&received('exit').length>0,'Volver desde el estado de error')
+        test(last('exit')===undefined&&received('exit').length>0,'Return from error state')
         close(v)
       }
       await delay(80)
-      test(!JSON.stringify(events).includes('neko-media:')&&!failures.length&&!q('iframe'),'Sin URL en los mensajes, accesos externos ni marcos')
+      test(!JSON.stringify(events).includes('neko-media:')&&!failures.length&&!q('iframe'),'Messages exclude URLs, external requests and frames')
       return {passed:passed.splice(0)}
     }catch(error){
       return {passed:passed.splice(0),error:String(error)+' '+error.stack}

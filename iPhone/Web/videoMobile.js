@@ -1,7 +1,8 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
 
-  // El reloj pertenece al reproductor nativo y sobrevive a los cambios de episodio.
+  // The native player owns the clock, which persists across episode changes.
   function timer(player, panel, signal) {
     const bridge = globalThis.webkit?.messageHandlers?.neko
     if (!bridge || !globalThis.nekoSession || !globalThis.profileBook?.active) return
@@ -13,7 +14,7 @@
     const title = document.createElement('summary')
     const status = document.createElement('span')
     status.setAttribute('aria-live', 'polite')
-    title.append(nekoIcon('clock', 20), 'Temporizador', status, nekoIcon('right', 15))
+    title.append(nekoIcon('clock', 20), uiText('Temporizador'), status, nekoIcon('right', 15))
     const choices = document.createElement('div')
     choices.className = 'np-choices'
     const options = new Map()
@@ -22,8 +23,8 @@
       button.type = 'button'
       button.className = 'np-choice'
       const label = document.createElement('span')
-      label.textContent = minutes === 0 ? 'Desactivar' : minutes === -1 ? 'Al terminar' : minutes + ' min'
-      button.setAttribute('aria-label', minutes === 0 ? 'Cancelar temporizador' : minutes === -1 ? 'Parar al terminar este vídeo' : 'Pausar en ' + minutes + ' minutos')
+      label.textContent = minutes === 0 ? uiText('Desactivar') : minutes === -1 ? uiText('Al terminar') : minutes + ' min'
+      button.setAttribute('aria-label', minutes === 0 ? uiText('Cancelar temporizador') : minutes === -1 ? uiText('Parar al terminar este vídeo') : uiText('Pausar en ') + minutes + uiText(' minutos'))
       button.append(label)
       button.addEventListener('click', () => {
         post(minutes)
@@ -42,8 +43,8 @@
     }
     function paint({minutes, deadline}) {
       if (!options.has(minutes) || (minutes > 0 && !Number.isFinite(deadline))) return
-      status.textContent = minutes === 0 ? 'Apagado' : minutes === -1 ? 'Al terminar' :
-        'Pausa ' + new Date(deadline).toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'})
+      status.textContent = minutes === 0 ? uiText('Apagado') : minutes === -1 ? uiText('Al terminar') :
+        (globalThis.NekoLocale?.english ? uiText('Pausa a las ') : uiText('Pausa ')) + new Date(deadline).toLocaleTimeString(globalThis.NekoLocale?.english?'en-US':'es', {hour:'2-digit', minute:'2-digit'})
       group.toggleAttribute('data-active', minutes !== 0)
       refresh()
       for (const [value, button] of options) button.setAttribute('aria-pressed', String(value === minutes))
@@ -55,7 +56,7 @@
     return refresh
   }
 
-  // Cada montaje tiene su propio AbortSignal, incluso cuando se reutiliza el vídeo.
+  // Each mount gets its own AbortSignal, even when reusing the video.
   function attach(player, getMedia, showUI, signal, notice) {
     const button = player.querySelector('.np-mini')
     const pip = 'picture-in-picture'
@@ -65,7 +66,7 @@
     if (together && !together.hidden) {
       const shortcuts = document.createElement('div')
       shortcuts.className = 'np-mobile-actions'
-      together.title = 'Ver juntos'
+      together.title = uiText('Ver juntos')
       together.setAttribute('aria-label', together.title)
       together.removeAttribute('aria-keyshortcuts')
       together.append(document.createTextNode(together.title))
@@ -73,18 +74,18 @@
       shortcuts.append(together)
       const download = panel.querySelector('.np-download')
       if (download) {
-        download.querySelector('span').textContent = player.querySelector('video.np-episode') ? 'Descargas' : 'Descargar'
+        download.querySelector('span').textContent = player.querySelector('video.np-episode') ? uiText('Descargas') : uiText('Descargar')
         shortcuts.append(download)
       }
       panel.querySelector('.np-panel-head').after(shortcuts)
     }
     const nativeOutput = player.querySelector('.np-outputs-more')
     if (nativeOutput) {
-      nativeOutput.querySelector('strong').textContent = 'Salida del iPhone'
-      nativeOutput.querySelector('small').textContent = 'Elegir un destino de audio o vídeo'
+      nativeOutput.querySelector('strong').textContent = uiText('Salida del iPhone')
+      nativeOutput.querySelector('small').textContent = uiText('Elegir un destino de audio o vídeo')
     }
 
-    // Un adaptador remoto por mensajes no es un HTMLVideoElement.
+    // A remote message adapter is distinct from an HTMLVideoElement.
     function presentation() {
       const video = getMedia()
       if (player.dataset.mode !== 'media' || !video?.isConnected ||
@@ -120,7 +121,7 @@
       const state = presentation()
       button.toggleAttribute('data-pip', !!state)
       button.setAttribute('aria-pressed', String(!!state?.active))
-      button.title = state?.active ? 'Volver al reproductor' : 'Imagen dentro de imagen'
+      button.title = state?.active ? uiText('Volver al reproductor') : uiText('Imagen dentro de imagen')
       button.setAttribute('aria-label', button.title)
       button.removeAttribute('aria-keyshortcuts')
     }
@@ -128,13 +129,13 @@
     async function togglePiP() {
       const state = presentation()
       if (!state) {
-        notice?.('Este vídeo no admite imagen dentro de imagen.')
+        notice?.(uiText('Este vídeo no admite imagen dentro de imagen.'))
         return
       }
       try {
         await state.change()
       } catch {
-        if (!signal.aborted) notice?.('No se pudo cambiar a la ventana flotante.')
+        if (!signal.aborted) notice?.(uiText('No se pudo cambiar a la ventana flotante.'))
       }
       if (!signal.aborted) refresh()
     }
@@ -143,8 +144,8 @@
       togglePiP()
     }, {capture:true, signal})
 
-    // Conserva los controles de Neko si WebKit admite pantalla completa de elementos.
-    // El gesto de usuario debe llegar directamente a la API, sin pasar por Swift.
+    // Keep Neko’s controls when WebKit supports fullscreen elements.
+    // Pass the user gesture directly to the API without going through Swift.
     const syncFull = () => window.dispatchEvent(new Event('neko-full'))
     let changing = false
     async function toggleFull() {
@@ -166,9 +167,9 @@
         const video = getMedia()
         if (video?.webkitDisplayingFullscreen) video.webkitExitFullscreen()
         else if (video?.webkitEnterFullscreen && video.webkitSupportsFullscreen !== false) video.webkitEnterFullscreen()
-        else notice?.('Gira el iPhone para ver el vídeo en horizontal.')
+        else notice?.(uiText('Gira el iPhone para ver el vídeo en horizontal.'))
       } catch {
-        if (!signal.aborted) notice?.('Gira el iPhone para ver el vídeo en horizontal.')
+        if (!signal.aborted) notice?.(uiText('Gira el iPhone para ver el vídeo en horizontal.'))
       } finally {
         changing = false
         if (!signal.aborted) {
@@ -191,7 +192,7 @@
 
     function cleanLabel(node) {
       const label = node.getAttribute('aria-label')
-      const short = label?.replace(/\s+\((?:⌘⇧)?(?:[A-Z]|espacio|Esc)\)$/, '')
+      const short = label?.replace(/\s+\((?:⌘⇧)?(?:[A-Z]|espacio|space|esc)\)$/i, '')
       if (short && label !== short) node.setAttribute('aria-label', short)
     }
     for (const node of player.querySelectorAll('button[aria-label]')) cleanLabel(node)
@@ -209,7 +210,7 @@
     }, {once:true})
     refresh()
 
-    // Un toque recupera los controles sin pausar. Dos en un lateral saltan diez segundos.
+    // One tap restores controls without pausing. Double-tap either side to skip ten seconds.
     let lastTap = 0, lastSide, hidden
     player.addEventListener('pointerdown', () => {
       hidden = player.classList.contains('np-idle')
@@ -224,8 +225,8 @@
       const x = (event.clientX - rect.left) / rect.width
       const side = x < .35 ? 'rewind' : x > .65 ? 'forward' : ''
       const paused = player.classList.contains('np-paused')
-      // En pausa el centro sigue reanudando. El primer toque lateral debe
-      // esperar al segundo sin iniciar la reproducción ni ocultar los mandos.
+      // While paused, a center tap still resumes playback. After the first
+      // side tap, wait for a second without resuming playback or hiding controls.
       if (paused && !side) {
         lastTap = 0
         return

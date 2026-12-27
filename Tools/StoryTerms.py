@@ -1,4 +1,4 @@
-"""Índice de presencia de términos de sinopsis inglesas, sin frases ni posiciones."""
+"""Index individual terms in English synopses without phrases or positions."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -66,14 +66,14 @@ def vocabulary(summary):
 
 
 def editions():
-    # Las filas de StoryTags ya cumplieron los filtros del catálogo y de sus etiquetas.
+    # StoryTags rows already passed the catalog and tag filters.
     resource = (ROOT/'Resources/story-tags.js').read_text(encoding='utf-8')
     allowed = {i:(name,year,kind) for i,name,year,kind,_ in json.loads(resource.split('=>',1)[1])}
     uri = (ROOT/'Resources/NekoIndex.sqlite').as_uri() + '?mode=ro&immutable=1'
     with closing(sqlite3.connect(uri,uri=True)) as db:
         date = db.execute("SELECT value FROM meta WHERE name='date'").fetchone()[0]
         if '· '+date+' ·' not in resource.splitlines()[0]:
-            raise ValueError('StoryTags y NekoIndex pertenecen a ediciones diferentes')
+            raise ValueError('StoryTags and NekoIndex belong to different releases')
         rows = db.execute("""SELECT f.id,f.mal,f.yr,f.kind,json_extract(c.json,'$.title')
             FROM facts f JOIN cards c USING(id)
             WHERE f.mal>0 AND f.links>=2 AND f.yr>1900 AND f.status!='upcoming'""")
@@ -82,7 +82,7 @@ def editions():
             if rid not in allowed:
                 continue
             if allowed[rid] != (title,year,tags.FORMATS.get(kind)):
-                raise ValueError('No coincide la edición de StoryTags')
+                raise ValueError('StoryTags release mismatch')
             key = (mal,year,kind)
             result[key] = rid if key not in result else None
     return date, result
@@ -102,7 +102,7 @@ def identity(row):
 
 def project(source):
     if sha256(source.read_bytes()).hexdigest()!=REVIEWED:
-        raise ValueError('Se requiere la instantánea revisada de anime-dataset-2023.csv')
+        raise ValueError('Use the reviewed snapshot of anime-dataset-2023.csv')
     date,lookup = editions()
     documents = {}
     baseline = set()
@@ -118,11 +118,11 @@ def project(source):
             if len(words)<4:
                 continue
             if rid in documents:
-                raise ValueError('Edición duplicada en la fuente')
+                raise ValueError('Duplicate edition in the source')
             documents[rid] = words
             if row['Rating'] in RATINGS:
                 baseline.add(rid)
-    # Ampliar la cobertura sin cambiar el vocabulario seleccionado para la colección base.
+    # Extend coverage while keeping the vocabulary selected for the base collection.
     counts = Counter(w for rid in baseline for w in documents[rid])
     records = []
     for rid,words in sorted(documents.items()):
@@ -135,12 +135,12 @@ def project(source):
 def write(source,target):
     date,records = project(source)
     if not records:
-        raise ValueError('No quedan documentos válidos')
+        raise ValueError('No valid documents remain')
     payload=json.dumps(records,ensure_ascii=True,separators=(',',':'))
     target.write_text(f'// anime-dataset-2023.csv · NekoIndex {date} · Tools/StoryTerms.md\n'
                       f';globalThis.NekoStoryTerms=()=>{payload}\n',encoding='utf-8')
     counts=Counter(w for _,bag in records for w in bag.split())
-    print(len(records),'obras,',len(counts),'términos,',sum(counts.values()),'relaciones,',
+    print(len(records),'titles,',len(counts),'terms,',sum(counts.values()),'relationships,',
           target.stat().st_size,'bytes')
 
 

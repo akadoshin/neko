@@ -1,5 +1,6 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste
   const intents=['facts','ratings','recommend','taste','saved','continue','search','similar','compare','chat','help','clarify','analysis','identify']
   const providers=['openai','anthropic']
@@ -49,8 +50,8 @@
     const choice=/^(?:mika )?(?:explicame|cuentame|hablame de) (?:la|el) (?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|ultim[ao])(?: opcion| titulo| serie| pelicula)?$/.test(q)
     return {personal,explain:!choice&&(explain||thematic||namedPart),greeting,referring}
   }
-  // La extracción de filtros no distingue una escena de una petición de sugerencias.
-  // El modelo resuelve esa ambigüedad sin recibir gustos, historial ni obras anteriores.
+  // Extracted filters cannot distinguish a scene description from a recommendation request.
+  // The model resolves this ambiguity without receiving preferences, history, or previous titles.
   function ambiguous(message,local,clues){
     if(clues.personal||clues.explain||clues.greeting||local.minutes||local.minMinutes||local.impossible)return false
     const q=folded(message)
@@ -87,8 +88,8 @@
   async function references({message,rows,clues,known,detail,browse,live,call}){
     if(!clues.explain||!live())return []
     let selected=mentioned(message,known())
-    // Las menciones sin comillas se validan en el índice antes de buscar una
-    // ficha. El texto libre de la pregunta nunca se envía al catálogo.
+    // Check unquoted mentions against the index before looking up
+    // an entry. Never send free-form question text to the catalog.
     if(!selected.length&&!clues.referring&&call){
       const suffix=message.replace(/(?:[,]?\s+sin (?:spoilers?|destripar(?:me)? el final))?[?!. ]*$/i,'')
         .match(/(?:\ben\b|\bde\b)\s+([^«»"“”?!]{3,75})$/i)?.[1]?.trim()
@@ -118,7 +119,7 @@
   }
   async function plan({call,live,status,state,message,previous,rows,hint,references=[],support=[]}){
     if(!state.assistantAI||!live())return {routing:{status:'disabled'},providers:[]}
-    status('Entendiendo tu pregunta…')
+    status(uiText('Entendiendo tu pregunta…'))
     const remote=state.assistantCloud===false?[]:await call('secondOpinion','providers').then(JSON.parse).catch(()=>[])
     const connected=providers.filter(p=>list(remote).includes(p))
     const fallback=status=>({routing:{status},providers:connected,remoteFallback:connected.length>0})
@@ -154,8 +155,8 @@
       return {routing,providers:connected,inference,query,reply,guesses}
     }catch{return fallback('failed')}
   }
-  // Solo se proponen datos públicos de la selección. Las señales privadas, la
-  // conversación y los títulos del historial quedan fuera del envío.
+  // Only public information from the selection can be submitted. Private
+  // signals, conversation text, and titles from the user’s history stay local.
   function evidence(rows){
     const records=[]
     for(const row of rows){
@@ -171,16 +172,16 @@
     }
     return records
   }
-  const personalQuestion=message=>/\b(?:mi (?:lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo))\b/.test(folded(message))
-  // La posición de una opción y por qué se eligió solo existen en este perfil.
-  // Las preguntas sobre la obra en sí pueden usar su ficha pública.
+  const personalQuestion=message=>/\b(?:mi (?:lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo)|my (?:watch ?list|list|profile|(?:watch(?:ing)? )?history|favou?rites?|preferences|taste|genres|library|progress|downloads)|where (?:did )?i (?:left|leave) off|what i (?:have )?(?:watched|like))\b/.test(folded(message))
+  // The position of an option and why it was chosen are private to this profile.
+  // Questions about the work itself can use its public entry.
   function choiceReason(message){
     const q=folded(message)
     return /^(?:mika )?(?:y )?(?:por que|por que elegiste|por que escogiste|por que seleccionaste|por que (?:me )?(?:recomiendas|sugieres|propusiste)) (?:(?:el|la) (?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|ultim[ao])|es[ae]|est[ae])(?: opcion| titulo| serie| pelicula| anime)?(?: para mi)?$/.test(q)||
       /\b(?:me (?:la |lo )?(?:recomiendas|sugieres|propusiste)|(?:encaja|va) conmigo|para mis gustos)\b/.test(q)
   }
-  // El backend decide el proveedor y el modelo. Verificamos lo que se usó
-  // realmente antes de acreditar una respuesta o guardar una lectura.
+  // The backend selects the provider and model. Verify which ones
+  // actually ran before attributing a response or saving an analysis.
   function managedModel(r){
     if(r?.managed!==true||r.http!==200||!providers.includes(r.provider)||typeof r.model!=='string'||r.model.trim()!==r.model)return false
     const expected=r.provider==='openai'?/^gpt-(?:6-luna|5\.4-mini)(?:-\d{4}-\d{2}-\d{2})?$/:/^claude-haiku-5-5(?:-\d{8})?$/
@@ -190,15 +191,15 @@
     return managedModel(r)&&typeof r.line==='string'&&!!r.line
   }
   const notices=Object.freeze({
-    quota:'Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.',
-    rate:'Los análisis en línea están en pausa. Inténtalo en un momento.',
-    offline:'Sin conexión con Neko. Mika sigue disponible en este dispositivo.',
-    unauthorized:'No pude verificar tu sesión de Neko. Revisa tu cuenta en el perfil.',
-    unavailable:'El análisis en línea no está disponible ahora.',
-    unsupported:'No encontré suficiente información para respaldar otra lectura.',
-    invalid:'Mika no pudo analizar esta consulta en línea.',
-    cancelled:'Se canceló el análisis en línea.',
-    failed:'No pude completar el análisis en línea.'
+    quota:uiText('Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.'),
+    rate:uiText('Los análisis en línea están en pausa. Inténtalo en un momento.'),
+    offline:uiText('Sin conexión con Neko. Mika sigue disponible en este dispositivo.'),
+    unauthorized:uiText('No pude verificar tu sesión de Neko. Revisa tu cuenta en el perfil.'),
+    unavailable:uiText('El análisis en línea no está disponible ahora.'),
+    unsupported:uiText('No encontré suficiente información para respaldar otra lectura.'),
+    invalid:uiText('Mika no pudo analizar esta consulta en línea.'),
+    cancelled:uiText('Se canceló el análisis en línea.'),
+    failed:uiText('No pude completar el análisis en línea.')
   })
   const knownCode=code=>typeof code==='string'&&Object.hasOwn(notices,code)
   const cloudMessage=code=>knownCode(code)?notices[code]:''
@@ -206,10 +207,10 @@
   function quota(r){
     if(!Number.isSafeInteger(r?.limit)||r.limit<1||r.limit>1_000_000||!Number.isSafeInteger(r.remaining)||r.remaining<0||r.remaining>r.limit||
         !Number.isSafeInteger(r.resetAt)||r.resetAt<1||r.resetAt>8640000000000||typeof r.linked!=='boolean'||typeof r.available!=='boolean')return
-    const reset=new Date(r.resetAt*1000).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
-    const scope=r.linked?'Cuenta de Neko':'Este dispositivo'
-    return {label:r.remaining+' de '+r.limit+(r.remaining===1?' análisis disponible':' análisis disponibles'),fraction:r.remaining/r.limit,
-      hint:scope+' · Se renueva el '+reset,available:r.available}
+    const reset=new Date(r.resetAt*1000).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+    const scope=r.linked?uiText('Cuenta de Neko'):uiText('Este dispositivo')
+    return {label:r.remaining+uiText(' de ')+r.limit+(r.remaining===1?uiText(' análisis disponible'):uiText(' análisis disponibles')),fraction:r.remaining/r.limit,
+      hint:scope+uiText(' · Se renueva el ')+reset,available:r.available}
   }
   function credit(routing,r){
     Object.assign(routing,{used:r.provider,version:r.model,cached:r.cached===true,managed:true})
@@ -226,12 +227,12 @@
         !safe(reference.title,180)||T.format(reference)!=='series')return
     const item=pack(reference)
     delete item.recap
-    const resume=following?'Retoma «'+item.title+'» en el episodio '+(through+1)+'.':
-      'Tu último episodio completo de «'+item.title+'» es el '+through+'.'
-    const turn={question:message,answer:resume,items:[{item,reason:'Visto hasta el episodio '+through}],
+    const resume=following?uiText('Retoma «')+item.title+uiText('» en el episodio ')+(through+1)+'.':
+      uiText('Tu último episodio completo de «')+item.title+uiText('» es el ')+through+'.'
+    const turn={question:message,answer:resume,items:[{item,reason:uiText('Visto hasta el episodio ')+through}],
       layout:'focus',plan:{intent:'continue'},route:'recap',engine:'catalog',orchestrated:false}
-    // La consulta abarca varias esperas. El perfil puede dejar de permitirla
-    // o perder el tramo consecutivo mientras se identifica la edición.
+    // The query involves several waits. The profile may revoke permission
+    // or lose the consecutive run while the edition is being identified.
     const canRecap=()=>{
       if(!live()||!state.assistantAI||state.assistantCloud===false||state.ratingsOnline===false||state.remember===false)return false
       const watched=new Set(list(state.history).filter(h=>h.slug===item.slug&&(h.source||'jk')===(item.source||'jk')&&
@@ -242,7 +243,7 @@
     }
     if(!canRecap())return turn
     try{
-      status('Comprobando la edición y el último episodio visto…')
+      status(uiText('Comprobando la edición y el último episodio visto…'))
       const ids=JSON.parse(await call('secondOpinion','providers'))
       if(!canRecap()||!list(ids).some(p=>providers.includes(p)))return turn
       const result=JSON.parse(await call('knowledge',JSON.stringify({op:'facts',metric:'year',format:'series',names:[item.title],origin:'all'})))
@@ -250,7 +251,7 @@
           Number.isInteger(doc.idMal)&&doc.idMal>0&&doc.idMal<=9999999&&(!item.year||Number(item.year)===doc.year)&&
           (!doc.episodes||through<=doc.episodes)&&T.format(doc)==='series'&&NekoPlatforms.safe(doc))
       if(!canRecap()||new Set(editions.map(d=>d.idMal)).size!==1)return turn
-      status('Resumiendo solo el episodio '+through+'…')
+      status(uiText('Resumiendo solo el episodio ')+through+'…')
       const raw=JSON.stringify({mode:'recap',mal:editions[0].idMal,number:through})
       const reply=await call('secondOpinion',raw).then(JSON.parse).catch(()=>null)
       if(!canRecap())return turn
@@ -271,7 +272,7 @@
     if(!provider||!routing||!live()||!state.assistantAI||state.assistantCloud===false||
         routing.cloud||providers.includes(routing.used)||['disabled','declined'].includes(routing.status)||routing.guessStatus==='declined'||advice.guesses?.length||
         message.length<8||message.length>420||!safe(message,420)||personalQuestion(message))return []
-    status('Buscando el título a partir de tus pistas…')
+    status(uiText('Buscando el título a partir de tus pistas…'))
     try{
       const reply=JSON.parse(await call('secondOpinion',JSON.stringify({mode:'identify',provider,question:message})))
       if(!live()||!state.assistantAI||state.assistantCloud===false)return []
@@ -293,7 +294,7 @@
     if(!supportsAnalysis.has(action))return
     const selected=turn.items.length?turn.items:rows
     const input={mode:'reason',provider,question:message,evidence:evidence(selected)}
-    status('Analizando la pregunta y las fichas…')
+    status(uiText('Analizando la pregunta y las fichas…'))
     let r
     try{r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))}catch{r={error:true}}
     if(!live()||!state.assistantAI||state.assistantCloud===false)return

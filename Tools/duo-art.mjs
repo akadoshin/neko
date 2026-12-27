@@ -1,5 +1,5 @@
-// Un solo dibujo para SwiftUI, el reproductor de WebKit y el sitio público.
-// Regenerar con «node Tools/duo-art.mjs». La prueba --check no escribe archivos.
+// SwiftUI, the WebKit player, and the public website share one drawing.
+// Regenerate with "node Tools/duo-art.mjs". Pass --check to verify without writing files.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
@@ -53,7 +53,7 @@ const shapes={duo:emblem,...Object.fromEntries(Object.entries(reactions).map(([k
 const paths=(parts,width,height=width)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">\n'+parts.map(([c,d])=>'  <path fill="#'+c+'" d="'+d+'"/>').join('\n')+'\n</svg>\n'
 const save=(file,content)=>{
   if(process.argv.includes('--check')){
-    if(!fs.existsSync(file)||fs.readFileSync(file,'utf8')!==content)throw Error('Desactualizado: '+file)
+    if(!fs.existsSync(file)||fs.readFileSync(file,'utf8')!==content)throw Error('Out of date: '+file)
   }else fs.writeFileSync(file,content)
 }
 for(const [name,data] of Object.entries(shapes)){
@@ -65,8 +65,8 @@ const swiftPath=d=>d.replace(/([MLCQZ])([ 0-9.-]*)/g,(_,c,n)=>n.trim()+' '+(c===
 const block=Object.entries(shapes).map(([name,data])=>'    static let '+name.replace('duo-','')+' = [\n'+data.map(([c,d])=>'        Layer(0x'+c+', "'+swiftPath(d)+'")').join(',\n')+'\n    ]').join('\n')
 const sw='Sources/DuoArt.swift'
 const swift=fs.readFileSync(sw,'utf8')
-const strokes=/(    \/\/ TRAZOS\n)[\s\S]*?(    \/\/ FIN)/
-if(!strokes.test(swift))throw Error('Faltan los delimitadores en '+sw)
+const strokes=/(    \/\/ STROKES\n)[\s\S]*?(    \/\/ END)/
+if(!strokes.test(swift))throw Error('Missing markers in '+sw)
 save(sw,swift.replace(strokes,'$1'+block+'\n$2'))
 const glyph=Object.entries(shapes).map(([k,d])=>{
   const scale=k==='duo'?24/256:24/160
@@ -75,6 +75,6 @@ const glyph=Object.entries(shapes).map(([k,d])=>{
 for(const js of ['Resources/icons.js','Web/assets/glyphs.js']){
   const source=fs.readFileSync(js,'utf8')
   const where=/    duo:\[[\s\S]*?\n    miniVideo:/
-  if(!where.test(source))throw Error('Falta el grupo dúo en '+js)
+  if(!where.test(source))throw Error('Missing duo group in '+js)
   save(js,source.replace(where,glyph+'\n    miniVideo:'))
 }

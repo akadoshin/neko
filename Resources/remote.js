@@ -1,13 +1,13 @@
 ;(() => {
   'use strict'
-  // Se instala en el mundo aislado de cada documento, antes de que empiece la
-  // reproducción. No se inspeccionan listas de fuentes ni se inicia ninguna petición.
+  // Install in each document’s isolated world before playback starts.
+  // Do not inspect source lists or initiate requests.
   const protectedMedia=new WeakSet()
   for(const name of ['encrypted','webkitneedkey']){
     document.addEventListener(name,e=>protectedMedia.add(e.target),true)
   }
-  // Tanto el visor remoto como las páginas accesibles de JK pueden contener
-  // varios elementos de vídeo. Solo se examina el recurso ya seleccionado.
+  // Both the remote viewer and accessible JK pages may contain
+  // several video elements. Inspect only the selected resource.
   const adContainer='[data-ad-slot],.ima-ad-container,.vjs-ima3-ad-container,.jw-ad-media,.ad-video,.video-ad,video[data-ad="true"]'
   const mainPlayer='video.dplayer-video-current,video.vjs-tech,video.jw-video,video[data-neko-media]'
   const sample=/(?:^|\/)(?:(?:pre|post|mid)[_-]?roll|ad[_-]?video|placeholder|sample|demo|preview)(?:[._-]\d{2,4}p?)?\.(?:mp4|m4v|webm|m3u8|mpd|mov)$|(?:^|\/)big[\s._-]*buck[\s._-]*bunny(?:[./_-]|$)/i
@@ -34,7 +34,7 @@
       const rank=(ready?8:0)+(video.matches?.(mainPlayer)?4:0)+(video.currentSrc?2:0)+(!video.paused?1:0)
       if(rank>score){best=video;score=rank}
     }
-    // Mantener un candidato fallido permite notificar el error a tiempo.
+    // Keep a failed candidate so the error can be reported in time.
     return best||videos[0]
   }
   globalThis.NekoMediaCheck=Object.freeze({placeholder,mismatch,choose})
@@ -79,8 +79,8 @@
     if(checkTimer!=null)clearTimeout(checkTimer)
     checkTimer=null
   }
-  // Algunos reproductores crean el elemento definitivo justo después de la
-  // muestra. No entregar su duración ni su audio al reproductor principal.
+  // Some players create the actual video element just after the preview.
+  // Keep the preview’s duration and audio out of the main player.
   function discard(target){
     if(!target.muted)target.muted=true
     if(!target.paused)target.pause()
@@ -110,15 +110,15 @@
     if(target.preload!=='auto')target.preload='auto'
     if(target.readyState<1||!Number.isFinite(target.duration)||target.duration<=0||target.seeking)return
     const at=position<target.duration-.5?position:0
-    // Un visor puede alinear el salto a un fotograma clave. No repetirlo en cada seeked.
+    // A viewer may align a seek to a keyframe. Do not repeat the seek on each seeked event.
     const src=target.currentSrc||''
     if(Math.abs(target.currentTime-at)>.25&&positioned.get(target)!==src){
       positioned.set(target,src)
       try{target.currentTime=at}catch{positioned.delete(target)}
     }
   }
-  // WebKit puede borrar window.name en una navegación entre orígenes.
-  // En los visores con precarga, proteger los vídeos antes del primer mensaje.
+  // WebKit may clear window.name during cross-origin navigation.
+  // In preloaded viewers, guard videos before the first message.
   function guardVideo(target){
     if(preparing&&(!media||!media.isConnected||wrong(media)&&!wrong(target)))attach(target)
     holdVideo(target)
@@ -140,8 +140,8 @@
     }
     for(const video of document.querySelectorAll('video'))guardVideo(video)
   }
-  // Limitar el coste de postMessage tras saltos sucesivos sin perder el
-  // intervalo actual ni los segmentos ya cargados a ambos lados del cursor.
+  // Limit postMessage overhead after repeated seeks while retaining the
+  // current interval and buffered ranges on either side of the playhead.
   function coverage(video,at,duration){
     const ranges=[],data=video.buffered
     let buffered=at
@@ -164,8 +164,8 @@
     }
     return {buffered,ranges}
   }
-  // Si WebKit aún no conoce la duración, conservar solo el destino más
-  // reciente. De lo contrario el padre esperaría indefinidamente su acuse.
+  // If WebKit has no duration yet, retain only the latest target.
+  // Otherwise the parent would wait indefinitely for an acknowledgment.
   function applySeek(){
     if(pendingSeek===null||media.readyState<1||!Number.isFinite(media.duration)||media.duration<=0)return
     const at=Math.max(0,Math.min(pendingSeek,media.duration))
@@ -191,7 +191,7 @@
     if(pendingSeek!==null){applySeek();return}
     const at=media.currentTime
     let buffered=at,ranges=[]
-    try{({buffered,ranges}=coverage(media,at,duration))}catch{} // WebKit puede retirar el elemento.
+    try{({buffered,ranges}=coverage(media,at,duration))}catch{} // WebKit may remove the element.
     let frames,dropped
     try{
       const quality=media.getVideoPlaybackQuality?.()

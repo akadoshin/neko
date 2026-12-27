@@ -1,4 +1,4 @@
-/* Una ficha ocupa todo el lienzo. Los controles se quedan dentro del área segura. */
+/* Each entry fills the canvas. Keep controls inside the safe area. */
 .backdrop {
   --close-band: calc(var(--sat) + 56px);
   scroll-padding: calc(var(--close-band) + 8px) 0 calc(var(--sab) + 20px);
@@ -82,7 +82,7 @@
   .backdrop .sheet .ep-tools {width:100%;border-top:1px solid var(--hairline);justify-content:flex-end}
 }
 @media(max-width:700px) {
-  /* Se comparte el póster real de la transición y nunca se recorta. */
+  /* Reuse the actual poster during the transition and never crop it. */
   .backdrop .sheet .detail-art {
     display:grid;grid-template-columns:minmax(0,1fr);align-content:end;
     --poster:clamp(92px,29vw,148px);
@@ -140,7 +140,7 @@ body.watching #notice {
 .playerHost>.quick-exit {--h:44px;inset:calc(var(--sat) + 8px) auto auto calc(var(--sal) + 12px)}
 .playerHost>.status {padding:calc(var(--sat) + 56px) calc(var(--sar) + 16px) calc(var(--sab) + 16px) calc(var(--sal) + 16px);overflow:auto}
 
-/* La imagen ocupa la pantalla incluso al girar. Las barras siguen el área táctil. */
+/* Video fills the screen even during rotation. Bars follow the touch area. */
 .playerHost .np-player {
   --np-pad:clamp(12px,3.6vw,24px);
   --np-left:calc(var(--sal) + var(--np-pad));
@@ -202,7 +202,7 @@ body.watching #notice {
 .np-player .np-buffering {max-width:84%;text-align:center}
 .np-player .np-top .np-quality {display:none}
 
-/* Los ajustes se deslizan desde abajo en vertical y desde la derecha en horizontal. */
+/* Settings slide in from the bottom in portrait and from the right in landscape. */
 .playerHost .np-player.np-adjusting .np-panel {
   --np-inner:16px;
   top:auto;right:var(--np-right);bottom:calc(var(--sab) + 8px);
@@ -243,7 +243,7 @@ body.duo-unread .np-player .np-top .np-settings::after {
   .playerHost .np-player .np-quality {display:inline-flex}
 }
 @media(max-width:700px) {
-  /* Transporte centrado aunque solo exista un episodio vecino. */
+  /* Center playback controls even when only one adjacent episode exists. */
   .playerHost .np-player .np-bottom {
     --skip:clamp(46px,15vw,62px);
     display:grid;align-items:center;justify-content:stretch;

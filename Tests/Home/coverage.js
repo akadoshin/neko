@@ -1,5 +1,5 @@
-// Observar el plan entregado al mismo renderizador, sin tocar datos ni resultados.
-// indexOfCard confirma las posiciones de las fichas sin descargar toda la fila.
+// Observe the plan sent to the same renderer without changing data or results.
+// indexOfCard confirms card positions without downloading the entire row.
 const api=globalThis.NekoHome
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const root=d('.homepage')
@@ -24,7 +24,7 @@ globalThis.NekoHome={...api,
 try{
   const steps=[...available.keys()]
   const inspect=available[1]==='Música'&&available[2]==='Deportes'?2:Math.min(1,steps.length-1)
-  // Termina en un género para documentar su primera fila en una captura adicional.
+  // End on a genre to capture its first row in an extra screenshot.
   steps.sort((i,j)=>Number(i===inspect)-Number(j===inspect))
   for(const i of steps){
     const label=available[i]
@@ -72,8 +72,8 @@ try{
       series:validPicks.filter(r=>NekoTaste.format(r)==='series').length,
       slides:plan.slides.length,collection:collection.length,cards:cards.length,sizes:plan.shelves.map(s=>s.cards.length),
       overflow:Math.max(0,main.scrollWidth-main.clientWidth)}
-    // Ejercicio adicional de degradación del plan. No se sustituye la llamada real
-    // al catálogo ni se usa el plan de control para dibujar la vista.
+    // Extra degraded-plan check. Keep the real catalog call and
+    // leave the control plan out of view rendering.
     if(request&&i===inspect){
       const local=api.compose(api.prepare({...request,state:{...request.state,assistantAI:false},
         home:{missing:['jk','tio','av','yt','hl','ht'],directorySources:['jk','av','tio'],localOnly:true},regional:[],trends:[],recent:[]}))

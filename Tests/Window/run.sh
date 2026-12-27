@@ -4,7 +4,7 @@ cd "${0:A:h}"
 workdir=$(mktemp -d "${TMPDIR:-/tmp}/neko-window.XXXXXXXX")
 trap 'rm -rf -- "$workdir"' EXIT
 for name in Test Video; do
-    xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -D CHECKS -parse-as-library "$name.swift" ../../Sources/{FloatingWindow,Interface}.swift -o "$workdir/$name"
+    xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -D CHECKS -parse-as-library "$name.swift" ../../Sources/{NekoLanguage,FloatingWindow,Interface}.swift -o "$workdir/$name"
 done
 "$workdir/Test"
 ffmpeg -v error -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=15' -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart "$workdir/video.mp4"

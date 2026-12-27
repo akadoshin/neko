@@ -39,7 +39,7 @@ import Foundation
         check(Editorial.read(at:alias)=="[]")
         try Data(repeating:32,count:1_000_001).write(to:file)
         check(Editorial.read(at:file)=="[]")
-        print("Comprobaciones editoriales superadas",total)
+        print("Editorial checks passed",total)
     }
 }
 SWIFT

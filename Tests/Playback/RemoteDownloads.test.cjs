@@ -47,7 +47,7 @@ function fixture(){
     ask(){cmd('download',nonce);return messages.at(-1)}}
 }
 
-test('El visor solo responde al origen, padre, generación y solicitud activos',()=>{
+test('Viewers respond only to active origins, parents, generations and requests',()=>{
   const f=fixture()
   f.cmd('download',nonce)
   f.cmd('hello')
@@ -64,14 +64,14 @@ test('El visor solo responde al origen, padre, generación y solicitud activos',
   f.ask()
   assert.equal(f.messages.filter(m=>m.type==='download').length,1)
 })
-test('La precarga del visor no ofrece el enlace ni aunque llegue una solicitud',()=>{
+test('Preloaded viewers withhold links even on request',()=>{
   const f=fixture()
   f.cmd('prepare',5)
   f.cmd('skin','video{}')
   f.ask()
   assert.ok(f.messages.every(m=>m.type!=='download'&&m.url===undefined))
 })
-test('Los rechazos del visor no incluyen la dirección ni los metadatos del vídeo',()=>{
+test('Viewer rejections omit video addresses and metadata',()=>{
   for (const [reason,configure] of [
     ['protected',f=>f.deny()],['protected',f=>{f.video.webkitKeys={}}],
     ['protected',f=>f.events.encrypted({target:f.video})],
@@ -87,7 +87,7 @@ test('Los rechazos del visor no incluyen la dirección ni los metadatos del víd
 })
 
 const episode={minDuration:820,maxDuration:2100}
-test('Un anuncio en marcha no recibe los controles ni se mezcla con el audio del episodio',()=>{
+test('Active ads receive no controls and stay separate from episode audio',()=>{
   const f=fixture()
   Object.assign(f.video,{closest:()=>({}),paused:false,muted:false})
   const film=f.insert({currentSrc:'https://media.invalid/ep.mp4',duration:1410})
@@ -104,7 +104,7 @@ test('Un anuncio en marcha no recibe los controles ni se mezcla con el audio del
   assert.equal(f.messages.some(m=>m.type==='ended'),false)
   assert.equal(f.ask().url,film.currentSrc)
 })
-test('Se descartan muestras reconocibles y duraciones incompatibles sin exponer enlaces o métricas',()=>{
+test('Recognizable samples and incompatible runtimes expose no links or metrics',()=>{
   for(const props of [
     {currentSrc:'https://media.invalid/Big%20Buck%20Bunny.mp4?key=private'},
     {currentSrc:'https://media.invalid/big-buck-bunny/playlist.m3u8'},
@@ -125,7 +125,7 @@ test('Se descartan muestras reconocibles y duraciones incompatibles sin exponer 
     assert.deepEqual({...f.messages.at(-1)},{channel:'neko/video',type:'error',reason:'mismatch',token:'a'})
   }
 })
-test('No se penalizan cortos reales, nombres parecidos, parámetros de consulta ni duración sin metadatos',()=>{
+test('Real shorts, similar names, query parameters and unknown runtimes avoid penalties',()=>{
   for(const currentSrc of ['https://media.invalid/bunny-girl.mp4','https://media.invalid/demo-episode.mp4','https://media.invalid/play?next=/sample.mp4']){
     const f=fixture()
     Object.assign(f.video,{currentSrc,duration:30})
@@ -142,7 +142,7 @@ test('No se penalizan cortos reales, nombres parecidos, parámetros de consulta 
   f.events.loadedmetadata({target:f.video})
   assert.equal(f.messages.at(-1).duration,1410)
 })
-test('Una muestra sustituida a tiempo y un visor retirado no provocan un error tardío',()=>{
+test('Timely sample replacement and removed viewers cause no delayed error',()=>{
   for(const mode of ['hello','prepare']){
     const f=fixture()
     f.video.duration=240
@@ -160,7 +160,7 @@ test('Una muestra sustituida a tiempo y un visor retirado no provocan un error t
     assert.deepEqual(g.messages.map(m=>m.type),['connected'])
   }
 })
-test('Un cambio de recurso de la misma etiqueta se revalida antes de aceptar un final o una descarga',()=>{
+test('Resource changes on the same tag trigger validation before completion or download',()=>{
   const f=fixture()
   f.open(episode)
   f.cmd('skin','video{}')
@@ -171,7 +171,7 @@ test('Un cambio de recurso de la misma etiqueta se revalida antes de aceptar un 
   assert.deepEqual(f.messages.map(m=>m.type),['connected','timeupdate','error'])
   assert.equal(f.messages.some(m=>m.url),false)
 })
-test('Los saltos conservan rangos separados y descartan órdenes antiguas sin volver a buscar el mismo fotograma',()=>{
+test('Seeks preserve disjoint ranges and discard stale commands without repeating frames',()=>{
   const f=fixture()
   const pieces=[[0,110],[180,279],[400,900]]
   let moves=0,position=12
@@ -194,7 +194,7 @@ test('Los saltos conservan rangos separados y descartan órdenes antiguas sin vo
   assert.equal(f.messages.at(-1).buffered,145)
   assert.deepEqual(Array.from(f.messages.at(-1).ranges,p=>Array.from(p)),pieces)
 })
-test('Con muchos fragmentos se envía la ventana próxima al cursor y nunca se confunde un hueco con vídeo listo',()=>{
+test('Fragmented buffers report nearby ranges and never mark gaps as ready',()=>{
   const f=fixture()
   f.video.currentTime=951
   f.video.buffered={length:100,start:i=>i*10,end:i=>i*10+4}
@@ -203,13 +203,13 @@ test('Con muchos fragmentos se envía la ventana próxima al cursor y nunca se c
   assert.equal(state.ranges.length,12)
   assert.equal(state.buffered,954)
   assert.ok(state.ranges.some(([a,b])=>a===950&&b===954))
-  f.video.buffered={length:1,start(){throw Error('Documento retirado')}}
+  f.video.buffered={length:1,start(){throw Error('Document removed')}}
   f.events.progress({target:f.video})
   state=f.messages.at(-1)
   assert.equal(state.ranges.length,0)
   assert.equal(state.buffered,951)
 })
-test('Un salto durante una recarga conserva solo el último destino hasta recibir metadatos',()=>{
+test('Seeks during reload retain the latest destination until metadata arrives',()=>{
   const f=fixture()
   f.activate()
   Object.assign(f.video,{duration:NaN,readyState:0})

@@ -2,7 +2,7 @@ import Foundation
 import NaturalLanguage
 import SQLite3
 
-// Se ejecuta al preparar la distribución. Nunca toma una biblioteca de usuario como entrada.
+// Run when preparing a release. Never use a personal library as input.
 @main struct Vectorize {
     static func main() throws {
         guard CommandLine.arguments.count==2, let model=NLEmbedding.sentenceEmbedding(for:.spanish) else {
@@ -40,6 +40,6 @@ import SQLite3
             }
         }
         check(sqlite3_exec(db,"INSERT INTO meta VALUES('revision','\(rev)'),('dimension','\(dim)');COMMIT;VACUUM",nil,nil,nil))
-        print("Temas vectorizados",count,"dimensiones",dim,"revisión",rev,"segundos",Date().timeIntervalSince(start))
+        print("Vectorized themes",count,"dimensions",dim,"revision",rev,"seconds",Date().timeIntervalSince(start))
     }
 }

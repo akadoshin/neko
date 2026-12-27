@@ -1,59 +1,59 @@
-# Neko · Cuenta y servicio compartido
+# Neko · Accounts and shared services
 
-## Ver en el iPhone lo que empezaste en el Mac
+## Pick up on iPhone where you left off on Mac
 
-1. Abre **Preferencias → General → Cuenta y sincronización** o **Mi bitácora → Sincronizar** en el dispositivo que ya tiene tu biblioteca.
-2. Crea una cuenta para el perfil activo. Cuando termine, abre **Ver clave privada** y guarda la clave en un gestor de contraseñas. Quien tenga la clave puede acceder a la cuenta, modificarla o borrarla.
-3. En el otro dispositivo, selecciona el perfil de destino. Usa un perfil nuevo si quieres mantener separadas dos bibliotecas. Elige **Ya tengo una clave**, introduce la clave y pulsa **Vincular y combinar**. Para un perfil distinto, usa otra cuenta.
-4. Al terminar un episodio, sal del reproductor. Deja la app en primer plano hasta que termine la sincronización. Puedes usar **Sincronizar ahora** en ambos equipos para verificar la hora del último cambio antes de cambiar de pantalla.
+1. On the device that already has your library, open **Preferences → General → Account and sync** or **My journal → Sync**.
+2. Create an account for the active profile. When setup finishes, choose **Show private key** and save the key in a password manager. Anyone with the key can access, modify or delete the account.
+3. On the other device, select the destination profile. Use a new profile to keep two libraries separate. Choose **I already have a key**, enter your key and select **Link and merge**. Use a separate account for each profile.
+4. After an episode ends, exit the player. Keep the app in the foreground until the sync finishes. You can use **Sync now** on both devices to check the time of the last change before switching screens.
 
-Cada perfil tiene una cuenta independiente. La clave no depende del nombre ni de un correo. Si aún tienes un dispositivo vinculado, puedes consultar la clave en él. Si pierdes la clave y todos los dispositivos vinculados, el servicio no puede recuperarla. Conserva una exportación privada adicional antes de reinstalar, cambiar la firma del programa o combinar bibliotecas importantes.
+Each profile has an independent account. The key is unrelated to your name or email address. You can view it on any device still linked to the account. If you lose both the key and access to all linked devices, the service cannot recover it. Keep a separate private export before reinstalling the app, changing its code signature or merging libraries you care about.
 
-**Desconectar** mantiene los datos locales y retira la vinculación en ese dispositivo. Para **eliminar la cuenta** usa el botón de la sección y confirma. Se borra la copia activa del servidor. Los otros equipos mantienen sus copias locales y detectan la baja al reconectarse. Borrar el perfil en el selector es una acción local. Si pierdes un equipo y quieres revocar su acceso, elimina la cuenta desde un dispositivo de confianza y crea una nueva con otra clave.
+**Disconnect** unlinks the device and keeps your local data. To **delete the account**, select **Delete account** in the same section and confirm. This removes the active server copy. Other devices keep their local copies and detect the deletion when they reconnect. Deleting a profile in the profile picker only affects that device. If you lose a device, you can revoke access by deleting the account from a trusted device and creating a new account with a different key.
 
-### Qué viaja entre equipos
+### What syncs across devices
 
-| Dato | Comportamiento |
+| Data | Behavior |
 | --- | --- |
-| Lista, favoritos, descartes, géneros y exclusiones | Se combinan. Las bajas posteriores se propagan. |
-| Formato, avance de episodio y prioridad de Crunchyroll | Al vincular se adoptan los ajustes de la cuenta. |
-| Progreso por episodio, escenas y aperturas | Solo si el historial está habilitado. Prevalece la reproducción con la fecha más reciente, incluso si retrocediste. |
-| Aprendizaje a partir de la reproducción | Se respeta la opción local de aprendizaje. Los tiempos vistos y de abandono ayudan a personalizar cuando corresponde. |
-| Filtros guardados | Se combinan los filtros estructurados. La búsqueda escrita y los filtros por estudio quedan en el dispositivo. |
-| Nombre, avatar, permisos, ajustes propios del equipo, vídeos descargados, chats, credenciales y títulos para adultos | Permanecen fuera de la copia compartida. |
+| My List, favorites, dismissals, genres and exclusions | The app merges these items and syncs subsequent removals. |
+| Format, episode advancement and Crunchyroll priority | Linking applies the account settings to the device. |
+| Episode progress, scenes and intros | These sync only when history is enabled. The most recent playback timestamp wins, even if you went back. |
+| Learning from playback | The local learning preference applies. Watch time and the point where you stopped watching help personalize results when enabled. |
+| Saved filters | Structured filters merge. Typed queries and studio filters stay on the device. |
+| Name, avatar, permissions, device settings, downloaded videos, chats, credentials and adult titles | The shared copy excludes these items. |
 
-La app sigue funcionando sin cuenta y sin acceso al servicio. Conserva los cambios pendientes en la biblioteca local. No hay garantía de envío si se cierra la app inmediatamente. La copia admite hasta 1.100.000 bytes antes del cifrado. Si se excede un límite se muestra un aviso, sin recortar la biblioteca para forzar la subida.
+The app works without an account and when the service is unavailable. It keeps pending changes in the local library. If you close the app immediately, changes may remain unsent. The copy can hold up to 1,100,000 bytes before encryption. When you exceed a limit, the app warns you and preserves your complete library.
 
-## Arquitectura
+## Architecture
 
-| Parte | Trabajo |
+| Component | Responsibility |
 | --- | --- |
-| [API](https://neko-api.akadoshingames.co/v1/health) | Worker de Cloudflare independiente de la web. Rutas fijas y límites de frecuencia. |
-| Catálogo público | Un mismo índice comprimible para todos. Las cachés de borde guardan los datos por versión. El dispositivo comprueba la huella y revalida por ETag. |
-| Tendencias y calendario | GitHub Actions genera dos boletines públicos. Dos objetos independientes conservan la última actualización. La caché de borde se renueva en cinco minutos como máximo. |
-| Cuenta privada | Un objeto SQLite de Durable Objects por cuenta. Solo almacena la versión y la última copia cifrada. Las respuestas privadas se marcan para que no se almacenen en la caché HTTP. |
-| Mac y iPhone | El llavero protege la clave. La biblioteca, la búsqueda, la personalización y la combinación de cambios se procesan localmente. |
-| Mika | [El backend de Mika](Deploy/Mika.md) elige el modelo y administra las claves, el consumo y los límites. Las respuestas se aíslan por cuenta o perfil invitado. El servidor y el modelo pueden leer las consultas en línea, por separado de la copia cifrada de sincronización. |
+| [API](https://neko-api.akadoshingames.co/v1/health) | A Cloudflare Worker runs independently of the website, with fixed routes and rate limits. |
+| Public catalog | Everyone uses the same compressible index. Edge caches store data by version. The device verifies the digest and revalidates with an ETag. |
+| Trends and calendar | GitHub Actions generates two public feeds. Two independent objects retain the latest updates. Edge caches refresh at least every five minutes. |
+| Private account | One SQLite-backed Durable Object per account stores only the version and latest encrypted copy. Private responses disable HTTP caching. |
+| Mac and iPhone | Keychain protects the key. The device handles library operations, search, personalization and merging changes. |
+| Mika | [Mika’s backend](Deploy/Mika.md) selects the model and manages keys, usage and limits. Responses are isolated by account or guest profile. The server and model can read online queries, which are separate from the encrypted sync copy. |
 
-### Recomendación y búsqueda
+### Recommendations and search
 
-La preparación del catálogo enlaza cada edición con alias y vecinos. Usa los vectores multilingües de Model2Vec disponibles en el proyecto y combina similitud, etiquetas, datos de edición y calidad. Cuando faltan vectores usa señales del catálogo. Deduplica familias y limita las alternativas a ocho por edición. La [ficha de la versión activa](https://neko-api.akadoshingames.co/v1/catalog) incluye cobertura, fecha, tamaño y SHA-256. El campo de relaciones indica enlaces dirigidos, no títulos únicos. Consulta las [atribuciones y licencias](https://neko-api.akadoshingames.co/v1/catalog/licenses).
+Catalog preparation links each edition to aliases and related titles. It uses the project's multilingual Model2Vec vectors and combines similarity, tags, edition metadata and quality. When vectors are unavailable, it uses catalog signals. It deduplicates title families and keeps up to eight alternatives per edition. The [current catalog manifest](https://neko-api.akadoshingames.co/v1/catalog) lists coverage, date, size and SHA-256. The relationship count measures directed links. It does not count distinct titles. See [credits and licenses](https://neko-api.akadoshingames.co/v1/catalog/licenses).
 
-Al activar IA y datos en línea el dispositivo puede descargar el grafo completo. El autocompletado consulta nombres alternativos y propone obras cercanas. Inicio aplica una bonificación limitada a obras ya elegibles según las preferencias del perfil. Los gustos, descartes e historial conservan sus reglas. No se sube cada pulsación ni se usa el historial privado para entrenar un modelo global. Las búsquedas en proveedores externos y las consultas a IA remota se rigen por sus ajustes particulares.
+With AI and online data enabled, the device can download the full graph. Autocomplete searches alternative names and suggests related works. Home gives a limited boost to titles that already qualify under the profile's preferences. The existing rules for tastes, dismissals and history still apply. Neko keeps individual keystrokes on the device and excludes private history from global model training. Separate settings govern external provider searches and remote AI requests.
 
-El índice se reconstruye cuando cambian los recursos de origen y se publica la API. El calendario y las tendencias se actualizan por separado con la tarea [Actualizar calendario y tendencias](https://github.com/akadoshin/neko/actions/workflows/boletines.yml), prevista dos veces por hora. Las ejecuciones pueden retrasarse. Solo se solicitan dos vistas públicas fijas a AniList. La tarea extrae campos acotados y descarta respuestas no almacenables. Tras dos horas sin un boletín válido, el cliente puede consultar la fuente directamente según sus permisos. Esta actualización no reentrena los vectores ni amplía el directorio.
+The index is rebuilt when the source resources change and the API is deployed. The [Refresh schedule and trends](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml) workflow updates the feeds separately. It runs on a twice-hourly schedule, though runs may start late. It requests only two fixed public views from AniList, extracts a bounded set of fields and discards responses ineligible for storage. After two hours without a valid feed, the client can query the source directly if its permissions allow. This refresh leaves the vectors and directory coverage unchanged.
 
-### Sincronización y privacidad
+### Sync and privacy
 
-El cliente genera una clave aleatoria de 256 bits con CryptoKit. Deriva un secreto de autenticación y otra clave independiente para AES-GCM mediante HKDF. La revisión forma parte de los datos autenticados. La clave de recuperación no se transmite al servidor. El identificador de almacenamiento deriva de una huella del secreto de autenticación. Los dispositivos vinculados comparten autoridad. La API usa HTTPS y no permite iniciar sesión desde una página web.
+The client generates a random 256-bit key with CryptoKit. HKDF derives an authentication secret and a separate AES-GCM key. The authenticated data includes the revision. The recovery key stays off the server. The storage identifier comes from a digest of the authentication secret. Linked devices have equal authority. The API uses HTTPS and disallows browser-based sign-in.
 
-El servidor conoce la frecuencia de las solicitudes, la revisión y el tamaño de la copia. El alojamiento procesa la IP de conexión y puede conservar datos técnicos o copias de recuperación según su política. Se han desactivado las trazas y los registros de invocaciones del Worker. El borrado de la copia activa no implica borrar dispositivos de terceros ni una purga instantánea de todas las copias de seguridad del proveedor.
+The server sees request frequency, the revision and the size of the copy. The hosting provider processes the connecting IP address and may retain technical data or recovery copies under its policies. Worker traces and invocation logs are disabled. Deleting the active copy leaves other devices untouched. The provider may retain backups for a time after deletion.
 
-La aplicación compara la última base aceptada, el estado local y el remoto. El servidor comprueba la revisión y guarda los cambios en una sola operación atómica. Ante un conflicto devuelve HTTP 409. El cliente vuelve a leer y combinar, con un máximo de tres intentos por ronda. En caso de red intermitente aumenta el tiempo entre intentos. La app agrupa los cambios cercanos y revisa el estado aproximadamente cada 150 segundos en primer plano. Evita competir con el reproductor o interrumpir una edición. Las fechas de progreso dependen de la hora de cada equipo.
+The app compares the last accepted baseline with the local and remote states. The server checks the revision and saves changes in one atomic operation. A conflict returns HTTP 409. The client fetches the latest state and merges again, with up to three attempts per round. It increases the delay between attempts on unstable networks. The app batches closely spaced changes and checks for updates roughly every 150 seconds in the foreground. It avoids competing with playback or interrupting edits. Progress timestamps depend on each device's clock.
 
-## Reproducir y operar el servicio
+## Run and operate the service
 
-Usa Node.js 22, Python 3 con NumPy, y las dependencias del proyecto. Desde la raíz del repositorio, en una primera terminal ejecuta lo siguiente.
+Use Node.js 22, Python 3 with NumPy and the project dependencies. Start the first terminal at the repository root.
 
 ```sh
 cd Deploy
@@ -62,7 +62,7 @@ npm run api:build
 npm run api:dev
 ```
 
-En otra terminal, desde la raíz, verifica el servidor de desarrollo en el puerto 8753.
+In another terminal, run the checks from the repository root against the development server on port 8753.
 
 ```sh
 npm --prefix Deploy run api:test
@@ -71,18 +71,18 @@ bash Tests/Account/run.sh
 zsh Tests/Atlas.command
 ```
 
-La última pareja de pruebas requiere macOS y las herramientas de Xcode. Las pruebas de integración del servidor generan cuentas temporales y las eliminan. Los boletines en desarrollo consultan su fuente pública si no se configura el publicador. Nunca uses una clave de una cuenta real para las pruebas.
+The last two tests require macOS and the Xcode tools. Server integration tests create temporary accounts and delete them afterward. In development, the feeds query their public source when no publisher is configured. Never use a real account key for tests.
 
-### Instalación independiente
+### Self-hosting
 
-- Cambia el dominio, nombre de Worker y espacios de límites en `Deploy/api.jsonc`, así como las rutas de la API en `Sources/Account.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` y las pruebas si corresponden. Conserva las migraciones de los objetos cuando actualices un servicio existente.
-- Ajusta el repositorio permitido en `.github/workflows/boletines.yml` y habilita Actions. Usa una credencial de publicación aleatoria de 32 bytes en base64url sin relleno. Guárdala como secreto `NEKO_BULLETIN` en el repositorio y en el Worker. Nunca la incluyas en el código, la app, los argumentos de procesos ni los archivos distribuidos.
-- En `Deploy`, revisa `npm run api:check` y despliega con `npm run api:deploy` en tu cuenta de Cloudflare. Para configurar el secreto del Worker utiliza la entrada interactiva de `npx wrangler secret put NEKO_BULLETIN -c api.jsonc`. Ejecuta manualmente el flujo de boletines y comprueba ambas vistas. La credencial del publicador solo autoriza los dos boletines.
-- Vigila las [cuotas de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), los [límites de Workers](https://developers.cloudflare.com/workers/platform/limits/) y los fallos del flujo programado. Los [límites por ubicación](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) ayudan a limitar picos y no equivalen a una cuota global. No hay una prueba de capacidad masiva ni un compromiso de disponibilidad.
+- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Account.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service.
+- Update the allowed repository in `.github/workflows/bulletins.yml` and enable Actions. Generate a random 32-byte publisher credential encoded as unpadded base64url. Store it as the `NEKO_BULLETIN` secret in both the repository and the Worker. Keep it out of source code, the app, process arguments and distributed files.
+- In `Deploy`, review the output of `npm run api:check` and deploy to your Cloudflare account with `npm run api:deploy`. Use the interactive prompt in `npx wrangler secret put NEKO_BULLETIN -c api.jsonc` to set the Worker secret. Run the feed workflow manually and check both views. The publisher credential grants access only to those two feeds.
+- Monitor [Durable Objects quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and scheduled workflow failures. [Per-location rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) help absorb spikes. They do not enforce a global quota. The service has had no large-scale capacity test and offers no availability guarantee.
 
-### Referencias de diseño
+### Design references
 
-- [Almacenamiento transaccional de Durable Objects](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
-- [Caché de Cloudflare Workers](https://developers.cloudflare.com/workers/runtime-apis/cache/)
-- [Apple CryptoKit](https://developer.apple.com/documentation/cryptokit/aes/gcm) y [protección del llavero](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly)
-- [Condiciones de uso de los datos de AniList](https://docs.anilist.co/guide/terms-of-use)
+- [Durable Objects transactional storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+- [Cloudflare Workers Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
+- [Apple CryptoKit](https://developer.apple.com/documentation/cryptokit/aes/gcm) and [Keychain protection](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly)
+- [AniList data terms of use](https://docs.anilist.co/guide/terms-of-use)

@@ -40,7 +40,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
+        if ["language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -87,7 +87,7 @@ extension ExploreModel: CatalogPlanner {}
                 }
             } else if message.name == "leaderboard" {
                 #if CHECKS
-                replyHandler(nil,"La clasificación requiere una sesión en línea.")
+                replyHandler(nil,NekoLanguage.text("Rankings require an online session."))
                 #else
                 guard !browser.watching, input.utf8.count<=4096 else {replyHandler("{}",nil);return}
                 Task {
@@ -99,7 +99,7 @@ extension ExploreModel: CatalogPlanner {}
                         else {snapshot=try await Reception.shared.handle(input)}
                         guard browser.ready,!browser.watching,browser.accepts(object) else {throw CancellationError()}
                         replyHandler(snapshot,nil)
-                    } catch {replyHandler(nil,"No pude consultar las valoraciones.")}
+                    } catch {replyHandler(nil,NekoLanguage.text("Couldn't load ratings."))}
                 }
                 #endif
             } else if message.name == "knowledge" {
@@ -152,7 +152,7 @@ extension ExploreModel: CatalogPlanner {}
                 }
             } else if message.name == "trends" {
                 guard ["read","refresh","calendar","catalog"].contains(input), !browser.watching else {
-                    replyHandler(nil,"Tendencias no disponibles.")
+                    replyHandler(nil,NekoLanguage.text("Trends unavailable."))
                     return
                 }
                 Task {
@@ -160,7 +160,7 @@ extension ExploreModel: CatalogPlanner {}
                         let json = try await (input=="catalog" ? SharedCatalog.shared.affinities() : input=="calendar" ? Atlas.shared.calendar() : Atlas.shared.snapshot(waitForFresh:input=="refresh"))
                         guard browser.ready, browser.accepts(object) else { throw CancellationError() }
                         replyHandler(json,nil)
-                    } catch { replyHandler(nil,"No se pudieron actualizar las tendencias.") }
+                    } catch { replyHandler(nil,NekoLanguage.text("Couldn't refresh trends.")) }
                 }
             } else if message.name == "profiles" {
                 do { replyHandler(try browser.changeProfile(input),nil) }
@@ -197,9 +197,9 @@ extension ExploreModel: CatalogPlanner {}
                         #endif
                         guard browser.ready, !browser.watching, browser.accepts(object) else { throw CancellationError() }
                         replyHandler(response,nil)
-                    } catch { replyHandler(nil,"La IA local no pudo responder.") }
+                    } catch { replyHandler(nil,NekoLanguage.text("Local AI couldn't respond.")) }
                 }
-            } else { replyHandler(nil,"Ya hay un vídeo abierto.") }
+            } else { replyHandler(nil,NekoLanguage.text("A video is already open.")) }
             return
         }
         if trusted(message), message.name == "ratings", let q = RatingsRequest.parse(message.body) {
@@ -209,32 +209,32 @@ extension ExploreModel: CatalogPlanner {}
                     case .imdb: replyHandler(try await IMDb.lookup(anilist:q.anilist, mal:q.mal, movie:q.movie), nil)
                     case .mal: replyHandler(try await MyAnimeList.lookup(mal:q.mal), nil)
                     }
-                } catch { replyHandler(nil, "Valoración no disponible.") }
+                } catch { replyHandler(nil, NekoLanguage.text("Rating unavailable.")) }
             }
             return
         }
         if trusted(message), message.name=="availability", let request=message.body as? String {
             Task {
                 do { replyHandler(try await Availability.lookup(request),nil) }
-                catch { replyHandler(nil,"Sin confirmación regional.") }
+                catch { replyHandler(nil,NekoLanguage.text("Regional availability unconfirmed.")) }
             }
             return
         }
         if trusted(message),message.name=="platforms",let title=message.body as? String {
             Task {
                 do { replyHandler(try await Platforms.search(title),nil) }
-                catch { replyHandler(nil,"No se pudieron consultar otras plataformas.") }
+                catch { replyHandler(nil,NekoLanguage.text("Couldn't check other platforms.")) }
             }
             return
         }
         guard trusted(message), message.name == "nekoCatalog",
               let url = SecondaryCatalog.resolve(message.body) else {
-            replyHandler(nil, "Ruta de catálogo no válida.")
+            replyHandler(nil, NekoLanguage.text("Invalid catalog path."))
             return
         }
         Task {
             do { replyHandler(try await SecondaryCatalog.fetch(url), nil) }
-            catch { replyHandler(nil, "No se pudo consultar este catálogo.") }
+            catch { replyHandler(nil, NekoLanguage.text("Couldn't load this catalog.")) }
         }
     }
 }
@@ -454,7 +454,7 @@ extension ExploreModel: CatalogPlanner {}
     func changeProfile(_ input: String) throws -> String {
         guard ready, !configuring, !watching, activeChannel == nil else {
             throw NSError(domain:"Neko.Profile", code:1, userInfo:[NSLocalizedDescriptionKey:
-                configuring ? "Espera a que se aplique el filtro e inténtalo de nuevo." : "Vuelve al inicio para cambiar de perfil."])
+                configuring ? NekoLanguage.text("Wait for the filter to take effect and try again.") : NekoLanguage.text("Return to Home to switch profiles.")])
         }
         let previous = profiles.id
         let result = try profiles.change(input)
@@ -541,7 +541,7 @@ extension ExploreModel: CatalogPlanner {}
         for name in ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"] {
             config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:name)
         }
-        // currentPath puede aparecer sin conexión antes del primer aviso.
+        // currentPath may report offline until the first update.
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let limited = path.isConstrained || path.isExpensive || path.status == .unsatisfied
             MainActor.assumeIsolated {
@@ -634,7 +634,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -652,9 +652,11 @@ extension ExploreModel: CatalogPlanner {}
                 let shelf = profiles.startingData("shelfUnified")
                 applyPlanningPermissions((try? JSONSerialization.jsonObject(with:Data(shelf.utf8)) as? [String:Any]) ?? [:])
                 let boot = """
-                  if (location.origin !== "https://\(Source.url.host!)") throw new Error("Origen incorrecto");
+                  if (location.origin !== "https://\(Source.url.host!)") throw new Error("Unexpected origin");
                   globalThis.getHL = path => window.webkit.messageHandlers.nekoCatalog.postMessage(path);
                   globalThis.requestCatalog = (source,path) => window.webkit.messageHandlers.nekoCatalog.postMessage({source,path});
+                  globalThis.nekoLanguage = "\(NekoLanguage.current)";
+                  globalThis.nekoLanguageChoice = "\(NekoLanguage.choice)";
                   globalThis.nekoHosts = \(hosts);
                   globalThis.nekoEditorial = JSON.parse(\(String(decoding:try JSONEncoder().encode(editorial),as:UTF8.self)));
                   globalThis.nekoSession = "\(session)";
@@ -679,19 +681,19 @@ extension ExploreModel: CatalogPlanner {}
                     .replacingOccurrences(of:"{{images}}",with:Source.images)
                 booting = true
                 guard let navigation = view.loadHTMLString(markup,baseURL:Source.url) else {
-                    endStartup("No pudimos abrir Neko.")
+                    endStartup(NekoLanguage.text("Couldn't open Neko."))
                     return
                 }
                 startupNavigation = navigation
                 startupTimer = Task { [weak self] in
                     do { try await Task.sleep(for:.seconds(12)) } catch { return }
                     guard let self, !Task.isCancelled, !ready else { return }
-                    endStartup("La interfaz de Neko tardó demasiado en iniciarse.")
+                    endStartup(NekoLanguage.text("Neko took too long to start."))
                     view.stopLoading()
                 }
             } catch {
                 NSLog("Neko %@", String(describing:error))
-                endStartup("No se pudo iniciar la protección de Neko.")
+                endStartup(NekoLanguage.text("Couldn't start Neko's protection."))
             }
         }
     }
@@ -764,12 +766,19 @@ extension ExploreModel: CatalogPlanner {}
             endStartup()
             onOffline?("networkLimit",limitPrefetch)
             onOffline?("sync",nil)
-            // La red puede haber cambiado entre la creación del script y su ejecución.
+            // The network may have changed between script creation and execution.
             syncNetworkPolicy()
             #if os(macOS)
             view.window?.makeFirstResponder(view)
             if view.window?.styleMask.contains(.fullScreen) == true { command("entered") }
             #endif
+        case "language":
+            guard ready, !configuring, !watching, activeChannel == nil,
+                  let selection = value as? String, NekoLanguage.select(selection) else { return }
+            // Invalidate localized responses before installing a fresh document and session.
+            profiles.refreshDefaultName()
+            SecondOpinion.reset()
+            start(force: true)
         case "downloads","localPlay","localProgress","localClosed":
             if ready {onOffline?(action,value)}
         case "exportJournal":
@@ -825,7 +834,7 @@ extension ExploreModel: CatalogPlanner {}
             channelDuration = 0
             onOffline?("playbackBusy",true)
             activeChannel = request
-            desk.current=PlaybackDesk.Item(["title":request.title.isEmpty ? "Canal de vídeo":request.title,"mode":"channel","seconds":Double(request.resume),"paused":request.startPaused])
+            desk.current=PlaybackDesk.Item(["title":request.title.isEmpty ? NekoLanguage.text("Video channel"):request.title,"mode":"channel","seconds":Double(request.resume),"paused":request.startPaused])
             cancelPlans()
             watching = true
         case "closeChannel":
@@ -932,14 +941,14 @@ extension ExploreModel: CatalogPlanner {}
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard let navigation, navigation === startupNavigation else { return }
-        endStartup("No pudimos abrir Neko.")
+        endStartup(NekoLanguage.text("Couldn't open Neko."))
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         guard let navigation, navigation === startupNavigation else { return }
-        endStartup("No pudimos abrir Neko.")
+        endStartup(NekoLanguage.text("Couldn't open Neko."))
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        endStartup("La aplicación dejó de responder.")
+        endStartup(NekoLanguage.text("The app stopped responding."))
     }
 }
 

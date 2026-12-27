@@ -3,7 +3,7 @@ async function testDuo(){
     const sync=(seconds,changes={})=>emit('neko-sync',{seconds,paused:false,speed:1,force:false,...changes})
     const react=name=>emit('neko-duo-reaction',name)
     const connected=value=>document.body.classList.toggle('neko-duo',value)
-    const testInRoom=(label,exercise)=>test('Ver juntos · '+label,async()=>{
+    const testInRoom=(label,exercise)=>test('Watch together · '+label,async()=>{
         const actions=[],pulses=[]
         let panels=0
         const options={duoAction:a=>actions.push(a),duo:()=>panels++,pulse:p=>pulses.push(p)}
@@ -15,57 +15,57 @@ async function testDuo(){
             document.body.classList.remove('mini')
         }
     })
-    await testInRoom('acceso normal, miniatura y fuera de la sala',async({options,actions,panels})=>{
+    await testInRoom('standard, floating and out-of-room access',async({options,actions,panels})=>{
         connected(false)
         run({},options)
         await ready('A')
         const v=media()
         const button=q('.np-duo')
-        assert(button.title==='Ver juntos (⌘⇧J)'&&button.querySelector('.glyph-duo'),'Falta el acceso de la sala')
+        assert(button.title==='Ver juntos (⌘⇧J)'&&button.querySelector('.glyph-duo'),'Room access missing')
         button.click()
         q('.np-mini').click()
         q('.np-outside-duo').click()
-        assert(panels()===2,'No se abrió desde ambos tamaños')
+        assert(panels()===2,'Failed to open in both sizes')
         q('.np-play').click()
         sync(70)
         react('heart')
-        assert(!actions.length&&v.paused&&v.currentTime===0&&!q('.np-reaction'),'Hubo actividad de una sala desconectada')
+        assert(!actions.length&&v.paused&&v.currentTime===0&&!q('.np-reaction'),'There was activity in a disconnected room')
         connected(true)
         sync(70)
-        assert(v.currentTime===70&&!v.paused&&!actions.length,'La miniatura no reanudó desde el punto compartido')
+        assert(v.currentTime===70&&!v.paused&&!actions.length,'Floating player missed shared position')
         dispose()
         sync(110)
-        assert(v.currentTime===70,'Un reproductor cerrado recibió sincronización')
+        assert(v.currentTime===70,'A closed player received synchronization')
     })
-    await testInRoom('reproducción compatible sin forzar mandos no disponibles',async({options,panels,actions,pulses})=>{
+    await testInRoom('compatible playback without unsupported controls',async({options,panels,actions,pulses})=>{
         run({},{...options,hl:true,source:'ht',connectedOnly:'A',info:{next:'4',prev:'2'}})
-        await ensure(()=>mode()==='external','No arrancó el modo compatible')
+        await ensure(()=>mode()==='external','Compatible mode failed to start')
         const entry=q('.np-outside-duo')
-        assert(entry.offsetWidth&&entry.getBoundingClientRect().right<=innerWidth,'Falta el botón en modo compatible')
+        assert(entry.offsetWidth&&entry.getBoundingClientRect().right<=innerWidth,'Missing button in compatible mode')
         entry.click()
         const count=pulses.length
         sync(99,{paused:true,speed:2,force:true})
         react('hug')
-        assert(panels()===1&&q('.glyph-duoHug')&&!actions.length&&pulses.length===count,'Se alteró el visor sin control de vídeo')
+        assert(panels()===1&&q('.glyph-duoHug')&&!actions.length&&pulses.length===count,'Viewer changed without video controls')
     })
-    await testInRoom('órdenes al visor integrado y confirmaciones del medio sin eco',async({options,actions,pulses})=>{
+    await testInRoom('integrated viewer commands and media acknowledgements without echoes',async({options,actions,pulses})=>{
         run({},{...options,hl:true,source:'av'})
-        await ensure(()=>mode()==='media','No llegó el vídeo del visor')
+        await ensure(()=>mode()==='media','Viewer video missing')
         const frame=q('.np-episode')
         const requests=[]
         frame.contentWindow.postMessage=packet=>requests.push(packet)
         sync(170,{speed:1.25,paused:true})
-        assert(requests.map(x=>x.type).join()==='playbackRate,currentTime,pause'&&requests[1].value===170,'No se aplicó la pausa compartida al visor integrado')
+        assert(requests.map(x=>x.type).join()==='playbackRate,currentTime,pause'&&requests[1].value===170,'Shared pause missing in integrated viewer')
         sendSynthetic(frame,'pause',{currentTime:170,paused:true})
         sync(170)
-        assert(requests.at(-1).type==='play','No se reanudó el visor integrado')
+        assert(requests.at(-1).type==='play','Integrated viewer failed to resume')
         sendSynthetic(frame,'playing',{currentTime:170})
         sendSynthetic(frame,'waiting',{currentTime:170,readyState:2})
-        assert(pulses.at(-1).waiting,'No se identificó una espera en el visor integrado')
+        assert(pulses.at(-1).waiting,'Integrated viewer wait not detected')
         sendSynthetic(frame,'playing',{currentTime:171})
-        assert(!actions.length&&!pulses.at(-1).waiting,'Las confirmaciones generaron órdenes o dejaron el visor esperando')
+        assert(!actions.length&&!pulses.at(-1).waiting,'Acknowledgements generated commands or left viewer waiting')
     })
-    await testInRoom('controles con numeración y duración largas a velocidad fraccionaria',async({options})=>{
+    await testInRoom('long numbering and runtime at fractional speed',async({options})=>{
         for(const info of [{next:'1023',prev:'1021'},{presentation:'film'}]){
             run({},{...options,info})
             await ready('A')
@@ -79,32 +79,32 @@ async function testDuo(){
             const bar=q('.np-controls')
             const fits=full.right<=innerWidth&&bar.scrollWidth<=bar.clientWidth+1
             sync(12140)
-            assert(fits,'Desbordamiento de la barra en '+(info.presentation||'serie')+' ('+full.right+' de '+innerWidth+')')
+            assert(fits,'Bar overflow at '+(info.presentation||'serie')+' ('+full.right+' of '+innerWidth+')')
         }
     })
-    await testInRoom('desfase, pausa, velocidad y corrección forzada sin eco',async({options,actions,pulses})=>{
+    await testInRoom('drift, pause, speed and forced correction without echo',async({options,actions,pulses})=>{
         run({},options)
         await ready('A')
         const v=media()
         v.currentTime=80
         sync(81.14)
-        assert(v.currentTime===80,'Salto por un desfase pequeño')
+        assert(v.currentTime===80,'Unnecessary seek for minor drift')
         sync(81.16)
-        assert(v.currentTime===81.16,'No se corrigió un desfase importante')
+        assert(v.currentTime===81.16,'Major drift not corrected')
         sync(81.18,{force:true})
-        assert(v.currentTime===81.18,'No se aplicó la corrección forzada')
+        assert(v.currentTime===81.18,'Forced correction not applied')
         sync(81.4,{paused:true})
-        assert(v.paused&&v.currentTime===81.18,'Se desplazó al pausar sin necesidad')
+        assert(v.paused&&v.currentTime===81.18,'Unnecessary position change while paused')
         sync(81.5,{paused:true,speed:1.5})
-        assert(v.paused&&v.currentTime===81.5&&v.playbackRate===1.5&&pulses.at(-1).speed===1.5,'No se sincronizó en pausa')
+        assert(v.paused&&v.currentTime===81.5&&v.playbackRate===1.5&&pulses.at(-1).speed===1.5,'No pause syncing')
         q('.np-settings').click()
         sync(92,{speed:.75})
-        assert(!v.paused&&v.currentTime===92&&v.playbackRate===.75,'No volvió al tiempo compartido')
-        assert(q('[data-group=speed] [aria-pressed=true]').innerText.includes('0,75'),'El panel no refleja la velocidad')
+        assert(!v.paused&&v.currentTime===92&&v.playbackRate===.75,'Failed to return to shared time')
+        assert(q('[data-group=speed] [aria-pressed=true]').innerText.includes('0,75'),'Panel does not reflect speed')
         sync(92)
-        assert(!actions.length,'Una orden remota generó un eco local')
+        assert(!actions.length,'Remote command triggered local echo')
     })
-    await testInRoom('rechazo de mensajes inválidos y en carga',async({options,actions})=>{
+    await testInRoom('reject invalid messages and those received during loading',async({options,actions})=>{
         run({},options)
         sync(100,{paused:true,speed:2})
         await ready('A')
@@ -112,9 +112,9 @@ async function testDuo(){
         for(const changes of [{seconds:-1},{seconds:NaN},{seconds:Infinity},{seconds:'88'},
             {speed:1.12},{speed:'1'},{speed:3},{paused:1},{force:'sí'},{force:null}])sync(100,changes)
         for(const payload of [null,{},[],true])emit('neko-sync',payload)
-        assert(!v.paused&&v.currentTime===0&&v.playbackRate===1&&!actions.length,'Entró una orden mal formada')
+        assert(!v.paused&&v.currentTime===0&&v.playbackRate===1&&!actions.length,'Malformed command accepted')
     })
-    await testInRoom('controles locales, teclado y temporizador comparten solo la intención',async({options,actions})=>{
+    await testInRoom('local controls, keyboard and timer share intent only',async({options,actions})=>{
         run({},options)
         await ready('A')
         const v=media()
@@ -131,11 +131,11 @@ async function testDuo(){
         q('.np-volume').dispatchEvent(new Event('input'))
         v.currentTime=50
         for(const type of ['playing','seeking','seeked','timeupdate','pause'])v.dispatchEvent(new Event(type))
-        assert(actions.map(a=>a.type).join()==='pause,play,seek,pause,rate,rate','Faltan órdenes o hubo eco del medio')
-        assert(actions[0].paused&&!actions[1].paused&&actions[2].seconds===45.5&&actions[3].paused,'Se envió la posición o pausa anterior')
-        assert(actions[4].speed===1.25&&actions[4].paused&&actions[5].speed===1,'No se compartió la velocidad elegida')
+        assert(actions.map(a=>a.type).join()==='pause,play,seek,pause,rate,rate','Commands missing or media echo')
+        assert(actions[0].paused&&!actions[1].paused&&actions[2].seconds===45.5&&actions[3].paused,'Previous position or pause sent')
+        assert(actions[4].speed===1.25&&actions[4].paused&&actions[5].speed===1,'The chosen speed was not shared')
     })
-    await testInRoom('un envío por arrastre, cancelación y cambio por teclado',async({options,actions})=>{
+    await testInRoom('one send per drag, cancellation or keyboard change',async({options,actions})=>{
         run({},options)
         await ready('A')
         const slider=q('.np-progress')
@@ -145,36 +145,36 @@ async function testDuo(){
             slider.dispatchEvent(new Event('input'))
         }
         sync(800,{force:true})
-        assert(!actions.length&&media().currentTime===0,'Un movimiento desplazó el vídeo antes de soltar')
+        assert(!actions.length&&media().currentTime===0,'Video moved before gesture release')
         window.dispatchEvent(new PointerEvent('pointerup'))
         slider.dispatchEvent(new Event('change'))
         slider.dispatchEvent(new PointerEvent('pointerdown'))
         slider.value=150
         slider.dispatchEvent(new Event('input'))
         window.dispatchEvent(new PointerEvent('pointercancel'))
-        assert(actions.length===1&&actions[0].seconds===100&&media().currentTime===100,'Se envió más de una búsqueda o se confirmó una cancelación')
+        assert(actions.length===1&&actions[0].seconds===100&&media().currentTime===100,'Sent multiple seeks or confirmed a canceled seek')
         slider.value=102
         slider.dispatchEvent(new Event('input'))
         slider.dispatchEvent(new Event('change'))
-        assert(actions.length===2&&actions[1].seconds===102,'Se duplicó la búsqueda por teclado')
+        assert(actions.length===2&&actions[1].seconds===102,'Duplicate keyboard seek')
     })
-    await testInRoom('espera real y recuperación inmediata sin tormenta de pulsos',async({options,pulses,actions})=>{
+    await testInRoom('real wait and immediate recovery without pulse storms',async({options,pulses,actions})=>{
         run({},options)
         await ready('A')
         const v=media()
-        assert(pulses.every(p=>p.waiting===false),'Se anunció una espera especulativa')
+        assert(pulses.every(p=>p.waiting===false),'A speculative wait was announced')
         const count=pulses.length
         v.readyState=2
         for(let i=0;i<10;i++)v.dispatchEvent(new Event('waiting'))
-        assert(pulses.length===count+1&&pulses.at(-1).waiting,'No se anunció el inicio de la espera una sola vez')
+        assert(pulses.length===count+1&&pulses.at(-1).waiting,'The start of the wait was not announced once')
         v.readyState=4
         v.dispatchEvent(new Event('playing'))
-        assert(pulses.length===count+2&&!pulses.at(-1).waiting,'No se anunció la recuperación inmediata')
+        assert(pulses.length===count+2&&!pulses.at(-1).waiting,'No immediate recovery was announced')
         v.dispatchEvent(new Event('waiting'))
         v.pause()
-        assert(pulses.at(-1).paused&&!pulses.at(-1).waiting&&!actions.length,'La pausa natural no limpió la espera o generó una orden')
+        assert(pulses.at(-1).paused&&!pulses.at(-1).waiting&&!actions.length,'Natural pause retained wait or generated a command')
     })
-    await testInRoom('reacciones accesibles, acotadas y efímeras con movimiento reducido',async({options,actions})=>{
+    await testInRoom('accessible bounded temporary reactions with reduced motion',async({options,actions})=>{
         run({},options)
         await ready('A')
         const rack=q('.np-reactions')
@@ -182,12 +182,12 @@ async function testDuo(){
         for(const type of ['heart','laugh','wow','cry','hug','fire']){
             react(type)
             const sticker=rack.lastElementChild
-            assert(sticker?.dataset.reaction===type&&sticker.getAttribute('aria-label')&&!q('.glyph-info',sticker),'Reacción sin icono o nombre')
-            assert(getComputedStyle(sticker).animationName==='none','La preferencia de movimiento se ignoró')
+            assert(sticker?.dataset.reaction===type&&sticker.getAttribute('aria-label')&&!q('.glyph-info',sticker),'Reaction without icon or name')
+            assert(getComputedStyle(sticker).animationName==='none','Motion preference ignored')
         }
         for(const bad of ['<script>','__proto__',{},[],null,42,'unknown'])react(bad)
-        assert(rack.childElementCount===3&&rack.firstElementChild.dataset.reaction==='cry','Hubo duplicados o se admitió texto ajeno')
-        assert(document.activeElement===active&&!actions.length,'La reacción tomó el foco o afectó los controles')
-        await ensure(()=>rack.childElementCount===0,'La reacción sin movimiento se quedó en pantalla',3000)
+        assert(rack.childElementCount===3&&rack.firstElementChild.dataset.reaction==='cry','Accepted duplicates or arbitrary text')
+        assert(document.activeElement===active&&!actions.length,'The reaction took focus or affected controls')
+        await ensure(()=>rack.childElementCount===0,'Reduced-motion reaction remained on screen',3000)
     })
 }

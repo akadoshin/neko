@@ -1,0 +1,80 @@
+# Neko 10.8
+
+- Switch between English and Spanish on Mac, iPhone and the website. Choose a language during setup or in General settings. The app follows the system by default.
+- Mika keeps your original questions, profile and viewing history when the interface language changes. New explanations use the chosen language. The service keeps English and Spanish responses separate.
+- Search and filtering use stable catalog identifiers across languages. Titles, community content, third-party summaries and subtitles retain their original wording.
+- The editorial CLI now reports counts with keys such as `plannedCalls`, `calls` and `cached`. Update scripts that parse its output.
+
+# Neko 10.7
+
+- **Mika from the first launch.** Neko's service automatically chooses a model to identify a series, compare stories, analyze a title or summarize an episode. You can use it without signing up or configuring AI keys.
+- **Your allowance.** Check your balance under My profile → Mika and my privacy. Each guest installation gets up to 8 analyses per day. Linked accounts get up to 40 across all devices. Reusing a response costs no additional analysis.
+- **Privacy.** Chat explains what data leaves your device and lets you choose Local only. Preferences and history are processed on the device. The app lets you remove credentials from earlier versions.
+
+[How Mika works](Mika.md) · [Service budget and operations](Deploy/Mika.md)
+
+# Neko 10.6
+
+- **Neko account.** Open Preferences → General → Account and sync. Create an account for the current profile and save its recovery key to link another Mac or iPhone.
+- **Continue watching.** Neko merges lists, preferences, compatible filters, scenes and progress. It encrypts the copy before it leaves the device. Sync waits while a video plays.
+- **Search and Home.** The shared catalog supplies alternate names and similarities calculated from metadata and plot vectors. Your profile determines recommendation order.
+- **What’s new.** A shared service updates the calendar and trends. Neko can still query the source directly if the feed is unavailable.
+
+[Accounts, data and privacy guide](Backend.md)
+
+# Neko 10.5
+
+- **Playback.** When a seek stalls without data, Neko looks for an alternative in the same language and preserves your destination. It now distinguishes an isolated interruption from repeated stalls and avoids switching to a route that already proved slower.
+- **Downloads.** Automatic downloads yield bandwidth to the current episode and resume when capacity returns. When saving a video, Neko compares the decoded file duration with the playing video. Personal files remain separate.
+- **iPhone.** The timer is available in the player and in channels. Pause and resume supported channels from the Live Activity.
+- **Mika.** If permissions or history change during a request, Mika stops the recap. New tests cover identification from clues, preferences and comparisons between series.
+
+# Neko 10.4
+
+- **Seeking forward and back.** When you tap repeatedly in an unbuffered section, the clock shows the destination immediately and the player requests the last point in the sequence. The bar distinguishes buffered ranges from gaps. On iPhone, double-tapping either side keeps a paused video paused.
+- **The right episode.** Neko checks the page, catalog runtime and signs of sample footage. If a copy is incompatible, it preserves your position and tries another in the same language. Short releases and movies split into parts use their own runtimes.
+- **Automatic quality.** The player considers seek times and how often the video stalls. It gives the current episode priority over automatic downloads and preloading. When a seek stalls and an alternative has a good track record, it tries to continue from the same point.
+
+# Neko 10.3
+
+- **Scenes and subtitles** shows the episode, bookmark timestamp and video duration. Press Return to save. You can leave the name blank. To set the end of the intro, enter minutes and seconds such as `1:30`, type `90` or adjust the value with the arrows. The change applies to episodes in that edition.
+- **Local subtitles** lets you select SRT or WebVTT and adjust timing in tenths of a second. If a new file fails, the previous track stays active. Removing a track clears its offset. On iPhone, Files recognizes the SRT extension.
+- **My journal** groups each bookmark with its delete button and labels every action for screen readers. Sync lets you import another profile and review the changes before confirming.
+- **Profiles and settings.** Clearer empty-name warnings, better keyboard navigation and an improved region picker. On Mac, the Preferences close button stays clear of options as you scroll.
+- **Watch Together and Downloads** add icons and focus indicators to fields. Each room connection option has an icon, a name and a selection mark.
+
+# Neko 10.2
+
+- **Home.** Each of the 14 genres has its own illustration. A stroke in your profile color marks the current selection. On Mac, scroll arrows appear when space is tight. You can also use the arrow keys, Home and End.
+- **Explore.** The index marks included genres with a check and strikes through excluded genres. A third tap clears the filter. Select an applied filter's name or its cross to remove it.
+- **Mika and profile.** The welcome screen, preferences and recommendations share the same symbols. The journal and chat shortcuts keep keyboard focus visible.
+- **Playback.** Choose playback speed on a scale. An ink mark identifies the active language and edition.
+- **iPhone.** Watch Together tabs leave more space for the room and its actions. On compact screens, the invitation sheet opens at full height.
+
+## Neko 10.1
+
+- **Home.** Scroll a row or the page directly over a preview. Shift plus the scroll wheel works too. The preview waits for the pointer to move again before reopening. On iPhone, press and hold a cover to see its actions and drag to continue browsing.
+- **Search and Explore.** You can scroll suggestions even from the preview. Canceling filters restores your text and previous position. You can apply filters without typing a search.
+- **Mika.** If you scroll up to read the conversation, an incoming answer preserves your position. Quick actions keep your draft.
+- **My list and journal.** Compact windows make it easier to open the journal and move between sections. If you change files during an import, review the new selection before merging.
+- **Title details.** When you open another edition in Saga guide, use Back to return to the previous one. On Mac you can also press Backspace. Escape closes the details view.
+
+## Neko 10.0 · Wink
+
+## What to try
+
+- **My list → My journal** brings together five views. In **Tonight**, set the time you have available. Neko considers episodes in progress first, then saved titles and options from your profile's genres. It excludes titles without a runtime. Times are estimates.
+- **Calendar** combines upcoming broadcasts in local time with a list of catalog releases. It requests up to 50 broadcasts for the next seven days from AniList and reuses the response for 15 minutes. An air date cannot guarantee that the episode will be available in your region.
+- **My year** counts titles and completed plays using the latest dated progress entry for each episode. Minutes are estimated from saved positions. When you rewatch something, the latest record replaces the previous one.
+- **Sync** exports a JSON file containing your profile's list, progress, scenes and preferences. It is an unencrypted personal file. To move between Mac and iPhone, transfer it through a trusted channel, open the same tab and review the record count before merging. This transfer runs manually. Conflicting preferences keep the local value, and the most recent timestamp wins for progress. The export excludes AI accounts, chats, video files and adult catalogs.
+- **Saga guide** sorts available editions by release year on supported details pages. It uses directory relationships and titles from the index. The catalog may be incomplete, and release order can differ from story order. Choose an edition, mark episodes watched through a specific episode and undo the change in the same tab if needed.
+- **Spoiler-free recap** covers only the last episode in a consecutive run of completed episodes. If Mika lacks enough data to identify it, you'll see where to continue. Third-party synopses may contain errors.
+- **Saga guide → Downloads** lets you enable automatic saving for a series. It works after at least eight seconds of playback on an unrestricted network with supported direct sources. It saves individual episodes without downloading the entire season. Use it only for copies you have the right to keep.
+- **Player → Settings → Scenes and subtitles** lets you name and save a moment, load SRT or WebVTT and adjust the offset in seconds. Set the intro's end point for that edition. The skip control appears only before that point. Saved scenes appear in the journal.
+- **Watch Together** adds six reactions and automatic advancement by mutual agreement. Each person plays their own copy. Separate networks require a [relay server](Relay/README.md).
+- **iPhone** includes a widget and a Live Activity. See the [iPhone guide](iPhone/README.md) for installation, signing and device connection instructions.
+- **Mika** can automatically use connected accounts and incur charges. Review each profile's options under **Mika and my privacy**. The public release ships without credentials. The local index and Apple Intelligence, where available, retain functionality when external models are unreachable. See the [Mika guide](Mika.md).
+
+## Design
+
+The Wink mark appears in the Dock, menu bar, app screens and website. The site includes a switchable day and night cover, a tour with real screenshots and an interactive reactions demo. You can navigate by keyboard, swipe within the screenshot viewer and turn off transitions using the system's Reduce Motion preference.

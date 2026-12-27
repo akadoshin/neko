@@ -7,7 +7,7 @@ const os=require('node:os')
 for(const mod of ['taste','platforms','starters','knowledge'])require('../Resources/'+mod+'.js')
 const T=NekoTaste
 
-test('El índice real de Neko verifica deportes, tonos, familias y límites en el catálogo inicial',
+test('The real Neko index verifies sports, tone, families and limits in the initial catalog',
   {skip:process.platform!=='darwin'||process.arch!=='arm64',timeout:90000},async t=>{
   const dir=mkdtempSync(path.join(os.tmpdir(),'neko-evidencia-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))

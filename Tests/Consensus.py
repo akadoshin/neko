@@ -1,9 +1,9 @@
-"""Pruebas numéricas por propiedades contra el ejecutable firmado. No se usan modelos."""
+"""Numeric property tests against the signed executable. No model calls."""
 from pathlib import Path
 from collections import Counter
 import json, subprocess, sys, select
 
-if not __debug__ or len(sys.argv)!=2: raise SystemExit('python3 Tests/Consensus.py /ruta/Neko.app')
+if not __debug__ or len(sys.argv)!=2: raise SystemExit('python3 Tests/Consensus.py /path/Neko.app')
 app=Path(sys.argv[1]).resolve()
 subprocess.run(['/usr/bin/codesign','--verify','--deep','--strict',str(app)],env={},check=True)
 keys=['ani','mal','imdb','jk','tio']

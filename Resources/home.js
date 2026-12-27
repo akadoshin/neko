@@ -1,5 +1,6 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste,S=NekoShortlist
   const rows=v=>Array.isArray(v)?v:[]
   const unique=values=>[...new Set(values.filter(Boolean))]
@@ -9,8 +10,8 @@
   const catalog=home=>fields.flatMap(k=>rows(home[k]))
   const permitted=(state,row)=>usable(row)&&(!state.avoidGenres.length||S.genres(row).length>0&&
     !S.genres(row).some(g=>state.avoidGenres.includes(g)))
-  // Solo las ediciones públicas del índice se comparten entre perfiles. Las filas de sesión
-  // se unen en cada visita y nunca se guardan en la caché del directorio.
+  // Only public editions from the index are shared across profiles. Session rows
+  // are merged on each visit and never saved in the directory cache.
   const facts=new WeakMap()
   let directory
   function archive(){
@@ -76,8 +77,8 @@
     }
     return out
   }
-  // Una muestra estratificada alimenta el selector del asistente inicial sin pasar
-  // los miles de alias del índice por el radar por cada edición del formulario.
+  // A stratified sample supplies the onboarding picker so the radar doesn’t need
+  // to scan thousands of indexed aliases on every form edit.
   let preview
   function suggestions(){
     if(preview)return preview
@@ -107,8 +108,8 @@
   const root=r=>S.family(r).replace(/\s+[2-9]$/,'')
     .replace(/\s+(?:first|second|third|fourth|fifth|sixth|final|\d+(?:st|nd|rd|th)) stage\b.*$/,'')
   const siblings=r=>facts.get(r)?.family||directory?.get(id(r))&&facts.get(directory.get(id(r)))?.family||root(r)
-  // Una secuela puede usar como título base un alias de la primera temporada.
-  // La familia solo diversifica Inicio. Las rutas y el historial conservan la edición.
+  // A sequel may use a first-season alias as its base title.
+  // Grouping by family adds variety to Home. Routes and history retain the edition.
   function indexFamilies(entries){
     const compact=t=>t.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
     const later=[],targets=new Set(),names=new Map()
@@ -137,9 +138,9 @@
       if(base&&+base.year<=+row.year)facts.get(row).family=facts.get(base).family
     }
   }
-  const readable=words=>words.slice(0,2).join(' y ').toLowerCase()
-  // No amplía el inventario. Solo vuelve a ordenar familias que ya pasaron
-  // los filtros de Inicio y la evaluación local de NekoTaste.
+  const readable=words=>words.slice(0,2).map(uiText).join(uiText(' y ')).toLowerCase()
+  // This only reorders existing families that have already passed
+  // the Home filters and the local NekoTaste assessment.
   function catalogLinks(state,profile,analysis){
     const graph=globalThis.NekoTypeahead?.graph
     if(!state.assistantAI||!profile.learning||!profile.ratingsOnline||!graph?.build)return null
@@ -157,7 +158,7 @@
       for(const [n,neighbor] of links.slice(0,8).entries()){
         if(siblings(neighbor)===family||blocked.has(siblings(neighbor)))continue
         const key=id(neighbor)
-        // Las coincidencias de varias temporadas o varias señales no se suman.
+        // Matches across seasons or signals do not accumulate.
         const bonus=2.8/(1+n*.28+(used.size-1)*.15)
         if((result.get(key)?.bonus||0)<bonus)result.set(key,{seed,neighbor,bonus})
       }
@@ -179,21 +180,21 @@
     let reason=row.reason,link=''
     if(row.catalogSeed){
       link=row.catalogSeed.title
-      reason='Afinidad con «'+link+'»'
+      reason=uiText('Afinidad con «')+link+'»'
     }else if(reference?.score>=2&&reference.seed.title.length<=52){
       const {seed,studio,overlaps,topic}=reference
-      const subject=studio?'Del mismo estudio que':overlaps.length?'Comparte '+readable(overlaps)+' con':'También trata de '+readable(topic)+', como'
+      const subject=studio?uiText('Del mismo estudio que'):overlaps.length?uiText('Comparte ')+readable(overlaps)+uiText(' con'):uiText('También trata de ')+readable(topic)+uiText(', como')
       reason=subject+' «'+seed.title+'»'
       link=seed.title
-    }else if(tags.length)reason='Por tu interés en '+readable(tags)
-    else if(shared.length)reason='Por tu interés en '+readable(shared)
+    }else if(tags.length)reason=uiText('Por tu interés en ')+readable(tags)
+    else if(shared.length)reason=uiText('Por tu interés en ')+readable(shared)
     return {...item,recommendationReason:reason,affinityTags:tags,affinityThemes:shared,affinitySeed:link}
   }
   function brief(item,genres,themes){
     const top=(labels,preferred,count)=>unique([...preferred.filter(s=>labels.includes(s)),...labels]).slice(0,count)
     return {title:item.title.slice(0,90).trim(),genres:top(S.genres(item),genres,5),themes:top(T.subjects(item),themes,4)}
   }
-  // Una temporada pendiente no se considera terminada por cerrar un episodio.
+  // Closing an episode does not mark an unfinished season as complete.
   function unfinished(profile){
     const seen=new Set(),active=new Set()
     for(const r of profile.history){
@@ -218,8 +219,8 @@
       .sort((a,b)=>b.score-a.score)
     return evidence.filter(t=>t.score>=evidence[0].score*.8).slice(0,2).map(r=>r.name)
   }
-  // Equilibrar los primeros puestos, sin aplicar a toda la sección el límite de
-  // tarjetas del chat. El resto de las familias queda disponible para las filas.
+  // Balance the top spots without applying the chat card limit to
+  // the entire section. Other families remain available for rows.
   function arrange(pool,profile,core,scope,previous,links,cooled){
     const preferred=r=>profile.preferredFormat!=='any'&&T.format(r)===profile.preferredFormat
     const wanted=scope?[scope]:profile.genres.length?profile.genres:core
@@ -315,7 +316,7 @@
     const requested=unique(profile.genres).filter(g=>T.genres.includes(g)&&!profile.avoidGenres.includes(g))
     const interests=unique([...requested,...core,...analysis.genres.map(g=>g.name)])
       .filter(g=>!analysis.cooled.includes(g))
-    // Los géneros que tienen pocas obras no dependen de salir en los primeros puestos.
+    // Less common genres can still appear even if they miss the top spots.
     const eligible=T.homePool(valid,profile,facts)
     const counts=new Map()
     for(const row of eligible)for(const g of row.tags)counts.set(g,(counts.get(g)||0)+1)
@@ -339,8 +340,8 @@
     return {items,choices,input,scope,visible,preferred:sorted.preferred,personal:true,available,
       modes,genres,topics,counts,requested,card,previous}
   }
-  // El modelo propone referencias, nunca rutas. Validamos el tema contra las tres fichas
-  // antes de reservarlas. La alternativa local busca cruces en el mismo grupo elegible.
+  // The model suggests references, never routes. Check the theme against all three entries
+  // before reserving them. The local fallback looks for overlaps in the same eligible pool.
   function triptych(plan,first,proposal){
     const {items,choices,card}=plan
     if(items.length<14)return null
@@ -353,8 +354,8 @@
       const words=unique([...plan.topics.filter(t=>common.includes(t)),...subject,...genre]).slice(0,2)
       const filter={include:genre.slice(0,2),themes:subject.slice(0,1),sort:'personal'}
       if(plan.scope&&!filter.include.includes(plan.scope))filter.include.unshift(plan.scope)
-      const subjectLine=words.join(' · ')
-      const localTitle=words.length===2?words[0]+' y '+words[1].toLowerCase():'Tres historias de '+words[0].toLowerCase()
+      const subjectLine=words.map(uiText).join(' · ')
+      const localTitle=words.length===2?uiText(words[0])+uiText(' y ')+uiText(words[1]).toLowerCase():uiText('Tres historias de ')+uiText(words[0]).toLowerCase()
       return {title:title||localTitle,engine:title?'apple':'local',subject:subjectLine,
         cards:group.map(card),filter,group}
     }
@@ -429,21 +430,21 @@
     }
     const genres=scope?[scope]:plan.requested.filter(g=>plan.modes.includes(g))
     const base=genres.length?{include:genres,match:'any'}:{}
-    const chosen=scope?'Más de '+scope.toLowerCase():'Elegidos para ti'
+    const chosen=scope?uiText('Más de ')+uiText(scope).toLowerCase():uiText('Elegidos para ti')
     take('picks',chosen,'glint',()=>true,16,1,{...base,sort:'personal'})
-    // Reservar primero las categorías menos abundantes. Su orden visual sigue al perfil.
+    // Reserve less common categories first. Their display order follows the profile.
     if(!scope){
       const groups=genres.length>1?genres:!genres.length?plan.modes.slice(0,3):[]
       const grouped=[]
       for(const g of [...groups].sort((a,b)=>plan.counts.get(a)-plan.counts.get(b))){
-        const lane=take('interest-'+g,'Más de '+g.toLowerCase(),'genre',r=>tagsOf(r).includes(g),16,4,{include:[g],sort:'personal'})
+        const lane=take('interest-'+g,uiText('Más de ')+uiText(g).toLowerCase(),'genre',r=>tagsOf(r).includes(g),16,4,{include:[g],sort:'personal'})
         if(lane)grouped.push(lane)
       }
       const rank=lane=>groups.indexOf(lane.filter.include[0])
       grouped.sort((a,b)=>rank(a)-rank(b))
       if(grouped.length)shelves.splice(1,grouped.length,...grouped)
     }
-    // Los cruces se calculan sobre las fichas que quedan, después de reservar cada género.
+    // Find overlaps among the entries left after reserving each genre.
     const pairPool=unique([scope,...plan.requested,...plan.modes]).slice(0,8)
     if(pairPool.length>1&&remaining.size>50){
       const matches=new Map()
@@ -451,7 +452,7 @@
         const present=pairPool.filter(g=>tagsOf(r).includes(g))
         for(const [i,a] of present.entries())for(const b of present.slice(i+1)){
           if(scope&&a!==scope)continue
-          const name=a+' y '+b.toLowerCase()
+          const name=uiText(a)+uiText(' y ')+uiText(b).toLowerCase()
           const pair=matches.get(name)||{name,include:[a,b],total:0}
           pair.total++
           matches.set(name,pair)
@@ -471,22 +472,22 @@
         if(seed)seeds.set(seed,(seeds.get(seed)||0)+1)
       }
       const seed=[...seeds].sort((a,b)=>b[1]-a[1])[0]?.[0]
-      if(seed&&seeds.get(seed)>=5)take('seed','En la línea de «'+seed+'»','related',r=>card(r).affinitySeed===seed)
+      if(seed&&seeds.get(seed)>=5)take('seed',uiText('En la línea de «')+seed+'»','related',r=>card(r).affinitySeed===seed)
     }
     const genreOnly=scope||genres.length===1
     const room=()=>shelves.length<(genreOnly?9:8)+Number(shelves.some(s=>s.key==='blend'))
     const score=r=>Number(r.reception?.score)||0
     const series=r=>T.format(r)==='series'
     const recent=new Date().getFullYear()-2
-    if(room())take('rating','Entre las mejor valoradas','fullStar',r=>score(r)>=7.5,18,5,
+    if(room())take('rating',uiText('Entre las mejor valoradas'),'fullStar',r=>score(r)>=7.5,18,5,
       {...base,sort:'rating',score:7.5},(a,b)=>score(b)-score(a))
-    if(room())take('short','Series de hasta 13 episodios','episodes',r=>series(r)&&r.total>0&&r.total<=13&&r.type!=='ONA',18,5,
+    if(room())take('short',uiText('Series de hasta 13 episodios'),'episodes',r=>series(r)&&r.total>0&&r.total<=13&&r.type!=='ONA',18,5,
       {...base,format:'series',maxEpisodes:13,sort:'personal'})
-    if(room())take('recent','De los últimos tres años','year',r=>Number(r.year)>=recent,16,5,
+    if(room())take('recent',uiText('De los últimos tres años'),'year',r=>Number(r.year)>=recent,16,5,
       {...base,from:recent,sort:'yearDesc'})
-    if(room())take('cinema','Cine para ti','cinema',r=>T.format(r)==='movie',16,5,
+    if(room())take('cinema',uiText('Cine para ti'),'cinema',r=>T.format(r)==='movie',16,5,
       {...base,format:'movie',sort:'personal'})
-    if(room())take('classic','Antes de 2010','year',r=>Number(r.year)>0&&Number(r.year)<2010,16,5,
+    if(room())take('classic',uiText('Antes de 2010'),'year',r=>Number(r.year)>0&&Number(r.year)<2010,16,5,
       {...base,to:2009,sort:'personal'})
     const complements=unique([focus,...plan.genres,...plan.topics])
     for(const word of complements){
@@ -495,17 +496,17 @@
       const genre=T.genres.includes(word)
       if(genre&&!scope&&genres.length>1)continue
       const test=r=>(genre?tagsOf(r):topicsOf(r)).includes(word)
-      const phrase=genre?'También de ':'Historias de '
-      take('also-'+word,phrase+word.toLowerCase(),genre?'genre':'deck',test,16,6,
+      const phrase=genre?uiText('También de '):uiText('Historias de ')
+      take('also-'+word,phrase+uiText(word).toLowerCase(),genre?'genre':'deck',test,16,6,
         {...(genre?{include:unique([...genres,word])}:{...base,themes:[word]}),sort:'personal'})
     }
-    if(room())take('series','Más series para descubrir','deck',series,22,5)
-    if(room())take('other','Otras historias para ti','compass',()=>true,22,4)
+    if(room())take('series',uiText('Más series para descubrir'),'deck',series,22,5)
+    if(room())take('other',uiText('Otras historias para ti'),'compass',()=>true,22,4)
     const shown=new Set([...slides,...reserved,...shelves.flatMap(s=>s.cards)].map(siblings))
     return {...plan,slides,shelves,engine,focus,selected,shown,collection}
   }
 
-  // Seis planes en memoria durante la sesión. Cada clave incorpora el perfil y su lote exacto.
+  // Keep six plans in memory per session. Each key includes the profile and its exact batch.
   function scheduler(send){
     const cache=new Map()
     let task,epoch=0
@@ -548,7 +549,7 @@
       const score=Number(row.reception?.score)
       return score>0&&score<=10&&(facts.has(row)||usable(row))
     }).sort((a,b)=>b.reception.score-a.reception.score||(Number(a.year)||Infinity)-(Number(b.year)||Infinity))
-    // Solo se conserva el orden de las fichas públicas. Los filtros pertenecen al perfil activo.
+    // Only the order of public entries persists. Filters belong to the active profile.
     const candidates=source?ordered(source):(orderedArchive??=ordered(archive().values()))
     for(const row of candidates){
       const origin=row.source||'jk'

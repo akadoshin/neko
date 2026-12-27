@@ -1,4 +1,4 @@
-// Construye una carpeta pública a partir de la versión registrada en Git.
+// Build the public directory from the version recorded in Git.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -14,11 +14,11 @@ const {NEKO_CAFE,NEKO_REPO,NEKO_SITE,NEKO_RELEASE}=process.env
 function link(value) {
   if (!value) return ''
   const url=new URL(value)
-  if (url.protocol!=='https:' || url.username || url.password) throw new Error('Usa una URL pública HTTPS sin credenciales')
+  if (url.protocol!=='https:' || url.username || url.password) throw new Error('Use a public HTTPS URL without credentials')
   return url.href
 }
-if (existsSync(dest)) throw new Error('Elige una carpeta de salida nueva para evitar sobrescribir una entrega.')
-if (git('rev-parse','--show-toplevel')!==root || git('status','--porcelain')) throw new Error('Registra los cambios del proyecto en Git antes de generar la descarga de fuentes.')
+if (existsSync(dest)) throw new Error('Choose a new output directory to avoid overwriting a release.')
+if (git('rev-parse','--show-toplevel')!==root || git('status','--porcelain')) throw new Error('Commit project changes to Git before generating the source download.')
 const site=join(root,'Web')
 const settings={window:{}}
 runInNewContext(readFileSync(join(site,'config.js'),'utf8'),settings,{timeout:200})
@@ -29,7 +29,7 @@ cfg.website=link(NEKO_SITE ?? cfg.website)
 cfg.release=link(NEKO_RELEASE ?? cfg.release)
 const files=cfg.files
 for (const file of Object.values(files)) {
-  if (basename(file)!==file || !/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('Nombre de descarga inválido')
+  if (basename(file)!==file || !/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('Invalid download filename')
 }
 for (const key of ['mac','phone','sim']) {
   const zip=join(source,files[key])
@@ -54,6 +54,6 @@ for (const name of [files.mac,files.phone,files.sim,files.source]) {
   hashes.push(createHash('sha256').update(readFileSync(file)).digest('hex')+'  '+name)
 }
 writeFileSync(join(download,files.hashes),hashes.join('\n')+'\n')
-console.log('Página creada en '+dest)
-if (!cfg.coffee) console.log('Aportes pendientes de URL. El botón muestra las formas de contribuir al proyecto.')
-if (cfg.release) console.log('Publica los archivos de descargas/ en la URL configurada para la versión.')
+console.log('Site built in '+dest)
+if (!cfg.coffee) console.log('No donation URL configured. The button shows ways to contribute to the project.')
+if (cfg.release) console.log('Publish the files from descargas/ at the configured release URL.')

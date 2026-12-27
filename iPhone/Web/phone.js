@@ -1,27 +1,28 @@
 (() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const bar=document.getElementById('bar'), tools=bar.querySelector('.tools')
   const input=document.getElementById('query'), search=document.getElementById('search')
   input.setAttribute('autocorrect','off')
   input.setAttribute('autocapitalize','none')
   input.spellcheck=false
   input.enterKeyHint='search'
-  input.setAttribute('aria-label','Buscar por título, trama o enlace')
-  search.title='Buscar'
+  input.setAttribute('aria-label',uiText('Buscar por título, trama o enlace'))
+  search.title=uiText('Buscar')
   const button=(id,label)=>{
     const el=document.createElement('button')
     el.id=id;el.type='button';el.setAttribute('aria-label',label)
     return el
   }
-  const close=button('phone-close-search','Cancelar búsqueda')
-  close.textContent='Cancelar'
+  const close=button('phone-close-search',uiText('Cancelar búsqueda'))
+  close.textContent=uiText('Cancelar')
   close.addEventListener('click',()=>{
     if (input.value) document.getElementById('clear').click()
     if (document.getElementById('searchbox').classList.contains('expanded')) search.click()
     input.blur()
   })
   tools.append(close)
-  const duo=button('phone-duo','Ver juntos')
+  const duo=button('phone-duo',uiText('Ver juntos'))
   duo.append(globalThis.nekoIcon('duo',23))
   duo.addEventListener('click',()=>window.webkit.messageHandlers.neko.postMessage({
     action:'duo',session:globalThis.nekoSession,profileID:globalThis.profileBook?.active

@@ -1,7 +1,7 @@
 {
   "name": "neko-duo-relay",
   "version": "1.0.0",
-  "description": "Relevo binario temporal para salas privadas de dos personas en Neko.",
+  "description": "Temporary binary relay for private two-person rooms in Neko.",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },

@@ -12,7 +12,7 @@ cleanup() {
 }
 trap cleanup EXIT
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS \
-    Sources/{DuoLocal,DuoRelay,DuoLink}.swift Tests/DuoLink/Test.swift -o "$tmp/test"
+    Sources/{NekoLanguage,DuoLocal,DuoRelay,DuoLink}.swift Tests/DuoLink/Test.swift -o "$tmp/test"
 case "${1:-}" in
     '') "$tmp/test" ;;
     --relay)
@@ -33,5 +33,5 @@ case "${1:-}" in
         [[ -n "$port" ]]
         "$tmp/test" "$port"
         ;;
-    *) echo "Uso: Tests/DuoLink/run.sh [--relay]" >&2; exit 2 ;;
+    *) echo "Usage: Tests/DuoLink/run.sh [--relay]" >&2; exit 2 ;;
 esac

@@ -1,10 +1,11 @@
 ;(()=>{
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=globalThis.NekoTaste
-  const formats={series:'Series',movie:'Películas',ova:'OVA',ona:'ONA',special:'Especiales'}
-  const airings={finished:'Finalizado',ongoing:'En emisión',upcoming:'Por estrenar'}
-  const seasons={winter:'Invierno',spring:'Primavera',summer:'Verano',fall:'Otoño'}
-  const orders={personal:'Para mí',rating:'Mejor valoradas',yearDesc:'Más recientes',yearAsc:'Más antiguas',short:'Menos episodios',long:'Más episodios',brief:'Menor duración',name:'Título A–Z',reverse:'Título Z–A'}
+  const formats={series:'Series',movie:uiText('Películas'),ova:'OVA',ona:'ONA',special:uiText('Especiales')}
+  const airings={finished:uiText('Finalizado'),ongoing:uiText('En emisión'),upcoming:uiText('Por estrenar')}
+  const seasons={winter:uiText('Invierno'),spring:uiText('Primavera'),summer:uiText('Verano'),fall:uiText('Otoño')}
+  const orders={personal:uiText('Para mí'),rating:uiText('Mejor valoradas'),yearDesc:uiText('Más recientes'),yearAsc:uiText('Más antiguas'),short:uiText('Menos episodios'),long:uiText('Más episodios'),brief:uiText('Menor duración'),name:uiText('Título A–Z'),reverse:uiText('Título Z–A')}
   const ranges={from:[1900,2099],to:[1900,2099],minEpisodes:[1,99999],maxEpisodes:[1,99999],maxMinutes:[1,720],score:[1,10]}
   const list=x=>Array.isArray(x)?x:[]
   const norm=x=>String(x||'').toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -13,7 +14,7 @@
   const key=r=>(r.source||'jk')+':'+r.slug
   const has=f=>Object.keys(f).length>0
   const unique=items=>[...new Set(items)]
-  const titleSort=new Intl.Collator('es',{numeric:true,sensitivity:'base'}).compare
+  const titleSort=new Intl.Collator(globalThis.NekoLocale?.english?'en-US':'es',{numeric:true,sensitivity:'base'}).compare
   const formatOf=x=>({tv:'series',serie:'series',series:'series',anime:'series',animes:'series','tv short':'series',movie:'movie',pelicula:'movie',peliculas:'movie',ova:'ova',ovas:'ova',ona:'ona',onas:'ona',special:'special',especial:'special',especiales:'special'})[norm(x)]||''
   const airOf=x=>/^(finalizad|terminad|finished|complet)/.test(norm(x))?'finished':/^(en emision|emision|ongoing|airing|releasing)$/.test(norm(x))?'ongoing':/estren|proxim|not yet released/.test(norm(x))?'upcoming':''
   function clean(src={}){
@@ -37,11 +38,11 @@
     for(const k of ['unseen','saved'])if(src[k]===true)f[k]=true
     return f
   }
-  const invalid=f=>f.from>f.to?'El año inicial supera al final.':f.minEpisodes>f.maxEpisodes?'El mínimo de episodios supera al máximo.':
-    f.format==='movie'&&(f.minEpisodes||f.maxEpisodes||['short','long'].includes(f.sort))?'Quita el criterio de episodios para buscar películas.':''
+  const invalid=f=>f.from>f.to?uiText('El año inicial supera al final.'):f.minEpisodes>f.maxEpisodes?uiText('El mínimo de episodios supera al máximo.'):
+    f.format==='movie'&&(f.minEpisodes||f.maxEpisodes||['short','long'].includes(f.sort))?uiText('Quita el criterio de episodios para buscar películas.'):''
   const restore=rows=>unique(list(rows).slice(0,12).map(clean).filter(f=>has(f)&&!invalid(f)).map(f=>JSON.stringify(f))).slice(0,8).map(s=>JSON.parse(s))
 
-  // Las anotaciones del índice nunca cambian la ruta, la edición ni la portada de una ficha en vivo.
+  // Index annotations never change a live listing's path, edition or cover.
   let snapshot
   function catalog(){
     if(!snapshot){
@@ -49,6 +50,26 @@
       snapshot=new Map(rows.map(row=>[key(row),{...row,indexed:true}]))
     }
     return snapshot
+  }
+  // Mika can look up any locally indexed title even when a provider is
+  // offline. Build this map on the first exact lookup, independently of taste.
+  let names
+  function lookupTitle(title){
+    const term=compact(title)
+    if(!term)return []
+    if(!names){
+      names=new Map()
+      for(const item of catalog().values()){
+        const titles=[item.title,item.originalTitle,...list(item.aliases),...list(item.synonyms)]
+        for(const name of new Set(titles.filter(Boolean).map(compact))){
+          if(!name)continue
+          const bucket=names.get(name)
+          if(bucket)bucket.push(item)
+          else names.set(name,[item])
+        }
+      }
+    }
+    return names.get(term)?.slice()||[]
   }
   const cache=new WeakMap()
   function describe(item){
@@ -84,7 +105,7 @@
     const records=[...rows.values()].map(describe)
     return engine(records,state)
   }
-  // Una sugerencia de escritura admite una edición o una transposición. Nunca se aplica sola.
+  // A spelling suggestion allows one edit or transposition. Never apply it automatically.
   function nearName(a,b){
     if(a.length<5||a.length>64||Math.abs(a.length-b.length)>1)return false
     let i=0
@@ -112,7 +133,7 @@
           (!r.genres.length||r.genres.some(g=>state.avoidGenres.includes(g)))
       const value=blocked?-1:genres.reduce((s,g)=>s+weights.get(g)/top,0)/Math.sqrt(Math.max(1,r.genres.length))+
         topics.length*.16+(studio?.18:0)+(state.preferredFormat===r.format?.12:0)
-      const result={value,reason:[...genres,...topics,studio?r.item.studio:''].filter(Boolean).slice(0,2).join(' · ')}
+      const result={value,reason:[...genres.map(uiText),...topics.map(uiText),studio?r.item.studio:''].filter(Boolean).slice(0,2).join(' · ')}
       profile.set(r,result)
       return result
     }
@@ -161,7 +182,7 @@
       const compare=compareBy[f.sort]
       if(!preview&&(compare||f.title))results.sort((a,b)=>compare?.(a,b)||rank.get(b)-rank.get(a)||0)
       const items=results.map(r=>r.item)
-      // Reutiliza el control de ediciones sin desalojar las alternativas del reproductor.
+      // Reuse the edition control without displacing the player's alternatives.
       const merged=globalThis.Catalog&&items.some(r=>r.source!=='jk')?Catalog.merge([items],false,false):items
       if(preview)return merged
       return merged.map(item=>{
@@ -173,7 +194,7 @@
         if(f.studio)parts.push(item.studio)
         if(f.sort==='personal')parts.push(affinity(r).reason)
         if(!parts.length)parts.push(...r.genres.filter(g=>f.include?.includes(g)),...r.themes.filter(t=>f.themes?.includes(t)))
-        const metric=f.sort==='rating'||f.score?{kind:'rating',glyph:'fullStar',text:r.score.toFixed(2).replace('.',','),source:item.reception?.label||'Valoraciones de Neko'}:
+        const metric=f.sort==='rating'||f.score?{kind:'rating',glyph:'fullStar',text:r.score.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':','),source:item.reception?.label||uiText('Valoraciones de Neko')}:
           f.sort==='short'||f.sort==='long'?{kind:'episodes',glyph:'episodes',text:r.total+' ep.'}:
           f.sort==='brief'?{kind:'minutes',glyph:'clock',text:r.minutes+' min'}:
           f.sort?.startsWith('year')?{kind:'year',glyph:'year',text:String(r.year)}:null
@@ -199,11 +220,11 @@
         const count=query(next,true).length
         if(count)choices.push({text,next,count})
       }
-      if(f.include?.length>1&&!f.match)offer('Cualquier género',{...f,match:'any'})
+      if(f.include?.length>1&&!f.match)offer(uiText('Cualquier género'),{...f,match:'any'})
       for(const tag of labels(f)){
         if(choices.length>=3)break
         if(['title','exclude','match','saved','unseen','sort'].includes(tag.field))continue
-        offer('Quitar «'+tag.text+'»',remove(f,tag))
+        offer(uiText('Quitar «')+tag.text+'»',remove(f,tag))
       }
       return choices
     }
@@ -218,8 +239,9 @@
   }
 
 
-  // El modelo propone etiquetas. Las cotas, la negación y los operadores escritos se respetan literalmente.
+  // The model proposes tags. Preserve explicit bounds, negations and operators exactly.
   function interpret(text,model={}){
+    text=globalThis.NekoLocale?.intent(text)??text
     const p=norm(text),hint=T.plan(text),out=clean(model)
     const format=p.match(/\b(series?|peliculas?|ovas?|onas?|especiales?|pelis?|cine|largometrajes?)\b/)?.[1]
     if(format)out.format=formatOf(format)||'movie'
@@ -293,22 +315,22 @@
     const out=[]
     const put=(field,text,value)=>out.push({field,text,value})
     if(f.title)put('title','«'+f.title+'»')
-    if(f.letter)put('letter','Inicial '+f.letter.toUpperCase())
+    if(f.letter)put('letter',uiText('Inicial ')+f.letter.toUpperCase())
     if(f.format)put('format',formats[f.format])
     if(f.air)put('air',airings[f.air])
-    for(const g of list(f.include))put('include',g,g)
-    if(f.match==='any')put('match','Cualquiera de los elegidos')
-    for(const g of list(f.exclude))put('exclude','Sin '+g,g)
-    for(const g of list(f.themes))put('themes',g,g)
-    if(f.studio)put('studio','Estudio · '+f.studio)
+    for(const g of list(f.include))put('include',uiText(g),g)
+    if(f.match==='any')put('match',uiText('Cualquiera de los elegidos'))
+    for(const g of list(f.exclude))put('exclude',uiText('Sin ')+uiText(g),g)
+    for(const g of list(f.themes))put('themes',uiText(g),g)
+    if(f.studio)put('studio',uiText('Estudio · ')+f.studio)
     if(f.season)put('season',seasons[f.season])
-    if(f.from||f.to)put('years',f.from===f.to?String(f.from):f.from&&f.to?f.from+' – '+f.to:f.from?'Desde '+f.from:'Hasta '+f.to)
+    if(f.from||f.to)put('years',f.from===f.to?String(f.from):f.from&&f.to?f.from+' – '+f.to:f.from?uiText('Desde ')+f.from:uiText('Hasta ')+f.to)
     const a=f.minEpisodes,b=f.maxEpisodes
-    if(a||b)put('episodes',(a===b?a:a&&b?a+' – '+b:a?'Desde '+a:'Hasta '+b)+' ep.')
-    if(f.maxMinutes)put('maxMinutes','Hasta '+f.maxMinutes+' min')
-    if(f.score)put('score','Nota ≥ '+String(f.score).replace('.',','))
-    if(f.unseen)put('unseen','Sin empezar')
-    if(f.saved)put('saved','Mi lista')
+    if(a||b)put('episodes',(a===b?a:a&&b?a+' – '+b:a?uiText('Desde ')+a:uiText('Hasta ')+b)+' ep.')
+    if(f.maxMinutes)put('maxMinutes',uiText('Hasta ')+f.maxMinutes+' min')
+    if(f.score)put('score',uiText('Nota ≥ ')+String(f.score).replace('.',globalThis.NekoLocale?.english?'.':','))
+    if(f.unseen)put('unseen',uiText('Sin empezar'))
+    if(f.saved)put('saved',uiText('Mi lista'))
     if(f.sort)put('sort',orders[f.sort])
     return out
   }
@@ -341,7 +363,7 @@
     return {f:clean(f),scope:Object.values(scope).join(' · ')}
   }
 
-  // Las flechas recorren la fila real, incluso cuando las etiquetas se redistribuyen.
+  // Arrow keys follow the actual row even when labels reflow.
   function steer(event){
     if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
     const origin=event.target.closest('button')
@@ -377,7 +399,7 @@
     const label=(node,text)=>{node.setAttribute('aria-label',text);return node}
     const say=text=>{notice.textContent=text;notice.hidden=!text;refresh()}
     const signal=(b,yes)=>b.setAttribute('aria-pressed',String(yes))
-    const total=n=>n+(n===1?' título':' títulos')
+    const total=n=>n+(n===1?uiText(' título'):uiText(' títulos'))
     const isActive=()=>has(filters)
     const base=()=>translate(current,api.meta.filters)
     const refresh=()=>{
@@ -424,9 +446,9 @@
           box.querySelector('.ne-ideas')?.remove()
           const ideas=database().suggestions(filters)
           const spelling=ideas.length&&!ideas[0].count
-          box.querySelector('h2').textContent=spelling?'¿Buscabas este título?':'No encontré coincidencias'
-          box.querySelector('p').textContent=spelling?'Encontré un nombre parecido. Conservé tus filtros.':
-            ideas.length?'Puedes recuperar resultados con uno de estos cambios.':'Prueba a quitar una condición o ampliar el intervalo.'
+          box.querySelector('h2').textContent=spelling?uiText('¿Buscabas este título?'):uiText('No encontré coincidencias')
+          box.querySelector('p').textContent=spelling?uiText('Encontré un nombre parecido. Conservé tus filtros.'):
+            ideas.length?uiText('Puedes recuperar resultados con uno de estos cambios.'):uiText('Prueba a quitar una condición o ampliar el intervalo.')
           box.classList.toggle('ne-similar',!!spelling)
           if(ideas.length){
             const strip=el('div','ne-ideas')
@@ -451,7 +473,7 @@
         const b=btn('ne-chip',tag.text,()=>change(remove(filters,tag)),symbol,16)
         b.dataset.kind=tag.field
         b.append(icon('close',13))
-        b.title='Quitar '+tag.text
+        b.title=uiText('Quitar ')+tag.text
         chosen.append(label(b,b.title))
       }
       chosen.hidden=!chosen.childElementCount
@@ -470,16 +492,16 @@
         })
         open.title=title
         signal(open,JSON.stringify(row)===JSON.stringify(filters))
-        wrap.append(open,btn('ne-forget','Olvidar '+title,()=>{
+        wrap.append(open,btn('ne-forget',uiText('Olvidar ')+title,()=>{
           state.exploreSaved=state.exploreSaved.filter(x=>x!==row)
           api.persist();render();refresh()
         },'close',14,false))
         saved.append(wrap)
       }
     }
-    const clear=btn('ne-clear','Limpiar',()=>change({}),'clear',16)
-    const save=btn('ne-save','Guardar filtros',()=>{
-      if(state.exploreSaved.length>=8){say('Tienes ocho búsquedas guardadas. Quita una para hacer espacio.');return}
+    const clear=btn('ne-clear',uiText('Limpiar'),()=>change({}),'clear',16)
+    const save=btn('ne-save',uiText('Guardar filtros'),()=>{
+      if(state.exploreSaved.length>=8){say(uiText('Tienes ocho búsquedas guardadas. Quita una para hacer espacio.'));return}
       state.exploreSaved=restore([filters,...state.exploreSaved])
       api.persist();render();refresh()
     },'bookmark',17)
@@ -493,27 +515,27 @@
       actions.hidden=!on
       const pinned=state.exploreSaved.some(row=>JSON.stringify(row)===JSON.stringify(filters))
       save.disabled=pinned||!!scope
-      save.title=scope?'Este criterio depende del catálogo en vivo.':'Guardar esta combinación en tu perfil'
-      save.lastChild.textContent=pinned?'Guardado':'Guardar filtros'
+      save.title=scope?uiText('Este criterio depende del catálogo en vivo.'):uiText('Guardar esta combinación en tu perfil')
+      save.lastChild.textContent=pinned?uiText('Guardado'):uiText('Guardar filtros')
       save.setAttribute('aria-label',save.lastChild.textContent)
       save.firstChild.replaceWith(icon(pinned?'check':'bookmark',17))
       clear.hidden=!on
       quick.replaceChildren()
       const taste=T.analyze(state)
-      const personal=btn('ne-pick','Para mí',()=>{
+      const personal=btn('ne-pick',uiText('Para mí'),()=>{
         const f=effective()
         change({...f,sort:f.sort==='personal'?'':'personal'})
       },'glint',17)
       signal(personal,filters.sort==='personal')
       personal.title=taste.summary
-      const unseen=btn('ne-pick','Sin empezar',()=>change({...effective(),unseen:!filters.unseen}),'eyeOff',17)
+      const unseen=btn('ne-pick',uiText('Sin empezar'),()=>change({...effective(),unseen:!filters.unseen}),'eyeOff',17)
       signal(unseen,!!filters.unseen)
-      unseen.title='Ocultar los títulos con progreso guardado'
+      unseen.title=uiText('Ocultar los títulos con progreso guardado')
       if(taste.genres.length||taste.topics.length||taste.studios.length||state.preferredFormat!=='any')quick.append(personal)
       if(state.remember||state.rememberHL)quick.append(unseen)
-      const shuffle=btn('ne-dice','Abrir una ficha al azar',()=>{
+      const shuffle=btn('ne-dice',uiText('Abrir una ficha al azar'),()=>{
         const pool=page.local.filter(T.allowed)
-        if(!pool.length){say('No hay fichas disponibles para el sorteo.');return}
+        if(!pool.length){say(uiText('No hay fichas disponibles para el sorteo.'));return}
         api.open(pool[Math.floor(Math.random()*pool.length)],shuffle)
       },'dice',21,false)
       quick.append(shuffle)
@@ -523,9 +545,9 @@
       }else if(active===clear&&!on)toggle.focus({preventScroll:true})
       else if(active===save&&pinned)saved.querySelector('.ne-saved[aria-pressed=true]')?.focus({preventScroll:true})
       meta.hidden=!on
-      if(on)meta.textContent=scope?'Se filtran las fichas cargadas de '+scope+'.':
-        (filters.score||filters.sort==='rating'?'Notas sobre 10 · Anime Offline Database (jul. 2026) y valoraciones disponibles. ':
-          filters.sort==='personal'?taste.summary+' ':'')+'Solo fichas con datos para estos filtros.'
+      if(on)meta.textContent=scope?uiText('Se filtran las fichas cargadas de ')+scope+'.':
+        (filters.score||filters.sort==='rating'?uiText('Notas sobre 10 · Anime Offline Database (jul. 2026) y valoraciones disponibles. '):
+          filters.sort==='personal'?taste.summary+' ':'')+uiText('Solo fichas con datos para estos filtros.')
     }
     function effective(){
       if(draft)return draft
@@ -539,8 +561,8 @@
       query.onchange=null
       host.classList.remove('editing')
       toggle.setAttribute('aria-expanded','false')
-      label(toggle,'Combinar filtros')
-      toggle.lastChild.textContent='Combinar filtros'
+      label(toggle,uiText('Combinar filtros'))
+      toggle.lastChild.textContent=uiText('Combinar filtros')
       toggle.firstChild.replaceWith(icon('filter',19))
       if(beforeEdit){
         query.value=beforeEdit.text
@@ -560,25 +582,25 @@
       panel.hidden=false
       host.classList.add('editing')
       toggle.setAttribute('aria-expanded','true')
-      label(toggle,'Cerrar filtros')
-      toggle.lastChild.textContent='Cerrar filtros'
+      label(toggle,uiText('Cerrar filtros'))
+      toggle.lastChild.textContent=uiText('Cerrar filtros')
       toggle.firstChild.replaceWith(icon('close',17))
       drawPanel()
       refresh()
     }
-    const toggle=btn('ne-toggle','Combinar filtros',()=>{if(draft){close();refresh()}else open()},'filter',19)
+    const toggle=btn('ne-toggle',uiText('Combinar filtros'),()=>{if(draft){close();refresh()}else open()},'filter',19)
     panel.id='ne-panel'
     toggle.setAttribute('aria-controls',panel.id)
     toggle.setAttribute('aria-expanded','false')
     const interpretButton=btn('ne-interpret','Mika',()=>search(true),'mascot',22)
-    interpretButton.title='Interpretar una frase y convertirla en filtros'
-    const submit=btn('ne-go','Buscar en Explorar',()=>{},'search',20,false)
+    interpretButton.title=uiText('Interpretar una frase y convertirla en filtros')
+    const submit=btn('ne-go',uiText('Buscar en Explorar'),()=>{},'search',20,false)
     submit.type='submit'
     function mikaBusy(waiting){
-      const text=waiting?'Cancelar':'Mika'
+      const text=waiting?uiText('Cancelar'):'Mika'
       if(waiting)interpretButton.setAttribute('aria-busy','true')
       else interpretButton.removeAttribute('aria-busy')
-      label(interpretButton,waiting?'Cancelar interpretación de Mika':'Mika · Interpretar una frase como filtros')
+      label(interpretButton,waiting?uiText('Cancelar interpretación de Mika'):uiText('Mika · Interpretar una frase como filtros'))
       interpretButton.firstChild.replaceWith(icon(waiting?'spinner':'mascot',waiting?18:22))
       interpretButton.lastChild.textContent=text
     }
@@ -599,14 +621,14 @@
       completion.close()
       if(pending){stop();return}
       const text=query.value.trim()
-      const cleanRange=text.replace(/\b((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})\b/g,'$1 a $2')
+      const cleanRange=text.replace(/\b((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})\b/g,uiText('$1 a $2'))
       if(text&&(!compact(text)||T.privateMessage(cleanRange))){
-        say('Escribe un título o filtros sin enlaces ni datos privados.');return
+        say(uiText('Escribe un título o filtros sin enlaces ni datos privados.'));return
       }
-      if(draft&&applyInvalid()){say('Corrige los límites antes de buscar.');return}
+      if(draft&&applyInvalid()){say(uiText('Corrige los límites antes de buscar.'));return}
       const f={...effective()}
       delete f.title
-      // Enter reconoce solicitudes compuestas. Un nombre de catálogo exacto conserva su búsqueda literal.
+      // Enter recognizes compound requests. An exact catalog name retains literal search.
       if(!withMika&&!forceTitle&&text&&/\b(?:sin|entre|desde|hasta|menos de|mas de|nota|episodios|capitulos|minutos|que no haya visto)\b/.test(norm(text))&&
            /\b(?:series?|peliculas?|animes?|ovas?|onas?|episodios|capitulos|generos?)\b/.test(norm(text))){
         const full=compact(text)
@@ -616,7 +638,7 @@
         if(!text&&!isActive()&&!draft){query.focus();return}
         change({...f,title:text});return
       }
-      if(!text){query.focus();say('Prueba con «Series de fantasía sin romance, hasta 13 episodios».');return}
+      if(!text){query.focus();say(uiText('Prueba con «Series de fantasía sin romance, hasta 13 episodios».'));return}
       const version=++seq
       const available=state.assistantAI&&globalThis.companionStatus==='available'&&globalThis.webkit?.messageHandlers?.explorePlan
       let model={}
@@ -624,7 +646,7 @@
       if(available){
         pending=true
         mikaBusy(true)
-        say('Mika está interpretando los filtros en este Mac…')
+        say(uiText('Mika está interpretando los filtros en este Mac…'))
         try{
           const reply=await post(JSON.stringify({text,genres:T.genres,themes:T.themes}))
           model=JSON.parse(reply)||{}
@@ -646,12 +668,12 @@
         }
       }
       if(!has(plan)){
-        say('No identifiqué filtros seguros. Usa la lupa para buscar ese título o abre «Combinar filtros».')
+        say(uiText('No identifiqué filtros seguros. Usa la lupa para buscar ese título o abre «Combinar filtros».'))
         return
       }
       const next=combine(f,plan)
       if(invalid(next)){say(invalid(next));return}
-      change(next,ok?'Mika · «'+text+'»':state.assistantAI?'Sin respuesta del modelo local. Se aplicaron los criterios explícitos.':'IA desactivada en tu perfil. Se aplicaron los criterios explícitos.')
+      change(next,ok?uiText('Mika · «')+text+'»':state.assistantAI?uiText('Sin respuesta del modelo local. Se aplicaron los criterios explícitos.'):uiText('IA desactivada en tu perfil. Se aplicaron los criterios explícitos.'))
     }
     async function more(title){
       if(title.length<2||scope||T.privateMessage(title))return
@@ -666,17 +688,17 @@
           if(anchor&&main.scrollTop>50)api.restore(anchor)
         }
       }catch{
-        if(!dead&&rev===remote&&filters.title===title)say('No se pudieron ampliar los resultados en línea. Se muestran las coincidencias locales.')
+        if(!dead&&rev===remote&&filters.title===title)say(uiText('No se pudieron ampliar los resultados en línea. Se muestran las coincidencias locales.'))
       }finally{if(!dead&&rev===remote)query.removeAttribute('aria-busy')}
     }
     function drawPanel(){
       panel.replaceChildren()
       const top=el('div','ne-editor'),left=el('div','ne-facets'),right=el('div','ne-fields')
       const bottom=el('div','ne-bottom'),hint=el('div','ne-hint'),feedback=el('span','ne-preview')
-      const cancel=btn('ne-cancel','Cancelar',()=>{close();toggle.focus({preventScroll:true});refresh()},'close',15)
-      const apply=btn('ne-apply','Aplicar',()=>{
+      const cancel=btn('ne-cancel',uiText('Cancelar'),()=>{close();toggle.focus({preventScroll:true});refresh()},'close',15)
+      const apply=btn('ne-apply',uiText('Aplicar'),()=>{
         if(!verify()){
-          if(query.value&&!safe(query.value)){say('Usa nombres sin enlaces ni datos privados.');return}
+          if(query.value&&!safe(query.value)){say(uiText('Usa nombres sin enlaces ni datos privados.'));return}
           change(draft)
           toggle.focus({preventScroll:true})
         }
@@ -684,12 +706,12 @@
       const inputs=[]
       const verify=()=>{
         for(const input of inputs){
-          if(!input.validity.valid)return input.getAttribute('aria-label')+' · usa un valor entre '+input.min+' y '+input.max+'.'
-          if(input.value&&input.type==='text'&&!safe(input.value))return 'Usa solo el nombre del estudio.'
+          if(!input.validity.valid)return input.getAttribute('aria-label')+uiText(' · usa un valor entre ')+input.min+uiText(' y ')+input.max+'.'
+          if(input.value&&input.type==='text'&&!safe(input.value))return uiText('Usa solo el nombre del estudio.')
         }
         return invalid(clean(draft))
       }
-      const decades=label(el('div','ne-decades'),'Elegir una década de estreno')
+      const decades=label(el('div','ne-decades'),uiText('Elegir una década de estreno'))
       decades.setAttribute('role','group')
       const update=()=>{
         if(pending)stop()
@@ -713,7 +735,7 @@
         if(error){feedback.textContent=error;return}
         preview=setTimeout(()=>{
           const f=clean(draft)
-          feedback.textContent=has(f)?total(database().query(f,true).length):'Catálogo en vivo'
+          feedback.textContent=has(f)?total(database().query(f,true).length):uiText('Catálogo en vivo')
         },85)
       }
       function group(name,glyph){
@@ -721,22 +743,22 @@
         row.append(icon(glyph,17),el('strong','',name))
         return row
       }
-      const title=group('Géneros','genre')
+      const title=group(uiText('Géneros'),'genre')
       const match=btn('ne-match','',()=>{
         draft.match=draft.match==='any'?'all':'any'
         operator();update()
       },'swing',16)
       function operator(){
-        match.lastChild.textContent=draft.match==='any'?'Cualquiera':'Todos a la vez'
+        match.lastChild.textContent=draft.match==='any'?uiText('Cualquiera'):uiText('Todos a la vez')
         signal(match,draft.match==='any')
-        label(match,'Combinar géneros · '+match.lastChild.textContent)
+        label(match,uiText('Combinar géneros · ')+match.lastChild.textContent)
       }
       operator();title.append(match)
-      const genres=label(el('div','ne-tags'),'Géneros')
+      const genres=label(el('div','ne-tags'),uiText('Géneros'))
       genres.setAttribute('role','group')
       genres.onkeydown=steer
       for(const g of T.genres){
-        const b=btn('ne-tag',g,event=>{
+        const b=btn('ne-tag',uiText(g),event=>{
           const include=list(draft.include),exclude=list(draft.exclude)
           const mode=include.includes(g)?1:exclude.includes(g)?2:0
           const next=event.shiftKey?(mode===2?0:2):(mode+1)%3
@@ -749,20 +771,20 @@
           b.firstChild.replaceWith(icon(state==='true'?'check':state==='mixed'?'eyeOff':nekoGenreIcon(g),17))
           b.dataset.genre=g
           signal(b,state)
-          b.title=(state==='true'?'Excluir ':state==='mixed'?'Quitar exclusión de ':'Incluir ')+g+(state==='false'?' · Mayús + clic para excluir':'')
-          label(b,g+(state==='true'?' · incluido':state==='mixed'?' · excluido':''))
+          b.title=(state==='true'?uiText('Excluir '):state==='mixed'?uiText('Quitar exclusión de '):uiText('Incluir '))+uiText(g)+(state==='false'?uiText(' · Mayús + clic para excluir'):'')
+          label(b,uiText(g)+(state==='true'?uiText(' · incluido'):state==='mixed'?uiText(' · excluido'):''))
         }
         draw();genres.append(b)
       }
-      hint.append(el('span','','Un clic incluye'),el('span','','Dos excluyen'),el('span','','Tres quitan el filtro'))
+      hint.append(el('span','',uiText('Un clic incluye')),el('span','',uiText('Dos excluyen')),el('span','',uiText('Tres quitan el filtro')))
       const topics=el('details','ne-topics')
       const summary=el('summary')
-      summary.append(icon('related',17),el('strong','','Temas'),el('span','ne-counter'),icon('down',15))
+      summary.append(icon('related',17),el('strong','',uiText('Temas')),el('span','ne-counter'),icon('down',15))
       const tags=el('div','ne-tags')
       tags.onkeydown=steer
-      function topicsCount(){summary.querySelector('span').textContent=list(draft.themes).join(' · ')||'Opcional'}
+      function topicsCount(){summary.querySelector('span').textContent=list(draft.themes).map(uiText).join(' · ')||uiText('Opcional')}
       for(const name of T.themes){
-        const b=btn('ne-tag',name,()=>{
+        const b=btn('ne-tag',uiText(name),()=>{
           const prev=list(draft.themes)
           draft.themes=prev.includes(name)?prev.filter(x=>x!==name):[...prev,name]
           signal(b,draft.themes.includes(name));topicsCount();update()
@@ -815,15 +837,15 @@
       }
       const studios=el('datalist');studios.id='ne-studios'
       for(const value of database().studios)studios.append(new Option(value))
-      right.append(dropdown('Formato',formats,'format','type'),dropdown('Estado',airings,'air','status'),
-        dropdown('Temporada',seasons,'season','year'),dropdown('Ordenar por',orders,'sort','sort'),
-        pair('Año de estreno',field('from','Año inicial','Desde'),field('to','Año final','Hasta')),
-        pair('Episodios',field('minEpisodes','Mínimo de episodios','Mín.'),field('maxEpisodes','Máximo de episodios','Máx.')),
-        pair('Duración máxima',field('maxMinutes','Minutos por episodio o película','Minutos')),
-        pair('Nota mínima',field('score','Nota sobre diez','De 1 a 10')),
-        pair('Estudio',field('studio','Estudio de animación','Nombre')),studios)
+      right.append(dropdown(uiText('Formato'),formats,'format','type'),dropdown(uiText('Estado'),airings,'air','status'),
+        dropdown(uiText('Temporada'),seasons,'season','year'),dropdown(uiText('Ordenar por'),orders,'sort','sort'),
+        pair(uiText('Año de estreno'),field('from',uiText('Año inicial'),uiText('Desde')),field('to',uiText('Año final'),uiText('Hasta'))),
+        pair(uiText('Episodios'),field('minEpisodes',uiText('Mínimo de episodios'),uiText('Mín.')),field('maxEpisodes',uiText('Máximo de episodios'),uiText('Máx.'))),
+        pair(uiText('Duración máxima'),field('maxMinutes',uiText('Minutos por episodio o película'),uiText('Minutos'))),
+        pair(uiText('Nota mínima'),field('score',uiText('Nota sobre diez'),uiText('De 1 a 10'))),
+        pair(uiText('Estudio'),field('studio',uiText('Estudio de animación'),uiText('Nombre'))),studios)
       const flags=el('div','ne-flags')
-      for(const [key,name,sym] of [['saved','Mi lista','bookmark'],['unseen','Sin empezar','eyeOff']]){
+      for(const [key,name,sym] of [['saved',uiText('Mi lista'),'bookmark'],['unseen',uiText('Sin empezar'),'eyeOff']]){
         if(key==='unseen'&&!state.remember&&!state.rememberHL)continue
         const b=btn('ne-flag',name,()=>{draft[key]=!draft[key];signal(b,draft[key]);update()},sym,15)
         signal(b,!!draft[key]);flags.append(b)
@@ -833,7 +855,7 @@
       feedback.setAttribute('role','status')
       decades.onkeydown=steer
       if(database().decades.length){
-        decades.append(el('span','','Década'))
+        decades.append(el('span','',uiText('Década')))
         for(const year of database().decades){
           const b=btn('ne-era',String(year),()=>{
             const remove=b.getAttribute('aria-pressed')==='true'
@@ -844,12 +866,12 @@
             update()
           })
           b.dataset.decade=year
-          b.title='Estrenos de '+year+' a '+(year+9)
+          b.title=uiText('Estrenos de ')+year+' a '+(year+9)
           decades.append(label(b,b.title))
         }
       }
       top.append(left,right)
-      const reset=btn('ne-reset','Restablecer',()=>{
+      const reset=btn('ne-reset',uiText('Restablecer'),()=>{
         draft={};query.value='';drawPanel();refresh()
         panel.querySelector('.ne-reset')?.focus({preventScroll:true})
       },'refresh',15)
@@ -860,8 +882,8 @@
     }
 
 
-    label(query,'Buscar por título, alias, estudio o tema')
-    query.placeholder='Título, alias, estudio o tema…'
+    label(query,uiText('Buscar por título, alias, estudio o tema'))
+    query.placeholder=uiText('Título, alias, estudio o tema…')
     quick.onkeydown=chosen.onkeydown=steer
     query.type='search';query.maxLength=120;query.autocomplete='off'
     query.spellcheck=false
@@ -943,5 +965,5 @@
       }
     }
   }
-  globalThis.NekoExplore=Object.freeze({indexed:row=>catalog().get(key(row)),index:()=>[...catalog().values()],clean,restore,invalid,describe,engine,collect,interpret,combine,labels,remove,mount})
+  globalThis.NekoExplore=Object.freeze({lookupTitle,indexed:row=>catalog().get(key(row)),index:()=>[...catalog().values()],clean,restore,invalid,describe,engine,collect,interpret,combine,labels,remove,mount})
 })()

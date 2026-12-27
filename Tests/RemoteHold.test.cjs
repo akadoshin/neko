@@ -61,7 +61,7 @@ function fixture({hostname='fixture.invalid',name='',initial=true}={}){
   return {video,videos,Video,messages,cmd,tick,active,timers,insert,kicks:()=>kicks}
 }
 
-test('El inicio remoto normal sigue arrancando y hold cancela un arranque pendiente',()=>{
+test('Normal remote startup still works and hold cancels pending startup',()=>{
   const first=fixture()
   first.cmd('hello')
   first.tick()
@@ -74,7 +74,7 @@ test('El inicio remoto normal sigue arrancando y hold cancela un arranque pendie
   assert.equal(pending.timers.size,0)
 })
 
-test('Una reserva pausa y silencia todo vídeo y descarta eventos y órdenes',()=>{
+test('Standby pauses and mutes all videos and discards events and commands',()=>{
   const {video,videos,Video,messages,cmd,tick,active,timers}=fixture()
   active()
   cmd('hold')
@@ -100,7 +100,7 @@ test('Una reserva pausa y silencia todo vídeo y descarta eventos y órdenes',()
   assert.deepEqual(messages,[])
 })
 
-test('Solo un controlador nuevo y legítimo retoma la sesión y obtiene inmediatamente la posición',()=>{
+test('Only authorized new controllers resume and immediately receive position',()=>{
   const {video,messages,cmd,tick,active}=fixture()
   active()
   cmd('hold','a',undefined,{source:{}})
@@ -139,7 +139,7 @@ test('Solo un controlador nuevo y legítimo retoma la sesión y obtiene inmediat
   assert.ok(messages.every(m=>m.token==='b'))
 })
 
-test('El primer vídeo se silencia al aparecer, incluso sin nombre de ventana en los visores compatibles',()=>{
+test('Mute the first video on creation even without named windows in supported viewers',()=>{
   for(const frame of [{name:'neko-standby'},{hostname:'www.mp4upload.com'},{hostname:'www.yourupload.com'}]){
     const {video,insert,cmd,tick,messages}=fixture({...frame,initial:false})
     insert(video)
@@ -157,7 +157,7 @@ test('El primer vídeo se silencia al aparecer, incluso sin nombre de ventana en
   }
 })
 
-test('Precarga desde cero sin arrancar, informa del búfer y se promueve con un token nuevo',()=>{
+test('Preload from zero without playing, report buffer and promote with a fresh token',()=>{
   const {video,cmd,messages,tick,timers}=fixture({name:'neko-standby'})
   cmd('prepare','warm',0)
   assert.equal(video.preload,'auto')
@@ -187,7 +187,7 @@ test('Precarga desde cero sin arrancar, informa del búfer y se promueve con un 
   assert.equal(video.paused,false)
 })
 
-test('Preparar antes de crear el vídeo pospone el salto hasta metadata, sin pulsar controles',()=>{
+test('Early preparation defers seeking until metadata without clicking controls',()=>{
   const {video,cmd,messages,tick,kicks,insert}=fixture({initial:false})
   cmd('prepare','warm',731)
   assert.deepEqual(messages.map(m=>m.type),['connected'])
@@ -216,7 +216,7 @@ test('Preparar antes de crear el vídeo pospone el salto hasta metadata, sin pul
   assert.equal(video.paused,false)
 })
 
-test('Solicitudes de precarga inválidas o tardías no interrumpen una reproducción activa',()=>{
+test('Invalid or late preload requests preserve active playback',()=>{
   const {cmd,video,messages,active}=fixture()
   cmd('prepare','fake',0,{source:{}})
   cmd('prepare','fake',0,{origin:'https://otro.invalid'})

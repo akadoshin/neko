@@ -7,7 +7,7 @@ import { run } from './editorial.mjs'
 
 const token='sk-'+'x'.repeat(44)
 const anthropicToken='sk-ant-'+'y'.repeat(44)
-const sample=JSON.parse(await readFile(new URL('./ejemplo.json',import.meta.url),'utf8'))
+const sample=JSON.parse(await readFile(new URL('./example.json',import.meta.url),'utf8'))
 const review={themes:['Familia','Robots'],line:'La complicidad entre hermanos guía la aventura de sus inventos mecánicos.'}
 function response(provider,content=review) {
   const text=JSON.stringify(content)
@@ -20,7 +20,7 @@ function response(provider,content=review) {
 async function fixture(t,rows=sample) {
   const folder=await mkdtemp(join(tmpdir(),'neko-editorial-tests-'))
   t.after(()=>rm(folder,{recursive:true,force:true}))
-  const input=join(folder,'fichas.json'), output=join(folder,'indice.json')
+  const input=join(folder,'entries.json'), output=join(folder,'indice.json')
   const set=cards=>writeFile(input,JSON.stringify(cards))
   await set(rows)
   const calls=[],keys=[]
@@ -39,24 +39,24 @@ async function fixture(t,rows=sample) {
   return {exec,live,calls,keys,set,input,output,folder,index:async()=>JSON.parse(await readFile(output,'utf8'))}
 }
 
-test('Simula localmente sin claves, red, archivos nuevos ni bloqueo',async t=>{
+test('Dry runs require no keys, network, new files, or locks',async t=>{
   const {exec,calls,keys,folder}=await fixture(t)
   const report=await exec(['--limit','2'])
-  assert.equal(report.simulacion,true)
-  assert.equal(report.llamadasPrevistas,2)
-  assert.equal(report.llamadas,0)
+  assert.equal(report.dryRun,true)
+  assert.equal(report.plannedCalls,2)
+  assert.equal(report.calls,0)
   assert.deepEqual(calls,[])
   assert.deepEqual(keys,[])
-  assert.deepEqual(await readdir(folder),['fichas.json'])
+  assert.deepEqual(await readdir(folder),['entries.json'])
 })
 
 for(const provider of ['openai','anthropic']) {
-  test(provider+' · destino fijo, esquema y seguridad del índice',async t=>{
+  test(provider+' · fixed endpoint, schema, and index safety',async t=>{
     const {exec,live,calls,keys,index,output}=await fixture(t)
     const report=await exec(live(provider))
-    assert.equal(report.publicadas,1)
-    assert.equal(report.pendientes,1)
-    assert.equal(report.llamadas,1)
+    assert.equal(report.published,1)
+    assert.equal(report.pending,1)
+    assert.equal(report.calls,1)
     const {url,body,headers,method,redirect,signal}=calls[0]
     assert.equal(method,'POST')
     assert.equal(redirect,'error')
@@ -97,7 +97,7 @@ for(const provider of ['openai','anthropic']) {
     assert.equal((await stat(output)).mode&0o777,0o600)
   })
 }
-test('Valida cada ficha antes del primer envío y excluye contenido sensible',async t=>{
+test('Validates all entries before the first request and excludes sensitive content',async t=>{
   const {set,exec,live,calls,keys}=await fixture(t)
   for(const extra of [{profile:'private'},{adult:true},{history:[]},{summary:'Mi teléfono es 300 555 0101, esta no es una ficha pública.'},
     {summary:'Consulta https://example.com antes de empezar.'},{summary:'x'.repeat(1801)},{summary:'<p>Esta ficha tiene una marca de HTML</p>'},
@@ -107,11 +107,11 @@ test('Valida cada ficha antes del primer envío y excluye contenido sensible',as
     await assert.rejects(exec(live()))
   }
   await set([{...sample[0],genres:['Hentai']},{...sample[1],title:'Obra 18+'}])
-  assert.equal((await exec(live())).excluidas,2)
+  assert.equal((await exec(live())).excluded,2)
   assert.deepEqual(calls,[])
   assert.deepEqual(keys,[])
 })
-test('Rechaza límites ambiguos y proveedores desconocidos sin leer credenciales',async t=>{
+test('Rejects ambiguous limits and unknown providers before reading credentials',async t=>{
   const {exec,live,keys,calls}=await fixture(t)
   for(const invalid of [['--send'],['--send','--provider','openai','--model','test'],
     ...['-1','0','21','100','2.5','1e1','0x02'].map(n=>live('openai','test',n)),
@@ -125,46 +125,46 @@ test('Rechaza límites ambiguos y proveedores desconocidos sin leer credenciales
   }
   assert.deepEqual(calls,[])
 })
-test('Máximo de 20 solicitudes individuales y reanudación incremental',async t=>{
+test('Caps each run at 20 individual requests and resumes incrementally',async t=>{
   const cards=Array.from({length:25},(_,i)=>({...sample[0],title:'Luna '+i}))
   const {exec,live,calls,keys,index}=await fixture(t,[...cards,cards[3]])
   const batch=live('openai','modelo','20')
   const first=await exec(batch)
-  assert.equal(first.duplicadas,1)
-  assert.equal(first.llamadas,20)
-  assert.equal(first.pendientes,5)
+  assert.equal(first.duplicates,1)
+  assert.equal(first.calls,20)
+  assert.equal(first.pending,5)
   assert.equal(calls.length,20)
   const second=await exec(batch)
-  assert.equal(second.llamadas,5)
-  assert.equal(second.enCache,20)
+  assert.equal(second.calls,5)
+  assert.equal(second.cached,20)
   assert.equal((await index()).items.length,25)
-  assert.equal((await exec(batch)).llamadas,0)
+  assert.equal((await exec(batch)).calls,0)
   assert.equal(calls.length,25)
   assert.equal(keys.length,2)
 })
-test('Recalcula si cambia una ficha o el modelo y evita duplicar una obra',async t=>{
+test('Recomputes changed entries or models without duplicating a title',async t=>{
   const {set,exec,live,index}=await fixture(t,[sample[0]])
   await exec(live())
-  assert.equal((await exec()).enCache,1)
+  assert.equal((await exec()).cached,1)
   await set([{...sample[0],type:'TV',genres:[...sample[0].genres].reverse()}])
-  assert.equal((await exec(live())).enCache,1)
+  assert.equal((await exec(live())).cached,1)
   const newer={...sample[0],summary:sample[0].summary+' La historia ocurre en un planeta lejano.'}
   await set([newer])
-  assert.equal((await exec(live())).llamadas,1)
-  assert.equal((await exec(live('openai','modelo-nuevo'))).llamadas,1)
-  assert.equal((await exec(live('anthropic'))).llamadas,1)
+  assert.equal((await exec(live())).calls,1)
+  assert.equal((await exec(live('openai','modelo-nuevo'))).calls,1)
+  assert.equal((await exec(live('anthropic'))).calls,1)
   assert.equal((await index()).items.length,1)
   await set([sample[0],newer])
   await assert.rejects(exec(live()))
 })
-test('Guarda la abstención completa para evitar nuevos gastos',async t=>{
+test('Stores complete abstentions to avoid repeat charges',async t=>{
   const {exec,live,index}=await fixture(t,[sample[0]])
   const report=await exec(live(),p=>response(p,{line:'',themes:[]}))
-  assert.equal(report.sinEvidencia,1)
+  assert.equal(report.noEvidence,1)
   assert.equal((await index()).items[0].line,'')
-  assert.equal((await exec(live())).llamadas,0)
+  assert.equal((await exec(live())).calls,0)
 })
-test('Una interrupción conserva el avance, libera el bloqueo y evita reintentar',async t=>{
+test('Preserves progress, releases the lock, and skips retries after an interruption',async t=>{
   const {exec,live,calls,index,folder}=await fixture(t)
   const batch=live('anthropic','modelo','2')
   await assert.rejects(exec(batch,(p,n)=>n===2?new Response(token,{status:429}):response(p)),/429/)
@@ -172,10 +172,10 @@ test('Una interrupción conserva el avance, libera el bloqueo y evita reintentar
   assert.equal((await index()).items.length,1)
   assert.ok(!(await readdir(folder)).some(f=>f.endsWith('.lock')||f.endsWith('.tmp')))
   const next=await exec(batch)
-  assert.equal(next.llamadas,1)
+  assert.equal(next.calls,1)
   assert.equal((await index()).items.length,2)
 })
-test('Una respuesta inválida, parcial o insegura no se incorpora al índice',async t=>{
+test('Rejects invalid, partial, or unsafe responses before indexing',async t=>{
   const {exec,live,folder}=await fixture(t)
   for(const provider of ['openai','anthropic']) {
     for(const extra of [{line:sample[0].summary},{line:'Texto privado '+token},{line:'Una sola palabra '.repeat(20)},
@@ -188,9 +188,9 @@ test('Una respuesta inválida, parcial o insegura no se incorpora al índice',as
     await assert.rejects(exec(live(provider),()=>Response.json({message:token.repeat(3000)})))
     await assert.rejects(exec(live(provider),()=>{throw Error(token)}),e=>!e.message.includes(token))
   }
-  assert.deepEqual(await readdir(folder),['fichas.json'])
+  assert.deepEqual(await readdir(folder),['entries.json'])
 })
-test('Respeta el archivo existente y bloquea escritores concurrentes',async t=>{
+test('Preserves existing files and blocks concurrent writers',async t=>{
   const {exec,live,output,calls}=await fixture(t)
   await writeFile(output,'JSON ajeno')
   await assert.rejects(exec(live()))

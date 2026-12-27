@@ -1,4 +1,4 @@
-"""Produce una proyección de solo lectura sin consultar perfiles ni servicios externos."""
+"""Build a read-only projection without querying profiles or external services."""
 from collections import defaultdict
 from contextlib import closing
 from hashlib import sha256
@@ -27,17 +27,17 @@ def directory():
     script = (RES / 'explore-index.js').read_text()
     rows = [json.loads(line.rstrip(',')) for line in script.splitlines() if line.startswith('["')]
     if not 0 < len(rows) <= 8000 or len({r[0] for r in rows}) != len(rows):
-        raise ValueError('Directorio incompleto o duplicado')
+        raise ValueError('Incomplete or duplicate directory')
     for row in rows:
         if len(row) != 14 or row[2] not in explore.LABELS.values() or not 1900 <= row[3] <= 2100:
-            raise ValueError('Edición sin formato o año')
+            raise ValueError('Missing format or year for edition')
         if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,155}', row[0]) or not explore.safe(row[1]):
-            raise ValueError('Referencia inválida')
+            raise ValueError('Invalid reference')
     return rows, re.search(r"asOf:'([0-9-]+)'", script)[1]
 
 
 def editions(rows):
-    # Nunca se exportan los campos de la base ni la tabla de vectores.
+    # Never export the database fields or vector table.
     uri = (RES / 'NekoIndex.sqlite').as_uri() + '?mode=ro&immutable=1'
     names = defaultdict(set)
     cards = {}
@@ -83,19 +83,19 @@ def semantic(date, ids):
     raw = (RES / 'NekoMulti.bin').read_bytes()
     magic, release, width, words, count = struct.unpack_from('<8sIIII', raw)
     if (magic, release, width) != (b'NEKOMUL1', int(date), 256) or not 1 <= count <= 100000:
-        raise ValueError('El modelo y la base deben corresponder a la misma edición')
+        raise ValueError('The model and database must belong to the same release')
     start = 24
     for _ in range(words):
         start += 9 + raw[start] + width
     dtype = [('id','<u4'), ('scale','<f4'), ('vec','i1',width)]
     if start + np.dtype(dtype).itemsize * count != len(raw):
-        raise ValueError('Archivo vectorial incompleto')
+        raise ValueError('Incomplete vector file')
     vectors = np.frombuffer(raw, dtype=dtype, offset=start, count=count)
     if not np.all(np.isfinite(vectors['scale']) & (vectors['scale'] > 0)):
-        raise ValueError('Escala no válida')
+        raise ValueError('Invalid scale')
     lookup = {int(r['id']):r['vec'] for r in vectors}
-    # El factor de escala por fila se cancela al normalizar. Centrar reduce los
-    # vecinos universales, obras que puntúan alto por vocabulario muy frecuente.
+    # Normalizing cancels the per-row scale factor. Centering reduces the effect
+    # of titles that match almost everything due to very common vocabulary.
     available = np.array([rid in lookup for rid in ids])
     matrix = np.zeros((len(ids), width), dtype=np.float32)
     for i, rid in enumerate(ids):
@@ -103,7 +103,7 @@ def semantic(date, ids):
             matrix[i] = lookup[rid]
     matrix = normalize(matrix)
     if not available.any():
-        raise ValueError('No se pudo enlazar ninguna edición con el modelo')
+        raise ValueError('Could not link any edition to the model')
     matrix[available] -= matrix[available].mean(axis=0)
     return normalize(matrix), available
 
@@ -123,7 +123,7 @@ def signatures(rows):
 def graph(rows, ids, extra, matrix, exists):
     labels = signatures(rows)
     quality = np.array([min(1, max(0, (row[12]-6) / 3)) if row[12] else 0 for row in rows], dtype=np.float32)
-    # No repetir temporadas o spin-offs de la misma serie en cada grupo.
+    # Avoid repeating seasons or spin-offs of the same series in each group.
     slugs = {row[0] for row in rows}
     def family(slug):
         parts = slug.split('-')
@@ -173,16 +173,16 @@ def main():
     build = sha256(pack(payload)).hexdigest()[:16]
     body = pack({**payload, 'build':build})
     if len(body) > 1048576:
-        raise ValueError('Proyección demasiado grande para la aplicación')
+        raise ValueError('Projection exceeds the app size limit')
     manifest = dict(version=1, source=date, directory=as_of, build=build,
                     editions=len(rows), aliases=sum(map(len,aliases)), vectors=int(exists.sum()),
                     links=sum(len(r[3]) for r in rows), semanticLinks=sum(r[4] for r in rows),
                     model='Model2Vec / potion-multilingual-128M',
                     affinities='/v1/catalog/affinities', licenses='/v1/catalog/licenses',
                     bytes=len(body), sha256=sha256(body).hexdigest())
-    credit = ('Neko · Afinidades y nombres alternativos de búsqueda. ODbL 1.0 / DbCL 1.0.\n'
-              'Fuentes y proceso de enlace por edición: https://github.com/akadoshin/neko/blob/main/Deploy/catalog-build.py\n'
-              'Identificadores del directorio de JKAnime. Se aplican las condiciones de las fuentes originales.\n\n')
+    credit = ('Neko · Affinities and alternate search names. ODbL 1.0 / DbCL 1.0.\n'
+              'Sources and edition matching are documented at https://github.com/akadoshin/neko/blob/main/Deploy/catalog-build.py\n'
+              'Directory identifiers come from JKAnime. The original source terms apply.\n\n')
     licenses = credit + '\n\n'.join((RES / f'{s}.LICENSE').read_text() for s in ('NekoIndex','NekoMulti'))
     DEST.mkdir(exist_ok=True, parents=True)
     for filename, data in [('licenses.txt',licenses.encode()), ('affinities.json',body), ('catalog.json',pack(manifest))]:

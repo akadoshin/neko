@@ -11,7 +11,7 @@ async function checkLocal(url,scene){
     }
     const send=(type,detail)=>window.dispatchEvent(new CustomEvent(type,{detail}))
     if(disposeLocal){
-        assert(!disposeLocal(true)&&!q('video'),'Se conservó un vídeo local oculto')
+        assert(!disposeLocal(true)&&!q('video'),'A hidden local video was kept')
         disposeLocal=null
     }
     document.body.classList.remove('mini','neko-duo')
@@ -29,44 +29,44 @@ async function checkLocal(url,scene){
         prepare:unexpected,metadata:unexpected,park:unexpected,details:unexpected,discard:unexpected,fallback:unexpected
     })
     const video=q('video.np-episode')
-    assert(video&&!q('iframe')&&!q('.np-poster').src&&!external.length,'Se consultó un visor o una portada')
+    assert(video&&!q('iframe')&&!q('.np-poster').src&&!external.length,'Viewer or cover requested')
     if(scene==='error'){
-        await until(()=>q('.np-player').dataset.mode==='error','Falta el estado de error')
+        await until(()=>q('.np-player').dataset.mode==='error','Missing error state')
         q('.np-primary').click()
-        assert(back===1&&!external.length&&!video.hasAttribute('src'),'Se consultó una alternativa remota')
-        return 'OK     Sin conexión · error de lectura local y Volver'
+        assert(back===1&&!external.length&&!video.hasAttribute('src'),'A remote alternative was consulted')
+        return 'OK     Offline · local read error and Back'
     }
-    await until(()=>video.currentTime>12.2&&video.videoHeight===360&&video.getVideoPlaybackQuality().totalVideoFrames>0,'Sin decodificación o reanudación')
-    assert(q('.np-quality').textContent==='Sin conexión'&&q('.np-details').textContent==='Descargas','Estado local ausente')
+    await until(()=>video.currentTime>12.2&&video.videoHeight===360&&video.getVideoPlaybackQuality().totalVideoFrames>0,'No decoding or resume')
+    assert(q('.np-quality').textContent==='Sin conexión'&&q('.np-details').textContent==='Descargas','Local State not present')
     q('.np-cast').click()
     q('.np-duo').click()
     q('.np-mini').click()
-    assert(casts===1&&duo===1&&document.body.classList.contains('mini'),'Controles de salida, Dúo o miniatura inactivos')
+    assert(casts===1&&duo===1&&document.body.classList.contains('mini'),'Output, Duo or floating controls inactive')
     if(scene==='mini'){
         const tag=q('.np-title span')
-        assert(tag.textContent==='Local'&&tag.scrollWidth<=tag.clientWidth+1,'La etiqueta del archivo quedó cortada')
-        assert(!q('.np-save')&&innerWidth===320&&video.clientWidth===innerWidth,'Controles duplicados o vídeo recortado')
-        return 'OK     Sin conexión · miniatura local y etiqueta a 320 px'
+        assert(tag.textContent==='Local'&&tag.scrollWidth<=tag.clientWidth+1,'The file tag was cut')
+        assert(!q('.np-save')&&innerWidth===320&&video.clientWidth===innerWidth,'Duplicate controls or clipped video')
+        return 'OK     Offline · floating player and 320 px label'
     }
     q('.np-settings').click()
-    assert(!q('[data-group=priority]')&&!q('[data-group=language]')&&q('[data-group=speed]'),'Se ofrecieron servidores')
+    assert(!q('[data-group=priority]')&&!q('[data-group=language]')&&q('[data-group=speed]'),'Servers offered')
     q('.np-download').click()
     q('.np-outside-mini').click()
     send('neko-download')
     q('.np-details').click()
-    assert(saves.length===3&&saves.every(s=>s.reason==='library'&&!s.url),'El token salió del vídeo')
+    assert(saves.length===3&&saves.every(s=>s.reason==='library'&&!s.url),'Token leaked outside the video')
     document.body.classList.add('neko-duo')
     send('neko-sync',{force:true,paused:true,seconds:25,speed:1.5})
-    await until(()=>video.paused&&video.currentTime>=24.9&&video.playbackRate===1.5&&progress.includes(25),'Faltan posición, velocidad o pausa')
-    assert(!external.length&&events.some(e=>e.mode==='media'&&e.speed===1.5),'Se resolvió un proveedor o faltan pulsos')
+    await until(()=>video.paused&&video.currentTime>=24.9&&video.playbackRate===1.5&&progress.includes(25),'Missing position, speed or pause')
+    assert(!external.length&&events.some(e=>e.mode==='media'&&e.speed===1.5),'Provider resolved or missing pulses')
     send('neko-transport','next')
     if(scene==='episodio'){
-        assert(episodes.length===1&&episodes[0].number==='3','Se omitió el siguiente episodio local')
+        assert(episodes.length===1&&episodes[0].number==='3','The next local episode was omitted')
         send('neko-transport','previous')
-        assert(episodes[1]?.number==='1','Se omitió el episodio local previo')
+        assert(episodes[1]?.number==='1','The previous local episode was omitted')
         send('neko-sync',{force:true,paused:false,seconds:39.5,speed:1.5})
-        await until(()=>episodes.length===3,'No avanzó automáticamente')
-        assert(episodes[2]?.number==='3'&&!external.length,'Precarga remota o continuación incorrecta')
-    }else assert(!episodes.length&&!q('.np-next'),'Se ofreció un episodio en una película')
-    return 'OK     Sin conexión · H.264, reanudar, avance, velocidad, Dúo, miniatura, salidas y progreso · '+scene
+        await until(()=>episodes.length===3,'No automatic advance')
+        assert(episodes[2]?.number==='3'&&!external.length,'Remote preload or incorrect continuation')
+    }else assert(!episodes.length&&!q('.np-next'),'An episode was offered in a film')
+    return 'OK     Offline · H.264, resume, advance, speed, Duo, floating player, outputs and progress · '+scene
 }

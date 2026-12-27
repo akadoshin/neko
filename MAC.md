@@ -1,556 +1,556 @@
-# Neko 10.7 para Mac
+# Neko 10.8 for Mac
 
-[Descargas de la versión](https://github.com/akadoshin/neko/releases/latest) · [Qué ha cambiado](Novedades.md) · [Búfer, saltos y recuperación](Rendimiento.md)
+[Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
-Neko es un cliente independiente de [JKAnime](https://jkanime.net/), [AnimeAV1](https://animeav1.com/), [TioAnime](https://tioanime.com/), [HentaiLA](https://hentaila.com/) y [Hentai.tv](https://hentai.tv/) para Mac con Apple Silicon y macOS 14 o posterior. Integra una selección de episodios de canales de YouTube y consulta nombres alternativos con [AniList](https://anilist.co/). Necesitas internet para actualizar el catálogo y ver vídeos en línea. Puedes abrir tus descargas sin conexión.
+Neko is an independent client for [JKAnime](https://jkanime.net/), [AnimeAV1](https://animeav1.com/), [TioAnime](https://tioanime.com/), [HentaiLA](https://hentaila.com/) and [Hentai.tv](https://hentai.tv/) on Apple Silicon Macs running macOS 14 or later. It includes selected episodes from YouTube channels and looks up alternative titles on [AniList](https://anilist.co/). You need an internet connection to update the catalog and stream videos. You can watch downloads offline.
 
-## Cuenta Neko
+## Neko account
 
-Desde **Preferencias → General → Cuenta y sincronización** puedes continuar una serie en otro dispositivo. [Cómo vincular, desconectar y borrar](Backend.md).
+Use **Preferences → General → Account and sync** to continue a series on another device. [How to link, disconnect and delete an account](Backend.md).
 
-## Revisión 9.7
+## Version 9.7
 
-- **Progreso por perfil.** Se conservan los 200 registros recientes y se compactan los anteriores con metadatos compartidos por edición. Al reanudar se consulta el número y se verifica la identidad de la obra. Neko avisa si la biblioteca del perfil llega al límite de 6.000.000 de bytes y conserva la última copia válida. Evita volver a guardar con una versión anterior, que solo reconoce el tramo reciente. Los registros descartados antes de actualizar no se pueden recuperar con este cambio.
-- **Borrar progreso** incluye la actividad de archivos personales aunque nunca se haya visto un episodio en línea. Se mantienen los vídeos y los favoritos. Los archivos y sus índices pertenecen a cada perfil.
-- **Cambio de copia.** Si falla la fuente de un episodio pausado, el reproductor intenta conservar la posición y la pausa al pasar a la siguiente copia. El visor de canales también mantiene ese estado cuando permite controlar el episodio.
-- **Mika.** La coincidencia de título del índice tiene prioridad frente a alias secundarios. Una caída del modelo local no debe ofrecer enviar consultas privadas de lista, perfil o progreso al análisis externo. Los archivos importados se excluyen de las referencias públicas.
-- **Regresión.** Ejecuta `Tests/Progress/run.sh`, `Tests/Native.command`, `Tests/OfflineApp/run.sh`, `Tests/Playback/run.sh`, `Tests/Channels/run.sh` y `node --test Tests/*.test.cjs Tools/editorial.test.mjs`. Las pruebas en macOS crean datos temporales. Las comparaciones en vivo dependen de la red. Ejecuta `Tests/Leaderboard.command` y `Tests/Reception.command` por separado.
+- **Progress by profile.** Neko keeps the 200 most recent records and compacts older entries by sharing metadata within each edition. When resuming, it looks up the episode number and verifies the title's identity. If a profile's library reaches 6,000,000 bytes, Neko warns you and keeps the last valid copy. Avoid saving with an older version, which recognizes only the recent records. This change cannot recover entries discarded before the update.
+- **Clear progress** includes activity from personal files even if you've never streamed an episode. Videos and favorites stay in place. Each profile owns its files and indexes.
+- **Switching streams.** If a source fails while an episode is paused, the player tries to preserve the position and pause state when switching to another copy. The channel viewer does the same when it can control the episode.
+- **Mika.** Indexed title matches take precedence over secondary aliases. If the local model fails, Mika should never offer to send private list, profile or progress queries to an external service. Imported files are excluded from public references.
+- **Regression tests.** Run `Tests/Progress/run.sh`, `Tests/Native.command`, `Tests/OfflineApp/run.sh`, `Tests/Playback/run.sh`, `Tests/Channels/run.sh` and `node --test Tests/*.test.cjs Tools/editorial.test.mjs`. The macOS tests create temporary data. Live comparisons depend on the network. Run `Tests/Leaderboard.command` and `Tests/Reception.command` separately.
 
-## Descargas y archivos personales
+## Downloads and personal files
 
-En el reproductor pulsa **⌥⌘S** o **Ajustes → Descargar para ver sin conexión**. Cuando esté disponible también verás la flecha de descarga en la barra superior. Revisa el título y la copia que tienes abierta antes de confirmar. Neko conserva el archivo tal como lo ofrece la fuente. Las pistas externas y los subtítulos superpuestos pueden quedar fuera.
+In the player, press **⌥⌘S** or choose **Settings → Download for offline viewing**. A download arrow also appears in the top bar when available. Check the title and the copy you're watching before confirming. Neko saves the file as supplied by the source. External tracks and subtitle overlays may be missing.
 
-Abre **Mi lista → Descargas** o pulsa **⌘⇧D**. Encontrarás los vídeos guardados por este perfil. Mi lista sigue siendo una colección de favoritos independiente.
+Open **My List → Downloads** or press **⌘⇧D** to see videos saved by the active profile. My List keeps your favorites separately.
 
-- **Importar** añade copias de tus propios MP4, M4V y MOV. **Desde enlace** admite una URL directa de un vídeo autorizado por HTTPS. **Guardar como…** exporta una copia a la carpeta que elijas. Eliminar la descarga conserva el original importado y las copias exportadas.
-- Cada perfil dispone de una cola de 25 trabajos con una transferencia activa. Mantén abierta la app hasta que termine. Puedes cerrar el panel y seguir viendo. La pausa de red conserva la conexión mientras el servidor la mantenga. Reintentar empieza desde cero. Al salir de Neko se pierden los trabajos pendientes y sus enlaces.
-- **Preferir copias locales** usa una copia del mismo origen, título y episodio al reproducir desde el catálogo. De forma predeterminada se activa la selección de copias cuando el navegador detecta que está sin conexión. Puedes reproducir siempre desde Descargas. Los episodios consecutivos guardados admiten avance automático según el perfil. Recordar el progreso rige también para las copias locales. Borrar el historial reinicia las posiciones.
-- La carpeta del perfil en `Application Support/Neko/Descargas` contiene archivos con nombres aleatorios y un índice con títulos, tamaños y posiciones. La carpeta de la cabecera abre Finder. Ocultar títulos en el panel es una opción visual. Los perfiles comparten la misma cuenta de macOS. Al eliminar un perfil Neko intenta mover su carpeta a la papelera.
-- El máximo es 8 GiB por archivo con 512 MiB de reserva. El motor acepta archivos directos en servidores públicos por HTTPS en el puerto habitual, respuesta 200 con longitud conocida y sin redirecciones. No envía cookies, usuario ni contraseña. Rechaza documentos, vídeos protegidos, manifiestos HLS y DASH y fuentes que no exponen un archivo descargable. Para servicios externos como Crunchyroll consulta las [opciones oficiales](https://help.crunchyroll.com/es/article/how-do-i-download-content-to-watch-offline).
-- Tras verificar el contenedor, AVFoundation comprueba la pista y decodifica un fotograma. [WKURLSchemeHandler](https://developer.apple.com/documentation/webkit/wkurlschemehandler) recibe las solicitudes de lectura del reproductor. El permiso es temporal, se entrega por sesión y se revoca al salir o cambiar de vídeo. La biblioteca no sirve vídeos en la red local.
+- **Import** copies your own MP4, M4V and MOV files. **From link** accepts a direct HTTPS URL for a video you're authorized to download. **Save As…** exports a copy to a folder you choose. Deleting the download leaves the imported original and exported copies untouched.
+- Each profile can queue 25 jobs, with one transfer active at a time. Keep the app open until the queue finishes. You can close the panel and keep watching. Pausing a transfer keeps the connection open for as long as the server allows. Retrying starts from scratch. Quitting Neko discards pending jobs and their links.
+- **Prefer local copies** uses a file with the same source, title and episode when playing from the catalog. By default, local copy selection activates when the browser detects it's offline. You can always play from Downloads. Consecutive saved episodes support autoplay according to your profile settings. Remember progress also applies to offline copies. Clearing history resets playback positions.
+- Each profile's folder under `Application Support/Neko/Descargas` contains randomly named files and an index of titles, sizes and positions. The folder icon in the header opens Finder. Hiding titles in the panel affects only what you see. All profiles share one macOS account. When you delete a profile, Neko tries to move its folder to the Trash.
+- The limit is 8 GiB per file, with 512 MiB of space held in reserve. The engine accepts direct files from public HTTPS servers on the standard port, with HTTP 200, a known length and no redirects. It sends no cookies, username or password. It rejects documents, protected videos, HLS and DASH manifests, and sources that expose no downloadable file. For external services such as Crunchyroll, see the [official options](https://help.crunchyroll.com/es/article/how-do-i-download-content-to-watch-offline).
+- After the container check, AVFoundation verifies the track and decodes a frame. [WKURLSchemeHandler](https://developer.apple.com/documentation/webkit/wkurlschemehandler) receives read requests from the player. Access lasts for one session and ends when you exit or switch videos. The library never serves videos over the local network.
 
-Pruebas de macOS con Swift, ffmpeg y Python 3 en carpetas temporales. Ejecuta `Tests/OfflineTransfer/run.sh`, `Tests/OfflineShelf/run.sh`, `Tests/OfflineScheme/run.sh`, `Tests/OfflinePlayback/run.sh`, `Tests/OfflineUI/run.sh` y `Tests/OfflineApp/run.sh`. La prueba opcional `Tests/OfflineTransfer/public.sh` usa internet y comprueba el [ejemplo de MP4 de MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video) con el motor de producción. El archivo de ejemplo se elimina al terminar.
+The macOS tests use Swift, ffmpeg and Python 3 in temporary folders. Run `Tests/OfflineTransfer/run.sh`, `Tests/OfflineShelf/run.sh`, `Tests/OfflineScheme/run.sh`, `Tests/OfflinePlayback/run.sh`, `Tests/OfflineUI/run.sh` and `Tests/OfflineApp/run.sh`. The optional `Tests/OfflineTransfer/public.sh` test uses the internet to check the [MDN MP4 sample](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video) with the production engine. It deletes the sample when done.
 
-## Transmitir a un televisor u otra pantalla
+## Cast to a TV or another display
 
-Durante un vídeo pulsa el icono de Transmitir o **⌘⇧T**. También hay un acceso en la miniatura y en los paneles del Mac. Neko espera a que elijas el destino.
+During playback, click the Cast icon or press **⌘⇧T**. You can also cast from the mini player and Mac panels. Neko waits for you to choose a destination.
 
-- **AirPlay de vídeo** aparece al tener acceso a un elemento de vídeo que admita el selector de WebKit y ofrezca una fuente compatible. Elige el dispositivo en el selector de macOS. Vuelve a abrirlo y selecciona el Mac para terminar. El receptor debe poder reproducir la fuente. En visores integrados mediante mensajes o vídeos sin una fuente transferible, elige otra pantalla. Las reacciones del reproductor y los subtítulos superpuestos en la ventana pueden quedarse en el Mac al enviar solo el vídeo.
-- **Pantalla extendida**. Conecta el televisor por HDMI o utiliza Centro de control → Duplicar pantalla para elegir un equipo compatible y ampliar tu escritorio. También puedes conectar un iPad mediante Sidecar. Selecciona el nombre del destino en Neko. La misma ventana ocupa esa pantalla. En el Mac quedan el mando, el chat de Ver juntos y el temporizador. El botón de la esquina reduce el mando. **⌘⇧T** lo amplía otra vez. Pulsa **Volver al Mac** o **⌥⌘T** para restaurar la ventana. Si el sonido se queda en el ordenador, elige **Salida de sonido**.
-- **Google Cast**. Abre la vista local en Chrome y selecciona la ventana de Neko. Revisa la imagen y en el menú de Chrome transmite esa pestaña al Chromecast o Google TV. Usa **Solo imagen**. Se verá todo lo que aparezca en la ventana que elegiste. La página pide vídeo sin audio y sin grabar un archivo. El sonido queda en el Mac. Para terminar, detén la captura en la pestaña y la transmisión en Chrome. Los permisos y la disponibilidad los gestionan Chrome y macOS. Algunos vídeos protegidos pueden aparecer en negro.
-- **Duplicación**. Si macOS está duplicando el escritorio completo, usa pantalla completa en Neko. Las demás ventanas y notificaciones pueden verse en la televisión. Neko solo enumera pantallas independientes disponibles en el sistema.
+- **Video AirPlay** appears when a video element supports the WebKit picker and provides a compatible source. Choose the device in the macOS picker. To stop, reopen it and select your Mac. The receiver must support the source. For embedded viewers controlled through messages or for videos that cannot transfer directly, choose another display. When sending only the video, reactions and subtitle overlays may stay on your Mac.
+- **Extended display.** Connect your TV via HDMI or use Control Center → Screen Mirroring to choose a compatible device and extend your desktop. You can also connect an iPad via Sidecar. Select the destination in Neko. The same window fills that display. Your Mac keeps the remote, Watch Together chat and timer. The corner button minimizes the remote. Press **⌘⇧T** to expand it again. Choose **Return to Mac** or press **⌥⌘T** to restore the window. If the sound stays on the computer, select **Sound output**.
+- **Google Cast.** Open the local view in Chrome and choose the Neko window. Check the image, then use Chrome's menu to cast that tab to Chromecast or Google TV. Select **Video only**. Everything visible in the selected window will appear on the TV. The page requests video without audio and records no file. Sound stays on your Mac. To finish, stop capture in the tab and casting in Chrome. Chrome and macOS manage permissions and availability. Some protected videos may appear black.
+- **Mirroring.** When macOS mirrors the entire desktop, use full screen in Neko. Other windows and notifications may appear on the TV. Neko lists only independent displays available to the system.
 
-Las pruebas `Tests/TVWindow/run.sh`, `Tests/TVControls/run.sh`, `Tests/CastTab/run.sh` y `Tests/Playback/run.sh` cubren la ventana, el mando, la pestaña y la interfaz de AirPlay. Usan vídeo H.264 local, pantallas simuladas, eventos controlados y un flujo de vídeo de un lienzo. No activan receptores de hardware. Consulta la guía de la distribución para los requisitos de conexión.
+`Tests/TVWindow/run.sh`, `Tests/TVControls/run.sh`, `Tests/CastTab/run.sh` and `Tests/Playback/run.sh` cover the window, remote, tab and AirPlay interface. They use local H.264 video, simulated displays, controlled events and a canvas video stream. They do not activate hardware receivers. See the distribution guide for connection requirements.
 
-## Ver juntos
+## Watch Together
 
-Abre la sala con **⌘⇧J**, el menú **Ver juntos**, el botón de los dos gatos o el panel de escritorio. Se necesitan dos dispositivos con esta versión de Neko, Mac o iPhone. Una persona elige **Crear sala → Misma red**, crea la invitación y la envía por un canal privado. La otra pulsa **Unirme** y pega el código, verifica la dirección y acepta. El código contiene la clave de la sala y caduca en diez minutos. El portapapeles y la aplicación de mensajería quedan bajo tu control.
+Open a room with **⌘⇧J**, the **Watch Together** menu, the two-cat button or the desktop panel. Both devices must run this version of Neko on Mac or iPhone. One person chooses **Create room → Same network**, creates the invitation and sends it privately. The other chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes. You control the clipboard and messaging app.
 
-- Para la conexión directa hace falta una red local IPv4 privada con tráfico entre equipos. Concede el permiso de red local de macOS si lo solicita. Si estás en otra red, elige **A distancia** e introduce la dirección de tu propio [servidor de enlace WSS](Relay/README.md). La aplicación se entrega sin servidor público. El operador puede observar la dirección IP, el identificador aleatorio, los tiempos y el volumen de tráfico.
-- Quien tiene el turno abre el vídeo, pulsa **Compartir y pausar** y espera. La otra persona pulsa **Abrir en este Mac**. Los dos pulsan **Estoy listo**. Tras tres segundos, arranca la reproducción desde la posición de quien propuso el episodio. Al terminar, puedes elegir otro episodio y volver a compartirlo. Para cambiar quién elige, retira la propuesta con la equis y pulsa **Pasar el turno a mi pareja**.
-- **Siguiente episodio juntos** aparece cuando hay otro episodio disponible y está activa la reproducción automática en el perfil. Los dos deben activar el interruptor en la sala. Al terminar ambos, Neko comprueba que coincidan la serie y el siguiente episodio, abre los vídeos en pausa, compara su duración e inicia otra cuenta de tres segundos. Puedes detener el avance desde el panel. La sala espera hasta 45 segundos para preparar los vídeos. Si la carga falla o los montajes difieren, podrán volver a elegir sin perder el chat. La opción requiere el reproductor integrado, dos copias en línea y ambas pantallas activas. Respeta el temporizador al terminar el episodio y excluye películas, ficheros privados y fuentes externas.
-- Ambos controlan pausa, posición y velocidad. Cada dispositivo conserva su volumen, pantalla y proveedor de vídeo. El reloj de quien propone ordena las acciones. Una interrupción de búfer pausa al otro lado. El botón de flechas circulares solicita sincronización inmediata. **Ya vuelvo** pausa y envía un aviso. La flecha del encabezado oculta el panel. **Salir de la sala** cierra la conexión.
-- Pulsa una de las seis reacciones o usa **⌥⌘1** a **⌥⌘6**. El botón de destellos oculta las animaciones en tu pantalla. Pulsa el tiempo junto a un mensaje para volver juntos a la escena mientras siga activa esa propuesta. La sala conserva los últimos 48 mensajes o reacciones en memoria, con un máximo de 240 caracteres por mensaje. Se borran al salir o cambiar de perfil.
-- Cada dispositivo reproduce su propio vídeo y aplica sus ajustes de historial. El canal de sala usa CryptoKit ChaChaPoly. Envía identificadores del episodio propuesto, tiempos, controles, reacciones y mensajes. Las fichas privadas omiten el título, el catálogo, la ruta y el número de episodio. En ese caso hay que abrir el vídeo manualmente en ambos equipos. Para reconocer una coincidencia se usa una huella específica de la sala y la duración. Quien conoce el contenido puede reconocerlo.
-- La sincronización requiere un reproductor controlable de Neko con duración conocida, mismo origen de catálogo, ficha y episodio. Se admite una diferencia de duración de hasta tres segundos. Dos ediciones de igual duración pueden tener montajes distintos. En YouTube, Crunchyroll y visores externos sin acceso al medio quedan disponibles los mensajes del panel. Si la conexión se pierde, vuelve a crear una invitación.
+- Direct connections require a private IPv4 LAN that allows traffic between devices. Grant local network access if macOS asks. If you're on different networks, choose **Remote** and enter the address of your own [WSS relay server](Relay/README.md). The app ships without a public relay. The operator can observe IP addresses, the random identifier, timing and traffic volume.
+- Whoever has the turn opens the video, clicks **Share and pause** and waits. The other person clicks **Open on this Mac**. Both choose **I'm ready**. After three seconds, playback begins at the position of the person who proposed the episode. At the end you can choose another episode and share it again. To switch turns, withdraw the proposal with the X and click **Pass the turn to my partner**.
+- **Next episode together** appears when another episode is available and the profile has autoplay enabled. Both people must turn it on in the room. When both finish watching, Neko checks that the series and next episode match, opens the videos paused, compares their durations and starts another three-second countdown. You can stop autoplay from the panel. The room allows up to 45 seconds to prepare the videos. If loading fails or the cuts differ, choose again without losing the chat. This option requires the built-in player, two online copies and both screens active. It respects the end-of-episode timer and excludes movies, private files and external sources.
+- Both people control pause, position and speed. Each device keeps its own volume, display and video provider. The host's clock determines the order of actions. If one side buffers, the other pauses. The circular arrows request immediate synchronization. **Be right back** pauses and sends a notice. The header arrow hides the panel. **Leave room** closes the connection.
+- Click one of six reactions or press **⌥⌘1** through **⌥⌘6**. The sparkle button hides animations on your screen. Click the timestamp next to a message to revisit that scene together while the proposal is still active. The room keeps the last 48 messages or reactions in memory, with up to 240 characters per message. Leaving or switching profiles clears them.
+- Each device plays its own video and applies its own history settings. The room channel uses CryptoKit ChaChaPoly and sends proposed episode identifiers, timestamps, controls, reactions and messages. Private entries omit the title, catalog, path and episode number. In that case, open the video manually on both devices. Neko checks for a match using duration and a room-specific fingerprint. Someone familiar with the content may recognize it.
+- Synchronization requires a controllable Neko player, a known duration and the same catalog source, entry and episode. Durations can differ by up to three seconds. Editions of equal length may still have different cuts. Panel messages remain available for YouTube, Crunchyroll and external viewers without direct media access. If the connection drops, create another invitation.
 
-El emblema y los seis gatos se comparten entre SwiftUI y WebKit. Para verificar los trazos originales ejecuta `node Tools/duo-art.mjs --check`.
+SwiftUI and WebKit share the emblem and six cats. Run `node Tools/duo-art.mjs --check` to verify the original artwork.
 
-Las pruebas reproducibles están en `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh --relay`, `Tests/DuoRelay/run.sh`, `Tests/DuoRoom/run.sh`, `Tests/DuoPanel/run.sh` y `Tests/DuoPlayback/run.sh`. Las dos pruebas con enlace local requieren Node.js 22 o posterior y npm. La última usa ffmpeg con libx264. Los bancos compilan con CHECKS y usan 127.0.0.1. En producción, las conexiones a distancia exigen WSS.
+Reproducible tests are in `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh --relay`, `Tests/DuoRelay/run.sh`, `Tests/DuoRoom/run.sh`, `Tests/DuoPanel/run.sh` and `Tests/DuoPlayback/run.sh`. The two local relay tests require Node.js 22 or later and npm. The last test uses ffmpeg with libx264. The harnesses compile with CHECKS and use 127.0.0.1. Production remote connections require WSS.
 
-## Mini reproductor y accesos rápidos
+## Mini player and shortcuts
 
-En el menú **Reproducción** puedes controlar los accesorios del Mac. Durante un vídeo pulsa **⌘⇧M** o el icono de miniatura. Arrastra la franja superior, cambia el tamaño desde el borde y regresa con el mismo atajo o doble clic en la franja. Si estás a pantalla completa, la ventana debe completar la salida antes de reducirse. En canales integrados, usa el botón para restaurar de la franja nativa. La ventana conserva el mismo documento de reproducción y no inicia una segunda descarga.
+The **Playback** menu controls the Mac accessories. While watching, press **⌘⇧M** or click the mini player icon. Drag the top strip, resize from the edge and return with the same shortcut or by double-clicking the strip. A full-screen window must finish leaving full screen before it can shrink. For embedded channels, use the restore button on the native strip. The window keeps the same playback document and avoids starting another download.
 
-- El gato en la barra de menús abre los controles sin tener que buscar la ventana. Durante la reproducción muestra un indicador de avance. El panel permite pausar, saltar 10 segundos, abrir la miniatura y, en episodios compatibles, ir al anterior o siguiente. Sin reproducción puedes continuar desde el historial del perfil, abrir Mika, buscar o ir a Mi lista.
-- **⌘⇧E** muestra u oculta el panel de escritorio. Arrástralo por el encabezado. La chincheta alterna entre el escritorio y el nivel flotante. Para recuperar un panel perdido, elige **Reproducción → Centrar panel de escritorio**. La opción de la barra y la del panel son ajustes del Mac. Los títulos y el progreso pertenecen al perfil activo. El ojo oculta los títulos en ambos paneles. Los catálogos privados envían un nombre genérico.
-- En **Temporizador**, programa una pausa dentro de 15, 30, 45 o 60 minutos o detén el avance al terminar este vídeo. Se puede cancelar desde el mismo menú. Salir del reproductor cancela el temporizador. La opción de fin de vídeo no se ofrece dentro de una lista administrada por YouTube. Algunos visores externos solo permiten controlar la ventana.
-- Los paneles funcionan mientras Neko está abierta. La miniatura es una ventana flotante de macOS con el reproductor original. Esta distribución no instala una extensión de WidgetKit ni una app de iOS.
+- The menu bar cat opens the controls without having to find the window. It shows progress during playback. The panel lets you pause, skip ten seconds, open the mini player and move to the previous or next episode when supported. When idle, you can resume from profile history, open Mika, search or go to My List.
+- **⌘⇧E** toggles the desktop panel. Drag its header to move it. The pin switches between desktop and floating levels. To recover a lost panel, choose **Playback → Center desktop panel**. Menu bar and panel settings belong to the Mac. Titles and progress belong to the active profile. The eye hides titles in both panels. Private catalogs send a generic name.
+- Under **Timer**, schedule a pause in 15, 30, 45 or 60 minutes or stop autoplay at the end of the current video. Cancel it from the same menu. Leaving the player cancels the timer. The end-of-video option is unavailable in YouTube-managed playlists. Some external viewers only support window controls.
+- Panels work while Neko is open. The mini player is a floating macOS window containing the original player. This distribution installs neither a WidgetKit extension nor an iOS app.
 
-Las pruebas de controles están en `Tests/Desk/run.sh`, `Tests/Playback/run.sh` y `Tests/Channels/run.sh`. El banco `Tests/Window/run.sh` usa FFmpeg con libx264 para crear un vídeo sintético temporal y comprobar que sigue avanzando mientras se redimensiona la ventana. Las pruebas evitan perfiles y proveedores reales.
+Control tests are in `Tests/Desk/run.sh`, `Tests/Playback/run.sh` and `Tests/Channels/run.sh`. The `Tests/Window/run.sh` harness uses FFmpeg with libx264 to create a temporary synthetic video and check that it keeps playing while you resize the window. Tests avoid real profiles and providers.
 
-## Recorrer Neko
+## Getting around Neko
 
-**Mi lista** tiene búsqueda dentro del perfil, orden por título o año y filtros para encontrar películas, títulos en curso y títulos sin empezar. La clasificación por progreso depende del historial que hayas decidido guardar. Para volver a mostrarlo todo, usa el filtro Todo y borra el texto. Escape limpia el campo cuando está activo. Las flechas recorren las filas de portadas y las teclas Inicio y Fin llevan a los extremos.
+**My List** includes search within the profile, sorting by title or year, and filters for movies, in-progress titles and titles you haven't started. Progress categories depend on the history you choose to keep. To show everything again, select All and clear the search text. Escape clears an active field. Arrow keys move through cover rows. Home and End take you to either end.
 
-**Preferencias** se abre con ⌘ y coma. Usa las flechas verticales en la columna izquierda para recorrer General, Reproducción, Catálogo y Privacidad. La región de Crunchyroll sigue en Catálogo. Los ajustes de progreso están en Privacidad. Arriba encontrarás tu perfil, el selector de perfiles y Mika.
+Press ⌘ and comma to open **Preferences**. Use the up and down arrows in the left column to move through General, Playback, Catalog and Privacy. Crunchyroll's region setting is under Catalog. Progress settings are under Privacy. Your profile, the profile picker and Mika appear at the top.
 
-En **Explorar** puedes elegir una década y después afinar los años. Mayús y clic excluye directamente un género. Al buscar en una ventana ancha, apunta a una sugerencia para ver la portada y los datos de esa edición. En el reproductor, abre el engranaje para ver la velocidad y la información de conexión.
+In **Explore**, select a decade and then narrow the years. Shift-click a genre to exclude it directly. When searching in a wide window, hover over a suggestion to see the cover and details for that edition. In the player, open the gear menu for speed and connection information.
 
-Para verificar Mi lista y Preferencias con un perfil desechable, ejecuta `python3 -B Tests/Home/check.py ../prueba-lista --shelves --runtime ../compilacion-inicio`.
+To verify My List and Preferences with a disposable profile, run `python3 -B Tests/Home/check.py ../prueba-lista --shelves --runtime ../compilacion-inicio`.
 
-## Buscar por nombre o por historia
+## Search by title or story
 
-Abre la lupa y escribe parte de un nombre. En la barra superior verás también opciones para seguir viendo y recuperar títulos de tu lista cuando haya datos en el perfil. Puedes escribir un alias en otro idioma, una temporada o un año. Dentro de Explorar, las sugerencias respetan los filtros activos.
+Open search with the magnifying glass and type part of a title. When your profile has enough data, the top bar also offers ways to keep watching and find titles in your list. Try an alias in another language, a season or a year. Explore suggestions respect active filters.
 
-Usa ↑ y ↓ para elegir, → al final del texto para completar, Retorno para abrir la opción resaltada y Esc para cerrar el menú. Sin una selección, Retorno interpreta la consulta. El último renglón permite buscar las palabras literalmente.
+Use ↑ and ↓ to select a suggestion, → at the end of the text to complete it, Return to open the highlighted option and Esc to close the menu. With nothing selected, Return interprets the query. The last row lets you search for the exact words.
 
-Si recuerdas una escena, prueba «una chica conectada a internet y a un mundo alterno». Con la IA del perfil activada, Neko busca por significado en el Mac. Abre **Ver coincidencias por trama** para ampliar el resultado o **Preguntar a Mika** para aportar más pistas. Una descripción ambigua puede dar varias sugerencias. Una frase con condiciones de género, años o episodios puede convertirse en filtros de Explorar.
+If you remember a scene, try “una chica conectada a internet y a un mundo alterno”. With AI enabled for your profile, Neko searches by meaning on your Mac. Open **View plot matches** to expand the results or **Ask Mika** to add clues. An ambiguous description may produce several suggestions. A sentence with genre, year or episode constraints can become Explore filters.
 
-Mientras escribes, Neko puede cargar portadas de las fichas sugeridas. El texto parcial se procesa en el equipo. Al confirmar la búsqueda o abrir una ficha se pueden consultar los catálogos por internet. Consulta [el recorrido de pruebas del buscador](Tests/Autocomplete/README.md).
+While you type, Neko may load covers for suggested titles. It processes partial text on the device. Confirming a search or opening a title may trigger online catalog lookups. See the [search test walkthrough](Tests/Autocomplete/README.md).
 
-## Explorar
+## Explore
 
-Usa la lupa para buscar títulos, alias, estudios o temas. Para una frase como «Series de fantasía sin romance entre 2010 y 2025 con máximo 26 episodios», pulsa Mika. Los filtros quedan visibles y puedes quitarlos uno a uno. Enter reconoce también búsquedas compuestas con límites explícitos.
+Use the magnifying glass to search for titles, aliases, studios or themes. For a sentence like “Series de fantasía sin romance entre 2010 y 2025 con máximo 26 episodios”, click Mika. The filters remain visible and you can remove them one at a time. Enter also recognizes compound searches with explicit limits.
 
-Abre **Combinar filtros**. Un clic incluye un género, el segundo lo excluye y el tercero lo quita. Elige si deben coincidir todos los géneros incluidos o cualquiera. Se aplican siempre todas las exclusiones y todos los temas elegidos. El contador anticipa el resultado sin cambiar la lista hasta aplicar. Las películas no admiten límites por episodios. La duración corresponde a una película o un episodio.
+Open **Combine filters**. Click once to include a genre, twice to exclude it and a third time to clear it. Choose whether results must match all or any included genres. All exclusions and selected themes always apply. The counter previews the result without changing the list until you apply the filters. Episode limits don't apply to movies. Duration refers to one movie or one episode.
 
-Puedes filtrar por Mi lista y Sin empezar, usar Para mí, cambiar el orden o abrir una ficha al azar de los resultados generales. Guarda hasta ocho combinaciones por perfil. El recuento corresponde al índice instalado y las fichas disponibles durante la sesión, con datos conocidos para las condiciones indicadas. Los menús rápidos conservan la navegación en línea.
+Filter by My List or Not started, choose For You, change the sort order or open a random title from the general results. Save up to eight combinations per profile. The count covers the installed index and entries available during the session with known values for the specified conditions. Quick menus retain online browsing.
 
-Consulta [cómo se construye el índice](Tools/ExploreIndex.md) y [cómo se verifica la interfaz](Tests/Explore/README.md). El comando `NEKO_AI_LIVE=1 Tests/ExploreModel.command` incluye inferencia real en un Mac compatible.
+See [how to build the index](Tools/ExploreIndex.md) and [how to verify the interface](Tests/Explore/README.md). `NEKO_AI_LIVE=1 Tests/ExploreModel.command` includes live inference on a compatible Mac.
 
-## Top de Inicio y Novedades
+## Rankings on Home and What's New
 
-Los puestos se leen de izquierda a derecha en dos filas. Deja el puntero sobre una miniatura para verla ampliada. Con el teclado, usa las cuatro flechas, Inicio y Fin. Retorno abre la ficha y Tab lleva a las acciones del título seleccionado. Los dos botones del encabezado recorren la clasificación en ambas direcciones.
+Read the rankings from left to right across two rows. Hover over a thumbnail to enlarge it. With the keyboard, use all four arrow keys, Home and End. Return opens the details and Tab moves to the selected title's actions. The two header buttons move through the ranking in either direction.
 
-El orden corresponde al catálogo recibido. Si falta esa clasificación, Inicio puede mostrar «Por nota · Índice local», con hasta diez obras puntuadas de familias distintas. Aplica las exclusiones del perfil y conserva la fuente de la nota. En Inicio las imágenes se cargan al aproximarse a la sección. En Novedades hay espacio para una sinopsis cuando está disponible. La ficha muestra el cartel completo y conserva el puesto al volver. Para una navegación sin transiciones, desactiva **Animaciones** en Preferencias o activa **Reducir movimiento** en macOS.
+The order comes from the catalog. When that ranking is missing, Home can show “By score · Local index” with up to ten rated works from distinct families. It applies profile exclusions and retains the source of each score. On Home, images load as the section approaches the viewport. What's New has space for a synopsis when available. The detail view shows the full poster and preserves the ranking position on return. To browse without transitions, disable **Animations** in Preferences or enable **Reduce motion** in macOS.
 
-## La portada y las fichas
+## Featured titles and detail cards
 
-Las miniaturas de la derecha cambian el destacado. También puedes usar las flechas del teclado o deslizar dos dedos horizontalmente sobre la portada. El botón inferior controla la rotación. La franja de tinta se anima cuando se permite el movimiento.
+The thumbnails on the right change the featured title. You can also use the arrow keys or swipe horizontally with two fingers across the featured image. The bottom button controls rotation. The ink strip animates when motion is allowed.
 
-En Inicio, deja el puntero un instante sobre un cartel público de una fila. La ficha se amplía sin mover las demás tarjetas. Muestra el cartel original, los datos disponibles y acciones para reproducir, guardar, valorar y abrir el detalle. Con el teclado usa ← o → para cambiar de título, ↓ para las acciones, ↑ para volver y Esc para cerrar la ficha rápida.
+On Home, hover briefly over a public poster in a row. The card expands without shifting its neighbors. It shows the original poster, available details and actions to play, save, rate or open the full page. Use ← or → to move between titles, ↓ to reach actions, ↑ to return and Esc to close the preview.
 
-Las colecciones de tres títulos reúnen series o películas con un tema común. **Ver más** abre Explorar con sus filtros. El cruce de dos gustos aparece cuando hay suficientes obras de ambos géneros. Las filas de notas usan la escala sobre diez y las series cortas indican la cantidad de episodios.
+Collections group three series or movies around a common theme. **See more** opens Explore with the collection's filters. A section that combines two interests appears when enough titles match both genres. Rating rows use a ten-point scale. Short series show their episode counts.
 
-En **Novedades** puedes recorrer tres destacados cuando hay suficientes fichas públicas. Si hay un episodio reciente de la misma edición, se puede abrir directamente. Cuando faltan las actualizaciones, el índice se presenta por año y se identifica como local.
+In **What's New**, browse three featured titles when enough public entries are available. If a recent episode belongs to the same edition, you can open it directly. If updates are unavailable, Neko displays the index by year and labels it as local.
 
-## Inicio por perfil
+## Personalized Home
 
-Inicio, Explorar y Buscar comparten las 3.772 ediciones verificadas del directorio instalado. Inicio las combina con los listados disponibles y, cuando está permitido, las fichas públicas que se hayan explorado durante la sesión. Las recomendaciones reservan espacio para tus distintos gustos. Al elegir una categoría, se muestran juntas las filas de ese género, antes de las novedades generales.
+Home, Explore and Search share the 3,772 verified editions in the installed directory. Home combines them with available listings and, when permitted, public entries explored in the current session. Recommendations make room for your different interests. Selecting a category groups rows for that genre ahead of general updates.
 
-**Otra selección** renueva las sugerencias sin modificar tus gustos. **Ver todo** abre Explorar con los criterios de la fila y conserva tus exclusiones de género. Allí puedes ajustar los filtros o buscar una temporada específica. El botón de regreso recupera tu posición en Inicio.
+**Another selection** refreshes suggestions without changing your preferences. **See all** opens Explore with the row's criteria and keeps your genre exclusions. Refine the filters or look for a specific season there. The back button restores your position on Home.
 
-Si la portada de un proveedor falla, sus fichas verificadas siguen disponibles para descubrir títulos. Las novedades y los vídeos en línea necesitan conexión. Al abrir una ficha indexada cuya fuente no responde, Neko puede buscar una copia con la misma edición y episodios confirmados.
+If a provider's home page fails, its verified entries remain available for discovery. Updates and online videos require a connection. When you open an indexed entry whose source is unavailable, Neko can look for another copy with the same edition and confirmed episodes.
 
-La primera portada y las filas de descubrimiento parten de los géneros, el formato preferido y los favoritos. Con el aprendizaje activado también cuentan Mi lista y el historial permitido. Las etiquetas bajo el destacado enfocan temporalmente la selección. El corazón y el ojo tachado permiten corregirla desde la misma pantalla. Mis gustos permite deshacer ambas acciones.
+The first featured title and discovery rows draw on your genres, preferred format and favorites. When learning is on, My List and any history you've allowed also count. Tags under the featured title temporarily narrow the selection. The heart and crossed-out eye let you adjust it on the same screen. Undo either action in My tastes.
 
-La página conserva los estrenos y Seguir viendo en orden. Las imágenes proceden de la galería o de los episodios del título correspondiente. Si solo hay una carátula, la imagen central conserva sus proporciones. El modo discreto sigue controlando las imágenes para adultos.
+The page preserves the order of new releases and Continue watching. Images come from the corresponding title's gallery or episodes. If only a cover is available, the center image keeps its original proportions. Discreet mode still controls adult imagery.
 
-Las pruebas de interfaz y modelo se explican en [Tests/Home/README.md](Tests/Home/README.md). Ejecuta `NEKO_AI_LIVE=1 Tests/HomeModel.command` para incluir generación real en el banco del modelo local.
+[Tests/Home/README.md](Tests/Home/README.md) covers interface and model tests. Run `NEKO_AI_LIVE=1 Tests/HomeModel.command` to include live generation in the local model harness.
 
-## Recordar una historia
+## Recall a story
 
-En Mika puedes contar una escena aunque no recuerdes el nombre. Una pregunta y un fragmento sin signos pueden activar el mismo reconocimiento. La ficha indica una posible coincidencia y deja añadir una pista. Las preguntas por números, los nombres explícitos y las peticiones de recomendaciones usan sus propias vistas.
+Describe a scene to Mika even if you can't remember the title. A question and a fragment without punctuation can trigger the same identification process. The card suggests a possible match and lets you add a clue. Questions about numbers, explicit titles and recommendation requests have dedicated views.
 
-Apple Intelligence procesa la intención y puede proponer títulos. Mika cruza las propuestas con palabra clave, significado, formato y edición. Los resultados de tramas y los controles quedan documentados en [Mika](Mika.md) y en la [batería de conversaciones](Tests/MikaScenarios/README.md). La preparación de los índices de tramas no necesita claves de nube.
+Apple Intelligence interprets intent and can suggest titles. Mika checks those suggestions against keywords, meaning, format and edition. [Mika](Mika.md) and the [conversation suite](Tests/MikaScenarios/README.md) document plot results and controls. Building plot indexes requires no cloud keys.
 
-## Conversaciones y controles de calidad
+## Conversations and quality checks
 
-- Con **⌘J**, prueba «¿Cómo activo la reproducción automática?». La guía enlaza el panel de ajustes de Neko, muestra el estado actual de las opciones binarias y deja la decisión en tus manos.
-- La búsqueda da prioridad al título literal frente a las secuelas. Puedes pedir «¿Cuánto puntúa Naruto en AniList?» y seguir con «¿Y ahora según MyAnimeList?». Una fuente sin datos no borra la edición de referencia.
-- En una consulta de notas por género, Mika compara los máximos de la selección evaluada con las mismas fuentes. En una pregunta sobre la trama puede seguir con el índice si el modelo declina generar una respuesta. El detalle de la respuesta distingue un rechazo de un problema de servicio.
-- La [arquitectura del asistente](Mika.md) y los [recorridos de WebKit](Tests/MikaScenarios/README.md) describen los límites y las pruebas. La nueva batería incluye 626 preguntas diferentes en 77 temas. Las pruebas de regresión de la versión 8.2 van aparte.
+- Press **⌘J** and try “¿Cómo activo la reproducción automática?”. The guide links to Neko's settings panel, shows the current state of toggles and leaves the decision to you.
+- Search favors exact titles over sequels. Ask “¿Cuánto puntúa Naruto en AniList?” and follow up with “¿Y ahora según MyAnimeList?”. A source without data leaves the reference edition intact.
+- For a genre rating query, Mika compares the highest scores in the evaluated selection using the same sources. For a plot question, it can continue with the index when the model declines to generate an answer. Response details distinguish a refusal from a service issue.
+- The [assistant architecture](Mika.md) and [WebKit walkthroughs](Tests/MikaScenarios/README.md) describe the limits and tests. The new suite includes 626 different questions across 77 topics. The version 8.2 regression tests run separately.
 
-## Encontrar una obra sin saber su nombre
+## Identify a title from clues
 
-Abre **⌘J** y describe lo que recuerdas. Prueba «hay una serie de dos hermanos que son alquimistas, como se llama?». Se muestran las adaptaciones de 2003 y 2009 por separado, con año, portada y episodios. «¿Cuántos episodios tiene la segunda?» sigue el orden de esas fichas. Para acotar la respuesta, pulsa **Añadir una pista** o escribe «¿Y la de 2009?». Un recuerdo demasiado genérico puede requerir otro dato.
+Press **⌘J** and describe what you remember. Try “hay una serie de dos hermanos que son alquimistas, como se llama?”. The 2003 and 2009 adaptations appear separately, each with its year, cover and episodes. “¿Cuántos episodios tiene la segunda?” follows the card order. To narrow the result, select **Add a clue** or type “¿Y la de 2009?”. A vague memory may need another detail.
 
-- Apple Intelligence clasifica la pregunta y puede proponer hipótesis privadas. Si no propone ninguna, se usan las pistas verificables. `Service/Director.swift` elige la ruta de identificación. `identify.js` consulta la base SQLite local a través de `Knowledge.swift`, compara palabras, personajes y temas, y conserva la edición y el formato. La similitud temática, el año y una hipótesis por sí solos no demuestran la identidad.
-- El índice complementario agrupa 35.617 relaciones entre 10.553 obras y 114 conceptos. Otro recurso reúne los vocabularios de 2.439 sinopsis públicas. Las coberturas se solapan. El cliente prepara las listas de palabras en memoria al pedir la primera identificación. Los datos empaquetados no contienen preguntas ni historial. Para regenerar estos recursos consulta [Pistas de trama](Tools/Clues.md).
-- Las fuentes externas de catálogo pueden recibir el nombre canónico ya verificado para buscar una edición, nunca la descripción libre de esta ruta. Solo las coincidencias del catálogo tienen acciones de biblioteca. «Buscar en Neko» permite comprobar la disponibilidad de las referencias. La disponibilidad actual del vídeo se comprueba al reproducir.
-- La vista por pistas conserva la numeración y los detalles de las ediciones. Si hablan de un personaje de una obra conocida o de una estadística, se utilizan las herramientas de conversación o de datos. Las interpretaciones pueden equivocarse y el índice es parcial.
-- Ejecuta los recorridos `identify` y `recall` de [MikaScenarios](Tests/MikaScenarios/README.md) y `NEKO_AI_LIVE=1 Tests/CompanionIdentify.command` para verificar la integración real en un Mac compatible.
+- Apple Intelligence classifies the question and may suggest candidates privately. If it suggests none, Mika uses verifiable clues. `Service/Director.swift` selects the identification path. `identify.js` queries the local SQLite database through `Knowledge.swift`, compares words, characters and themes, and retains edition and format. A theme match, a year or a model suggestion alone cannot establish identity.
+- The supplemental index groups 35,617 relationships across 10,553 works and 114 concepts. Another resource gathers vocabulary from 2,439 public synopses. Their coverage overlaps. The client builds word lists in memory on the first identification request. Bundled data includes neither questions nor history. For regeneration instructions see [Plot clues](Tools/Clues.md).
+- External catalog sources may receive the verified canonical title to find an edition. This path never sends them the free-form description. Only catalog matches have library actions. **Search in Neko** checks the availability of references. Neko verifies current video availability when playback starts.
+- The clue view preserves numbering and edition details. Questions about a character in a known work or about statistics use the conversation or data tools. Interpretations can be wrong, and the index is incomplete.
+- Run the `identify` and `recall` walkthroughs in [MikaScenarios](Tests/MikaScenarios/README.md) and `NEKO_AI_LIVE=1 Tests/CompanionIdentify.command` to verify the live integration on a compatible Mac.
 
-## Respuestas adaptativas de Mika
+## Adaptive responses in Mika
 
-En **⌘J** prueba «Recomiéndame algo según mis gustos» y después «Dame otras». **Portadas** y **Lista** alternan la composición del turno sin llamar al modelo ni cambiar el orden de las opciones. Las respuestas guardadas vuelven a abrirse con la presentación inicial. El estante de Mi lista, los motivos de similitud y las búsquedas usan los mismos controles de edición.
+Press **⌘J**, try “Recomiéndame algo según mis gustos” and then “Dame otras”. **Covers** and **List** switch that turn's layout without calling the model or changing the order of the options. Saved responses reopen in their original layout. The My List shelf, similarity explanations and searches share the same editing controls.
 
-- **Compara los episodios de Naruto y Frieren** presenta ambas fichas en paralelo. Si añades «Death Note» con cada título entre comillas, aparece un gráfico por título. Solo se dibujan barras relativas cuando la medida es comparable.
-- **¿Cuántos episodios tiene Naruto?** ofrece **Planear maratón**. Los controles ajustan el ritmo por día y calculan los primeros siete días en memoria. Las cifras estiman el visionado desde el principio. El ajuste no cambia el historial ni programa recordatorios.
-- **¿Qué dicen las reseñas de Frieren?** permite revisar las muestras de cada proveedor disponible y consultar cómo se compone la valoración.
-- `scenes.js` usa la intención, los datos y el número de obras para componer la respuesta. `discovery.js` define las variantes de exploración. El modelo no envía HTML ejecutable. Las presentaciones admiten el color de perfil, paneles estrechos y reducción de movimiento. Ejecuta `python3 -B Tests/Scenes/matrix.py` para comprobar las composiciones en WebKit.
+- **Compara los episodios de Naruto y Frieren** places the two entries side by side. Add “Death Note” and put each title in quotes to see a chart per title. Relative bars appear only for comparable measurements.
+- **¿Cuántos episodios tiene Naruto?** offers **Plan a marathon**. Its controls adjust the daily pace and calculate the first seven days in memory. The estimates assume you start at the beginning. The adjustment leaves history untouched and schedules no reminders.
+- **¿Qué dicen las reseñas de Frieren?** lets you inspect samples from each available provider and see what contributes to the rating.
+- `scenes.js` uses intent, data and the number of titles to compose the response. `discovery.js` defines browsing variants. The model never supplies executable HTML. Layouts support the profile color, narrow panels and reduced motion. Run `python3 -B Tests/Scenes/matrix.py` to check the layouts in WebKit.
 
-## Datos y comparaciones en Mika
+## Facts and comparisons in Mika
 
-Abre **⌘J**, escribe «¿Cuál es la serie que más capítulos tiene?» y prueba «¿Y la segunda?». También puedes preguntar «¿Cuántos episodios tiene Naruto?», «¿Y si veo 2 episodios al día?», «¿Qué series tienen más episodios que esa?», «¿Cuánto dura cada episodio de Frieren?», «¿Y para Naruto?» o «¿De dónde sale esa cifra?».
+Press **⌘J**, enter “¿Cuál es la serie que más capítulos tiene?” and try “¿Y la segunda?”. Other examples include “¿Cuántos episodios tiene Naruto?”, “¿Y si veo 2 episodios al día?”, “¿Qué series tienen más episodios que esa?”, “¿Cuánto dura cada episodio de Frieren?”, “¿Y para Naruto?” and “¿De dónde sale esa cifra?”.
 
-- Con la IA activa y disponible, Apple Intelligence interpreta cada mensaje admitido, incluidos los saludos y los cálculos. El servicio local valida el plan. Las cantidades, duraciones y fechas las obtiene del índice. Una consulta fuera de cobertura puede devolver una aclaración o un aviso de falta de datos.
-- La tabla de datos cuantitativos conserva 21.812 ediciones. Para un ranking se requieren una medida válida, portada, identificador de MyAnimeList o AniList y al menos dos enlaces de referencia. Los enlaces no equivalen a votos ni a verificaciones independientes. Las series se limitan a TV y ONA de más de un capítulo en este último caso. La clasificación inicial de episodios incluye 4.944 series de producción japonesa. **Todos los orígenes** alcanza 8.786, incluidas producciones sin país identificado. Para el mínimo de episodios se prioriza el conjunto de series finalizadas. Se puede especificar otro estado.
-- El recuento corresponde al **4 de julio de 2026** y puede discrepar entre fichas. Una emisión puede reunir varias historias. Las temporadas se mantienen separadas y los duplicados se consolidan por identificadores y edición. El tiempo total de una serie usa episodios por minutos habituales. Es una estimación sin pausas. Los largometrajes usan la duración de la ficha.
-- **Buscar en Neko** comprueba si aparece una edición en los catálogos conectados. Las referencias sin edición local carecen de acciones de biblioteca y reproductor. Para consultar el catálogo cargado, pregunta «¿Qué serie tiene más capítulos en Neko?». La comparación usa hasta 200 fichas disponibles en memoria y no comprueba cada vídeo. Para comparar guardados, usa «¿Qué serie de mi lista tiene más episodios?».
-- Para probar la integración, ejecuta `python3 Tests/MikaScenarios/check.py --suite facts --directory ../mika-datos` con una ruta nueva. El recorrido utiliza WebKit, el servicio local y una lectura independiente de SQLite. Ejecuta también `node --test Tests/*.test.cjs` y `Tests/Knowledge.command`. Las pruebas de conversación, notas y diseño se describen en [el recorrido de Mika](Tests/MikaScenarios/README.md).
+- When AI is active and available, Apple Intelligence interprets every supported message, including greetings and calculations. The local service validates the plan. It gets counts, durations and dates from the index. A query outside its coverage may prompt clarification or a missing-data notice.
+- The quantitative table contains 21,812 editions. A ranking requires a valid measurement, cover, MyAnimeList or AniList identifier and at least two reference links. Links establish neither votes nor independent verification. Series include TV and multi-episode ONA releases. The initial episode ranking covers 4,944 Japanese productions. **All origins** expands that to 8,786, including productions of unknown origin. Minimum episode counts favor completed series. You can specify another status.
+- The count dates from **July 4, 2026** and may differ between entries. A single broadcast may contain multiple stories. Seasons remain separate. Neko merges duplicates by identifier and edition. Estimated total series runtime multiplies the episode count by typical minutes per episode, without breaks. Feature films use the runtime on the entry.
+- **Search in Neko** checks the connected catalogs for an edition. References without a local edition have no library or player actions. To query the loaded catalog, ask “¿Qué serie tiene más capítulos en Neko?”. The comparison uses up to 200 entries in memory without testing every video. To compare saved titles, ask “¿Qué serie de mi lista tiene más episodios?”.
+- To test the integration, run `python3 Tests/MikaScenarios/check.py --suite facts --directory ../mika-datos` with a new directory. The walkthrough uses WebKit, the local service and an independent SQLite read. Also run `node --test Tests/*.test.cjs` and `Tests/Knowledge.command`. The [Mika walkthrough](Tests/MikaScenarios/README.md) describes conversation, rating and layout tests.
 
-## Clasificaciones por género en Mika
+## Genre rankings in Mika
 
-En **⌘J**, pregunta «¿Cuál es la serie mejor calificada de los géneros que me gustan?». Las etiquetas muestran los géneros que usó Mika. Cada título debe compartir al menos uno y respetar las exclusiones. Entre las ediciones con notas comparables, el primer puesto corresponde a la media pública más alta de la muestra. **Ordenar por afinidad** permite elegir entre las fichas mostradas según el perfil.
+Press **⌘J** and ask “¿Cuál es la serie mejor calificada de los géneros que me gustan?”. Tags show the genres Mika used. Each title must match at least one genre and respect exclusions. Among editions with comparable scores, the highest public average in the sample takes first place. **Sort by affinity** helps you choose among the displayed entries according to your profile.
 
-- Los géneros que elijas en **Mi perfil** tienen prioridad. Si no has elegido ninguno, Mika puede usar hasta tres géneros deducidos de tus favoritos y de la actividad que permiten tus ajustes. Si faltan datos, puedes responder con un género para esa consulta o abrir **Elegir mis géneros**.
-- Prueba «¿Y en películas?», «¿Y según MyAnimeList?» y «¿Y solo de fantasía?». **Nota de la primera** explica las mismas cifras y fuentes de la tarjeta. En una pregunta nueva, el formato y la fuente se vuelven a determinar.
-- «Que todavía no he visto» excluye los títulos con progreso registrado en el historial de este perfil. No hay información sobre lo visto fuera de Neko.
-- Las clasificaciones usan las listas públicas disponibles y las fichas con notas verificables que conoce Neko. Mika indica cuántas ediciones se pudieron comparar. La posición puede cambiar al cambiar de fuente o de fecha.
-- Ejecuta `node --test Tests/ProfileQueries.test.cjs Tests/Scoreboard.test.cjs Tests/Scenes.test.cjs` para comprobar la interpretación, los filtros y la interfaz. `Tests/MyAnimeList.command` verifica la cola y la caché.
+- Genres you choose in **My profile** come first. If you haven't chosen any, Mika can infer up to three from your favorites and the activity your settings permit. If data is missing, reply with a genre for that query or open **Choose my genres**.
+- Try “¿Y en películas?”, “¿Y según MyAnimeList?” and “¿Y solo de fantasía?”. **First title's rating** explains the same numbers and sources shown on the card. A new question prompts a fresh choice of format and source.
+- “Que todavía no he visto” excludes titles with progress recorded in this profile's history. Mika has no information about viewing outside Neko.
+- Rankings use available public lists and entries known to Neko with verifiable ratings. Mika indicates how many editions it could compare. Positions may vary by source or date.
+- Run `node --test Tests/ProfileQueries.test.cjs Tests/Scoreboard.test.cjs Tests/Scenes.test.cjs` to check interpretation, filters and the interface. `Tests/MyAnimeList.command` checks the queue and cache.
 
-## Consultar notas con Mika
+## Ask Mika about ratings
 
-En **⌘J**, escribe «Busca Sousou no Frieren» y «¿Qué series hay mejor calificadas que esa?». Si hay ambigüedad, elige una de las tarjetas. **Cómo se calcula** explica las notas y sus exclusiones con los datos del turno. **Analizar reseñas** consulta muestras de AniList y MyAnimeList. **¿Encaja conmigo?** cruza el perfil con la ficha y puede usar Apple Intelligence en el Mac. Prueba «Compara las notas de Naruto y Frieren» y después «¿Y según MyAnimeList?».
+Press **⌘J**, type “Busca Sousou no Frieren” and follow up with “¿Qué series hay mejor calificadas que esa?”. If the reference is ambiguous, choose one of the cards. **How it's calculated** explains the scores and exclusions from the current turn. **Analyze reviews** requests samples from AniList and MyAnimeList. **Does it suit me?** compares your profile with the entry and can use Apple Intelligence on the Mac. Try “Compara las notas de Naruto y Frieren” followed by “¿Y según MyAnimeList?”.
 
-- `Reception.swift` une hasta 50 entradas de AniList y hasta 100 de MyAnimeList vía Tenrai por formato. Verifica edición, IDs y datos de IMDb cuando existe una correspondencia. La primera carga del índice de IMDb puede continuar en segundo plano. `ReviewSample.swift` procesa en memoria reseñas seleccionadas por utilidad, sin almacenar el texto ni nombres de usuarios. Su mediana y las menciones de temas describen la muestra.
-- `reception.js` cruza las fuentes con las fichas y valoraciones de Neko, los metadatos del índice local y las señales del perfil. Excluye duplicados y distingue temporada de serie completa. `Service/Consensus.swift` calcula las notas a partir de una tabla numérica. Una comparación usa la misma combinación de fuentes en todas sus filas. Cuando hay varias, cada una tiene el mismo peso. Para clasificaciones amplias se elige la combinación con mayor diversidad y cobertura suficiente. El orden personalizado es independiente de la nota pública.
-- Los proveedores reciben identificadores o títulos del catálogo y parámetros de búsqueda. El historial y los gustos permanecen en el Mac. Los resultados cubren una muestra, dependen de los datos disponibles y no implican que se haya probado el vídeo. Al desactivar **Valoraciones en internet** se suspenden estas consultas.
-- `Tests/Reception.command` y `Tests/ReviewSample.command` verifican en vivo la unión de fuentes y el análisis de reseñas. `python3 Tests/Consensus.py /ruta/Neko.app` comprueba el motor numérico del ejecutable firmado, incluidas fuentes ausentes, empates y redondeos.
-- `Tests/Leaderboard.command` comprueba las respuestas de AniList en vivo y la validación de la consulta.
-- `node --test Tests/Scoreboard.test.cjs` revisa las preguntas, las referencias y la recuperación de turnos.
-- `python3 -B Tests/MikaScenarios/check.py --suite scores --directory /tmp/neko-notas-$(date +%s)` compila la app con un perfil temporal y comprueba la conversación, los botones y las notas visibles en WebKit.
+- `Reception.swift` combines up to 50 AniList entries and 100 MyAnimeList entries via Tenrai per format. It checks edition, IDs and IMDb data when a match exists. The first load of the IMDb index can continue in the background. `ReviewSample.swift` processes reviews selected for helpfulness in memory without storing the text or usernames. The median and theme mentions describe that sample.
+- `reception.js` combines the sources with Neko entries and ratings, local index metadata and profile signals. It excludes duplicates and distinguishes seasons from entire series. `Service/Consensus.swift` calculates scores from a numerical table. Every row in a comparison uses the same combination of sources. Multiple sources carry equal weight. Broad rankings use the most diverse combination with sufficient coverage. Personalized order is independent of the public rating.
+- Providers receive catalog identifiers or titles and search parameters. History and preferences stay on the Mac. Results cover a sample, depend on available data and provide no guarantee that the video has been tested. Disabling **Online ratings** suspends these queries.
+- `Tests/Reception.command` and `Tests/ReviewSample.command` check live source matching and review analysis. `python3 Tests/Consensus.py /ruta/Neko.app` checks the signed executable's numerical engine, including missing sources, ties and rounding.
+- `Tests/Leaderboard.command` checks live AniList responses and query validation.
+- `node --test Tests/Scoreboard.test.cjs` checks questions, references and turn recovery.
+- `python3 -B Tests/MikaScenarios/check.py --suite scores --directory /tmp/neko-notas-$(date +%s)` builds the app with a temporary profile and checks the conversation, buttons and visible scores in WebKit.
 
-## Configurar con Mika
+## Set up with Mika
 
-Abre **⌘⇧P → Configurar con Mika**. Al elegir géneros, la lista de Favoritos parte de tus gustos. Se alternan familias y se muestran tendencias si hay datos vigentes. Un corazón habilita Afines. Ver otros usa las selecciones del borrador para la siguiente tanda. Al escribir un título se buscan coincidencias locales. Buscar puede consultar los catálogos y resolver nombres alternativos. La última pantalla señala hasta tres recomendaciones de Inicio antes de guardar. Omitir cierra el recorrido sin aplicar el borrador.
+Open **⌘⇧P → Set up with Mika**. Choose genres to tailor the Favorites list to your tastes. Neko alternates between related title families and shows trends when current data is available. Mark a title with a heart to enable Similar picks. See others uses your draft selections for the next batch. Typing a title searches for local matches. Search can query catalogs and resolve alternative titles. The last screen previews up to three Home recommendations before saving. Skip closes setup without applying your draft.
 
-- `shortlist.js` calcula las propuestas de Favoritos y los filtros del dado. `starters.js` incorpora 282 fichas del directorio por popularidad del 26 de diciembre de 2026. Para elegir favoritos se amplía esa selección con una muestra por género y formato del índice de Explorar. Se agregan la portada, tendencias de Atlas, favoritos y señales de actividad autorizadas. La selección usa los metadatos de cada obra y las preferencias del perfil. Se descartan fichas ocultas, descartadas o de contenido adulto.
-- `Tools/starters.py` cruza los directorios públicos de JKAnime con la base local derivada indicada abajo. Para preparar una edición, coloca las páginas HTML de `/directorio?tipo=animes&filtro=popularidad&p=N` y su equivalente con `tipo=peliculas` en un directorio de preparación como `animes1` a `animes12` y `peliculas1` a `peliculas6`. Ejecuta `python3 Tools/starters.py DIRECTORIO AAAA-MM-DD` en una copia de trabajo. La fecha indica la captura. No se empaquetan las páginas ni se consultan en bloque desde el cliente. El contenido de la fuente puede cambiar.
-- `curator.js` y `taste.js` usan la misma selección en el resumen, Inicio y las peticiones de perfil en Mika. Prueba «Para mí» y «Más opciones». Los descartes de recomendaciones no eliminan los títulos de la búsqueda explícita. `signals.js` permite proponer un género en común o un formato con suficiente evidencia. La selección del usuario y los permisos de aprendizaje prevalecen.
-- `tuning.js` calcula consejos de reproducción según los ajustes y, cuando el perfil lo permite, las mediciones técnicas disponibles en `routing.js`. Un consejo cambia una opción al pulsarlo y se puede deshacer en el mismo panel. Los ajustes de privacidad siguen bajo control del usuario.
-- Verifica con `node --test Tests/*.test.cjs Tools/editorial.test.mjs` y `Tests/Library/run.sh`. Se incluyen pruebas de géneros, búsquedas, perfiles, edición, deshacer, exclusiones, continuidad de la selección y anchura del panel.
+- `shortlist.js` computes Favorites suggestions and filters for the dice button. `starters.js` includes 282 directory entries ranked by popularity on December 26, 2026. When choosing favorites, Neko adds a sample by genre and format from the Explore index. It also considers featured titles, Atlas trends, favorites and permitted activity signals. Selection uses each title's metadata and profile preferences. It excludes hidden, dismissed and adult entries.
+- `Tools/starters.py` matches public JKAnime directories against the derived local database described below. To prepare a release, place the HTML pages from `/directorio?tipo=animes&filtro=popularidad&p=N` and the equivalent with `tipo=peliculas` in a staging directory, naming the files `animes1` through `animes12` and `peliculas1` through `peliculas6`. Run `python3 Tools/starters.py DIRECTORIO AAAA-MM-DD` in a working copy. The date is the capture date. The client neither bundles the pages nor requests them in bulk. Source content can change.
+- `curator.js` and `taste.js` use the same selection for the summary, Home and profile requests in Mika. Try “Para mí” and “Más opciones”. Dismissing a recommendation leaves the title available in explicit searches. `signals.js` can suggest a common genre or a format when there is enough evidence. User choices and learning permissions take priority.
+- `tuning.js` offers playback tips based on settings and, when the profile permits, technical measurements available in `routing.js`. Click a tip to change one setting. Undo it in the same panel. Privacy settings stay under user control.
+- Verify with `node --test Tests/*.test.cjs Tools/editorial.test.mjs` and `Tests/Library/run.sh`. Tests cover genres, searches, profiles, editing, undo, exclusions, selection continuity and panel width.
 
-## Índice, búsqueda y reproducción
+## Index, search and playback
 
-El índice de referencia local y las fuentes de reproducción son independientes. **⌘J** abre Mika. Prueba «Una serie de viajes en el tiempo», «Busca Spirited Away» y «Quiero ver un anime sobre voleibol». Para un lanzamiento consulta también la búsqueda normal y Novedades.
+The local reference index and playback sources operate independently. Press **⌘J** to open Mika. Try “Una serie de viajes en el tiempo”, “Busca Spirited Away” and “Quiero ver un anime sobre voleibol”. For a new release, also check regular search and What's New.
 
-- **Datos públicos**. `Resources/NekoIndex.sqlite` es una base derivada de [anime-offline-database de manami-project, edición 2026-27](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27), actualizada el 4 de julio de 2026. Se ofrece bajo ODbL 1.0 y DbCL 1.0. El texto de ambas licencias se incluye en [Resources/NekoIndex.LICENSE](Resources/NekoIndex.LICENSE). La base derivada, la transformación y el generador de vectores se incluyen en el código. No incluye vídeos, sinopsis de esa base ni archivos de imágenes. Ni el proyecto original ni sus fuentes avalan Neko.
-- **Preparación**. `Tools/index.py` inspecciona 41.537 registros y conserva 35.784 tras filtrar títulos, estados y etiquetas. Normaliza nombres y traduce motivos a español. Son 197.691 pares de nombre e identificador, no títulos distintos. Se calculan 11.432 vectores para combinaciones únicas de géneros, motivos y temas. Varias obras comparten un vector y las que no tienen etiquetas útiles siguen siendo recuperables por título. No hay entrenamiento con historial personal.
-- **Motor local**. `Knowledge.swift` serializa el acceso en un actor de Swift. Abre la base solo para lectura, sin servidor HTTP. Busca por alias y [FTS5](https://www.sqlite.org/fts5.html) con BM25. Si el sistema dispone de [NLEmbedding en español](https://developer.apple.com/documentation/naturallanguage/nlembedding) de la revisión y dimensión correctas, puede consultar vectores. Se conservan en el paquete como enteros de 8 bits. Se expanden a Float al solicitarlos y se normalizan. Accelerate calcula similitud coseno. Se liberan al cambiar de perfil, desconectar IA o iniciar el reproductor. Si falta el modelo quedan los nombres y las coincidencias de texto.
-- **Orden**. En motivos explícitos, primero se exige coincidencia y después se ordena por indicios adicionales, metadatos, similitud y diversidad. En búsquedas abiertas se combinan posiciones de resultados por texto y vector. La mediana del archivo de referencia es un criterio de desempate de recuperación. Nunca se suma al promedio público. El perfil conserva exclusiones, formato, tiempos y progreso al seleccionar hasta cuatro propuestas.
-- **Disponibilidad**. `knowledge.js` enriquece la portada con búsquedas agrupadas de hasta 96 nombres por llamada. La ampliación solicita hasta tres nombres de referencia por consulta a los catálogos generales. Para incorporar una ficha nueva exige identidad compatible y un episodio enumerado. No ofrece la ficha del índice como enlace. Las fuentes pueden fallar después. La ruta se resuelve en el momento de reproducir. `Atlas.swift` mantiene aparte una caché de tendencias. No se requiere un servicio de red privado.
-- **Actualidad**. Con aprendizaje activo, un índice invertido temporal añade hasta 512 fichas generales de Explorar y detalles durante la sesión. Excluye búsquedas en bruto, reproductores y progreso. Se descarta al recargar, borrar el progreso, cambiar de perfil, cerrar la app o apagar el aprendizaje. Los catálogos en vivo siguen disponibles independientemente de la fecha de la base instalada.
-- **Cambio de versión**. `ProfileStore.swift` limita la importación al perfil principal y deja de entregar registros históricos si hay una biblioteca unificada. `library.js` normaliza la entrada. Las listas vacías deliberadas tienen prioridad. Los marcadores originales se conservan al resolver una edición.
+- **Public data.** `Resources/NekoIndex.sqlite` derives from [manami-project's anime-offline-database, release 2026-27](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27), updated July 4, 2026. It is available under ODbL 1.0 and DbCL 1.0. [Resources/NekoIndex.LICENSE](Resources/NekoIndex.LICENSE) contains both licenses. The source distribution includes the derived database, transformation and vector generator. It omits videos, synopses from that database and image files. Neither the original project nor its sources endorse Neko.
+- **Preparation.** `Tools/index.py` inspects 41,537 records and retains 35,784 after filtering titles, statuses and tags. It normalizes names and translates motifs into Spanish. The 197,691 entries count name–identifier pairs, including aliases for the same title. It computes 11,432 vectors for unique combinations of genres, motifs and themes. Several works share a vector. Titles without useful tags remain searchable by name. Training never uses personal history.
+- **Local engine.** `Knowledge.swift` serializes access through a Swift actor. It opens the database read-only without an HTTP server and searches aliases and [FTS5](https://www.sqlite.org/fts5.html) with BM25. When the system has the correct revision and dimensions of [Spanish NLEmbedding](https://developer.apple.com/documentation/naturallanguage/nlembedding), it can query vectors. The bundle stores them as 8-bit integers. On demand, the engine expands them to Float and normalizes them. Accelerate computes cosine similarity. Switching profiles, disabling AI or starting playback releases the vectors. Without the model, name and text matches remain available.
+- **Ranking.** Explicit motifs require a match before ranking by additional clues, metadata, similarity and diversity. Open searches combine text and vector ranks. The median from the reference file breaks retrieval ties and never contributes to the public average. Selection respects the profile's exclusions, format, timing and progress for up to four suggestions.
+- **Availability.** `knowledge.js` enriches the featured section with grouped lookups of up to 96 names per call. To expand results, it sends up to three reference names per query to general catalogs. Adding a new entry requires a compatible identity and a listed episode. An index entry alone never serves as a playback link. Sources may fail later. The app resolves the playback route when playback starts. `Atlas.swift` maintains a separate trends cache. No private network service is required.
+- **Freshness.** With learning enabled, a temporary inverted index adds up to 512 general entries from Explore and detail pages during a session. It excludes raw searches, players and progress. Reloading, clearing progress, switching profiles, quitting the app or disabling learning discards the index. Live catalogs remain available regardless of the installed database's date.
+- **Upgrades.** `ProfileStore.swift` limits imports to the primary profile and stops returning older records once a unified library exists. `library.js` normalizes input. Intentionally empty lists take precedence. Original bookmarks survive edition resolution.
 
-### Reconstrucción y comprobación
+### Rebuild and verify
 
-La app incluye el índice ya preparado. Para regenerar esta edición desde el código fuente necesitas Xcode con soporte de Natural Language, el modelo en español, Python 3 con FTS5 y zstd. Ejecuta `Tools/prepare-index.command` desde la copia de trabajo. También acepta la ruta al archivo comprimido original. El script verifica el SHA-256 del archivo de entrada, crea la base en una carpeta temporal, comprueba integridad y tamaños y sustituye el recurso del código fuente. No escribe en una app firmada. Ejecuta `Tests/Knowledge.command` y después `./build.command`. Para una edición diferente hay que verificar su procedencia, licencia y esquema y actualizar la versión y la huella de forma conjunta.
+The app ships with the index ready to use. To regenerate this release from source, you need Xcode with Natural Language support, the Spanish model, Python 3 with FTS5 and zstd. Run `Tools/prepare-index.command` from the working copy. It also accepts the path to the original compressed archive. The script verifies the input's SHA-256, builds the database in a temporary folder, checks integrity and sizes, then replaces the source resource. It never writes into a signed app. Run `Tests/Knowledge.command` and then `./build.command`. For another release, verify provenance, license and schema, then update the version and digest together.
 
-El archivo de distribución usa el modelo español de 640 dimensiones, revisión 1. Las pruebas de regresión comparan casos conocidos en ambos modos. Pueden cambiar con otra versión del conjunto de datos. La precisión general y la disponibilidad de cada vídeo no se infieren de esas pruebas.
+The distribution uses revision 1 of the 640-dimensional Spanish model. Regression tests compare known cases in both modes. Results can change with a different dataset version. These tests establish neither overall accuracy nor the availability of every video.
 
-## Uso de Mika
+## Using Mika
 
-Con **⌘J** pide «Una película de aventura sin terror», pulsa **Comparar** y pregunta «¿Cuál de estas dura menos?». Prueba también «Tengo dos horas para una película» o «Quiero algo para desconectar». Las peticiones con límite de tiempo requieren duración conocida. En un episodio se compara el tiempo por episodio. Las fichas pueden contener datos incompletos.
+Press **⌘J**, ask “Una película de aventura sin terror”, click **Compare** and ask “¿Cuál de estas dura menos?”. Also try “Tengo dos horas para una película” or “Quiero algo para desconectar”. Requests with a time limit require a known runtime. For episodes, Neko compares the runtime per episode. Entries may have incomplete data.
 
-### Decisiones de Mika
+### How Mika makes decisions
 
-1. **Interpretación**. `mika.js` pide una decisión nueva a Apple Intelligence para cada turno del chat si la IA está activa y disponible. `Companion.swift` devuelve intención, nivel de razonamiento y modelo. El perfil y su historial se interpretan en el Mac. En análisis de obras se incorpora la sinopsis pública cuando se identifica la edición. El filtrado de entradas y la cancelación ocurren antes de procesar un mensaje.
-2. **Herramientas**. `Service/Director.swift` contrasta el plan con la pregunta original y la configuración de privacidad. `curator.js` usa el catálogo para calcular cifras, ordenar notas y validar títulos. Solo una orden explícita puede guardar una obra. Pulsa la etiqueta de la respuesta para comprobar qué modelo intervino. Si la IA está apagada o falla, la app identifica el modo de catálogo. Si falta el modelo local y está activo el análisis en línea, Mika puede consultar al servidor para las preguntas aptas.
-3. **Vistas adaptativas**. El servidor elige una presentación a partir de la intención y de las fichas elegibles. `scenes.js` valida los datos en el cliente y crea una vista de perfil, búsqueda, similares, comparación, duración, selección, ficha individual, tendencias, guardados o progreso. Los resultados sin coincidencias permiten editar la pregunta. Los modelos no generan código ejecutable.
-4. **Análisis en línea**. Neko puede ampliar una consulta apta desde el primer uso. El servidor elige automáticamente un modelo de OpenAI o Anthropic según la tarea, la complejidad y la disponibilidad. No hace falta registrarte ni configurar claves de API. Un rechazo explícito de Apple Intelligence evita reenviar la petición.
+1. **Interpretation.** When AI is active and available, `mika.js` requests a new decision from Apple Intelligence for each chat turn. `Companion.swift` returns the intent, reasoning level and model. The Mac interprets profile and history data locally. Title analysis includes the public synopsis once the edition is identified. Input filtering and cancellation happen before processing a message.
+2. **Tools.** `Service/Director.swift` checks the plan against the original question and privacy settings. `curator.js` uses the catalog to calculate figures, rank scores and validate titles. Only an explicit command can save a title. Click the response label to see which model was used. If AI is off or fails, the app indicates catalog mode. When the local model is missing and online analysis is active, Mika can ask the server about eligible questions.
+3. **Adaptive views.** The server selects a presentation based on intent and eligible entries. `scenes.js` validates the data on the client and builds a view for profiles, searches, similar titles, comparisons, runtime, selections, individual entries, trends, saved items or progress. When nothing matches, you can edit the question. Models never generate executable code.
+4. **Online analysis.** Neko can expand eligible queries from the first session. The server automatically chooses an OpenAI or Anthropic model according to task, complexity and availability. You need neither registration nor API keys. If Apple Intelligence expressly refuses a request, Neko stops it from going any further.
 
-### Privacidad y cupo
+### Privacy and quota
 
-Abre **Mi perfil → Mika y mi privacidad** con **⌘⇧P**. **Análisis en línea** está activo por defecto. Para usar solo la IA de tu Mac, apágalo y deja activo **Usar IA en Mika**. El catálogo sigue disponible aunque el modelo local sea incompatible o se agote el cupo.
+Use **⌘⇧P** to open **My profile → Mika and my privacy**. **Online analysis** is on by default. For on-device AI only, turn it off and leave **Use AI in Mika** on. The catalog remains available if the local model is incompatible or the online quota runs out.
 
-- **Datos enviados.** El servidor de Neko recibe por TLS la pregunta apta del turno actual y las fichas públicas necesarias. El servidor y el proveedor seleccionado pueden leer ese contenido. Neko no incorpora al análisis credenciales personales, conversaciones anteriores, favoritos ni el historial de reproducción. Evita incluir datos personales en la pregunta. [Más sobre privacidad y retención](Mika.md).
-- **Cupo.** Hay hasta 8 análisis diarios por instalación invitada o 40 por cuenta vinculada entre todos sus dispositivos. El cupo se renueva a medianoche, hora de Colombia. Con el análisis en línea activo puedes consultar el saldo y pulsar **Actualizar cupo de Mika**.
-- **Instalaciones anteriores.** Si aparece **Borrar claves antiguas**, puedes eliminar las credenciales locales que usaban versiones previas de Neko. En el Mac esto afecta a todos los perfiles. Los análisis en línea mantienen su configuración.
+- **Data sent.** Neko's server receives the eligible question from the current turn and the public entries it needs over TLS. The server and selected provider can read this content. Neko excludes personal credentials, previous conversations, favorites and viewing history from online analysis. Avoid including personal information in questions. [Privacy and retention details](Mika.md).
+- **Quota.** Guests have up to 8 analyses per installation each day. Linked accounts have up to 40 across all devices. The quota resets at midnight in Colombia. With online analysis enabled, you can check the balance and click **Refresh Mika quota**.
+- **Previous installations.** If **Delete old keys** appears, you can remove the local credentials earlier Neko versions used. This affects all profiles on the Mac. Online analysis keeps its configuration.
 
-### Planificación en el Mac
+### Planning on the Mac
 
-Neko inicia `Contents/Helpers/NekoService` dentro de su paquete firmado para resolver decisiones locales. El proceso utiliza canales privados de entrada y salida, sin abrir puertos. Acepta `health` y `direct` con mensajes JSON de hasta 48 KiB por línea. El servidor de Neko se encarga del acceso a los proveedores de IA y de validar las respuestas. La preparación de los índices por lotes utiliza [Node.js](Tools/README.md) y almacenamiento separado.
+Neko launches `Contents/Helpers/NekoService` inside its signed bundle to handle local decisions. The process uses private input and output channels without opening ports. It accepts `health` and `direct` with JSON messages up to 48 KiB per line. Neko's server handles access to AI providers and validates responses. Batch index preparation uses [Node.js](Tools/README.md) and separate storage.
 
-### Verificar la orquestación de Mika
+### Verify Mika's orchestration
 
-Desde la raíz del proyecto, compila con `./build.command` y prueba las decisiones de la app con `python3 Tests/Director.py dist/Neko.app`. Las comprobaciones cubren selección, resolución de referencias y diseño, sin llamar a las API. La [prueba conversacional](Tests/MikaScenarios/README.md) ejecuta el chat mediante WebKit en modo producción con catálogo real y Apple Intelligence. Usa perfiles de prueba aislados y no requiere credenciales externas. Las sesiones de QA se lanzan con `python3 Tests/MikaScenarios/check.py --directory ../mika-verificacion --suite all`.
+From the project root, build with `./build.command` and test app decisions with `python3 Tests/Director.py dist/Neko.app`. The checks cover selection, reference resolution and layout without API calls. The [conversation test](Tests/MikaScenarios/README.md) runs chat in WebKit in production mode with a real catalog and Apple Intelligence. It uses isolated test profiles and requires no external credentials. Start QA sessions with `python3 Tests/MikaScenarios/check.py --directory ../mika-verificacion --suite all`.
 
-La instrucción «Guarda la segunda en mi lista» requiere una referencia inequívoca. Se evalúa con la numeración de las opciones y se comprueba antes si el título está guardado. La interpretación del modelo no puede ejecutar esa acción.
+“Guarda la segunda en mi lista” requires an unambiguous reference. Neko resolves it against the numbered choices and checks whether the title is already saved. The model's interpretation cannot execute this action.
 
-### Comprobar el análisis en línea
+### Check online analysis
 
-1. Abre **Mi perfil → Mika y mi privacidad** y comprueba el cupo de invitado. Con una cuenta vinculada, verifica que tanto el Mac como el iPhone muestran el mismo cupo tras pulsar **Actualizar cupo de Mika**.
-2. Pide una lectura de una ficha pública. Revisa la etiqueta de la respuesta y vuelve a abrir la misma ficha. Una lectura reutilizada no requiere otra consulta al modelo.
-3. Desactiva **Análisis en línea** y haz una pregunta nueva sobre tu lista. Comprueba que el catálogo y el análisis local disponible siguen funcionando.
-4. Para comprobar los controles del servidor, ejecuta `npm --prefix Deploy run api:test` con las dependencias instaladas. Las pruebas de contrato no miden la disponibilidad de los modelos. Consulta la [guía de operación de Mika](Deploy/Mika.md) para comprobar el servicio y la [guía de índices](Tools/README.md) para validar el catálogo.
+1. Open **My profile → Mika and my privacy** and check the guest quota. With a linked account, verify that both Mac and iPhone show the same quota after selecting **Refresh Mika quota**.
+2. Request analysis of a public entry. Check the response label and reopen the same entry. Reusing the result avoids another model call.
+3. Disable **Online analysis** and ask a new question about your list. Check that the catalog and any available local analysis still work.
+4. To check server controls, install dependencies and run `npm --prefix Deploy run api:test`. Contract tests do not measure model availability. See the [Mika operations guide](Deploy/Mika.md) for service checks and the [index guide](Tools/README.md) for catalog validation.
 
-### Pruebas locales de regresión separadas
+### Separate local regression tests
 
-La orden `node --test Tests/*.test.cjs Tools/editorial.test.mjs` incluye controles de privacidad, continuidad y tarjetas. `Tests/Reason.command` comprueba la validación de preguntas y respuestas. `Tests/Episode.command` rechaza episodios y ediciones incorrectos, adelantos identificados y fechas futuras. `Tests/Panel/run.sh` verifica la lectura de archivos y las respuestas locales sin credenciales. Las pruebas con proveedores externos se ejecutan por separado en el servidor.
+`node --test Tests/*.test.cjs Tools/editorial.test.mjs` includes privacy, continuity and card checks. `Tests/Reason.command` checks question and answer validation. `Tests/Episode.command` rejects incorrect episodes and editions, identified previews and future dates. `Tests/Panel/run.sh` verifies file reading and local responses without credentials. External provider tests run separately on the server.
 
-## Recomendaciones, análisis y vídeo
+## Recommendations, analysis and video
 
-Por perfil, Mika ofrece cuatro pasos que puedes omitir o repetir desde **⌘⇧P → Configurar con Mika**. El modelo de Apple interpreta texto libre y la aplicación valida las propuestas contra el vocabulario de Neko. El cuestionario guarda los géneros, favoritos, exclusiones y formato elegidos tras confirmar. Una búsqueda de favoritos se hace por título. No se almacena el texto del cuestionario. El perfil ya creado conserva el resto de preferencias.
+Mika offers four steps per profile. Skip or repeat them from **⌘⇧P → Set up with Mika**. Apple's model interprets free text and the app checks proposals against Neko's vocabulary. On confirmation, the questionnaire saves selected genres, favorites, exclusions and format. Favorites searches use titles. Neko discards the questionnaire text and keeps any other preferences on an existing profile.
 
-### Motor local
+### Local engine
 
-- **Atlas.swift** agrupa consultas simultáneas de tendencias mundiales de AniList y mantiene un índice parcial de hasta 24 obras en el Mac. Datos recientes durante una hora, revalidación de copias anteriores hasta un máximo de un día. Solo las coincidencias identificadas en la biblioteca se muestran. **Valoraciones en internet** también controla esta carga. La consulta de tendencias no incluye el perfil.
-- **radar.js** cruza los resultados por identificador, nombre, formato, año, parte y temporada según disponibilidad y rechaza ambigüedades. Al abrir **Análisis de Mika**, el modelo recibe solo una sinopsis acotada y una lista de temas permitidos. La respuesta se reutiliza durante la sesión. Con un [índice editorial opcional](Tools/README.md) creado desde fichas suministradas, se puede mostrar una lectura de OpenAI o Anthropic identificada con su procedencia. Ninguna clave de IA forma parte de la aplicación.
-- **taste.js** combina temas, formato, género, estudio y fecha de la actividad. Al terminar o avanzar cambia la señal. El peso de un registro con fecha es inversamente proporcional a 1 más su edad en días dividida por 60. Un primer episodio o película que se deja entre 60 segundos y el primer cuarto, con al menos un minuto de avance observado, solo resta peso si hay dos obras distintas del mismo género en 30 días y han pasado 48 horas o se retiraron de Seguir viendo. El ajuste de −1,75 nunca penaliza un género favorito o elegido y no oculta títulos. Desactivar el aprendizaje elimina estas señales. Reanudar sobrescribe el registro.
-- **ratings.js** conserva la deduplicación de la nota general. Se calcula por separado la mediana de 3 a 8 notas de reseñas destacadas de AniList. Se usa el campo numérico [score de Review](https://docs.anilist.co/reference/object/review), sin cuerpos de reseñas. Las diferencias amplias entre esas puntuaciones atenúan el desempate por nota. El sistema nunca transforma la ausencia de datos en una mala calificación.
-- **Reproducción** reutiliza el tiempo de preparación de una alternativa en Auto. Distingue inicios en frío de reanudaciones desde la reserva y cuenta pausas repetidas. Para cambiar por lentitud exige una alternativa con evidencia reciente de reproducción. Los controles manuales y los cambios por fallo se conservan. No hay una espera de IA en el reproductor. Las muestras históricas que no distinguían precarga caducan tras seis registros o siete días.
+- **Atlas.swift** groups simultaneous queries for AniList's global trends and keeps a partial index of up to 24 works on the Mac. Data stays fresh for one hour. The app revalidates older copies up to a maximum age of one day. Only identified library matches appear. **Online ratings** also controls this lookup. The trends query excludes profile data.
+- **radar.js** matches results by identifier, name, format, year, part and season where available. It rejects ambiguous matches. When you open **Mika's analysis**, the model receives only a length-limited synopsis and a list of permitted themes. The response can be reused throughout the session. An [optional editorial index](Tools/README.md) built from supplied entries can show an analysis from OpenAI or Anthropic with its source identified. The app contains no AI keys.
+- **taste.js** combines themes, format, genre, studio and activity date. Finishing or advancing changes the signal. A dated record's weight is inversely proportional to one plus its age in days divided by 60. An abandoned first episode or movie counts only between 60 seconds and the quarter mark, with at least one minute of observed progress. A penalty requires two distinct titles of the same genre within 30 days, and either 48 hours must have elapsed or the titles must have been removed from Continue watching. The −1.75 adjustment never penalizes a favorite or selected genre and never hides titles. Disabling learning removes these signals. Resuming overwrites the record.
+- **ratings.js** keeps overall scores deduplicated. It separately calculates the median of three to eight ratings from featured AniList reviews, using the numeric [Review score](https://docs.anilist.co/reference/object/review) field without review bodies. Large differences among those ratings weaken the score's role in breaking ties. Missing data never counts as a bad rating.
+- **Playback** reuses an alternative's preparation time in Auto. It distinguishes cold starts from resumes using a standby stream and counts repeated stalls. To switch because of slowness, the player needs an alternative with recent evidence of playback. Manual controls and switching on failure remain available. Playback never waits for AI. Older samples that did not distinguish preloading expire after six records or seven days.
 
-### Verificación específica
+### Focused checks
 
-Ejecuta `Tests/Atlas.command` para probar caché, caducidad, filtros y límites de la API. `NEKO_ATLAS_LIVE=1 Tests/Atlas.command` incluye una consulta real. `Tests/Editorial.command` comprueba la importación. `node --test Tests/*.test.cjs Tools/editorial.test.mjs` prueba también los dos proveedores con respuestas simuladas. Las credenciales y opciones para procesar un lote propio se explican en [Tools/README.md](Tools/README.md). La simulación no requiere credenciales ni acceso a internet.
+Run `Tests/Atlas.command` to check caching, expiration, filters and API limits. `NEKO_ATLAS_LIVE=1 Tests/Atlas.command` includes a live query. `Tests/Editorial.command` checks imports. `node --test Tests/*.test.cjs Tools/editorial.test.mjs` also tests both providers with simulated responses. [Tools/README.md](Tools/README.md) explains credentials and options for processing your own batch. The simulation requires neither credentials nor internet access.
 
-## Perfiles y Mika
+## Profiles and Mika
 
-Abre **Mi perfil** con **⌘⇧P** o pulsa tu avatar y elige tu nombre. El perfil principal usa directamente las listas, el progreso, la región y los ajustes que guardaste en versiones anteriores. En **Perfiles** puedes crear hasta ocho perfiles en total, cambiar entre ellos y editar el nombre, avatar y color. Para borrar un perfil secundario, cambia primero a otro, edita el que vas a borrar y confirma la eliminación. El principal siempre se conserva.
+Open **My profile** with **⌘⇧P** or click your avatar and choose your name. The primary profile directly uses lists, progress, region and settings saved in previous versions. In **Profiles**, create up to eight profiles in total, switch between them and edit their names, avatars and colors. To delete a secondary profile, first switch to another one, edit the profile you want to remove and confirm deletion. The primary profile always remains.
 
-Cada perfil mantiene sus propios datos en este usuario de macOS. Puedes [sincronizar el perfil](Backend.md) desde **Preferencias → General → Cuenta y sincronización**. Quien tenga acceso a esta sesión de macOS puede cambiar de perfil. Los datos temporales de WebKit se limpian en cada cambio. El índice público de valoraciones y las cachés de catálogo se pueden reutilizar.
+Each profile keeps separate data under the current macOS user. [Sync your profile](Backend.md) from **Preferences → General → Account and sync**. Anyone with access to this macOS session can switch profiles. Each switch clears temporary WebKit data. Neko can reuse the public ratings index and catalog caches.
 
-- La actividad cuenta los títulos de Mi lista, episodios y películas finalizados, títulos en curso y «Me gusta». Se basa en el historial disponible, incluidos los episodios compactados. Una serie puede tener episodios vistos y seguir en curso. Las estadísticas y Mika excluyen fichas +18. Los ajustes de reproducción y la biblioteca general mantienen su funcionamiento.
-- Elige géneros y usa **Me gusta** o **No me interesa** desde las fichas o las tarjetas de Mika. Cada conjunto conserva hasta 200 elecciones recientes. Puedes revisarlas y quitarlas en **Mi perfil**. Descartar un título lo aparta de las recomendaciones. Sigue disponible al buscarlo y al consultar Mi lista. La fila personalizada aparece en Inicio cuando hay coincidencias.
-- **⌘J** abre Mika. Prueba «Algo como Naruto», «Solo películas», «Otra de menos de dos horas», «Busca Frieren», «Analiza mis gustos» o «¿Qué puedo seguir viendo?». La conversación presenta hasta cuatro coincidencias por turno. Abre una ficha pulsando su portada o título. El botón **Más como este** usa la referencia de la propia ficha.
-- En **Mika y mi privacidad** se pueden apagar por separado el aprendizaje a partir de Mi lista y el progreso, el uso de IA, el análisis en línea y el guardado de la conversación. Los cuatro controles vienen activos en perfiles nuevos. Apagar el aprendizaje conserva las elecciones explícitas. El chat guarda los últimos 12 intercambios del perfil. Desactiva el guardado para eliminar esa copia y pasar a una sesión temporal que se borra al cerrar el panel. Vaciar el chat y borrar el progreso son acciones independientes.
-- La inferencia utiliza [Foundation Models de Apple](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) en equipos compatibles con macOS 26 o posterior y Apple Intelligence disponible en español. Si falta el modelo o hay un error, siguen funcionando los comandos, el análisis y la clasificación local en modo catálogo. La barra de cada respuesta identifica el modo que se usó. No hacen falta claves.
-- Apple Intelligence recibe en el Mac la pregunta con contexto breve del perfil y de la conversación. Con el análisis en línea activo, Mika puede enviar automáticamente una pregunta apta y las referencias públicas necesarias al servidor de Neko. Neko no adjunta el historial ni el perfil. Para buscar, las fuentes de catálogo pueden recibir un título, filtros de género o formato e identificadores de fichas. Se rechazan algunos patrones de información sensible antes de procesar el mensaje. Evita escribir datos personales en el chat. Una respuesta generada puede equivocarse. Los resultados corresponden a una muestra del catálogo y la disponibilidad de vídeo se comprueba al reproducir.
+- Activity counts titles in My List, completed episodes and movies, titles in progress and likes. It uses available history, including compacted episodes. A series can have watched episodes and still be in progress. Statistics and Mika exclude 18+ entries. Playback settings and general library behavior stay unchanged.
+- Choose genres and use **Like** or **Not interested** on title pages or Mika cards. Each set keeps up to 200 recent choices. Review and remove them in **My profile**. Dismissing a title removes it from recommendations. It remains available in search and My List. The personalized row appears on Home when there are matches.
+- **⌘J** opens Mika. Try “Algo como Naruto”, “Solo películas”, “Otra de menos de dos horas”, “Busca Frieren”, “Analiza mis gustos” or “¿Qué puedo seguir viendo?”. Each turn displays up to four matches. Click a cover or title to open its page. **More like this** uses that entry as the reference.
+- In **Mika and my privacy**, independently disable learning from My List and progress, AI use, online analysis and conversation storage. All four controls start enabled on new profiles. Turning off learning preserves explicit choices. Chat saves the last 12 exchanges per profile. Disable storage to delete that copy and switch to a temporary session that clears when the panel closes. Clearing chat and clearing progress are separate actions.
+- Inference uses [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) on compatible systems running macOS 26 or later with Apple Intelligence available in Spanish. When the model is missing or an error occurs, commands, analysis and local ranking still work in catalog mode. Each response bar identifies the mode used. No keys are required.
+- Apple Intelligence receives the question on the Mac with brief profile and conversation context. If online analysis is active, Mika can automatically send an eligible question and necessary public references to Neko's server. Neko omits history and profile data. For search, catalog sources may receive a title, genre or format filters and entry IDs. The app rejects some patterns of sensitive information before processing the message. Avoid typing personal information in the chat. Generated answers can be wrong. Results reflect a sample of the catalog. Neko checks video availability at playback time.
 
-### Cómo se personaliza
+### How personalization works
 
-`ProfileStore.swift` separa las preferencias por identificador estable y `Browser.swift` rechaza mensajes de sesiones antiguas. `Companion.swift` usa una sesión efímera y [generación estructurada](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation). El modelo propone la intención y los filtros. El texto generado no crea fichas, ejecuta comandos ni decide direcciones de vídeo. `curator.js` consulta las fuentes existentes, valida las coincidencias y cancela la presentación de resultados al cambiar de perfil. `studio.js` muestra los controles y la conversación.
+`ProfileStore.swift` separates preferences by stable identifier. `Browser.swift` rejects messages from old sessions. `Companion.swift` uses an ephemeral session and [structured generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation). The model proposes intent and filters. Generated text cannot create entries, execute commands or choose video URLs. `curator.js` queries existing sources, validates matches and cancels pending results when you switch profiles. `studio.js` displays controls and conversations.
 
-`taste.js` aplica pesos transparentes. Un género elegido aporta 8 puntos. Por título cuenta una sola señal, con prioridad para «Me gusta» (6), Mi lista (3) y después el historial (hasta 3 según avance y antigüedad). La clasificación también tiene en cuenta el estudio, la relación con la ficha de referencia y la diversidad. Descarta próximos estrenos conocidos y exige duración verificable cuando limitas los minutos. Las preferencias se recalculan a partir de tu actividad y se pueden corregir. No se entrena un modelo con tu biblioteca.
+`taste.js` applies explicit weights. A selected genre contributes 8 points. Only one signal counts per title, in priority order from Like (6) to My List (3) to history (up to 3 according to progress and age). Ranking also considers the studio, relationship to the reference entry and diversity. It excludes known upcoming releases and requires verifiable runtime when you set a time limit. The app recalculates preferences from activity and lets you correct them. It never trains a model on your library.
 
-## Valoraciones
+## Ratings
 
-En la ficha, pulsa la estrella bajo los controles para comparar las notas y los votos publicados. Pulsa de nuevo o usa **Esc** para replegar el desglose. Las consultas se hacen en segundo plano y no intervienen en el orden de los servidores de vídeo.
+On a title page, click the star below the controls to compare published scores and vote counts. Click again or press **Esc** to collapse the breakdown. Queries run in the background and leave video server order unchanged.
 
-- **Nota Neko** convierte las puntuaciones a una escala de 10 y calcula la media aritmética de las fuentes comparables. Cada una aporta el mismo peso. Con una sola nota se muestra su valor. Los recuentos se presentan por separado ya que una persona puede votar en varios sitios.
-- Las fichas de JKAnime se leen sin mezclar sus «me gusta» con la puntuación. Cuando JKAnime muestra exactamente la misma cifra que MyAnimeList o su copia de catálogo y carece de recuento de votos, se considera repetida. Es una regla de deduplicación y dos puntuaciones independientes podrían coincidir. AnimeAV1 y HentaiLA muestran notas de MyAnimeList. TioAnime puede aportar un identificador aunque no publique una puntuación. Hentai.tv muestra una media de los episodios con nota.
-- Neko usa los identificadores disponibles, título, año y formato para evitar cruces ambiguos. [AniList](https://docs.anilist.co/reference/object/media) aporta su media ponderada sobre 100. La consulta de [MyAnimeList mediante Tenrai](https://api.tenrai.org/documentation) usa el identificador numérico verificado. [Tenrai](https://api.tenrai.org/faq) es un intermediario independiente y las cifras pueden tener demora.
-- [IMDb](https://data.imdb.com/non-commercial-datasets/) aporta la nota ponderada y los votos de la serie completa o la película. Neko cruza los identificadores en el Mac mediante [Fribb](https://github.com/Fribb/anime-lists). Si el título indica una temporada o parte, o varias entregas comparten la misma serie de IMDb, su nota se muestra como referencia y queda fuera del promedio. La ausencia de datos nunca se transforma en un cero.
-- **Preferencias → Valoraciones en internet** viene activado. Al desactivarlo se mantienen las notas que ya aparecen en las fichas de los catálogos. Las consultas de disponibilidad de Crunchyroll siguen funcionando de forma independiente. Las fichas +18 se limitan a las notas de sus catálogos.
-- La primera consulta de IMDb descarga dos índices de unos 15 MB en total. La app guarda una selección reducida en la caché del Mac durante 24 horas. Si la actualización falla, admite una copia de hasta siete días. El índice no contiene tu historial ni se distribuye con la aplicación. Esta función está destinada al [uso personal no comercial](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX).
+- **Neko rating** converts scores to a ten-point scale and calculates the arithmetic mean across comparable sources. Each source has equal weight. A single score appears as is. Vote counts appear separately, since one person may vote on multiple sites.
+- Neko reads JKAnime entries without mixing likes into the score. When JKAnime shows the exact same figure as MyAnimeList or its catalog copy and has no vote count, Neko treats it as a duplicate. Two independent scores could coincidentally trigger this rule. AnimeAV1 and HentaiLA show MyAnimeList scores. TioAnime may supply an identifier even without publishing a score. Hentai.tv shows the average across rated episodes.
+- Neko checks available IDs, title, year and format to avoid ambiguous matches. [AniList](https://docs.anilist.co/reference/object/media) supplies its weighted mean out of 100. [MyAnimeList queries through Tenrai](https://api.tenrai.org/documentation) use the verified numeric ID. [Tenrai](https://api.tenrai.org/faq) is an independent intermediary. Its numbers may lag.
+- [IMDb](https://data.imdb.com/non-commercial-datasets/) supplies the weighted rating and votes for the entire series or movie. Neko matches IDs on the Mac using [Fribb](https://github.com/Fribb/anime-lists). If a title specifies a season or part, or multiple installments share an IMDb series, the score appears for reference and stays out of the average. Missing data never becomes a zero.
+- **Preferences → Online ratings** is enabled by default. Turning it off preserves scores already shown on catalog pages. Crunchyroll availability lookups work independently. Adult titles use only ratings from their own catalogs.
+- The first IMDb lookup downloads two indexes totaling about 15 MB. The app caches a reduced selection on the Mac for 24 hours. If an update fails, it accepts a copy up to seven days old. The index excludes your history and is distributed separately from the app. This feature is intended for [personal, noncommercial use](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX).
 
 Information courtesy of IMDb (https://www.imdb.com).
 
-## Seguir viendo
+## Continue watching
 
-**Preferencias → Precarga de vídeo** está activada de forma predeterminada. Puede usar más datos. Desactívala si prefieres que el vídeo empiece a cargarse al abrir el reproductor. El avance automático y el historial se configuran por separado para cada catálogo.
+**Preferences → Video preloading** is on by default and may increase data usage. Turn it off to begin loading only when you open the player. Configure autoplay and history separately for each catalog.
 
-- Con **Reproducir el siguiente** activo, Neko puede adelantar la búsqueda de enlaces durante los últimos 42 segundos. En los últimos 38 evalúa cuánto vídeo queda cargado sin huecos y a qué ritmo se agota. Si hay margen, prepara el siguiente en pausa y sin sonido con la selección habitual de calidad e idioma.
-- Neko retira el visor de reserva si hay riesgo de agotar el búfer. Puede reutilizar la selección del episodio sin repetir la búsqueda. Después de una retirada por riesgo, espera a tener cargado el final antes de volver a preparar vídeo. Al pausar o buscar otro instante se vuelve a evaluar la posición.
-- El modo de datos reducidos y las redes que macOS marca como costosas suspenden la preparación especulativa. El interruptor del perfil y la reproducción solicitada se mantienen. Pulsa **I** para consultar los segundos disponibles a la velocidad actual. Son una estimación del visor y pueden actualizarse por bloques.
-- El aviso de los últimos seis segundos se ajusta a la velocidad de reproducción. Pulsa **Esc** o **Cancelar** para quedarte en el episodio. Al llegar al final real, Neko pasa al siguiente sin otra cuenta atrás. Las películas de un solo archivo terminan en su ficha de cierre.
-- Si está activo **Recordar el progreso**, al salir del reproductor a mitad de un vídeo compatible se conserva la sesión pausada hasta 90 segundos. Pulsa **⌘⇧S** o **Continuar** para recuperarla. Al abrir Neko puede preparar el último vídeo pendiente de anime en Inicio. Para otros títulos se adelanta la carga al situar el puntero o el foco sobre una opción de reanudación.
-- Hay una sola reserva de vídeo. Se libera al cambiar de vídeo, ocultar la ventana, perder la conexión, borrar el progreso o desactivar la opción. La preparación no actualiza el historial. Si el visor carece de controles compatibles, la conexión es lenta o WebKit descarta los datos, el arranque puede tardar. La reserva temporal requiere conexión. Para conservar un archivo utiliza Descargas.
+- When **Play next** is active, Neko can start looking for links during the last 42 seconds. In the last 38 seconds it evaluates how much uninterrupted video remains buffered and how fast that buffer is shrinking. If there is room, it prepares the next episode paused and muted using the usual quality and language selection.
+- Neko releases the standby player if the buffer is at risk of running out. It can reuse the selected episode without repeating the search. After releasing a standby player for this reason, Neko waits until the ending has loaded before preparing video again. Pausing or seeking triggers another position check.
+- Low Data Mode and networks macOS marks as expensive suspend speculative preparation. The profile toggle and requested playback stay intact. Press **I** to see the estimated number of available seconds at the current speed. The viewer may update this figure in chunks.
+- The six-second end notice adjusts to playback speed. Press **Esc** or **Cancel** to stay on the episode. At the actual end, Neko advances without another countdown. Single-file movies end on their closing screen.
+- With **Remember progress** enabled, leaving a compatible video midway retains the paused session for up to 90 seconds. Press **⌘⇧S** or **Continue** to resume. On launch, Neko may prepare the last unfinished anime video on Home. For other titles it starts loading when you hover over or focus a resume option.
+- Neko keeps one standby video. It releases it when you switch videos, hide the window, lose connectivity, clear progress or disable preloading. Preparation leaves history untouched. Startup may take longer if the viewer lacks compatible controls, the connection is slow or WebKit discards the data. Temporary standby requires a connection. Use Downloads to keep a file.
 
-## Películas y especiales
+## Movies and specials
 
-En **Explorar → Formato → Películas** puedes buscar una película. También puedes pegar la dirección de su ficha o vídeo con **⌘K**.
+Find a movie under **Explore → Format → Movies**. You can also paste the URL of its page or video with **⌘K**.
 
-- La ficha muestra el póster original, el título alternativo cuando se conoce, el año, la duración, la sinopsis, los géneros y el estudio si están disponibles. Al abrir una recomendación puedes regresar con **Volver**.
-- **Ver película** abre el reproductor de Neko. Con el historial activo, **Continuar** recupera la posición guardada. El botón a su derecha permite **Ver desde el principio**. El ojo marca la película como vista y la marca deshace esa decisión. Al terminar puedes volver a la ficha o repetirla.
-- **Termina a las…** estima la hora local de fin a partir del tiempo pendiente y la velocidad elegida, sin contar pausas ni esperas de red. La duración de la ficha se sustituye por la del archivo cuando está disponible. Si falta una duración fiable, la hora se omite.
-- Las películas divididas se navegan por **Partes**. Los especiales, cortos y OVAs de una sola pieza usan la ficha individual cuando el formato y la cantidad de vídeos lo confirman y no figuran en emisión. Las series de televisión conservan su navegación aunque solo se haya publicado el primer episodio.
-- La opción de Crunchyroll sigue siendo voluntaria. Un título sin copias locales conserva su ficha. Si el catálogo no confirma un vídeo, Neko evita crear un primer capítulo ficticio.
+- The page shows the original poster and, where available, alternative title, year, runtime, synopsis, genres and studio. After opening a recommendation, click **Back** to return.
+- **Watch movie** opens Neko's player. With history on, **Continue** restores the saved position. The button to its right lets you **Watch from the beginning**. The eye marks a movie as watched. The checkmark undoes that action. When the movie ends, return to the page or watch again.
+- **Ends at…** estimates the local finish time from the remaining runtime and selected speed, excluding pauses and network delays. The file's duration replaces the catalog runtime when available. Without a reliable duration, the estimated finish time stays hidden.
+- Navigate split movies by **Parts**. Standalone specials, shorts and OVAs use the individual page when the format and video count confirm it and the work is no longer airing. TV series retain episode navigation even when only the first episode is available.
+- Crunchyroll remains optional. Titles without local copies keep their pages. When the catalog cannot confirm a video, Neko avoids creating a fictional first episode.
 
-## Listas continuas
+## Continuous lists
 
-- En **Explorar** y **Buscar**, desplázate hacia abajo. Cuando te acercas al final, Neko pide los siguientes resultados. La flecha flotante vuelve al inicio. Si falla una carga, puedes pulsar **Reintentar** sin perder el tramo anterior.
-- En **Episodios**, sigue bajando o escribe el número en **Ir al episodio** y pulsa Retorno. **Primeros** y **Últimos** saltan al principio y al final de la lista. Al abrir un enlace a un episodio lejano, Neko va al tramo correspondiente.
-- En **Inicio** se preparan las tarjetas de las filas cercanas. **Novedades**, **Mi lista** y **Relacionados** también crean las tarjetas según el desplazamiento. Estas vistas terminan cuando se agotan los datos disponibles.
+- In **Explore** and **Search**, scroll down. Neko requests more results as you approach the end. The floating arrow returns to the top. If a request fails, click **Retry** without losing previous results.
+- In **Episodes**, keep scrolling or enter a number in **Go to episode** and press Return. **First** and **Last** jump to the beginning and end of the list. A direct link to a distant episode opens the relevant section.
+- **Home** prepares cards for nearby rows. **What's New**, **My List** and **Related** also create cards as you scroll. These views stop at the end of the available data.
 
-### Cómo se controla la carga
+### How loading works
 
-**Catálogo.** Cada fuente conserva el punto hasta el que ha respondido. Las consultas iguales en curso se comparten. Explorar y Buscar pueden reutilizar hasta 18 respuestas recientes durante 30 segundos. La comprobación de las copias para reproducir consulta de nuevo el catálogo. Los títulos ya mostrados se comparan con los siguientes para evitar duplicados. Si llega otra fuente al empezar, se intercala en la primera tanda mientras el usuario continúa arriba y sin enfocar una tarjeta. Durante la lectura se añade al final.
+**Catalog.** Each source tracks how far it has responded. Identical pending requests share a response. Explore and Search can reuse up to 18 recent responses for 30 seconds. Checking copies for playback queries the catalog again. Neko compares incoming titles against displayed ones to prevent duplicates. If another source arrives while you're still at the top without a focused card, it joins the first batch. While you're reading, its entries go to the end.
 
-**Navegación.** Al cambiar de consulta o filtro se descartan las respuestas anteriores. Se conservan hasta tres estados recientes de Explorar en memoria para volver de una búsqueda. La lista activa conserva los metadatos de los resultados recorridos. Una sesión muy larga puede aumentar el uso de memoria.
+**Navigation.** Changing a query or filter discards previous responses. The app retains up to three recent Explore states in memory so you can return from a search. The active list keeps metadata for results you've browsed. Very long sessions can increase memory use.
 
-**Interfaz.** La cuadrícula mantiene la altura de las filas y dibuja la zona visible más dos filas a cada lado. Al cambiar el tamaño de la ventana intenta conservar la posición de lectura. La ficha de episodios da prioridad a la zona visible, pide hasta dos bloques simultáneos y retira los antiguos de su caché local cuando supera ocho, salvo los necesarios para la vista. Algunos catálogos entregan el índice completo en su ficha. Desplazarse no inicia la reproducción.
+**Interface.** The grid keeps row heights stable and renders the visible area plus two rows on either side. It tries to preserve the reading position during window resizing. The episode page prioritizes the visible area and requests up to two blocks concurrently. When its local cache exceeds eight blocks, it removes older ones except those the view still needs. Some catalogs return the entire index with the title details. Scrolling never starts playback.
 
-## Catálogos y reproducción
+## Catalogs and playback
 
-Neko combina cinco catálogos y una selección de siete canales en Inicio, Novedades y la búsqueda. Al pulsar **Reproducir** elige automáticamente la copia. La única salida al navegador es una acción explícita de Crunchyroll. Los canales se reproducen dentro de la aplicación. Las listas y recopilaciones de varios episodios se mantienen independientes del historial por capítulo.
+Neko combines five catalogs and a selection of seven channels on Home, in What's New and in search. Click **Play** to select a copy automatically. Only an explicit Crunchyroll action opens the browser. Channels play inside the app. Playlists and multi-episode compilations stay separate from individual episode history.
 
-Neko agrupa las coincidencias por título, nombres alternativos, año, formato, temporada, parte y número de episodio. Antes de sustituir una copia comprueba las fichas y la numeración disponible. Los episodios que faltan se integran en la lista normal cuando hay una coincidencia verificada. Los resultados ambiguos quedan separados.
+Neko groups matches by title, alternative names, year, format, season, part and episode number. Before switching copies, it checks the entries and available numbering. Missing episodes join the regular list when Neko verifies a match. Ambiguous results stay separate.
 
-Puedes pulsar el ojo de un episodio para marcarlo como visto y la marca para deshacerlo. Si ya habías empezado el episodio, recuperas el punto donde lo dejaste. El historial debe estar activado para ese contenido. Usa el reloj de la barra o **⌘⇧S** para continuar el último episodio pendiente.
+Click the eye on an episode to mark it as watched and the checkmark to undo. If you had already started the episode, you recover the previous position. History must be on for that content. Use the clock in the toolbar or **⌘⇧S** to continue the most recent unfinished episode.
 
-## Ver anime
+## Watch anime
 
-1. Abre **Neko.app**. En la barra superior puedes volver a **Inicio**, filtrar el catálogo en **Explorar**, consultar **Novedades** o abrir **Mi lista**. Para buscar por título, pulsa **⌘K**.
-2. En la portada, pulsa **Reproducir** para empezar la serie destacada o **Continuar** para retomarla. Si prefieres elegir un capítulo, abre **Episodios**. En una serie larga, escribe el número y pulsa Retorno.
-3. En el engranaje puedes cambiar la prioridad de reproducción, el idioma y la velocidad cuando estén disponibles. Neko se ocupa de la conexión.
-4. Vuelve a **Inicio → Seguir viendo** para retomar un episodio. Cuando solo hay una o dos series pendientes, aparecen en una fila compacta. Neko guarda el progreso cuando el servidor le permite leer la posición del vídeo.
+1. Open **Neko.app**. Use the top bar to return to **Home**, filter the catalog in **Explore**, check **What's New** or open **My List**. Press **⌘K** to search by title.
+2. Click **Play** on the featured section to start the featured series or **Continue** to resume. Open **Episodes** to choose a specific episode. For a long series, type the number and press Return.
+3. Use the gear menu to change playback priority, language and speed where available. Neko handles the connection.
+4. Return to **Home → Continue watching** to resume an episode. When only one or two series are unfinished, they appear in a compact row. Neko saves progress when the server lets it read the video position.
 
-En una serie, **Seguir viendo** y la ficha usan el siguiente episodio conocido al terminar el anterior. Quitar una tarjeta de la fila conserva el historial de la serie. Volver al segundo cero de forma explícita permite reiniciar ese episodio. Para borrar el progreso de todas las fuentes, incluido el de versiones anteriores, abre **Preferencias → Borrar progreso** y confirma. Se conservan Mi lista y los ajustes.
+For series, Continue watching and the title page use the next known episode after you finish the previous one. Removing a card from the row preserves series history. Explicitly seeking to zero lets you restart an episode. To clear progress across all sources, including older versions, open **Preferences → Clear progress** and confirm. My List and settings stay intact.
 
-Si pegas la dirección de un episodio, **⌘R** conserva el capítulo. **Esc** cancela una consulta pendiente. En series con saltos en la numeración, la búsqueda por número utiliza los capítulos publicados.
+If you paste an episode URL, **⌘R** retains that episode. **Esc** cancels a pending query. For series with gaps in numbering, search by number uses published episodes.
 
-## Calidad y estabilidad
+## Quality and stability
 
-Abre una película o un episodio y pulsa **I**, el engranaje o el indicador de resolución. Una lectura de 1080p indica la altura de imagen recibida. **Arranque** mide desde que Neko empieza el intento de reproducción hasta que el vídeo avanza. **Búfer** muestra cuántos segundos seguidos hay cargados por delante. **Cortes** cuenta las esperas de al menos 350 ms después del arranque, excluyendo las pausas y los saltos manuales. Pasa el cursor por la cifra para ver su duración total.
+Open a movie or episode and press **I**, click the gear or click the resolution indicator. A reading of 1080p indicates the incoming image height. **Startup** measures the time between Neko's playback attempt and the first video advance. **Buffer** shows continuous seconds loaded ahead. **Stalls** counts waits of at least 350 ms after startup, excluding pauses and manual seeks. Hover over the count for total stall time.
 
-- **Auto** es la opción inicial. Entre los servidores compatibles con el reproductor de Neko, favorece la resolución más alta que resulte estable. También considera el tiempo de arranque y los fallos recientes.
-- **Calidad** da más peso a la resolución. **Fluidez** favorece la continuidad y el tiempo de arranque. La preferencia se guarda en este Mac.
+- **Auto** is the default. Among servers compatible with Neko's player, it favors the highest stable resolution. It also considers startup time and recent failures.
+- **Quality** gives more weight to resolution. **Smooth playback** favors continuity and startup time. This preference stays on the Mac.
 
-Las copias de cada vídeo se consultan en paralelo. En películas completas, Auto favorece la ruta de JKAnime frente a visores de terceros sin mediciones previas. Las mediciones reales de calidad, carga y estabilidad tienen prioridad sobre ese valor inicial. Para recuperar una reproducción se evitan los cambios entre una película de un solo archivo y una edición dividida en partes. Si una está disponible y quedan otras pendientes, el margen normal para compararlas es de 480 ms en Auto, 110 ms en Fluidez y 950 ms en Calidad. Si falta el idioma elegido, Neko puede esperar algo más antes de iniciar la reproducción. Estos márgenes corresponden a la selección. El tiempo para obtener los primeros fotogramas depende del vídeo y la conexión.
+The app checks copies of each video in parallel. For full movies, Auto initially favors JKAnime over third-party viewers with no prior measurements. Actual measurements of quality, loading and stability take precedence over that initial preference. During recovery, Neko avoids switching between a single-file movie and a split edition. When one copy is available and others are pending, the usual comparison window is 480 ms in Auto, 110 ms in Smooth playback and 950 ms in Quality. If the preferred language is missing, Neko may wait longer before starting. These windows apply to selection. Time to first frame depends on the video and connection.
 
-Neko compara la altura del vídeo, el arranque, el tiempo en espera, los errores recientes y los fotogramas perdidos cuando hay suficientes mediciones. En un primer intento la calidad es una estimación. Si la reproducción falla, intenta recuperar el mismo episodio e idioma y conservar la posición. Descarta enlaces repetidos y no abre el navegador ante un fallo. Los cambios de prioridad se aplican a la siguiente conexión.
+When enough measurements exist, Neko compares video height, startup, wait time, recent errors and dropped frames. On a first attempt, quality is an estimate. If playback fails, it tries to recover the same episode and language while retaining position. It discards duplicate links and keeps the browser closed on failure. Changes in priority apply to the next connection.
 
-Neko puede guardar en memoria los datos y enlaces de hasta tres episodios durante 90 segundos. La reserva de vídeo es independiente. El indicador **Listo** requiere al menos dos segundos continuos de reproducción a la velocidad elegida en la posición de inicio. Si hay menos, todavía puede aprovechar la sesión al terminar el vídeo actual. [WebKit](https://webkit.org/blog/7734/auto-play-policy-changes-for-macos/) aplica restricciones a la reproducción automática. La [precarga](https://web.dev/articles/fast-playback-with-preload) es una indicación para el navegador y la disponibilidad se verifica con los [intervalos ya cargados](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered). Los visores integrados de YouTube y algunos de Hentai.tv ofrecen controles propios y pueden limitar la medición, los atajos o el seguimiento del progreso.
+Neko can keep data and links for up to three episodes in memory for 90 seconds. The standby video is separate. The **Ready** indicator requires at least two continuous seconds of playback at the chosen speed from the starting position. With less than that, Neko can still reuse the session when the current video ends. [WebKit](https://webkit.org/blog/7734/auto-play-policy-changes-for-macos/) restricts autoplay. [Preload](https://web.dev/articles/fast-playback-with-preload) is a browser hint. Neko checks availability against [buffered ranges](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered). Embedded YouTube viewers and some Hentai.tv viewers use their own controls and may limit measurements, shortcuts or progress tracking.
 
-## Crunchyroll en Colombia
+## Crunchyroll in Colombia
 
-Inicio conserva **Seguir viendo** en primer lugar. Debajo aparece **También en Crunchyroll**. Las tarjetas de esa fila abren la ficha de Neko. La insignia T1 se refiere únicamente a la primera temporada consultada. En Mi lista y en Explorar sin orden manual, las coincidencias regionales reciben prioridad. En una búsqueda, el título exacto conserva la precedencia. El resto de títulos, la cronología de Novedades y el Top mantienen sus criterios.
+Home keeps **Continue watching** first, followed by **Also on Crunchyroll**. Cards in that row open the Neko page. The T1 badge refers only to the first season checked. My List and Explore prioritize regional matches unless you select a manual sort. An exact title takes precedence in search. Other titles, the chronological order in What's New and rankings keep their own criteria.
 
-**Reproducir**, **Continuar** y los botones de episodio usan el reproductor de Neko. **Ver en Crunchyroll** abre la página oficial en tu navegador predeterminado. El acceso por suscripción y el progreso allí dependen de la cuenta en ese navegador. Neko no lee credenciales de Crunchyroll, no abre otra aplicación por un fallo de servidor y no cuenta una visita como episodio visto.
+**Play**, **Continue** and episode buttons use Neko's player. **Watch on Crunchyroll** opens the official page in your default browser. Subscription access and progress there depend on the account in that browser. Neko never reads Crunchyroll credentials, launches another app on server failure or treats a visit as a watched episode.
 
-En **Preferencias** puedes cambiar Colombia por otra región o desactivar **Priorizar en el catálogo**. El cambio conserva las fichas, las fuentes y los enlaces. Si se escoge otra región sin datos verificados, se retira la prioridad colombiana. Consulta la [selección regional y sus fuentes](Colombia.md).
+In **Preferences**, change Colombia to another region or disable **Prioritize in catalog**. Entries, sources and links stay in place. Selecting another region without verified data removes Colombia's priority. See the [regional selection and its sources](Colombia.md).
 
-La selección inicial incluye 12 primeras temporadas consultadas el 26 de diciembre de 2026. La prioridad de esos datos caduca a los 45 días y se conservan los enlaces a la serie. Al abrir otras fichas de anime, Neko consulta el título en AniList para buscar enlaces que correspondan a la edición. Esa consulta se ejecuta en segundo plano. Un enlace de AniList por sí solo no confiere prioridad regional. HentaiLA y Hentai.tv quedan fuera de las consultas automáticas a AniList y TMDB.
+The initial selection includes 12 first seasons checked on December 26, 2026. Priority expires after 45 days. Links to the series remain. When you open other anime entries, Neko queries AniList by title in the background for edition-specific links. An AniList link alone grants no regional priority. HentaiLA and Hentai.tv are excluded from automatic AniList and TMDB queries.
 
-### Actualización regional opcional
+### Optional regional refresh
 
-Si se proporciona una credencial de lectura de TMDB al proceso de Neko mediante la variable de entorno `TMDB_READ_TOKEN` o `TMDB_API_KEY`, la app consulta la disponibilidad de series de televisión al abrir sus fichas. Sin credencial, se omite esa consulta y la selección colombiana incluida sigue funcionando durante su vigencia. Neko comprueba el título, el año de estreno y la temporada. Solo una oferta de suscripción directa de Crunchyroll da prioridad. No se incluye el canal de Amazon. Las coincidencias en vivo se conservan en memoria durante una hora. El orden se actualiza al volver a cargar las vistas, sin mover tarjetas mientras se navega. Ninguna clave de TMDB se almacena en el proyecto ni se comparte con WebKit.
+If the Neko process receives a TMDB read credential through `TMDB_READ_TOKEN` or `TMDB_API_KEY`, it checks TV series availability when you open their pages. Without a credential, it skips that check and the included Colombian selection works until it expires. Neko verifies title, premiere year and season. Only a direct Crunchyroll subscription offer grants priority. The Amazon channel is excluded. Live matches stay in memory for one hour. Order updates when views reload, so cards stay still while you browse. Neko stores no TMDB key in the project and shares none with WebKit.
 
-Las ofertas provienen de JustWatch. [Documentación de TMDB por temporada](https://developer.themoviedb.org/reference/tv-season-watch-providers). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Offers come from JustWatch. [TMDB season provider documentation](https://developer.themoviedb.org/reference/tv-season-watch-providers). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-## Búsqueda y enlaces
+## Search and links
 
-Pulsa **Ampliar búsqueda** para consultar nombres alternativos con AniList. Los resultados integrados se conservan. Si otra ficha solo tiene un enlace de Crunchyroll, Neko comprueba de nuevo si hay episodios internos antes de ofrecer la acción externa principal. Una ausencia de resultados internos no prueba que los derechos sean exclusivos. Abrir Crunchyroll requiere un clic y no marca el episodio como visto.
+Click **Expand search** to look up alternative names through AniList. Integrated results stay in place. If another entry only has a Crunchyroll link, Neko checks again for internal episodes before presenting the external action as primary. A lack of internal results does not establish exclusive rights. Opening Crunchyroll requires a click and leaves the episode's watched state unchanged.
 
-Puedes guardar fichas internacionales en **Mi lista**. Cuando aparece una coincidencia local inequívoca, Neko actualiza el marcador conservando el original.
+Save international entries in **My List**. When an unambiguous local match appears, Neko updates the bookmark while keeping the original.
 
-## Recorrer Inicio
+## Browse Home
 
-La portada combina fotogramas del catálogo y el póster de cada serie. El selector tiene una barra por serie. Pulsa una barra para ir directamente a ese título o usa las flechas para pasar al anterior o al siguiente. También puedes cambiar de destacado deslizando dos dedos en horizontal sobre la portada. El botón de pausa detiene la rotación automática de la portada. Vuelve a pulsarlo para reanudarla.
+The featured area combines catalog stills and series posters. The selector has a bar per series. Click a bar to go straight to a title, or use the arrows to move to the previous or next one. You can also swipe horizontally with two fingers over the featured area. The pause button stops automatic rotation. Click it again to resume.
 
-La rotación espera mientras consultas una ficha, usas los controles del destacado o bajas por el catálogo. Cuando vuelves, la barra continúa desde el punto en que se detuvo.
+Rotation pauses while you read a title page, use the featured controls or scroll down the catalog. When you return, the bar resumes where it stopped.
 
-Desliza dos dedos en horizontal sobre el trackpad para recorrer una fila o pulsa las flechas junto a su título. En **Últimos episodios**, cada tarjeta abre el capítulo indicado. Al salir del vídeo, Neko vuelve a la tarjeta de origen y actualiza su barra de progreso. Si entraste desde una ficha, se resalta el último episodio abierto.
+Swipe horizontally with two fingers on the trackpad to browse a row, or click the arrows next to its title. In **Latest episodes**, each card opens the indicated episode. When you leave the video, Neko returns to the original card and updates its progress bar. If you came from a detail page, it highlights the last episode opened.
 
-## Sorpréndeme
+## Surprise me
 
-Pulsa el dado de la barra superior para descubrir un título. Si tienes gustos configurados, se priorizan las recomendaciones de tu perfil y se verifica la ficha y su lista de episodios o películas. Usa **Otra serie** para cambiar de propuesta y **Anterior** para recuperar la que acabas de dejar. Durante la búsqueda, Esc cancela el cambio. Cuando la ficha ya está abierta, Esc la cierra y devuelve el foco al dado.
+Click the dice in the top bar to discover a title. If you've set preferences, Neko prioritizes profile recommendations and verifies the title page and its episode or movie list. Choose **Another series** for a different suggestion or **Previous** to restore the one you just left. During a search, Esc cancels the change. When a page is open, Esc closes it and returns focus to the dice.
 
-Puedes guardar la serie en **Mi lista**, elegir un episodio o continuar por donde te quedaste desde esa misma pantalla.
+From the same screen, save the series to **My List**, select an episode or continue from where you left off.
 
-Para ver las acciones de una tarjeta, pasa el cursor por encima o enfócala con el teclado. El icono de lista con un **+** añade la serie a **Mi lista**. Vuelve a pulsarlo para quitarla. Al volver con Esc desde otra sección o al cerrar una búsqueda, se recupera la posición de lectura de la página y de sus filas.
+Hover over a card or focus it with the keyboard to see its actions. Click the list icon with a **+** to add the series to **My List**. Click again to remove it. Returning from another section with Esc or closing search restores the reading position of the page and its rows.
 
-| Tecla en una tarjeta | Acción |
+| Key on a card | Action |
 | --- | --- |
-| ← · → | Pasar a la tarjeta anterior o siguiente de la fila |
-| ↓ | Enfocar la primera acción de la tarjeta |
-| ↑ | Volver de las acciones a la tarjeta |
+| ← · → | Move to the previous or next card in the row |
+| ↓ | Focus the first card action |
+| ↑ | Return from the actions to the card |
 
-## Un solo catálogo
+## A unified catalog
 
-Inicio, Explorar, Novedades, Mi lista y Seguir viendo combinan las fuentes disponibles. El Top usa la clasificación de JKAnime. Los filtros por inicial, género y año se comparten cuando hay datos compatibles.
+Home, Explore, What's New, My List and Continue watching combine available sources. Rankings use JKAnime's order. Initial letter, genre and year filters are shared where the data is compatible.
 
-Si una fuente tarda o falla, puedes seguir navegando en las demás. El indicador junto al avatar avisa cuando el catálogo está incompleto. Pulsa **⌘R** para actualizarlo.
+If a source is slow or fails, you can keep browsing the others. The indicator next to your avatar warns when the catalog is incomplete. Press **⌘R** to refresh it.
 
-HentaiLA y Hentai.tv están reservados para mayores de 18 años. Los títulos +18 aparecen en las mismas filas desde el inicio, con su nombre y una tarjeta tipográfica. **Preferencias → Mostrar imágenes +18** activa las imágenes de esos catálogos durante la sesión. Al cerrar y abrir la aplicación se vuelven a ocultar. El catálogo usa los títulos, etiquetas y sinopsis para limitar los resultados a obras sobre adultos. La información puede estar incompleta y el filtro puede omitir series.
+HentaiLA and Hentai.tv are for adults aged 18 and older. Adult titles appear in the same rows from the start, with a name and a text-only card. **Preferences → Show 18+ images** enables images from those catalogs for the session. Quitting and reopening the app hides them again. The catalog uses titles, tags and synopses to restrict results to works about adults. Information may be incomplete, and the filter may omit series.
 
-Puedes pegar un enlace de una serie o episodio de los cinco catálogos web en **⌘K** y pulsar Retorno. Al reconocer un episodio Neko abre su ficha y lo resalta. Pulsa **Reproducir** para verlo.
+Press **⌘K**, paste a series or episode URL from any of the five web catalogs and press Return. When Neko recognizes an episode, it opens the title page and highlights that episode. Click **Play** to watch it.
 
-Neko importa las listas anteriores. Las ediciones verificadas comparten el progreso. Una coincidencia de identificadores en dos catálogos distintos por sí sola no basta para unir series. El historial está activado de forma predeterminada en el reproductor de Neko. En las preferencias puedes cambiar por separado los ajustes de anime y contenido +18. El avance automático de contenido +18 empieza desactivado. El botón **Borrar progreso** elimina el historial de la biblioteca unificada.
+Neko imports previous lists. Verified editions share progress. Matching identifiers from different catalogs alone cannot merge series. History is on by default in Neko's player. Preferences provides separate settings for anime and adult content. Adult autoplay starts disabled. **Clear progress** deletes history from the unified library.
 
-## Preferencias y atajos
+## Preferences and shortcuts
 
-El avatar del gato abre las preferencias de animación, rotación de destacados, precarga de vídeo, valoraciones, reproducción automática, progreso y filtrado. Desactivar **Recordar el progreso** conserva el historial anterior. Para eliminarlo, pulsa **Borrar progreso** y confirma.
+The cat avatar opens settings for animation, featured title rotation, video preloading, ratings, autoplay, progress and filtering. Turning off **Remember progress** preserves existing history. To delete it, click **Clear progress** and confirm.
 
-Si desactivas el avance automático o cancelas el aviso durante los últimos seis segundos, al terminar el capítulo podrás pasar al siguiente o repetir el que acabas de ver. Al final de la serie puedes consultar los episodios o repetir el último.
+If you disable autoplay or cancel the notice during the last six seconds, you can choose the next episode or replay the current one when it ends. At the end of a series, browse the episodes or repeat the last one.
 
-| Atajo | Acción |
+| Shortcut | Action |
 | --- | --- |
-| ⌘1 · ⌘2 · ⌘3 | Inicio, Explorar y Mi lista |
-| ⌘⇧S | Continuar viendo |
-| ⌘⇧M | Entrar o salir del mini reproductor |
-| ⌘⇧E | Mostrar u ocultar el panel de escritorio |
-| ⌘4 | Novedades |
-| ⌘K | Buscar |
-| ⌘D | Guardar o quitar de Mi lista |
-| ⌘R | Actualizar |
-| ⌘, | Preferencias |
-| ⌘⇧P | Mi perfil |
-| ⌘J | Preguntar a Mika |
-| Espacio o K | Reproducir o pausar |
-| J o ← · L o → | Retroceder o avanzar 10 segundos |
-| ↑ · ↓ · M | Subir o bajar el volumen y silenciar |
-| P · N | Episodio anterior y siguiente |
-| I | Consultar resolución, arranque, búfer, cortes y prioridad |
-| F o ⌘T | Alternar pantalla completa durante la reproducción |
-| Esc | Cancelar la selección o el avance automático, cerrar el panel, salir de pantalla completa o volver |
+| ⌘1 · ⌘2 · ⌘3 | Home, Explore and My List |
+| ⌘⇧S | Continue watching |
+| ⌘⇧M | Enter or exit the mini player |
+| ⌘⇧E | Show or hide the desktop panel |
+| ⌘4 | What's New |
+| ⌘K | Search |
+| ⌘D | Add to or remove from My List |
+| ⌘R | Refresh |
+| ⌘, | Preferences |
+| ⌘⇧P | My profile |
+| ⌘J | Ask Mika |
+| Space or K | Play or pause |
+| J or ← · L or → | Skip back or forward ten seconds |
+| ↑ · ↓ · M | Raise or lower volume and mute |
+| P · N | Previous and next episode |
+| I | View resolution, startup, buffer, stalls and priority |
+| F or ⌘T | Toggle full screen during playback |
+| Esc | Cancel selection or autoplay, close the panel, exit full screen or go back |
 
-## Datos y protección
+## Data and protection
 
-La interfaz local presenta el catálogo, las fichas y el reproductor sin comentarios. WebKit aplica filtros contra dominios publicitarios conocidos y bloquea las ventanas emergentes. El filtro estricto limita además los scripts externos en las páginas de episodios. Desactivarlo conserva el bloqueo básico.
+The local interface presents the catalog, title pages and player without comments. WebKit filters known advertising domains and blocks pop-ups. Strict filtering also limits external scripts on episode pages. Disabling strict filtering keeps the basic blocking in place.
 
-La lista, el progreso y las preferencias se guardan en el Mac. Las cookies usan una sesión temporal. Se consultan los cinco catálogos web al iniciar y se envían los términos de búsqueda a esos servicios. El índice de canales se filtra en el Mac. Al abrir una ficha de anime también se busca la misma edición en los demás catálogos de anime. Los enlaces directos se consultan en su fuente de origen. Los servidores de reproducción reciben las solicitudes necesarias al abrir un episodio. Neko no modifica los navegadores ni la red del Mac.
+The Mac stores your list, progress and preferences. Cookies use a temporary session. Neko queries the five web catalogs at launch and sends search terms to those services. It filters the channel index on the Mac. When you open an anime entry, Neko also looks for the same edition in the other anime catalogs. Direct links go to their original source. Playback servers receive the necessary requests when you open an episode. Neko leaves your browsers and Mac network settings untouched.
 
-Algunos proveedores externos utilizan sus propios controles y limitan los atajos, la velocidad, la reproducción automática o la reanudación. La disponibilidad de los episodios y los idiomas depende de cada servidor. Pueden aparecer anuncios integrados en el vídeo o servidos desde dominios nuevos.
+Some external providers have their own controls and may restrict shortcuts, playback speed, autoplay or resume. Episode and language availability depends on each server. You may see ads embedded in the video or served from new domains.
 
-Los datos de rendimiento se guardan por fuente, idioma y servidor, sin nombres de series ni direcciones de vídeo. Se utilizan las seis muestras más recientes por ruta durante siete días. **Preferencias → Restablecer ajustes de conexión** permite borrarlas sin afectar a la lista ni al progreso. Neko comparte solicitudes de metadatos en memoria y deja que el reproductor gestione los segmentos de vídeo. No instala servicios de red.
+Performance records are grouped by source, language and server, without series names or video URLs. Neko uses the six most recent samples per route for seven days. **Preferences → Reset connection settings** clears them without affecting your list or progress. Neko shares metadata requests in memory and lets the player manage video segments. It installs no network services.
 
-Al abrir una ficha, Neko puede enviar su título a AniList. Las consultas de AniList se conservan en memoria hasta cinco minutos. Las notas de Tenrai se conservan en memoria durante diez minutos. Al abrir un marcador internacional, Neko consulta el título en los catálogos de anime. Durante la sesión se recuerda también la altura de imagen por serie para distinguir ediciones con distinta resolución. Esa asociación no se escribe en disco.
+When you open a title page, Neko may send the title to AniList. It keeps AniList queries in memory for up to five minutes and Tenrai scores for ten minutes. Opening an international bookmark looks up the title in anime catalogs. During the session Neko also remembers image height per series to distinguish editions with different resolutions. That association stays in memory.
 
-## Compilar
+## Build
 
-Consulta [Arte.md](Arte.md) para conocer las decisiones de diseño, las animaciones y los recursos editables.
+See [Design.md](Design.md) for design decisions, animations and editable assets.
 
-Usa Xcode o sus herramientas de línea de comandos con el SDK de macOS. Desde la carpeta del proyecto ejecuta lo siguiente.
+Use Xcode or its command line tools with the macOS SDK. Run these commands from the project directory.
 
 ```sh
 ./build.command
 open dist/Neko.app
 ```
 
-La aplicación usa SwiftUI y WebKit, sin paquetes externos. La firma local no incluye notarización para distribución. El icono se genera en la carpeta Icon con `swift NekoIcon.swift`. Para actualizarlo, copia `Neko.icns` a Resources antes de recompilar.
+The app uses SwiftUI and WebKit without external packages. Its local signature does not include distribution notarization. Generate the icon in the Icon directory with `swift NekoIcon.swift`. To update it, copy `Neko.icns` to Resources before rebuilding.
 
-En [Arte.md](Arte.md) se describen las imágenes de los proveedores, el logotipo, los iconos y el movimiento de la interfaz.
+[Design.md](Design.md) describes provider images, the logo, icons and interface motion.
 
-- `Sources` contiene la ventana, la navegación nativa, el almacenamiento y la configuración de WebKit.
-- `Resources/shell.html`, `app.js`, `app.css` y `base.js` componen la interfaz. `catalog.js` coordina los adaptadores `data.js`, `extra.js`, `hl.js`, `ht.js` y `channels.js` para el catálogo común de `catalog.js`. Las peticiones al segundo catálogo pasan por `Sources/Source.swift`.
-- `Resources/cinema.js` comparte los textos, el progreso y la hora de fin entre las tarjetas, la ficha y el reproductor. `cinema.css` contiene el diseño de la ficha de cine. `Catalog.presentation` determina la presentación con los metadatos de la obra y la cantidad verificada de vídeos.
-- `Resources/grid.js` mantiene las cuadrículas, la posición de lectura y la navegación por teclado. `Catalog.feed` en `Resources/catalog.js` gestiona la carga progresiva y la integración de resultados tardíos.
-- `Resources/plan.js` y `routing.js` seleccionan la reproducción y gestionan los reintentos entre catálogos.
-- `Resources/player.js`, `player.css`, `remote.js` y `embedded.css` gestionan el reproductor.
-- `Resources/filters.json` contiene los dominios y selectores del filtro. Recompila después de editar el proyecto.
+- `Sources` contains the window, native navigation, storage and WebKit configuration.
+- `Resources/shell.html`, `app.js`, `app.css` and `base.js` make up the interface. `catalog.js` coordinates the `data.js`, `extra.js`, `hl.js`, `ht.js` and `channels.js` adapters for the unified catalog in `catalog.js`. Requests to the second catalog go through `Sources/Source.swift`.
+- `Resources/cinema.js` shares text, progress and finish times across cards, the detail page and the player. `cinema.css` defines the movie page layout. `Catalog.presentation` chooses the view based on title metadata and the verified video count.
+- `Resources/grid.js` manages grids, reading position and keyboard navigation. `Catalog.feed` in `Resources/catalog.js` handles progressive loading and late results.
+- `Resources/plan.js` and `routing.js` select streams and manage retries across catalogs.
+- `Resources/player.js`, `player.css`, `remote.js` and `embedded.css` manage the player.
+- `Resources/filters.json` contains filter domains and selectors. Rebuild after editing the project.
 
-## Pruebas de integración
+## Integration tests
 
-Ejecuta `Tests/ProfileStore.command` para validar directorio y aislamiento en un dominio de prueba. `Tests/Companion.command` prueba la validación local. `NEKO_AI_LIVE=1 Tests/Companion.command` requiere el modelo disponible y añade consultas sintéticas y cancelación. `node --test Tests/*.test.cjs` incluye las pruebas de preferencias y del asistente. `Tests/Library/run.sh` prueba también el perfil y el chat en WebKit sin depender del modelo.
+Run `Tests/ProfileStore.command` to validate directory handling and isolation in a test domain. `Tests/Companion.command` tests local validation. `NEKO_AI_LIVE=1 Tests/Companion.command` requires the model to be available and adds synthetic queries and cancellation. `node --test Tests/*.test.cjs` includes preferences and assistant tests. `Tests/Library/run.sh` also tests profiles and chat in WebKit without depending on the model.
 
-`Tests/Availability.command` comprueba el comportamiento sin credenciales y con respuestas simuladas de TMDB. No usa claves reales. Los binarios compilados con `NEKO_TEST=1` ignoran las credenciales de TMDB.
+`Tests/Availability.command` checks behavior without credentials and with simulated TMDB responses. It uses no real keys. Binaries built with `NEKO_TEST=1` ignore TMDB credentials.
 
-Ejecuta `Tests/IMDb.command` y `Tests/MyAnimeList.command` para verificar las respuestas, las coincidencias y la caché con datos simulados. `NEKO_IMDB_LIVE=1 Tests/IMDb.command` comprueba también las descargas reales. Las pruebas de `Tests/Library/run.sh` incluyen el panel de notas, respuestas tardías y el ajuste de privacidad.
+Run `Tests/IMDb.command` and `Tests/MyAnimeList.command` to verify responses, matching and caching with simulated data. `NEKO_IMDB_LIVE=1 Tests/IMDb.command` also checks real downloads. `Tests/Library/run.sh` covers the ratings panel, late responses and the privacy setting.
 
-Las pruebas locales de caché, selección de servidores y coincidencia de títulos se ejecutan con `node --test Tests/*.test.cjs` y no necesitan conexión. Usa `Tests/Playback/run.sh` para comprobar el reproductor en WebKit con vídeos simulados, cambios de idioma, interrupciones y recuperación automática.
+Local cache, server selection and title matching tests run offline with `node --test Tests/*.test.cjs`. Use `Tests/Playback/run.sh` to check the WebKit player with simulated videos, language changes, interruptions and automatic recovery.
 
-Ejecuta `node --test Tests/Feed.test.cjs` para verificar los lotes, la caché y la deduplicación. Las pruebas de WebKit incluyen un catálogo con errores de red simulados, la llegada tardía de dos fuentes, una serie de 1.000 episodios y dos tamaños de ventana con 558 títulos.
+Run `node --test Tests/Feed.test.cjs` to verify batches, caching and deduplication. WebKit tests cover a catalog with simulated network errors, two late sources, a 1,000-episode series and two window sizes with 558 titles.
 
-Usa `node --test Tests/Cinema*.test.cjs Tests/Plan.test.cjs` para comprobar formatos, copias, horarios y prioridades. En WebKit, `Tests/Library/cinema.js` verifica la ficha y la navegación y `Tests/Playback/run.sh` simula las distintas formas de cierre del reproductor.
+Use `node --test Tests/Cinema*.test.cjs Tests/Plan.test.cjs` to check formats, copies, timing and priorities. In WebKit, `Tests/Library/cinema.js` verifies the title page and navigation. `Tests/Playback/run.sh` simulates the different ways playback can end.
 
-Usa `Tests/Library/run.sh` para comprobar la biblioteca, las fichas, los enlaces, las preferencias y los atajos con datos simulados en WebKit. Ejecuta `Tests/Native.command` para verificar el almacenamiento, la navegación y la recuperación del proceso web en un entorno aislado. Estas pruebas se ejecutan en macOS con las herramientas de línea de comandos de Xcode.
+Use `Tests/Library/run.sh` to check the library, title pages, links, preferences and shortcuts with simulated WebKit data. Run `Tests/Native.command` to verify storage, navigation and web process recovery in an isolated environment. These tests run on macOS with Xcode command line tools.
 
-`Tests/Channels/run.sh` verifica la interfaz de canales sin conexión. `NEKO_CHANNELS_PLAY=1 Tests/Channels/run.sh` añade reproducción real silenciada, reanudación y cierre.
+`Tests/Channels/run.sh` checks the channel interface offline. `NEKO_CHANNELS_PLAY=1 Tests/Channels/run.sh` adds live muted playback, resume and shutdown.
 
-Las siguientes pruebas usan el catálogo en vivo y preferencias separadas. La aplicación de prueba se cierra al terminar y muestra los resultados en la terminal.
+The following tests use the live catalog and separate preferences. The test app quits when finished and prints results in the terminal.
 
 ```sh
 NEKO_TEST=1 ./build.command dist-pruebas
 dist-pruebas/Neko.app/Contents/MacOS/Neko -ApplePersistenceIgnoreState YES
 ```
 
-Para comprobar también la reproducción durante unos segundos con el sonido silenciado, ejecuta el siguiente comando. El resultado depende de la disponibilidad del servidor en ese momento.
+To check a few seconds of muted playback as well, run the following command. Results depend on server availability at the time.
 
 ```sh
 NEKO_PLAY=1 dist-pruebas/Neko.app/Contents/MacOS/Neko -ApplePersistenceIgnoreState YES
 ```
 
-Añade `NEKO_PLATFORMS=1` al comando anterior para comprobar también las coincidencias y los enlaces de episodios de AniList con Naruto, sin abrir las plataformas.
+Add `NEKO_PLATFORMS=1` to that command to check AniList matches and episode links for Naruto without opening the platforms.
 
-Para comprobar la integración de los catálogos, la búsqueda de HentaiLA, la biblioteca, la migración, el progreso simulado y las direcciones de los reproductores sin iniciar vídeo ni solicitar portadas de esa fuente, usa este comando en la versión de pruebas.
+Use this command in the test build to check catalog integration, HentaiLA search, the library, migration, simulated progress and player URLs without starting playback or requesting covers from that source.
 
 ```sh
 NEKO_HL=1 dist-pruebas/Neko.app/Contents/MacOS/Neko -ApplePersistenceIgnoreState YES
 ```
 
-Para reproducir la comprobación específica de **Kanojo no Tomodachi**, ejecuta el siguiente comando con conexión a internet. La prueba busca la serie en JKAnime, verifica el arranque en Neko de los episodios 1 a 11 silenciados, salta al final del 11 y comprueba la transición al 12. Con la ventana visible debe aparecer la cuenta atrás. En segundo plano debe quedar detenida y la prueba pulsa **Ver ahora**. Registra la resolución observada en cada caso. Una resolución más baja no impide comprobar el arranque. La prueba no evalúa la estabilidad de un episodio completo.
+To reproduce the **Kanojo no Tomodachi** check, run the following command with an internet connection. The test finds the series on JKAnime, verifies muted startup for episodes 1 through 11 in Neko, jumps to the end of episode 11 and checks the transition to episode 12. The countdown should appear when the window is visible. In the background it should remain paused, and the test clicks **Watch now**. The test records observed resolution in each case. A lower resolution still allows startup verification. The test does not assess stability over a full episode.
 
 ```sh
 NEKO_KANOJO=1 dist-pruebas/Neko.app/Contents/MacOS/Neko -ApplePersistenceIgnoreState YES
 ```
 
-## Verificación del búfer en 9.2
+## Buffer checks in 9.2
 
-El control de precarga está en `Resources/routing.js` y recibe los segundos ya ajustados a la velocidad. Cuando el final sigue sin cubrirse, la reserva requiere 12 s iniciales, 18 s después de un corte y el final completo después de dos. Se retira por debajo de 7 s o si la caída observada durante 4 a 7 s proyecta un riesgo de interrupción. Son parámetros de la política, no mediciones de ancho de banda. La decisión se reevalúa con el vídeo. Los enlaces se adelantan a partir de 4 s de margen o cuando ya se puede preparar el vídeo.
+The preloading control in `Resources/routing.js` receives seconds already adjusted for speed. If the end is still unbuffered, the standby stream requires 12 seconds initially, 18 seconds after one stall and the entire ending after two. The player releases it below 7 seconds or when the decline over 4 to 7 seconds suggests a risk of interruption. These policy thresholds are independent of bandwidth measurements. The player reassesses the decision as playback progresses. Link preparation starts with at least 4 seconds of headroom or when the video itself can be prepared.
 
-El reproductor solo anticipa el cambio de ruta por esperas repetidas con una alternativa ya probada, dentro del mismo idioma y sin repetir una ruta fallida. Tras dos esperas de al menos 1,5 s en un minuto, la tercera puede activar la recuperación después de 4 s si queda menos de 1 s en el búfer y el tiempo histórico de arranque de la alternativa cabe en la espera. En Calidad, el cambio anticipado requiere una resolución media igual o superior. Un salto bloqueado tiene su propio plazo visible de 18 s. Las rutas sin acceso al vídeo conservan los controles del proveedor.
+The player considers switching early on repeated waits only when it has a previously tested alternative in the same language that avoids a failed route. After two waits of at least 1.5 seconds in a minute, the third can trigger recovery after 4 seconds if the buffer has less than 1 second left and the alternative's historical startup time fits within the wait. In Quality mode, an early switch requires the same or higher average resolution. A blocked seek has its own visible 18-second deadline. Routes without direct video access retain provider controls.
 
-Para comprobar la lógica ejecuta `node --test Tests/Streaming.test.cjs Tests/Plan.test.cjs Tests/RemoteHold.test.cjs Tests/Tuning.test.cjs`. Las pruebas de `Tests/Playback/run.sh` reproducen eventos controlados en WebKit sin contactar con catálogos externos. Las mediciones de transporte y de reproducción con vídeo sintético se entregan en un paquete separado con los scripts para repetirlas.
+Run `node --test Tests/Streaming.test.cjs Tests/Plan.test.cjs Tests/RemoteHold.test.cjs Tests/Tuning.test.cjs` to check the logic. `Tests/Playback/run.sh` replays controlled events in WebKit without contacting external catalogs. A separate package contains transport and playback measurements with synthetic video and scripts to reproduce them.
 
-Fuentes de implementación y límites del reproductor
+### Implementation references and player constraints
 
-- [WebKit y los rangos de vídeo comunicados por HTMLMediaElement](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Audio_and_video_delivery/buffering_seeking_time_ranges)
-- [Señal de precarga del elemento de vídeo](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/preload)
-- [Política de red de macOS](https://developer.apple.com/documentation/network/nwpath)
-- [Combinación de respuestas HTTP parciales](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7.3)
-- [Transmisión adaptativa HLS](https://developer.apple.com/streaming/)
+- [WebKit and video ranges reported by HTMLMediaElement](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Audio_and_video_delivery/buffering_seeking_time_ranges)
+- [Video element preload hint](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/preload)
+- [macOS network policy](https://developer.apple.com/documentation/network/nwpath)
+- [Combining partial HTTP responses](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7.3)
+- [Adaptive HLS streaming](https://developer.apple.com/streaming/)

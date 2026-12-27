@@ -6,7 +6,7 @@ enum Checks {
 @main @MainActor struct Test {
     static var total=0
     static func check(_ condition:Bool,_ label:String){
-        if !condition {print("FALLO",label);exit(1)}
+        if !condition {print("FAIL",label);exit(1)}
         total+=1
         print("OK",label)
     }
@@ -20,10 +20,10 @@ enum Checks {
         tv.attach(b)
         b.start()
         for _ in 0..<120 where !b.ready && b.error==nil {try await settle(100)}
-        check(b.ready && !b.watching && tv.panel==nil,"Inicio aislado sin transmitir")
-        check(b.view.configuration.allowsAirPlayForMediaPlayback,"Permiso de reproducción AirPlay de WebKit")
-        check(TVController.castPage?.isFileURL==true,"Chrome recibe una página local")
-        check(TVController.Settings.sound.url.scheme=="x-apple.systempreferences" && TVController.Settings.screens.url.scheme=="x-apple.systempreferences","Ajustes nativos de macOS")
+        check(b.ready && !b.watching && tv.panel==nil,"Isolated startup without casting")
+        check(b.view.configuration.allowsAirPlayForMediaPlayback,"WebKit AirPlay playback permission")
+        check(TVController.castPage?.isFileURL==true,"Chrome receives a local page")
+        check(TVController.Settings.sound.url.scheme=="x-apple.systempreferences" && TVController.Settings.screens.url.scheme=="x-apple.systempreferences","Native macOS settings")
         func size(_ name:String) async throws {
             try await settle(460)
             guard let panel=tv.panel,let content=panel.contentView else{throw URLError(.cannotOpenFile)}
@@ -34,7 +34,7 @@ enum Checks {
                 content.cacheDisplay(in:content.bounds,to:rep)
                 try rep.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:folder).appendingPathComponent(name+".png"))
             }
-            check(abs(frame.width-388)<1 && frame.height<590 && abs(frame.height-content.fittingSize.height)<2,"Panel adaptable "+name)
+            check(abs(frame.width-388)<1 && frame.height<590 && abs(frame.height-content.fittingSize.height)<2,"Adaptive panel "+name)
         }
         func air(_ active:Bool,_ compatible:Bool){
             b.handle("airplay",value:["active":active,"compatible":compatible])
@@ -44,67 +44,67 @@ enum Checks {
         }
         air(true,true)
         b.command("cast")
-        check(!b.wireless && !b.supportsAirPlay && tv.panel==nil,"Descartar avisos sin reproductor")
+        check(!b.wireless && !b.supportsAirPlay && tv.panel==nil,"Ignore announcements without an active player")
         b.handle("screen",value:"player")
         let pulse:[String:Any]=["title":"El tren de medianoche","label":"E3","mode":"media","seconds":528.0,"duration":1420.0,"paused":false,"next":true,"previous":true]
         b.handle("pulse",value:pulse)
         b.handle("cast",value:nil)
-        try await size("destinos")
+        try await size("destinations")
         b.handle("airplay",value:["active":"sí"])
-        check(!b.wireless && !b.supportsAirPlay,"La señal incompleta se ignora")
+        check(!b.wireless && !b.supportsAirPlay,"The incomplete signal is ignored")
         air(false,true)
-        try await size("opciones")
-        check(b.supportsAirPlay && !b.wireless,"La compatibilidad no indica una conexión")
+        try await size("options")
+        check(b.supportsAirPlay && !b.wireless,"Compatibility does not indicate a connection")
         tv.picker()
         try await settle()
-        check(try await received()=="pickAirPlay","Abrir selector sin establecer una ruta")
+        check(try await received()=="pickAirPlay","Open selector without setting a path")
         air(true,true)
         b.command("cast")
-        try await size("inalambrico")
-        check(b.wireless && !tv.output.active,"El aviso de WebKit actualiza el mando")
+        try await size("wireless")
+        check(b.wireless && !tv.output.active,"WebKit notification updates the remote")
         let screen=NSScreen.screens[0]
         tv.send(to:screen)
         try await settle()
-        check(!tv.output.active && !tv.busy,"Nunca se mezclan salida directa y presentación")
+        check(!tv.output.active && !tv.busy,"Never mix direct output and presentation")
         air(false,false)
         b.command("cast")
         let original=win.frame
         tv.send(to:screen)
-        try await size("mando")
-        check(b.presenting && tv.output.active && win.styleMask == .borderless,"Neko entra en presentación")
+        try await size("remote")
+        check(b.presenting && tv.output.active && win.styleMask == .borderless,"Neko enters presentation mode")
         tv.collapse()
-        try await size("compacto")
-        check(tv.compact && tv.panel!.frame.height<=84 && tv.output.active,"Reducir el mando mantiene la TV")
+        try await size("compact")
+        check(tv.compact && tv.panel!.frame.height<=84 && tv.output.active,"Minimizing the remote keeps TV active")
         b.command("cast")
-        check(!tv.compact && tv.output.active,"Recuperar el mando desde el menú")
+        check(!tv.compact && tv.output.active,"Restore remote from menu")
         b.command("toggle");b.command("forward");b.command("rewind")
         try await settle()
-        check(try await received()=="pickAirPlay,tvOn,toggle,forward,rewind","Los mandos se dirigen al mismo visor")
+        check(try await received()=="pickAirPlay,tvOn,toggle,forward,rewind","Controls target the same viewer")
         b.handle("fullscreen",value:nil)
         try await settle()
-        check(win.styleMask.contains(.titled) && !tv.output.active && !b.presenting && original==win.frame,"Pantalla completa restaura la geometría")
-        check(try await received().hasSuffix("tvOff"),"El reproductor recupera los controles normales")
+        check(win.styleMask.contains(.titled) && !tv.output.active && !b.presenting && original==win.frame,"Full screen restores geometry")
+        check(try await received().hasSuffix("tvOff"),"Player recovers normal controls")
         b.command("cast")
         tv.send(to:screen)
         try await settle()
         b.command("mini")
-        check(!b.presenting && !tv.output.active && b.mini,"Miniatura retira la ventana de la TV")
+        check(!b.presenting && !tv.output.active && b.mini,"Floating player removes TV window")
         b.command("cast")
         tv.send(to:screen)
         try await settle(600)
-        check(!b.mini && b.presenting && tv.output.active,"Presentar desde miniatura")
+        check(!b.mini && b.presenting && tv.output.active,"Present from floating player")
         b.handle("screen",value:"player")
-        check(b.presenting && tv.output.active,"La presentación continúa al cambiar de episodio")
+        check(b.presenting && tv.output.active,"The presentation continues when changing episode")
         b.handle("screen",value:"home")
-        check(!b.presenting && !tv.output.active && tv.panel==nil && !b.watching,"Salir al catálogo cierra el mando y retira la ventana")
+        check(!b.presenting && !tv.output.active && tv.panel==nil && !b.watching,"Leaving for catalog closes remote and removes the window")
         b.handle("screen",value:"player")
         b.command("mini")
         b.command("cast")
         tv.send(to:screen)
         b.handle("screen",value:"saved")
         try await settle(640)
-        check(!tv.busy && !tv.output.active && tv.panel==nil,"Salir mientras se restaura la miniatura cancela el envío")
-        print("Pruebas del mando superadas",total)
+        check(!tv.busy && !tv.output.active && tv.panel==nil,"Exiting while restoring floating player cancels casting")
+        print("Remote tests passed",total)
     }
     static func main(){
         let app=NSApplication.shared

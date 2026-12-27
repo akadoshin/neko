@@ -22,7 +22,7 @@ async function ask(body,scope=headers['X-Neko-Scope']){
 }
 
 const before=await ask()
-assert(before.available,'No hay saldo o el análisis está desactivado')
+assert(before.available,'The budget is exhausted or analysis is disabled')
 if(!process.argv.includes('--live'))process.exit(0)
 assert(before.remaining>=5)
 const clue={mode:'identify',question:'Niña rara conectada al internet mundo alterno, ¿qué serie es?'}
@@ -45,4 +45,4 @@ const synopsis='A traveling artist arrived on a remote island and discovered tha
 const recap=await ask({mode:'episode',synopsis})
 assert(synopsis.toLowerCase().includes(recap.quote.toLowerCase()))
 assert.equal(before.remaining-(await ask()).remaining,5)
-console.log('Verificadas cuatro tareas, una coincidencia en caché y dos perfiles separados.')
+console.log('Verified four tasks, a cache hit, and two separate profiles.')

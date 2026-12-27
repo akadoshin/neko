@@ -52,9 +52,9 @@ private struct PocketTime:TimelineEntry {
     let date:Date
     var dayPart:String {
         switch Calendar.current.component(.hour,from:date) {
-        case 5..<12:"Esta mañana"
-        case 12..<18:"Esta tarde"
-        default:"Esta noche"
+        case 5..<12:NekoLanguage.text("This morning")
+        case 12..<18:NekoLanguage.text("This afternoon")
+        default:NekoLanguage.text("Tonight")
         }
     }
 }
@@ -82,7 +82,7 @@ private struct Launcher:View {
             }
             Spacer(minLength:2)
             Text(entry.dayPart.uppercased()).font(.system(size:10,weight:.heavy)).tracking(1).foregroundStyle(Color.neko)
-            Text("Continuar").font(.system(size:23,weight:.black)).italic().tracking(-0.8)
+            Text(NekoLanguage.text("Continue")).font(.system(size:23,weight:.black)).italic().tracking(-0.8)
                 .minimumScaleFactor(0.65).lineLimit(1)
             Rectangle().fill(Color.neko).frame(width:41,height:3).rotationEffect(.degrees(-3)).accessibilityHidden(true)
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
@@ -101,13 +101,13 @@ private struct Launcher:View {
             switch family {
             case .accessoryCircular:
                 ZStack {AccessoryWidgetBackground();Cat(size:40)}
-                    .accessibilityLabel("Continuar viendo en Neko")
+                    .accessibilityLabel(NekoLanguage.text("Continue watching in Neko"))
             case .accessoryRectangular:
                 HStack(spacing:6) {
                     Cat(size:32)
                     VStack(alignment:.leading) {
                         Text("Neko").font(.headline)
-                        Text("Continuar").font(.subheadline)
+                        Text(NekoLanguage.text("Continue")).font(.subheadline)
                     }
                 }
             case .systemMedium:
@@ -116,8 +116,8 @@ private struct Launcher:View {
                     Divider().background(Color.neko.opacity(0.54))
                     VStack(spacing:0) {
                         link(.mika,"Mika",.mika)
-                        link(.explore,"Explorar",.explore)
-                        link(.downloads,"Descargas",.download)
+                        link(.explore,NekoLanguage.text("Explore"),.explore)
+                        link(.downloads,NekoLanguage.text("Downloads"),.download)
                     }
                 }
             default:compact
@@ -135,8 +135,8 @@ struct Pocket:Widget {
     let kind = "NekoPocket"
     var body:some WidgetConfiguration {
         StaticConfiguration(kind:kind,provider:Schedule()) {entry in Launcher(entry:entry)}
-            .configurationDisplayName("Un toque y seguimos")
-            .description("Abre tu último episodio o ve a tu lista. El formato mediano también incluye Mika, Explorar y Descargas.")
+            .configurationDisplayName(NekoLanguage.text("One tap to resume"))
+            .description(NekoLanguage.text("Resume your last episode or open your list. The medium widget also includes Mika, Explore and Downloads."))
             .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
     }
 }

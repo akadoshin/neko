@@ -1,9 +1,9 @@
-"""Pruebas de decisión contra el servidor incluido. No genera texto ni recibe secretos."""
+"""Decision tests against the bundled server. No text generation or secrets."""
 import json, subprocess, sys, select
 from pathlib import Path
 from collections import Counter
 if len(sys.argv)!=2: raise SystemExit('python3 Tests/Director.py dist/Neko.app')
-if not __debug__:raise SystemExit('Se requieren aserciones')
+if not __debug__:raise SystemExit('Assertions required')
 app=Path(sys.argv[1]).resolve()
 service=app/'Contents/Helpers/NekoService'
 subprocess.run(['/usr/bin/codesign','--verify','--deep','--strict',str(app)],check=True,env={})

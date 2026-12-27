@@ -7,8 +7,8 @@ private final class RankingTransport: NSObject, URLSessionTaskDelegate {
     }
 }
 
-// El ranking y todas las referencias pertenecen a la misma respuesta de AniList.
-// No se usa la popularidad del índice local como si fuera una calificación.
+// Each ranking and all its references come from one AniList response.
+// Keep local popularity separate from ratings.
 actor Leaderboard {
     static let shared = Leaderboard()
     private static let endpoint = URL(string:"https://graphql.anilist.co/")!
@@ -67,7 +67,7 @@ actor Leaderboard {
                 let key="title\(index)"
                 params.append("$\(key):String!")
                 variables[key]=title
-                // No aplicar el formato solicitado a la referencia. Puede ser una película al buscar series.
+                // The reference can be a movie even when searching for series.
                 fields.append("\(key):Page(page:1,perPage:8){media(\(filter),search:$\(key)){...Entry reviews(page:1,perPage:8,sort:[RATING_DESC]){nodes{score}}}}")
             }
             let arguments=params.isEmpty ? "" : "("+params.joined(separator:",")+")"
@@ -191,7 +191,7 @@ actor Leaderboard {
         }
     }
 
-    // Cada entrada es una comparación completa. No persiste búsquedas, perfiles ni títulos en disco.
+    // Each entry represents a full comparison. Keep searches, profiles and titles off disk.
     private var cache=[Request:Snapshot]()
     private var pending=[Request:Task<Snapshot,Error>]()
     private var retryAt=Date.distantPast
@@ -230,8 +230,8 @@ actor Leaderboard {
                 stale.stale=true
                 return stale
             }
-            // Las peticiones del mismo formato comparten la clasificación. Un límite
-            // temporal no debería descartar las ediciones que ya se verificaron.
+            // Requests for the same format share a ranking. Preserve verified editions
+            // when the service temporarily limits requests.
             let copies=cache.filter{$0.key.format==request.format}.map(\.value)
             guard let latest=copies.max(by:{$0.fetchedAt < $1.fetchedAt}) else {throw error}
             let matches=request.titles.map { title in

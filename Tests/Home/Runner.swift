@@ -1,5 +1,5 @@
 #if CHECKS || OPINION_TESTS
-#error("Inicio requiere la configuración de producción")
+#error("Home requires production configuration")
 #endif
 import Cocoa
 import WebKit
@@ -128,7 +128,7 @@ import WebKit
             let initial=try await inspect(b)
             emit(["first":key,"first_ms":first,"hero":initial["hero"] ?? "","engine":initial["engine"] ?? ""])
             stage="final"
-            // Dar cabida a una mejora asíncrona sin considerar estable el primer dibujo.
+            // Allow an asynchronous update before treating the first render as stable.
             try await Task.sleep(for:.milliseconds(650))
             try await until(b,"d('.homepage').dataset.engine!=='pending'",24)
             let settled=Int((clock.systemUptime-start)*1000)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Campo compartido por los paneles flotantes de macOS. Conserva el editor nativo.
+/// The floating macOS panels share this field and retain the native editor.
 struct PanelInput:ViewModifier {
     let icon:String
     let tint:Color

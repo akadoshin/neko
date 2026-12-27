@@ -1,5 +1,10 @@
 ;(() => {
   'use strict'
+  const uiText=globalThis.NekoLocale?.text??(value=>value)
+  const english=globalThis.NekoLocale?.english===true
+  const tag=globalThis.NekoLocale?.tag??uiText
+  const inlineTag=value=>tag(value).toLowerCase()
+  const conjunction=new Intl.ListFormat(english?'en-US':'es-CO',{type:'conjunction'})
   const T=NekoTaste,P=NekoPlatforms,R=NekoRatings
   const list=x=>Array.isArray(x)?x:[]
   const distinct=xs=>[...new Set(xs.filter(Boolean))]
@@ -26,7 +31,7 @@
       idMal:item.idMal||entry.idMal,runtime:item.runtime||entry.runtime||(entry.minutes?entry.minutes+' min':''),
       themes:distinct([...T.subjects(item),...list(entry.themes)]),sports:distinct([...list(item.sports),...list(entry.sports)])}
   }
-  // Índice de ediciones de Neko. No crea tarjetas con rutas inventadas para filas externas.
+  // Neko edition index. Never invent card routes for external rows.
   function catalogIndex(rows){
     const index=new Map()
     for(const r of rows){
@@ -58,18 +63,18 @@
       const missing=tags.find(g=>avoid.includes(g))
       const unfavored=tags.find(g=>analysis.cooled.includes(g))
       const same=x=>key(x.title)===key(item.title)&&(!x.year||!item.year||Number(x.year)===Number(item.year))
-      if(dislikes.some(same)||missing)return {weight:-450,reason:missing?'Prefieres evitar '+missing.toLowerCase():'Marcaste que no te gusta',avoid:true}
-      if(liked.some(same))return {weight:150,reason:'Está entre tus favoritos'}
+      if(dislikes.some(same)||missing)return {weight:-450,reason:missing?uiText('Prefieres evitar ')+inlineTag(missing):uiText('Marcaste que no te gusta'),avoid:true}
+      if(liked.some(same))return {weight:150,reason:uiText('Está entre tus favoritos')}
       let weight=selected.reduce((n,t,i)=>n+Math.min(38,Math.round(fav.get(t)*4/(i+1))),0)
       if(topic)weight+=30
       if(studio)weight+=24
       if(unfavored)weight-=25
-      const reasons=[]
-      if(selected.length)reasons.push(selected.slice(0,2).join(' y ').toLowerCase())
-      if(topic&&!selected.includes(topic))reasons.push(topic.toLowerCase())
-      if(studio)reasons.push('el estudio '+clean(item.studio))
-      return {weight,reason:reasons.length?'Por tu interés en '+reasons.slice(0,2).join(' y '):
-        unfavored?'Últimamente ves menos '+unfavored.toLowerCase():''}
+      // Localize only presentation labels, keeping filter keys and model inputs canonical.
+      const reasons=selected.slice(0,2).map(inlineTag)
+      if(topic&&!selected.includes(topic))reasons.push(inlineTag(topic))
+      if(studio)reasons.push(uiText('el estudio ')+clean(item.studio))
+      return {weight,reason:reasons.length?uiText('Por tu interés en ')+conjunction.format(reasons.slice(0,selected.length>=2?3:2)):
+        unfavored?uiText('Últimamente ves menos ')+inlineTag(unfavored):''}
     }
   }
   function buildRow({item,entry,editions=[],radar,fit}){
@@ -86,7 +91,7 @@
     const jk=sources.get('jk'),mal=sources.get('mal')
     if(jk&&mal&&!jk.votes&&jk.value===mal.value){
       jk.reference=true
-      jk.detail='Coincide con MyAnimeList'
+      jk.detail=uiText('Coincide con MyAnimeList')
     }
     const personal=fit(card)
     const cachedAt=[...sources.keys()].some(k=>!current.has(k))?prior?.at:undefined
@@ -112,10 +117,10 @@
     const sources=row.sources.map(s=>({...s,used:basis.includes(s.key)}))
     const used=sources.filter(s=>s.used)
     const mean=used.reduce((sum,r)=>sum+Math.round(r.value*100),0)
-    if(used.length!==basis.length||!used.length||Math.round(mean/used.length)!==score)throw new Error('Fuentes incompatibles')
+    if(used.length!==basis.length||!used.length||Math.round(mean/used.length)!==score)throw new Error(uiText('Fuentes incompatibles'))
     const item=pack(row.item)
     return {item,sources,score:score/100,votes:used.length===1?used[0].votes:0,panel:row.panel,
-      reason:used.length===1?used[0].label:used.length+' fuentes comparables',affinity:row.affinity}
+      reason:used.length===1?used[0].label:used.length+uiText(' fuentes comparables'),affinity:row.affinity}
   }
   async function sample(mal,call){
     if(!safeID(mal))return
@@ -138,34 +143,34 @@
     const message=String(item.summary||'').trim().slice(0,980)
     const words=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
     const details=[
-      [/\b(?:longevidad|envejec\w*|inmortal\w*|paso del tiempo|paso de los anos|miles de anos|decadas|siglos)\b/,'el paso del tiempo'],
-      [/\b(?:recuerdos?|memoria|recordar|pasado)\b/,'los recuerdos'],
-      [/\b(?:amigos?|amistad|companeros)\b/,'la amistad'],
-      [/\b(?:viaj\w*|recorrido|travesia)\b/,'el viaje'],
-      [/\b(?:magia|hechiz\w*|mag[oa]s?)\b/,'la magia'],
-      [/\b(?:rival\w*|compet\w*)\b/,'la rivalidad'],
-      [/\b(?:entrena\w*|superar\w*)\b/,'la superación personal'],
-      [/\b(?:familiar\w*|familia|herman[oa]s?)\b/,'los vínculos familiares'],
-      [/\b(?:investiga\w*|pistas|crimen\w*)\b/,'la investigación'],
-      [/\b(?:misterio\w*|enigma\w*)\b/,'el misterio'],
-      [/\b(?:amor|enamora\w*|romance)\b/,'el romance']
+      [/\b(?:longevidad|envejec\w*|inmortal\w*|paso del tiempo|paso de los anos|miles de anos|decadas|siglos)\b/,uiText('el paso del tiempo')],
+      [/\b(?:recuerdos?|memoria|recordar|pasado)\b/,uiText('los recuerdos')],
+      [/\b(?:amigos?|amistad|companeros)\b/,uiText('la amistad')],
+      [/\b(?:viaj\w*|recorrido|travesia)\b/,uiText('el viaje')],
+      [/\b(?:magia|hechiz\w*|mag[oa]s?)\b/,uiText('la magia')],
+      [/\b(?:rival\w*|compet\w*)\b/,uiText('la rivalidad')],
+      [/\b(?:entrena\w*|superar\w*)\b/,uiText('la superación personal')],
+      [/\b(?:familiar\w*|familia|herman[oa]s?)\b/,uiText('los vínculos familiares')],
+      [/\b(?:investiga\w*|pistas|crimen\w*)\b/,uiText('la investigación')],
+      [/\b(?:misterio\w*|enigma\w*)\b/,uiText('el misterio')],
+      [/\b(?:amor|enamora\w*|romance)\b/,uiText('el romance')]
     ].filter(([pattern])=>pattern.test(words)).map(([,label])=>label)
-    const options=details.length?details:['la premisa','el ambiente de la historia']
+    const options=details.length?details:[uiText('la premisa'),uiText('el ambiente de la historia')]
     if(!tastes.length||message.length<40||T.privateMessage(message))return
     const request={mode:'perspective',message,genres:T.themes,tastes,options,
       previous:list(sample?.topics).map(x=>x.name).join(', ')}
-    ctx.status('Leyendo la sinopsis y tus preferencias en este Mac…')
+    ctx.status(uiText('Leyendo la sinopsis y tus preferencias en este Mac…'))
     try{
       const result=JSON.parse(await ctx.call('companion',JSON.stringify(request)))
       const {tone,focus}=result||{}
       if(ctx.live()&&ctx.state.assistantAI&&options.includes(focus)&&
         ['melancólica','contemplativa','ligera','divertida','romántica','tensa','intensa','épica','emotiva','intrigante','serena'].includes(tone))
-        return 'Por '+focus+', la elegiría cuando te apetezca una historia '+tone+'.'
+        return (english?'Given its focus on ':uiText('Por '))+focus+uiText(', la elegiría cuando te apetezca una historia ')+uiText(tone)+'.'
     }catch{}
   }
   function prepare(entry){
     const genres=distinct(list(entry.genres).map(T.genre))
-    return {...entry,genres,type:entry.format==='MOVIE'?'Película':'Serie',
+    return {...entry,genres,type:entry.format==='MOVIE'?uiText('Película'):uiText('Serie'),
       runtime:entry.minutes?entry.minutes+' min':''}
   }
   async function evaluate(ctx,targets,plan,basis){
@@ -174,7 +179,7 @@
     const ranking=['higher','tied','top'].includes(mode)
     const active=()=>live()&&state.ratingsOnline
     if(!active())return
-    status('Contrastando las valoraciones…')
+    status(uiText('Contrastando las valoraciones…'))
     const catalog=known().filter(usable)
     const fit=profile(state)
     const input={op:'scores',format:plan.format,titles:targets.map(t=>t.title)}
@@ -197,8 +202,8 @@
       const editions=entry?index(entry):catalog.filter(x=>globalThis.Catalog?.equivalent?.(x,item))
       return buildRow({item:knowledge?.decorate(item)||item,entry,editions,radar,fit})
     })
-    // Si la ficha y el agregador llegaron sin nota, buscar una edición verificable
-    // en otros catálogos. Conservar siempre el título y la identidad de la ficha original.
+    // If neither the entry nor the aggregator has a score, look for a verifiable
+    // edition in other catalogs. Always keep the original title and entry identity.
     if(typeof browse==='function'&&typeof load==='function'){
       for(const anchor of anchors){
         if(!active())return
@@ -217,8 +222,8 @@
         if(verifiedRow.sources.length)Object.assign(anchor,verifiedRow)
       }
     }
-    if(anchors.some((a,i)=>anchors.slice(i+1).some(b=>both(a,b))))return {error:'Esas fichas corresponden a la misma edición. Elige otro título para comparar.'}
-    if(!data&&!anchors.length&&!catalog.some(c=>radar?.reading?.(c)))return {error:'No pude actualizar las clasificaciones. Inténtalo más tarde.'}
+    if(anchors.some((a,i)=>anchors.slice(i+1).some(b=>both(a,b))))return {error:uiText('Esas fichas corresponden a la misma edición. Elige otro título para comparar.')}
+    if(!data&&!anchors.length&&!catalog.some(c=>radar?.reading?.(c)))return {error:uiText('No pude actualizar las clasificaciones. Inténtalo más tarde.')}
     const records=[...anchors]
     const constrained=request.personal?state:{}
     const seen=plan.unseen?T.watched(state):null
@@ -236,40 +241,40 @@
         const local=options.find(x=>x.rating&&x.year)||options.find(x=>x.year)||options[0]
         append(buildRow({item:local||entry,entry,editions:options,radar,fit}))
       }
-      // También cuentan las fichas verificadas en este Mac que no figuren en los listados externos.
+      // Include entries verified on this Mac even if they are missing from external listings.
       for(const item of catalog){
         if(!item.rating&&!radar?.reading?.(item)||item.source==='official')continue
         append(buildRow({item,entry:null,radar,fit}))
       }
     }
     if(mode==='top'&&!records.length)return {error:plan.profileGenres?.length?
-      'No encontré '+(plan.format==='movie'?'películas':'series')+' con nota verificable que coincidan con tus géneros y los demás filtros.':
-      'No encontré títulos con nota verificable que cumplan esos filtros.'}
+      uiText('No encontré ')+(plan.format==='movie'?uiText('películas'):'series')+uiText(' con nota verificable que coincidan con tus géneros y los demás filtros.'):
+      uiText('No encontré títulos con nota verificable que cumplan esos filtros.')}
     const subject=anchors[0]?.item
     const season=subject&&P.describe(subject).season
     const wholeSeries=!season&&!P.describe(subject||{}).part&&!/\btemporada\b/.test(request.q)
-    // En una clasificación por nota, el perfil filtra candidatos. Solo se ordena por
-    // afinidad cuando se pide expresamente escoger entre las opciones mostradas.
+    // For score rankings, the profile filters candidates. Only sort by affinity
+    // when the user explicitly asks to choose from the displayed options.
     const response=await dispatch({mode:'consensus',action:mode,basis,personal:mode==='affinity',wholeSeries,
       rows:records.map(vector),anchors:anchors.length})
     if(!active())return
-    if(!response?.basis)return {error:'No pude completar el cálculo en el servidor local. Prueba de nuevo.'}
+    if(!response?.basis)return {error:uiText('No pude completar el cálculo en el servidor local. Prueba de nuevo.')}
     const common=response.basis
     if(!common.length){
       const source=request.provider&&R.names[request.provider]
       const problem=anchors.find(a=>!a.sources.length)
-      const error=source?'No hay una nota comparable de '+source+' para '+(subject?'«'+subject.title+'»':'esa selección')+'.':
-        problem?'No pude confirmar las valoraciones de «'+problem.item.title+'» en esa edición.':
-        'No encontré fuentes comunes para comparar estas ediciones con los mismos criterios.'
+      const error=source?(english?'No comparable rating from ':uiText('No hay una nota comparable de '))+source+uiText(' para ')+(subject?'«'+subject.title+'»':uiText('esa selección'))+'.':
+        problem?uiText('No pude confirmar las valoraciones de «')+problem.item.title+uiText('» en esa edición.'):
+        uiText('No encontré fuentes comunes para comparar estas ediciones con los mismos criterios.')
       return {error}
     }
     let ranked=response.rows.map(([i,score])=>({row:records[i],score}))
     let shown=ranked
     if(ranking&&ranked.length){
-      // Resolver las primeras ediciones sin convertir cada búsqueda en cien llamadas.
+      // Resolve the first few editions without making a hundred calls per search.
       const missing=ranked.slice(0,4).filter(({row})=>!usable(row.item))
       if(missing.length){
-        status('Comprobando las fichas en Neko…')
+        status(uiText('Comprobando las fichas en Neko…'))
         const extra=await Promise.all(missing.map(({row})=>browse({q:row.entry.title})))
         if(!active())return
         const lookup=catalogIndex(extra.flat())
@@ -290,13 +295,13 @@
     }
     let reviewSample,lens
     if(mode==='reviews'&&active()){
-      status('Leyendo las reseñas sin spoilers…')
+      status(uiText('Leyendo las reseñas sin spoilers…'))
       reviewSample=await sample(anchors[0]?.entry?.idMal||anchors[0]?.item?.idMal,call)
       if(!active())return
       if(request.lens)lens=await perspective(ctx,anchors[0],reviewSample)
       if(!active())return
     }
-    const source=common.length>1?'Nota Neko':R.names[common[0]]
+    const source=common.length>1?uiText('Nota Neko'):R.names[common[0]]
     const items=shown.map(({row,score})=>materialize(row,score,common,pack))
     let reference=null
     if(anchors.length===1){
@@ -306,7 +311,7 @@
     for(const card of [...items,reference].filter(Boolean)){
       if(mode==='top'&&request.byGenre){
         const tags=list(card.item.genres).map(T.genre)
-        card.affinity=plan.profileGenres.filter(g=>tags.includes(g)).join(' · ')
+        card.affinity=plan.profileGenres.filter(g=>tags.includes(g)).map(tag).join(' · ')
       }
       if(mode!=='reviews')delete card.panel
       if(!request.personal&&!request.lens&&!['reviews','affinity'].includes(mode))delete card.affinity
@@ -322,8 +327,8 @@
     const leader=mode==='top'&&first?{title:first.row.item.title,score:first.score/100,
       ties:ranked.filter(r=>r.score===first.score).length}:undefined
     if(leader&&request.byGenre){
-      // Solo máximos de las ediciones evaluadas con la misma base de fuentes.
-      // Una obra puede pertenecer a más de un género del perfil.
+      // Only compare top scores from editions evaluated against the same sources.
+      // A title may belong to several of the profile’s genres.
       leader.genres=list(plan.profileGenres).flatMap(genre=>{
         const match=ranked.find(({row})=>list(row.item.genres).some(tag=>T.genre(tag)===genre))
         return match?[{genre,score:match.score/100}]:[]

@@ -3,7 +3,7 @@ import Foundation
 @main @MainActor struct Main {
     static var passed = 0
     static func check(_ ok:Bool,_ message:String) {
-        if !ok { print("FALLO",message); exit(1) }
+        if !ok { print("FAIL",message); exit(1) }
         passed += 1
         print("OK",message)
     }
@@ -20,40 +20,40 @@ import Foundation
         let id=UUID().uuidString.replacingOccurrences(of:"-",with:"").lowercased()
         let host=DuoRelay(), guest=DuoRelay(), third=DuoRelay()
         let valid=["wss://cine.example","wss://cine.example:8443/cine/duo/",base]
-        check(valid.allSatisfy { DuoRelay.valid($0) },"Direcciones permitidas")
+        check(valid.allSatisfy { DuoRelay.valid($0) },"Permissible addresses")
         let invalid=["ws://cine.example","wss://","wss://user:pass@cine.example/duo","wss://cine.example/?token=x",
                      "wss://cine.example/#clave","wss://cine.example/../duo","wss://cine.example/%2F",
                      "wss://cine.example:65536","wss://cine.example:0","wss://cine.example//duo","http://cine.example"]
-        check(invalid.allSatisfy { !DuoRelay.valid($0) },"Direcciones inválidas")
+        check(invalid.allSatisfy { !DuoRelay.valid($0) },"Invalid addresses")
         var a=[String](),b=[String](),c=[String](),gotA=[Data](),gotB=[Data]()
         host.onEvent={ kind,data in a.append(kind);if let data {gotA.append(data)} }
         guest.onEvent={ kind,data in b.append(kind);if let data {gotB.append(data)} }
         third.onEvent={ kind,_ in c.append(kind) }
         third.connect(base,room:"wrong")
-        check(c==["error"],"Rechazo local de un identificador no válido")
+        check(c==["error"],"Local rejection of invalid identifier")
         c.removeAll()
         host.connect(base,room:id)
-        try await wait("La primera instancia espera en el relevo local"){a==["waiting"]}
+        try await wait("First instance waits for local relay"){a==["waiting"]}
         guest.connect(base,room:id)
-        try await wait("Las dos instancias llegan a la misma sala"){a==["waiting","connected"] && b==["connected"]}
+        try await wait("The two instances arrive in the same room"){a==["waiting","connected"] && b==["connected"]}
         third.connect(base,room:id)
-        try await wait("Un tercer cliente no desplaza a la pareja"){c==["error"]}
+        try await wait("Third client cannot displace the pair"){c==["error"]}
         let sent=(0..<18).map {Data([UInt8($0),0xff,0x00])}
         let reply=Data(repeating:0x7a,count:12288)
         for frame in sent {host.send(frame)}
         guest.send(reply)
-        try await wait("Se conservan orden, bytes y tamaño máximo en ambos sentidos"){gotA == [reply] && gotB == sent}
+        try await wait("Order, bytes and maximum size are preserved in both directions"){gotA == [reply] && gotB == sent}
         guest.close()
-        try await wait("Cerrar un extremo avisa al otro"){a.last=="closed"}
-        check(!b.contains("closed") && !a.contains("error"),"El cierre voluntario es silencioso")
+        try await wait("Closing one end notifies the other"){a.last=="closed"}
+        check(!b.contains("closed") && !a.contains("error"),"The voluntary closure is silent")
         a.removeAll();b.removeAll()
         host.connect(base,room:id)
-        try await wait("La sala se libera al desconectar"){a==["waiting"]}
+        try await wait("The room is released when disconnected"){a==["waiting"]}
         guest.connect(base,room:id)
-        try await wait("Reconexión tras cierre sin eventos obsoletos"){a==["waiting","connected"] && b==["connected"]}
+        try await wait("Reconnection after closure without stale events"){a==["waiting","connected"] && b==["connected"]}
         guest.send(Data(repeating:0xff,count:12289))
-        try await wait("Un mensaje excesivo cancela la sala"){a.last=="closed" && b.last=="error"}
+        try await wait("Oversized message cancels room"){a.last=="closed" && b.last=="error"}
         host.close();guest.close();third.close()
-        print("Pruebas de DuoRelay superadas",passed)
+        print("DuoRelay tests passed",passed)
     }
 }
