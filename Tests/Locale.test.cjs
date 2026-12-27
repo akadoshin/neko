@@ -100,3 +100,13 @@ test('Privacy checks also cover English account and contact details',()=>{
     assert.equal(en.NekoTaste.privateMessage(text),true)
   }
 })
+
+test('Onboarding, Mika and Home omit an automatic profile name after switching languages',()=>{
+  for(const {NekoLocale:locale} of pair){
+    assert.equal(locale.unnamed('Mi perfil'),true)
+    assert.equal(locale.unnamed('My profile'),true)
+    assert.equal(locale.unnamed('Lina'),false)
+    const search=locale.intent('Search for «Love and Lies»')
+    assert.equal(locale.intent(search),search)
+  }
+})

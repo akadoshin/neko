@@ -22,8 +22,13 @@
     ". Comparar puntuaciones": ". Compare scores",
     ". Elige géneros para afinar las sugerencias.": ". Pick a few genres for more relevant recommendations.",
     ". Es una ficha informativa.": ". This is an information-only listing.",
+    ". La disponibilidad se comprueba en los catálogos.": ". Availability is checked against the catalogs.",
+    ". La relación con tus gustos se calcula en este dispositivo.": ". Your taste match is calculated on this device.",
+    ". Marca los que te encantan.": ". Pick your favorites.",
     ". Ordené las opciones por afinidad y conservé sus notas públicas.": ". I ranked these options by how well they match your tastes and kept their public ratings.",
     ". Prueba con el título de una edición concreta.": ". Try the title of a specific edition.",
+    ". Puede consumir más datos en todo el catálogo.": ". This may increase data usage across the catalog.",
+    ". Puedes elegir más géneros.": ". You can pick more genres.",
     ". ¿Cuál buscas? Encontré": ". Which do you mean? I found",
     ". ¿Recuerdas otra pista o ese fue el año en que la viste?": ". Do you remember another clue, or was that the year you saw it?",
     "/10 de media.": "/10 on average.",
@@ -518,7 +523,7 @@
     "En": "In",
     "En Anime, el siguiente episodio se abre automáticamente. Puedes decidir cuándo continuar.": "The next anime episode opens automatically. You can choose when to continue.",
     "En Descargas, pulsa Guardar como… junto al vídeo y elige el destino": "In Downloads, choose Save As… next to the video and select a destination",
-    "En Favoritos te mostraré títulos de": "In Favorites, I’ll show titles from",
+    "En Favoritos te mostraré títulos de": "In Favorites, I’ll show you titles in",
     "En Mi lista toca Descargas": "Open My list and tap Downloads",
     "En curso": "In progress",
     "En el menú de iOS puedes elegir Guardar en Archivos": "Choose Save to Files in the iOS share sheet",
@@ -1624,6 +1629,7 @@
     "Ya la viste": "Already watched",
     "Ya tengo una clave": "I already have a key",
     "Ya tengo «": "I’ve saved «",
+    "a": "to",
     "a las": "at",
     "a los personajes": "the characters",
     "a tus géneros.": "to your genres.",
@@ -1768,6 +1774,7 @@
     "mañana": "tomorrow",
     "melancólica": "melancholy",
     "menos": "fewer",
+    "menos de": "under",
     "menos que": "less than",
     "min por": "min per",
     "min restantes": "min left",
@@ -1937,7 +1944,7 @@
     "¿Qué dicen las reseñas?": "What do the reviews say?",
     "¿Qué dos títulos quieres comparar?": "Which two titles would you like to compare?",
     "¿Qué está en tendencia?": "What’s trending?",
-    "¿Qué historias te atrapan": "What stories draw you in",
+    "¿Qué historias te atrapan": "What draws you in",
     "¿Qué puedo seguir viendo?": "What can I keep watching?",
     "¿Qué te gustaría ver?": "What would you like to watch?",
     "¿Qué tengo en mi lista?": "What’s in my list?",
@@ -2029,6 +2036,7 @@
   ]
   function intent(value) {
     if(typeof value!=='string'||!value.trim())return value
+    if(/^(?:busca |algo como )/i.test(value))return value
     const command=shortcuts.get(questionKey(value))
     if(command)return command
     const search=value.match(/^\s*(search(?: for)?|look up|find|similar to|(?:something|series|shows?|movies?|anime) (?:like|similar to))\s+(.+)$/i)
@@ -2044,6 +2052,7 @@
       return commands.reduce((s,[pattern,token])=>s.replace(pattern,token),part)
     }).join('')
   }
+  const unnamed=name=>!name||name==='Mi perfil'||name==='My profile'
   function picker(compact,selectLanguage) {
     const row=document.createElement('label')
     row.className=compact?'neko-language compact':'neko-language'
@@ -2055,7 +2064,7 @@
       const option=document.createElement('option')
       option.value=code
       option.lang=lang
-      option.textContent=compact&&code==='system'?(english?'Auto · EN':'Auto · ES'):name
+      option.textContent=compact&&code==='system'?'Auto':name
       option.selected=code===preference
       select.append(option)
     }
@@ -2063,7 +2072,7 @@
     row.append(title,select)
     return row
   }
-  globalThis.NekoLocale=Object.freeze({language,english,preference,text,tag,label,intent,picker})
+  globalThis.NekoLocale=Object.freeze({language,english,preference,text,tag,label,intent,unnamed,picker})
   const doc=globalThis.document
   if(!doc?.documentElement)return
   doc.documentElement.lang=language

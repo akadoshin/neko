@@ -246,14 +246,14 @@
       return {form,input,send}
     }
     function interests(sheet,title,next,advance){
-      const name=profile.name&&profile.name!=='Mi perfil'?', '+profile.name:''
+      const name=(globalThis.NekoLocale?.unnamed(profile.name)??(!profile.name||profile.name==='Mi perfil'))?'':', '+profile.name
       title(uiText('¿Qué historias te atrapan')+name+'?',uiText('Elige los géneros que más disfrutas o cuéntamelo con tus palabras.'))
       const guide=()=>{
         const hint=sheet.querySelector('.nw-hint')
         hint.setAttribute('aria-live','polite')
         const selected=data.genres.length
         hint.textContent=!selected?uiText('Elige los géneros que más disfrutas o cuéntamelo con tus palabras.'):
-          selected===1?uiText('En Favoritos te mostraré títulos de ')+uiText(data.genres[0]).toLowerCase()+'. Puedes elegir más géneros.':
+          selected===1?uiText('En Favoritos te mostraré títulos de ')+uiText(data.genres[0]).toLowerCase()+uiText('. Puedes elegir más géneros.'):
           uiText('Combinaré tus ')+selected+uiText(' géneros en Favoritos. También puedes decirme qué prefieres evitar.')
         input.placeholder=selected?uiText('Prefiero series y quiero evitar el terror'):uiText('Me gustan las series de magia y aventuras, sin terror')
       }
@@ -329,7 +329,7 @@
       const liked=row=>data.likes.some(item=>serial(row,item))
       const caption=()=>{
         const words=data.genres.slice(0,3).map(x=>uiText(x).toLowerCase())
-        return words.length?uiText('Empiezo por ')+new Intl.ListFormat(globalThis.NekoLocale?.english?'en-US':'es').format(words)+'. Marca los que te encantan.':
+        return words.length?uiText('Empiezo por ')+new Intl.ListFormat(globalThis.NekoLocale?.english?'en-US':'es').format(words)+uiText('. Marca los que te encantan.'):
           uiText('Elige los que recomendarías. Con cada corazón afino la próxima selección.')
       }
       title(uiText('¿Cuáles volverías a ver?'),caption())

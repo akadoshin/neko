@@ -472,7 +472,7 @@
     const strict=bound&&plan.exclusive===true
     const max=bound+(strict?1:0)
     const title=!max?uiText('Desde ')+label(min):!min?(strict?uiText('Menos de '):uiText('Hasta '))+label(max):
-      min===max&&!strict?uiText('Duración · ')+label(min):uiText('De ')+label(min)+' a '+(strict?'menos de ':'')+label(max)
+      min===max&&!strict?uiText('Duración · ')+label(min):uiText('De ')+label(min)+uiText(' a ')+(strict?uiText('menos de '):'')+label(max)
     return {min,max,bound,title}
   }
   function pending(item,rows){

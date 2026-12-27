@@ -1465,7 +1465,7 @@
       tabs.setAttribute('role','group')
       tabs.setAttribute('aria-label',uiText('Recomendaciones por género'))
       for(const value of ['',...plan.modes]){
-        const title=uiText(value)||(name!=='Mi perfil'?uiText('Para ')+name:uiText('Para ti'))
+        const title=uiText(value)||((globalThis.NekoLocale?.unnamed(name)??(name==='Mi perfil'))?uiText('Para ti'):uiText('Para ')+name)
         const tab=btn('nh-scope',title,()=>chooseScope(value),value?nekoGenreIcon(value):'mascot',19)
         tab.setAttribute('aria-pressed',String(value===plan.scope))
         tab.title=value?uiText('Enfocar en ')+value.toLowerCase()+uiText(' por ahora'):uiText('Combinar todos mis gustos')

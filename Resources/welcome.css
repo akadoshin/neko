@@ -246,7 +246,7 @@
 .neko-language.compact select {border:0;border-radius:0;max-width:none;background:transparent;border-bottom:2px solid var(--accent);padding:4px;font-size:13px}
 @media(max-width:540px){
   .nw-intro:has(.neko-language) {gap:6px}
-  .neko-language.compact select {font-size:12px;max-width:88px;min-height:40px}
+  .neko-language.compact select {font-size:12px;max-width:100px;min-height:44px}
   .settings .neko-language select {font-size:16px;min-height:44px}
 }
 @media(max-width:359px){.nw-intro:has(.neko-language) .neko-avatar{display:none}}

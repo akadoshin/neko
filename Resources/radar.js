@@ -287,7 +287,7 @@
         const label=el('summary','',origin)
         const source=provider==='anthropic'?'Anthropic':'OpenAI'
         engine.append(label,el('small','',source+' · '+model+(meter?' · '+answer.tokensIn+uiText(' de entrada y ')+answer.tokensOut+uiText(' de salida'):'')+
-          (answer.cached?uiText(' · Sin otra consulta'):'')+'. La relación con tus gustos se calcula en este dispositivo.'))
+          (answer.cached?uiText(' · Sin otra consulta'):'')+uiText('. La relación con tus gustos se calcula en este dispositivo.')))
         block.append(el('div','nr-line',note))
         if(why)block.append(el('div','nr-affinity',why))
         if(supported.length)block.append(tags)

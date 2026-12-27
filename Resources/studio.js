@@ -2,7 +2,7 @@
   'use strict'
   const uiText=globalThis.NekoLocale?.text??(value=>value)
   const A=NekoAvatars,T=NekoTaste
-  const defaultBook={active:'main',profiles:[{id:'main',name:'Mi perfil',avatar:0,color:0}]}
+  const defaultBook={active:'main',profiles:[{id:'main',name:uiText('Mi perfil'),avatar:0,color:0}]}
   function create(api){
     const {el,btn,icon,state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,quick}=api
     let book=globalThis.profileBook||defaultBook
@@ -681,7 +681,7 @@
           const count=Number(info.cards).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO')
           const label=state.assistantAI&&report.semantic?uiText('Nombres, temas y búsqueda semántica'):uiText('Nombres y temas')
           const date=info.date.split('-').reverse().join('/')
-          version.textContent=label+' · '+count+uiText(' fichas de referencia en este Mac. Base de manami-project del ')+date+'. La disponibilidad se comprueba en los catálogos.'
+          version.textContent=label+' · '+count+uiText(' fichas de referencia en este Mac. Base de manami-project del ')+date+uiText('. La disponibilidad se comprueba en los catálogos.')
           local.title=uiText('Anime Offline Database · ODbL 1.0 y DbCL 1.0')
         })
       }
@@ -834,7 +834,7 @@
         const hero=el('div','ns-hello')
         const scene=el('div','ns-night')
         scene.append(skyline(),mika(110))
-        hero.append(scene,el('h2','',p.name==='Mi perfil'?uiText('¿Qué vemos hoy?'):uiText('¿Qué vemos, ')+p.name+'?'))
+        hero.append(scene,el('h2','',(globalThis.NekoLocale?.unnamed(p.name)??(p.name==='Mi perfil'))?uiText('¿Qué vemos hoy?'):uiText('¿Qué vemos, ')+p.name+'?'))
         const examples=NekoWelcome.navigate(el('div','ns-examples'))
         for(const question of brain.examples()){
           const b=btn('',question,()=>send(question))

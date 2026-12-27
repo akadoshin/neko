@@ -22,7 +22,7 @@
     if(!video&&canPrepare&&!interrupted&&(next||progress)&&(slow||series)){
       const goal=next?uiText('el siguiente episodio'): uiText('los vídeos al reanudar')
       const evidence=slow?metrics.slow+uiText(' de ')+metrics.starts+uiText(' arranques tardaron 8 s o más. '):''
-      add('warm','bolt',uiText('Menos espera'),evidence+uiText('La precarga puede acelerar ')+goal+'. Puede consumir más datos en todo el catálogo.',
+      add('warm','bolt',uiText('Menos espera'),evidence+uiText('La precarga puede acelerar ')+goal+uiText('. Puede consumir más datos en todo el catálogo.'),
         uiText('Activar precarga'),'prefetch',true,uiText('Precarga activa para todo el catálogo. Puede consumir más datos.'))
     }
     if(series&&!next&&canPrepare&&!interrupted){
