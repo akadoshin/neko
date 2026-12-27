@@ -71,6 +71,7 @@
 		72510AF6BAFC646E81C300A1 /* NekoPlots.bin in Resources */ = {isa = PBXBuildFile; fileRef = E94AA2115AAEDE3D6A46D6D4 /* NekoPlots.bin */; };
 		7291417D310AD56EC3779E25 /* library.js in Resources */ = {isa = PBXBuildFile; fileRef = B746479810F124D64B2592C8 /* library.js */; };
 		76CCE64F28099B1B416E0173 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = 93F1B7468A1AA286907AF152 /* guard.js */; };
+		77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */; };
 		78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1003283954E570761910817D /* SecondOpinion.swift */; };
 		7BE9F4D400D861907406B01F /* studioMobile.css in Resources */ = {isa = PBXBuildFile; fileRef = FDBB3C4206819AD33F7C1CAA /* studioMobile.css */; };
 		815C45CE7E5FF957067854DF /* plan.js in Resources */ = {isa = PBXBuildFile; fileRef = DA670800BBD50FE6BBC2AB1E /* plan.js */; };
@@ -78,6 +79,7 @@
 		832CA9CF09B5F0183B5FC7D6 /* Editorial.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC569A3AC3B362EAF478F974 /* Editorial.swift */; };
 		87AE5DA90FCDB86FB61C7FD2 /* PhoneMika.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EA554B88ED99B64417901CA /* PhoneMika.swift */; };
 		88407E197B602FA9AB96C08D /* story-supplement.js in Resources */ = {isa = PBXBuildFile; fileRef = B4438B8965B211A4E4CE596D /* story-supplement.js */; };
+		887900F9CE1D73F348BD5826 /* PhoneUpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C308C692CDD3966718D2C4 /* PhoneUpdateView.swift */; };
 		896DB4EA47448AE1190A49CB /* lockup.svg in Resources */ = {isa = PBXBuildFile; fileRef = 4CAB90315E81B724054CE62E /* lockup.svg */; };
 		8A0EF2E8CC05B7B61791A795 /* app.css in Resources */ = {isa = PBXBuildFile; fileRef = C3F26D88D5D809F030B4FF2D /* app.css */; };
 		8C0511283197E6715B07D75A /* videoMobile.js in Resources */ = {isa = PBXBuildFile; fileRef = 708043FD987B09E6B9030D3D /* videoMobile.js */; };
@@ -309,6 +311,7 @@
 		A7B0B78EB35C4CB025A70D91 /* Consensus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Consensus.swift; sourceTree = "<group>"; };
 		A8D914A7200BB2BB81484F71 /* autocomplete.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = autocomplete.css; sourceTree = "<group>"; };
 		A978BE709128EA227F3FBE5C /* explore.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = explore.css; sourceTree = "<group>"; };
+		ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneUpdates.swift; sourceTree = "<group>"; };
 		B0EC4C684D20E0305E5827AE /* latest.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = latest.css; sourceTree = "<group>"; };
 		B107C7D5E6B19501A468F44E /* advance.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = advance.css; sourceTree = "<group>"; };
 		B41DEB1BE307FB41DC2A54E4 /* discovery.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = discovery.css; sourceTree = "<group>"; };
@@ -341,6 +344,7 @@
 		D338CE308453AF5798C9299F /* IMDb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IMDb.swift; sourceTree = "<group>"; };
 		D49A12F455CC425E0AA8EBC1 /* story-search.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-search.js"; sourceTree = "<group>"; };
 		D521E65F48420E522AAC96B3 /* knowledge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = knowledge.js; sourceTree = "<group>"; };
+		D6C308C692CDD3966718D2C4 /* PhoneUpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneUpdateView.swift; sourceTree = "<group>"; };
 		D7EE0CE722BBA9C2A3791A0C /* Knowledge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Knowledge.swift; sourceTree = "<group>"; };
 		D8EF0134C57843C9BF396859 /* catalogMobile.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = catalogMobile.css; sourceTree = "<group>"; };
 		DA670800BBD50FE6BBC2AB1E /* plan.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = plan.js; sourceTree = "<group>"; };
@@ -624,6 +628,8 @@
 				E8944501CF09EC331C535E77 /* PhoneDownloads.swift */,
 				0EA554B88ED99B64417901CA /* PhoneMika.swift */,
 				DC78C77989A90407ADB95909 /* PhoneTogether.swift */,
+				ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */,
+				D6C308C692CDD3966718D2C4 /* PhoneUpdateView.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -911,6 +917,8 @@
 				97827CD6569E93C1A63C3DB0 /* PhoneDownloads.swift in Sources */,
 				87AE5DA90FCDB86FB61C7FD2 /* PhoneMika.swift in Sources */,
 				EC3CC44E91B555CC3B37E344 /* PhoneTogether.swift in Sources */,
+				887900F9CE1D73F348BD5826 /* PhoneUpdateView.swift in Sources */,
+				77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */,
 				C483979DE0B2BFD9B6639007 /* Platforms.swift in Sources */,
 				5A60C3838F1338FB3E2BFD67 /* PlotVectors.swift in Sources */,
 				B2A769CB6FB29F5DE241F9CF /* ProfileStore.swift in Sources */,
@@ -1021,7 +1029,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1035,9 +1043,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.9.3;
+				MARKETING_VERSION = 10.10.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				NEKO_PHONE_CHANNEL = local;
 				NEKO_PHONE_ID = local.neko.iphone;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1121,7 +1130,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1141,9 +1150,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.9.3;
+				MARKETING_VERSION = 10.10.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
+				NEKO_PHONE_CHANNEL = local;
 				NEKO_PHONE_ID = local.neko.iphone;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

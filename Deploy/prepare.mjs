@@ -1,4 +1,5 @@
 import {renderPublicPages} from './seo.mjs'
+import {prepareUpdates,copyUpdates} from './updates.mjs'
 import {statSync,readFileSync,writeFileSync,cpSync,existsSync,rmSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {resolve,join} from 'node:path'
@@ -15,11 +16,13 @@ const base=new URL(cfg.release.replace(/\/?$/,'/'))
 for(const u of [home,base,new URL(cfg.repository)]){
   if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Public URLs must use HTTPS.')
 }
+const updates=await prepareUpdates(site,cfg)
 if(existsSync(dest)){
   if(!existsSync(join(dest,'.generated')))throw Error('The destination contains files that this tool did not generate.')
   rmSync(dest,{recursive:true})
 }
 mkdirSync(dest,{recursive:true})
+copyUpdates(dest,updates)
 for(const name of ['assets','neko.css','neko.js','LICENSE.txt','config.js'])cpSync(join(site,name),join(dest,name),{recursive:true})
 // The asset binding can omit Content-Length inside the Worker, even when
 // the outer HTTP response sets it. Keep the seekable size next to the file.

@@ -24,3 +24,7 @@ Keep binary indexes and weights intact during packaging to preserve their checks
 ## Materials in the interface
 
 `Resources/explore-index.js`, `Resources/data.js`, `Resources/plot-words.js` and `Resources/NekoPlots.bin` use directory references from [JKAnime](https://jkanime.net/) alongside the inputs described in the tools. The image embedded in `Resources/roof.css` and screenshots in `Web/assets/` present the application. The covers and stills shown belong to their owners and fall outside the code's MIT license.
+
+## Mac updates
+
+Distribution builds embed [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1) from its official distribution. The build copies the full upstream license and dependency notices to `Neko.app/Contents/Resources/Sparkle.LICENSE`. Retain those notices in redistributions.

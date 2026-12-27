@@ -1,8 +1,18 @@
-# Neko for iPhone · 10.9.3
+# Neko for iPhone · 10.10.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
 Choose English or Spanish on the welcome screen or in **Preferences → General → App language**. Each device remembers its own choice. Live Activities use the language of the app when playback starts.
+
+## Updates
+
+Starting in 10.10.0 (build 15), Neko checks for releases when you open or return to the app. It reuses a successful check for six hours and waits 15 minutes before retrying a failed check. Notices wait until you finish watching and close other panels. Tap a notice for instructions, a 24-hour reminder or **Skip this build**. Dismissing the notice also postpones it for 24 hours. A newer build can still appear.
+
+Open **Preferences → General → Neko updates** to turn automatic checks off on this iPhone. **Check now** works even if you turned checks off or skipped a build. The check reads [public release metadata](https://neko.akadoshingames.co/updates/iphone.json) without sending profiles, account keys or viewing history.
+
+Install this first update using the [iPhone instructions](https://neko.akadoshingames.co/en/#iphone). For Xcode builds, keep your signing team and bundle ID. If someone registered the device for you, ask them for the new build. Neko never installs executable code itself.
+
+For maintainers, the project setting `NEKO_PHONE_CHANNEL` defaults to `local` for Xcode, Simulator and registered devices. Only set `appstore` or `testflight` for a corresponding distribution. Publish the matching `appStoreID` or `testFlightCode` in the feed once the build is available there. Neko constructs the Apple link from that identifier and suppresses notices if it is missing.
 
 ## Continue on another device
 
@@ -54,6 +64,8 @@ If **Delete old keys** appears, use it to remove keys earlier versions stored fo
 - Sync is optional and independent for each profile. Downloads remain on the device. The catalog includes adult sources. Browsing contacts external services. The original code is available under MIT. The data retains the licenses listed in **Resources**.
 
 ## Tests
+
+Run `Tests/PhoneUpdates/run.sh` from the repository root on macOS to verify version comparisons, channel links, cache timing, offline behavior, reminders and opt-out. The simulator test `testUpdateNoticeAndManualCheck` exercises both languages with a local fixture.
 
 With the **Neko** scheme and an empty test simulator, press **⌘U**. Tests cover tabs, search, Watch Together, the calendar, scenes, Downloads, Mika, widget links and rotation. Automated navigation tests run without connecting paid providers.
 

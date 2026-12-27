@@ -1,3 +1,10 @@
+# Neko 10.10.0
+
+- **Mac** checks for signed updates while running and normally installs them when you quit. Change either preference in the Neko menu. Scheduled notices wait until playback ends.
+- **Coming from 10.9.3 or earlier?** Quit Neko and replace the app in Applications once. This initial download still has a local Mac signature and is not notarized by Apple. Follow the [illustrated guide](https://neko.akadoshingames.co/en/#instalar-mac) and verify the ZIP.
+- **iPhone** shows an optional update notice with controls to check now, defer or skip a release. The current download is a project for Xcode. The simulator ZIP cannot be installed on a real phone.
+- **Website** includes new guides and synchronized version information in Spanish and English.
+
 # Neko 10.9.3
 
 - Choose a profile by its avatar. Use Edit profiles to change a name, character or color without switching profiles. Cancel returns to the chooser. The account view distinguishes profiles on this device from profiles in the cloud.

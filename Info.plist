@@ -17,9 +17,31 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>10.9.3</string>
+	<string>10.10.0</string>
 	<key>CFBundleVersion</key>
-	<string>60</string>
+	<string>61</string>
+	<key>SUFeedURL</key>
+	<string>https://neko.akadoshingames.co/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>Ij2wH1rfH4HHJgUlx2wg9slumC7uuw7F7M+Azo08MeM=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>21600</integer>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+	<key>SUSignedFeedFailureExpirationInterval</key>
+	<integer>0</integer>
+	<key>SUShowReleaseNotes</key>
+	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.entertainment</string>
 	<key>LSMinimumSystemVersion</key>

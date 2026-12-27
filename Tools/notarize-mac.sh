@@ -32,11 +32,13 @@ xcrun notarytool history --keychain-profile "$profile" --output-format json >/de
 
 stage=$(mktemp -d "$destination/.neko-notary.XXXXXXXX")
 trap 'rm -r -- "$stage"' EXIT
-NEKO_TEST=0 /bin/zsh "$root/build.command" "$stage"
+NEKO_RELEASE_BUILD=1 NEKO_TEST=0 /bin/zsh "$root/build.command" "$stage"
 app="$stage/Neko.app"
 helper="$app/Contents/Helpers/NekoService"
 [[ -x $helper ]] || fail 'The release helper is missing.'
-for item in "$helper" "$app"; do
+framework="$app/Contents/Frameworks/Sparkle.framework"
+sparkle="$framework/Versions/B"
+for item in "$sparkle"/XPCServices/*.xpc "$sparkle/Autoupdate" "$sparkle/Updater.app" "$framework" "$helper" "$app"; do
   codesign --force --sign "$identity" --options runtime --timestamp "$item"
   codesign --verify --strict --verbose=2 "$item"
 done

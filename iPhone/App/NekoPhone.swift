@@ -57,6 +57,8 @@ private struct PhoneScreen: View {
     @StateObject private var downloads = OfflineController()
     @StateObject private var duo = PhoneRooms()
     @StateObject private var watching = NowWatching()
+    @StateObject private var updates = PhoneUpdates.make()
+    @StateObject private var updateEntry = PhoneUpdateEntry()
     @State private var requested: PocketLink?
     @State private var started = false
     @State private var chooseOutput = false
@@ -64,6 +66,11 @@ private struct PhoneScreen: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var direction
+
+    private var canCheckForUpdates: Bool {
+        phase == .active && browser.ready && !browser.watching && browser.activeChannel == nil &&
+        !downloads.showing && !duo.showing && !chooseOutput && !updateEntry.showing && updates.automatic
+    }
 
     private var provider: Binding<Browser.ChannelRequest?> {
         Binding(get:{browser.activeChannel},set:{ if $0 == nil, let request=browser.activeChannel {browser.closeChannel(request)} })
@@ -74,6 +81,11 @@ private struct PhoneScreen: View {
             ZStack {
                 Color("Ink").ignoresSafeArea()
                 PhoneWeb(web:browser.view).ignoresSafeArea()
+                if canCheckForUpdates, updateEntry.browsing, let release = updates.notice {
+                    PhoneUpdateNotice(updates:updates,release:release) { updateEntry.showing = true }
+                        .padding(.bottom,geometry.size.width > 559 && geometry.size.height < 501 ? 10 : 70)
+                        .frame(maxHeight:.infinity,alignment:.bottom)
+                }
                 if !browser.ready {
                     VStack(spacing:22) {
                         Image("Logo").resizable().scaledToFit().frame(width:84,height:84).accessibilityLabel("Neko")
@@ -105,8 +117,13 @@ private struct PhoneScreen: View {
             duo.attach(browser)
             browser.attachHousehold(duo.room)
             watching.attach(to:browser)
+            updateEntry.attach(to:browser)
             browser.onDisplay = {event in if case .open = event { chooseOutput = true } }
             browser.start()
+        }
+        .task(id:canCheckForUpdates) {
+            guard canCheckForUpdates else {return}
+            await updates.check(manual:false,english:NekoLanguage.isEnglish)
         }
         .onOpenURL {url in
             guard let link=PocketLink(url:url) else {return}
@@ -116,6 +133,7 @@ private struct PhoneScreen: View {
         .onChange(of:browser.watching) { _,watching in
             if !watching {UIApplication.shared.isIdleTimerDisabled = false;self.watching.finish()}
             if watching {
+                updateEntry.showing = false
                 try? AVAudioSession.sharedInstance().setCategory(.playback,mode:.moviePlayback,options:[])
             } else {
                 chooseOutput = false
@@ -135,6 +153,9 @@ private struct PhoneScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
             Task {await Knowledge.shared.releaseVectors()}
+        }
+        .sheet(isPresented:$updateEntry.showing) {
+            PhoneUpdateView(updates:updates)
         }
         .sheet(isPresented:$downloads.showing,onDismiss:{downloads.dismissProposal()}) {
             if let shelf=downloads.shelf {
@@ -170,6 +191,7 @@ private struct PhoneScreen: View {
         guard browser.ready, let requested else {return}
         self.requested = nil
         guard !browser.watching, browser.activeChannel == nil else {return}
+        if updateEntry.showing {updateEntry.showing = false}
         if duo.showing {duo.showing = false}
         if downloads.showing {downloads.showing = false}
         switch requested {

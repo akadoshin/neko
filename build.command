@@ -10,6 +10,16 @@ mkdir -p "$bundle/Contents/"{MacOS,Resources}
 cp Info.plist "$bundle/Contents/"
 cp -R Resources/. "$bundle/Contents/Resources/"
 opts=(-O)
+if [[ ${NEKO_RELEASE_BUILD:-0} == 1 && ${NEKO_TEST:-0} != 1 ]]; then
+  sdk=$(Tools/sparkle.sh)
+  mkdir -p "$bundle/Contents/Frameworks"
+  ditto "$sdk/Sparkle.framework" "$bundle/Contents/Frameworks/Sparkle.framework"
+  cp "$sdk/LICENSE" "$bundle/Contents/Resources/Sparkle.LICENSE"
+  opts+=(-D NEKO_UPDATES -F "$sdk" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+else
+  # Development builds and forks never replace themselves with the public release.
+  /usr/libexec/PlistBuddy -c 'Delete :SUFeedURL' -c 'Delete :SUPublicEDKey' "$bundle/Contents/Info.plist"
+fi
 if [[ ${NEKO_TEST:-0} == 1 ]]; then
   plutil -replace CFBundleIdentifier -string local.neko.jkanime.test "$bundle/Contents/Info.plist"
   opts=(-D CHECKS Tests/*.swift)

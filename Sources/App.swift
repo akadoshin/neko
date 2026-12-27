@@ -26,6 +26,9 @@ import SwiftUI
     @StateObject private var downloads=OfflineController()
     @StateObject private var duo=DuoRoom()
     @StateObject private var duoWindow=DuoWindow()
+    #if NEKO_UPDATES
+    @StateObject private var updates = MacUpdates()
+    #endif
     private func showDuo(){
         duoWindow.show(duo,on:tv.controlScreen ?? b.view.window?.screen)
         b.duoEvent(["kind":"read"])
@@ -58,6 +61,12 @@ import SwiftUI
         Window("Neko", id:"neko") {
             Shell(b:b)
                 .environment(\.locale, Locale(identifier: language))
+                #if NEKO_UPDATES
+                .onAppear { updates.start() }
+                .onChange(of: b.watching || duo.active || b.presenting || b.wireless, initial: true) { _, busy in
+                    updates.setBusy(busy)
+                }
+                #endif
                 #if !CHECKS
                 .onAppear { attachDuo();tv.attach(b);downloads.attach(b);deskWindow.show(showDesk,browser:b) }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in downloads.shutdown();tv.close();duo.leave();duoWindow.reset() }
@@ -72,6 +81,9 @@ import SwiftUI
         .defaultSize(width:1280, height:805)
         .windowResizability(.contentMinSize)
         .commands {
+            #if NEKO_UPDATES
+            UpdateCommands(updates: updates, language: language)
+            #endif
             CommandGroup(replacing:.newItem) {}
             CommandMenu(NekoLanguage.text("Playback", language:language)) {
                 Button(NekoLanguage.text("Open Downloads", language:language)){b.command("downloads")}

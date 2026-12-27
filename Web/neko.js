@@ -127,10 +127,10 @@
     quick.removeAttribute('download')
     quick.href='#iphone'
     $('use',quick).setAttribute('href','#phone')
-    const version=$('#meta span').textContent.split(' ').at(-1)
+    const version=config.version
     localize(()=>{
       $('span',quick).textContent=t('Neko para iPhone','Neko for iPhone')
-      $('#meta').textContent=t('Versión ','Version ')+version+' · iOS 17+ · '+t('Requiere Xcode en Mac','Requires Xcode on Mac')
+      $('#meta').textContent=(version?t('Versión ','Version ')+version+' · ':'')+'iOS 17+ · '+t('Requiere Xcode en Mac','Requires Xcode on Mac')
     })
   }
   const menu=$('.menu'), links=$('#links'), choose=$('#choose'), options=$('#options')

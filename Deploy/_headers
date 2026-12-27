@@ -8,6 +8,10 @@
   Cache-Control: no-cache, must-revalidate
   X-Robots-Tag: noindex
 
+/updates/*
+  Cache-Control: no-cache, must-revalidate, no-transform
+  X-Robots-Tag: noindex
+
 /assets/screens/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

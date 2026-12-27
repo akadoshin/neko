@@ -61,7 +61,25 @@
       document.activeElement.blur()
     }
   }
+  const updates=action=>globalThis.webkit?.messageHandlers?.nekoUpdates?.postMessage({
+    action,session:globalThis.nekoSession,profileID:globalThis.profileBook?.active
+  })
+  const search=document.getElementById('searchbox')
+  function updateVisibility(){
+    updates(host.childElementCount||search?.classList.contains('expanded')?'busy':'browsing')
+  }
+  if(search)new MutationObserver(updateVisibility).observe(search,{attributes:true,attributeFilter:['class']})
   function settings(panel){
+    const general=panel.querySelector('#nf-section-0')
+    if(general&&globalThis.webkit?.messageHandlers?.nekoUpdates){
+      const button=document.createElement('button'),label=document.createElement('span')
+      button.type='button'
+      button.className='nj-link'
+      label.textContent=globalThis.NekoLocale?.english?'Neko updates':'Actualizaciones de Neko'
+      button.append(globalThis.nekoIcon('refresh',21),label,globalThis.nekoIcon('right',17))
+      button.addEventListener('click',event=>{if(event.isTrusted)updates('preferences')})
+      general.append(button)
+    }
     panel.setAttribute('aria-modal','true')
     const tabs=panel.querySelector('.nf-categories')
     tabs.setAttribute('aria-orientation','horizontal')
@@ -116,6 +134,7 @@
     if(document.activeElement?.matches(field))document.activeElement.blur()
   }
   function mount(){
+    updateVisibility()
     const next=[...host.children].find(n=>n.matches(panels))
     if(panel===next)return
     observer?.disconnect()

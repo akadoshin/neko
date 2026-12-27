@@ -35,6 +35,8 @@
 	<string>Neko uses your local network to create or join a Watch Together room.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NekoUpdateChannel</key>
+	<string>$(NEKO_PHONE_CHANNEL)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -13,7 +13,8 @@ const folder=t('Aplicaciones','Applications'), downloads=t('Descargas','Download
 const lights='<div class="lights line"><i></i><i></i><i></i></div>'
 const glyph=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
 const app='<img class="app" src="../../Web/assets/mark.svg">'
-const zipName=window.NEKO_SITE.files.mac
+// Finder abbreviates the version in the illustration. The ZIP picker shows the full release name.
+const zipName='Neko-…-Mac.zip'
 const files=[
   ['M3 6h7l2 2h9v12H3z',t('Escritorio','Desktop')],
   ['M5 20l10-17M10 4l9 16M2 15h20',folder],

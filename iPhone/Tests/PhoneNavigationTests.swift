@@ -10,6 +10,7 @@ final class PhoneNavigationTests: XCTestCase {
         device.orientation = .portrait
         defer {device.orientation = .portrait}
         let app=XCUIApplication()
+        app.launchArguments = ["-NekoUpdates.disabled", "YES"]
         app.launch()
         let web=app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout:20))
@@ -112,6 +113,7 @@ extension PhoneNavigationTests {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-NekoUpdates.disabled", "YES"]
         app.launch()
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout:20))
@@ -135,6 +137,57 @@ extension PhoneNavigationTests {
         open("resume")
         let downloads=web.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Descargas'")).firstMatch
         XCTAssertTrue(downloads.waitForExistence(timeout:8))
+        #endif
+    }
+}
+
+extension PhoneNavigationTests {
+    @MainActor func testUpdateNoticeAndManualCheck() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("The release fixture is available only in the simulator.")
+        #else
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-NekoLanguage", "en", "-NekoUpdateFixture"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 20))
+        let welcome = web.buttons["Skip"].firstMatch
+        let notice = app.buttons["neko.update.notice"].firstMatch
+        if welcome.waitForExistence(timeout: 4) {
+            XCTAssertFalse(notice.exists)
+            welcome.tap()
+        }
+        XCTAssertTrue(notice.waitForExistence(timeout: 12))
+        XCTAssertTrue(notice.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        notice.tap()
+        let title = app.navigationBars["Neko updates"]
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Neko 99.1.0 (42) is available"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["neko.update.instructions"].firstMatch.isHittable)
+        app.buttons["Skip this build"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(notice.exists)
+        app.terminate()
+        app.launchArguments = ["-NekoLanguage", "es", "-NekoUpdateFixture"]
+        app.launch()
+        let profile = web.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Perfil y preferencias'")).firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 15))
+        profile.tap()
+        let row = web.buttons["Actualizaciones de Neko"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        if !row.isHittable { web.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Actualizaciones de Neko"].waitForExistence(timeout: 6))
+        let automatic = app.switches["Buscar automáticamente"].firstMatch
+        XCTAssertTrue(automatic.waitForExistence(timeout: 5))
+        if !automatic.isHittable { app.swipeUp() }
+        automatic.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(automatic.value as? String, "0")
+        app.buttons["Buscar ahora"].tap()
+        XCTAssertTrue(app.staticTexts["Neko 99.1.0 (42) está disponible"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Omitir esta compilación"].exists)
+        app.buttons["Listo"].tap()
         #endif
     }
 }

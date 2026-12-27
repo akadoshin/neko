@@ -1,4 +1,4 @@
-# Neko 10.9.3 for Mac
+# Neko 10.10.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -494,7 +494,7 @@ Use Xcode or its command line tools with the macOS SDK. Run these commands from 
 open dist/Neko.app
 ```
 
-The app uses SwiftUI and WebKit without external packages. Its local signature does not include distribution notarization. Generate the icon in the Icon directory with `swift NekoIcon.swift`. To update it, copy `Neko.icns` to Resources before rebuilding.
+The app uses SwiftUI and WebKit. Distribution builds also embed the pinned Sparkle framework for [signed updates](Updates.md). Its local signature does not include distribution notarization. Generate the icon in the Icon directory with `swift NekoIcon.swift`. To update it, copy `Neko.icns` to Resources before rebuilding.
 
 [Design.md](Design.md) describes provider images, the logo, icons and interface motion.
 
@@ -515,7 +515,7 @@ security find-identity -v -p codesigning
 NEKO_DEVELOPER_ID='<fingerprint>' NEKO_NOTARY_PROFILE='<profile>' Tools/notarize-mac.sh artifacts
 ```
 
-The script builds a fresh app, signs the helper and bundle with hardened runtime and secure timestamps, submits a ZIP to Apple and prints the notary log. It staples the ticket to the app, repackages it and checks an extracted copy with Gatekeeper. Only a successful run creates `artifacts/Neko-<version>-Mac.zip`. Use a fresh version for publication, review the log and [regenerate the website and checksums](Web-guide.md). The script never overwrites an existing release or publishes files.
+The script builds a fresh app, signs the nested Sparkle components, helper and bundle with hardened runtime and secure timestamps, submits a ZIP to Apple and prints the notary log. It staples the ticket to the app, repackages it and checks an extracted copy with Gatekeeper. Only a successful run creates `artifacts/Neko-<version>-Mac.zip`. Use a fresh version for publication, review the log and [regenerate the website and checksums](Web-guide.md). The script never overwrites an existing release or publishes files.
 
 ## Integration tests
 

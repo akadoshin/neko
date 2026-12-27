@@ -8,6 +8,8 @@ const root=new URL(process.argv[2])
 const zip=path.resolve(process.argv[3])
 const run=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'neko-guide-'))
 const name = path.basename(zip)
+const version = /^Neko-(\d+\.\d+\.\d+)-Mac\.zip$/.exec(name)?.[1]
+assert(version,'Expected the versioned Mac release ZIP')
 const checksumList = fs.readFileSync(path.join(path.dirname(zip),'SHA256SUMS.txt'),'utf8')
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 assert(checksumList.includes(sha256(zip)+'  '+name),'Fixture must match release checksum')
@@ -250,11 +252,23 @@ async function test(b,engine,lang,sources){
 
     await enter('instalar-mac')
     await wait('verify')
+    const label=(lang==='en'?'Version ':'Versión ')+version
+    assert.deepEqual(await p.locator('[data-version]').allTextContents(),[label,label])
+    assert.equal(await p.locator('#zip-status').innerText(),name)
+    const targets=await p.locator('a[data-file=mac]').evaluateAll(links=>links.map(link=>link.href))
+    assert(targets.length>=4&&targets.every(url=>new URL(url).pathname.endsWith('/'+name)))
+    assert.equal(await p.locator('#descargas #iphone a[data-file=phone]').count(),1)
     await measure('verify')
     await verify(zip,'match')
     for(const step of steps){
       await advance(step)
       await measure(step)
+      if(step==='move'){
+        const instructions=await screen(step).innerText()
+        assert.match(instructions,/10\.9\.3/)
+        assert.match(instructions,/Sparkle/)
+        assert.match(instructions,lang==='en'?/Neko → Check for Updates…/:/Neko → Buscar actualizaciones…/)
+      }
       if(step==='privacy')assert.match(await guide.innerText(),lang==='en'?/Privacy (?:&|and) Security/i:/Privacidad y seguridad/i)
       if(step==='allow')await checkFAQ()
     }

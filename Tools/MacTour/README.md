@@ -1,6 +1,6 @@
 # Mac installation tour
 
-The tour illustrates macOS using local HTML and CSS. The website and video share chapter IDs, copy and timing in [mac-steps.js](../../Web/assets/mac-steps.js).
+The tour illustrates macOS using local HTML and CSS. The website and video share chapter IDs, copy and timing in [mac-steps.js](../../Web/assets/mac-steps.js). The illustration abbreviates the version as `Neko-…-Mac.zip`. The live guide shows the full filename, so a version bump alone does not require rendering the film again.
 
 Use Node.js 22+, FFmpeg with libx264, ffprobe and `playwright-core` with Chromium installed. From the repository root, run
 

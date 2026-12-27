@@ -1,4 +1,4 @@
-# Neko 10.9.3
+# Neko 10.10.0
 
 [Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
@@ -13,6 +13,12 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 [Watch the 54-second guide](https://neko.akadoshingames.co/?lang=en#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/?lang=es#video-mac)
 
 The current public Mac ZIP uses a local signature and has no Apple notarization ticket. The [interactive Mac guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) can check your ZIP locally. If macOS says it could not verify Neko, review the [specific warning](https://neko.akadoshingames.co/?lang=en#aviso-mac). Stop if the checksum differs, the source is uncertain or macOS reports damage or malware. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+## Keeping Neko current
+
+If you have version 10.9.3 or earlier, quit Neko and replace the app in Applications once. Starting in 10.10.0, the Mac release checks for signed updates every six hours while running. It normally installs them when you quit. Use **Neko → Check for Updates…** or change **Automatic Updates** in the same menu. Developer builds keep their own code. On iPhone, open **Preferences → General → Neko updates** for the latest build and installation options.
+
+See [release and recovery instructions](Updates.md) for publishing, security and platform limits.
 
 ## Build from source
 

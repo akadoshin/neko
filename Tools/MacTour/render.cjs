@@ -16,7 +16,7 @@ const output = path.join(root, 'Web/assets/mac')
 // Give the HTML and bundled fonts a single origin without starting a server.
 async function localAsset(route) {
   const url = new URL(route.request().url())
-  if (url.origin !== 'https://tour.invalid' || !/^\/(Tools\/MacTour\/|Web\/assets\/|Web\/config\.js$)/.test(url.pathname)) {
+  if (url.origin !== 'https://tour.invalid' || !/^\/(Tools\/MacTour\/|Web\/assets\/)/.test(url.pathname)) {
     return route.abort()
   }
   const file = path.resolve(root, '.' + decodeURIComponent(url.pathname))
