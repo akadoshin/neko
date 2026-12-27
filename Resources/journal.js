@@ -204,7 +204,142 @@
       return {box,warning,commit,input}
     }
     const known=()=>NekoExplore.index().filter(safe)
-    function open(show=null,ctx=null){
+    function accountPanel(container){
+      const account=api.account?.()
+      if(!account)return
+      const section=el('section','nj-account'),title=el('h3'),status=hint(''),body=el('div','nj-account-options')
+      const label=el('span'),art=el('span','nj-emblem')
+      art.setAttribute('aria-hidden','true')
+      art.append(icon('platforms',32),icon('glint',17))
+      const profile=globalThis.profileBook?.profiles?.find(p=>p.id===globalThis.profileBook.active)
+      title.append(art,label)
+      status.setAttribute('role','status')
+      section.setAttribute('aria-label','Cuenta Neko')
+      section.append(title,status,body)
+      container.append(section)
+      let previous='',expiry=0,mode='',alive=true
+      const command=(name,fn,glyph,style='')=>{
+        const n=action(name,()=>{if(!account.status.busy)fn()},glyph)
+        if(style)n.classList.add(style)
+        return n
+      }
+      const row=(...buttons)=>{
+        const r=el('div','nj-actions')
+        r.append(...buttons)
+        body.append(r)
+      }
+      const hide=()=>{
+        clearTimeout(expiry)
+        for(const field of body.querySelectorAll('input,textarea'))field.value=''
+      }
+      const render=(page='',focus=true)=>{
+        hide()
+        mode=page
+        body.replaceChildren()
+        const accountState=account.status
+        const cancel=command('Volver',()=>render(),'close')
+        const name=profile?.name||'este perfil'
+        const about='Se cifran la lista, gustos, filtros sin texto y ajustes de catálogo y avance de «'+name+'».'
+        const rememberText=!state.remember?' Historial y escenas en pausa.':
+          ' También progreso, escenas y aperturas.'+(state.learning?' Mika recuerda lo que dejas pendiente.':' El aprendizaje está desactivado aquí.')
+        if(!accountState.ready){
+          if(accountState.code)row(command('Reintentar',()=>account.run('status'),'refresh'))
+        }else if(page==='create'||page==='link'){
+          const create=page==='create'
+          body.append(el('strong','',create?'Crear una cuenta para «'+name+'»':'Combinar con «'+name+'»'),hint(about+rememberText),
+            hint('Los cambios y borrados llegan a todos tus equipos. Chats, vídeos, claves, permisos y títulos para adultos quedan fuera.'))
+          const input=el('input','nj-file')
+          if(create){
+            body.append(hint('Guarda una copia privada de la clave del llavero. Sin ella ni un equipo conectado no podrás recuperar la cuenta.'))
+          }else{
+            body.append(hint('Se unirán las listas y se usarán los ajustes de la cuenta y el progreso más reciente.'))
+            input.type='password'
+            input.autocapitalize='none';input.autocomplete='off';input.spellcheck=false
+            input.setAttribute('autocorrect','off')
+            input.placeholder='Pega la clave de tu otro equipo'
+            input.setAttribute('aria-label','Clave de recuperación')
+            input.maxLength=96
+            body.append(input)
+          }
+          const submit=command(create?'Crear y sincronizar':'Vincular y combinar',()=>{
+            if(create){account.run('create');return}
+            const key=input.value.trim()
+            if(!/^neko1-[\w-]{43}$/.test(key)){
+              input.setAttribute('aria-invalid','true')
+              status.textContent='Introduce la clave completa que empieza por neko1-.'
+              input.setCustomValidity(status.textContent)
+              input.reportValidity()
+              input.focus()
+              return
+            }
+            input.removeAttribute('aria-invalid')
+            input.value=''
+            account.run('link',{key})
+          },'check','nj-primary')
+          input.oninput=()=>{input.setCustomValidity('');input.removeAttribute('aria-invalid')}
+          input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit.click()}
+          row(submit,cancel)
+        }else if(page==='erase'||page==='unlink'){
+          const erase=page==='erase'
+          body.append(el('strong','',erase?'¿Eliminar la cuenta de todos tus equipos?':'¿Desconectar «'+name+'»?'),
+            hint(erase?'La copia de la nube se borrará definitivamente y la clave dejará de funcionar. Las bibliotecas locales se conservan.':'Se quitará la clave de este equipo. Conserva una copia privada antes de continuar. Los datos locales y la cuenta seguirán disponibles.'))
+          row(cancel,command(erase?'Eliminar definitivamente':'Desconectar este equipo',()=>account.run(page,{confirm:true}),'clear','nj-danger'))
+        }else if(page==='reveal'){
+          body.append(hint('Esta clave da acceso a toda la cuenta. No la compartas con otras personas. Se ocultará en 45 segundos.'))
+          const field=el('textarea','nj-file nj-secret')
+          field.rows=globalThis.nekoPhone||window.innerWidth<560?3:2
+          field.readOnly=true;field.autocomplete='off';field.spellcheck=false
+          field.setAttribute('aria-label','Clave privada de recuperación')
+          field.onclick=()=>field.select()
+          body.append(field)
+          if(!globalThis.nekoPhone)body.append(hint('El portapapeles universal del Mac puede compartir la clave con tus otros equipos.'))
+          row(command('Copiar clave',()=>account.run('copy'),'deck','nj-primary'),command('Ocultar',()=>render(),'eyeOff'))
+          account.run('reveal').then(key=>{
+            if(!alive||!field.isConnected||mode!=='reveal'||document.hidden)return
+            if(!key){render();return}
+            field.value=key
+            expiry=setTimeout(()=>render('',false),45000)
+            field.focus();field.select()
+          })
+        }else if(accountState.linked){
+          body.append(hint(about+rememberText))
+          row(command('Sincronizar ahora',()=>account.run('sync'),'refresh','nj-primary'),
+            command('Ver clave privada',()=>render('reveal'),'eye'))
+          row(command('Desconectar',()=>render('unlink'),'platforms','nj-quiet'),
+            command('Eliminar cuenta',()=>render('erase'),'clear','nj-quiet'))
+        }else{
+          body.append(hint('Continúa en tu Mac o iPhone con una cuenta cifrada para «'+name+'». Puedes vincular otro equipo con tu clave privada, sin usar un correo.'))
+          row(command('Crear cuenta',()=>render('create'),'plus','nj-primary'),command('Ya tengo una clave',()=>render('link'),'shield'))
+        }
+        if(focus){
+          const prompt=body.querySelector('strong')
+          if(prompt)prompt.tabIndex=-1
+          ;(prompt||body.querySelector('button'))?.focus({preventScroll:true})
+          section.scrollIntoView({block:'start',behavior:'instant'})
+        }
+      }
+      const update=info=>{
+        const position=[info.ready,info.linked,!info.ready&&!!info.code].join('-')
+        const last=info.updated?new Date(info.updated).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''
+        section.dataset.linked=String(info.linked)
+        label.textContent=info.linked?'Cuenta de '+(profile?.name||'Neko'):'Cuenta Neko'
+        status.classList.toggle('nj-error',!!info.code)
+        status.textContent=info.busy?(mode==='reveal'?'Accediendo al llavero…':'Actualizando…'):info.message||
+          (info.linked?(last?'Última sincronización · '+last:'Primera sincronización pendiente'):'Solo en este equipo')
+        if(previous!==position){previous=position;render('',false)}
+        for(const button of body.querySelectorAll('button'))button.setAttribute('aria-disabled',String(info.busy))
+      }
+      const off=account.subscribe(update)
+      const conceal=()=>{if(mode==='reveal')render('',false);else if(mode==='link'&&document.hidden)hide()}
+      document.addEventListener('visibilitychange',conceal)
+      window.addEventListener('blur',conceal)
+      return ()=>{
+        alive=false;hide();off()
+        document.removeEventListener('visibilitychange',conceal)
+        window.removeEventListener('blur',conceal)
+      }
+    }
+    function open(show=null,ctx=null,sync=false){
       const {d,body}=modal(show?'Ruta de saga':'Mi bitácora')
       const tabs=el('div','nj-tabs'),content=el('section','nj-page')
       tabs.setAttribute('role','group')
@@ -212,10 +347,12 @@
       globalThis.NekoWelcome?.navigate(tabs)
       body.before(tabs)
       body.append(content)
-      let revision=0,budget=60
+      let revision=0,budget=60,leave
+      d.addEventListener('close',()=>leave?.(),{once:true})
       function tab(label,draw,glyph){
         const b=action(label,()=>{
           for(const c of tabs.children)c.setAttribute('aria-pressed',String(c===b))
+          leave?.();leave=null
           body.scrollTop=0
           content.setAttribute('aria-label',label)
           content.replaceChildren()
@@ -380,20 +517,30 @@
           select.onchange=draw;draw()
         },'history')
         tab('Sincronizar',()=>{
-          content.append(el('h3','','Tu perfil en otro dispositivo'),hint('Exporta un archivo privado con tu progreso, lista, escenas y gustos. Al importarlo, puedes revisar el resumen antes de combinar los perfiles. Se conserva el progreso más reciente.'),hint('El archivo contiene datos personales. Excluye claves, conversaciones, vídeos y títulos para adultos.'),
+          leave=accountPanel(content)
+          content.append(el('h3','nj-files','Transferir por archivo'),hint('Exporta un archivo privado con tu progreso, lista, escenas y gustos. Al importarlo, puedes revisar el resumen antes de combinar los perfiles. Se conserva el progreso más reciente.'),hint('El archivo contiene datos personales. Excluye claves, conversaciones, vídeos y títulos para adultos.'),
             action('Exportar perfil',()=>api.export(JSON.stringify(snapshot(state,remember))),'download'),
             ...picker('.json,application/json',6000000,(str,feedback)=>{
               const input=JSON.parse(str),next=merge(state,input,remember)
               const saved=next.saved.length,history=next.history.length
               feedback.textContent='Al combinar tendrás '+saved+(saved===1?' título guardado':' títulos guardados')+' y '+history+(history===1?' registro de progreso.':' registros de progreso.')
               const confirm=action('Combinar con este perfil',()=>{
-                Object.assign(state,next);shelf.reset(next.history);persist();api.refresh();d.close();api.notice('Perfil combinado')
+                try{
+                  const current=merge(state,input,remember)
+                  Object.assign(state,current);shelf.reset(current.history);persist();api.refresh();d.close();api.notice('Perfil combinado')
+                }catch{feedback.textContent='El perfil cambió. Vuelve a comprobar el espacio disponible.'}
               },'check')
               confirm.classList.add('nj-merge');content.append(confirm)
             }))
-        },'history')
+        },'refresh')
       }
-      tabs.firstChild.click()
+      const chosen=sync?tabs.lastChild:tabs.firstChild
+      chosen.click()
+      if(sync){
+        tabs.scrollLeft=tabs.scrollWidth
+        chosen.focus({preventScroll:true})
+        d.addEventListener('close',()=>document.getElementById('profile')?.focus(),{once:true})
+      }
     }
     function sceneEditor(body,d,row,instant,length){
       const rail=el('div','nj-timeline')

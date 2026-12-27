@@ -15,6 +15,13 @@
   const romaji=s=>s.replace(/ou|oo/g,'o').replace(/uu/g,'u')
   const format=s=>({tv:'series',serie:'series',series:'series',anime:'series',tvanime:'series',tvshort:'series',movie:'movie',pelicula:'movie',film:'movie',especial:'special',special:'special',tvspecial:'special',ova:'ova',ona:'ona'})[compact(fold(s))]
   const aliases=r=>[r.title,r.originalTitle,...array(r.aliases),...array(r.synonyms)]
+  // Prefiltro necesario, nunca suficiente. Un bit por clase de carácter conserva
+  // las transposiciones, el romaji y los candidatos con una o dos ediciones.
+  function mask(text){
+    let bits=0
+    for(let i=0;i<text.length;i++)bits|=1<<(text.charCodeAt(i)&31)
+    return bits
+  }
   function entry(item){
     const names=[],unique=new Set()
     for(const title of aliases(item)){
@@ -22,12 +29,57 @@
       const words=fold(title),text=compact(words)
       if(!text||unique.has(text))continue
       unique.add(text)
-      names.push({text,words,label:title,roman:romaji(text)})
+      names.push({text,words,label:title,roman:romaji(text),bits:mask(text)})
     }
     const studio=fold(item.studio)
     const sequel=/\b(?:\d+(?:nd|rd|th) season|(?:season|part|cour|temporada) [2-9]\d*|final season)\b/i.test(item.title)
-    return {item,names,studio,studioKey:compact(studio),kind:format(item.format||item.type),public:safe(item),sequel}
+    const bits=names.reduce((bits,n)=>bits|n.bits,mask(studio))
+    return {item,names,bits,studio,studioKey:compact(studio),kind:format(item.format||item.type),public:safe(item),sequel}
   }
+
+  // El servidor aporta referencias entre ediciones y nombres, jamás URLs ni
+  // fichas ejecutables. Solo se enlazan las entradas presentes en este cliente.
+  let graphRows=new Map(),graphBuild=''
+  const graph=Object.freeze({
+    get build(){return graphBuild},
+    install(value,rows){
+      if(value?.version!==1||!/^[a-f0-9]{16}$/.test(value.build)||!Array.isArray(value.rows)||
+         !value.rows.length||value.rows.length>8000||!Array.isArray(rows))return false
+      const directory=new Map(rows.filter(r=>usable(r)&&r.source==='jk'&&safe(r)).map(r=>[r.slug,r]))
+      const table=new Map(),seen=new Set(),source=value.rows
+      for(const row of source){
+        if(!Array.isArray(row)||row.length!==5)return false
+        const [slug,year,extras,links,semantic]=row
+        if(typeof slug!=='string'||!/^[a-z0-9][a-z0-9._-]{0,155}$/.test(slug)||seen.has(slug)||
+           !Number.isInteger(year)||year<1900||year>2100||!Array.isArray(extras)||extras.length>5||
+           !Array.isArray(links)||links.length>8||links.length!==new Set(links).size||
+           links.some(i=>!Number.isInteger(i)||i<0||i>=source.length||source[i]===row)||
+           !Number.isInteger(semantic)||semantic<0||semantic>links.length)return false
+        seen.add(slug)
+        const item=directory.get(slug)
+        if(!item||+item.year!==year)continue
+        const names=extras.filter(a=>typeof a==='string'&&a.length<=160&&
+          !/[\p{Cc}\p{Cf}<>@\\]|https?:|www\.|\b(?:hentai|nsfw|porno?|xxx)\b/iu.test(a)&&
+          !globalThis.NekoTaste?.privateMessage(a))
+        table.set(slug,{item,links,extras:names})
+      }
+      if(!table.size)return false
+      for(const record of table.values()){
+        record.links=record.links.map(i=>table.get(source[i][0])?.item).filter(Boolean)
+      }
+      graphRows=table
+      graphBuild=value.build
+      return true
+    },
+    related(item){
+      if(!item||!safe(item)||(item.source||'jk')!=='jk')return []
+      const info=graphRows.get(item.slug)
+      if(!info||item.year&&+info.item.year!==+item.year)return []
+      const kind=format(item.format||item.type)
+      if(kind&&kind!==format(info.item.type))return []
+      return info.links.slice()
+    }
+  })
 
   // Distancia acotada al prefijo. El intercambio de dos letras contiguas cuesta una edición.
   function near(a,b,room,i=0,j=0){
@@ -38,11 +90,18 @@
     return a[i+1]===b[j]&&a[i]===b[j+1]&&near(a,b,room-1,i+2,j+2)||
       near(a,b,room-1,i+1,j+1)||near(a,b,room-1,i+1,j)||near(a,b,room-1,i,j+1)
   }
+  function fits(record,q){
+    let absent=q.required&~record.bits
+    if(absent&&q.edits)absent&=absent-1
+    if(absent&&q.edits>1)absent&=absent-1
+    return !absent
+  }
   function lexical(record,q){
     let best=0,match='',label=''
     const {term,words,roman,parts,edits}=q,n=term.length
     for(let i=0;i<record.names.length;i++){
       const name=record.names[i]
+      if(!fits(name,q))continue
       const x=name.text
       const offset=x.indexOf(term)
       const alias=i!==0
@@ -128,11 +187,27 @@
       const record=base.get(route)
       if(record.public&&Number(record.item.year)===year&&record.kind===kind&&record.names.some(n=>n.text===name))plots.set(id,{record,name})
     }
-    function current(live){
+    let revision='',expanded=null
+    function records(state){
+      if(!graphBuild||!state?.ratingsOnline||!state.assistantAI)return base
+      if(revision!==graphBuild){
+        expanded=new Map(base)
+        for(const {item,extras} of graphRows.values()){
+          if(!extras.length)continue
+          const id=key(item),prior=base.get(id)
+          if(!prior?.public||prior.item.title!==item.title||+prior.item.year!==+item.year)continue
+          const extra=entry({title:item.title,aliases:extras})
+          expanded.set(id,{...prior,names:prior.names.concat(extra.names.slice(1)),bits:prior.bits|extra.bits})
+        }
+        revision=graphBuild
+      }
+      return expanded
+    }
+    function current(live,source=base){
       const records=new Map()
       for(const row of array(live)){
         if(!usable(row)||records.has(key(row)))continue
-        const prior=base.get(key(row))
+        const prior=source.get(key(row))
         if(!prior){records.set(key(row),entry(row));continue}
         const old=prior.item
         const kind=format(row.format||row.type)
@@ -143,7 +218,7 @@
         const item={...old,...row}
         for(const field of ['year','studio','type','genres','aliases','reception','total','runtime'])if(!item[field]||Array.isArray(item[field])&&!item[field].length)item[field]=old[field]
         const extra=old.studio!==item.studio||kind&&!prior.kind||old.title!==row.title||row.originalTitle||row.synonyms?.length||row.aliases?.length&&row.aliases!==old.aliases
-        records.set(key(row),extra?entry({...item,aliases:[...array(old.aliases),...array(item.aliases),old.title]}):{...prior,item,public:safe(item)})
+        records.set(key(row),extra?entry({...item,aliases:[...prior.names.slice(1).map(n=>n.label),...array(item.aliases),old.title]}):{...prior,item,public:safe(item)})
       }
       return records
     }
@@ -158,9 +233,12 @@
       const q={words,term,roman:romaji(term),parts,edits,number:/\d/.test(term)}
       const dated=words.match(/^(.+) ((?:19|20)\d{2})$/)
       const stem=dated&&compact(dated[1])
-      const bias=affinity(context.state),live=current(context.live)
+      const source=records(context.state)
+      const bias=affinity(context.state),live=current(context.live,source)
+      q.required=mask(stem?romaji(stem):q.roman)
       const results=[]
       const visit=record=>{
+        if(!fits(record,q))return
         let hit=lexical(record,q)
         if(dated){
           if(String(record.item.year)===dated[2]){
@@ -172,7 +250,7 @@
         hit.score+=bias(record)
         results.push(hit)
       }
-      for(const [id,record] of base)visit(live.get(id)||record)
+      for(const [id,record] of source)visit(live.get(id)||record)
       for(const [id,record] of live)if(!base.has(id))visit(record)
       results.sort((a,b)=>b.score-a.score)
       const threshold=results[0]?.score>=111?90:results[0]?.score>=70?66:results[0]?.score>=64?62:0
@@ -237,7 +315,7 @@
       }
       return finish(found,limit)
     }
-    return {suggest,resolve}
+    return {suggest,resolve,prime:state=>{records(state)}}
   }
-  globalThis.NekoTypeahead=Object.freeze({create})
+  globalThis.NekoTypeahead=Object.freeze({create,graph})
 })()

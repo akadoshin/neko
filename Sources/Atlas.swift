@@ -15,7 +15,7 @@ actor Atlas {
         let root=FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask).first
         let file=root?.appendingPathComponent(Bundle.main.bundleIdentifier ?? "local.neko.jkanime",isDirectory:true)
             .appendingPathComponent("atlas-v1.json")
-        return Atlas(file:file)
+        return Atlas(file:file,sharedFeeds:true)
         #endif
     }()
 
@@ -50,6 +50,28 @@ actor Atlas {
     private static let maxFile=131_072
     private let session:URLSession
     private let file:URL?
+    private let sharedFeeds:Bool
+    private struct Entry:Codable {let name:String;let date:Int;let episode:Int}
+    private struct Calendar:Decodable {let fetchedAt:Int;let items:[Entry]}
+
+    // Only fixed, public bulletins. Never include profile, searches or credentials.
+    private func bulletin<T:Decodable>(_ path:String,as type:T.Type) async throws -> T {
+        let url=URL(string:"https://neko-api.akadoshingames.co/v1/"+path)!
+        var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:2.5)
+        request.setValue("application/json",forHTTPHeaderField:"Accept")
+        let (bytes,response)=try await session.bytes(for:request)
+        defer{bytes.task.cancel()}
+        guard let http=response as? HTTPURLResponse,http.url==url,http.statusCode==200,
+              http.mimeType=="application/json",http.expectedContentLength<=Int64(Self.maxFile)
+        else{throw URLError(.badServerResponse)}
+        var data=Data()
+        for try await byte in bytes {
+            guard data.count<Self.maxFile else {throw URLError(.dataLengthExceedsMaximum)}
+            data.append(byte)
+        }
+        return try JSONDecoder().decode(type,from:data)
+    }
+
     private let now:@Sendable () -> Date
     private var current:Snapshot?
     private var pending:Task<Snapshot,Error>?
@@ -64,6 +86,17 @@ actor Atlas {
         scheduling=true
         defer{scheduling=false}
         let start=Int(now().timeIntervalSince1970)
+        if sharedFeeds,let page=try? await bulletin("calendar",as:Calendar.self),
+           (start-7200...start+60).contains(page.fetchedAt),page.items.count<=50 {
+            let rows=page.items.filter{ (start...start+604800).contains($0.date) &&
+                (1...100000).contains($0.episode) && Self.clean($0.name,max:160)==$0.name && !Self.explicit($0.name) }
+            if !rows.isEmpty {
+                let result=String(decoding:try JSONEncoder().encode(rows),as:UTF8.self)
+                calendarCache=(now(),result)
+                return result
+            }
+        }
+        try Task.checkCancellation()
         let query="""
         query NekoCalendar($start:Int,$end:Int) {
           Page(page:1,perPage:50) {
@@ -87,7 +120,6 @@ actor Atlas {
             guard data.count<131072 else {throw URLError(.dataLengthExceedsMaximum)}
             data.append(byte)
         }
-        struct Entry:Encodable {let name:String;let date:Int;let episode:Int}
         guard let response=try JSONSerialization.jsonObject(with:data) as? [String:Any],
               let body=response["data"] as? [String:Any],let page=body["Page"] as? [String:Any],
               let events=page["airingSchedules"] as? [[String:Any]] else{throw URLError(.cannotParseResponse)}
@@ -105,9 +137,10 @@ actor Atlas {
         return result
     }
 
-    init(file:URL?, session:URLSession?=nil, now:@escaping @Sendable () -> Date = { Date() }) {
+    init(file:URL?, session:URLSession?=nil, sharedFeeds:Bool=false, now:@escaping @Sendable () -> Date = { Date() }) {
         self.file=file
         self.session=session ?? Self.transport
+        self.sharedFeeds=sharedFeeds
         self.now=now
     }
 
@@ -232,6 +265,26 @@ actor Atlas {
     }
 
     private func fetch() async throws -> (Snapshot,Bool) {
+        if sharedFeeds,let page=try? await bulletin("trends",as:Snapshot.self),
+           !page.stale, (-60...7200).contains(now().timeIntervalSince1970-Double(page.fetchedAt)),
+           (1...24).contains(page.items.count), Set(page.items.map(\.id)).count==page.items.count,
+           page.items.allSatisfy({ item in
+               item.id>0 && item.id<=1_000_000_000 && Self.clean(item.title,max:180)==item.title &&
+               ["TV","TV_SHORT","MOVIE","SPECIAL","OVA","ONA"].contains(item.format) &&
+               item.aliases.count<=2 && item.tags.count<=8 && (1...32).contains(item.genres.count) &&
+               (item.tags+item.genres+item.aliases).allSatisfy({ Self.clean($0,max:180)==$0 && !Self.explicit($0) }) &&
+               (item.score.map{ (1...100).contains($0) } ?? true)
+           }) {
+            // A late update may still help on first load. Avoid retrying it on every navigation.
+            if now().timeIntervalSince1970-Double(page.fetchedAt)>=Self.freshAge {
+                retryAt=now().addingTimeInterval(300)
+                var delayed=page
+                delayed.stale=true
+                return (delayed,true)
+            }
+            return (page,true)
+        }
+        try Task.checkCancellation()
         var request=URLRequest(url:Self.endpoint,cachePolicy:.reloadIgnoringLocalCacheData)
         request.httpMethod="POST"
         request.setValue("Neko/7.0",forHTTPHeaderField:"User-Agent")

@@ -69,6 +69,36 @@
       reset(){generation++;drop();memory.clear()}
     }
   }
+  // Sólo los identificadores del catálogo compartido salen de esta función.
+  // Las exclusiones, las obras ya vistas y las preferencias se cruzan aquí.
+  function related(seed,state,accept,limit=2){
+    if(!state.assistantAI||!state.ratingsOnline||!seed||!T.allowed(seed))return []
+    const graph=globalThis.NekoTypeahead?.graph
+    if(!graph?.build)return []
+    const rows=graph.related(seed)
+    if(!rows.length)return []
+    const omit=[seed,...items(state.dislikes),...items(state.likes),...items(state.saved)]
+    if(state.learning!==false&&state.remember!==false)omit.push(...items(state.history))
+    const used=T.createMatcher().index(omit.filter(r=>r?.slug&&r.title))
+    const avoid=new Set(items(state.avoidGenres)),liked=new Set(items(state.genres))
+    const families=new Set(omit.filter(r=>r?.title).map(T.family).filter(Boolean))
+    const candidates=[]
+    for(const [pos,item] of rows.entries()){
+      if(!T.allowed(item)||T.upcoming(item)||used.has(item)||families.has(T.family(item))||
+         items(item.genres).some(g=>avoid.has(g))||accept&&!accept(item))continue
+      const match=items(item.genres).filter(g=>liked.has(g)).length
+      candidates.push({item,score:Math.min(2,match)*1.4-pos})
+    }
+    const output=[]
+    for(const {item} of candidates.sort((a,b)=>b.score-a.score)){
+      const family=T.family(item)
+      if(family&&families.has(family))continue
+      if(family)families.add(family)
+      output.push(item)
+      if(output.length>=limit)break
+    }
+    return output
+  }
   function create(api){
     const {el,icon,state,pic,cover}=api
     const panel=el('div','na-pop'),box=el('div','na-list'),foot=el('div','na-keys')
@@ -91,6 +121,30 @@
     let matcher,active=null,token=0,timer=0,selection=-1,model=null,raf=0
     const index=()=>matcher??=NekoTypeahead.create(E.index())
     const visible=()=>!!active&&!panel.hidden
+    let loading=false,nextLoad=0
+    const permitted=()=>state.ratingsOnline&&state.assistantAI&&!document.hidden&&!globalThis.nekoLimitPrefetch
+    async function loadGraph(){
+      const handler=globalThis.webkit?.messageHandlers?.trends
+      const graph=globalThis.NekoTypeahead?.graph
+      if(!graph||!handler||!permitted()||loading||Date.now()<nextLoad||globalThis.testing&&!globalThis.nekoTestCatalog)return
+      const profileID=globalThis.profileBook?.active,session=globalThis.nekoSession
+      if(!profileID||!session)return
+      loading=true
+      nextLoad=Date.now()+300000
+      try{
+        const raw=await handler.postMessage({value:'catalog',profileID,session})
+        if(!permitted()||profileID!==globalThis.profileBook?.active||session!==globalThis.nekoSession)return
+        if(typeof raw!=='string'||raw.length>1048576)return
+        const data=JSON.parse(raw)
+        if(graph.build===data?.build){nextLoad=Date.now()+21600000;return}
+        if(!graph.install(data,E.index()))return
+        nextLoad=Date.now()+21600000
+        matcher?.prime(state)
+        window.dispatchEvent(new Event('nekoCatalogReady'))
+      }catch{}finally{loading=false}
+    }
+    setTimeout(loadGraph,220)
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadGraph()})
     function context(binding,text){
       const extra=binding.context?.()||{}
       return {state,live:[...api.sources(text),...items(extra.live)],accept:extra.accept}
@@ -109,6 +163,14 @@
       }
       if(state.remember)add(api.continueRows(),'Seguir viendo',r=>r.number?'Episodio '+r.number:'En progreso',2,'history')
       if(state.saved.length)add(state.saved,'Mi lista',()=>'',Math.min(2,4-groups.length),'library')
+      if(groups.length<4&&state.learning!==false){
+        for(const seed of items(state.likes).slice(0,4)){
+          const matches=related(seed,state,null,Math.min(2,4-groups.length))
+          if(!matches.length)continue
+          add(matches,'Por tus gustos',()=> 'Por «'+seed.title+'»',matches.length,'compass')
+          break
+        }
+      }
       if(groups.length<4)add(api.discover(),'Para descubrir',()=>'',4-groups.length,'compass')
       return groups
     }
@@ -144,6 +206,15 @@
       rows.slice(0,spec.mode==='story'?2:5).forEach(r=>add(r,'title'))
       if(spec.mode!=='story')semantic.slice(0,4).forEach(r=>add(r,'semantic'))
       const result=opts.slice(0,7)
+      if(spec.mode==='title'&&result.length<6&&rows.length&&
+         (rows[0].match==='exact'||rows[0].match==='alias'&&name(rows[0].label)===name(text))){
+        for(const item of related(rows[0].item,state,m.data.accept,2)){
+          if(!result.some(o=>o.item&&T.same(o.item,item))){
+            result.push({kind:'title',group:'Historias afines',item})
+            if(result.length>=7)break
+          }
+        }
+      }
       if(spec.mode==='story'||semantic.length&&!rows.length){
         if(semantic.length)result.push({kind:'story',title:'Ver coincidencias por trama',symbol:'related'})
         else if(m.status!=='pending')result.push({kind:'ask',title:'Preguntar a Mika',label:'Buscar con más pistas en el chat',symbol:'mascot'})
@@ -491,8 +562,8 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)close()})
     window.addEventListener('resize',reposition)
     api.root.addEventListener('scroll',()=>{if(active?.local)close()},{passive:true})
-    return {bind,close,visible,reposition,prime:index,reset(){close();vector.reset()},
+    return {bind,close,visible,reposition,prime(){loadGraph();index().prime(state)},reset(){close();vector.reset();loadGraph()},
       names:text=>safe(text)?index().suggest(text,context({},text),8):[]}
   }
-  globalThis.NekoAutocomplete=Object.freeze({create,intent,safe,queue})
+  globalThis.NekoAutocomplete=Object.freeze({create,intent,safe,queue,related})
 })()

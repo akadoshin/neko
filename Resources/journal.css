@@ -135,3 +135,44 @@ body.mini .nj-skip,.np-player.np-adjusting .nj-skip{display:none}
  .nj-body{padding-block:13px}
  .nj-section:not(:first-child){margin-top:13px;padding-top:13px}
 }
+
+/* La cuenta usa el mismo trazo y color que el perfil activo. */
+.settings .nf-pane .nj-link{display:grid;align-items:center;grid-template-columns:24px minmax(0,1fr) 18px;gap:10px;padding:15px 5px;text-align:left;width:100%;border-block:1px solid #ffffff19;font-size:15px;font-weight:650;line-height:1.3;color:var(--paper)}
+.nj-link svg{color:var(--accent)}
+.nj-link small{display:block;margin-top:3px;color:#c6c4cf;font-size:13px;font-weight:500}
+.nj-link:is(:focus-visible,:hover) span{color:var(--accent)}
+.nj-account{position:relative;padding:10px 0 16px;border-bottom:1px solid var(--rule);isolation:isolate}
+.nj-account:before{content:'';position:absolute;inset:0 0 auto auto;width:38%;height:76px;z-index:-1;pointer-events:none;background:radial-gradient(var(--coral) 1px,transparent 1px) 0 0/6px 6px;opacity:.24;mask-image:linear-gradient(120deg,transparent 36%,#000)}
+.nj .nj-account h3{display:flex;align-items:center;gap:14px;line-height:1.24;letter-spacing:-.028em;font-size:22px;overflow-wrap:anywhere}
+.nj-emblem{display:grid;place-items:center;position:relative;flex:none;width:46px;height:42px;color:var(--coral);background:color-mix(in srgb,var(--coral) 10%,transparent);clip-path:polygon(6% 0,100% 0,96% 80%,78% 100%,0 100%)}
+.nj-emblem svg:last-child{position:absolute;top:0;right:0;color:var(--paper)}
+.nj-account>.nj-info{margin:6px 0 14px;font-size:14px}
+.nj-account[data-linked=true]>.nj-info:not(.nj-error){color:var(--coral)}
+.nj-account-options{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere}
+.nj-account-options:empty{display:none}
+.nj-account .nj-account-options p{font-size:14px;line-height:1.45}
+.nj-account .nj-file[aria-invalid=true]{border-color:#ffaea4}
+.nj-account .nj-secret{font-family:ui-monospace,monospace;letter-spacing:.02em}
+.nj-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.nj-actions .nj-button{min-width:0}
+.nj-actions .nj-button svg{flex:none}
+.nj-actions .nj-quiet{padding-inline:2px;background:none;border-color:transparent;color:#ccc9d3;font-size:14px}
+.nj-actions .nj-quiet+.nj-quiet{margin-left:auto}
+.nj-actions .nj-danger{color:#ffb2a6;border-color:#ffb2a64d}
+.nj-actions .nj-button[aria-disabled=true]{opacity:.65;cursor:progress}
+.nj .nj-files{font-size:17px;line-height:1.35}
+@media(max-width:500px){
+  .nj .nj-account h3{font-size:20px}
+  .nj-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  .nj-actions .nj-quiet+.nj-quiet{margin-left:0}
+  .nj :is(.nj-actions .nj-button,.nj-pick){font-size:15px}
+  .nj-account .nj-file{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) .nj-account-options>*{animation:journal-in .18s var(--ease)}
+ html:not(.still) .nj-link svg:last-child{transition:translate .2s var(--ease)}
+ .nj-link:is(:focus-visible,:hover) svg:last-child{translate:3px}
+}
+.nj .nj-account .nj-primary:is(:hover,:focus-visible){background-color:color-mix(in srgb,var(--coral) 78%,white);color:#160f14}
+.nj .nj-account .nj-secret{line-height:1.45;resize:none;word-break:break-all;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.nj .nj-account strong:focus{outline:none}

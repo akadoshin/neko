@@ -138,6 +138,33 @@
     }
   }
   const readable=words=>words.slice(0,2).join(' y ').toLowerCase()
+  // No amplía el inventario. Solo vuelve a ordenar familias que ya pasaron
+  // los filtros de Inicio y la evaluación local de NekoTaste.
+  function catalogLinks(state,profile,analysis){
+    const graph=globalThis.NekoTypeahead?.graph
+    if(!state.assistantAI||!profile.learning||!profile.ratingsOnline||!graph?.build)return null
+    const result=new Map(),used=new Set()
+    const blocked=new Set(profile.dislikes.map(siblings))
+    for(const row of profile.history){
+      if(row.dismissed||row.restart||row.leftAt&&!row.completed&&row.seconds<row.duration*.25)blocked.add(siblings(row))
+    }
+    for(const seed of analysis.seeds.slice(0,12)){
+      const family=siblings(seed)
+      if(!family||used.has(family)||blocked.has(family)||seed.title.length>52)continue
+      const links=graph.related(seed)
+      if(!links.length)continue
+      used.add(family)
+      for(const [n,neighbor] of links.slice(0,8).entries()){
+        if(siblings(neighbor)===family||blocked.has(siblings(neighbor)))continue
+        const key=id(neighbor)
+        // Las coincidencias de varias temporadas o varias señales no se suman.
+        const bonus=2.8/(1+n*.28+(used.size-1)*.15)
+        if((result.get(key)?.bonus||0)<bonus)result.set(key,{seed,neighbor,bonus})
+      }
+      if(used.size===6)break
+    }
+    return result
+  }
   function affinity(row,analysis,profile){
     const item=row.item,genres=tagsOf(item),themes=topicsOf(item)
     const tags=unique([...profile.genres,...analysis.genres.map(g=>g.name)]).filter(g=>genres.includes(g))
@@ -150,7 +177,10 @@
       return {seed,score,overlaps,topic,studio}
     }).sort((a,b)=>b.score-a.score)[0]
     let reason=row.reason,link=''
-    if(reference?.score>=2&&reference.seed.title.length<=52){
+    if(row.catalogSeed){
+      link=row.catalogSeed.title
+      reason='Afinidad con «'+link+'»'
+    }else if(reference?.score>=2&&reference.seed.title.length<=52){
       const {seed,studio,overlaps,topic}=reference
       const subject=studio?'Del mismo estudio que':overlaps.length?'Comparte '+readable(overlaps)+' con':'También trata de '+readable(topic)+', como'
       reason=subject+' «'+seed.title+'»'
@@ -190,7 +220,7 @@
   }
   // Equilibrar los primeros puestos, sin aplicar a toda la sección el límite de
   // tarjetas del chat. El resto de las familias queda disponible para las filas.
-  function arrange(pool,profile,core,scope,previous){
+  function arrange(pool,profile,core,scope,previous,links,cooled){
     const preferred=r=>profile.preferredFormat!=='any'&&T.format(r)===profile.preferredFormat
     const wanted=scope?[scope]:profile.genres.length?profile.genres:core
     const best=new Map()
@@ -208,6 +238,13 @@
         (r.onFeed?1:0)+(r.regional?0.8:0)+(central?5:0)+(episodes?0.9:0)-
         (part?9:0)-(T.format(r)==='special'?4:0)
       if(!best.has(family)||best.get(family).priority<priority)best.set(family,{...row,family,priority,part})
+    }
+    if(links?.size)for(const row of best.values()){
+      const hit=links.get(id(row.item))
+      if(!hit||row.tags.some(g=>cooled.includes(g))||
+          Number(row.item.year)!==Number(hit.neighbor.year)||T.format(row.item)!==T.format(hit.neighbor))continue
+      row.priority+=hit.bonus
+      row.catalogSeed=hit.seed
     }
     const ordered=[...best.values()].sort((a,b)=>b.priority-a.priority)
     const rest=previous.size?ordered.filter(r=>!previous.has(r.family)):[]
@@ -287,7 +324,7 @@
     const active=scope?[scope]:requested
     const pool=active.length?eligible.filter(r=>r.tags.some(g=>active.includes(g))):eligible
     if(!pool.length)return cold()
-    const sorted=arrange(pool,profile,core,scope,previous)
+    const sorted=arrange(pool,profile,core,scope,previous,catalogLinks(state,profile,analysis),analysis.cooled)
     const items=sorted.ranked.map(row=>row.item),choices=sorted.choices.map(row=>row.item)
     const metadata=new Map(sorted.ranked.map(row=>[row.item,row]))
     const card=item=>{

@@ -1,3 +1,12 @@
+# Neko 10.6
+
+- **Cuenta Neko.** Abre Preferencias → General → Cuenta y sincronización. Crea una cuenta para el perfil actual y guarda su clave de recuperación para vincular otro Mac o iPhone.
+- **Continuar.** Se combinan las listas, gustos, filtros compatibles, escenas y avances. La copia se cifra antes de salir del dispositivo. La sincronización espera mientras se reproduce un vídeo.
+- **Buscar e Inicio.** El catálogo compartido aporta nombres alternativos y afinidades calculadas a partir de metadatos y vectores de tramas. El orden de las recomendaciones depende de tu perfil.
+- **Novedades.** El calendario y las tendencias se actualizan desde un servicio común. Neko conserva la consulta directa si el boletín no está disponible.
+
+[Guía de cuentas, datos y privacidad](Backend.md)
+
 # Neko 10.5
 
 - **Reproducción.** Si el salto queda bloqueado sin datos, Neko busca una alternativa del mismo idioma y conserva el destino. Ahora distingue una interrupción aislada de varios cortes seguidos y evita cambiar a una ruta que ya demostró ser más lenta.

@@ -92,7 +92,7 @@
   }
   const main = $('#main'), overlays=$('#overlays'), bar=$('#bar'), query=$('#query')
   const {pathOK}=NekoLibrary
-  let journal
+  let journal,account
   const shelf=NekoLibrary.open()
   const {state}=shelf
   let beforeSearch=null
@@ -145,7 +145,7 @@
     NekoPlan.clear()
   }
   const autoNext=item=>!standalone(item)&&(isHL(item)?state.autoNextHL:state.autoNext)
-  const persist = (reuse=false) => {post('persist',shelf.encode(reuse===true)); if(!player)syncResume()}
+  const persist = (reuse=false) => {post('persist',shelf.encode(reuse===true));account?.changed(); if(!player)syncResume()}
   const saved = item => state.saved.some(entry=>sameShow(entry,item))
   const watched = item => remember(item) && (item.number?shelf.episodes(item.number):state.history).find(h=>sameShow(h,item)&&(h.seconds>0||h.completed))
   const validProgress=h=>h.completed===true||h.duration>0&&(h.seconds>=2||h.restart===true)
@@ -1382,6 +1382,11 @@
   let homeScope='',edition=0,homeTimer,lastPlan,signature='',needsHome=false
   const rotations=new Map()
   const onHome=()=>route==='home'&&data&&!player&&!channelSession
+  window.addEventListener('nekoCatalogReady',()=>{
+    if(state.assistantAI&&state.learning&&state.ratingsOnline&&!document.hidden&&onHome()){
+      refreshPersonal(false)
+    }
+  })
   const makeHomePlan=()=>{
     const regional=state.prioritizeCR&&!data.missing?.includes('jk')?CR.picks(state.region):[]
     const decorate=item=>{
@@ -3742,6 +3747,7 @@
     const kept=closeMovie?.(restore)
     if(localLease){post('localClosed',localLease);localLease=''}
     closeMovie=null
+    account?.resume()
     if(!kept)player.remove()
     player=null
     playing=null
@@ -4232,6 +4238,7 @@
       studio.knowledge?.recent.clear()
       syncResume()
       post('clearProgress',shelf.encode())
+      account?.changed()
       surface?.profileChanged?.()
       cleanOverlays();alertUser('Progreso eliminado')
       if(route==='home'&&data)home()
@@ -4247,6 +4254,14 @@
     const byKey=key=>$('[data-key="'+key+'"]',settings)
     const [regionTitle,anime,adult]=$$('.pref-source',settings)
     const general=[head,byKey('motion'),byKey('rotate')]
+    if(account&&journal){
+      const link=btn('nj-link','Cuenta y sincronización',()=>{
+        cleanOverlays();journal.open(null,null,true)
+      },'platforms',21)
+      link.querySelector('span').append(el('small','',account.status.linked?'Ver clave, sincronizar o desconectar':'Conecta este perfil con tu Mac o iPhone'))
+      link.append(icon('right',17))
+      general.splice(1,0,link)
+    }
     const playback=[byKey('prefetch'),anime,byKey('autoNext'),adult,byKey('autoNextHL')]
     const catalog=[byKey('ratingsOnline'),regionTitle,byKey('prioritizeCR'),choose,credit,...$$('.tmdb',settings)]
     const privacy=[byKey('strict'),byKey('remember'),byKey('rememberHL'),byKey('artwork'),clear,forget]
@@ -4630,7 +4645,7 @@
     tab.title=tab.textContent
     tab.prepend(icon({home:'home',browse:'compass',news:'news',saved:'library'}[tab.dataset.route],19))
   }
-  journal=globalThis.NekoJournal?.connect({el,btn,icon,state,pack,persist,pic,cover,continuing,preferred,remember,completed,sameShow,historyRecord,
+  journal=globalThis.NekoJournal?.connect({account:()=>account,el,btn,icon,state,pack,persist,pic,cover,continuing,preferred,remember,completed,sameShow,historyRecord,
     now:()=>data?.latest||[],play:row=>playItem(row),shelf,details:row=>{
       if(!detail||!same(picked,row))details(row,[],'saga')
     },notice:alertUser,
@@ -4806,6 +4821,17 @@
   document.addEventListener('contextmenu',e=>e.preventDefault())
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{syncMotion();changeSlide?.()})
   post('ready')
+  account=globalThis.NekoAccount?.connect({state,shelf,
+    busy:()=>!!(player||channelSession||detail||settings||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
+    refresh:()=>{
+      homeScope=''
+      rotations.clear();autocomplete?.reset();homePlanner.clear()
+      if(player||channelSession)return
+      syncSaved();syncResume();reloadHomeRows();syncProgress();surface?.profileChanged?.()
+      if(route==='saved')library()
+      else if(route==='home')refreshPersonal()
+    }
+  })
   if(shelf.needsImport)post('persist',shelf.encode())
   setTimeout(finishSplash,1750)
   navigate('home',{},false)

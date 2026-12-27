@@ -1,8 +1,12 @@
-# Neko 10.5 para Mac
+# Neko 10.6 para Mac
 
 [Descargas de la versión](https://github.com/akadoshin/neko/releases/latest) · [Qué ha cambiado](Novedades.md) · [Búfer, saltos y recuperación](Rendimiento.md)
 
 Neko es un cliente independiente de [JKAnime](https://jkanime.net/), [AnimeAV1](https://animeav1.com/), [TioAnime](https://tioanime.com/), [HentaiLA](https://hentaila.com/) y [Hentai.tv](https://hentai.tv/) para Mac con Apple Silicon y macOS 14 o posterior. Integra una selección de episodios de canales de YouTube y consulta nombres alternativos con [AniList](https://anilist.co/). Necesitas internet para actualizar el catálogo y ver vídeos en línea. Puedes abrir tus descargas sin conexión.
+
+## Cuenta Neko
+
+Desde **Preferencias → General → Cuenta y sincronización** puedes continuar una serie en otro dispositivo. [Cómo vincular, desconectar y borrar](Backend.md).
 
 ## Revisión 9.7
 

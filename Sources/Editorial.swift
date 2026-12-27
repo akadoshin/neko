@@ -60,3 +60,145 @@ enum Editorial {
         #endif
     }
 }
+
+/// La misma proyección para todos los dispositivos. La consulta del usuario nunca forma parte de la petición.
+actor SharedCatalog {
+    private final class Transport: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session:URLSession, task:URLSessionTask, willPerformHTTPRedirection response:HTTPURLResponse,
+                        newRequest request:URLRequest, completionHandler:@escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    static let shared:SharedCatalog = {
+        #if CHECKS
+        return SharedCatalog(file:nil, enabled:false)
+        #else
+        let root = FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask).first
+        let file = root?.appendingPathComponent(Bundle.main.bundleIdentifier ?? "local.neko",isDirectory:true)
+            .appendingPathComponent("affinities-v1.json")
+        return SharedCatalog(file:file)
+        #endif
+    }()
+    private static let url = URL(string:"https://neko-api.akadoshingames.co/v1/catalog/affinities")!
+    private static let fresh:TimeInterval = 6*3600
+    private static let oldest:TimeInterval = 7*86400
+    private static let limit = 1_048_576
+    private let session:URLSession
+    private let file:URL?
+    private let enabled:Bool
+    private let now:@Sendable () -> Date
+    private var current:Projection?
+    private var pending:Task<Projection,Error>?
+    private var retryAt = Date.distantPast
+    private var loaded = false
+    private struct Projection:Sendable {
+        let data:Data
+        let stamp:Date
+        let etag:String
+        var json:String { String(decoding:data,as:UTF8.self) }
+    }
+
+    init(file:URL?,session:URLSession?=nil,enabled:Bool=true,now:@escaping @Sendable () -> Date = { Date() }) {
+        self.file=file
+        self.enabled=enabled
+        self.now=now
+        if let session { self.session=session }
+        else {
+            let config=URLSessionConfiguration.ephemeral
+            config.httpCookieStorage=nil
+            config.httpShouldSetCookies=false
+            config.urlCredentialStorage=nil
+            config.urlCache=nil
+            config.allowsConstrainedNetworkAccess=false
+            config.timeoutIntervalForRequest=5
+            config.timeoutIntervalForResource=8
+            self.session=URLSession(configuration:config,delegate:Transport(),delegateQueue:nil)
+        }
+    }
+
+    func affinities() async throws -> String {
+        guard enabled else { throw URLError(.resourceUnavailable) }
+        let time=now()
+        if !loaded {
+            loaded=true
+            if let file,let fd=try? FileHandle(forReadingFrom:file) {
+                defer { try? fd.close() }
+                if let attrs=try? file.resourceValues(forKeys:[.contentModificationDateKey]),
+                   let stamp=attrs.contentModificationDate,
+                   let bytes=try? fd.read(upToCount:Self.limit+1) {
+                    current=Self.validate(bytes,stamp)
+                }
+            }
+        }
+        if let cached=current {
+            let age=time.timeIntervalSince(cached.stamp)
+            if age>=0 && age<Self.fresh { return cached.json }
+            if age<0 || age>=Self.oldest { current=nil }
+        }
+        if let pending { return try await pending.value.json }
+        if time<retryAt {
+            if let current { return current.json }
+            throw URLError(.resourceUnavailable)
+        }
+        let task=Task(priority:.utility) { [self] in
+            defer { pending=nil }
+            do {
+                let projection=try await fetch()
+                current=projection
+                if let file {
+                    try? FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+                    try? projection.data.write(to:file,options:.atomic)
+                }
+                return projection
+            } catch {
+                retryAt=now().addingTimeInterval(300)
+                if let current { return current }
+                throw error
+            }
+        }
+        pending=task
+        return try await task.value.json
+    }
+
+    private static func validate(_ data:Data,_ stamp:Date) -> Projection? {
+        guard data.count<=limit,
+              let payload=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+              payload["version"] as? Int == 1,
+              let build=payload["build"] as? String,build.range(of:#"^[a-f0-9]{16}$"#,options:.regularExpression) != nil,
+              let rows=payload["rows"] as? [[Any]],(1...8000).contains(rows.count),
+              rows.enumerated().allSatisfy({ i,r in
+                  guard r.count==5, let slug=r[0] as? String,(1...156).contains(slug.utf8.count),
+                        let year=r[1] as? Int,(1900...2100).contains(year),
+                        let aliases=r[2] as? [String],aliases.count<=5,aliases.allSatisfy({ $0.utf8.count<=480 }),
+                        let links=r[3] as? [Int],links.count<=8,links.allSatisfy({ rows.indices.contains($0) && $0 != i }),
+                        let vectors=r[4] as? Int,(0...links.count).contains(vectors)
+                  else { return false }
+                  return true
+              })
+        else { return nil }
+        return Projection(data:data,stamp:stamp,etag:"\"" + build + "\"")
+    }
+
+    private func fetch() async throws -> Projection {
+        var request=URLRequest(url:Self.url,cachePolicy:.reloadIgnoringLocalCacheData)
+        request.setValue("application/json",forHTTPHeaderField:"Accept")
+        if let current { request.setValue(current.etag,forHTTPHeaderField:"If-None-Match") }
+        let (stream,response)=try await session.bytes(for:request)
+        defer { stream.task.cancel() }
+        guard let http=response as? HTTPURLResponse,http.url==Self.url else { throw URLError(.badServerResponse) }
+        if http.statusCode==304,let current,http.value(forHTTPHeaderField:"ETag")?.replacingOccurrences(of:"W/",with:"")==current.etag {
+            return Projection(data:current.data,stamp:now(),etag:current.etag)
+        }
+        guard http.statusCode==200,http.mimeType=="application/json",http.expectedContentLength<=Int64(Self.limit)
+        else { throw URLError(.badServerResponse) }
+        var data=Data()
+        data.reserveCapacity(384*1024)
+        for try await byte in stream {
+            guard data.count<Self.limit else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        guard let projection=Self.validate(data,now()) else { throw URLError(.cannotParseResponse) }
+        return projection
+    }
+}

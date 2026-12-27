@@ -43,6 +43,7 @@ import Foundation
 
     private let defaults: UserDefaults
     private var directory: Directory
+    var beforeRemoving: ((String) throws -> Void)?
     var id: String { directory.active }
     var activeName:String { directory.profiles.first{$0.id==id}?.name ?? "Mi perfil" }
     var main: Bool { id == "main" }
@@ -153,6 +154,7 @@ import Foundation
             let target = directory.profiles[index].id
             guard target != "main" else { throw Failure("El perfil principal siempre se conserva.") }
             guard target != id else { throw Failure("Cambia de perfil antes de eliminar este.") }
+            try beforeRemoving?(target)
             removed = directory.profiles.remove(at:index).id
         }
         save()

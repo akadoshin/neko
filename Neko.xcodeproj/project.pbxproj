@@ -15,6 +15,7 @@
 		0BE0DF4A1D093A7995599AB0 /* finish.css in Resources */ = {isa = PBXBuildFile; fileRef = 98D9677BED18E9D0D32DBC74 /* finish.css */; };
 		0EB4ABAAFA7902B884D84E44 /* videoMobile.css in Resources */ = {isa = PBXBuildFile; fileRef = 5AECE3BCB90804845907B430 /* videoMobile.css */; };
 		0F27938C3FDF641ACD1743E3 /* curator.js in Resources */ = {isa = PBXBuildFile; fileRef = F0493225850CEDAB92FFB827 /* curator.js */; };
+		0FBE7B6D9CC8612E27F5D234 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF596B0B67AB15C950AD7661 /* Account.swift */; };
 		0FDFC9306C66FE96ADE3C851 /* ReviewSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8DD03B81AACB21D36745A4 /* ReviewSample.swift */; };
 		13E700E6010491901824EE7E /* DuoRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59C1FFDF76F904F984372635 /* DuoRelay.swift */; };
 		157036357A6712571188CD56 /* story-tags.js in Resources */ = {isa = PBXBuildFile; fileRef = 12E7E2B9E803FD69034D60BC /* story-tags.js */; };
@@ -80,6 +81,7 @@
 		8C0511283197E6715B07D75A /* videoMobile.js in Resources */ = {isa = PBXBuildFile; fileRef = 708043FD987B09E6B9030D3D /* videoMobile.js */; };
 		8D6D325B24BC86F5BD92C66A /* advance.js in Resources */ = {isa = PBXBuildFile; fileRef = E120E4FC91B06AFE0CE5986D /* advance.js */; };
 		8FE89D5B0807C4E5D84E6ACF /* duo.svg in Resources */ = {isa = PBXBuildFile; fileRef = 31E7D69CBF39ABE443E78A40 /* duo.svg */; };
+		907A541002D844902002DDD7 /* account.js in Resources */ = {isa = PBXBuildFile; fileRef = 5188D4F62310D1FE36B34DF9 /* account.js */; };
 		9533C69E2DC248DBB965A039 /* scenes.css in Resources */ = {isa = PBXBuildFile; fileRef = F2B0F86FD83907C6D2965B60 /* scenes.css */; };
 		9653E568FE582DC03905C135 /* channels.js in Resources */ = {isa = PBXBuildFile; fileRef = 657B4CA78DE85DA22747F447 /* channels.js */; };
 		97827CD6569E93C1A63C3DB0 /* PhoneDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8944501CF09EC331C535E77 /* PhoneDownloads.swift */; };
@@ -242,6 +244,7 @@
 		4CAB90315E81B724054CE62E /* lockup.svg */ = {isa = PBXFileReference; path = lockup.svg; sourceTree = "<group>"; };
 		4DD773599456487BB1967E1B /* facts.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = facts.js; sourceTree = "<group>"; };
 		50FFDAB3E73AC93E8B32DB0F /* phone.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = phone.css; sourceTree = "<group>"; };
+		5188D4F62310D1FE36B34DF9 /* account.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = account.js; sourceTree = "<group>"; };
 		530521482B8BB5CD818FDCED /* explore-index.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "explore-index.js"; sourceTree = "<group>"; };
 		59C1FFDF76F904F984372635 /* DuoRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoRelay.swift; sourceTree = "<group>"; };
 		5AECE3BCB90804845907B430 /* videoMobile.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = videoMobile.css; sourceTree = "<group>"; };
@@ -320,6 +323,7 @@
 		CC8DD03B81AACB21D36745A4 /* ReviewSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSample.swift; sourceTree = "<group>"; };
 		CCF2016CB11D0C74FC660364 /* extra.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = extra.js; sourceTree = "<group>"; };
 		CF0005C7C4F1C900416A92D5 /* scoreboard.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = scoreboard.js; sourceTree = "<group>"; };
+		CF596B0B67AB15C950AD7661 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
 		D00DCB058AB6347C97F20A6C /* mika.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mika.js; sourceTree = "<group>"; };
 		D02DD29BF2EB9A7B186AADEF /* duo-laugh.svg */ = {isa = PBXFileReference; path = "duo-laugh.svg"; sourceTree = "<group>"; };
 		D19D85132F4F53FF05EEAF7F /* NekoMulti.LICENSE */ = {isa = PBXFileReference; path = NekoMulti.LICENSE; sourceTree = "<group>"; };
@@ -414,6 +418,7 @@
 		2967D4AB5E6226096A85C8C8 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				5188D4F62310D1FE36B34DF9 /* account.js */,
 				B107C7D5E6B19501A468F44E /* advance.css */,
 				E120E4FC91B06AFE0CE5986D /* advance.js */,
 				C3F26D88D5D809F030B4FF2D /* app.css */,
@@ -554,6 +559,7 @@
 		CE3E912FE2F9DC1503985586 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				CF596B0B67AB15C950AD7661 /* Account.swift */,
 				9F6544EC832673BE8CC79216 /* Atlas.swift */,
 				1B4587AE625C61ACF1AA4893 /* Availability.swift */,
 				008407C07AC9301E35CB7DD0 /* Browser.swift */,
@@ -723,6 +729,7 @@
 				49B85D2D276E75FF039ADCA1 /* NekoMulti.bin in Resources */,
 				72510AF6BAFC646E81C300A1 /* NekoPlots.bin in Resources */,
 				D270040872F96E0A63C00D25 /* PrivacyInfo.xcprivacy in Resources */,
+				907A541002D844902002DDD7 /* account.js in Resources */,
 				5919DBBEE089A65123472910 /* advance.css in Resources */,
 				8D6D325B24BC86F5BD92C66A /* advance.js in Resources */,
 				8A0EF2E8CC05B7B61791A795 /* app.css in Resources */,
@@ -846,6 +853,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0FBE7B6D9CC8612E27F5D234 /* Account.swift in Sources */,
 				033DC2D49187645EA0942524 /* Atlas.swift in Sources */,
 				543C1250EEF5A17CB7B6A946 /* Availability.swift in Sources */,
 				611B77C0101094E38E724B72 /* Browser.swift in Sources */,
@@ -965,7 +973,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -979,7 +987,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.5;
+				MARKETING_VERSION = 10.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;
@@ -1065,7 +1073,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1085,7 +1093,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.5;
+				MARKETING_VERSION = 10.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;

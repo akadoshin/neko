@@ -48,6 +48,20 @@ extension ExploreModel: CatalogPlanner {}
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
+        #if !CHECKS || ACCOUNT_CHECKS
+        if message.name == "nekoAccount" {
+            guard trusted(message), let browser, let input = message.body as? [String:Any],
+                  browser.ready, browser.accepts(input) else {
+                replyHandler(AccountFailure.changed.result,nil)
+                return
+            }
+            Task {
+                let result = await browser.accountRequest(input)
+                replyHandler(browser.ready && browser.accepts(input) ? result : AccountFailure.changed.result,nil)
+            }
+            return
+        }
+        #endif
         if trusted(message), ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"].contains(message.name),
            let browser, let object = message.body as? [String:Any],
            let input = object["value"] as? String, browser.accepts(object), browser.ready {
@@ -132,13 +146,13 @@ extension ExploreModel: CatalogPlanner {}
                     }
                 }
             } else if message.name == "trends" {
-                guard ["read","refresh","calendar"].contains(input), !browser.watching else {
+                guard ["read","refresh","calendar","catalog"].contains(input), !browser.watching else {
                     replyHandler(nil,"Tendencias no disponibles.")
                     return
                 }
                 Task {
                     do {
-                        let json = try await (input=="calendar" ? Atlas.shared.calendar() : Atlas.shared.snapshot(waitForFresh:input=="refresh"))
+                        let json = try await (input=="catalog" ? SharedCatalog.shared.affinities() : input=="calendar" ? Atlas.shared.calendar() : Atlas.shared.snapshot(waitForFresh:input=="refresh"))
                         guard browser.ready, browser.accepts(object) else { throw CancellationError() }
                         replyHandler(json,nil)
                     } catch { replyHandler(nil,"No se pudieron actualizar las tendencias.") }
@@ -386,7 +400,26 @@ extension ExploreModel: CatalogPlanner {}
     }
     private let settings: UserDefaults
     private let profiles: ProfileStore
-    private var session = UUID().uuidString
+    #if !CHECKS || ACCOUNT_CHECKS
+    private let account: NekoAccount
+    func accountRequest(_ input: [String:Any]) async -> [String:Any] {
+        guard ready, accepts(input) else { return AccountFailure.changed.result }
+        if input["action"] as? String == "persist" {
+            guard let value = input["value"] as? String else { return AccountFailure.invalid.result }
+            guard value.utf8.count < 6_000_000 else { return AccountFailure.limit.result }
+            guard saveShelf(value,clear:false,verify:true) else { return AccountFailure.storage.result }
+            return ["ok":true]
+        }
+        return await account.handle(input,profile:profiles.id) { self.ready && self.accepts(input) }
+    }
+    #endif
+    private var session = UUID().uuidString {
+        didSet {
+            #if !CHECKS || ACCOUNT_CHECKS
+            account.reset()
+            #endif
+        }
+    }
     func accepts(_ object: [String:Any]) -> Bool {
         object["session"] as? String == session && object["profileID"] as? String == profiles.id
     }
@@ -435,6 +468,10 @@ extension ExploreModel: CatalogPlanner {}
         settings = .standard
         #endif
         profiles = ProfileStore(settings)
+        #if !CHECKS || ACCOUNT_CHECKS
+        account = NekoAccount(defaults:settings)
+        profiles.beforeRemoving = account.forget
+        #endif
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(offline,forURLScheme:OfflineScheme.scheme)
         config.websiteDataStore = .nonPersistent()
@@ -465,6 +502,9 @@ extension ExploreModel: CatalogPlanner {}
         view.allowsLinkPreview = false
         channel.browser = self
         config.userContentController.add(channel, contentWorld:world, name:"neko")
+        #if !CHECKS || ACCOUNT_CHECKS
+        config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"nekoAccount")
+        #endif
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"nekoCatalog")
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"platforms")
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"availability")
@@ -565,7 +605,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -672,6 +712,21 @@ extension ExploreModel: CatalogPlanner {}
         if watching {phoneControl("phoneFull")}
         #endif
     }
+    private func saveShelf(_ string: String, clear: Bool, verify: Bool = false) -> Bool {
+        guard let data = string.data(using:.utf8),
+              let shelf = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else { return false }
+        if clear {
+            guard (shelf["history"] as? [Any])?.isEmpty == true, shelf["saved"] is [Any], shelf["progressV1"] == nil else { return false }
+            cancelPlans()
+            profiles.clearArchivedProgress()
+            onOffline?("clearProgress",nil)
+        }
+        applyPlanningPermissions(shelf)
+        let key = profiles.key("shelfUnified")
+        settings.set(data,forKey:key)
+        return !verify || settings.data(forKey:key) == data
+    }
+
     func handle(_ action: String, value: Any?) {
         switch action {
         case "ready":
@@ -755,18 +810,7 @@ extension ExploreModel: CatalogPlanner {}
                 sendWeb("storageFull")
                 return
             }
-            if let string = value as? String,
-               let data = string.data(using:.utf8),
-               let shelf = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] {
-                if action == "clearProgress" {
-                    guard (shelf["history"] as? [Any])?.isEmpty == true, shelf["saved"] is [Any], shelf["progressV1"] == nil else { return }
-                    cancelPlans()
-                    profiles.clearArchivedProgress()
-                    onOffline?("clearProgress",nil)
-                }
-                applyPlanningPermissions(shelf)
-                settings.set(data,forKey:profiles.key("shelfUnified"))
-            }
+            if let string = value as? String { _ = saveShelf(string,clear:action == "clearProgress") }
         case "fullscreen":
             if presenting {onDisplay?(.restore)} else if mini {setMini(false)} else {togglePlayer()}
         case "filter":

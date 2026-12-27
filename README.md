@@ -1,4 +1,4 @@
-# Neko 10.5
+# Neko 10.6
 
 [Web de Neko](https://neko.akadoshingames.co/) · [Descargar](https://github.com/akadoshin/neko/releases/latest) · [Informar de un problema](https://github.com/akadoshin/neko/issues/new/choose)
 
@@ -16,10 +16,14 @@ Neko reúne búsqueda, fichas de series y películas, reproducción, perfiles y 
 
 El proyecto de iPhone incluye las fuentes comunes y las adaptaciones táctiles de `iPhone/`. Para regenerarlo se usa `xcodegen generate -s Phone.yml`. La firma local de Mac sirve para desarrollo. La distribución a usuarios finales requiere revisar la firma y la notarización.
 
+## Cuenta y sincronización
+
+En **Preferencias → General → Cuenta y sincronización**, crea una cuenta para el perfil actual. Guarda la clave de recuperación del primer dispositivo y vincula el segundo con ella. La copia se cifra antes de salir del equipo. Consulta la [guía de la API y de la caché compartida](Backend.md) para ver los límites, el modelo de privacidad y la instalación propia.
+
 ## Datos y preferencias
 
 - Neko consulta servicios externos para actualizar el catálogo, consultar fichas y reproducir vídeos. El catálogo incluye fuentes de contenido para adultos. Algunos títulos, búsquedas y solicitudes de imágenes se comunican a sus respectivos servicios.
-- Los perfiles, las listas y las descargas son locales a cada instalación. Las funciones basadas en Apple Intelligence dependen de la versión del sistema y de los modelos disponibles.
+- Puedes [sincronizar cada perfil](Backend.md) entre el Mac y el iPhone con una clave privada. La función es opcional. Las descargas permanecen en el equipo. Las funciones basadas en Apple Intelligence dependen de la versión del sistema y de los modelos disponibles.
 - Las claves de OpenAI, Anthropic y TMDB son opcionales. Guarda las tuyas fuera del repositorio. Los ejemplos con proveedores reales pueden generar cargos.
 - Algunas fuentes imponen restricciones de acceso, disponibilidad regional o suscripción. Usa solo recursos que estés autorizado a consultar o guardar. El código abierto de la aplicación no otorga derechos sobre los vídeos o las marcas de terceros.
 

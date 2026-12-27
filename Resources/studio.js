@@ -335,7 +335,7 @@
       if(person&&!owner&&person.id!=='main'){
         const removal=el('div','ns-removal')
         const ask=btn('ns-danger','Eliminar perfil',()=>{
-          removal.replaceChildren(el('p','','Se borrarán las descargas, la lista, el progreso, los ajustes y el chat de '+person.name+'. Esta acción no se puede deshacer.'),
+          removal.replaceChildren(el('p','','Se borrarán los datos locales de '+person.name+', incluidas las descargas y el chat. Si vinculaste una cuenta, guarda su clave antes. Al borrar el perfil perderás el acceso local, pero la copia en la nube seguirá disponible.'),
             btn('ns-quiet','Conservar',()=>{removal.replaceChildren(ask);ask.focus()}),btn('ns-danger','Eliminar definitivamente',()=>change({action:'delete',id:person.id}),'clear',18))
           removal.querySelector('.ns-quiet').focus({preventScroll:true})
           removal.scrollIntoView({block:'nearest'})

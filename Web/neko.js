@@ -43,7 +43,7 @@
     quick.href='#iphone'
     $('use',quick).setAttribute('href','#phone')
     $('span',quick).textContent='Neko para iPhone'
-    $('#meta').textContent='Versión 10.5 · iOS 17+ · Requiere Xcode en Mac'
+    $('#meta').textContent='Versión 10.6 · iOS 17+ · Requiere Xcode en Mac'
   }
   const menu=$('.menu'), links=$('#links'), choose=$('#choose'), options=$('#options')
   function toggleMenu(open) {

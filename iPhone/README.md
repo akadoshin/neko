@@ -1,6 +1,12 @@
-# Neko para iPhone · 10.5
+# Neko para iPhone · 10.6
 
-El proyecto incluye la app y la extensión **NekoWidget** para iOS 17 o posterior. El mínimo de sistema y la versión de compilación son comunes a ambos destinos. No hace falta un servidor para iniciar la aplicación.
+El proyecto incluye la app y la extensión **NekoWidget** para iOS 17 o posterior. El mínimo de sistema y la versión de compilación son comunes a ambos destinos. No hace falta una cuenta para iniciar la aplicación.
+
+## Continuar en otro dispositivo
+
+En **Preferencias → General → Cuenta y sincronización**, crea la cuenta en el primer equipo. En **Ver clave privada**, guarda una copia en tu gestor de contraseñas. En el segundo equipo abre el perfil que quieres conectar y selecciona **Ya tengo una clave**. Revisa el aviso antes de combinar las bibliotecas. Una cuenta corresponde a un perfil.
+
+La app conserva la clave en el llavero y cifra tu copia antes de enviarla. Sin la clave ni un equipo vinculado no se puede recuperar. Desconectar mantiene la copia local. Borrar la cuenta elimina la copia activa del servidor y deja las bibliotecas locales. Las búsquedas se comparan en el dispositivo con los datos públicos de Neko. [Cómo funciona el servicio](https://github.com/akadoshin/neko/blob/main/Backend.md).
 
 En **Inicio**, desliza la fila de géneros hacia los lados para ver las demás opciones. La marca de tinta señala la selección. En **Ver juntos**, elige Crear sala o Unirme. Antes de crear una invitación, elige Misma red Wi-Fi o A distancia.
 
@@ -40,7 +46,7 @@ En **Perfil → Preferencias** también puedes conectar cada proveedor de forma 
 - En **Mi lista → Descargas** importa archivos MP4, M4V o MOV. Los proveedores externos pueden limitar la descarga, AirPlay o la imagen dentro de imagen. Para compartir controles y reacciones abre **Ver juntos**. Ambos participantes necesitan su propio acceso al contenido.
 - En los ajustes del reproductor, abre **Escenas y subtítulos** para cargar un archivo SRT o WebVTT desde Archivos. Ajusta el desfase en décimas de segundo. Si guardas el progreso de la serie, puedes marcar una escena y fijar el fin de la apertura.
 - En **Mi lista → Mi bitácora → Sincronizar** puedes importar un perfil JSON de Neko. Revisa el resumen antes de combinarlo con el perfil activo.
-- El historial, los perfiles y las descargas son locales. El catálogo incluye fuentes para adultos. Al navegar se consultan servicios externos. El código original se distribuye bajo MIT y los datos conservan sus licencias de origen en **Resources**.
+- La sincronización es opcional e independiente por perfil. El contenido de las descargas queda en cada dispositivo. El catálogo incluye fuentes para adultos. Al navegar se consultan servicios externos. El código original se distribuye bajo MIT y los datos conservan sus licencias de origen en **Resources**.
 
 ## Pruebas
 

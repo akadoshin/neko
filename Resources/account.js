@@ -1,0 +1,332 @@
+;(()=>{
+  'use strict'
+  // Solo este esquema viaja entre equipos. Las opciones de privacidad, las rutas de vídeo
+  // y las credenciales no forman parte de él, tampoco en una migración de otro cliente.
+  const format='neko-account-1'
+  const list=x=>Array.isArray(x)?x:[]
+  const text=(x,n)=>typeof x==='string'?x.trim().slice(0,n):''
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+  const id=r=>(r.source||'jk')+'/'+r.slug
+  const episode=r=>id(r)+'/'+r.number
+  const pinKey=p=>episode(p.row)+'/'+p.time
+  const safe=r=>typeof r?.slug==='string'&&/^[\w.-]{1,290}$/.test(r.slug)&&/[a-z0-9]/i.test(r.slug)&&
+    ['jk','av','tio','yt'].includes(r.source||'jk')&&!!text(r.title,180)&&NekoTaste.allowed(r)
+  const number=x=>typeof x==='string'||typeof x==='number'?(/^\d{1,6}(?:\.\d{1,3})?$/.test(x)?String(x):''):''
+  const duration=x=>Number.isFinite(x)&&x>=0&&x<86400?x:0
+  const stamp=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()+3600000?t:0
+  const watched=r=>safe(r)&&!!number(r.number)
+  const genres=g=>[...new Set(list(g).map(x=>NekoTaste.genre(text(x,48))).filter(Boolean))]
+  const show=r=>({
+    source:r.source||'jk',slug:r.slug,title:text(r.title,180),type:text(r.type,50),year:text(String(r.year||''),4),
+    genres:genres(r.genres),studio:text(r.studio,120),themes:list(r.themes).map(t=>text(t,48)).filter(Boolean).slice(0,12),
+    runtime:text(r.runtime,60),
+    ...(['film','single','parts','series'].includes(r.presentation)?{presentation:r.presentation}:{}),
+    ...(/^[1-9]\d{0,5}$/.test(r.total)?{total:String(r.total)}:{}),
+    ...(['av','tio'].includes(r.source)&&/^[1-9]\d{0,9}$/.test(r.id)?{id:String(r.id)}:{})
+  })
+  const progress=(r,learn)=>({
+    ...show(r),number:number(r.number),next:number(r.next),prev:number(r.prev),
+    seconds:duration(r.seconds),duration:duration(r.duration),seenAt:stamp(r.seenAt),
+    completed:r.completed===true,restart:r.restart===true,dismissed:r.dismissed===true,
+    ...(learn&&stamp(r.leftAt)?{leftAt:r.leftAt}:{}),...(learn&&duration(r.engaged)?{engaged:r.engaged}:{})
+  })
+  const object=entries=>Object.fromEntries(entries)
+  const sceneName=s=>{
+    const label=text(s,80)
+    return /^neko1-/i.test(label)||NekoTaste.privateMessage(label)?'Escena':label
+  }
+  const filters=values=>globalThis.NekoExplore?.restore(list(values).filter(v=>!v?.title&&!v?.studio))||[]
+  const privateProgress=['history','pins','intros']
+  const error=(code,message)=>Object.assign(new Error(message),{code})
+  const invalid=()=>error('invalid','Neko no reconoce esta versión de la copia. Actualiza la app antes de sincronizar.')
+  function capture(state){
+    const journal=state.journal||{}
+    const remember=state.remember!==false
+    return {
+      format,preferredFormat:['movie','series'].includes(state.preferredFormat)?state.preferredFormat:'any',
+      autoNext:state.autoNext!==false,prioritizeCR:state.prioritizeCR!==false,
+      genres:genres(state.genres),avoidGenres:genres(state.avoidGenres),
+      likes:list(state.likes).filter(safe).map(show),dislikes:list(state.dislikes).filter(safe).map(show),
+      saved:list(state.saved).filter(safe).map(show),exploreSaved:filters(state.exploreSaved),
+      history:remember?list(state.history).filter(watched).map(r=>progress(r,state.learning!==false)):[],
+      pins:remember?list(journal.pins).filter(p=>watched(p?.row)&&duration(p.time)===p.time).map(p=>({
+        row:{...show(p.row),number:number(p.row.number)},time:p.time,label:sceneName(p.label)})):[],
+      intros:remember?object(Object.entries(journal.intros||{}).filter(([k,v])=>
+        /^(jk|av|tio|yt)\/[\w.-]{1,290}$/.test(k)&&Number.isInteger(v)&&v>0&&v<=600).sort(([a],[b])=>a.localeCompare(b))):{}
+    }
+  }
+  // El historial conserva episodios individuales y comparte metadatos de una misma edición.
+  function encode(profile){
+    const {history,pins,intros,...common}=profile
+    const shows=[],index=new Map(),episodes=[]
+    for(const r of history){
+      const metadata=show(r),key=JSON.stringify(metadata)
+      if(!index.has(key)){index.set(key,shows.length);shows.push(metadata)}
+      episodes.push([index.get(key),r.number,r.next,r.prev,r.seconds,r.duration,r.seenAt,r.completed,r.restart,r.dismissed,r.leftAt||0,r.engaged||0])
+    }
+    const value={...common,shows,episodes,pins,intros}
+    if(new TextEncoder().encode(JSON.stringify(value)).length>1100000)
+      throw error('limit','Esta copia supera 1,1 MB. Tu biblioteca local sigue intacta. Puedes exportarla como archivo.')
+    return value
+  }
+  function decode(value){
+    if(value===null)return capture({})
+    if(!value||value.format!==format||!['shows','episodes','saved','likes','dislikes','genres','avoidGenres','pins','exploreSaved'].every(k=>Array.isArray(value[k]))||
+        !value.intros||typeof value.intros!=='object'||Array.isArray(value.intros))throw invalid()
+    const history=value.episodes.map(entry=>{
+      if(!Array.isArray(entry)||entry.length!==12)throw invalid()
+      const [i,number,next,prev,seconds,duration,seenAt,completed,restart,dismissed,leftAt,engaged]=entry
+      if(!Number.isSafeInteger(i)||!safe(value.shows[i]))throw invalid()
+      return {...value.shows[i],number,next,prev,seconds,duration,seenAt,completed,restart,dismissed,leftAt,engaged}
+    })
+    const clean=capture({...value,history,remember:true,learning:true,journal:{pins:value.pins,intros:value.intros}})
+    if(clean.history.length!==history.length||['saved','likes','dislikes','pins'].some(k=>clean[k].length!==value[k].length))throw invalid()
+    return clean
+  }
+  // Ante una baja concurrente gana la baja. Un salto hacia atrás con fecha más reciente
+  // es una acción de la persona y prevalece sobre la posición numéricamente mayor.
+  function rows(base,local,remote,key,choose=(a,b)=>a,equal=same){
+    const map=xs=>new Map(xs.map(r=>[key(r),r]))
+    const old=map(base),here=map(local),there=map(remote)
+    const result=[]
+    const left=[...here.keys()],right=[...there.keys()]
+    const order=same([...old.keys()],right)?left:[...left.filter(k=>!there.has(k)),...right]
+    for(const k of order){
+      const b=old.get(k),l=here.get(k),r=there.get(k)
+      if(b&&(!l||!r))continue
+      const value=!l?r:!r?l:equal(l,b)?r:equal(r,b)?l:choose(l,r)
+      if(value!==undefined)result.push(value)
+    }
+    return result
+  }
+  function combine(base,local,remote,first=false){
+    const out={format}
+    for(const k of ['preferredFormat','autoNext','prioritizeCR'])
+      out[k]=first||local[k]===base[k]?remote[k]:local[k]
+    const join=(k,key,choose)=>rows(base[k],local[k],remote[k],key,choose)
+    const pair=(positive,negative,key,limit)=>{
+      const votes=x=>[...x[positive].map(row=>({row,positive:true})),...x[negative].map(row=>({row,positive:false}))]
+      const resolved=rows(votes(base),votes(local),votes(remote),v=>key(v.row),a=>a,(a,b)=>a?.positive===b?.positive)
+      out[positive]=resolved.filter(v=>v.positive).map(v=>v.row)
+      out[negative]=resolved.filter(v=>!v.positive).map(v=>v.row)
+      if(out[positive].length>limit||out[negative].length>limit)throw error('limit','Hay demasiadas valoraciones para combinar los perfiles.')
+    }
+    pair('genres','avoidGenres',g=>g,64)
+    pair('likes','dislikes',id,200)
+    out.saved=join('saved',id)
+    out.exploreSaved=join('exploreSaved',f=>JSON.stringify(f))
+    out.history=join('history',episode,(a,b)=>stamp(a.seenAt)>=stamp(b.seenAt)?a:b).sort((a,b)=>b.seenAt-a.seenAt)
+    out.pins=join('pins',pinKey)
+    out.intros=object(rows(...[base,local,remote].map(x=>Object.entries(x.intros)),x=>x[0]).sort(([a],[b])=>a.localeCompare(b)))
+    if(out.pins.length>300||Object.keys(out.intros).length>200||out.exploreSaved.length>8)
+      throw error('limit','La combinación supera el límite de escenas, aperturas o filtros guardados. Revisa tu bitácora y vuelve a intentarlo.')
+    return out
+  }
+  const ordered=x=>({...capture({}),...x})
+  function transaction(state,base,remote,first){
+    const local=capture(state)
+    const merged=ordered(combine(base,local,remote,first))
+    const next={...merged},anchor={...merged},original={...local}
+    if(state.remember===false){
+      // No importamos ni borramos el historial en pausa. El ancla permanece en la
+      // última versión realmente leída para que al reactivar se reconozcan las bajas.
+      for(const k of privateProgress){
+        merged[k]=remote[k]
+        next[k]=local[k]
+        anchor[k]=original[k]=base[k]
+      }
+    }else if(state.learning===false){
+      const last=new Map(remote.history.map(h=>[episode(h),h]))
+      const prior=new Map(base.history.map(h=>[episode(h),h]))
+      merged.history=merged.history.map(h=>{
+        const r=last.get(episode(h))
+        const previous=prior.get(episode(h))
+        // Una revocación quita las señales ya presentes en este equipo. Las de
+        // una reproducción ajena más reciente nunca se importan sin permiso.
+        const revoke=previous&&(previous.engaged||previous.leftAt)&&same(previous,r)
+        return r&&!revoke&&same(progress(r,false),progress(h,false))?r:progress(h,false)
+      })
+      next.history=anchor.history=merged.history.map(h=>progress(h,false))
+    }
+    return {local,merged,next,anchor,original}
+  }
+  // Reconstruir portadas desde identificadores conocidos evita importar URLs de otro equipo.
+  function artwork(row){
+    if(row.source==='yt')return globalThis.ChannelCatalog?.find(row.slug)?.poster
+    if(!/^[1-9]\d{0,9}$/.test(row.id))return
+    if(row.source==='av')return 'https://cdn.animeav1.com/covers/'+row.id+'.jpg'
+    if(row.source==='tio')return 'https://tioanime.com/uploads/portadas/'+row.id+'.jpg'
+  }
+  function apply(state,next,shelf){
+    // Mantén las portadas, relaciones y datos locales excluidos del formato de red.
+    const overlay=(rows,updates,key,valid,progressRows=false)=>{
+      const saved=new Map(rows.filter(valid).map(row=>[key(row),row]))
+      const updated=updates.map(row=>{
+        const entry={...saved.get(key(row)),...row}
+        if(!entry.poster&&artwork(row))entry.poster=artwork(row)
+        if(progressRows)for(const field of ['leftAt','engaged'])if(!row[field])delete entry[field]
+        return entry
+      })
+      return [...updated,...rows.filter(row=>!valid(row))]
+    }
+    const replacement={}
+    for(const k of ['preferredFormat','autoNext','prioritizeCR','genres','avoidGenres'])replacement[k]=next[k]
+    for(const k of ['saved','likes','dislikes'])replacement[k]=overlay(state[k],next[k],id,safe)
+    replacement.exploreSaved=[...next.exploreSaved,...list(state.exploreSaved).filter(f=>f.title||f.studio)]
+    if(replacement.exploreSaved.length>8)throw error('limit','No hay espacio para más filtros. Quita uno de Explorar y vuelve a intentarlo.')
+    if(state.remember!==false){
+      const existing=new Map(list(state.journal?.pins).map(p=>[pinKey(p),p]))
+      const pins=next.pins.map(p=>{
+        const old=existing.get(pinKey(p))
+        return old&&sceneName(old.label)===p.label?old:p
+      })
+      replacement.journal={...state.journal,pins,intros:next.intros}
+      replacement.history=overlay(state.history,next.history,episode,watched,true).sort((a,b)=>stamp(b.seenAt)-stamp(a.seenAt))
+    }
+    const previous=object(Object.keys(replacement).map(k=>[k,state[k]]))
+    const set=changes=>{Object.assign(state,changes);if(changes.history)shelf.reset(changes.history)}
+    set(replacement)
+    const value=shelf.encode()
+    if(new TextEncoder().encode(value).length>=6000000){
+      set(previous)
+      throw error('limit','El perfil combinado supera el espacio local disponible.')
+    }
+    return {value,rollback:()=>set(previous)}
+  }
+  function connect(api,env=globalThis){
+    const bridge=env.webkit?.messageHandlers?.nekoAccount
+    const session=env.nekoSession,profileID=env.profileBook?.active
+    if(!bridge||!profileID||!session)return null
+    const {state,shelf}=api
+    const current=()=>env.nekoSession===session&&env.profileBook?.active===profileID
+    const available=()=>current()&&!env.document.hidden&&!api.busy?.()
+    let info={linked:false,ready:false,busy:false,updated:0,message:'',code:''}
+    let generation=0,failures=0,timer=0,dirty=false,disposed=false,pendingSave=false,checked=false
+    const listeners=new Set()
+    function notify(changes){
+      info={...info,...changes}
+      for(const listener of listeners)listener(info)
+    }
+    async function send(action,fields={}){
+      const check=()=>{if(!current()||disposed)throw error('changed','El perfil cambió. Vuelve a abrir tu bitácora.')}
+      check()
+      let result
+      try{result=await bridge.postMessage({session,profileID,action,...fields})}
+      catch{throw error('offline','No pude conectar con Neko. Los cambios locales se conservan.')}
+      check()
+      if(!result?.ok)throw error(result?.code||'invalid',result?.message||'No se pudo completar la operación.')
+      return result
+    }
+    function plan(ms){
+      env.clearTimeout(timer)
+      if(!current()||disposed||env.document.hidden)return
+      if(info.ready&&!info.linked)return
+      timer=env.setTimeout(()=>{
+        if(!available()||info.busy){plan(15000);return}
+        run(info.ready?'sync':'status',{},true)
+      },ms)
+    }
+    async function reconcile(automatic){
+      for(let attempt=0;attempt<3;attempt++){
+        const pull=await send('pull')
+        if(!available())return false
+        if(automatic&&pull.unchanged&&checked&&!dirty&&!pendingSave)return true
+        const at=generation
+        const base=decode(pull.base),remote=decode(pull.remote)
+        const tx=transaction(state,base,remote,!pull.base&&!!pull.remote)
+        let revision=pull.revision
+        const push=!pull.remote||!same(tx.merged,remote)
+        if(push){
+          try{
+            const result=await send('push',{revision,data:encode(tx.merged)})
+            revision=result.revision
+          }catch(e){
+            if(e.code==='conflict'&&attempt<2)continue
+            throw e
+          }
+        }
+        if(at!==generation||!available()){
+          // Entre la subida y el acuse, pudo llegar una edición, una reproducción
+          // o un cambio de permisos. La próxima fusión parte de lo que se envió.
+          if(push)await send('accept',{revision,data:encode(tx.original)})
+          return false
+        }
+        const modified=!same(tx.next,tx.local)
+        if(modified||pendingSave){
+          const change=modified?apply(state,tx.next,shelf):null
+          try{
+            await send('persist',{value:change?.value||shelf.encode()})
+            pendingSave=false
+          }catch(e){
+            if(at===generation)change?.rollback()
+            else pendingSave=true
+            throw e
+          }
+          api.refresh?.()
+        }
+        const custom=!same(tx.anchor,tx.merged)
+        if(push||!pull.unchanged||custom){
+          await send('accept',{revision,...(custom?{data:encode(tx.anchor)}:{})})
+        }
+        if(generation===at){dirty=false;checked=true}
+        return true
+      }
+    }
+    async function run(action,fields={},automatic=false){
+      if(!current()||disposed||info.busy)return
+      notify({busy:true,message:'',code:''})
+      let next=150000
+      try{
+        if(action!=='sync'){
+          const result=await send(action,fields)
+          if(action==='reveal')return result.key
+          if(action==='copy'){notify({message:'Clave copiada. Guárdala en un lugar privado.'});return}
+          notify({linked:result.linked===true,updated:result.updated||0,ready:true})
+          if(!info.linked){
+            dirty=pendingSave=checked=false
+            if(action==='erase'||action==='unlink')
+              notify({message:action==='erase'?'Cuenta eliminada. Tu biblioteca local se conserva.':'Perfil desconectado. Tu biblioteca local se conserva.'})
+            return
+          }
+          if(action==='status'){next=1200;return}
+        }
+        if(!info.linked)return
+        if(!available()||!(await reconcile(automatic))){
+          next=3500
+          notify({message:'Hay cambios pendientes. Se sincronizarán cuando esté disponible.'})
+          return
+        }
+        failures=0
+        notify({updated:Date.now(),message:action==='create'?'Cuenta creada. Guarda tu clave para conectar otro equipo.':action==='link'?'Perfil vinculado y sincronizado.':''})
+        if(dirty)next=3000
+      }catch(e){
+        next=Math.min(900000,15000*2**Math.min(failures++,6))
+        if(['rate','limit','missing','revoked','invalid','storage'].includes(e.code))next=900000
+        notify({code:e.code||'invalid',message:e.code?e.message:'No pude actualizar la copia. Revisa tu conexión y vuelve a intentarlo.'})
+      }finally{
+        notify({busy:false})
+        plan(next)
+      }
+    }
+    const changed=()=>{
+      generation++
+      dirty=true
+      if(!info.busy&&info.linked&&!failures)plan(2800)
+    }
+    const resume=()=>{if(!info.busy)plan(dirty?500:1800)}
+    const stop=()=>{
+      disposed=true
+      env.clearTimeout(timer)
+      env.document.removeEventListener('visibilitychange',resume)
+      env.removeEventListener('online',resume)
+      env.removeEventListener('focus',resume)
+      listeners.clear()
+    }
+    env.document.addEventListener('visibilitychange',resume)
+    env.addEventListener('online',resume)
+    env.addEventListener('focus',resume)
+    run('status')
+    return {run,changed,resume,stop,get status(){return info},subscribe(fn){listeners.add(fn);fn(info);return ()=>listeners.delete(fn)}}
+  }
+  globalThis.NekoAccount=Object.freeze({capture,combine,encode,decode,transaction,apply,connect})
+})()
