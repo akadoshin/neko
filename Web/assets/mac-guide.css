@@ -5,6 +5,9 @@
 .hero .mac-guide-link:focus-visible{outline-offset:0}
 .hero .mac-guide-link i:first-child{color:#ffd784}
 #mac .mac-guide-link{margin-top:10px;color:#19214b}
+#mac .mac-zip{display:flex;align-items:center;gap:10px;width:fit-content;min-height:44px;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px;color:#722909}
+#mac .mac-zip small{font-size:12px;color:#4d4250}
+#mac .mac-zip+.mac-guide-link{margin-top:0}
 #mac .mac-sign{display:block;font-size:13px;color:#4d4250;line-height:1.45}
 #mac .mac-guide-link+.mac-guide-link{margin-top:0}
 #mac-guide{--gap:clamp(16px,2.4vw,30px);width:min(1010px,95vw);max-width:none;max-height:94vh;max-height:94dvh;padding:0;overflow:auto;overscroll-behavior:contain;border-radius:18px;color:#fffff9;background:#111527;scrollbar-width:thin}
@@ -50,7 +53,7 @@
 #zip-pick:is(:hover,.dragging){background:#224087;border-color:white}
 #mac-guide #zip-status{font-weight:650;overflow-wrap:anywhere;font-size:14px;margin:8px 0 5px}
 #mac-guide #zip-status[data-state=match]{color:#86efc9}
-#mac-guide #zip-status:is([data-state=error],[data-state=mismatch]){color:#ffaf9b}
+#mac-guide #zip-status:is([data-state=error],[data-state=mismatch],[data-state=danger]){color:#ffaf9b}
 #mac-guide small,.mg-links,#mg-apple{color:#c6cce0;font-size:13px;line-height:1.48}
 #mac-guide small{display:block}
 .mg-links{gap:0 22px;flex-wrap:wrap}

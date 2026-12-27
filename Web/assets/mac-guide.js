@@ -8,18 +8,24 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
   const links=[...document.querySelectorAll('.mac-guide-link')]
   const hashes=new Map([['#instalar-mac','verify'],['#aviso-mac','alert'],['#video-mac','video']])
   const picker=find('#zip-file'), drop=find('#zip-pick'), feedback=find('#zip-status')
-  const {sha256,bytes}=config.macZip||{}
-  const canCheck=!!window.crypto?.subtle && /^[0-9a-f]{64}$/.test(sha256) && Number.isSafeInteger(bytes)&&bytes>0
+  const packages={zip:{name:config.files.mac,...config.macZip}}
+  if(config.files.dmg)packages.dmg={name:config.files.dmg,...config.macDmg}
+  const preferred=packages.dmg?'dmg':'zip'
+  let format=preferred
+  const canCheck=!!window.crypto?.subtle && Object.values(packages).every(({sha256,bytes})=>
+    /^[0-9a-f]{64}$/.test(sha256) && Number.isSafeInteger(bytes)&&bytes>0)
+  const initial=canCheck?'idle':'manual'
   const states={
-    idle:()=>config.files.mac,
+    idle:()=>packages[format].name,
     busy:()=>t('Calculando SHA-256…','Calculating SHA-256…'),
-    match:()=>t('El ZIP coincide con el publicado.','The ZIP matches the published file.'),
-    mismatch:()=>t('No coincide con esta versión. No lo abras. Comprueba la versión o descarga el ZIP oficial.','This is not the same release file. Don’t open it. Check the version or download the official ZIP.'),
-    error:()=>t('No pude leerlo. Vuelve a elegir el ZIP original.','Unable to read the file. Choose the original ZIP again.'),
-    manual:()=>t('Usa el enlace al SHA-256 publicado para comparar el ZIP manualmente.','Use the published SHA-256 link to compare the ZIP manually.')
+    match:()=>t('Coincide con el archivo publicado ','Matches the published file ')+packages[format].name,
+    mismatch:()=>t('No coincide con esta versión. No lo abras. Descarga una copia oficial y verifícala.','This file doesn’t match the release. Don’t open it. Download and verify a fresh official copy.'),
+    error:()=>t('No se pudo leer el archivo. Elige la descarga original.','Unable to read the file. Choose the original download.'),
+    danger:()=>t('No abras la copia dañada. Verifica otra descarga antes de continuar.','Don’t open the damaged copy. Verify a fresh download before continuing.'),
+    manual:()=>t('Compara el SHA-256 publicado para ','Compare the published SHA-256 for ')+packages[format].name
   }
-  let revision=0, state=canCheck?'idle':'manual', origin
-  const blocked=()=>['busy','mismatch','error'].includes(state)
+  let revision=0, state=initial, origin
+  const blocked=()=>['busy','mismatch','error','danger'].includes(state)
   function status(next){
     state=next
     feedback.dataset.state=state
@@ -28,7 +34,8 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
   }
   const steps=window.nekoMacSteps
   const video=find('#mg-video'),toggle=find('#mg-video-toggle')
-  const shot=find('#mg-shot'),zoom=document.querySelector('#mg-zoom')
+  const zoom=document.querySelector('#mg-zoom')
+  let shot=find('#mg-shot'),alternate
   const chapterButtons=steps.map(({id})=>{
     const button=document.createElement('button')
     button.type='button'
@@ -97,7 +104,7 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
     find('#mg-video-toggle span').textContent=filming?t('Pasos','Steps'):t('Ver video','Watch video')
     const i=position(current)
     if(i<0)return
-    const step=steps[i]
+    const step=current==='verify'&&packages.dmg?steps[i]:{...steps[i],...window.nekoMacInstructions[format][current]}
     const panel=find('[data-screen="'+current+'"]')
     panel.querySelector('h2').textContent=t(...step.title)
     panel.querySelector('p').textContent=t(...step.body)
@@ -106,12 +113,19 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
       current==='confirm'?t('Ya se abrió','It opened'):t('Siguiente','Next')
     if(!filming){
       shot.alt=t('Ejemplo ilustrado. ','Illustrated example. ')+t(...step.title)+'. '+t(...step.body)
-      shot.src=base()+'-'+current+'.png'
+      const variant=format==='zip'&&i<3?'-zip':''
+      shot.src=base()+variant+'-'+current+'.png'
+      if(current==='verify'&&packages.dmg){
+        // Load both examples up front so choosing either file stays entirely local.
+        alternate=shot.cloneNode(false)
+        alternate.src=base()+(format==='zip'?'':'-zip')+'-verify.png'
+      }
     }
   }
   function show(step,autoplay=false,chapter='verify'){
     if(!dialog.open&&document.querySelector('dialog[open]'))return
     const id=blocked()?'verify':step
+    if(id==='danger'&&canCheck)status('danger')
     const wantsFilm=id==='video'
     const selected=wantsFilm?null:screens.find(el=>el.dataset.screen===id)
     if(!wantsFilm&&!selected)return
@@ -182,11 +196,14 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
       open(hashes.get(link.hash),link)
     }
   }
-  for(const link of document.querySelectorAll('a[data-file="mac"][download]')){
-    if(dialog.contains(link))continue
+  for(const link of document.querySelectorAll('a[data-file="mac"][download],a[data-file="dmg"][download]')){
     link.addEventListener('click',e=>{
       // Keep the browser's own download flow, including Safari's file prompt.
       if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.button!==0)return
+      if(!blocked()){
+        format=link.dataset.file==='mac'?'zip':'dmg'
+        status(initial)
+      }
       open('verify',link.closest('#options')?document.querySelector('#choose'):link)
     })
   }
@@ -196,7 +213,8 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
     stopFilm()
     revision++
     picker.value=''
-    if(state==='busy'||state==='match')status('idle')
+    if(state==='busy')status('error')
+    if(!blocked()){format=preferred;status(initial)}
     drop.classList.remove('dragging')
     if(hashes.has(location.hash)){
       try{history.replaceState(history.state,'',location.href.split('#')[0])}catch{}
@@ -208,13 +226,23 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
   async function check(file){
     if(!file||!canCheck)return
     const id=++revision
-    if(file.size!==bytes){status('mismatch');return}
+    const type=/\.(zip|dmg)$/i.exec(file.name)?.[1].toLowerCase()
+    const release=packages[type]
+    if(!release||file.size!==release.bytes){status('mismatch');return}
     status('busy')
     try{
       const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
       if(id!==revision)return
       const value=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
-      status(value===sha256?'match':'mismatch')
+      if(value!==release.sha256){status('mismatch');return}
+      if(type!==format&&alternate){
+        shot.replaceWith(alternate)
+        const previous=shot
+        shot=alternate
+        alternate=previous
+      }
+      format=type
+      status('match')
     }catch{if(id===revision)status('error')}
   }
   drop.hidden=!canCheck
@@ -229,6 +257,10 @@ window.nekoMacGuide = ({config,deviceIsPhone,t,localize,chooseLanguage,assets})=
   }
   find('#mg-language').onclick=()=>chooseLanguage(t('en','es'))
   localize(()=>{
+    if(!packages.dmg){
+      picker.accept='.zip,application/zip'
+      drop.querySelector('span').textContent=t('Elige o suelta aquí el ZIP','Choose or drop a ZIP here')
+    }
     status(state)
     chapterButtons.forEach((button,i)=>{
       const time=document.createElement('time')

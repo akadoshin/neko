@@ -1,4 +1,4 @@
-# Neko 10.10.0 for Mac
+# Neko 10.10.1 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -6,7 +6,7 @@ Neko is an independent client for [JKAnime](https://jkanime.net/), [AnimeAV1](ht
 
 ## First launch
 
-Use the [illustrated guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) or [video walkthrough](https://neko.akadoshingames.co/?lang=en#video-mac). If Apple could not verify Neko, [jump to step 5](https://neko.akadoshingames.co/?lang=en#aviso-mac). The release uses a local signature and lacks Apple notarization. Stop if the ZIP differs, you are unsure of its origin, or macOS reports damage or malware.
+Verify the downloaded DMG, open it, drag Neko into Applications and eject the disk image. Launch Neko from Applications. The ZIP contains the same app. Use the [illustrated guide](https://neko.akadoshingames.co/en/#instalar-mac) or [video walkthrough](https://neko.akadoshingames.co/en/#video-mac). If Apple could not verify Neko, [jump to the warning](https://neko.akadoshingames.co/en/#aviso-mac). The release uses a local signature and lacks Apple notarization. Stop if the file differs, you are unsure of its origin, or macOS reports damage or malware.
 
 ## Neko account
 

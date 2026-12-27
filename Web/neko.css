@@ -597,3 +597,34 @@ html:has(dialog[open]){overflow:hidden}
 }
 :lang(en) .hero .spark{right:-.27em;top:-.35em}
 @media(min-width:681px){.hero .actions{width:max-content}}
+
+/* The perforated iPhone ticket folds out into a keyboard-accessible guide. */
+#iphone {min-width:0;scroll-margin-top:88px}
+#iphone details {margin:0;overflow-wrap:anywhere;scroll-margin-top:86px}
+#iphone .setup>summary,#iphone .setup-add {display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#18182b;color:var(--paper);min-height:48px;border:0;padding:10px 19px;border-radius:8px 8px 16px 8px;text-decoration:none;font-weight:730;letter-spacing:-.03em}
+#iphone .setup>summary::after {display:none}
+#iphone .setup>summary:hover,#iphone .setup-add:hover {background:#103273}
+#iphone .setup[open]>summary {background:#073791}
+#iphone .setup svg {flex:0 0 18px;width:18px;height:18px}
+#iphone .setup-term {display:block;margin:15px 0;color:#514656;font-size:13px;line-height:1.5}
+#iphone h4 {margin:18px 0 9px;line-height:1.08;letter-spacing:-.03em;font-size:21px}
+#iphone h4:focus {outline:none}
+#iphone .setup-links,#iphone .setup-nav,#iphone .setup-transfer,#iphone .setup-address {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#iphone .setup-links {gap:6px 16px}
+#iphone .setup-links a,#iphone .setup button,#iphone details a[data-file] {display:inline-flex;align-items:center;min-height:44px}
+#iphone .setup button {font-weight:680;color:#0b3173;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#iphone .setup button:disabled {color:#686073;text-decoration:none;cursor:default}
+#iphone .setup-nav {justify-content:space-between;border-top:1px dashed #23203966;margin-top:12px;gap:6px}
+#iphone .setup-nav output {font:italic 900 17px Barlow,sans-serif}
+#iphone .setup-transfer img {width:116px;height:116px;image-rendering:pixelated}
+#iphone .setup-transfer p {flex:1;min-width:115px}
+#iphone .setup-address {border-block:1px solid #171f3433;padding-block:6px;gap:3px 10px}
+#iphone .setup-address code {font-size:12px;flex:1;min-width:125px;user-select:all}
+#iphone [hidden] {display:none!important}
+#iphone ol {padding-left:18px}
+#iphone li {padding:5px 0}
+#iphone a[data-file] small {margin-left:8px}
+@media (prefers-reduced-motion:no-preference){
+  #iphone .setup-steps section:not([hidden]) {animation:phone-step .2s ease-out both}
+  @keyframes phone-step {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}

@@ -5,25 +5,25 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {chromium,webkit}=require('playwright-core')
 const root=new URL(process.argv[2])
-const zip=path.resolve(process.argv[3])
+const fixture=path.resolve(process.argv[3])
 const run=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'neko-guide-'))
-const name = path.basename(zip)
-const version = /^Neko-(\d+\.\d+\.\d+)-Mac\.zip$/.exec(name)?.[1]
-assert(version,'Expected the versioned Mac release ZIP')
+const version = /^Neko-(\d+\.\d+\.\d+)-Mac\.(zip|dmg)$/.exec(path.basename(fixture))?.[1]
+assert(version,'Expected a versioned Mac release DMG or ZIP')
+const zip=fixture.replace(/\.dmg$/,'.zip')
+const dmg=fixture.replace(/\.zip$/,'.dmg')
 const checksumList = fs.readFileSync(path.join(path.dirname(zip),'SHA256SUMS.txt'),'utf8')
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-assert(checksumList.includes(sha256(zip)+'  '+name),'Fixture must match release checksum')
+for(const file of [zip,dmg])assert(checksumList.includes(sha256(file)+'  '+path.basename(file)),'Fixture must match release checksum')
 assert(['localhost','127.0.0.1'].includes(root.hostname)||root.origin==='https://neko.akadoshingames.co','Unexpected test origin')
-const altered = path.join(run,name)
-fs.copyFileSync(zip,altered,fs.constants.COPYFILE_EXCL)
-const fd = fs.openSync(altered,'r+')
-try{
-  const byte=Buffer.alloc(1)
-  fs.readSync(fd,byte,0,1,1024)
-  byte[0]^=1
-  fs.writeSync(fd,byte,0,1,1024)
-}finally{fs.closeSync(fd)}
-assert.notEqual(sha256(zip),sha256(altered))
+function tamper(file){
+  const altered=path.join(run,path.basename(file))
+  const bytes=fs.readFileSync(file)
+  bytes[Math.floor(bytes.length/2)]^=1
+  fs.writeFileSync(altered,bytes,{flag:'wx'})
+  assert.notEqual(sha256(file),sha256(altered))
+  return altered
+}
+const alteredZip=tamper(zip),alteredDmg=tamper(dmg)
 
 async function test(b,engine,lang,sources){
   const ctx=await b.newContext({viewport:{width:1280,height:840}, locale:lang==='en'?'es-CO':'en-US',
@@ -62,7 +62,7 @@ async function test(b,engine,lang,sources){
     await picture.waitFor({state:'visible'})
     const src=await picture.evaluate(async img=>{await img.decode();return img.currentSrc})
     assert(src,step+' must have a decoded image')
-    const key=code+'/'+step
+    const key=code+'/'+step+(src.includes('-zip-')?'/zip':'')
     if(sources.has(key))assert.equal(src,sources.get(key),key+' changed its image')
     else{
       assert(![...sources.values()].includes(src),'Unexpected duplicate image for '+key+': '+src)
@@ -135,6 +135,7 @@ async function test(b,engine,lang,sources){
       await p.locator('#zip-status[data-state="'+status+'"]').waitFor({state:'visible',timeout:12000})
       const line=await p.locator('#zip-status').innerText()
       assert(line.trim(),'Empty verification status')
+      if(status==='match')assert(line.includes(path.basename(file)))
       await p.waitForTimeout(250)
       assert.deepEqual(requests,[],'A network request was blocked: '+JSON.stringify(requests))
       console.log(tag,status,line.trim().slice(0,110))
@@ -250,19 +251,27 @@ async function test(b,engine,lang,sources){
     await guide.waitFor({state:'hidden'})
     await p.waitForFunction(()=>location.hash==='')
 
-    await enter('instalar-mac')
+    // A fresh navigation clears in-memory state. Reopen on this document to test the safety lock.
+    await p.locator('#mac .mac-guide-link[href="#instalar-mac"]').click()
     await wait('verify')
     const label=(lang==='en'?'Version ':'Versión ')+version
     assert.deepEqual(await p.locator('[data-version]').allTextContents(),[label,label])
-    assert.equal(await p.locator('#zip-status').innerText(),name)
-    const targets=await p.locator('a[data-file=mac]').evaluateAll(links=>links.map(link=>link.href))
-    assert(targets.length>=4&&targets.every(url=>new URL(url).pathname.endsWith('/'+name)))
+    assert.equal(await p.locator('#zip-status').getAttribute('data-state'),'danger')
+    assert(await toggle.isDisabled(),'Reopening the guide should not clear a reported harmful copy')
+    for(const [key,file] of [['dmg',dmg],['mac',zip]]){
+      const targets=await p.locator('a[data-file='+key+']').evaluateAll(links=>links.map(link=>link.href))
+      assert(targets.length>=3&&targets.every(url=>new URL(url).pathname.endsWith('/'+path.basename(file))))
+    }
+    assert.equal(await p.locator('#quick').getAttribute('data-file'),'dmg')
+    assert.equal(await p.locator('#mac .button').getAttribute('data-file'),'dmg')
     assert.equal(await p.locator('#descargas #iphone a[data-file=phone]').count(),1)
     await measure('verify')
-    await verify(zip,'match')
+    await verify(dmg,'match')
     for(const step of steps){
       await advance(step)
       await measure(step)
+      if(step==='install')assert.match(await screen(step).innerText(),/\.dmg/i)
+      if(step==='launch')assert.match(await screen(step).innerText(),/eject|expulsa/i)
       if(step==='move'){
         const instructions=await screen(step).innerText()
         assert.match(instructions,/10\.9\.3/)
@@ -286,25 +295,42 @@ async function test(b,engine,lang,sources){
 
     await enter('instalar-mac')
     await wait('verify')
+    for(const file of [alteredDmg,alteredZip]){
+      await verify(file,'mismatch')
+      assert(await button('install').isDisabled(),'A mismatched file must not lead to install')
+      assert(await toggle.isDisabled())
+      assert.equal(await guide.locator('[data-go]:visible:enabled:not([data-go=verify])').count(),0)
+      await switchLanguage()
+      assert(await button('install').isDisabled())
+      await switchLanguage()
+    }
     await verify(zip,'match')
-    await verify(altered,'mismatch')
-    assert(await button('install').isDisabled(),'A mismatched file must not lead to install')
-    assert.equal(await guide.locator('[data-go=install]:visible:enabled').count(),0)
-    await verify(zip,'match')
+    assert.match(await picture.getAttribute('src'),/-zip-verify\.png$/)
     assert(await button('install').isEnabled(),'The published package should restore the installation path')
+    await advance('install')
+    assert.match(await screen('install').innerText(),/\.zip/i)
+    await advance('move')
+    assert.match(await screen('move').innerText(),/sidebar|barra lateral/i)
+    assert.match(await picture.getAttribute('src'),/-zip-move\.png$/)
     await p.keyboard.press('Escape')
     await guide.waitFor({state:'hidden'})
     // Simulate an ordinary click while cancelling the file navigation during bubbling only.
     await p.evaluate(()=>document.addEventListener('click',e=>e.preventDefault(),{once:true}))
     await p.locator('#quick').click()
     await wait('verify')
+    assert.equal(await p.locator('#zip-status').innerText(),path.basename(dmg))
     await guide.locator('.dismiss').click()
     await guide.waitFor({state:'hidden'})
     await p.waitForFunction(()=>document.activeElement?.id==='quick',null,{timeout:2500})
+    await p.evaluate(()=>document.addEventListener('click',e=>e.preventDefault(),{once:true}))
+    await p.locator('#mac [data-file=mac]').click()
+    await wait('verify')
+    assert.equal(await p.locator('#zip-status').innerText(),path.basename(zip))
+    assert.match(await picture.getAttribute('src'),/-zip-verify\.png$/)
     await checkVideo()
     assert.deepEqual(requests,[],'Unexpected request: '+JSON.stringify(requests))
     assert.deepEqual(errors,[])
-    console.log(tag,'PASS • no network while checking either ZIP')
+    console.log(tag,'PASS • no network while checking DMG or ZIP')
   }catch(e){
     await shot('error').catch(()=>{})
     console.error(tag,'during',screenName,errors,requests, String(await guide.innerText({timeout:500}).catch(()=>'(guide missing)')).slice(0,750))
@@ -322,4 +348,4 @@ async function main(){
     }finally{await b.close()}
   }
 }
-main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.unlinkSync(altered))
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>[alteredZip,alteredDmg].forEach(file=>fs.unlinkSync(file)))

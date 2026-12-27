@@ -1,3 +1,4 @@
+import {buildSource,validateSource} from '../altstore.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,sign} from 'node:crypto'
@@ -54,12 +55,38 @@ test('Only distribution identifiers and the matching phone release are accepted'
 test('Edge checks retry stale files and reject persistent mismatches',async()=>{
   let calls=0
   const wait=async()=>{}
-  const expected={'appcast.xml':sha256('xml'),'iphone.json':sha256('json')}
+  const expected={'appcast.xml':sha256('xml'),'iphone.json':sha256('json'),'altstore.json':sha256('json')}
   const request=async url=>{
     const type=url.split('.').at(-1)
     return new Response(++calls<=2?'stale':type,{headers:{'Content-Type':'application/'+type}})
   }
   await checkPublicFeeds(expected,request,wait)
-  assert.equal(calls,4)
+  assert.equal(calls,5)
   await assert.rejects(checkPublicFeeds({...expected,'iphone.json':sha256('older')},request,wait),/Failed to verify/)
+})
+
+test('The personal-signing source must describe the actual release and declare its permissions',()=>{
+  const home='https://neko.akadoshingames.co/'
+  const base=downloadBase(info.version)
+  const source=buildSource(info,home,base,archive,'2026-12-27')
+  const bytes=Buffer.from(JSON.stringify(source))
+  const app=source.apps[0]
+  const release=app.versions[0]
+  assert.equal(source.nsfw,true)
+  assert.equal(source.sourceURL,home+'updates/altstore.json')
+  assert.equal(release.buildVersion,String(info.phoneBuild))
+  assert.equal(release.minOSVersion,info.minimumOS)
+  assert.equal(release.sha256,sha256(archive))
+  assert.equal(release.size,archive.length)
+  assert.ok(app.appPermissions.privacy.NSLocalNetworkUsageDescription)
+  assert.ok(release.downloadURL.endsWith('-iPhone.ipa'))
+  validateSource(bytes,info,home,base,archive)
+  assert.throws(()=>validateSource(bytes,info,home,base,Buffer.from('other bytes')))
+  for(const [target,key,value] of [[source,'nsfw',false],[release,'downloadURL','https://example.org/file.ipa'],
+    [app,'bundleIdentifier','other'],[release,'date','bad'],[app,'appPermissions',{}]]) {
+    const previous=target[key]
+    target[key]=value
+    assert.throws(()=>validateSource(Buffer.from(JSON.stringify(source)),info,home,base,archive))
+    target[key]=previous
+  }
 })

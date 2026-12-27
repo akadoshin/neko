@@ -5,6 +5,7 @@ import {copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {buildSource,validateSource} from '../Deploy/altstore.mjs'
 import {checkPublicFeeds,downloadBase,homepage,numericVersion,releaseInfo,repository,requireAdvance,sha256,validateMac,validatePhone} from '../Deploy/updates.mjs'
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
@@ -23,10 +24,12 @@ const assets=join(folder,'assets')
 const site=join(folder,'web')
 const feeds=join(site,'updates')
 const macName='Neko-'+version+'-Mac.zip'
+const diskName='Neko-'+version+'-Mac.dmg'
+const deviceName='Neko-'+version+'-iPhone.ipa'
 const phoneName='Neko-iPhone.zip'
 const simName='Neko-Simulador-arm64.zip'
 const downloads=join(site,'descargas')
-const files=[macName,phoneName,simName,'Neko-Fuente.zip','SHA256SUMS.txt','appcast.xml','iphone.json']
+const files=[macName,diskName,deviceName,phoneName,simName,'Neko-Fuente.zip','SHA256SUMS.txt','appcast.xml','iphone.json','altstore.json']
 const file=name=>join(name.endsWith('.xml')||name.endsWith('.json') ? feeds : downloads,name)
 const receipt=join(folder,'receipt.json')
 const releaseText=read('Release-notes.md').split(/\n# Neko /)[0].trim()
@@ -123,6 +126,7 @@ function prepare() {
   assert(!existsSync(folder),'Choose a fresh release. Move a failed staging directory aside before retrying.')
   mkdirSync(assets,{recursive:true})
   buildMac(arg)
+  run('Tools/MacDisk/build.sh',[join(folder,'check/Neko.app'),join(assets,diskName)])
   run('node',['Tools/package-phone.mjs',assets])
   const meta=JSON.parse(execFileSync('plutil',['-convert','json','-o','-','-'],{
     input:execFileSync('unzip',['-p',join(assets,simName),'Neko.app/Info.plist'])}))
@@ -134,6 +138,8 @@ function prepare() {
   const phone={version,build:phoneBuild,minimumOS,appStoreID:process.env.NEKO_STORE_ID||null,testFlightCode:process.env.NEKO_TESTFLIGHT_CODE||null}
   writeFileSync(file('iphone.json'),JSON.stringify(phone,null,2)+'\n')
   validatePhone(readFileSync(file('iphone.json')),info)
+  const source=buildSource(info,homepage,downloadBase(version),readFileSync(file(deviceName)),new Date().toISOString().slice(0,10))
+  writeFileSync(file('altstore.json'),JSON.stringify(source,null,2)+'\n')
   writeFileSync(notes,releaseText+'\n')
   preflight()
   writeFileSync(receipt,JSON.stringify({rev,hashes:fileHashes(),config:sha256(readFileSync(join(site,'config.js')))},null,2))
@@ -195,6 +201,8 @@ async function verify() {
     return bytes
   }
   validatePhone(await getFile('iphone.json'),info)
+  validateSource(await getFile('altstore.json'),info,homepage,downloadBase(version),await getFile(deviceName))
+  await getFile(diskName)
   validateMac(await getFile('appcast.xml'),await getFile(macName),info)
   console.log('Verified '+tag+' public feeds, download and signatures.')
 }

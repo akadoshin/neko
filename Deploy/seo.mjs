@@ -45,6 +45,7 @@ function translate(el,lang){
   }
 }
 function publicLinks(el,page,lang,cfg,downloads){
+  if(lang==='en' && get(el,'src')==='assets/setup-es.png')set(el,'src','assets/setup-en.png')
   const other=get(el,'data-lang')
   if(other&&locales.includes(other)){
     el.tagName=el.nodeName='a'
@@ -118,10 +119,10 @@ function metadata(head,nodes,page,lang,cfg,home,downloads){
   if(page===pages.home){
     const app={'@type':'SoftwareApplication','@id':url('/#app'),name:'Neko',url:canonical,
       description:document.description,image,applicationCategory:'EntertainmentApplication',
-      operatingSystem:['macOS 14 or later (Apple Silicon)','iOS 17 or later (Xcode project)'],
+      operatingSystem:['macOS 14 or later (Apple Silicon)','iOS 17 or later (personal signing)'],
       inLanguage:locales,isAccessibleForFree:true,license:url('/LICENSE.txt'),
       offers:{'@type':'Offer',price:0,priceCurrency:'USD',url:canonical+'#descargas'},
-      downloadUrl:new URL(cfg.files.mac,downloads).href,sameAs:cfg.repository}
+      downloadUrl:new URL(cfg.files.dmg||cfg.files.mac,downloads).href,sameAs:cfg.repository}
     const version=cfg.files.mac.match(/^Neko-([\d.]+)-Mac\.zip$/)?.[1]
     if(version)app.softwareVersion=version
     const shot=nodes.find(n=>n.tagName==='img'&&get(n,'src')?.startsWith('/assets/screens/'))

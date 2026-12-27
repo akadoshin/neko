@@ -1,3 +1,9 @@
+# Neko 10.10.1
+
+- **Mac** Open the DMG and drag Neko to Applications. The [illustrated guide](https://neko.akadoshingames.co/en/#instalar-mac) checks the DMG or ZIP on your device. This build is locally signed and has no Apple notarization ticket. If you already use automatic updates, keep using them.
+- **iPhone** Follow the [setup guide](https://neko.akadoshingames.co/en/#iphone) for AltStore Classic or use Xcode. The IPA requires personal signing. The catalog includes adult sources. This is an independent distribution outside the App Store.
+- **Signing reminders** Neko can show the signing expiration date and remind you once in the last 48 hours. Free personal provisioning lasts seven days. Renew the signature separately from installing a new version.
+
 # Neko 10.10.0
 
 - **Mac** checks for signed updates while running and normally installs them when you quit. Change either preference in the Neko menu. Scheduled notices wait until playback ends.

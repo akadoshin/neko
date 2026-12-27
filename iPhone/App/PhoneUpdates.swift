@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import Security
 
 /// Only published, numeric versions are accepted. Build numbers break ties within a release.
 struct PhoneBuild: Comparable {
@@ -66,6 +67,51 @@ struct PhoneRelease: Decodable {
     }
 }
 
+enum PhoneSigningExpiry: Equatable {
+    case profile(Date), certificate(Date)
+
+    var date: Date {
+        switch self {
+        case .profile(let date), .certificate(let date): return date
+        }
+    }
+}
+
+/// Best-effort display only. iOS validates the installation. Keep no identifiers.
+enum PhoneSigningProfile {
+    static func installedExpiry() -> PhoneSigningExpiry? {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return expiry(in: data)
+    }
+
+    private static func certificateExpiry(_ data: Data) -> Date? {
+        guard #available(iOS 18.0, macOS 15.0, *),
+              let certificate = SecCertificateCreateWithData(nil, data as CFData) else { return nil }
+        return SecCertificateCopyNotValidAfterDate(certificate) as Date?
+    }
+
+    static func expiry(in data: Data, readCertificateExpiry: (Data) -> Date? = certificateExpiry) -> PhoneSigningExpiry? {
+        // CMS wraps the XML in binary data. Never decode the envelope as a string.
+        guard let start = data.range(of: Data("<plist".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.upperBound..<data.endIndex),
+              let profile = try? PropertyListSerialization.propertyList(
+                from: data[start.lowerBound..<end.upperBound], format: nil
+              ) as? [String: Any],
+              let platforms = profile["Platform"] as? [String], platforms.contains("iOS"),
+              let devices = profile["ProvisionedDevices"] as? [String], !devices.isEmpty,
+              profile["ProvisionsAllDevices"] == nil || profile["ProvisionsAllDevices"] as? Bool == false,
+              let expiry = profile["ExpirationDate"] as? Date
+        else { return nil }
+        // With several eligible signers, the profile alone cannot identify which one signed the app.
+        if let certificates = profile["DeveloperCertificates"] as? [Data], certificates.count == 1,
+           let date = readCertificateExpiry(certificates[0]), date < expiry {
+            return .certificate(date)
+        }
+        return .profile(expiry)
+    }
+}
+
 enum PhoneUpdateFeed {
     static let endpoint = URL(string: "https://neko.akadoshingames.co/updates/iphone.json")!
     static let limit = 8192
@@ -116,15 +162,21 @@ enum PhoneUpdateFeed {
         static let skip = "NekoUpdates.skip"
         static let deferred = "NekoUpdates.deferred"
         static let later = "NekoUpdates.later"
+        static let expiryDisabled = "NekoUpdates.expiryDisabled"
+        static let lastExpiryShown = "NekoUpdates.lastExpiryShown"
     }
 
     let installed: PhoneBuild?
     let channel: PhoneRelease.Channel
+    let signingExpiry: PhoneSigningExpiry?
     private let system: OperatingSystemVersion
     private let defaults: UserDefaults
     private let load: () async throws -> Data
     @Published private(set) var status: Status = .idle
     @Published private(set) var notice: PhoneBuild?
+    @Published var expiryReminders: Bool {
+        didSet { defaults.set(!expiryReminders, forKey: Key.expiryDisabled) }
+    }
     @Published var automatic: Bool {
         didSet {
             defaults.set(!automatic, forKey: Key.disabled)
@@ -134,13 +186,25 @@ enum PhoneUpdateFeed {
 
     init(installed: PhoneBuild? = .installed, system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
          channel: PhoneRelease.Channel = PhoneRelease.Channel(rawValue: Bundle.main.object(forInfoDictionaryKey: "NekoUpdateChannel") as? String ?? "") ?? .local,
-         defaults: UserDefaults = .standard, load: @escaping () async throws -> Data = PhoneUpdateFeed.load) {
+         defaults: UserDefaults = .standard, profileExpiry: @autoclosure () -> PhoneSigningExpiry? = PhoneSigningProfile.installedExpiry(),
+         load: @escaping () async throws -> Data = PhoneUpdateFeed.load) {
         self.installed = installed
         self.system = system
         self.channel = channel
         self.defaults = defaults
         self.load = load
+        self.signingExpiry = channel == .local ? profileExpiry() : nil
+        self.expiryReminders = !defaults.bool(forKey: Key.expiryDisabled)
         self.automatic = !defaults.bool(forKey: Key.disabled)
+    }
+
+    /// Call only when a banner can be shown. A new profile can renew the same app build.
+    func takeExpiryReminder(now: Date = Date()) -> PhoneSigningExpiry? {
+        guard expiryReminders, let signingExpiry, signingExpiry.date > now,
+              signingExpiry.date.timeIntervalSince(now) <= 48 * 3600,
+              defaults.object(forKey: Key.lastExpiryShown) as? Date != signingExpiry.date else { return nil }
+        defaults.set(signingExpiry.date, forKey: Key.lastExpiryShown)
+        return signingExpiry
     }
 
     private func recent(_ key: String, within interval: TimeInterval, now: Date) -> Bool {

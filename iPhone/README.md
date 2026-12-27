@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.10.0
+# Neko for iPhone · 10.10.1
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -31,6 +31,16 @@ Keep Neko open on both devices. In the player, tap **Watch Together**. Someone o
 For another account, share the invitation privately. The second viewer can open **Watch Together → Join** and paste it within ten minutes. **Other connections** offers direct pairing over the same Wi-Fi network or a [custom relay](../Relay/README.md).
 
 ## Build and install
+
+### Personal signing with AltStore Classic
+
+1. Follow the [interactive guide](https://neko.akadoshingames.co/en/#iphone) and [AltStore Classic instructions](https://faq.altstore.io/altstore-classic) to install AltServer on a Mac or PC and AltStore Classic on the iPhone. This third-party option uses an Apple Account for signing. Neko never asks for your Apple credentials.
+2. On the phone, open the source link in the guide or add `https://neko.akadoshingames.co/updates/altstore.json` under Sources. Check the domain and permissions, install Neko and retain the widget extension if you use it. The source includes adult content. Alternatively, sign the release IPA with your own tool. The IPA cannot be installed directly from Safari.
+3. [Free provisioning](https://developer.apple.com/support/compare-memberships/) expires after seven days. Keep [AltServer](https://faq.altstore.io/altstore-classic/altserver) running on the same Wi-Fi network or use USB. AltStore attempts to refresh in the background. Check **My Apps → Refresh All** before expiry. Install new releases through the same source.
+
+When available, Neko displays the provisioning profile's expiration date in update settings. On iOS 18 or later it also checks a single embedded development certificate and uses its date if earlier. A separate optional reminder can appear once per expiry during the final 48 hours while the app is open outside playback. An expired app can no longer display reminders. Renew using your original installation method and account. Keep the same identifier and avoid deleting the app to preserve local data.
+
+### Xcode on Mac
 
 1. Open **Neko.xcodeproj** in Xcode. The **Neko** scheme runs the app and embeds its extension. Select an iPhone simulator and press **⌘R**. To use the standalone **Neko-Simulador-arm64.zip**, extract the app and drag it into Simulator on an Apple silicon Mac.
 2. For a physical iPhone, connect the phone to the Mac, unlock it and select it as the destination. Select your signing team under **Signing & Capabilities** for both **Neko** and **NekoWidget**. If Xcode requests another identifier, change the project-level **NEKO_PHONE_ID** in **Build Settings** to an ID available to your team. The extension automatically adds the `.widget` suffix.

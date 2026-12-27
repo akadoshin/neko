@@ -71,11 +71,12 @@
       <p class="lead" data-en="Find your next anime with Mika, save episodes for the trip and watch together, even when you’re miles apart.">Encuentra tu próximo anime con Mika, guarda episodios para el viaje y dale al play con quien quieras, aunque esté lejos.</p>
       <div class="actions">
         <div class="get">
-          <a class="primary" id="quick" href="descargas/Neko-Mac.zip" download data-file="mac"><svg aria-hidden="true"><use href="#apple"/></svg><span data-en="Download for Mac">Descargar para Mac</span></a>
+          <a class="primary" id="quick" href="descargas/Neko-Mac.dmg" download data-file="dmg"><svg aria-hidden="true"><use href="#apple"/></svg><span data-en="Download for Mac">Descargar para Mac</span></a>
           <button type="button" aria-label="Otras descargas" id="choose" aria-expanded="false" aria-controls="options" data-en-label="More downloads"><i data-icon="down"></i></button>
           <div id="options" hidden>
-            <a href="descargas/Neko-Mac.zip" data-file="mac" download><svg aria-hidden="true"><use href="#apple"/></svg>Mac <small>Apple Silicon</small></a>
-            <a href="#iphone"><svg aria-hidden="true"><use href="#phone"/></svg>iPhone <small data-en="Xcode project">Proyecto Xcode</small></a>
+            <a href="descargas/Neko-Mac.dmg" data-file="dmg" download><svg aria-hidden="true"><use href="#apple"/></svg>Mac <small>DMG · Apple Silicon</small></a>
+            <a href="descargas/Neko-Mac.zip" data-file="mac" download><svg aria-hidden="true"><use href="#apple"/></svg>Mac <small>ZIP · Apple Silicon</small></a>
+            <a href="#iphone"><svg aria-hidden="true"><use href="#phone"/></svg>iPhone <small>AltStore · Xcode</small></a>
             <a href="#codigo" data-en="Source code"><svg aria-hidden="true"><use href="#terminal"/></svg>Código fuente</a>
           </div>
         </div>
@@ -167,7 +168,8 @@
       <article id="mac">
         <h3><svg aria-hidden="true"><use href="#apple"/></svg>Mac</h3>
         <p data-en="macOS 14 or later · Apple Silicon">macOS 14 o posterior · Apple Silicon</p>
-        <a class="button orange" data-file="mac" href="descargas/Neko-Mac.zip" download data-en="Download for Mac"><i data-icon="download"></i>Descargar para Mac <small data-size="mac"></small></a>
+        <a class="button orange" data-file="dmg" href="descargas/Neko-Mac.dmg" download data-en="Download DMG"><i data-icon="download"></i>Descargar DMG <small data-size="dmg"></small></a>
+        <a class="mac-zip" data-file="mac" href="descargas/Neko-Mac.zip" download data-en="Download ZIP instead">Descargar en ZIP <small data-size="mac"></small></a>
         <a class="mac-guide-link" href="#instalar-mac" aria-haspopup="dialog" hidden data-en="Mac installation guide"><i data-icon="shield"></i>Guía para instalar en Mac<i data-icon="right"></i></a>
         <a class="mac-guide-link" href="#video-mac" aria-haspopup="dialog" hidden data-en="Watch the video guide"><i data-icon="playRing"></i>Ver guía en video</a>
         <small class="mac-sign" data-en="Locally signed. Apple hasn’t notarized this build. You don’t need a paid developer account.">Firma local. Apple no ha notarizado esta versión. No necesitas una cuenta de desarrollador de pago.</small>
@@ -175,11 +177,52 @@
       </article>
       <article id="iphone">
         <h3><svg aria-hidden="true"><use href="#phone"/></svg>iPhone</h3>
-        <p data-en="iOS 17 or later · Requires Xcode on Mac">iOS 17 o posterior · Requiere Xcode en Mac</p>
-        <a class="button paper" data-file="phone" href="descargas/Neko-iPhone.zip" download data-en="iPhone project"><i data-icon="download"></i>Proyecto para iPhone <small data-size="phone"></small></a>
-        <details><summary data-en="How to install on iPhone">Cómo instalar en iPhone</summary>
-          <p><span data-en="Open Neko.xcodeproj in Xcode, select your iPhone, choose your team under">Abre Neko.xcodeproj en Xcode, selecciona tu iPhone, elige tu equipo en</span> <b>Signing &amp; Capabilities</b> <span data-en="and press ⌘R. The ZIP contains the project to build and sign. Neko isn’t available in the App Store yet.">y pulsa ⌘R. El ZIP contiene el proyecto para compilar y firmar. Aún no hay una descarga de App Store.</span></p>
-          <a data-file="sim" href="descargas/Neko-Simulador-arm64.zip" download data-en="Download for Simulator on Apple Silicon Macs">Descargar para Simulator en Mac con Apple Silicon</a>
+        <p data-en="iOS 17 or later · Mac or PC for setup">iOS 17 o posterior · Necesitas Mac o PC</p>
+        <details class="setup" id="phone-setup">
+          <summary data-en="Install with AltStore Classic"><i data-icon="download"></i>Instalar con AltStore Classic</summary>
+          <div class="setup-steps" aria-live="polite">
+            <section data-setup-step>
+              <h4 data-en="Connect your iPhone">Conecta tu iPhone</h4>
+              <p data-en="On your computer, install AltServer from the official site. Connect your iPhone via USB, trust your computer and enable Wi-Fi sync.">Instala AltServer en tu computador desde el sitio oficial. Conecta el iPhone por USB, confía en tu equipo y activa la sincronización por Wi-Fi.</p>
+              <p data-en="In AltServer, choose Install AltStore and your iPhone. Follow the prompts for personal signing and Developer Mode. Never enter your Apple password on Neko’s website.">En AltServer, elige Install AltStore y tu iPhone. Sigue los pasos de firma personal y modo desarrollador. Nunca introduzcas tu contraseña de Apple en la web de Neko.</p>
+              <div class="setup-links"><a href="https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos" target="_blank" rel="noopener" data-en="Mac guide">Guía para Mac</a><a href="https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows" target="_blank" rel="noopener" data-en="Windows guide">Guía para Windows</a></div>
+              <button class="setup-skip" type="button" hidden data-en="I already have AltStore">Ya tengo AltStore</button>
+            </section>
+            <section data-setup-step>
+              <h4 data-en="Add Neko on iPhone">Añade Neko en el iPhone</h4>
+              <div class="setup-transfer"><img width="116" height="116" loading="lazy" src="assets/setup-es.png" alt="QR para abrir esta guía en el iPhone" data-en-alt="QR to open this guide on iPhone"><p data-en="Scan the code with your iPhone to continue there.">Escanea el código con tu iPhone para continuar allí.</p></div>
+              <a class="setup-add" href="altstore://source?url=https%3A%2F%2Fneko.akadoshingames.co%2Fupdates%2Faltstore.json" data-en="Open in AltStore"><i data-icon="plus"></i>Abrir en AltStore</a>
+              <p data-en="Confirm the source, find Neko and tap Free. If the link doesn’t open, paste this address into Sources → + in AltStore.">Confirma la fuente, busca Neko y pulsa Gratis. Si el enlace no abre, pega esta dirección en Sources → + dentro de AltStore.</p>
+              <div class="setup-address"><code>https://neko.akadoshingames.co/updates/altstore.json</code><button hidden type="button" data-en="Copy">Copiar</button></div>
+            </section>
+            <section data-setup-step>
+              <h4 data-en="Keep the signature active">Mantén la firma al día</h4>
+              <p data-en="Free signing lasts seven days. Leave AltServer running on your computer. Connect your iPhone to the same Wi-Fi and let AltStore refresh in the background.">La firma gratuita dura siete días. Mantén AltServer abierto en el computador, conecta el iPhone a la misma red Wi-Fi y permite que AltStore se actualice en segundo plano.</p>
+              <p data-en="Before it expires, check My Apps → Refresh All. If Wi-Fi fails, connect via USB. Install new Neko versions from the same source.">Antes de que venza, revisa My Apps → Refresh All. Si falla el Wi-Fi, conecta el cable USB. Instala las nuevas versiones de Neko desde la misma fuente.</p>
+              <a href="https://faq.altstore.io/altstore-classic/your-altstore" target="_blank" rel="noopener" data-en="AltStore help">Ayuda de AltStore</a>
+            </section>
+          </div>
+          <div class="setup-nav" hidden>
+            <button type="button" data-en="Back">Atrás</button>
+            <output aria-live="polite"></output>
+            <button type="button" data-en="Next">Siguiente</button>
+          </div>
+        </details>
+        <small class="setup-term" data-en="Personal signing lasts 7 days with a free Apple Account. The catalog includes adult sources.">La firma personal dura 7 días con una cuenta gratuita de Apple. El catálogo incluye fuentes para adultos.</small>
+        <details id="phone-xcode">
+          <summary data-en="Install with Xcode on Mac">Instalar con Xcode en Mac</summary>
+          <a data-file="phone" href="descargas/Neko-iPhone.zip" download data-en="Download the project">Descargar el proyecto <small data-size="phone"></small></a>
+          <ol>
+            <li data-en="Unzip the project and open Neko.xcodeproj. Add your Apple Account in Xcode settings.">Descomprime el proyecto y abre Neko.xcodeproj. Añade tu cuenta de Apple en los ajustes de Xcode.</li>
+            <li data-en="In Signing &amp; Capabilities, choose the same Personal Team for Neko and NekoWidget. If needed, set a unique NEKO_PHONE_ID in the project’s Build Settings.">En Signing &amp; Capabilities, selecciona el mismo Personal Team para Neko y NekoWidget. Si hace falta, elige un NEKO_PHONE_ID único en Build Settings del proyecto.</li>
+            <li data-en="Connect your iPhone, select it in Xcode and press ⌘R. Follow the Developer Mode prompts. To renew, run again with the same team and ID.">Conecta el iPhone, selecciónalo en Xcode y pulsa ⌘R. Sigue los avisos del modo desarrollador. Para renovar, vuelve a ejecutar con el mismo equipo e ID.</li>
+          </ol>
+          <a data-file="sim" href="descargas/Neko-Simulador-arm64.zip" download data-en="Simulator only · Apple Silicon">Solo para el simulador · Apple Silicon</a>
+        </details>
+        <details id="phone-manual">
+          <summary data-en="Already have a signing tool?">¿Ya tienes una herramienta de firma?</summary>
+          <p data-en="This IPA needs your own signing tool. It won’t install directly from Safari. Keep the same account and app ID when upgrading.">Este IPA requiere firma personal. Safari no puede instalarlo directamente. Conserva la misma cuenta y el mismo ID al actualizar.</p>
+          <a data-file="ipa" href="descargas/Neko-iPhone.ipa" download data-en="Download IPA">Descargar IPA <small data-size="ipa"></small></a>
         </details>
       </article>
     </div>
@@ -254,7 +297,7 @@
     <button type="button" class="dismiss" aria-label="Cerrar guía" data-en-label="Close guide"><i data-icon="close"></i></button>
   </div>
   <div class="mg-route">
-    <button type="button" data-go="verify" data-en="Check ZIP">Verificar ZIP</button>
+    <button type="button" data-go="verify" data-en="Verify">Verificar</button>
     <button type="button" data-go="install" data-en="Install">Instalar</button>
     <button type="button" data-go="alert" data-en="Mac warning">Aviso de Mac</button>
     <button type="button" id="mg-video-toggle" aria-controls="mg-film" aria-pressed="false"><i data-icon="playRing"></i><span></span></button>
@@ -273,12 +316,13 @@
         <section data-screen="verify">
           <h2 tabindex="-1"></h2><p></p>
         <div id="zip-check">
-          <button type="button" id="zip-pick"><i data-icon="search"></i><span data-en="Choose the ZIP or drop it here">Elige el ZIP o suéltalo aquí</span></button>
-          <input type="file" accept=".zip,application/zip" id="zip-file" hidden>
+          <button type="button" id="zip-pick"><i data-icon="search"></i><span data-en="Choose or drop a DMG or ZIP here">Elige o suelta aquí el DMG o ZIP</span></button>
+          <input type="file" accept=".dmg,.zip,application/x-apple-diskimage,application/zip" id="zip-file" hidden>
           <p id="zip-status" role="status" aria-live="polite"></p>
-          <small data-en="This check runs on your device. Nothing is uploaded. A matching SHA-256 confirms the file is identical to the release, not that it is safe.">El ZIP se comprueba en tu equipo. Una coincidencia confirma que es idéntico al publicado, pero no garantiza su seguridad.</small>
+          <small data-en="The file stays on your device. A matching SHA-256 confirms it is identical to the release. It can’t guarantee safety.">El archivo se comprueba en tu equipo, sin subirlo. Una coincidencia del SHA-256 confirma que es idéntico al publicado, pero no garantiza su seguridad.</small>
         </div>
         <div class="mg-links">
+          <a data-file="dmg" href="descargas/Neko-Mac.dmg" download data-en="Download DMG"><i data-icon="download"></i>Descargar DMG</a>
           <a data-file="mac" href="descargas/Neko-Mac.zip" download data-en="Download ZIP"><i data-icon="download"></i>Descargar ZIP</a>
           <a data-file="hashes" href="descargas/SHA256SUMS.txt" target="_blank" rel="noopener" data-en="Published SHA-256">SHA-256 publicado</a>
         </div>
@@ -292,7 +336,7 @@
           <button type="button" data-go="done" data-en="Neko opened"><i data-icon="check"></i>Neko se abrió</button>
         </section>
         <section data-screen="alert" hidden><h2 tabindex="-1"></h2><p></p>
-          <p class="mg-note" data-en="Apple hasn’t notarized this build. Check the ZIP and make sure you trust the source before continuing.">Apple no ha notarizado esta versión. Antes de seguir, comprueba el ZIP y asegúrate de confiar en el origen.</p>
+          <p class="mg-note" data-en="Apple hasn’t notarized this build. Continue only if you verified the file and trust the source.">Apple no ha notarizado esta versión. Continúa solo si verificaste el archivo y confías en el origen.</p>
         </section>
         <section data-screen="settings" hidden><h2 tabindex="-1"></h2><p></p></section>
         <section data-screen="privacy" hidden><h2 tabindex="-1"></h2><p></p></section>

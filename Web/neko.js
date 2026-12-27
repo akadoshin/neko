@@ -105,6 +105,15 @@
     el.setAttribute('aria-hidden','true')
   })
   stampIcons(document)
+  // Older release configurations only have the Mac ZIP.
+  if (!config.files?.dmg && config.files?.mac && $('#quick')) {
+    const quick=$('#quick')
+    quick.dataset.file='mac'
+    all('[data-file="dmg"]').forEach(a=>a.remove())
+    const only=$('#mac .mac-zip')
+    only.className='button orange'
+    localize(()=>{only.firstChild.data=t('Descargar ZIP ','Download ZIP ')})
+  }
   all('[data-file]').forEach(a => {
     const name = config.files?.[a.dataset.file]
     if (name && /^[a-zA-Z0-9._-]+$/.test(name)) a.href = (base ? base.replace(/\/$/,'') + '/' : 'descargas/') + name
@@ -130,7 +139,7 @@
     const version=config.version
     localize(()=>{
       $('span',quick).textContent=t('Neko para iPhone','Neko for iPhone')
-      $('#meta').textContent=(version?t('Versión ','Version ')+version+' · ':'')+'iOS 17+ · '+t('Requiere Xcode en Mac','Requires Xcode on Mac')
+      $('#meta').textContent=(version?t('Versión ','Version ')+version+' · ':'')+'iOS 17+ · AltStore Classic / Xcode'
     })
   }
   const menu=$('.menu'), links=$('#links'), choose=$('#choose'), options=$('#options')
@@ -378,7 +387,64 @@
       else {await navigator.clipboard.writeText(url);status.textContent=t('Enlace copiado','Link copied')}
     }catch(e){if(e.name!=='AbortError')status.textContent=url}
   }
-  if (location.hash==='#iphone') $('#iphone details').open=true
+  const setup=$('#phone-setup')
+  if(setup){
+    const pages=all('[data-setup-step]',setup)
+    const controls=$('.setup-nav',setup)
+    const [back,next]=all('button',controls)
+    const skip=$('.setup-skip',setup)
+    const code=$('.setup-address code',setup)
+    const copy=$('.setup-address button',setup)
+    const scan=$('.setup-transfer',setup)
+    const deep=$('.setup-add',setup)
+    const official=home==='https://neko.akadoshingames.co/'||location.hostname==='localhost'||location.hostname==='127.0.0.1'
+    scan.hidden=deviceIsPhone||!official
+    deep.hidden=!deviceIsPhone||!official
+    if(!official)$('.setup-address',setup).hidden=true
+    let step=new URLSearchParams(location.search).get('setup')==='source'?1:0
+    function show(index,focus=false){
+      step=Math.max(0,Math.min(pages.length-1,index))
+      pages.forEach((el,i)=>{el.hidden=step!==i})
+      back.disabled=step===0
+      next.textContent=step===pages.length-1?t('Listo','Done'):t('Siguiente','Next')
+      $('output',controls).textContent='0'+(step+1)+' / 0'+pages.length
+      if(focus){
+        const title=$('h4',pages[step])
+        title.tabIndex=-1
+        title.focus({preventScroll:true})
+        if(setup.getBoundingClientRect().top<64)setup.scrollIntoView({block:'start',behavior:reduce.matches?'instant':'smooth'})
+      }
+    }
+    controls.hidden=false
+    skip.hidden=false
+    back.onclick=()=>show(step-1,true)
+    skip.onclick=()=>show(1,true)
+    next.onclick=()=>{
+      if(step+1<pages.length)return show(step+1,true)
+      setup.open=false
+      show(0)
+      $('summary',setup).focus()
+    }
+    if(official)copy.hidden=false
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(code.textContent)
+        copy.textContent=t('Copiado','Copied')
+      }catch{
+        const range=document.createRange()
+        range.selectNodeContents(code)
+        getSelection().removeAllRanges()
+        getSelection().addRange(range)
+        copy.textContent=t('Seleccionado','Selected')
+      }
+    }
+    localize(()=>{
+      $('img',scan).src=assets+'setup-'+language+'.png'
+      copy.textContent=t('Copiar','Copy')
+      show(step)
+    })
+    if(location.hash==='#iphone')setup.open=true
+  }
 
   const header=document.querySelector('#header'),rail=document.querySelector('.rail')
   const quiet=matchMedia('(prefers-reduced-motion:reduce)')

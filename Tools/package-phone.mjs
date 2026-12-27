@@ -1,6 +1,6 @@
 // Run with Node.js 22 and Xcode from a clean checkout. No device signing is needed.
 import { execFileSync } from 'node:child_process'
-import { lstatSync, linkSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, linkSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,8 +18,9 @@ if (git('rev-parse', '--show-toplevel') !== root || git('status', '--porcelain')
 }
 const revision = git('rev-parse', 'HEAD')
 const version = plist('Info.plist').CFBundleShortVersionString
+const device = 'Neko-' + version + '-iPhone.ipa'
 mkdirSync(output, {recursive: true})
-for (const name of [source, simulator]) {
+for (const name of [source, simulator, device]) {
   if (lstatSync(join(output, name), {throwIfNoEntry: false})) throw Error('Refusing to replace ' + name)
 }
 
@@ -63,8 +64,38 @@ try {
     }
   }
 
+  // Device builds must use the iPhoneOS SDK, even on Apple silicon Macs.
+  // A local signature seals the archive. A personal team must sign it for the device.
+  execFileSync('xcodebuild', [
+    '-quiet', '-project', 'Neko.xcodeproj', '-scheme', 'Neko', '-configuration', 'Release',
+    '-destination', 'generic/platform=iOS', '-derivedDataPath', derived,
+    'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO', 'CODE_SIGNING_ALLOWED=NO', 'DEVELOPMENT_TEAM=', 'build'
+  ], {cwd: join(stage, 'Neko-iPhone'), stdio: 'inherit'})
+  const payload = join(stage, 'Payload')
+  const phone = join(payload, 'Neko.app')
+  mkdirSync(payload)
+  read('ditto', join(derived, 'Build/Products/Release-iphoneos/Neko.app'), phone)
+  for (const target of [join(phone, 'PlugIns/NekoWidget.appex'), phone]) {
+    read('codesign', '--force', '--sign', '-', '--timestamp=none', target)
+  }
+  read('ditto', '-c', '-k', '--norsrc', '--keepParent', payload, join(stage, device))
+  const verify = join(stage, 'device-check')
+  read('unzip', '-q', join(stage, device), '-d', verify)
+  const unpacked = join(verify, 'Payload/Neko.app')
+  read('codesign', '--verify', '--deep', '--strict', unpacked)
+  const appID = plist(join(checked, 'Info.plist')).CFBundleIdentifier
+  for (const [bundle, suffix] of [[unpacked, ''], [join(unpacked, 'PlugIns/NekoWidget.appex'), '.widget']]) {
+    const info = plist(join(bundle, 'Info.plist'))
+    const executable = join(bundle, info.CFBundleExecutable)
+    if (info.DTPlatformName !== 'iphoneos' || info.CFBundleIdentifier !== appID + suffix ||
+        info.CFBundleShortVersionString !== version || info.CFBundleVersion !== build ||
+        existsSync(join(bundle, 'embedded.mobileprovision')) || read('xcrun', 'lipo', '-archs', executable) !== 'arm64' ||
+        !/platform\s+IOS\b/.test(read('xcrun', 'vtool', '-show-build', executable))) {
+      throw Error('Unexpected iPhone build or personal provisioning data in ' + bundle)
+    }
+  }
   // Hard links publish complete archives without overwriting prior releases.
-  for (const name of [source, simulator]) linkSync(join(stage, name), join(output, name))
+  for (const name of [source, simulator, device]) linkSync(join(stage, name), join(output, name))
   console.log('Neko ' + version + ' (' + build + ') from ' + revision + ' packaged in ' + output)
 } finally {
   rmSync(stage, {recursive: true, force: true})

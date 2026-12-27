@@ -1,4 +1,4 @@
-# Neko 10.10.0
+# Neko 10.10.1
 
 [Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
@@ -10,9 +10,13 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 
 ## Opening the Mac download
 
-[Watch the 54-second guide](https://neko.akadoshingames.co/?lang=en#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/?lang=es#video-mac)
+[Watch the Mac guide](https://neko.akadoshingames.co/en/#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/#video-mac)
 
-The current public Mac ZIP uses a local signature and has no Apple notarization ticket. The [interactive Mac guide](https://neko.akadoshingames.co/?lang=en#instalar-mac) can check your ZIP locally. If macOS says it could not verify Neko, review the [specific warning](https://neko.akadoshingames.co/?lang=en#aviso-mac). Stop if the checksum differs, the source is uncertain or macOS reports damage or malware. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+Open the DMG and drag Neko to Applications. The ZIP contains the same app. Both use a local signature and have no Apple notarization ticket. The [interactive Mac guide](https://neko.akadoshingames.co/en/#instalar-mac) can check either file locally. If macOS says it could not verify Neko, review the [specific warning](https://neko.akadoshingames.co/en/#aviso-mac). Stop if the checksum differs, the source is uncertain or macOS reports damage or malware. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+## Installing on iPhone
+
+Follow the [interactive iPhone guide](https://neko.akadoshingames.co/en/#iphone). Install through AltStore Classic with a Mac or PC, or build from source in Xcode on a Mac. Both require a personal signature. Free provisioning expires after seven days. The independent catalog includes adult sources. See [installation and renewal](iPhone/README.md#build-and-install) for details.
 
 ## Keeping Neko current
 

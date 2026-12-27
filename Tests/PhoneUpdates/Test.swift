@@ -1,7 +1,88 @@
 import Foundation
 
 @main struct PhoneUpdateTests {
+    @MainActor static func testSigningExpiry() throws {
+        let expiry = ISO8601DateFormatter().date(from: "2027-01-04T12:34:56Z")!
+        let sample: [String: Any] = [
+            "Platform": ["iOS", "visionOS"],
+            "ProvisionedDevices": ["example-device"],
+            "ExpirationDate": expiry,
+            "CreationDate": expiry.addingTimeInterval(-7 * 86400),
+            "Entitlements": ["get-task-allow": true]
+        ]
+        func envelope(_ payload: [String: Any]) throws -> Data {
+            let xml = try PropertyListSerialization.data(fromPropertyList: payload, format: .xml, options: 0)
+            return Data([0x30, 0x82, 0xff, 0]) + xml + Data([0x80, 0, 0xff])
+        }
+        let profile = try envelope(sample)
+        precondition(PhoneSigningProfile.expiry(in: profile) == .profile(expiry))
+        var signed = sample
+        let earlier = expiry.addingTimeInterval(-86400)
+        signed["DeveloperCertificates"] = [Data([1]), Data([2])]
+        let multiple = try envelope(signed)
+        precondition(PhoneSigningProfile.expiry(in: multiple) { _ in
+            fatalError("A profile with multiple signers cannot identify the signing certificate")
+        } == .profile(expiry))
+        signed["DeveloperCertificates"] = [Data([1])]
+        let single = try envelope(signed)
+        precondition(PhoneSigningProfile.expiry(in: single) == .profile(expiry)) // malformed certificate
+        precondition(PhoneSigningProfile.expiry(in: single) { _ in nil } == .profile(expiry)) // API unavailable
+        precondition(PhoneSigningProfile.expiry(in: single) { _ in expiry } == .profile(expiry))
+        precondition(PhoneSigningProfile.expiry(in: single) { _ in expiry.addingTimeInterval(1) } == .profile(expiry))
+        let certificateFirst = PhoneSigningProfile.expiry(in: single) { _ in earlier }
+        precondition(certificateFirst == .certificate(earlier))
+        for invalid in [Data(), Data("<plist>".utf8), Data("</plist><plist>".utf8),
+                        Data("<plist><dict>broken</plist>".utf8)] {
+            precondition(PhoneSigningProfile.expiry(in: invalid) == nil)
+        }
+        for (key, value): (String, Any?) in [
+            ("ProvisionedDevices", nil), ("ProvisionedDevices", [String]()),
+            ("Platform", ["macOS"]), ("ProvisionsAllDevices", true),
+            ("ExpirationDate", nil), ("ExpirationDate", "2027-01-04T12:34:56Z")
+        ] {
+            var invalid = sample
+            invalid[key] = value
+            let data = try envelope(invalid)
+            precondition(PhoneSigningProfile.expiry(in: data) == nil)
+        }
+
+        let suite = "local.neko.signing.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let boundary = expiry.addingTimeInterval(-48 * 3600)
+        func local(_ date: PhoneSigningExpiry?) -> PhoneUpdates {
+            PhoneUpdates(channel: .local, defaults: defaults, profileExpiry: date) {
+                fatalError("Signing reminders must work offline")
+            }
+        }
+        for channel in [PhoneRelease.Channel.appstore, .testflight] {
+            let production = PhoneUpdates(channel: channel, defaults: defaults, profileExpiry: .profile(expiry))
+            precondition(production.signingExpiry == nil && production.takeExpiryReminder(now: boundary) == nil)
+        }
+        precondition(local(nil).takeExpiryReminder(now: boundary) == nil)
+        let certificateBoundary = earlier.addingTimeInterval(-48 * 3600)
+        precondition(local(certificateFirst).takeExpiryReminder(now: certificateBoundary) == .certificate(earlier))
+        precondition(local(certificateFirst).takeExpiryReminder(now: certificateBoundary) == nil)
+        let updates = local(PhoneSigningProfile.expiry(in: profile))
+        precondition(updates.signingExpiry == .profile(expiry) && updates.expiryReminders)
+        updates.automatic = false
+        precondition(updates.takeExpiryReminder(now: boundary.addingTimeInterval(-1)) == nil)
+        precondition(updates.takeExpiryReminder(now: expiry) == nil)
+        precondition(updates.takeExpiryReminder(now: expiry.addingTimeInterval(1)) == nil)
+        precondition(updates.takeExpiryReminder(now: boundary) == .profile(expiry))
+        precondition(updates.takeExpiryReminder(now: boundary) == nil)
+        precondition(local(.profile(expiry)).takeExpiryReminder(now: expiry.addingTimeInterval(-1)) == nil)
+        let renewed = expiry.addingTimeInterval(14 * 86400)
+        let lastHour = renewed.addingTimeInterval(-3600)
+        updates.expiryReminders = false
+        let optedOut = local(.profile(renewed))
+        precondition(optedOut.signingExpiry == .profile(renewed) && optedOut.takeExpiryReminder(now: lastHour) == nil)
+        optedOut.expiryReminders = true
+        precondition(local(.profile(renewed)).takeExpiryReminder(now: lastHour) == .profile(renewed))
+    }
+
     @MainActor static func main() async throws {
+        try testSigningExpiry()
         let suite = "local.neko.phone-updates.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }

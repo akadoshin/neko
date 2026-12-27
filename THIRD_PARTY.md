@@ -28,3 +28,7 @@ Keep binary indexes and weights intact during packaging to preserve their checks
 ## Mac updates
 
 Distribution builds embed [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1) from its official distribution. The build copies the full upstream license and dependency notices to `Neko.app/Contents/Resources/Sparkle.LICENSE`. Retain those notices in redistributions.
+
+## Mac installer build tools
+
+The [disk image scripts](Tools/MacDisk/README.md) use [ds-store 1.3.1](https://pypi.org/project/ds-store/1.3.1/) and [mac-alias 2.2.2](https://pypi.org/project/mac-alias/2.2.2/), both © 2014 Alastair Houghton under the MIT License. These Python packages run in a temporary build environment and stay outside the distributed application and installer. Retain their upstream licenses if redistributing the tools themselves.

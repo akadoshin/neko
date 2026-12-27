@@ -142,6 +142,51 @@ extension PhoneNavigationTests {
 }
 
 extension PhoneNavigationTests {
+    @MainActor func testSigningReminder() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("The signing fixture is available only in the simulator.")
+        #else
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for english in [true, false] {
+            app.launchArguments = ["-NekoLanguage", english ? "en" : "es", "-NekoExpiryFixture"]
+            app.launch()
+            let web = app.webViews.firstMatch
+            XCTAssertTrue(web.waitForExistence(timeout: 20))
+            let skip = web.buttons[english ? "Skip" : "Omitir"].firstMatch
+            let notice = app.buttons["neko.expiry.notice"].firstMatch
+            if skip.waitForExistence(timeout: 4) {
+                XCTAssertFalse(notice.exists)
+                XCTAssertTrue(skip.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                skip.tap()
+                if !skip.waitForNonExistence(timeout: 2) {
+                    // The first launch can finish reloading the welcome panel during the tap.
+                    skip.tap()
+                    XCTAssertTrue(skip.waitForNonExistence(timeout: 5))
+                }
+            }
+            XCTAssertTrue(notice.waitForExistence(timeout: 12))
+            XCTAssertTrue(notice.label.contains(english ? "Signing profile expires" : "El perfil de firma vence"))
+            XCTAssertFalse(app.buttons["neko.update.notice"].exists)
+            XCTAssertTrue(notice.wait(for: \.isHittable, toEqual: true, timeout: 4))
+            notice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+            let title = app.navigationBars[english ? "Neko updates" : "Actualizaciones de Neko"]
+            XCTAssertTrue(title.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.descendants(matching: .any)["neko.expiry.date"].firstMatch.exists)
+            let instructions = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Refresh All'")).firstMatch
+            XCTAssertTrue(instructions.label.contains("Xcode"))
+            let reminder = app.switches["neko.expiry.reminders"].firstMatch
+            XCTAssertEqual(reminder.value as? String, "1")
+            reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(reminder.value as? String, "0")
+            app.buttons[english ? "Done" : "Listo"].tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(notice.exists)
+            app.terminate()
+        }
+        #endif
+    }
+
     @MainActor func testUpdateNoticeAndManualCheck() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("The release fixture is available only in the simulator.")

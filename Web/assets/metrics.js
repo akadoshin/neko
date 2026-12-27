@@ -97,8 +97,8 @@
     if(action.matches('#give'))return once('support_click')
     if(action.matches('[data-tour],.preview,.zoom,[data-show],[data-device]'))return once('gallery_open')
     if(action.matches('.mac-guide-link'))return once('install_guide_open')
-    if(action.matches('a[data-file][download]')&&['mac','phone','sim','source'].includes(action.dataset.file)){
-      track('download_click',{download_type:action.dataset.file})
+    if(action.matches('a[data-file][download]')&&['mac','dmg','ipa','phone','sim','source'].includes(action.dataset.file)){
+      track('download_click',{download_type:action.dataset.file==='dmg'?'mac':action.dataset.file})
     }
   })
   document.querySelector('#mg-video')?.addEventListener('play',()=>once('install_video_play'))

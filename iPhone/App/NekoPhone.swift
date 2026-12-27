@@ -59,6 +59,7 @@ private struct PhoneScreen: View {
     @StateObject private var watching = NowWatching()
     @StateObject private var updates = PhoneUpdates.make()
     @StateObject private var updateEntry = PhoneUpdateEntry()
+    @State private var expiryNotice: PhoneSigningExpiry?
     @State private var requested: PocketLink?
     @State private var started = false
     @State private var chooseOutput = false
@@ -67,9 +68,15 @@ private struct PhoneScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var direction
 
-    private var canCheckForUpdates: Bool {
+    private var canPresentUpdates: Bool {
         phase == .active && browser.ready && !browser.watching && browser.activeChannel == nil &&
-        !downloads.showing && !duo.showing && !chooseOutput && !updateEntry.showing && updates.automatic
+        !downloads.showing && !duo.showing && !chooseOutput && !updateEntry.showing
+    }
+    private var canCheckForUpdates: Bool { canPresentUpdates && updates.automatic }
+    private var canShowNotice: Bool { canPresentUpdates && updateEntry.browsing }
+    private var notice: PhoneUpdateNotice.Kind? {
+        if let expiryNotice { return .expiry(expiryNotice) }
+        return updates.notice.map(PhoneUpdateNotice.Kind.release)
     }
 
     private var provider: Binding<Browser.ChannelRequest?> {
@@ -81,10 +88,15 @@ private struct PhoneScreen: View {
             ZStack {
                 Color("Ink").ignoresSafeArea()
                 PhoneWeb(web:browser.view).ignoresSafeArea()
-                if canCheckForUpdates, updateEntry.browsing, let release = updates.notice {
-                    PhoneUpdateNotice(updates:updates,release:release) { updateEntry.showing = true }
-                        .padding(.bottom,geometry.size.width > 559 && geometry.size.height < 501 ? 10 : 70)
-                        .frame(maxHeight:.infinity,alignment:.bottom)
+                if canShowNotice, let notice {
+                    PhoneUpdateNotice(kind: notice, show: { updateEntry.showing = true }) {
+                        switch notice {
+                        case .expiry: expiryNotice = nil
+                        case .release(let release): updates.remindLater(release)
+                        }
+                    }
+                    .padding(.bottom,geometry.size.width > 559 && geometry.size.height < 501 ? 10 : 70)
+                    .frame(maxHeight:.infinity,alignment:.bottom)
                 }
                 if !browser.ready {
                     VStack(spacing:22) {
@@ -121,6 +133,10 @@ private struct PhoneScreen: View {
             browser.onDisplay = {event in if case .open = event { chooseOutput = true } }
             browser.start()
         }
+        .onChange(of: canShowNotice, initial: true) { _, visible in
+            // Keep an interrupted banner pending while onboarding or playback covers it.
+            if visible, expiryNotice == nil { expiryNotice = updates.takeExpiryReminder() }
+        }
         .task(id:canCheckForUpdates) {
             guard canCheckForUpdates else {return}
             await updates.check(manual:false,english:NekoLanguage.isEnglish)
@@ -156,6 +172,7 @@ private struct PhoneScreen: View {
         }
         .sheet(isPresented:$updateEntry.showing) {
             PhoneUpdateView(updates:updates)
+                .onAppear { expiryNotice = nil }
         }
         .sheet(isPresented:$downloads.showing,onDismiss:{downloads.dismissProposal()}) {
             if let shelf=downloads.shelf {

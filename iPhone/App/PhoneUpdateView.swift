@@ -30,41 +30,71 @@ import WebKit
 extension PhoneUpdates {
     static func make() -> PhoneUpdates {
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("-NekoUpdateFixture") {
+        let expiryFixture = ProcessInfo.processInfo.arguments.contains("-NekoExpiryFixture")
+        if expiryFixture || ProcessInfo.processInfo.arguments.contains("-NekoUpdateFixture") {
             let suite = "local.neko.updates.fixture"
             let defaults = UserDefaults(suiteName: suite)!
             defaults.removePersistentDomain(forName: suite)
-            return PhoneUpdates(channel: .local, defaults: defaults) {
+            let expiry = expiryFixture ? PhoneSigningExpiry.profile(Date().addingTimeInterval(86400)) : nil
+            let updates = PhoneUpdates(channel: .local, defaults: defaults, profileExpiry: expiry) {
                 Data(#"{"version":"99.1.0","build":42,"minimumOS":"17.0"}"#.utf8)
             }
+            if expiryFixture { updates.automatic = false }
+            return updates
         }
         #endif
         return PhoneUpdates()
     }
 }
 
+private func signingExpiryText(_ expiry: PhoneSigningExpiry) -> String {
+    let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: NekoLanguage.current))
+    let date = expiry.date.formatted(style)
+    switch expiry {
+    case .profile:
+        return NekoLanguage.isEnglish ? "Signing profile expires \(date)" : "El perfil de firma vence el \(date)"
+    case .certificate:
+        return NekoLanguage.isEnglish ? "Signing certificate expires \(date)" : "El certificado de firma vence el \(date)"
+    }
+}
+
 struct PhoneUpdateNotice: View {
-    @ObservedObject var updates: PhoneUpdates
-    let release: PhoneBuild
+    enum Kind: Equatable {
+        case release(PhoneBuild), expiry(PhoneSigningExpiry)
+    }
+    let kind: Kind
     let show: () -> Void
+    let dismiss: () -> Void
     private var en: Bool { NekoLanguage.isEnglish }
 
+    private var labels: (title: String, action: String, close: String, id: String) {
+        switch kind {
+        case .release(let release):
+            return (en ? "Neko \(release.version) is available" : "Neko \(release.version) está disponible",
+                    en ? "View update" : "Ver actualización",
+                    en ? "Remind me tomorrow" : "Recordármelo mañana", "neko.update.notice")
+        case .expiry(let date):
+            return (signingExpiryText(date), en ? "How to renew" : "Cómo renovar la firma",
+                    en ? "Dismiss reminder" : "Cerrar recordatorio", "neko.expiry.notice")
+        }
+    }
+
     var body: some View {
+        let labels = self.labels
         HStack(spacing: 0) {
             Button(action: show) {
                 HStack(spacing: 12) {
                     Image("Logo").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(en ? "Neko \(release.version) is available" : "Neko \(release.version) está disponible")
-                            .font(.headline)
-                        Text(en ? "View update" : "Ver actualización").font(.subheadline.bold()).foregroundStyle(Color.neko)
+                        Text(labels.title).font(.headline)
+                        Text(labels.action).font(.subheadline.bold()).foregroundStyle(Color.neko)
                     }
                     Spacer(minLength: 0)
                 }.frame(minHeight: 48).contentShape(Rectangle())
-            }.accessibilityIdentifier("neko.update.notice")
-            Button { updates.remindLater(release) } label: {
+            }.accessibilityIdentifier(labels.id)
+            Button(action: dismiss) {
                 Image(systemName: "xmark").frame(width: 48, height: 48).contentShape(Rectangle())
-            }.accessibilityLabel(en ? "Remind me tomorrow" : "Recordármelo mañana")
+            }.accessibilityLabel(labels.close)
         }
         .buttonStyle(.plain)
         .padding(.vertical, 9).padding(.leading, 15)
@@ -72,10 +102,11 @@ struct PhoneUpdateNotice: View {
         .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
         .frame(maxWidth: 440)
         .padding(.horizontal, 14)
-        .task(id: release.label) {
+        .task(id: kind) {
             guard !UIAccessibility.isVoiceOverRunning else { return }
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
-            if updates.notice == release { updates.remindLater(release) }
+            guard !Task.isCancelled, !UIAccessibility.isVoiceOverRunning else { return }
+            dismiss()
         }
     }
 }
@@ -99,6 +130,21 @@ struct PhoneUpdateView: View {
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
+                    }
+                    if let expiry = updates.signingExpiry {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(signingExpiryText(expiry), systemImage: "calendar.badge.clock")
+                                .font(.headline).accessibilityIdentifier("neko.expiry.date")
+                            Text(en ? "Renew before this date with the same Apple Account. In AltStore Classic, tap My Apps → Refresh All. If you used Xcode, run Neko again with the same team and bundle ID."
+                                    : "Renueva la firma antes de esa fecha con la misma cuenta de Apple. En AltStore Classic, toca My Apps → Refresh All. Si usaste Xcode, vuelve a ejecutar Neko con el mismo equipo y el mismo identificador de la app.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Toggle(en ? "Remind me once in Neko during the last 48 hours"
+                                      : "Avisarme una vez en Neko durante las últimas 48 horas",
+                                   isOn: $updates.expiryReminders)
+                                .font(.subheadline).accessibilityIdentifier("neko.expiry.reminders")
+                        }
+                        Divider()
                     }
                     if checking {
                         ProgressView(en ? "Checking for updates…" : "Buscando actualizaciones…")

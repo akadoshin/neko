@@ -12,9 +12,19 @@ const progress=Array.from(document.querySelectorAll('footer b'))
 const folder=t('Aplicaciones','Applications'), downloads=t('Descargas','Downloads'), privacy=t('Privacidad y seguridad','Privacy & Security')
 const lights='<div class="lights line"><i></i><i></i><i></i></div>'
 const glyph=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
-const app='<img class="app" src="../../Web/assets/mark.svg">'
-// Finder abbreviates the version in the illustration. The ZIP picker shows the full release name.
-const zipName='Neko-…-Mac.zip'
+const app='<img class="app" src="../../Icon/Mac.svg">'
+// Finder abbreviates the version. The live guide shows the full release name.
+const zip=new URLSearchParams(location.search).get('format')==='zip'
+const format=zip?'zip':'dmg'
+const name='Neko-…-Mac.'+format
+const documentIcon=target=>'<div class="document '+format+(target?' target':'')+'"><b>'+format.toUpperCase()+'</b></div>'
+const ghost=app.replace('class=', 'id="ghost" class=')
+const appsFolder='<svg class="target" width="136" height="136" viewBox="0 0 136 136"><defs><linearGradient id="folder" x2="0" y2="1"><stop stop-color="#9ae4ff"/><stop offset="1" stop-color="#48a9f9"/></linearGradient></defs><path fill="#2691d1" d="M5 29q0-11 11-11h29q6 0 10 4l7 7h58q11 0 11 11v63H5z"/><rect x="6" y="35" width="124" height="73" rx="9" fill="#fff"/><rect x="3" y="39" width="130" height="80" rx="11" fill="url(#folder)"/><path d="M47 99l25-44M65 55l25 44M42 88h52" stroke="#318ac4" stroke-width="7" stroke-linecap="round"/><path d="M1 119V99l7 7q8-10 22-7-11 5-13 15l7 5Z" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>'
+function mountedDisk(){
+  return '<div class="window mounted"><div class="line title">'+lights+'Neko</div><div class="surface">'+
+    '<img class="art" src="Neko@2x.png"><div id="source" class="file">'+app+'<span class="name selected">Neko</span></div>'+
+    '<div class="file">'+appsFolder+'<span class="name">'+folder+'</span></div></div></div>'+ghost
+}
 const files=[
   ['M3 6h7l2 2h9v12H3z',t('Escritorio','Desktop')],
   ['M5 20l10-17M10 4l9 16M2 15h20',folder],
@@ -24,9 +34,9 @@ const files=[
 function finder(mode){
   const move=mode==='move',open=mode==='launch'
   const options=files.map(([icon,name])=>'<div class="row '+(name===(open?folder:downloads)?'selected':'')+(move&&name===folder?' target':'')+'">'+glyph(icon)+name+'</div>').join('')
-  const zip='<div class="file"><div class="zip '+(move?'':'target')+'"><b>ZIP</b></div><span class="name">'+zipName+'</span></div>'
+  const file='<div class="file">'+documentIcon(!move)+'<span class="name">'+name+'</span></div>'
   const neko='<div id="source" class="file '+(open?'target':'')+'">'+app+'<span class="name selected">Neko</span></div>'
-  return '<div class="window"><div class="side">'+lights+'<strong>'+t('Favoritos','Favorites')+'</strong>'+options+'</div><div class="pane"><div class="line toolbar"><span>‹ ›</span>'+(open?folder:downloads)+'</div><div class="line files">'+(open?'':zip)+(move||open?neko:'')+'</div></div></div>'+(move?app.replace('class=', 'id="ghost" class='):'')
+  return '<div class="window"><div class="side">'+lights+'<strong>'+t('Favoritos','Favorites')+'</strong>'+options+'</div><div class="pane"><div class="line toolbar"><span>‹ ›</span>'+(open?folder:downloads)+'</div><div class="line files">'+(open?'':file)+(move||open?neko:'')+'</div></div></div>'+(move?ghost:'')
 }
 function promptBox(confirm){
   const warning=t('Apple no pudo verificar que “Neko” no contenga software malicioso que pudiera dañar tu Mac o poner tu privacidad en riesgo.','Apple could not verify “Neko” is free of malware that may harm your Mac or compromise your privacy.')
@@ -48,8 +58,8 @@ function security(){
   return '<div class="window security">'+toolbar(privacy)+'<div class="scroll"><div class="list">'+list(items)+'<h3>'+t('Seguridad','Security')+'</h3><div class="notice">'+t('Se bloqueó “Neko” para proteger tu Mac.','“Neko” was blocked to protect your Mac.')+'<span class="target">'+t('Abrir de todos modos','Open Anyway')+'</span></div></div></div></div>'
 }
 const views={
-  verify:()=>'<div class="window picker"><div class="side">'+lights+'<strong>'+t('Favoritos','Favorites')+'</strong><div class="row selected">'+downloads+'</div></div><div class="pane">'+toolbar(downloads)+'<div class="chosen"><div class="zip"><b>ZIP</b></div><span class="name selected">'+zipName+'</span></div><div class="pick"><span>'+t('Cancelar','Cancel')+'</span><span class="target">'+t('Abrir','Open')+'</span></div></div></div>',
-  install:()=>finder('install'),move:()=>finder('move'),launch:()=>finder('launch'),
+  verify:()=>'<div class="window picker"><div class="side">'+lights+'<strong>'+t('Favoritos','Favorites')+'</strong><div class="row selected">'+downloads+'</div></div><div class="pane">'+toolbar(downloads)+'<div class="chosen">'+documentIcon(false)+'<span class="name selected">'+name+'</span></div><div class="pick"><span>'+t('Cancelar','Cancel')+'</span><span class="target">'+t('Abrir','Open')+'</span></div></div></div>',
+  install:()=>finder('install'),move:()=>zip?finder('move'):mountedDisk(),launch:()=>finder('launch'),
   alert:()=>promptBox(false),settings:menu,privacy:preferences,allow:security,confirm:()=>promptBox(true)
 }
 const ramp=(u,a,b)=>Math.min(1,Math.max(0,(u-a)/(b-a)))

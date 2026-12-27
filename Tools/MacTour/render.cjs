@@ -14,11 +14,12 @@ const root = path.resolve(__dirname, '../..')
 const output = path.join(root, 'Web/assets/mac')
 
 // Give the HTML and bundled fonts a single origin without starting a server.
-async function localAsset(route) {
+async function localAsset(route, dir) {
   const url = new URL(route.request().url())
-  if (url.origin !== 'https://tour.invalid' || !/^\/(Tools\/MacTour\/|Web\/assets\/)/.test(url.pathname)) {
+  if (url.origin !== 'https://tour.invalid' || !/^\/(Tools\/MacTour\/|Web\/assets\/|Icon\/Mac\.svg$)/.test(url.pathname)) {
     return route.abort()
   }
+  if (url.pathname === '/Tools/MacTour/Neko@2x.png') return route.fulfill({path: path.join(dir, 'Neko@2x.png')})
   const file = path.resolve(root, '.' + decodeURIComponent(url.pathname))
   if (!file.startsWith(root + path.sep) || !fs.statSync(file, {throwIfNoEntry: false})?.isFile()) {
     return route.abort()
@@ -74,8 +75,9 @@ async function render(browser, dir, lang) {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('requestfailed', request => errors.push(request.url()))
-  await page.route('**/*', localAsset)
-  await page.goto('https://tour.invalid/Tools/MacTour/index.html?lang=' + lang)
+  await page.route('**/*', route => localAsset(route, dir))
+  const url = 'https://tour.invalid/Tools/MacTour/index.html?lang=' + lang
+  await page.goto(url)
   assert.deepEqual(errors, [])
   const {steps, duration} = await page.evaluate(() => ({
     steps: window.nekoMacSteps, duration: window.guideDuration
@@ -99,6 +101,16 @@ async function render(browser, dir, lang) {
   assert.deepEqual(errors, [])
   console.log(lang, steps.length + ' stills, encoding ' + duration + ' seconds')
   await encode(page, duration, path.join(dir, lang + '.mp4'))
+  await page.goto(url + '&format=zip')
+  offset = 0
+  for (const {id, seconds} of steps.slice(0, 3)) {
+    await page.evaluate(async time => {
+      await window.seekGuide(time)
+      await document.fonts.ready
+    }, offset + seconds * 0.8)
+    await page.locator('#shot').screenshot({path: path.join(dir, lang + '-zip-' + id + '.png'), scale: 'css'})
+    offset += seconds
+  }
   assert.deepEqual(errors, [])
   await page.close()
 }
@@ -106,14 +118,17 @@ async function render(browser, dir, lang) {
 async function main() {
   const dir = fs.mkdtempSync(path.join(__dirname, '.render-'))
   try {
+    execFileSync('xcrun', ['swift', 'Tools/MacDisk/Background.swift', 'Resources/lockup.svg', dir], {cwd: root})
     const browser = await chromium.launch({channel: process.env.CHROMIUM_CHANNEL})
     try {
-      for (const lang of ['es', 'en']) await render(browser, dir, lang)
+      await Promise.all(['es', 'en'].map(lang => render(browser, dir, lang)))
     } finally {
       await browser.close()
     }
     fs.mkdirSync(output, {recursive: true})
-    for (const name of fs.readdirSync(dir)) fs.renameSync(path.join(dir, name), path.join(output, name))
+    for (const name of fs.readdirSync(dir)) {
+      if (/^(es|en)[-.]/.test(name)) fs.renameSync(path.join(dir, name), path.join(output, name))
+    }
     console.log('Updated ' + output)
   } finally {
     fs.rmSync(dir, {recursive: true, force: true})

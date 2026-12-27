@@ -3,6 +3,7 @@ import {existsSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {strict as assert} from 'node:assert'
 import {setTimeout as delay} from 'node:timers/promises'
+import {validateSource} from './altstore.mjs'
 
 export const homepage = 'https://neko.akadoshingames.co/'
 export const repository = 'https://github.com/akadoshin/neko'
@@ -69,7 +70,7 @@ export async function prepareUpdates(site,cfg) {
   const info=releaseInfo()
   assert.equal(cfg.release.replace(/\/$/,''),downloadBase(info.version))
   const files={}
-  for(const name of ['appcast.xml','iphone.json']){
+  for(const name of ['appcast.xml','iphone.json','altstore.json']){
     const path=join(site,'updates',name)
     if(existsSync(path))files[name]=readFileSync(path)
     else {
@@ -82,6 +83,11 @@ export async function prepareUpdates(site,cfg) {
   assert.equal(sha256(zip),cfg.macZip.sha256)
   validateMac(files['appcast.xml'],zip,info)
   validatePhone(files['iphone.json'],info)
+  const download=name=>readFileSync(join(site,'descargas',name))
+  validateSource(files['altstore.json'],info,homepage,downloadBase(info.version),download(cfg.files.ipa))
+  const dmg=download(cfg.files.dmg)
+  assert.equal(sha256(dmg),cfg.macDmg.sha256)
+  assert.equal(dmg.length,cfg.macDmg.bytes)
   return files
 }
 
@@ -94,7 +100,7 @@ export function copyUpdates(dest,files) {
 // Edge locations can briefly disagree as a deployment propagates. Only accept
 // the exact published bytes, even on the final retry.
 export async function checkPublicFeeds(expected,request=fetch,wait=delay) {
-  await Promise.all(['appcast.xml','iphone.json'].map(async name=>{
+  await Promise.all(['appcast.xml','iphone.json','altstore.json'].map(async name=>{
     const url=homepage+'updates/'+name
     for(const pause of [0,1000,2000,4000,8000,15000,30000]){
       if(pause)await wait(pause)

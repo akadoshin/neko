@@ -76,6 +76,10 @@ test('Bilingual HTML is discoverable and complete without running client JavaScr
       for(const key of ['src','href','poster']){
         const value=attrs[key]
         if(!value||value.startsWith('#'))continue
+        if(key==='href'&&value.startsWith('altstore:')){
+          assert.equal(value,'altstore://source?url='+encodeURIComponent('https://neko.akadoshingames.co/updates/altstore.json'))
+          continue
+        }
         assert(/^(?:\/|https:)/.test(value),file+' has a relative URL: '+value)
         if(value.startsWith('/assets/'))assert(existsSync(join(site,value)),value)
       }
@@ -87,10 +91,11 @@ test('Bilingual HTML is discoverable and complete without running client JavaScr
     assert.equal(page.inLanguage,lang)
     const app=graph.find(n=>n['@type']==='SoftwareApplication')
     if(es==='/'){
+      assert(nodes('img').some(n=>n.attrs.src==='/assets/setup-'+lang+'.png'))
       assert.equal(app.offers.price,0)
       assert.equal(app.aggregateRating,undefined)
       assert.equal(app.review,undefined)
-      assert.equal(app.downloadUrl,new URL(settings.window.NEKO_SITE.files.mac,base).href)
+      assert.equal(app.downloadUrl,new URL(settings.window.NEKO_SITE.files.dmg,base).href)
       assert(app.screenshot.endsWith('/'+lang+'/home.webp'))
     }else assert.equal(app,undefined)
   }

@@ -29,6 +29,8 @@ runInNewContext(readFileSync(join(site,'config.js'),'utf8'),settings,{timeout:20
 const cfg=settings.window.NEKO_SITE
 cfg.version=version
 cfg.files.mac=`Neko-${version}-Mac.zip`
+cfg.files.dmg=`Neko-${version}-Mac.dmg`
+cfg.files.ipa=`Neko-${version}-iPhone.ipa`
 cfg.coffee=link(NEKO_CAFE ?? cfg.coffee)
 cfg.repository=link(NEKO_REPO ?? cfg.repository)
 cfg.website=link(NEKO_SITE ?? cfg.website)
@@ -47,9 +49,10 @@ const files=cfg.files
 for (const file of Object.values(files)) {
   if (basename(file)!==file || !/^[\w.-]+$/.test(file) || file.startsWith('.')) throw new Error('Invalid download filename')
 }
-for (const key of ['mac','phone','sim']) {
+for (const key of ['mac','dmg','phone','ipa','sim']) {
   const zip=join(source,files[key])
-  execFileSync('unzip',['-tqq',zip])
+  if(key!=='dmg')execFileSync('unzip',['-tqq',zip])
+  if(!statSync(zip).size)throw Error('Empty download: '+files[key])
   cfg.sizes[key]=Math.round(statSync(zip).size/1e6)+' MB'
 }
 const download=join(dest,'descargas')
@@ -58,14 +61,17 @@ mkdirSync(download,{recursive:true})
 const index=readFileSync(join(site,'index.html'),'utf8')
   .replaceAll('<span data-version>Neko</span>',`<span data-version data-en="Version ${version}">Versión ${version}</span>`)
   .replaceAll('descargas/Neko-Mac.zip','descargas/'+files.mac)
+  .replaceAll('descargas/Neko-Mac.dmg','descargas/'+files.dmg)
+  .replaceAll('descargas/Neko-iPhone.ipa','descargas/'+files.ipa)
 writeFileSync(join(dest,'index.html'),index)
 for (const name of ['proyecto.html','neko.css','neko.js','assets']) {
   cpSync(join(site,name),join(dest,name),{recursive:true})
 }
 cpSync(join(root,'LICENSE'),join(dest,'LICENSE.txt'))
+cpSync(join(root,'iPhone/Assets.xcassets/AppIcon.appiconset/Neko.png'),join(dest,'assets/neko-app.png'))
 writeFileSync(join(dest,'.nojekyll'),'')
 const hashes=[]
-for (const name of [files.mac,files.phone,files.sim,files.source]) {
+for (const name of [files.mac,files.dmg,files.phone,files.ipa,files.sim,files.source]) {
   const file=join(download,name)
   if (name===files.source) {
     git('archive','--format=zip','--prefix=Neko/','-o',file,'HEAD')
@@ -73,6 +79,7 @@ for (const name of [files.mac,files.phone,files.sim,files.source]) {
   } else cpSync(join(source,name),file)
   const sha256=createHash('sha256').update(readFileSync(file)).digest('hex')
   if(name===files.mac)cfg.macZip={sha256,bytes:statSync(file).size}
+  if(name===files.dmg)cfg.macDmg={sha256,bytes:statSync(file).size}
   hashes.push(sha256+'  '+name)
 }
 writeFileSync(join(dest,'config.js'),'window.NEKO_SITE = '+JSON.stringify(cfg,null,2)+'\n')
