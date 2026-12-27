@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "neko-api",
+  "main": "./api.mjs",
+  "compatibility_date": "2026-09-18",
+  "workers_dev": false,
+  "dev": {"host":"127.0.0.1","port":8753,"ip":"127.0.0.1"},
+  "preview_urls": false,
+  "routes": [{ "pattern": "neko-api.akadoshingames.co", "custom_domain": true }],
+  "assets": {
+    "directory": "../dist/catalog",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PROFILES", "class_name": "ProfileVault" },
+      { "name": "FEEDS", "class_name": "PublicFeed" }
+    ]
+  },
+  "migrations": [{ "tag": "neko-1", "new_sqlite_classes": ["ProfileVault", "PublicFeed"] }],
+  "ratelimits": [
+    { "name": "JOIN", "namespace_id": "10601", "simple": { "limit": 8, "period": 60 } },
+    { "name": "CLIENT", "namespace_id": "10602", "simple": { "limit": 180, "period": 60 } },
+    { "name": "WRITES", "namespace_id": "10603", "simple": { "limit": 25, "period": 60 } }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 0.1 },
+    "traces": { "enabled": false }
+  }
+}

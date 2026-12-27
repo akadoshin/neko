@@ -1,0 +1,26 @@
+name: Actualizar calendario y tendencias
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: neko-public-bulletins
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'akadoshin/neko' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: Deploy
+      - name: Publicar dos resúmenes de datos públicos
+        run: node Deploy/refresh.mjs
+        env:
+          NEKO_BULLETIN: ${{ secrets.NEKO_BULLETIN }}

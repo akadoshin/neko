@@ -1,0 +1,38 @@
+import {account} from './vault.mjs'
+import {feed,publish} from './feed.mjs'
+import {catalog} from './catalog.mjs'
+import {json,limit,method} from './wire.mjs'
+export {ProfileVault} from './vault.mjs'
+export {PublicFeed} from './feed.mjs'
+
+async function route(request,env,ctx){
+  const url=new URL(request.url)
+  const local=['127.0.0.1','localhost','[::1]'].includes(url.hostname)
+  if(!local&&url.protocol!=='https:')return json({error:'https_required'},400)
+  if(url.search||request.headers.has('Origin'))return json({error:'unsupported_request'},400)
+  const ip=request.headers.get('CF-Connecting-IP')||'local'
+  if(!(await env.CLIENT.limit({key:ip})).success)return limit()
+  if(url.pathname==='/v1/account')return account(request,env,ip)
+  if(url.pathname==='/v1/publish/calendar'||url.pathname==='/v1/publish/trends')
+    return publish(request,env,url.pathname.split('/').pop())
+  if(request.method!=='GET')return method('GET')
+  if(request.headers.has('Authorization')||request.headers.has('Cookie'))return json({error:'unnecessary_credentials'},400)
+  switch(url.pathname){
+    case '/v1/health':return json({service:'neko',version:1})
+    case '/v1/catalog':
+    case '/v1/catalog/licenses':
+    case '/v1/catalog/affinities':return catalog(request,env,ctx)
+    case '/v1/trends':return feed('trends',request,env,ctx)
+    case '/v1/calendar':return feed('calendar',request,env,ctx)
+    default:return json({error:'not_found'},404)
+  }
+}
+export default {
+  async fetch(request,env,ctx){
+    try{return await route(request,env,ctx)}
+    catch{
+      console.error(JSON.stringify({service:'neko',event:'unavailable'}))
+      return json({error:'unavailable'},503,{'Retry-After':'30'})
+    }
+  }
+}
