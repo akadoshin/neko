@@ -78,7 +78,7 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-studio .ns-side .ns-link[aria-current],.settings .nf-categories button[aria-selected=true] {
   background:none;color:var(--paper);font-weight:740
 }
-.ns-studio .ns-side .ns-link[aria-current]::after,.settings .nf-categories button[aria-selected=true]::after {
+.ns-studio .ns-side .ns-nav .ns-link[aria-current]::after,.settings .nf-categories button[aria-selected=true]::after {
   content:"";position:absolute;inset:auto 9% 0;width:auto;height:4px;
   background:var(--accent);clip-path:var(--ink-line);transform:none;border-radius:0
 }
@@ -102,7 +102,7 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-cover .ns-profile-actions {grid-column:1/-1;margin:12px 0 0;flex-wrap:nowrap}
 .ns-studio .ns-cover .ns-profile-actions button {flex:auto;font-size:13px;padding-inline:6px;background-color:#15151abd}
 .ns-studio .ns-cover .ns-profile-actions .nr-interview {background:var(--accent);color:var(--ink)}
-.ns-studio :is(.ns-profile-actions button,.ns-overview button,.ns-segment button,.ns-chip,.ns-data summary,.ns-data-row button,.ns-outline,.ns-primary,.ns-danger,.ns-quiet,.ns-person .ns-icon) {min-height:44px}
+.ns-studio :is(.ns-profile-actions button,.ns-overview button,.ns-segment button,.ns-chip,.ns-data summary,.ns-data-row button,.ns-outline,.ns-primary,.ns-danger,.ns-quiet) {min-height:44px}
 .ns-studio .ns-stat {padding-left:6px;gap:4px;grid-template-columns:16px 1fr;min-width:0}
 .ns-studio .ns-stat:first-child {padding:0}
 .ns-stat b {font-size:23px}
@@ -115,12 +115,14 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-studio .ns-tags .ns-chip {font-size:max(13px,.875rem);padding:6px 9px}
 .ns-data-row {padding:0;gap:7px}
 .ns-data-row .ns-title {overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ns-studio .ns-data-row .ns-icon,.ns-studio .ns-person .ns-icon {width:44px}
+.ns-studio .ns-data-row .ns-icon {width:44px}
 .ns-studio .ns-controls .ns-flag,.ns-studio .ns-examples button {font-size:max(14px,.94rem)}
 .ns-studio .ns-controls .ns-flag small,.ns-controls .ns-api-session small,.ns-controls .ns-quota-label small,.ns-muted,.ns-reference small {font-size:max(13px,.875rem)}
-.ns-studio .ns-people {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ns-person .ns-icon {top:3px;right:3px;background:#131316c4}
-.ns-person .ns-face {padding-top:30px}
+.ns-studio .ns-people {--size:clamp(82px,24vw,106px);gap:18px 12px;margin:27px 0 18px}
+.ns-studio .ns-people :is(.ns-face,.ns-create) {width:calc(50% - 7px);max-width:142px}
+.ns-studio .ns-chooser {padding:5px 0 0}
+.ns-house-actions {gap:4px 16px}
+.ns-chooser .ns-muted {margin-top:12px}
 .ns-avatars,.ns-colors {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .ns-editor .ns-colors button {width:44px;height:44px}
 .ns-editor .ns-fields label {min-width:0}
@@ -232,7 +234,7 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
   .nw-head {grid-template-columns:auto 1fr auto;gap:20px}
   .nw-track {grid-row:auto;grid-column:auto}
   .nw-preview {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ns-studio .ns-people {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ns-studio .ns-people :is(.ns-face,.ns-create) {width:calc(25% - 10px)}
   .ns-avatars,.ns-colors {grid-template-columns:repeat(8,minmax(0,1fr))}
   .ns-nav {max-width:460px;margin-right:auto}
   .ns-studio .ns-hello {display:grid;grid-template-columns:1fr 1.3fr;grid-template-rows:auto 1fr;gap:0 20px;padding:8px 0}

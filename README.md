@@ -1,4 +1,4 @@
-# Neko 10.9.2
+# Neko 10.9.3
 
 [Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 

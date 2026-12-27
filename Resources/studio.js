@@ -65,6 +65,7 @@
     const iconButton=(name,fn,glyph,size=18,cls='')=>btn('ns-icon '+cls,name,fn,glyph,size,false)
     const up=(b,on)=>b.setAttribute('aria-pressed',String(on))
     let layer,dialog,pane,sidebar,tab,priorFocus,editing,locked=false,job=0,draft='',dirty=false
+    let editFromList=false
     let thread=state.conversation.slice()
     function brand(){
       const p=profile()
@@ -124,7 +125,10 @@
       }
       if(book.profiles.length<8)group.append(btn('ns-switch ns-add',uiText('Crear perfil'),()=>go('edit'),'plus',19))
       const bottom=btn('ns-link ns-prefs',uiText('Preferencias'),()=>{close();api.preferences()},'gear',19)
-      sidebar.append(card,links,group,bottom)
+      sidebar.append(card,links)
+      // The full chooser already lists every profile and its create action.
+      if(tab!=='manage'&&tab!=='edit')sidebar.append(group)
+      sidebar.append(bottom)
       group.scrollTop=offset
     }
     const profileTitle=(copy,small,title,detail)=>{
@@ -186,6 +190,7 @@
       if(!layer||locked)return
       if(tab==='chat'&&pane.querySelector('.ns-input'))draft=pane.querySelector('.ns-input').value
       cancel()
+      editFromList=to==='edit'&&tab==='manage'
       tab=to;editing=person
       dialog.dataset.page=to
       dialog.setAttribute('aria-label',({profile:uiText('Mi perfil'),chat:uiText('Mika · Asistente'),manage:uiText('Administrar perfiles'),edit:person?uiText('Editar perfil'):uiText('Crear perfil')})[to])
@@ -220,7 +225,8 @@
     function back(){
       if(!layer||locked)return
       if(dialog.classList.contains('thinking')){stop();return}
-      if(tab==='edit')go('manage')
+      if(tab==='edit')go(!editFromList&&editing?.id===book.active?'profile':'manage')
+      else if(tab==='manage'&&pane.querySelector('.ns-edit-mode[aria-pressed=true]'))pane.querySelector('.ns-edit-mode').click()
       else close()
     }
     async function change(data){
@@ -240,7 +246,7 @@
         brand()
         dirty=true
         dialog.inert=false
-        go(data.id===book.active?'profile':'manage')
+        go(!editFromList&&data.id===book.active?'profile':'manage')
       }catch(error){
         locked=false
         const msg=pane.querySelector('.ns-error')||el('div','ns-error')
@@ -255,23 +261,68 @@
       }
     }
     function manage(){
-      profileTitle(pane,uiText('En este Mac'),uiText('Perfiles'),uiText('Cada persona tiene su lista, su progreso, sus ajustes y su propia conversación con Mika.'))
-      const grid=el('div','ns-people')
-      for(const row of book.profiles){
+      const copy=(es,en)=>globalThis.NekoLocale?.english?en:es
+      const wrap=el('div','ns-chooser')
+      const heading=el('h2','')
+      heading.id='ns-who'
+      const grid=NekoWelcome.navigate(el('div','ns-people'))
+      grid.setAttribute('role','group')
+      grid.setAttribute('aria-labelledby',heading.id)
+      const actions=el('div','ns-house-actions')
+      let modifying=false
+      const mode=btn('ns-edit-mode','',event=>{
+        modifying=!modifying
+        paint()
+        if(modifying&&!event.detail)grid.querySelector('.ns-face')?.focus()
+      })
+      actions.append(mode)
+      const choices=book.profiles.map(row=>{
         const own=row.id===book.active
-        const tile=el('div','ns-person')
-        const pick=btn('ns-face',row.name,()=>own?go('profile'):change({action:'switch',id:row.id}))
-        pick.title=row.name
-        pick.prepend(avatar(row,70))
-        pick.append(el('small','',own?uiText('En uso'):uiText('Cambiar perfil')))
-        up(pick,own)
-        tile.style.setProperty('--person',A.colors[row.color])
-        tile.append(pick,iconButton(uiText('Editar ')+row.name,()=>go('edit',row),'gear',16))
-        grid.append(tile)
+        const pick=btn('ns-face',row.name,()=>{
+          if(modifying)go('edit',row)
+          else if(own)go('profile')
+          else change({action:'switch',id:row.id})
+        })
+        pick.style.setProperty('--person',A.colors[row.color])
+        pick.dataset.id=row.id
+        const portrait=el('i','ns-portrait')
+        portrait.append(avatar(row,112))
+        const badge=el('i','ns-badge')
+        portrait.append(badge)
+        pick.prepend(portrait)
+        const caption=el('small')
+        pick.append(caption)
+        grid.append(pick)
+        return {pick,badge,caption,row,own}
+      })
+      if(choices.length<8){
+        const add=btn('ns-create',uiText('Crear perfil'),()=>go('edit'))
+        const ink=el('i','ns-portrait')
+        ink.append(icon('plus',34))
+        add.prepend(ink)
+        grid.append(add)
       }
-      if(book.profiles.length<8)grid.append(btn('ns-create',uiText('Crear perfil'),()=>go('edit'),'plus',30))
-      if(api.openAccount)pane.append(btn('ns-outline',globalThis.NekoLocale?.english?'Account & shared profiles':'Cuenta y perfiles compartidos',()=>{close();api.openAccount()},'platforms',18))
-      pane.append(grid,el('p','ns-muted',uiText('Los perfiles comparten esta sesión de macOS. Cualquiera que use Neko puede cambiar de perfil.')))
+      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Cuenta y perfiles compartidos','Account & shared profiles'),()=>{close();api.openAccount()},'platforms',18))
+      function paint(){
+        grid.classList.toggle('ns-modifying',modifying)
+        heading.textContent=modifying?copy('¿A quién quieres editar?','Which profile do you want to edit?'):copy('¿Quién va a ver anime?','Who’s watching?')
+        const label=modifying?copy('Listo','Done'):copy('Editar perfiles','Edit profiles')
+        mode.setAttribute('aria-label',label)
+        up(mode,modifying)
+        mode.replaceChildren(icon(modifying?'check':'nib',18),el('span','',label))
+        for(const {pick,badge,caption,row,own} of choices){
+          const action=modifying?uiText('Editar perfil'):own?uiText('Mi perfil'):uiText('Cambiar perfil')
+          pick.title=action+' · '+row.name
+          pick.setAttribute('aria-label',pick.title)
+          if(own)pick.setAttribute('aria-current','true')
+          badge.hidden=!modifying&&!own
+          badge.replaceChildren(icon(modifying?'nib':'check',18))
+          caption.textContent=own?uiText('En uso'):''
+        }
+      }
+      paint()
+      wrap.append(heading,grid,actions,el('p','ns-muted',copy('Cada perfil guarda su lista, su progreso y sus gustos. Cualquiera que use Neko en este dispositivo puede cambiar de perfil.','Each profile has its own list, progress and preferences. Anyone using Neko on this device can switch profiles.')))
+      pane.append(wrap)
     }
     function editor(person){
       const owner=person?.id===book.active
@@ -326,7 +377,7 @@
       const actions=el('div','ns-actions')
       const save=btn('ns-primary',person?uiText('Guardar cambios'):uiText('Crear y entrar'),()=>{},'check',18)
       save.type='submit'
-      actions.append(btn('ns-quiet',uiText('Cancelar'),()=>go(owner?'profile':'manage')),save)
+      actions.append(btn('ns-quiet',uiText('Cancelar'),()=>go(owner&&!editFromList?'profile':'manage')),save)
       form.onsubmit=e=>{
         e.preventDefault()
         const name=input.value.trim()
@@ -410,7 +461,7 @@
       const info=el('div','ns-welcome')
       const created=p.created?.split('-').reverse().join('/')
       const actions=el('div','ns-profile-actions')
-      actions.append(btn('ns-outline',uiText('Editar perfil'),()=>go('edit',p),'gear',16),
+      actions.append(btn('ns-outline',uiText('Editar perfil'),()=>go('edit',p),'nib',17),
         btn('nr-interview',uiText('Configurar con Mika'),()=>introduce(true),'glint',16))
       info.append(el('span','ns-eyebrow',created?uiText('Perfil creado el ')+created:uiText('En este Mac')),el('h2','',p.name),actions)
       const badge=el('div','ns-crest')

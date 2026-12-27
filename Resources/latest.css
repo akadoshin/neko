@@ -67,7 +67,10 @@
   padding:0 clamp(8px,1vw,22px);border:1px solid transparent
 }
 .nl-choice:hover {background:#ffffff0e;color:white}
-.nl-choice[aria-pressed=true] {background:#ffffff0c;color:var(--paper)}
+.nl-choice[aria-pressed=true] {
+  background:linear-gradient(106deg,color-mix(in srgb,var(--tone) 17%,transparent),#ffffff08);
+  color:var(--paper)
+}
 .nl-choice[aria-pressed=true] img.shown {outline:1.5px solid var(--paper);outline-offset:1px;transform:rotate(-4deg)}
 .nl-choice[aria-pressed=true] span {font-weight:780}
 .nl-choice img {flex:none;aspect-ratio:2/3;height:85%;object-fit:contain;border-radius:3px}

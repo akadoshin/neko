@@ -1,3 +1,10 @@
+# Neko 10.9.3
+
+- Choose a profile by its avatar. Use Edit profiles to change a name, character or color without switching profiles. Cancel returns to the chooser. The account view distinguishes profiles on this device from profiles in the cloud.
+- The active preference uses a short ink mark. Data saving tips and Watch Together invitations bring back the illustrated shading. Invitations keep the large Join action and support reduced motion.
+- On smaller screens, new releases show titles while artwork is unavailable. Selected search results, audio language and playback priority are easier to find. Mika gives featured titles and viewing schedules a subtle backdrop.
+- The illustrated Mac guide includes nine zoomable steps and a chaptered video in English and Spanish.
+
 # Neko 10.9.2
 
 - Find your current selection by its checkmark, icon, cover or label in the player, search results, new releases and preferences. Keyboard focus remains separate from selection.

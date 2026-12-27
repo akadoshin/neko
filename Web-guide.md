@@ -15,7 +15,7 @@ The site builder derives the expected size and SHA-256 digest from the Mac ZIP a
 For a notarized release, run [the Mac distribution workflow](MAC.md#distribute-a-notarized-mac-zip) and update the local-signature warnings in the guide before publishing. Check both languages using `playwright-core` with its Chromium and WebKit browsers installed. Put the actual release ZIP and SHA256SUMS.txt in the same directory.
 
 ```sh
-node Tests/Web/MacGuide.cjs http://127.0.0.1:8741/ dist/web/descargas/Neko-10.9.2-Mac.zip
+node Tests/Web/MacGuide.cjs http://127.0.0.1:8741/ dist/web/descargas/Neko-10.9.3-Mac.zip
 ```
 
 ## Configure the coffee link
@@ -28,7 +28,7 @@ An empty value tells visitors that payments are unavailable and offers other way
 
 Preparing all ZIP files requires Git, Node 22 or later and unzip. If you downloaded a source archive without history, initialize a repository in the project folder, review the files and commit the changes before building the site.
 
-Place **Neko-10.9.2-Mac.zip**, **Neko-iPhone.zip** and **Neko-Simulador-arm64.zip** in an `artifacts/` working directory. Run these commands from the repository root.
+Place **Neko-10.9.3-Mac.zip**, **Neko-iPhone.zip** and **Neko-Simulador-arm64.zip** in an `artifacts/` working directory. Run these commands from the repository root.
 
 ```sh
 node Tools/site.mjs artifacts dist/web
@@ -62,7 +62,7 @@ Start at the repository root with three release archives in `artifacts/` and a n
 ```sh
 NEKO_REPO=https://github.com/akadoshin/neko \
 NEKO_SITE=https://neko.akadoshingames.co/ \
-NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.9.2 \
+NEKO_RELEASE=https://github.com/akadoshin/neko/releases/download/v10.9.3 \
 node Tools/site.mjs artifacts dist/web
 node Deploy/prepare.mjs dist/web
 npm ci --prefix Deploy

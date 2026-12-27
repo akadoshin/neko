@@ -54,7 +54,7 @@
 .ns-nav {border-block:1px solid var(--line);padding-block:17px;margin-bottom:17px;display:grid;gap:5px}
 .ns-studio .ns-side .ns-link,.ns-studio .ns-side .ns-switch {justify-content:flex-start;gap:12px;padding:0 12px;color:#ceccd4;min-height:42px;width:100%;border-radius:8px;font-size:14px;min-width:0}
 .ns-studio .ns-side .ns-link:hover,.ns-studio .ns-switch:hover {color:white;background:#ffffff0c}
-.ns-studio .ns-side .ns-link[aria-current] {color:var(--paper);font-weight:740;background:#ffffff0e}
+.ns-studio .ns-side .ns-link[aria-current] {position:relative;color:var(--paper);font-weight:680;background:var(--nf-wash,var(--fog))}
 .ns-side .ns-link[aria-current] .glyph {color:var(--accent)}
 .ns-studio .ns-link small {font:italic 800 12px/1 var(--letter);letter-spacing:.04em;color:var(--accent);margin-left:auto}
 .ns-switches {min-height:0;overflow:auto;flex:1}
@@ -156,15 +156,77 @@
 .ns-flag i::after {content:'';display:block;border-radius:50%;width:15px;height:15px;background:white;transition:transform .21s}
 .ns-flag[aria-checked=true] i {background:var(--accent)}
 .ns-flag[aria-checked=true] i::after {transform:translateX(14px);background:#18161d}
-.ns-people {display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:26px 0 18px}
-.ns-person {position:relative;min-width:0}
-.ns-person>.ns-icon {position:absolute;top:5px;right:5px}
-.ns-face,.ns-create {display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:13px;gap:4px;padding:20px 8px 16px;background:#ffffff04;border:1px solid var(--line);width:100%;height:100%;min-height:150px}
-.ns-face[aria-pressed=true] {background:var(--fog);border-color:var(--accent)}
-.ns-face span {max-width:100%;font-size:15px;font-weight:650;margin-top:6px}
-.ns-face small {color:var(--dim);font-size:12px}
-.ns-face:hover,.ns-create:hover {background:#ffffff12;transform:translateY(-2px)}
-.ns-create {font-size:14px;color:var(--accent);border-style:dashed}
+.ns-studio:is([data-page=manage],[data-page=edit]) .ns-side .ns-prefs {margin-top:auto}
+.ns-studio[data-page=manage] .ns-pane {
+  padding-inline:var(--space);
+  background:radial-gradient(ellipse 82% 72% at 50% -20%,color-mix(in srgb,var(--accent) 20%,transparent),transparent)
+}
+.ns-chooser {
+  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:18px 0;text-align:center
+}
+.ns-chooser h2 {margin:0;font-size:clamp(26px,2.65vw,36px);letter-spacing:-.04em;text-wrap:balance}
+.ns-people {
+  --size:clamp(84px,9.7vw,112px);
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;
+  width:100%;gap:19px 14px;margin:35px auto 24px
+}
+.ns-people :is(.ns-face,.ns-create) {
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:0;min-width:0;width:min(140px,calc(25% - 11px));padding:6px 0;
+  border-radius:12px;color:#dedbe4;font-size:15px;font-weight:620;line-height:1.25
+}
+.ns-portrait {width:min(var(--size),88%);aspect-ratio:1;position:relative;isolation:isolate;display:grid;place-items:center;margin:0 0 15px}
+.ns-portrait .neko-avatar {width:100%;height:auto;box-shadow:0 7px 15px #06051266}
+.ns-portrait:before {
+  content:"";position:absolute;inset:-5px;z-index:-1;border-radius:21%;opacity:0;
+  border:2px solid var(--person,var(--accent));transform:rotate(-4deg)
+}
+.ns-portrait:after {
+  content:"";position:absolute;inset:-5% -14% auto auto;width:24%;height:27%;background:var(--person,var(--accent));opacity:0;
+  clip-path:polygon(0 60%,40% 0,52% 10%,13% 68%,91% 35%,100% 55%,27% 82%,83% 86%,81% 100%,0 96%)
+}
+.ns-face[aria-current] .ns-portrait:before {opacity:1}
+.ns-face[aria-current] {color:var(--paper)}
+.ns-badge {
+  display:grid;place-items:center;position:absolute;bottom:-6px;right:-7px;
+  background:var(--person);color:#171420;border-radius:44% 48% 50% 42%;
+  width:29px;height:29px;box-shadow:0 0 0 3px #16161b
+}
+.ns-badge[hidden] {display:none}
+.ns-face small {font-weight:690;font-size:12px;color:var(--person);margin-top:5px}
+.ns-face small:empty {display:none}
+.ns-people :is(.ns-face,.ns-create)>span {
+  font-size:inherit;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.28;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+.ns-create .ns-portrait {
+  color:#dbd7e6;background:linear-gradient(152deg,#ffffff15,#ffffff06);border-radius:20%
+}
+.ns-create .ns-portrait:before {opacity:1;inset:0;border-color:#ffffff2a;transform:none}
+.ns-modifying .ns-portrait .neko-avatar {filter:brightness(.65)}
+.ns-modifying .ns-badge {inset:auto;position:absolute;color:#171420;background:var(--paper);width:38px;height:38px;box-shadow:0 3px 12px #110e17aa}
+.ns-modifying .ns-badge .glyph {width:22px;height:22px}
+.ns-house-actions {display:flex;align-items:center;justify-content:center;gap:8px 20px;flex-wrap:wrap}
+.ns-house-actions button {font-size:14px;min-height:44px;color:#e9e5ed}
+.ns-house-actions .ns-edit-mode {border:1px solid #ffffff42;padding:8px 14px;border-radius:7px}
+.ns-house-actions .ns-edit-mode[aria-pressed=true] {color:#19171d;background:var(--paper)}
+.ns-house-actions .ns-house-sync .glyph {color:var(--nf-light)}
+.ns-chooser .ns-muted {margin-top:19px;max-width:50ch}
+.ns-studio .ns-face:focus-visible,.ns-studio .ns-create:focus-visible {outline-offset:3px}
+.ns-people :is(.ns-face,.ns-create):focus-visible .ns-portrait:after {opacity:1}
+@media(hover:hover){
+  .ns-people button:hover,.ns-house-actions button:hover {color:var(--paper)}
+  .ns-house-actions .ns-edit-mode:hover {border-color:var(--paper)}
+  .ns-people button:hover .ns-portrait:after {opacity:1}
+  .ns-create:hover .ns-portrait {background:var(--fog);color:var(--accent)}
+  .ns-face:hover .ns-portrait:before {opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .ns-portrait,html:not(.still) .ns-portrait:before,html:not(.still) .ns-portrait:after {transition:transform .23s var(--ease),opacity .19s}
+  html:not(.still) .ns-people button:is(:hover,:focus-visible) .ns-portrait {transform:translateY(-4px) rotate(-3deg)}
+  html:not(.still) .ns-people button:active .ns-portrait {transform:scale(.96)}
+}
 .ns-editor {margin-top:25px}
 .ns-fields {gap:21px}
 .ns-name-field {font-size:14px;font-weight:600;flex:1;min-width:0}
@@ -361,17 +423,6 @@
 .ns-stat .glyph {width:18px;height:18px}
 .ns-overview .ns-more {min-height:30px}
 .ns-overview .ns-more .glyph {order:1}
-.ns-people {gap:16px}
-.ns-face {overflow:hidden;isolation:isolate;position:relative;background:#1d1d23}
-.ns-face:before {content:"";position:absolute;inset:0;z-index:-1;transform:translateY(5px);
-  background:linear-gradient(155deg,transparent 28%,color-mix(in srgb,var(--person) 16%,transparent) 28% 53%,transparent 53%),
-    radial-gradient(color-mix(in srgb,var(--person) 35%,transparent) .75px,transparent 1px) 0 0/5px 5px;
-  mask-image:linear-gradient(#000,transparent 80%);transition:transform .3s var(--ease)}
-.ns-face:is(:hover,:focus-visible):before {transform:translateY(-4px)}
-.ns-face .neko-avatar {transform:rotate(-3deg);filter:drop-shadow(0 4px 3px #08070c7a)}
-.ns-person .ns-icon {color:var(--paper);background:#13131685;width:29px;height:29px}
-.ns-studio .ns-person .ns-icon:hover {background:var(--paper);color:var(--ink)}
-.ns-face[aria-pressed=true] small {color:var(--accent);font-weight:650}
 .ns-studio[data-page=edit] .ns-pane {background:linear-gradient(128deg,color-mix(in srgb,var(--accent) 14%,transparent),transparent 44%);transition:background .24s}
 .ns-studio[data-page=edit] .ns-pane,.ns-studio[data-page=manage] .ns-pane {position:relative;isolation:isolate}
 .ns-studio:is([data-page=edit],[data-page=manage]) .ns-pane:before {
@@ -384,7 +435,6 @@
 .ns-editor .ns-name[aria-invalid=true] {border-color:#ffad98;outline-color:#ffad98}
 .ns-fields .ns-error:not(:empty) {display:block;margin:6px 0 0;font-size:13px;font-weight:500;overflow-wrap:anywhere}
 .ns-editor .ns-colors button:focus-visible {outline:2px solid var(--paper);outline-offset:5px}
-.ns-studio .ns-face:focus-visible {outline-offset:-4px}
 .ns-studio .ns-switches {scroll-padding-block:10px}
 .ns-studio .ns-pane {overscroll-behavior:contain}
 .ns-studio .ns-flag {transition:color .18s,background .18s}
@@ -446,8 +496,7 @@
   .ns-editor {margin-top:17px}
   .ns-editor h3 {margin:15px 0 10px}
   .ns-actions {margin-top:19px}
-  .ns-people {gap:10px;margin:14px 0 6px}
-  .ns-face,.ns-create {padding:10px 8px;min-height:128px}
+  .ns-people {--size:84px;gap:10px;margin:14px 0 6px}
   .ns-cover {padding-block:15px;min-height:130px}
   .ns-overview {margin:10px 0}
   .ns-stat b {font-size:24px}

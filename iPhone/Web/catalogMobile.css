@@ -306,7 +306,12 @@
 #main .releases .nl-choice i {display:block}
 #main .releases .nl-choice img {height:42px;width:28px}
 #main .releases .nl-choice span,#main .releases .nl-choice .glyph {display:none}
-#main .releases .nl-choice:not(:has(img.shown)) .glyph-check {display:block;margin:0}
+#main .releases .nl-choice:not(:has(img.shown)) .glyph-check {display:block;flex:none;margin:0}
+#main .releases .nl-choice img:not(.shown) {display:none}
+@media(max-width:519px){
+  #main .releases .nl-choice:not(:has(img.shown)) i {display:none}
+  #main .releases .nl-choice:not(:has(img.shown)) span {display:-webkit-box;min-width:0;font-size:12px}
+}
 
 /* My list */
 #main .catalog.favorites {padding-top:var(--top)}

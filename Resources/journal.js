@@ -361,10 +361,10 @@
             if(clickable)tile.onclick=()=>{if(!account.status.busy){selected=member;render('combine')}}
             const caption=el('span')
             const status=el('small','',own?copy('Active profile','Perfil activo'):here?
-              copy('On this device · ','En este equipo · ')+here.name:linked?copy('In the cloud','En la nube'):copy('Use this profile','Usar este perfil'))
-            if(own)status.prepend(icon('check',14))
+              copy('On this device','En este equipo')+(here.name===member.name?'':' · '+here.name):linked?copy('In the cloud','En la nube'):copy('Use this profile','Usar este perfil'))
+            if(own||here||linked)status.prepend(icon(own?'check':here?'platforms':'cloudShelf',15))
             caption.append(el('b','',member.name),status)
-            tile.append(NekoAvatars.draw(member.avatar,member.color,42),caption)
+            tile.append(NekoAvatars.draw(member.avatar,member.color,50),caption)
             if(clickable)tile.append(icon('right',17))
             list.append(tile)
           }

@@ -604,7 +604,13 @@ body.mini .np-player .np-top .np-save {display:none}
 .np-choice[aria-pressed=true] svg {color:var(--np-accent)}
 .np-group[data-group=language] .np-choice {justify-content:flex-start;text-align:left}
 .np-group[data-group=language] .np-choice span {text-align:inherit}
-.np-group[data-group=language] .np-choice[aria-pressed=true] {background:#ffffff0e}
+.np-group:is([data-group=language],[data-group=priority]) .np-choice[aria-pressed=true] {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--np-accent) 16%,transparent),#ffffff08)
+}
+.np-group[data-group=priority] .np-choice[aria-pressed=true]::after {
+  content:'';position:absolute;bottom:2px;left:30%;width:40%;height:3px;background:var(--np-accent);
+  clip-path:polygon(4% 22%,100% 0,92% 83%,0 100%);pointer-events:none
+}
 .np-group[data-group=speed] .np-choices {
   grid-template-columns:repeat(7,minmax(0,1fr));
   gap:4px 0;

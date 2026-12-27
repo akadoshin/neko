@@ -67,7 +67,7 @@
   .ns-answer:last-child .mk-preferences {animation:mk-reveal .2s var(--ease) backwards}
 }
 .mk-ratings .ns-pick {border-color:transparent;background:none;padding:10px 4px}
-.mk-ratings .ns-pick+.ns-pick {border-top-color:var(--line);border-radius:0}
+.mk-ratings .ns-pick+.ns-pick:where(:not(.mk-feature)) {border-top-color:var(--line);border-radius:0}
 .mk-ratings .ns-pick:not(.mk-feature):hover {background:#ffffff05}
 .mk-ratings small {text-wrap:balance}
 .mk-score {flex:none;display:grid;gap:3px;justify-items:end}
@@ -79,7 +79,16 @@
 .mk-ratings :is(.ns-pick,.mk-reference) {
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px 13px
 }
-.mk-ratings .mk-feature {padding:5px 0 7px;color:var(--paper);border:0;border-radius:0}
+.mk-ratings .mk-feature {
+  position:relative;isolation:isolate;padding:10px 12px;color:var(--paper);
+  border:0;border-radius:10px;background:linear-gradient(114deg,var(--fog),#ffffff04 76%)
+}
+.mk-ratings .mk-feature::before {
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(var(--accent) .8px,transparent 1px) right top / 5px 5px;
+  mask-image:linear-gradient(223deg,#0006,transparent 24%)
+}
+.mk-ratings .mk-feature:focus-within {background-color:#ffffff08}
 .mk-scene.mk-ratings .mk-feature .ns-open img {width:57px;height:81px;box-shadow:0 3px 10px #0005}
 .mk-ratings .mk-feature .ns-open strong {font-size:17px;line-height:1.24}
 .mk-ratings .mk-feature .ns-open>span {gap:5px}
@@ -259,6 +268,7 @@
   .mk-facts .mk-fact-value {font-size:18px;max-width:72px}
   .mk-facts .mk-spot .mk-fact-value {font-size:20px}
   .mk-ratings :is(.ns-pick,.mk-reference) {grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
+  .mk-ratings .mk-feature {padding:8px}
   .mk-ratings .mk-feature .ns-open strong {font-size:15px}
   .mk-ratings .mk-feature .mk-rating-value {font-size:20px}
   .mk-source-preview:nth-child(n+2) {display:none}
@@ -372,7 +382,9 @@
 .mk-stepper button:focus-visible {outline:2px solid var(--accent)}
 .mk-pace-rate {text-align:center;font-size:18px;font-weight:700}
 .mk-pace-week {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
-.mk-day {display:grid;text-align:center;gap:3px;padding:4px 1px}
+.mk-day {display:grid;text-align:center;gap:3px;padding:6px 1px;background:#ffffff09;border-radius:5px}
+.mk-day:first-child {background:var(--fog)}
+.mk-day:first-child small {color:color-mix(in srgb,var(--accent) 65%,white);font-weight:700}
 .mk-day small {color:#d4d0da;font-size:11px}
 .mk-day b {font-size:12px;letter-spacing:-.02em;overflow-wrap:anywhere}
 .mk-pace-week:has(.mk-day:nth-child(7)) {grid-template-columns:repeat(7,minmax(0,1fr))}

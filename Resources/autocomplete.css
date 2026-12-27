@@ -20,7 +20,10 @@
 .na-option:is([data-kind=search],[data-kind=story],[data-kind=ask]) .na-copy strong{font-size:14px;font-weight:590;color:#ebeaf0}
 .na-option:is([data-kind=story],[data-kind=filter],[data-kind=ask]) .na-copy strong{color:var(--accent)}
 .na-option:hover{background-color:#ffffff0c}
-.na-option[aria-selected=true]{background:#ffffff10;border-color:#ffffff3d}
+.na-option[aria-selected=true]{
+  background:linear-gradient(108deg,color-mix(in srgb,var(--accent) 13%,transparent),#ffffff08);
+  border-color:color-mix(in srgb,var(--accent) 36%,transparent)
+}
 .na-option[aria-selected=true] .na-copy strong{font-weight:760}
 @media(prefers-contrast:more){.na-option[aria-selected=true]{border-color:var(--paper)}}
 .na-option[aria-selected=true]>.glyph,.na-option[data-saved]>.glyph,.na-option:hover>.glyph{opacity:1;color:var(--accent)}
