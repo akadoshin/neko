@@ -10,6 +10,8 @@ import SwiftUI
     static func settle(_ ms:Int=230) async throws {try await Task.sleep(for:.milliseconds(ms))}
     static func run() async throws {
         let a=DuoRoom(),b=DuoRoom(),w=DuoWindow(),other=DuoWindow()
+        var refreshes=0
+        a.refreshHousehold={refreshes+=1}
         w.show(a)
         func capture(_ name:String,_ window:DuoWindow) async throws {
             try await settle(350)
@@ -23,6 +25,14 @@ import SwiftUI
             check(view.bounds.width==378 && (320...635).contains(view.bounds.height) && abs(view.bounds.height-view.fittingSize.height)<2 && view.fittingSize.width<=379,"Fitted size "+name)
         }
         try await capture("crear",w)
+        check(refreshes==1,"Opening the panel refreshes the household inbox")
+        let code=DuoInvitation.make(address:DuoRoom.managedAddress,remote:true).text
+        a.householdInvite(code,from:"Nova")
+        try await capture("household",w)
+        check(a.phase == .idle && a.invitationHeading.contains("Nova"),"Invitation stays pending until explicit acceptance")
+        a.householdInvite(nil)
+        a.acceptHousehold()
+        check(a.phase == .idle,"Accepting an expired notice never starts another room")
         check(DuoReaction.allCases.allSatisfy{ r in
             let layers=DuoInk.sticker(r)
             return layers.count>=4 && layers.allSatisfy{!$0.path.isEmpty && $0.path.boundingRect.width>3}
@@ -35,6 +45,9 @@ import SwiftUI
         for _ in 0..<50 where a.invitation.isEmpty {try await settle(60)}
         check(!a.invitation.isEmpty,"Ready invitation code")
         try await capture("espera",w)
+        a.householdStatus=NekoLanguage.isEnglish ? "Invitation sent to the other profiles on this account." : "Invitación enviada a los demás perfiles de esta cuenta."
+        try await capture("sent",w)
+        a.householdStatus=""
         other.show(b)
         b.join(a.invitation)
         for _ in 0..<50 where a.phase != .paired || b.phase != .paired {try await settle(60)}
@@ -62,7 +75,7 @@ import SwiftUI
         try await capture("juntos",w)
         a.takeBreak()
         try await capture("pausa",other)
-        check(a.paused && b.paused && b.messages.last?.text=="Hagamos una pausa. Ya vuelvo.","Pause and warning received in the other window")
+        check(a.paused && b.paused && b.messages.last?.text==NekoLanguage.text("Let's take a break. Be right back."),"Pause and warning received in the other window")
         a.input("screen")
         a.input("pulse",info.merging(["title":String(repeating:"Una serie cuyo nombre es muy largo ",count:5)]){_,new in new})
         try await capture("largo",w)

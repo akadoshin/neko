@@ -1,4 +1,4 @@
-# Mika in Neko 10.8
+# Mika in Neko 10.9
 
 Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
@@ -23,11 +23,11 @@ The server automatically selects an OpenAI or Anthropic model based on the task,
 | Access | Daily online analyses |
 | --- | --- |
 | Guest | Up to 8 per installation |
-| Linked account | Up to 40 across all devices |
+| Linked account | Up to 40 across all profiles and devices |
 
 With online analysis enabled, check your remaining allowance in **My profile → Mika and my privacy**. Select **Refresh Mika quota** to see the latest usage. The allowance resets at midnight in Colombia. The service also enforces rate limits and a shared spending budget. If you run out of analyses or lose connectivity, you can still use the catalog and available local features.
 
-The server combines identical requests in flight and reuses validated responses in memory within the same account or guest profile. Cache entries last up to five minutes for identification and question analysis, and up to thirty minutes for title analyses and episode summaries. A cache hit saves a model call. The shared catalog index runs separately. See [Operating Mika](Deploy/Mika.md).
+The server combines identical requests in flight and reuses validated responses only within the same profile. Household members share a daily allowance. Each profile keeps its own recommendations, conversation and response cache. To set up an empty profile without switching away from your own, choose [Account profiles → Create profile](Backend.md). Cache entries last up to five minutes for identification and question analysis, and up to thirty minutes for title analyses and episode summaries. A cache hit saves a model call. The shared catalog index runs separately. See [Operating Mika](Deploy/Mika.md).
 
 ## Spoiler-free recaps
 

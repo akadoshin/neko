@@ -49,6 +49,68 @@ import Foundation
     var activeName:String { directory.profiles.first{$0.id==id}?.name ?? NekoLanguage.text("My profile") }
     var main: Bool { id == "main" }
 
+    var activeIdentity:[String:Any] {
+        guard let row=directory.profiles.first(where:{$0.id==id}) else{return [:]}
+        return ["name":row.name, "avatar":row.avatar, "color":row.color]
+    }
+
+    // Only replace the generated name on a fresh installation. Editing a
+    // profile locally, including changing just the avatar, ends this behavior.
+    func adoptIfAutomatic(identity:[String:Any]) {
+        guard main, let first=directory.profiles.first,
+              defaults.string(forKey:Self.automaticName)==first.name,
+              defaults.data(forKey:Self.index)==encoded(), first.avatar==0, first.color==0,
+              let raw=identity["name"] as? String, let name=Self.displayName(raw),
+              let avatar=identity["avatar"] as? Int, let color=identity["color"] as? Int,
+              (0...7).contains(avatar), (0...7).contains(color),
+              !directory.profiles.dropFirst().contains(where:{Self.identity($0.name)==Self.identity(name)})
+        else {return}
+        directory.profiles[0].name=name
+        directory.profiles[0].avatar=avatar
+        directory.profiles[0].color=color
+        defaults.removeObject(forKey:Self.automaticName)
+        save()
+    }
+
+    // Allocate fresh local IDs even for a matching name. A name is never
+    // permission to merge two people's libraries. Commit only after the caller
+    // has staged every account link. Keep the currently active profile.
+    func importHousehold(_ members:[(name:String, avatar:Int, color:Int)],
+                         link:([String]) throws -> Void) throws -> Int {
+        guard defaults.data(forKey:Self.index)==encoded() else {
+            throw Failure(NekoLanguage.text("The profile changed. Reopen the profile picker."))
+        }
+        var draft=directory
+        var allocated=[String]()
+        var names=Set(draft.profiles.map{Self.identity($0.name)})
+        for row in members.prefix(Self.limit-draft.profiles.count) {
+            guard let base=Self.displayName(row.name), (0...7).contains(row.avatar), (0...7).contains(row.color) else {
+                throw Failure(NekoLanguage.text("Couldn't read the profile request."))
+            }
+            var name=base
+            var suffix=2
+            while names.contains(Self.identity(name)) {
+                let ending=" (\(suffix))"
+                name=String(base.prefix(24-ending.count)).trimmingCharacters(in:.whitespaces)+ending
+                suffix+=1
+            }
+            names.insert(Self.identity(name))
+            let localID=UUID().uuidString.lowercased()
+            allocated.append(localID)
+            draft.profiles.append(Profile(id:localID,name:name,avatar:row.avatar,color:row.color,
+                                          created:Self.dateFormat.string(from:Date())))
+        }
+        guard !allocated.isEmpty else{return 0}
+        // Reject an oversized directory before writing any Keychain references.
+        guard Self.read(try JSONEncoder().encode(draft)) != nil else {
+            throw Failure(NekoLanguage.text("Couldn't read the profile request."))
+        }
+        try link(allocated)
+        directory=draft
+        save()
+        return allocated.count
+    }
+
     init(_ defaults: UserDefaults) {
         self.defaults = defaults
         if let loaded = Self.read(defaults.data(forKey:Self.index)) {
@@ -161,7 +223,7 @@ import Foundation
             let profile = Profile(id:existing?.id ?? UUID().uuidString.lowercased(), name:name, avatar:avatar, color:color,
                                   created:existing?.created ?? Self.dateFormat.string(from:Date()))
             if request.action == .edit, let index {
-                if existing?.id=="main", existing?.name != name {defaults.removeObject(forKey:Self.automaticName)}
+                if existing?.id=="main" {defaults.removeObject(forKey:Self.automaticName)}
                 directory.profiles[index] = profile
             } else {
                 directory.profiles.append(profile)

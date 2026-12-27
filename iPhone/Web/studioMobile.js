@@ -159,6 +159,7 @@
   // Mika’s router and cards must describe the same features.
   const guide=globalThis.NekoGuide
   if(!guide)return
+  const en=globalThis.NekoLocale?.english
   const paths={
     importFile:[[uiText('Descargas'),uiText('Importar de Archivos')],[uiText('Abre Descargas y toca Importar de Archivos para añadir un vídeo')]],
     exportFile:[[uiText('Descargas'),uiText('Compartir copia')],[uiText('Abre el menú de puntos junto al vídeo descargado y toca Compartir copia'),uiText('En el menú de iOS puedes elegir Guardar en Archivos')]],
@@ -168,8 +169,10 @@
     mini:[[uiText('Imagen dentro de imagen')],[uiText('En los vídeos compatibles, toca el control de imagen dentro de imagen del reproductor'),uiText('Para volver, toca la ventana flotante y luego el control de pantalla completa')]],
     googleCast:[['AirPlay'],[uiText('Neko para iPhone admite AirPlay en vídeos compatibles'),uiText('Google Cast no está integrado en esta versión')]],
     cast:[['AirPlay'],[uiText('En vídeos compatibles, toca AirPlay y elige tu televisor en la misma red')]],
-    createRoom:[[uiText('Crear sala'),uiText('Crear invitación')],[uiText('Toca Ver juntos en la barra superior y elige Crear sala'),uiText('Usa la misma red Wi-Fi o tu servidor propio y comparte la invitación en privado')]],
-    joinRoom:[[uiText('Unirme'),uiText('Unirme a la sala')],[uiText('Toca Ver juntos en la barra superior, elige Unirme y pega el código privado'),uiText('Revisa la dirección y acepta solo invitaciones de confianza')]],
+    createRoom:[[uiText('Crear sala')],[en?'Tap Watch Together in the player or open Watch Together and tap Create room':'Toca Ver juntos en el reproductor o abre Ver juntos y toca Crear sala',
+      en?'Another profile on the same account can accept directly. For another account, share the invitation privately':'Otro perfil de la cuenta puede aceptar directamente. Si usan cuentas distintas, comparte la invitación en privado']],
+    joinRoom:[[uiText('Unirme')],[en?'In Watch Together, tap Accept and watch if another profile on this account invited you':'En Ver juntos, toca Aceptar y ver juntos si te invita otro perfil de tu cuenta',
+      en?'For a private code, tap Join, paste the invitation and confirm within ten minutes':'Si tienes un código privado, toca Unirme, pega la invitación y confirma antes de diez minutos']],
     resync:[[uiText('Sincronizar')],[uiText('Entra en Ver juntos desde la barra superior'),uiText('Cuando ambos estén viendo la misma edición, toca Sincronizar')]],
     cancelTimer:[[uiText('Ajustes de reproducción'),uiText('Temporizador'),uiText('Desactivar')],
       [uiText('Abre los ajustes del reproductor, toca Temporizador y elige Desactivar')]],

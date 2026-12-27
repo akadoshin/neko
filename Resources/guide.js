@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
   const uiText=globalThis.NekoLocale?.text??(value=>value)
+  const en=globalThis.NekoLocale?.english
   // These links are read-only. Only the user can choose to change a setting.
   const destinations={settings:[uiText('Preferencias'),'gear'],profile:[uiText('Mi perfil'),'user'],manage:[uiText('Perfiles'),'deck'],playback:[uiText('Reproducción')],duo:[uiText('Ver juntos')]}
   const topics=[],manual=[]
@@ -72,11 +73,13 @@
   guide('download',/\b(?:descarg(?:ar\w*|o|ue|a|ando)|sin (?:conexion|internet)|offline|guard\w* (?:el |un |este |ese )?(?:video|episodio|capitulo|archivo|anime|pelicula))\b/,'playback',
     [uiText('Descargar vídeo actual')],[uiText('Durante la reproducción, pulsa ⌘⌥S y confirma con Descargar para guardar la copia en este perfil'),uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
   guide('resync',/\b(?:volver a sincronizar|resincroniz\w*|desincroniz\w*)\b/,'duo',
-    [uiText('Volver a sincronizar')],[uiText('Con la reproducción conjunta activa, elige Volver a sincronizar para corregir la diferencia entre los dos Mac')])
+    [uiText('Volver a sincronizar')],[en?'While watching together, choose Sync again to align both devices':'Con la reproducción conjunta activa, elige Volver a sincronizar para alinear los dos dispositivos'])
   guide('joinRoom',/\b(?:unirme|me uno|entrar|entro|pegar|acept\w*)\b.*\b(?:sala|invitacion|codigo|ver juntos|duo)\b/,'duo',
-    [uiText('Abrir sala'),uiText('Unirme')],[uiText('Pulsa ⌘⇧J, elige Unirme, pega la invitación y pulsa Unirme a la sala'),uiText('El código privado dura diez minutos. Acepta solo invitaciones de confianza')])
+    [uiText('Abrir sala'),uiText('Unirme')],[en?'Press ⌘⇧J and select Accept and watch for an invitation from another profile on this account':'Pulsa ⌘⇧J y elige Aceptar y ver juntos si te invita otro perfil de tu cuenta',
+      en?'For other accounts, choose Join, paste a trusted private code and confirm within ten minutes':'Para otras cuentas, elige Unirme, pega un código privado de confianza y confirma antes de diez minutos'])
   guide('createRoom',/\b(?:ver juntos|en pareja|con mi pareja|cre(?:ar|o) (?:una )?sala|invitar a|sincroniz(?:ar|o) (?:el video|la reproduccion)|(?:modo|usar|uso|funciona|activar|activo|en) duo|ver (?:anime )?a distancia)\b/,'duo',
-    [uiText('Abrir sala'),uiText('Crear sala')],[uiText('Pulsa ⌘⇧J, elige Misma red o A distancia y pulsa Crear invitación. Envía el código en privado para que la otra persona elija Unirme'),uiText('Cada Mac carga su vídeo. A distancia requiere un servidor de enlace de Neko accesible desde ambos Mac')])
+    [uiText('Abrir sala'),uiText('Crear sala')],[en?'Choose Watch Together in the player or press ⌘⇧J and select Create room. The other profile on this account can accept directly':'Elige Ver juntos en el reproductor o pulsa ⌘⇧J y elige Crear sala. El otro perfil de la cuenta puede aceptar directamente',
+      en?'Neko provides the relay. For another account, share the invitation privately':'Neko incluye el servidor de enlace. Si usan cuentas distintas, comparte la invitación en privado'])
   guide('mini',/\b(?:mini ?reproductor|(?:ver |ventana |modo |en |la )miniatura|ventana (?:flotante|pequena)|picture in picture|pip)\b/,'playback',
     [uiText('Mini reproductor')],[uiText('Mientras ves el vídeo, pulsa ⌘⇧M para llevarlo a la ventana miniatura'),uiText('Vuelve a pulsar ⌘⇧M para recuperar la ventana normal')])
   guide('cancelTimer',/\b(?:cancel\w*|quit\w*|desactiv\w*)\b.*\b(?:temporizador|pausa programada)\b/,'playback',

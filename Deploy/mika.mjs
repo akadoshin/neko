@@ -119,7 +119,11 @@ export async function mika(request,env,ip,readOnly){
   const auth=request.headers.get('Authorization')||''
   const guest=/^NekoGuest ([a-zA-Z0-9_-]{42}[AEIMQUYcgkosw048])$/.exec(auth)
   const account=guest?null:await address(auth)
-  const scope=guest?request.headers.get('X-Neko-Scope'):''
+  // Caches are profile-specific. Only the root identity counts against the
+  // shared account allowance, even if a client varies its scope every call.
+  const supplied=request.headers.get('X-Neko-Scope')
+  if(account&&supplied!==null&&!/^[A-Za-z0-9_-]{43}$/.test(supplied))return json({error:'invalid'},400)
+  const scope=supplied??''
   if((!guest&&!account)||(guest&&!/^(?:[A-Za-z0-9_-]{22}|[A-Za-z0-9_-]{43})$/.test(scope||'')))return json({error:'unauthorized'},401)
   if(!enabled(env)){
     if(readOnly)return json({available:false,linked:!!account,remaining:0,limit:0,resetAt:periods(now()).resetAt})

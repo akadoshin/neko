@@ -1,4 +1,4 @@
-# Neko 10.8
+# Neko 10.9
 
 [Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
@@ -14,13 +14,21 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 | --- | --- | --- |
 | Mac | Apple silicon, macOS 14 or later and Apple developer tools | Run `./build.command` from this directory and open `dist/Neko.app`. |
 | iPhone | iOS 17 or later and Xcode with the corresponding SDK | Open `Neko.xcodeproj`, choose the Neko scheme, select a simulator and press ⌘R. For a physical device, select your team under Signing & Capabilities and set an available bundle identifier. |
-| Watch Together across networks | Node.js 22 or later | Follow the [optional relay guide](Relay/README.md). Devices on the same network can also connect directly. |
+| Optional self-hosted relay | Node.js 22 or later | The app includes a managed relay. Follow the [relay guide](Relay/README.md) to host your own. |
 
 The iPhone project includes shared sources and the touch interface in `iPhone/`. Regenerate it with `xcodegen generate -s Phone.yml`. The local Mac signature is suitable for development. Review signing and notarization before distributing the app.
 
 ## Account and sync
 
-Under **Preferences → General → Account and sync**, create an account for the current profile. Save the recovery key from the first device and use it to link the second. Neko encrypts the snapshot before it leaves the device. See the [API and shared cache guide](Backend.md) for limits, privacy and self-hosting.
+One account supports up to eight profiles. Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and save the private key. On an existing account, choose **Enable shared profiles**.
+
+Choose **Account profiles → Create profile**. Enter the other person’s name and pick an avatar. Their empty profile appears on the account and this device. Your profile stays active. On their device, they can choose **I already have a key → See profiles**, enter the shared key, select their name and confirm the merge.
+
+If you haven’t created their profile yet, they can choose **Add my own profile** instead. An existing local profile can use **Join the account of …** on the same device. Neko encrypts the directory and each library on the device. Anyone with the key has access to all profiles. See [accounts, privacy and self-hosting](Backend.md).
+
+## Watch Together
+
+Open Neko on two devices with different profiles on the same account. In the player, choose **Watch Together**. The other viewer chooses **Accept and watch**. Once the two copies match, playback starts after a countdown. You can also send a private invitation to someone outside your account. See [room options](Relay/README.md).
 
 ## Getting started with Mika
 
@@ -28,7 +36,7 @@ Ask Mika to identify an anime from a scene without signing up or configuring API
 
 For eligible requests that need more context, Neko sends the current question and relevant public metadata over TLS. The server can read this data and automatically selects a model from OpenAI or Anthropic. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
 
-Guests get up to **8 analyses per installation per day**. A linked account gets up to **40 per day** across all devices. Quotas reset at midnight in Colombia. See [how Mika works](Mika.md) and the [service operations guide](Deploy/Mika.md).
+Guests get up to **8 analyses per installation per day**. A linked account gets up to **40 per day** across all profiles and devices. Quotas reset at midnight in Colombia. See [how Mika works](Mika.md) and the [service operations guide](Deploy/Mika.md).
 
 ## Data and preferences
 

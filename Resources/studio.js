@@ -270,6 +270,7 @@
         grid.append(tile)
       }
       if(book.profiles.length<8)grid.append(btn('ns-create',uiText('Crear perfil'),()=>go('edit'),'plus',30))
+      if(api.openAccount)pane.append(btn('ns-outline',globalThis.NekoLocale?.english?'Account & shared profiles':'Cuenta y perfiles compartidos',()=>{close();api.openAccount()},'platforms',18))
       pane.append(grid,el('p','ns-muted',uiText('Los perfiles comparten esta sesión de macOS. Cualquiera que use Neko puede cambiar de perfil.')))
     }
     function editor(person){
@@ -1103,7 +1104,7 @@
       }finally{if(live())thinking(false)}
     }
     brand()
-    return {header,open,close,key,back,opinions,vote,flush,top:brain.top,profile,radar,knowledge,introduce,
+    return {brand,header,open,close,key,back,opinions,vote,flush,top:brain.top,profile,radar,knowledge,introduce,
       get welcome(){return welcome},get active(){return !!layer||!!welcome}}
   }
   globalThis.NekoStudio={create}

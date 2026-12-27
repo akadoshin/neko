@@ -1,7 +1,10 @@
 import {DurableObject} from 'cloudflare:workers'
-import {json,limit,method,readJSON} from './wire.mjs'
+import {json,limit,method,readJSON,validBox} from './wire.mjs'
+import {Invitations,invitationRequest} from './invites.mjs'
 
 const maximum=1_500_000
+const directoryMax=32_768
+const maxProfiles=8
 
 // Only a digest of the authentication capability selects an object. The
 // independent key used to seal its content is never sent to this Worker.
@@ -12,56 +15,97 @@ export async function address(header){
   const digest=await crypto.subtle.digest('SHA-256',bytes)
   return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('')
 }
-function valid(snapshot){
-  const box=snapshot?.box
+function valid(snapshot,maximum){
   return Number.isSafeInteger(snapshot?.revision)&&snapshot.revision>=0&&
-    Object.keys(snapshot).length===2&&typeof box==='string'&&box.length>=40&&
-    box.length<=maximum&&box.length%4===0&&!/[^A-Za-z0-9+/=]/.test(box)&&
-    (!box.includes('=')||box.indexOf('=')===box.length-1||
-      (box.indexOf('=')===box.length-2&&box.endsWith('==')))
+    Object.keys(snapshot).length===2&&validBox(snapshot.box,maximum)
 }
 
 export class ProfileVault extends DurableObject{
+  constructor(ctx,env){
+    super(ctx,env)
+    this.invites=new Invitations(ctx)
+  }
   exists(){return this.ctx.storage.kv.get('revision')!==undefined}
-  async change(action,revision,box){
+  invitation(action,data){
+    if(!this.exists())return {status:401,error:'unauthorized'}
+    return this.invites.change(action,data)
+  }
+  fetch(request){
+    if(!this.exists())return json({error:'unauthorized'},401)
+    if(request.headers.get('Upgrade')!=='websocket')return json({error:'upgrade_required'},426)
+    return this.invites.subscribe()
+  }
+  webSocketMessage(socket){socket.close(1008)}
+  webSocketClose(socket){if(socket.readyState===WebSocket.CLOSING)socket.close(1000)}
+  webSocketError(socket){if(socket.readyState===WebSocket.OPEN)socket.close(1011)}
+  alarm(){return this.invites.expire()}
+
+  async change(action,revision,box,slot=null,wholeHousehold=false){
     const db=this.ctx.storage.kv
-    const current=db.get('revision')
-    if(action==='POST'){
-      if(current!==undefined)return {status:409}
+    const root=db.get('revision')
+    if(action==='POST'&&!slot){
+      if(root!==undefined)return {status:409}
       db.put('revision',0)
       return {status:200,revision:0,box:null}
     }
-    if(current===undefined)return {status:401}
-    if(action==='GET'){
-      if(current===revision)return {status:304,revision:current}
-      return {status:200,revision:current,box:current===0?null:db.get('box')}
-    }
-    if(action==='DELETE'){
+    if(root===undefined)return {status:401}
+    if(action==='DELETE'&&!slot){
+      // Older clients can delete their own library but cannot acknowledge
+      // deleting every member. Check in the same turn as the deletion.
+      if(!wholeHousehold&&(db.get('directory:revision')||db.get('profileCount')))
+        return {status:409,error:'household_confirmation'}
+      this.invites.revoke()
       await this.ctx.storage.deleteAll()
       return {status:200,deleted:true}
     }
+    // Preserve the original root keys for existing installations. Every
+    // profile and the encrypted roster have their own independent revision.
+    const prefix=slot?slot+':':''
+    const current=slot?db.get(prefix+'revision')??0:root
+    if(action==='GET'){
+      if(current===revision)return {status:304,revision:current}
+      return {status:200,revision:current,box:current===0?null:db.get(prefix+'box')}
+    }
     if(action!=='PUT'||current!==revision)return {status:409}
-    // Both writes and the revision check run in one uninterrupted storage turn.
-    db.put('box',box)
-    db.put('revision',current+1)
+    // Reserve capacity only on the first successful write. Slot allocation,
+    // revision check and both writes run in one uninterrupted storage turn.
+    if(slot&&slot!=='directory'&&current===0){
+      const count=db.get('profileCount')??0
+      if(count>=maxProfiles)return {status:409,error:'profile_limit'}
+      db.put('profileCount',count+1)
+    }
+    db.put(prefix+'box',box)
+    db.put(prefix+'revision',current+1)
     return {status:200,revision:current+1}
   }
+}
+
+export async function invite(request,env){
+  const id=await address(request.headers.get('Authorization'))
+  if(!id||request.headers.has('Cookie'))return json({error:'unauthorized'},401)
+  return invitationRequest(request,env,id)
 }
 
 export async function account(request,env,ip){
   const op=request.method
   if(!['GET','POST','PUT','DELETE'].includes(op))return method('GET, POST, PUT, DELETE')
   const id=await address(request.headers.get('Authorization'))
-  if(!id)return json({error:'unauthorized'},401)
+  if(!id||request.headers.has('Cookie'))return json({error:'unauthorized'},401)
+  const slot=request.headers.get('X-Neko-Profile')
+  if(slot!==null){
+    if(slot!=='directory'&&!/^[a-zA-Z0-9_-]{43}$/.test(slot))return json({error:'invalid_profile'},400)
+    if(op!=='GET'&&op!=='PUT')return method('GET, PUT')
+  }
   if(op==='POST'&&!(await env.JOIN.limit({key:ip})).success)return limit()
   if(op!=='GET'&&!(await env.WRITES.limit({key:id})).success)return limit()
   let revision=-1,box
   if(op==='PUT'){
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return json({error:'type'},415)
+    const size=slot==='directory'?directoryMax:maximum
     let snapshot
-    try{snapshot=await readJSON(request,maximum+128)}
+    try{snapshot=await readJSON(request,size+128)}
     catch(error){return json({error:'bad_payload'},error instanceof RangeError?413:400)}
-    if(!valid(snapshot))return json({error:'bad_snapshot'},400)
+    if(!valid(snapshot,size))return json({error:'bad_snapshot'},400)
     revision=snapshot.revision
     box=snapshot.box
   }else if(Number(request.headers.get('Content-Length'))>0||request.headers.has('Transfer-Encoding')){
@@ -70,8 +114,11 @@ export async function account(request,env,ip){
     const tag=/^(?:W\/)?"([0-9]{1,15})"$/.exec(request.headers.get('If-None-Match')||'')
     if(tag)revision=Number(tag[1])
   }
-  const {status,...result}=await env.PROFILES.getByName(id).change(op,revision,box)
+  const wholeHousehold=op==='DELETE'&&request.headers.get('X-Neko-Household')==='all'
+  const {status,...result}=await env.PROFILES.getByName(id).change(op,revision,box,slot,wholeHousehold)
   if(status===401)return json({error:'unauthorized'},401)
-  if(status===409)return json({error:'conflict'},409)
-  return json(result,status,result.revision===undefined?{}:{ETag:'"'+result.revision+'"'})
+  if(status===409)return json({error:result.error||'conflict'},409)
+  const headers=result.revision===undefined?{}:{ETag:'"'+result.revision+'"'}
+  if(slot)headers['X-Neko-Profile']=slot
+  return json(result,status,headers)
 }

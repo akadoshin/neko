@@ -24,7 +24,7 @@ enum SettingHelp {
         let asksToToggle = evidence.count == 3 && query.range(of:#"\b(?:activ\w*|desactiv\w*|habilit\w*|deshabilit\w*|apaga\w*|enciend\w*|enable|disable|turn (?:on|off)|switch (?:on|off)|stop)\b"#,options:.regularExpression) != nil
         var info=["setting":setting,"question":message]
         if !asksToToggle {info["effect"]=evidence[1]}
-        if nativeMenu {info["Mac menu path"]=evidence[0]}
+        if nativeMenu {info["app control path"]=evidence[0]}
         if evidence.count==3 {
             let enabled=["Activado","On","Enabled"].contains(evidence[2])
             info["current state"]=NekoLanguage.text(enabled ? "On":"Off")
@@ -39,7 +39,7 @@ enum SettingHelp {
         When the viewer wants instructions, explain the available action. For unsupported requests, state the limitation.
         If asked how a feature works, summarize its specific effect. Avoid filler phrases.
         For on/off settings the viewer can always switch to the opposite state. For a switch request, start with an imperative verb and follow it with the exact setting name in quotation marks. Omit pronouns, articles before the setting name, effects, and explanations. The card already shows the path. If the feature is already in the requested state, simply explain its effect. Never ask to enable an enabled setting or disable a disabled one. Never invent controls, paths, or actions.
-        For Mac menu paths, honor the given steps and limitations and use only the supplied names and shortcuts. The card displays instructions without executing them. The current state of Mac menu items is unknown. Avoid claiming that a feature is on or off and explain the relevant step instead.
+        For app control paths, use only the supplied steps, limitations, names and shortcuts. The card displays instructions without executing them. The current state of these controls is unknown. For Watch Together, distinguish accepting an invitation from another profile on the same account from pasting a private code. Never require a custom server or ask for the code.
         Only the viewer decides and performs changes. You cannot change anything. Never claim that you changed something or will do so.
         Omit personal details. Respond in plain text without links, code, or headings.
         """)
@@ -51,6 +51,10 @@ enum SettingHelp {
         if nativeMenu {
             let claims = #"\b(?:abri|descargue|importe|transmiti|inicie|cree|programe|envie|guardo|descargo|ejecuto|programo|transmito|abrire|descargare|toca la tarjeta|ya esta|ya tienes|activad[oa]|desactivad[oa]|habilitad[oa]|deshabilitad[oa]|a intervalos|en intervalos|cada \d+|tap the card|already|activated|deactivated|enabled|disabled|every \d+|at intervals)\b"#
             // Keep the verified local guide if any essential step is missing.
+            if ["Ver juntos","Watch Together"].contains(route[0]) {
+                let unsupported = #"\b(?:configur\w*|instal\w*|servidor propio|misma red|wifi|wi-fi|custom relay|set up|configure|install|same network)\b"#
+                guard normal.range(of:unsupported,options:.regularExpression)==nil else {throw Failure.unsupportedAnswer}
+            }
             if evidence[1].contains("Finder") {
                 guard normal.contains("carpeta") || normal.contains("folder"),
                       !normal.contains("descargas en finder"), !normal.contains("downloads in finder"),

@@ -13,7 +13,7 @@ The [production budget](api.jsonc) covers calls from all clients, including gues
 | Monthly model budget | US$30.00 total |
 | Daily model budget | US$1.25, subject to the remaining monthly balance |
 | Safety margin | 15% on input and output rates, rounded up |
-| Linked account | 40 analyses per day across all devices, up to 8 with the comparison model |
+| Linked account | 40 analyses per day across all profiles and devices, up to 8 with the comparison model |
 | Guest | 8 per day per installation, up to 2 with the comparison model |
 | Source network | 40 guest analyses and 200 total per day, grouped by IPv4 address or IPv6 /64 prefix |
 | Bursts | 6 submissions per identity and 30 requests per network per minute at each edge location |
@@ -41,9 +41,9 @@ The service stops selecting mini at 80% of the daily budget, 85% of the monthly 
 
 ## Data and isolation
 
-- The API exposes only `GET /v1/mika/usage` and `POST /v1/mika` for Mika. It requires an identity and rejects cookies, browser origins and query parameters. Accounts use their sync authorization, and the server checks that each account is still active. Guests have an installation ID and a separate scope for each profile. These identifiers stay out of provider requests.
+- The API exposes only `GET /v1/mika/usage` and `POST /v1/mika` for Mika. It requires an identity and rejects cookies, browser origins and query parameters. Accounts use their sync authorization, and the server checks that each account is still active. Guests have an installation ID. Both modes use a separate opaque `X-Neko-Scope` for each profile. Linked clients derive the 43-character scope from the account key and member identifier, independently of the library slot. Older linked clients without a scope use the original account cache. These identifiers stay out of provider requests.
 - The app checks permissions and processes preferences and history on the device. The Worker and provider can read eligible questions and the public title details needed for the task. Filters reduce accidental disclosure of personal information but cannot detect all sensitive data. The encrypted library copy travels through a separate endpoint. OpenAI receives `store: false`. See [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data/) and [Anthropic’s retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
-- Clients share the public catalog. The service isolates [Mika’s responses](mika.mjs) by account or guest profile. HTTP caching is disabled. The server combines identical requests in flight and keeps up to 24 results per scope in memory. It reuses answers and title identifications for five minutes, and title and episode analyses for thirty minutes. Expired results immediately become ineligible for reuse. The next lookup or instance eviction removes them. A restart may clear the cache sooner.
+- Clients share the public catalog. The service isolates [Mika’s responses](mika.mjs) by identity and profile scope. The daily quota, burst limit and single in-flight reservation all use the identity alone. Changing profiles cannot reset them. HTTP caching is disabled. The server combines identical requests in flight and keeps up to 24 results per scope in memory. It reuses answers and title identifications for five minutes, and title and episode analyses for thirty minutes. Expired results immediately become ineligible for reuse. The next lookup or instance eviction removes them. A restart may clear the cache sooner.
 - The usage database stores counters and excludes question and response text. HMAC-derived identity and network references rotate daily and expire the following day. Daily and monthly global statistics expire 32 and 92 days after their respective periods close. The ledger cleans up expired records in batches during reservations. Tracing and invocation logs are disabled.
 
 ## Self-hosting and verification

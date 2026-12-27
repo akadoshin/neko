@@ -103,6 +103,7 @@
 		AAFA0090A7F3D70AEA8E11D3 /* plot-words.js in Resources */ = {isa = PBXBuildFile; fileRef = 16F8F8E6F64805A2A2BF74D0 /* plot-words.js */; };
 		AB343ADC854978FD3D86DD39 /* discovery.css in Resources */ = {isa = PBXBuildFile; fileRef = B41DEB1BE307FB41DC2A54E4 /* discovery.css */; };
 		ABC56194AD48CB78AF126C00 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4F007EA8266F9188DFFA03C3 /* InfoPlist.strings */; };
+		ACC7662A22211109940473DA /* DuoHousehold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE7AE0467DD9315F6D7A61E /* DuoHousehold.swift */; };
 		AD66F4066E4183AF69151FED /* PhoneNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86A456CA57581233EBD53629 /* PhoneNavigationTests.swift */; };
 		AF5247ED191B2FC615552A19 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1347FE43BE43DB51704D327 /* Companion.swift */; };
 		B0F8D95FB42BEC626A2AAD5C /* ExploreModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78E67F45A2B296494AF16E5 /* ExploreModel.swift */; };
@@ -299,6 +300,7 @@
 		9C0716B7428E2391F315F2D4 /* welcome.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = welcome.js; sourceTree = "<group>"; };
 		9CE89EED20DF07B4709AC9E8 /* studioMobile.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = studioMobile.js; sourceTree = "<group>"; };
 		9E3BC5AF077F1D0C5A0DE013 /* Glossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glossary.swift; sourceTree = "<group>"; };
+		9EE7AE0467DD9315F6D7A61E /* DuoHousehold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHousehold.swift; sourceTree = "<group>"; };
 		9F6544EC832673BE8CC79216 /* Atlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atlas.swift; sourceTree = "<group>"; };
 		A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineScheme.swift; sourceTree = "<group>"; };
 		A4BE1507433A86000873FB34 /* NekoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NekoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -581,6 +583,7 @@
 				890879EC64E8EA6042181B96 /* Channels.swift */,
 				E1347FE43BE43DB51704D327 /* Companion.swift */,
 				E31B7FE5D96A8A149169B2AA /* DuoArt.swift */,
+				9EE7AE0467DD9315F6D7A61E /* DuoHousehold.swift */,
 				A5AB10E6D5990B124EAB7170 /* DuoLink.swift */,
 				C3458F9080D59A810B1C1FFD /* DuoLocal.swift */,
 				59C1FFDF76F904F984372635 /* DuoRelay.swift */,
@@ -884,6 +887,7 @@
 				6DC9F0F47332B1A73FBA6AC2 /* Consensus.swift in Sources */,
 				4B128D177DBC0CC4D2B58E1A /* Director.swift in Sources */,
 				B9533F9B78BA6C02F0DFFCCF /* DuoArt.swift in Sources */,
+				ACC7662A22211109940473DA /* DuoHousehold.swift in Sources */,
 				BD775008070FBDFB116CD2E0 /* DuoLink.swift in Sources */,
 				E5AE9737C67A08977F6E5588 /* DuoLocal.swift in Sources */,
 				13E700E6010491901824EE7E /* DuoRelay.swift in Sources */,
@@ -1017,7 +1021,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1031,7 +1035,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.8;
+				MARKETING_VERSION = 10.9;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;
@@ -1117,7 +1121,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1137,7 +1141,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.8;
+				MARKETING_VERSION = 10.9;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_ID = local.neko.iphone;

@@ -1,7 +1,8 @@
 ;(() => {
-  const player=q('#host'),host=player,handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
+  const host=q('#host'),handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
+  const channelSession=null,studio={active:false,welcome:false},channel=()=>false
   const record={title:'Prueba compartida',slug:'local',source:'jk',number:'3',next:'4'}
-  const playing=record
+  let playing=null,player=null
   const origin=item=>item.source
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
@@ -15,8 +16,13 @@
 
   // Both screens open a second instance of the local H.264 video.
   const pathOK=row=>row.slug==='local'
-  const Catalog={series:async()=>({...record})}
+  const Catalog={series:async()=>({...record}),episode:async(slug,number,source)=>
+    slug===record.slug && number===record.number && source===record.source ? {...record}:null}
   const playItem=(item,recovery,fromStart,offline,transition)=>{
+    if(!playing&&item.number==='3'&&fromStart&&!offline&&!recovery&&transition===duoTicket){
+      startPlayback(0,true)
+      return
+    }
     if(item.number!=='4'||!fromStart||transition!==duoTicket||offline||recovery)throw Error('Incorrect relay')
     record.number=duoDetails.number=item.number
     record.next=''
@@ -25,8 +31,10 @@
   }
 
   let timer
-  globalThis.startPlayback=seconds=>{
-    run({},{info:record,resume:seconds,...bridge})
+  globalThis.startPlayback=(seconds,startPaused=false)=>{
+    player=host
+    playing=record
+    run({},{info:record,resume:seconds,startPaused,...bridge})
     if(localFile)return
     let last=performance.now()
     timer=setInterval(()=>{

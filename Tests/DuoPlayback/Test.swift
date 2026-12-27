@@ -22,7 +22,7 @@ private func page(localFile: Bool) throws -> String {
     }
     let harness = try load("Tests/DuoPlayback/Harness.js")
         .replacingOccurrences(of: "__DUO_IDENTITY__", with: fragment("const duoDetails=", "closeMovie=mountPlayer"))
-        .replacingOccurrences(of: "__DUO_OUTPUT__", with: fragment("duo:()=>post('duo'),", "finished:finishTimer,"))
+        .replacingOccurrences(of: "__DUO_OUTPUT__", with: fragment("duo:()=>", "finished:finishTimer,"))
         .replacingOccurrences(of: "__DUO_INPUT__", with: fragment("globalThis.nekoDuo=", "globalThis.nekoCommand="))
     let scripts = try ["catalog", "platforms", "routing", "icons", "cinema", "advance", "standby", "player"]
         .map { try load("Resources/\($0).js") }
@@ -66,14 +66,15 @@ private struct Video: Decodable {
 }
 
 @MainActor private final class Screen: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    let room = DuoRoom()
+    let room:DuoRoom
     let view: WKWebView
     let window: NSWindow
     var loaded = false, blocked = 0, pulses = 0
     var actions = [String](), issues = [String]()
 
     let file: URL?
-    init(html: String, file: URL?) {
+    init(html: String, file: URL?,relay:String?) {
+        room = relay.map { $0 == DuoRoom.managedAddress ? DuoRoom() : DuoRoom(testRelay:$0) } ?? DuoRoom()
         self.file = file
         let frame = NSRect(x: 0, y: 0, width: 920, height: 560)
         let config = WKWebViewConfiguration()
@@ -112,8 +113,10 @@ private struct Video: Decodable {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame,
               let data = message.body as? [String: Any],
-              let action = data["action"] as? String,
-              let value = data["value"] as? [String: Any] else { issues.append("Invalid message"); return }
+              let action = data["action"] as? String else {issues.append("Invalid message");return}
+        if action=="playbackBusy",data["value"] is Bool {return}
+        if action=="duoQuick" {room.startTogether();return}
+        guard let value = data["value"] as? [String: Any] else { issues.append("Invalid payload for "+action); return }
         if action == "duoAction" { actions.append(value["type"] as? String ?? "?") }
         else if action == "pulse" { pulses += 1 }
         else { issues.append("Unexpected message \(action)"); return }
@@ -147,16 +150,17 @@ private struct Video: Decodable {
     }
     static func run() async throws {
         let file = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath:$0, isDirectory:true).appendingPathComponent("duo.html") }
-        print(file == nil ? "Medios simulados" : "Local H.264 playback")
+        print(file == nil ? "Simulated media" : "Local H.264 playback")
         let html = try page(localFile: file != nil)
         if let file { try html.write(to:file, atomically:true, encoding:.utf8) }
-        let a = Screen(html: html, file: file), b = Screen(html: html, file: file)
+        let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"]
+        let a = Screen(html: html, file: file,relay:relay), b = Screen(html: html, file: file,relay:relay)
         let host = a.room, guest = b.room
         defer { a.close(); b.close() }
         for _ in 0..<150 where !a.loaded || !b.loaded { try await Task.sleep(for: .milliseconds(40)) }
         try check(a.loaded && b.loaded, "Two isolated offscreen WebKit documents")
         try await a.run("startPlayback(5)")
-        try await b.run("startPlayback(22)")
+        if relay==nil {try await b.run("startPlayback(22)")}
         @discardableResult func until(_ name: String, _ ready: (Video, Video) -> Bool) async throws -> (Video, Video) {
             let deadline = ProcessInfo.processInfo.systemUptime + 5
             while true {
@@ -171,27 +175,44 @@ private struct Video: Decodable {
                 try await Task.sleep(for: .milliseconds(40))
             }
         }
-        try await until("Two muted media emit independent pulses") {
-            $0.ready && $1.ready && $0.seconds >= 4.95 && $1.seconds >= 21.95 && a.pulses > 0 && b.pulses > 0
+        let start:Double
+        if let relay {
+            try await until("Host is playing, guest has no open player") {
+                $0.ready && !$1.ready && $0.seconds>=4.95 && a.pulses>0 && b.pulses==0
+            }
+            try await a.run("q('.np-duo').click()")
+            try await until("The managed room is ready on the selected relay") {_,_ in
+                host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address==relay
+            }
+            guest.householdInvite(host.invitation,from:"Host")
+            start=ProcessInfo.processInfo.systemUptime
+            guest.acceptHousehold()
+            try await until("Accept opens the episode and readies both players") {
+                $0.paired && $1.paired && $1.ready && host.peerReady && guest.peerReady && guest.matches
+            }
+        } else {
+            try await until("Two muted media emit independent pulses") {
+                $0.ready && $1.ready && $0.seconds >= 4.95 && $1.seconds >= 21.95 && a.pulses > 0 && b.pulses > 0
+            }
+            host.create()
+            try await until("The room only listens to 127.0.0.1") { _, _ in
+                host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address.hasPrefix("127.0.0.1:") == true
+            }
+            guest.join(host.invitation)
+            try await until("The two players receive the connection and recognize the episode") {
+                $0.paired && $1.paired && host.current?.valid == true && guest.current == host.current
+            }
+            host.propose()
+            try await until("The proposal pauses the host and lets the guest choose") {
+                $0.holding && $0.paused && !$1.holding && !$1.paused && guest.matches && host.peerLoaded
+            }
+            guest.toggleReady()
+            try await until("Accepting guest remains paused") {
+                $0.paused && $1.paused && $1.holding && host.peerReady
+            }
+            start = ProcessInfo.processInfo.systemUptime
+            host.toggleReady()
         }
-        host.create()
-        try await until("The room only listens to 127.0.0.1") { _, _ in
-            host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address.hasPrefix("127.0.0.1:") == true
-        }
-        guest.join(host.invitation)
-        try await until("The two players receive the connection and recognize the episode") {
-            $0.paired && $1.paired && host.current?.valid == true && guest.current == host.current
-        }
-        host.propose()
-        try await until("The proposal pauses the host and lets the guest choose") {
-            $0.holding && $0.paused && !$1.holding && !$1.paused && guest.matches && host.peerLoaded
-        }
-        guest.toggleReady()
-        try await until("Accepting guest remains paused") {
-            $0.paused && $1.paused && $1.holding && host.peerReady
-        }
-        let start = ProcessInfo.processInfo.systemUptime
-        host.toggleReady()
         for n in [3, 2, 1] {
             try await until("Shared countdown at \(n) with both videos at the same position") {
                 host.countdown == n && guest.countdown == n && $0.paused && $1.paused && abs($0.seconds - $1.seconds) < 0.12

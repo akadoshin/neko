@@ -40,7 +40,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -246,7 +246,13 @@ extension ExploreModel: CatalogPlanner {}
     var libraryProfile:String {profiles.id}
     var libraryName:String {profiles.activeName}
     @Published private(set) var error: String?
-    @Published private(set) var ready = false
+    var onHouseholdChange:(()->Void)?
+    var onHouseholdVisibility:((Bool)->Void)?
+    var currentInvitation:((String)->Bool)?
+    var onHouseholdDismiss:((String)->Void)?
+    @Published private(set) var ready = false {
+        didSet {if ready != oldValue {onHouseholdChange?()}}
+    }
     @Published private(set) var watching = false
     @Published private(set) var mini = false
     private var miniAfterExit = false
@@ -412,7 +418,7 @@ extension ExploreModel: CatalogPlanner {}
     private let settings: UserDefaults
     private let profiles: ProfileStore
     #if !CHECKS || ACCOUNT_CHECKS
-    private let account: NekoAccount
+    let account: NekoAccount
     func accountRequest(_ input: [String:Any]) async -> [String:Any] {
         guard ready, accepts(input) else { return AccountFailure.changed.result }
         if input["action"] as? String == "persist" {
@@ -421,9 +427,30 @@ extension ExploreModel: CatalogPlanner {}
             guard saveShelf(value,clear:false,verify:true) else { return AccountFailure.storage.result }
             return ["ok":true]
         }
-        let result=await account.handle(input,profile:profiles.id) { self.ready && self.accepts(input) }
-        if result["ok"] as? Bool==true,let action=input["action"] as? String,
-           ["create","link","unlink","erase"].contains(action) {SecondOpinion.reset()}
+        guard let action=input["action"] as? String else {return AccountFailure.invalid.result}
+        let current = { @MainActor in self.ready && self.accepts(input) }
+        var result:[String:Any]
+        if action=="importMembers" || action=="createMember" {
+            do {
+                if action=="createMember" {result=try await account.createMember(input,profiles:profiles,current:current)}
+                else {result=try await account.importMembers(profiles:profiles,current:current)}
+            }
+            catch let error as AccountFailure {return error.result}
+            catch {return AccountFailure.invalid.result}
+        } else {
+            var fields=input
+            fields["identity"]=profiles.activeIdentity
+            result=await account.handle(fields,profile:profiles.id,current:current)
+        }
+        guard current() else {return AccountFailure.changed.result}
+        if result["ok"] as? Bool==true {
+            if ["create","link","selectMember","addMember","unlink","erase","household"].contains(action) {
+                if let member=result["member"] as? [String:Any] {profiles.adoptIfAutomatic(identity:member)}
+                SecondOpinion.reset()
+                onHouseholdChange?()
+            }
+            if action=="importMembers" || result["member"] != nil {result["profileBook"]=profiles.snapshot()}
+        }
         return result
     }
     #endif
@@ -799,7 +826,9 @@ extension ExploreModel: CatalogPlanner {}
             if wireless != active {wireless=active}
             if supportsAirPlay != capable {supportsAirPlay=capable}
         case "mini": if watching {setMini(!mini)}
-        case "duo","duoAction","duoError": if ready {onDuo?(action,value)}
+        case "duoDismiss": if ready,let id=value as? String {onHouseholdDismiss?(id)}
+        case "duoAccept": if ready,let id=value as? String,currentInvitation?(id)==true {onDuo?(action,nil)}
+        case "duo","duoQuick","duoAction","duoError": if ready {onDuo?(action,value)}
         case "pulse":
             guard ready,watching,activeChannel==nil else{return}
             desk.current=PlaybackDesk.Item(value)

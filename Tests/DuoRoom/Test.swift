@@ -1,11 +1,12 @@
 import Foundation
 
 @MainActor private final class Screen {
-    let room = DuoRoom()
+    let room:DuoRoom
     var output = [[String: Any]]()
     var notifications = 0
 
-    init() {
+    init(_ relay:String? = nil) {
+        room = relay.map { $0 == DuoRoom.managedAddress ? DuoRoom() : DuoRoom(testRelay:$0) } ?? DuoRoom()
         room.display = { [weak self] in self?.output.append($0) }
         room.notify = { [weak self] in self?.notifications += 1 }
     }
@@ -62,10 +63,132 @@ import Foundation
         check(condition(), name, line: line)
     }
 
+    static func quickStart(_ address:String) async throws {
+        let a = Screen(address), b = Screen(address)
+        let host = a.room, guest = b.room
+        defer {host.leave();guest.leave()}
+        var changes=[String?]()
+        host.publishInvite = {changes.append($0)}
+        a.pulse(140)
+        host.startTogether()
+        host.startTogether()
+        try await until("Quick start publishes one invitation after connecting") {
+            host.phase == .waiting && changes.count == 1 && changes.first == host.invitation
+        }
+        let invite=host.invitation
+        guest.householdInvite(invite,from:"Nova")
+        check(guest.phase == .idle && guest.hasHouseholdInvite && guest.invitingProfile=="Nova",
+              "A household invitation never connects until accepted")
+        guest.startTogether()
+        try await until("Accept opens the shared episode and retracts the invitation") {
+            host.meReady && changes.count==2 && changes[1]==nil && b.events("open").count==1
+        }
+        let packet=b.events("open")[0]
+        check(packet["automatic"] as? Bool==true && packet["slug"] as? String=="orbita" &&
+              packet["source"] as? String=="jk" && packet["number"] as? String=="7" &&
+              packet["stream"]==nil && !guest.hasHouseholdInvite && !guest.meReady,
+              "Only the catalog locator is opened and playback waits for the local media")
+        guest.input("screen")
+        b.pulse(waiting:true)
+        check(guest.matches && !guest.meReady && guest.preparing,"Wait for the guest's initial buffer")
+        b.pulse()
+        try await until("Exact episode and duration auto-confirm both viewers") {
+            host.countdown>0 && guest.countdown>0
+        }
+        try await until("Both screens play on the same timeline") {host.active && guest.active}
+        check(abs(a.time-b.time)<1 && abs(a.time-140)<1 && a.stopped==false && b.stopped==false,
+              "Both viewers start at the host's position")
+        guest.togglePlayback()
+        try await until("Guest pauses both screens") {host.paused && guest.paused}
+        host.chat("Perfect")
+        guest.react(.heart)
+        try await until("Chat and reactions still work over the relay") {
+            host.messages.contains{$0.reaction == .heart} && guest.messages.contains{$0.text=="Perfect"}
+        }
+        host.withdraw()
+        a.pulse(0,episode:"8")
+        host.propose()
+        try await until("Second offer needs explicit approval") {guest.offer?.number=="8"}
+        check(b.events("open").count==1 && !guest.meReady && !host.meReady,"Consent covers only one choice")
+        host.input("reset")
+        try await until("Profile change disconnects both screens") {guest.phase == .idle}
+        check(changes.count==2 && !host.automatic && !guest.automatic,"Published invitation is cleared once")
+
+        func pair(_ label:String) async throws {
+            host.startTogether()
+            try await until("Relay ready · "+label) {host.phase == .waiting}
+            guest.join(host.invitation)
+            try await until("Relay paired · "+label) {guest.phase == .paired && host.phase == .paired}
+        }
+        func reset() async throws {
+            host.input("reset")
+            try await until("Room closes") {guest.phase == .idle}
+            guest.input("reset")
+        }
+        guest.input("reset")
+        try await pair("Start before choosing a video")
+        check(host.offer==nil && b.events("open").count==1,"An idle room shares nothing")
+        a.pulse(20,episode:"5",waiting:true)
+        check(host.offer==nil && !host.meReady && host.preparing,"Wait for the host's initial buffer")
+        a.pulse(20,episode:"5")
+        try await until("First video opens on a guest who pasted a code") {b.events("open").count==2}
+        b.pulse(duration:300,episode:"5")
+        check(guest.wrongCut && !guest.meReady && !guest.automatic,"A different cut cannot start")
+        b.pulse(0,episode:"5")
+        check(!guest.meReady,"Auto-confirm stays disabled after a mismatched cut")
+        try await reset()
+
+        a.pulse()
+        b.pulse(0,episode:"4")
+        try await pair("Different video already open")
+        try await until("Manual switch remains available") {guest.canOpen}
+        check(b.events("open").count==2 && !guest.meReady,"Never replace a different episode without a choice")
+        try await reset()
+
+        a.pulse(0,hidden:true)
+        try await pair("Private video")
+        check(!host.automatic && host.offer==nil && !host.meReady,"Private video is never auto-shared")
+        host.propose()
+        try await until("Private identifiers remain hidden") {guest.offer?.shareable==false}
+        check(!guest.meReady && b.events("open").count==2,"Private offers stay manual")
+        try await reset()
+
+        a.pulse()
+        b.pulse()
+        try await pair("Both viewers on the same episode")
+        try await until("Existing episode syncs without reopening") {guest.countdown>0 && host.countdown>0}
+        guest.toggleReady()
+        try await until("Cancel stops countdown and revokes readiness") {guest.countdown==0 && host.countdown==0 && !host.meReady}
+        check(!guest.meReady && b.events("open").count==2,"Cancel never retries automatically")
+        try await reset()
+
+        changes.removeAll()
+        host.startTogether()
+        try await until("Publish before cancellation") {changes.count==1}
+        host.leave()
+        check(changes.count==2 && changes[1]==nil,"Leaving retracts an unclaimed invitation synchronously")
+        print("Quick start · \(passed) checks passed")
+    }
+
     static func main() async throws {
+        if let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"] {
+            try await quickStart(relay)
+            return
+        }
         let a = Screen(), b = Screen()
         let host = a.room, guest = b.room
         defer { host.leave(); guest.leave() }
+        let custom=DuoInvitation.make(address:"wss://example.org/duo",remote:true).text
+        let managed=DuoInvitation.make(address:DuoRoom.managedAddress,remote:true).text
+        guest.householdInvite(custom)
+        guest.acceptTogether(custom)
+        check(!guest.hasHouseholdInvite && guest.phase == .idle && !guest.status.isEmpty,
+              "Household invitations cannot redirect to a custom relay")
+        guest.householdInvite(managed,from:"Rin")
+        check(guest.hasHouseholdInvite && guest.phase == .idle && guest.invitingProfile=="Rin",
+              "Managed room is visible without automatically accepting")
+        guest.input("reset")
+        check(!guest.hasHouseholdInvite && guest.invitingProfile.isEmpty,"Profile switch clears invitations")
         guest.join("invitación rota")
         host.create(address: "http://example.org")
         check(host.phase == .idle && guest.phase == .idle && !host.status.isEmpty && !guest.status.isEmpty,
@@ -301,7 +424,7 @@ import Foundation
         }
         guest.takeBreak()
         try await until("Away notice pauses both players") {
-            host.paused && guest.paused && host.messages.last?.text.contains("Ya vuelvo") == true
+            host.paused && guest.paused && host.messages.last?.text == NekoLanguage.text("Let's take a break. Be right back.")
         }
         b.pulse(episode: "8")
         try await until("Changing episode as guest interrupts previous synchronization") {

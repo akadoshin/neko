@@ -17,16 +17,19 @@ import Foundation
     @MainActor static func run() async throws {
         let run = "local.neko.account.test." + UUID().uuidString
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(run)
-        let endpoint = URL(string:"http://127.0.0.1:8753/v1/account")!
+        let port = UInt16(ProcessInfo.processInfo.environment["NEKO_ACCOUNT_TEST_PORT"] ?? "") ?? 8753
+        let endpoint = URL(string:"http://127.0.0.1:\(port)/v1/account")!
         let a = UserDefaults(suiteName:run+".a")!, b = UserDefaults(suiteName:run+".b")!
         func make(_ defaults: UserDefaults) -> NekoAccount {
             NekoAccount(defaults:defaults,url:endpoint,directory:root,service:run)
         }
         let mac = make(a), phone = make(b)
         defer {
-            try? mac.forget("main")
-            try? phone.forget("main")
-            try? phone.forget("extra")
+            for (device,defaults) in [(mac,a),(phone,b)] {
+                for ref in defaults.dictionaryRepresentation().keys where ref.hasPrefix("profile.") && ref.hasSuffix(".account.v1") {
+                    try? device.forget(String(ref.dropFirst("profile.".count).dropLast(".account.v1".count)))
+                }
+            }
             a.removePersistentDomain(forName:run+".a")
             b.removePersistentDomain(forName:run+".b")
             try? FileManager.default.removeItem(at:root)
@@ -105,6 +108,205 @@ import Foundation
         try await call(mac,"link",["key":recovery],error:"key")
         let files = try FileManager.default.contentsOfDirectory(atPath:root.path)
         try expect(files.isEmpty,"Clean unlink")
+        // Upgrade an existing account in place. No fresh upload or local base
+        // reset should be needed to add the encrypted profile directory.
+        let owner: [String:Any] = ["name":"Jules","avatar":2,"color":1]
+        let guest: [String:Any] = ["name":"Rio","avatar":4,"color":6]
+        try await call(mac,"create")
+        let single = try await call(mac,"reveal")["key"] as! String
+        let noRoster = try await call(phone,"members",["key":single])
+        try expect(noRoster["household"] as? Bool == false,"Old account has no roster")
+        try await call(mac,"pull")
+        try await call(mac,"push",["data":snapshot,"revision":0])
+        try await call(mac,"accept",["revision":1])
+        let upgrade = try await call(mac,"household",["identity":owner])
+        try expect(upgrade["household"] as? Bool == true && upgrade["revision"] as? Int == 1,"Upgrade kept sync base")
+        let rootAfterUpgrade = try await call(mac,"pull")
+        try expect(rootAfterUpgrade["unchanged"] as? Bool == true &&
+                   rootAfterUpgrade["base"] as? [String:String] == snapshot,"Upgrade kept legacy library")
+        try await call(phone,"link",["key":single],error:"choose")
+        try await call(phone,"selectMember",["key":single,"memberID":"main"])
+        try expect(try await call(phone,"pull")["remote"] as? [String:String] == snapshot,"Original recovery still works")
+        try await call(mac,"erase",["confirm":true],error:"household")
+        try await call(mac,"erase",["confirm":true,"all":true])
+        try await call(phone,"unlink",["confirm":true])
+
+        let macBook = ProfileStore(a), phoneBook = ProfileStore(b)
+        a.set(UUID().uuidString,forKey:"profile.unavailable.account.v1")
+        let created = try await call(mac,"create",["identity":owner])
+        try expect(try await call(mac,"members")["rosterRevision"] as? Int == 1,
+                   "A different restored profile's missing Keychain item cannot block this household")
+        a.removeObject(forKey:"profile.unavailable.account.v1")
+        try expect(created["household"] as? Bool == true && created["memberID"] as? String == "main" &&
+                   created["rosterRevision"] as? Int == 1,"New account starts with primary member")
+        macBook.adoptIfAutomatic(identity:created["member"] as! [String:Any])
+        try expect(macBook.activeName == "Jules","Initial owner name")
+        let householdKey = try await call(mac,"reveal")["key"] as! String
+        try await call(mac,"pull")
+        try await call(mac,"push",["revision":0,"data":snapshot])
+        try await call(mac,"accept",["revision":1])
+        try macBook.change(#"{"action":"create","active":"main","name":"Rio","avatar":4,"color":6}"#)
+        let partner = macBook.id
+        let offer = try await call(mac,"status",profile:partner)
+        try expect(offer["linked"] as? Bool == false && offer["sources"] as? [String] == ["main"],"Reuse one local login")
+        try await call(mac,"addMember",["source":"main","identity":guest,"name":" jULES "],profile:partner,error:"duplicate")
+        try await call(mac,"addMember",["source":"main","identity":guest,"name":"  "],profile:partner,error:"name")
+        try await call(mac,"selectMember",["source":"main","memberID":"main"],profile:partner,error:"mapped")
+        let add = try await call(mac,"addMember",["source":"main","identity":macBook.activeIdentity],profile:partner)
+        let partnerID = add["memberID"] as! String
+        try expect(partnerID != partner && UUID(uuidString:partnerID) != nil,"Member ID is independent from local profile")
+        try await call(mac,"addMember",["source":"main","identity":guest],profile:partner,error:"busy")
+        let independent = try await call(mac,"pull",profile:partner)
+        try expect(independent["remote"] is NSNull && independent["base"] is NSNull,"Household join never copies owner history")
+        try await call(mac,"push",["revision":0,"data":changed],profile:partner)
+        try await call(mac,"accept",["revision":1],profile:partner)
+        let readBack = try await call(make(a),"pull",profile:partner)
+        try expect(readBack["unchanged"] as? Bool == true && readBack["remote"] as? [String:String] == changed,
+                   "Household member keeps encrypted base on restart")
+        try expect(try await call(mac,"pull")["remote"] as? [String:String] == snapshot,"Primary library untouched")
+        func baseFile(_ profile: String) throws -> URL {
+            guard let slot = a.dictionary(forKey:"profile."+profile+".account.v1")?["slot"] as? String else {
+                throw Failure("Missing sync base")
+            }
+            return root.appendingPathComponent(slot+".base")
+        }
+        let partnerBase = try baseFile(partner)
+        let saved = try Data(contentsOf:partnerBase)
+        try Data(contentsOf:baseFile("main")).write(to:partnerBase,options:.atomic)
+        try await call(mac,"pull",profile:partner,error:"invalid")
+        try saved.write(to:partnerBase,options:.atomic)
+        try await call(mac,"unlink",["confirm":true],profile:partner)
+        let relink = try await call(mac,"selectMember",["source":"main","memberID":partnerID],profile:partner)
+        try expect(relink["memberID"] as? String == partnerID,"Reconnect one member without entering a key")
+        try await call(mac,"updateMember",["rosterRevision":1,"identity":owner],error:"conflict")
+        try await call(mac,"updateMember",["rosterRevision":2,"identity":guest],error:"duplicate")
+        let renamed = try await call(mac,"updateMember",["rosterRevision":2,"identity":owner,"name":"Jules A"])
+        try expect(renamed["rosterRevision"] as? Int == 3,"Roster uses independent compare-and-swap")
+        try expect(mac.householdName(profile:"main") == "Jules A" && mac.householdName(profile:partner) == "Rio",
+                   "Duo uses the shared member name even when a local alias differs")
+        let roster = try await call(phone,"members",["key":householdKey])
+        let rows = roster["members"] as! [[String:Any]]
+        try expect(rows.count == 2 && rows.first?["name"] as? String == "Jules A" &&
+                   rows.last?["name"] as? String == "Rio" && rows.last?["localProfileID"] == nil,
+                   "Other device sees both names and no device-local identifiers")
+        try expect(roster["linked"] as? Bool == false && roster["key"] == nil,"Listing never auto-links")
+        try await call(phone,"selectMember",["key":householdKey,"memberID":"wrong"],error:"choose")
+        let selected = try await call(phone,"selectMember",["key":householdKey,"memberID":partnerID])
+        phoneBook.adoptIfAutomatic(identity:selected["member"] as! [String:Any])
+        try expect(phoneBook.activeName == "Rio" && phoneBook.activeIdentity["avatar"] as? Int == 4,"Phone follows chosen identity")
+        try expect(try await call(phone,"pull")["remote"] as? [String:String] == changed,"Phone starts as second member")
+        let newer = ["format":"neko-account-1","test":"Updated by partner on the phone"]
+        try await call(phone,"push",["revision":1,"data":newer])
+        try await call(phone,"accept",["revision":2])
+        try expect(try await call(mac,"pull",profile:partner)["remote"] as? [String:String] == newer,
+                   "Updates follow stable member regardless of local ID")
+        try expect(try await call(mac,"pull")["remote"] as? [String:String] == snapshot,"Member updates stay separate")
+
+        guard let left = try mac.duoCredentials(profile:"main"), let right = try phone.duoCredentials(profile:"main"),
+              let same = try mac.duoCredentials(profile:partner) else { throw Failure("Authenticated Duo credentials") }
+        try expect(left.bearer == right.bearer && left.address != right.address && right.address == same.address &&
+                   right.address.count == 43 && rows.last?["address"] as? String == right.address,
+                   "One login with distinct and stable invitation addresses")
+        let plain = Data("inter-device invitation".utf8)
+        let sealed = try left.seal(plain)
+        try expect(sealed.range(of:plain) == nil && (try? right.open(sealed)) == plain,"Partner decrypts invitation")
+        var tampered = sealed
+        tampered[tampered.startIndex] ^= 1
+        try expect((try? right.open(tampered)) == nil,"Tampered invitation rejected")
+        let metadata = String(describing:a.persistentDomain(forName:run+".a"))
+        try expect(!metadata.contains(householdKey) && !metadata.contains(right.bearer) &&
+                   !metadata.contains(right.address),"Household credentials stay out of defaults")
+        let (code,usageBytes) = try await phone.requestMika(nil,profile:"main")
+        let usage = try JSONSerialization.jsonObject(with:usageBytes) as? [String:Any]
+        try expect(code == 200 && usage?["linked"] as? Bool == true,"Shared Mika account usage endpoint with member scope")
+
+        // An existing unlinked profile with the same name is left alone.
+        try phoneBook.change(#"{"action":"create","active":"main","name":"Jules A"}"#)
+        let collision = phoneBook.id
+        b.set("untouched",forKey:phoneBook.key("history"))
+        try phoneBook.change("{\"action\":\"switch\",\"active\":\"\(collision)\",\"id\":\"main\"}")
+        do {
+            _ = try await phone.importMembers(profiles:phoneBook,current:{false})
+            throw Failure("Import allowed after a profile change")
+        } catch AccountFailure.changed { checks += 1 }
+        let imported = try await phone.importMembers(profiles:phoneBook,current:{true})
+        try expect(imported["added"] as? Int == 1 && imported["skipped"] as? Int == 0 &&
+                   phoneBook.id == "main" && phoneBook.snapshot().contains("Jules A (2)"),"Explicit collision-safe import")
+        try expect(try await call(phone,"status",profile:collision)["linked"] as? Bool == false &&
+                   b.string(forKey:"profile."+collision+".history") == "untouched","Local namesake stays separate")
+        let repeatImport = try await phone.importMembers(profiles:phoneBook,current:{true})
+        try expect(repeatImport["added"] as? Int == 0,"No duplicate on repeated import")
+        let mapped = try await call(phone,"members")["members"] as! [[String:Any]]
+        let ownerOnPhone = mapped[0]["localProfileID"] as! String
+        try expect(ownerOnPhone != collision && ownerOnPhone != "main","Import allocated a fresh ID")
+        try expect(try await call(phone,"pull",profile:ownerOnPhone)["remote"] as? [String:String] == snapshot,
+                   "Owner library opens on phone without another key")
+        try await call(phone,"unlink",["confirm":true],profile:ownerOnPhone)
+        try expect(try phone.duoCredentials(profile:ownerOnPhone) == nil,"Unlink removes native credentials")
+        try expect(phone.householdName(profile:ownerOnPhone) == nil,"Unlink also clears local invitation metadata")
+        try expect(try await call(phone,"pull")["remote"] as? [String:String] == newer,"Sibling unaffected by unlink")
+        try await call(phone,"addMember",["key":householdKey,"name":"Morgan","identity":guest],profile:collision)
+        try expect(try await call(phone,"pull",profile:collision)["remote"] is NSNull,"New profile via recovery uses new scope")
+        // An existing member can add their partner in a single operation.
+        let original = macBook.snapshot()
+        do {
+            _ = try await mac.createMember(guest,profiles:macBook,current:{true})
+            throw Failure("Duplicate member created")
+        } catch AccountFailure.duplicate { checks += 1 }
+        do {
+            _ = try await mac.createMember(owner,profiles:macBook,current:{false})
+            throw Failure("Stale request created a member")
+        } catch AccountFailure.changed { checks += 1 }
+        try expect(macBook.snapshot() == original,"Failed additions never touch local profiles")
+        let shortcut = try await mac.createMember(["name":"Taylor","avatar":6,"color":7],
+                                                  profiles:macBook,current:{true})
+        guard let taylor = shortcut["member"] as? [String:Any], let taylorID = taylor["localProfileID"] as? String,
+              let taylorCloud = taylor["id"] as? String else { throw Failure("Profile missing from shortcut") }
+        try expect(shortcut["added"] as? Int == 1 && shortcut["skipped"] as? Int == 0 &&
+                   taylor["name"] as? String == "Taylor" && taylor["avatar"] as? Int == 6 && taylor["color"] as? Int == 7,
+                   "One step creates both local and remote profiles")
+        try expect(macBook.id == partner && macBook.activeName == "Rio" && taylorID != partner &&
+                   mac.householdName(profile:taylorID) == "Taylor","New member never replaces or selects the active profile")
+        try expect(try await call(mac,"pull",profile:taylorID)["remote"] is NSNull,"New profile starts empty")
+        let found = try await call(phone,"members")["members"] as! [[String:Any]]
+        try expect(found.contains { $0["id"] as? String == taylorCloud && $0["localProfileID"] == nil },
+                   "Partner can see the new profile immediately on a second device")
+        let selectedID = phoneBook.id
+        let before = phoneBook.snapshot()
+        do {
+            _ = try phoneBook.importHousehold([("Staged",0,0)]) { _ in throw AccountFailure.storage }
+            throw Failure("Staged profile committed despite a Keychain error")
+        } catch AccountFailure.storage { checks += 1 }
+        try expect(phoneBook.id == selectedID && phoneBook.snapshot() == before,"A failed local import rolls back")
+        for i in 1...5 {
+            let localName = "Local \(i)"
+            try phoneBook.change("{\"action\":\"create\",\"active\":\"\(phoneBook.id)\",\"name\":\"\(localName)\"}")
+        }
+        try phoneBook.change("{\"action\":\"switch\",\"active\":\"\(phoneBook.id)\",\"id\":\"main\"}")
+        let overflow = try await phone.createMember(["name":"Alex","avatar":2,"color":1],profiles:phoneBook,current:{true})
+        try expect(overflow["added"] as? Int == 0 && overflow["skipped"] as? Int == 1 &&
+                   (overflow["member"] as? [String:Any])?["localProfileID"] == nil,
+                   "A full local picker does not block adding a cloud member")
+        let retriedImport = try await mac.importMembers(profiles:macBook,current:{true})
+        try expect(retriedImport["added"] as? Int == 2 && macBook.snapshot().contains("Alex") &&
+                   macBook.snapshot().contains("Morgan") && macBook.id == partner,"Other device imports missing members")
+        for i in 6...8 {
+            _ = try await mac.createMember(["name":"Member \(i)","avatar":0,"color":0],profiles:macBook,current:{true})
+        }
+        do {
+            _ = try await mac.createMember(["name":"Ninth","avatar":0,"color":0],profiles:macBook,current:{true})
+            throw Failure("A ninth member was accepted")
+        } catch AccountFailure.full { checks += 1 }
+        let complete = try await call(phone,"members")["members"] as! [[String:Any]]
+        try expect(complete.count == 8,"Roster capacity includes the original account")
+        try await call(phone,"erase",["confirm":true],profile:collision,error:"household")
+        try await call(phone,"erase",["confirm":true,"all":true],profile:collision)
+        try expect(try await call(phone,"status")["linked"] as? Bool == false,"Erase disconnects every same-account profile")
+        try await call(mac,"pull",profile:partner,error:"revoked")
+        try await call(mac,"unlink",["confirm":true],profile:partner)
+        try await call(mac,"unlink",["confirm":true])
+        try expect(try FileManager.default.contentsOfDirectory(atPath:root.path).isEmpty,"No remaining sync bases")
+
     }
     @MainActor static func main() async {
         do {

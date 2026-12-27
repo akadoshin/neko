@@ -1,3 +1,10 @@
+# Neko 10.9
+
+- **One account, up to eight profiles.** Go to Profiles → Account & shared profiles. Create an account or enable shared profiles on an existing one. Under Account profiles, create a separate profile for your partner. Save your key privately. Anyone with it has access to every profile.
+- **Connect once.** On the second device, choose I already have a key → See profiles. Select your own profile to sync or add a new one for a separate library. Each profile has its own preferences, history, list and Mika cache. The account shares its daily allowance.
+- **Watch Together.** Press the two cats in the player. On the second device, open Neko under a different profile and tap Join. Invitations last up to ten minutes. The first person to accept joins the two-person room. Neko checks that both devices can play the same episode before starting together. Each device uses its own video. In-progress playback, private titles and incompatible editions can require manual action.
+- **Other ways to connect.** Share the room code with someone outside your account. Direct local connections and custom relays remain available. The Neko service handles invitations and playback controls without receiving video files.
+
 # Neko 10.8
 
 - Switch between English and Spanish on Mac, iPhone and the website. Choose a language during setup or in General settings. The app follows the system by default.

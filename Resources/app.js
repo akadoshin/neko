@@ -4055,7 +4055,7 @@
         airplay:(active,compatible)=>{
           if(player===host&&!handedOff)post('airplay',{active:active===true,compatible:compatible===true})
         },
-        duo:()=>post('duo'),
+        duo:()=>post(player===host&&!handedOff&&playing&&!offline&&!channel(record)&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?'duoQuick':'duo'),
         duoAction:info=>{if(player===host&&playing&&!handedOff)post('duoAction',info)},
         protectStream:busy=>{if(player===host&&!handedOff)post('playbackBusy',busy)},
         pulse:info=>{
@@ -4338,8 +4338,33 @@
   }
   // Neko resolves the listing and video through this Mac's catalog.
   // Only an explicit action in the native panel sends the open event.
+  let inviteNotice=null
+  function householdNotice({id,name}){
+    inviteNotice?.remove()
+    inviteNotice=null
+    if(!id)return
+    const en=globalThis.NekoLocale?.english
+    const notice=inviteNotice=el('aside','nj-invite')
+    const heading=en?'Watch Together':'Ver juntos'
+    notice.setAttribute('aria-label',heading)
+    const text=el('div','nj-inviter')
+    text.setAttribute('role','status')
+    const from=String(name||'Neko').slice(0,160)
+    text.append(el('small','',heading),el('strong','',from+(en?' invited you':' te invita')))
+    const answer=action=>{
+      if(notice!==inviteNotice)return
+      notice.remove()
+      inviteNotice=null
+      post(action,id)
+    }
+    const join=btn('nj-join',en?'Join':'Unirme',()=>answer('duoAccept'),'right',16)
+    const dismiss=btn('nj-dismiss',en?'Dismiss invitation':'Descartar invitación',()=>answer('duoDismiss'),'close',16,false)
+    notice.append(icon('duo',34),text,join,dismiss)
+    document.body.append(notice)
+  }
   globalThis.nekoDuo=async event=>{
     const {kind,ticket}=event||{}
+    if(kind==='invite'){householdNotice(event);return}
     if(kind==='room'){
       const paired=event.paired===true
       document.body.classList.toggle('neko-duo',paired)
@@ -4364,14 +4389,22 @@
     const request=++duoLoad
     try{
       const next=kind==='advance'
+      const blocked=()=>event.automatic&&(player||channelSession||studio.active||studio.welcome||document.querySelector('dialog[open]'))
+      if(blocked())throw Error()
       if(next&&(!duoHolding||!playing||duoIdentity!==event.previous||stopAfterEpisode||document.hidden||
           !autoNext(playing)||String(playing.next)!==number||!duoIdentity.startsWith(source+'/'+slug+'/')))throw Error()
       const show=await Catalog.series(slug,source)
       if(duoTicket!==ticket||request!==duoLoad)return
-      if(!show?.title||!NekoPlatforms.safe(show)||show.slug!==slug||origin(show)!==source)throw Error()
+      if(!show?.title||!NekoPlatforms.safe(show)||show.slug!==slug||origin(show)!==source||blocked())throw Error()
+      if(event.automatic){
+        const episode=await Catalog.episode(slug,number,source)
+        if(duoTicket!==ticket||request!==duoLoad)return
+        if(blocked()||!episode||String(episode.number)!==number||episode.slug!==slug||
+            origin(episode)!==source||!NekoPlatforms.safe(episode))throw Error()
+      }
       if(next&&(document.hidden||!duoHolding||!playing||!autoNext(playing)||stopAfterEpisode||
           duoIdentity!==event.previous||String(playing.next)!==number))throw Error()
-      await playItem({...show,source,slug,number},null,true,null,next?ticket:'')
+      await playItem({...show,source,slug,number},null,true,null,ticket)
     }catch{
       if(duoTicket===ticket&&request===duoLoad)post('duoError')
     }
@@ -4654,7 +4687,7 @@
     search:submitTitle,export:content=>{if(new TextEncoder().encode(content).length<6000000)post('exportJournal',content);else alertUser(uiText('El perfil es demasiado grande para exportarlo.'))},
     refresh:()=>{clearPreparations();reloadHomeRows();syncProgress();if(route==='saved')library()},
     ask:(text,row)=>studio.open('chat',text,row)})
-  studio=NekoStudio.create({el,btn,icon,selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
+  studio=NekoStudio.create({el,btn,icon,openAccount:()=>journal.open(null,null,true),selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
     play:item=>playItem(item),data:()=>data,notice:alertUser,timeline:syncTimeline,updateRadar,busy:()=>!!(player||channelSession),
     prepare:()=>{autocomplete?.close();resolving=null;cleanOverlays();reserve.clear('resume')},
     details:(item,from)=>{returnStudio=from;details(item)},
@@ -4823,7 +4856,7 @@
   document.addEventListener('contextmenu',e=>e.preventDefault())
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{syncMotion();changeSlide?.()})
   post('ready')
-  account=globalThis.NekoAccount?.connect({state,shelf,
+  account=globalThis.NekoAccount?.connect({state,shelf,profilesChanged:()=>studio.brand?.(),
     busy:()=>!!(player||channelSession||detail||settings||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
     refresh:()=>{
       homeScope=''

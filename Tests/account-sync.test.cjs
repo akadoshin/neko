@@ -235,3 +235,42 @@ test('Automatic sync starts on return, waits for playback to end and batches cha
   assert.deepEqual(remote.value.genres,['Drama','Música'])
   assert.equal(d.calls.filter(a=>a==='push').length,1)
 })
+test('Listing another account never links, uploads or exposes the key in observable state',async()=>{
+  const before=async m=>m.action==='status'?{ok:true,linked:false,sources:['sibling']}:
+    m.action==='members'?{ok:true,members:[{id:'main',name:'Guest'}],household:true}:null
+  const {account,calls}=await device(local(),{rev:0,value:null},{linked:false,before})
+  const visible=[]
+  account.subscribe(info=>visible.push(JSON.stringify(info)))
+  const roster=await account.run('members',{key:'private-test-value'})
+  assert.equal(roster.members.length,1)
+  assert.deepEqual(account.status.sources,['sibling'])
+  assert.equal(account.status.linked,false)
+  assert.deepEqual(calls,['status','members'])
+  assert(!visible.join('').includes('private-test-value'))
+  account.stop()
+})
+test('Account profile operations preserve active identity, pending edits and the next sync',async()=>{
+  const state=local(),remote={rev:0,value:null}
+  const book={active:'p',profiles:[{id:'p'},{id:'partner'}]}
+  const before=async m=>{
+    if(m.action==='status')return {ok:true,linked:true,household:true,memberID:'main'}
+    if(['createMember','importMembers'].includes(m.action))return {ok:true,profileBook:JSON.stringify(book),added:1}
+    if(m.action==='members')return {ok:true,members:book.profiles}
+    if(m.action==='updateMember')return {ok:false,code:'conflict',message:'Refresh required'}
+  }
+  const {account,env,calls,fire}=await device(state,remote,{before})
+  const ref=env.profileBook
+  state.saved.push(show('local'))
+  account.changed()
+  for(const action of ['createMember','importMembers','members','updateMember'])await account.run(action)
+  assert.equal(account.status.code,'conflict')
+  assert.equal(account.status.memberID,'main')
+  assert.equal(account.status.household,true)
+  assert.equal(account.status.linked,true)
+  assert.equal(env.profileBook,ref)
+  assert.deepEqual(env.profileBook,book)
+  assert(!calls.includes('push'))
+  await fire()
+  assert.deepEqual(A.decode(remote.value).saved.map(id),['local'])
+  account.stop()
+})

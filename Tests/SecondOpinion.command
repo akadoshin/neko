@@ -85,6 +85,6 @@ extension SecondOpinion {
     @MainActor static func main() async throws { try await SecondOpinion.checkRequests() }
 }
 SWIFT
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{Editorial,LocalService,MikaCredentials,MyAnimeList}.swift "$tmp/Check.swift" -o "$tmp/check"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{ProfileStore,Editorial,LocalService,MikaCredentials,MyAnimeList}.swift "$tmp/Check.swift" -o "$tmp/check"
 "$tmp/check" -NekoLanguage es
 "$tmp/check" -NekoLanguage en

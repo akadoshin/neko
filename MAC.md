@@ -1,4 +1,4 @@
-# Neko 10.8 for Mac
+# Neko 10.9 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -6,9 +6,16 @@ Neko is an independent client for [JKAnime](https://jkanime.net/), [AnimeAV1](ht
 
 ## Neko account
 
-Use **Preferences → General → Account and sync** to continue a series on another device. [How to link, disconnect and delete an account](Backend.md).
+Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and save your private key. If you already have a single-profile account, choose **Enable shared profiles**.
 
-## Version 9.7
+- **Create a profile for someone else.** Choose **Account profiles → Create profile**, enter their name and pick an avatar. The new library starts empty on the account and this Mac. Your profile stays active.
+- **On a second device.** Choose **I already have a key**, enter the key and click **See profiles**. Select the matching name and confirm **Link and merge**. If no profile exists for that person yet, choose **Add my own profile**.
+- **Connect an existing local profile.** Switch to that profile on this Mac and choose **Join the account of …**.
+- **More profiles on this Mac.** Choose **Account profiles → Bring missing profiles here**. The account supports up to eight profiles.
+
+Anyone with the key can access every profile. Disconnecting your profile keeps its local library. Deleting the account removes all server libraries. See [account setup and privacy](Backend.md).
+
+## Playback and profile safeguards
 
 - **Progress by profile.** Neko keeps the 200 most recent records and compacts older entries by sharing metadata within each edition. When resuming, it looks up the episode number and verifies the title's identity. If a profile's library reaches 6,000,000 bytes, Neko warns you and keeps the last valid copy. Avoid saving with an older version, which recognizes only the recent records. This change cannot recover entries discarded before the update.
 - **Clear progress** includes activity from personal files even if you've never streamed an episode. Videos and favorites stay in place. Each profile owns its files and indexes.
@@ -44,10 +51,11 @@ During playback, click the Cast icon or press **⌘⇧T**. You can also cast fro
 
 ## Watch Together
 
-Open a room with **⌘⇧J**, the **Watch Together** menu, the two-cat button or the desktop panel. Both devices must run this version of Neko on Mac or iPhone. One person chooses **Create room → Same network**, creates the invitation and sends it privately. The other chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes. You control the clipboard and messaging app.
+In the player, choose **Watch Together** to invite other profiles on your account. Keep both apps open on Mac or iPhone. The other viewer selects **Accept and watch**. When both devices confirm a matching episode, playback starts after a three-second countdown. You can cancel the countdown. If another video is playing, the other viewer chooses whether to switch.
 
-- Direct connections require a private IPv4 LAN that allows traffic between devices. Grant local network access if macOS asks. If you're on different networks, choose **Remote** and enter the address of your own [WSS relay server](Relay/README.md). The app ships without a public relay. The operator can observe IP addresses, the random identifier, timing and traffic volume.
-- Whoever has the turn opens the video, clicks **Share and pause** and waits. The other person clicks **Open on this Mac**. Both choose **I'm ready**. After three seconds, playback begins at the position of the person who proposed the episode. At the end you can choose another episode and share it again. To switch turns, withdraw the proposal with the X and click **Pass the turn to my partner**.
+- **Invite someone outside the account.** Open the panel with **⌘⇧J**, the **Watch Together** menu, the two-cat button or the desktop panel. Choose **Create room** if needed and send the invitation privately. The other viewer chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes.
+- **Connection options.** Neko uses a managed relay by default. **Other connections** offers a [custom relay](Relay/README.md) or a direct connection on a private IPv4 network. Grant local network access if macOS asks. The relay operator can observe IP addresses, a random room identifier, timing and traffic volume.
+- **Manual playback.** Whoever has the turn opens the video, clicks **Share and pause** and waits. The other person clicks **Open on this Mac**. Both choose **I'm ready**. After three seconds, playback begins at the position of the person who proposed the episode. At the end you can choose another episode and share it again. To switch turns, withdraw the proposal with the X and click **Pass the turn to my partner**.
 - **Next episode together** appears when another episode is available and the profile has autoplay enabled. Both people must turn it on in the room. When both finish watching, Neko checks that the series and next episode match, opens the videos paused, compares their durations and starts another three-second countdown. You can stop autoplay from the panel. The room allows up to 45 seconds to prepare the videos. If loading fails or the cuts differ, choose again without losing the chat. This option requires the built-in player, two online copies and both screens active. It respects the end-of-episode timer and excludes movies, private files and external sources.
 - Both people control pause, position and speed. Each device keeps its own volume, display and video provider. The host's clock determines the order of actions. If one side buffers, the other pauses. The circular arrows request immediate synchronization. **Be right back** pauses and sends a notice. The header arrow hides the panel. **Leave room** closes the connection.
 - Click one of six reactions or press **⌥⌘1** through **⌥⌘6**. The sparkle button hides animations on your screen. Click the timestamp next to a message to revisit that scene together while the proposal is still active. The room keeps the last 48 messages or reactions in memory, with up to 240 characters per message. Leaving or switching profiles clears them.
@@ -56,7 +64,7 @@ Open a room with **⌘⇧J**, the **Watch Together** menu, the two-cat button or
 
 SwiftUI and WebKit share the emblem and six cats. Run `node Tools/duo-art.mjs --check` to verify the original artwork.
 
-Reproducible tests are in `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh --relay`, `Tests/DuoRelay/run.sh`, `Tests/DuoRoom/run.sh`, `Tests/DuoPanel/run.sh` and `Tests/DuoPlayback/run.sh`. The two local relay tests require Node.js 22 or later and npm. The last test uses ffmpeg with libx264. The harnesses compile with CHECKS and use 127.0.0.1. Production remote connections require WSS.
+Reproducible tests are in `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh --relay`, `Tests/DuoRelay/run.sh`, `Tests/DuoRoom/run.sh`, `Tests/DuoPanel/run.sh` and `Tests/DuoPlayback/run.sh`. The two local relay tests require Node.js 22 or later and npm. The last test uses ffmpeg with libx264. The harnesses compile with CHECKS and use 127.0.0.1. Production remote connections require WSS. The [backend test guide](Backend.md) covers the managed relay and `Tests/DuoHousehold/run.sh` with two native clients.
 
 ## Mini player and shortcuts
 
@@ -237,7 +245,7 @@ Press **⌘J**, ask “Una película de aventura sin terror”, click **Compare*
 Use **⌘⇧P** to open **My profile → Mika and my privacy**. **Online analysis** is on by default. For on-device AI only, turn it off and leave **Use AI in Mika** on. The catalog remains available if the local model is incompatible or the online quota runs out.
 
 - **Data sent.** Neko's server receives the eligible question from the current turn and the public entries it needs over TLS. The server and selected provider can read this content. Neko excludes personal credentials, previous conversations, favorites and viewing history from online analysis. Avoid including personal information in questions. [Privacy and retention details](Mika.md).
-- **Quota.** Guests have up to 8 analyses per installation each day. Linked accounts have up to 40 across all devices. The quota resets at midnight in Colombia. With online analysis enabled, you can check the balance and click **Refresh Mika quota**.
+- **Quota.** Guests have up to 8 analyses per installation each day. Linked accounts have up to 40 across all profiles and devices. The quota resets at midnight in Colombia. With online analysis enabled, you can check the balance and click **Refresh Mika quota**.
 - **Previous installations.** If **Delete old keys** appears, you can remove the local credentials earlier Neko versions used. This affects all profiles on the Mac. Online analysis keeps its configuration.
 
 ### Planning on the Mac

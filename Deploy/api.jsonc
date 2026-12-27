@@ -22,6 +22,7 @@
   },
   "durable_objects": {
     "bindings": [
+      { "name": "DUO_ROOMS", "class_name": "DuoRoom" },
       { "name": "PROFILES", "class_name": "ProfileVault" },
       { "name": "FEEDS", "class_name": "PublicFeed" },
       { "name": "MIKA_METER", "class_name": "MikaBudget" },
@@ -30,9 +31,13 @@
   },
   "migrations": [
     { "tag": "neko-1", "new_sqlite_classes": ["ProfileVault", "PublicFeed"] },
-    { "tag": "neko-2", "new_sqlite_classes": ["MikaBudget", "MikaRoom"] }
+    { "tag": "neko-2", "new_sqlite_classes": ["MikaBudget", "MikaRoom"] },
+    { "tag": "neko-3", "new_sqlite_classes": ["DuoRoom"] }
   ],
   "ratelimits": [
+    { "name": "DUO_JOIN", "namespace_id": "10901", "simple": { "limit": 20, "period": 60 } },
+    { "name": "DUO_READ", "namespace_id": "10902", "simple": { "limit": 72, "period": 60 } },
+    { "name": "DUO_WRITE", "namespace_id": "10903", "simple": { "limit": 16, "period": 60 } },
     { "name": "MIKA_BURST", "namespace_id": "10701", "simple": { "limit": 6, "period": 60 } },
     { "name": "MIKA_NETWORK", "namespace_id": "10702", "simple": { "limit": 30, "period": 60 } },
     { "name": "JOIN", "namespace_id": "10601", "simple": { "limit": 8, "period": 60 } },

@@ -171,7 +171,23 @@ async function checkDuoPlayer(control){
   window.addEventListener('neko-duo-reaction',onReaction)
   try{
     control.duo()
-    check('Watch Together requests the native panel',messages.at(-1).action,'duo')
+    check('Watch Together starts a managed room directly from a shareable video',messages.at(-1).action,'duoQuick')
+    const mark=messages.length
+    await nekoDuo({kind:'invite',name:'<i>Guest</i>',id:'old'})
+    const stale=document.querySelector('.nj-join')
+    check('The invitation is inert until accepted and renders names as text',
+      [messages.length===mark,document.querySelector('.nj-inviter strong').textContent.includes('<i>Guest</i>'),!!document.querySelector('.nj-inviter i')],[true,true,false])
+    await nekoDuo({kind:'invite',name:'Partner',id:'new'})
+    stale.click()
+    check('A replaced invitation cannot accept another room',messages.length,mark)
+    document.querySelector('.nj-dismiss').click()
+    check('Dismiss applies to just the visible invitation',[messages.at(-1).action,messages.at(-1).value],['duoDismiss','new'])
+    await nekoDuo({kind:'invite',name:'Partner',id:'final'})
+    document.querySelector('.nj-join').click()
+    check('One click accepts the current invitation',[messages.at(-1).action,messages.at(-1).value,!!document.querySelector('.nj-invite')],['duoAccept','final',false])
+    await nekoDuo({kind:'invite',name:'Partner',id:'withdrawn'})
+    await nekoDuo({kind:'invite',id:''})
+    check('Withdrawn invitations disappear',!!document.querySelector('.nj-invite'),false)
     await nekoDuo(room)
     check('Synced sessions suspend auto-advance without changing preferences',
       [document.body.classList.contains('neko-duo'),control.autoplay(),stored().autoNext],[true,false,true])

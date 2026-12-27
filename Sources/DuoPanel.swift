@@ -32,6 +32,7 @@ struct DuoView:View {
     let hide:()->Void
     @Namespace private var modes
     @State private var join=false
+    @State private var advanced=false
     @State private var remote=false
     @State private var address=""
     @State private var code=""
@@ -86,7 +87,13 @@ struct DuoView:View {
         .animation(reduce ? nil:.easeOut(duration:0.18),value:room.countdown)
         .onChange(of:room.phase){_,phase in
             code="";copied=false;draft=""
-            if phase == .idle {address="";remote=false;join=false}
+            if phase == .idle {address="";remote=false;join=false;advanced=false}
+        }
+        .onChange(of:room.active){_,active in
+            if active && room.autoPrepared && draft.isEmpty && !confirmExit {hide()}
+        }
+        .onChange(of:room.hasHouseholdInvite){_,pending in
+            if pending && code.isEmpty && address.isEmpty {join=false;advanced=false}
         }
         .confirmationDialog(NekoLanguage.text("Leave the room and clear the chat?"),isPresented:$confirmExit,titleVisibility:.visible){
             Button(NekoLanguage.text("Leave room"),role:.destructive){room.leave()}
@@ -170,7 +177,7 @@ struct DuoView:View {
     private var landing:some View {
         VStack(alignment:.leading,spacing:14){
             HStack(spacing:16){
-                mode(NekoLanguage.text("Create room"),joining:false)
+                mode(NekoLanguage.isEnglish ? "Together" : "En pareja",joining:false)
                 mode(NekoLanguage.text("Join"),joining:true)
             }
             .frame(maxWidth:.infinity,alignment:.leading)
@@ -191,35 +198,66 @@ struct DuoView:View {
                 action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code)}
                     .disabled(preview==nil)
             } else {
-                VStack(spacing:2){
-                    connection(NekoLanguage.text("Same network"),icon:"wifi",remote:false)
-                    connection(NekoLanguage.text("Remote connection"),icon:"globe.americas.fill",remote:true)
+                if room.hasHouseholdInvite {
+                    Label(room.invitationHeading,systemImage:"house.fill")
+                        .font(.headline).foregroundStyle(jade).fixedSize(horizontal:false,vertical:true)
                 }
-                .accessibilityElement(children:.contain)
-                .accessibilityLabel(NekoLanguage.text("Connection"))
-                if remote {
-                    TextField("wss://tu-dominio/duo",text:$address)
-                        .modifier(PanelInput(icon:"network",tint:orange))
-                        .accessibilityLabel(NekoLanguage.text("Server address"))
-                    detail(NekoLanguage.text("Use your Neko relay. Both devices need access to this address."))
-                } else {detail(NekoLanguage.text("Connect both Macs or iPhones to the same network. Each person opens their video and both control playback."))}
-                action(NekoLanguage.text("Create invitation"),"ticket.fill"){room.create(address:remote ? address:"")}
-                    .disabled(remote && !DuoRelay.valid(address))
+                if !advanced || room.hasHouseholdInvite {
+                    detail(room.startDetail).fixedSize(horizontal:false,vertical:true)
+                    if room.hasHouseholdInvite {
+                        action(room.acceptLabel,"person.2.fill",accent:jade){room.acceptHousehold()}
+                    } else {
+                        action(NekoLanguage.text("Create room"),"person.2.fill"){room.startTogether()}
+                    }
+                }
+                DisclosureGroup(isExpanded:$advanced) {advancedOptions} label:{
+                    Label(NekoLanguage.isEnglish ? "Other connections" : "Otras conexiones",systemImage:"network")
+                        .foregroundStyle(dim).frame(minHeight:26)
+                }
             }
             Label(NekoLanguage.text("Encrypted chat · No room history"),systemImage:"lock.fill")
                 .font(.system(size:12,weight:.medium)).foregroundStyle(dim).frame(maxWidth:.infinity)
         }
     }
+    private var advancedOptions:some View {
+        VStack(alignment:.leading,spacing:10) {
+            VStack(spacing:2){
+                connection(NekoLanguage.text("Same network"),icon:"wifi",remote:false)
+                connection(NekoLanguage.isEnglish ? "Custom relay" : "Servidor propio",icon:"globe.americas.fill",remote:true)
+            }
+            .accessibilityElement(children:.contain)
+            .accessibilityLabel(NekoLanguage.text("Connection"))
+            if remote {
+                TextField("wss://example.org/duo",text:$address)
+                    .modifier(PanelInput(icon:"network",tint:orange))
+                    .accessibilityLabel(NekoLanguage.text("Server address"))
+            }
+            action(NekoLanguage.text("Create invitation"),"ticket.fill"){room.create(address:remote ? address:"")}
+                .disabled(remote && !DuoRelay.valid(address))
+        }
+    }
     private var waiting:some View {
         VStack(spacing:15){
             if room.phase == .waiting {
-                Text(NekoLanguage.text("Invite your partner")).font(.system(size:23,weight:.bold))
-                detail(NekoLanguage.text("Send the code privately. On the other device, open Watch Together and choose Join."))
-                action(copied ? NekoLanguage.text("Copied · Copy again"):NekoLanguage.text("Copy invitation"),copied ? "checkmark":"doc.on.doc.fill"){
-                    let pb=NSPasteboard.general
-                    pb.clearContents()
-                    pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
-                    copied=pb.setString(room.invitation,forType:.string)
+                if !room.householdStatus.isEmpty {
+                    Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(jade)
+                        .font(.headline).fixedSize(horizontal:false,vertical:true)
+                } else {
+                    Text(NekoLanguage.text("Invite your partner")).font(.system(size:23,weight:.bold))
+                }
+                if room.automatic {detail(room.launchHint)}
+                detail(room.sharingHint)
+                HStack {
+                    action(copied ? NekoLanguage.text("Copied · Copy again"):NekoLanguage.text("Copy invitation"),copied ? "checkmark":"doc.on.doc.fill"){
+                        let pb=NSPasteboard.general
+                        pb.clearContents()
+                        pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
+                        copied=pb.setString(room.invitation,forType:.string)
+                    }
+                    ShareLink(item:room.invitation) {
+                        Image(systemName:"square.and.arrow.up").frame(width:40,height:39)
+                    }.buttonStyle(DuoTap()).help(NekoLanguage.text("Share invitation"))
+                        .accessibilityLabel(NekoLanguage.text("Share invitation"))
                 }
                 if let v=DuoInvitation.parse(room.invitation) {
                     HStack {
@@ -262,6 +300,9 @@ struct DuoView:View {
     private var session:some View {
         VStack(alignment:.leading,spacing:10){
             if room.advancing || room.ended {DuoNextWait(room:room)}
+            else if room.preparing {
+                ProgressView(NekoLanguage.text("Your video is loading")).controlSize(.small)
+            }
             else if let offer=room.offer {
                 HStack(alignment:.top){
                     movie(offer)
@@ -269,7 +310,9 @@ struct DuoView:View {
                 }
                 if room.matches {sharedControls;DuoNextSwitch(room:room)}
                 else if room.wrongCut {detail(NekoLanguage.text("The lengths differ by more than three seconds. Open the same cut to sync."))}
-                else if room.canOpen {
+                else if room.joining && room.automatic {
+                    ProgressView(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…").controlSize(.small)
+                } else if room.canOpen {
                     action(NekoLanguage.text("Open on this Mac"),"rectangle.on.rectangle"){room.openOffer()}
                 } else {detail(NekoLanguage.text("Open the same private video on this Mac. Its title stays private."))}
             } else if room.host {
@@ -277,12 +320,12 @@ struct DuoView:View {
                     movie(current)
                     action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
                     detail(current.shareable ? NekoLanguage.text("Your partner will receive the title and episode."):NekoLanguage.text("Your partner will need to open the same video. Its title stays hidden."))
-                } else {detail(NekoLanguage.text("Open a video in Neko's player and share it here when ready."))}
+                } else {detail(room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko's player and share it here when ready."))}
                 Button(action:room.passTurn){
                     Label(NekoLanguage.text("Pass the turn to my partner"),systemImage:"arrow.left.arrow.right")
                         .foregroundStyle(jade).font(.system(size:12,weight:.semibold)).frame(minHeight:24)
                 }.buttonStyle(.plain).help(NekoLanguage.text("Your partner can choose the next video"))
-            } else {detail(NekoLanguage.text("Your partner is choosing. Open the video here once they share it. Say hello in the meantime."))}
+            } else {detail(room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing. Open the video here once they share it. Say hello in the meantime."))}
         }.padding(13).background(jade.opacity(0.07),in:RoundedRectangle(cornerRadius:15))
     }
     private var chat:some View {
@@ -361,6 +404,7 @@ private final class DuoFloatingPanel:NSPanel {
         panel=nil
     }
     func show(_ room:DuoRoom,on screen:NSScreen?=nil) {
+        if room.phase == .idle {room.refreshHousehold?()}
         unread=false
         if panel==nil {
             let p=DuoFloatingPanel(contentRect:NSRect(x:0,y:0,width:378,height:390),

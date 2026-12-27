@@ -31,6 +31,9 @@ import SwiftUI
         b.duoEvent(["kind":"read"])
     }
     private func attachDuo(){
+        #if !CHECKS
+        b.attachHousehold(duo)
+        #endif
         duo.display={ [weak b] packet in b?.duoEvent(packet) }
         duo.notify={ [weak b, weak duoWindow] in
             duoWindow?.alert()
@@ -38,7 +41,10 @@ import SwiftUI
         }
         b.onDuo={ [weak b, weak duo, weak duoWindow, weak tv] action,value in
             guard let duo else{return}
-            if action=="duo" {
+            if ["duo","duoQuick","duoAccept"].contains(action) {
+                if action=="duoAccept" && !duo.hasHouseholdInvite {return}
+                if action=="duoQuick" {duo.startTogether()}
+                if action=="duoAccept" {duo.acceptHousehold()}
                 duoWindow?.show(duo,on:tv?.controlScreen ?? b?.view.window?.screen)
                 b?.duoEvent(["kind":"read"])
             } else {

@@ -2,23 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,createHash} from 'node:crypto'
 import {digest,generate} from '../bulletin.mjs'
-
-const local='http://127.0.0.1:8753'
-const api=process.env.NEKO_TEST_API||local
-if(![local,'https://neko-api.akadoshingames.co'].includes(api))throw Error('Use the local or Neko host')
-const send=(path,options={})=>fetch(api+'/v1/'+path,{...options,redirect:'error',signal:AbortSignal.timeout(12000)})
-const identity=()=>randomBytes(32).toString('base64url')
-const box=()=>randomBytes(512).toString('base64')
-const account=(token,method='GET',data,extra={})=>send('account',{
-  method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...extra},
-  body:data?JSON.stringify(data):undefined
-})
-async function check(res,status){
-  assert.equal(res.status,status)
-  assert.match(res.headers.get('Cache-Control'),/no-store/)
-  assert.equal(res.headers.get('Access-Control-Allow-Origin'),null)
-  return res.json()
-}
+import {local,send,identity,box,account,check} from './api.mjs'
 
 test('Two isolated accounts, simultaneous edits, conditional requests, limits and deletion',async t=>{
   const a=identity(),b=identity()
@@ -48,7 +32,7 @@ test('Two isolated accounts, simultaneous edits, conditional requests, limits an
   await check(await account(a,'PUT',{revision:1,box:'plain text'}),400)
   await check(await account(a,'PUT',{revision:1,box:box(),profile:'private'}),400)
   await check(await account(a,'PUT',{revision:-1,box:box()}),400)
-  if(api===local){
+  if(local){
     await check(await account(a,'PUT',{revision:1,box:'x'.repeat(1500500)}),413)
     const largest=randomBytes(1125000).toString('base64')
     assert.equal((await check(await account(a,'PUT',{revision:1,box:largest}),200)).revision,2)

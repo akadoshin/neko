@@ -103,6 +103,7 @@ private struct PhoneScreen: View {
             PhoneCredentials.activate(browser.libraryProfile)
             downloads.attach(browser)
             duo.attach(browser)
+            browser.attachHousehold(duo.room)
             watching.attach(to:browser)
             browser.onDisplay = {event in if case .open = event { chooseOutput = true } }
             browser.start()
@@ -126,6 +127,7 @@ private struct PhoneScreen: View {
             UIApplication.shared.isIdleTimerDisabled = browser.watching && item?.paused == false
         }
         .onChange(of:phase) { _,state in
+            if state != .inactive {browser.onHouseholdVisibility?(state == .active)}
             if state == .active && browser.watching {watching.refresh(browser.desk.current)}
             if state == .background {
                 Task {await Knowledge.shared.releaseVectors()}

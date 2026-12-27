@@ -201,7 +201,7 @@
     const {state,shelf}=api
     const current=()=>env.nekoSession===session&&env.profileBook?.active===profileID
     const available=()=>current()&&!env.document.hidden&&!api.busy?.()
-    let info={linked:false,ready:false,busy:false,updated:0,message:'',code:''}
+    let info={linked:false,household:false,sources:[],ready:false,busy:false,updated:0,message:'',code:''}
     let generation=0,failures=0,timer=0,dirty=false,disposed=false,pendingSave=false,checked=false
     const listeners=new Set()
     function notify(changes){
@@ -282,7 +282,18 @@
           const result=await send(action,fields)
           if(action==='reveal')return result.key
           if(action==='copy'){notify({message:uiText('Clave copiada. Guárdala en un lugar privado.')});return}
-          notify({linked:result.linked===true,updated:result.updated||0,ready:true})
+          if(result.profileBook){
+            const book=JSON.parse(result.profileBook)
+            if(book.active!==profileID)throw error('changed',uiText('El perfil cambió. Vuelve a abrir tu bitácora.'))
+            Object.assign(env.profileBook,book)
+            api.profilesChanged?.()
+          }
+          if(['members','updateMember','importMembers','createMember'].includes(action)){
+            if(!checked||pendingSave||dirty)next=2800
+            return result
+          }
+          notify({linked:result.linked===true,household:result.household===true,
+            sources:result.sources||[],memberID:result.memberID,updated:result.updated||0,ready:true})
           if(!info.linked){
             dirty=pendingSave=checked=false
             if(action==='erase'||action==='unlink')
@@ -298,7 +309,7 @@
           return
         }
         failures=0
-        notify({updated:Date.now(),message:action==='create'?uiText('Cuenta creada. Guarda tu clave para conectar otro equipo.'):action==='link'?uiText('Perfil vinculado y sincronizado.'):''})
+        notify({updated:Date.now(),message:action==='create'?uiText('Cuenta creada. Guarda tu clave para conectar otro equipo.'):['link','selectMember','addMember'].includes(action)?uiText('Perfil vinculado y sincronizado.'):''})
         if(dirty)next=3000
       }catch(e){
         next=Math.min(900000,15000*2**Math.min(failures++,6))

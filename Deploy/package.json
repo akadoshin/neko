@@ -14,6 +14,7 @@
     "api:live": "node verify-mika.mjs"
   },
   "devDependencies": {
-    "wrangler": "4.131.2"
+    "wrangler": "4.131.2",
+    "ws": "8.23.1"
   }
 }

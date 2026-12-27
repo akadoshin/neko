@@ -19,6 +19,14 @@ struct DuoMovie:Codable,Equatable {
     // Keep the private placeholder stable on the wire across languages and versions.
     var displayTitle: String { shareable ? title : NekoLanguage.text("Private video") }
     var shareable:Bool { source != nil }
+    static func digest(_ identity:String,room:String)->String {
+        SHA256.hash(data:Data("\(room)/\(identity)".utf8)).map{String(format:"%02x",$0)}.joined()
+    }
+    func consistent(in room:String)->Bool {
+        guard valid else{return false}
+        guard let source,let slug,let number else{return !shareable}
+        return id == Self.digest("\(source)/\(slug)/\(number)",room:room)
+    }
     var valid:Bool {
         guard id.utf8.count==64,id.allSatisfy({$0.isASCII && $0.isHexDigit}),!title.isEmpty,
               title==duoText(title,limit:160),part==duoText(part,limit:60),(1...86400).contains(duration) else{return false}
@@ -61,7 +69,7 @@ private struct DuoSample {
         }
     }
     func movie(room:String)->DuoMovie {
-        let digest=SHA256.hash(data:Data("\(room)/\(identity)".utf8)).map{String(format:"%02x",$0)}.joined()
+        let digest=DuoMovie.digest(identity,room:room)
         return DuoMovie(id:digest,title:title,part:part,duration:duration,source:locator?["source"],slug:locator?["slug"],number:locator?["number"])
     }
 }
@@ -113,7 +121,30 @@ private struct DuoPacket:Codable {
 // Only the host orders timeline changes. Give each proposal a new identifier,
 // even when reopening the same video.
 @MainActor final class DuoRoom:ObservableObject {
+    static let managedAddress="wss://neko-api.akadoshingames.co/v1/duo"
+    private let relayAddress:String
+    init(){relayAddress=Self.managedAddress}
+    #if CHECKS
+    init(testRelay:String){
+        precondition(DuoRelay.valid(testRelay) && URLComponents(string:testRelay)?.host=="127.0.0.1")
+        relayAddress=testRelay
+    }
+    #endif
     enum Phase {case idle,connecting,waiting,paired}
+    private enum Launch {
+        case host(String?), guest, opening(UUID)
+    }
+    @Published private var initialLaunch:Launch?
+    private var launchDeadline:Task<Void,Never>?
+    private var inviteDeadline:Task<Void,Never>?
+    private var incomingCode:String?
+    private var published=false
+    private(set) var autoPrepared=false
+    @Published private(set) var hasHouseholdInvite=false
+    @Published private(set) var invitingProfile=""
+    @Published var householdStatus=""
+    var publishInvite:((String?)->Void)?
+    var refreshHousehold:(()->Void)?
     @Published private(set) var phase:Phase = .idle
     @Published private(set) var host=false
     @Published private(set) var remote=false
@@ -145,7 +176,7 @@ private struct DuoPacket:Codable {
     private var link:DuoLink?
     private var sample:DuoSample?
     private var ticket:UUID?
-    private var joining=false
+    @Published private(set) var joining=false
     private var timer:Task<Void,Never>?
     private var recovery:Task<Void,Never>?
     private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0
@@ -161,6 +192,143 @@ private struct DuoPacket:Codable {
     var canOpen:Bool {!host && offer?.shareable==true && !matches && !wrongCut}
     var holding:Bool {advancing || (matches && (active || meReady || host || joining))}
     var playingTogether:Bool {active && !paused && !peerWaiting && !stalled}
+    var automatic:Bool {initialLaunch != nil}
+    var preparing:Bool {automatic && sample?.waiting==true && (host || matches)}
+    var invitationHeading:String {
+        if invitingProfile.isEmpty {
+            return NekoLanguage.isEnglish ? "Your household is waiting" : "Te esperan en casa"
+        }
+        return NekoLanguage.isEnglish ? "\(invitingProfile) invited you" : "\(invitingProfile) te invita"
+    }
+    var acceptLabel:String {
+        NekoLanguage.isEnglish ? "Accept and watch" : "Aceptar y ver juntos"
+    }
+    var startDetail:String {
+        if hasHouseholdInvite {return launchHint}
+        return NekoLanguage.isEnglish
+            ? "Other profiles on this account receive an invitation. For a different account, share a private code."
+            : "Los demás perfiles de esta cuenta recibirán una invitación. Si usan cuentas distintas, comparte un código privado."
+    }
+    var sharingHint:String {
+        if !householdStatus.isEmpty {
+            return NekoLanguage.isEnglish
+                ? "You can also share a private code for Watch Together → Join."
+                : "También puedes compartir un código privado para Ver juntos → Unirme."
+        }
+        return NekoLanguage.isEnglish
+            ? "Share privately. On the other device, choose Watch Together → Join."
+            : "Compártela en privado. En el otro dispositivo elige Ver juntos → Unirme."
+    }
+    var launchHint:String {
+        if host {
+            if sample?.locator != nil {
+                return NekoLanguage.isEnglish
+                    ? "Your episode will sync once both devices are ready."
+                    : "El episodio se sincronizará cuando ambos dispositivos estén listos."
+            }
+            return NekoLanguage.isEnglish
+                ? "The first shareable video you play will sync when you’re both ready."
+                : "El primer video que puedas compartir se sincronizará cuando ambos estén listos."
+        }
+        return NekoLanguage.isEnglish
+            ? "The first episode will open here. If another video is playing, you decide when to switch."
+            : "El primer episodio se abrirá aquí. Si ya ves otro video, tú decides cuándo cambiar."
+    }
+
+    private func managedInvitation(_ code:String)->DuoInvitation? {
+        guard let invite=DuoInvitation.parse(code),invite.remote,invite.address==relayAddress else{return nil}
+        return invite
+    }
+    func householdInvite(_ code:String?,from name:String=""){
+        guard phase == .idle,let code,let invite=managedInvitation(code) else{
+            inviteDeadline?.cancel();inviteDeadline=nil
+            incomingCode=nil
+            if hasHouseholdInvite {hasHouseholdInvite=false;invitingProfile=""}
+            return
+        }
+        let profile=duoText(name,limit:40)
+        if invitingProfile != profile {invitingProfile=profile}
+        guard incomingCode != code else{return}
+        incomingCode=code;hasHouseholdInvite=true
+        inviteDeadline?.cancel()
+        let remaining=max(0,Double(invite.expires)-Date().timeIntervalSince1970)
+        inviteDeadline=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(remaining))}catch{return}
+            self?.householdInvite(nil)
+        }
+    }
+    func startTogether(){
+        guard phase == .idle else{return}
+        if let incomingCode {acceptTogether(incomingCode);return}
+        connect(host:true,invite:.make(address:relayAddress,remote:true),automatic:true)
+    }
+    func acceptHousehold(){
+        guard let incomingCode else{return}
+        acceptTogether(incomingCode)
+    }
+    func acceptTogether(_ code:String){
+        guard phase == .idle else{return}
+        guard let invite=managedInvitation(code) else{
+            if incomingCode==code {householdInvite(nil)}
+            status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.")
+            return
+        }
+        connect(host:false,invite:invite,automatic:true)
+    }
+    private func unpublish(){
+        if published {published=false;publishInvite?(nil)}
+        householdStatus=""
+    }
+    private func stopLaunch(){
+        initialLaunch=nil
+        launchDeadline?.cancel();launchDeadline=nil
+    }
+    private func armLaunch(_ launch:Launch,seconds:Int){
+        stopLaunch()
+        initialLaunch=launch
+        launchDeadline=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(seconds))}catch{return}
+            guard let self else{return}
+            self.stopLaunch()
+            self.joining=false
+            self.status=NekoLanguage.isEnglish
+                ? "Automatic start expired. You can still choose a video together."
+                : "El inicio automático caducó. Aún pueden elegir un video juntos."
+            self.updateMode()
+        }
+    }
+    private func proposeFirstVideo(){
+        guard case .host(let expected)=initialLaunch,host,let sample else{return}
+        guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();return}
+        if phase != .paired || sample.waiting {
+            if expected==nil {initialLaunch = .host(sample.identity)}
+            return
+        }
+        stopLaunch()
+        guard current?.shareable==true,offer==nil else{return}
+        propose()
+        autoPrepared=true
+        toggleReady()
+    }
+    private func acceptFirstVideo(_ id:UUID){
+        guard offer?.shareable==true,!wrongCut else{return}
+        if matches,current?.shareable==true {
+            armLaunch(.opening(id),seconds:90)
+            readyFirstVideo()
+        }
+        else if sample==nil,canOpen {
+            armLaunch(.opening(id),seconds:90)
+            openOffer()
+        }
+    }
+    private func readyFirstVideo(){
+        guard case .opening(let expected)=initialLaunch,expected==ticket,matches,
+              sample?.waiting==false else{return}
+        stopLaunch()
+        guard current?.shareable==true,!meReady else{return}
+        autoPrepared=true
+        toggleReady()
+    }
 
     func create(address:String=""){
         let url=address.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -169,27 +337,44 @@ private struct DuoPacket:Codable {
     }
     func join(_ code:String){
         guard let v=DuoInvitation.parse(code.trimmingCharacters(in:.whitespacesAndNewlines)) else{status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.");return}
-        connect(host:false,invite:v)
+        connect(host:false,invite:v,automatic:v.remote && v.address==relayAddress)
     }
-    private func connect(host:Bool,invite:DuoInvitation){
+    private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false){
         guard phase == .idle else{return}
+        householdInvite(nil)
+        householdStatus=""
         let channel=DuoLink(host:host,invitation:invite)
         link=channel
         self.host=host;remote=invite.remote;status="";phase = .connecting
-        channel.onReady={ [weak self] code in self?.invitation=code;self?.phase = .waiting }
+        if automatic {
+            armLaunch(host ? .host(sample?.identity) : .guest,seconds:600)
+            proposeFirstVideo()
+        }
+        channel.onReady={ [weak self] code in
+            guard let self else{return}
+            self.invitation=code;self.phase = .waiting
+            if automatic,host,let publish=self.publishInvite {
+                self.published=true
+                publish(code)
+            }
+        }
         channel.onClose={ [weak self] reason in self?.leave(reason) }
         channel.onMessage={ [weak self] bytes in self?.receive(bytes) }
         channel.onPair={ [weak self] in
             guard let self else{return}
             self.phase = .paired;self.invitation="";self.refresh()
+            self.unpublish()
             self.updateMode()
             self.ping()
+            self.proposeFirstVideo()
         }
         channel.start()
     }
     func leave(_ reason:String=""){
         guard phase != .idle else{status=reason;return}
         link?.close();link=nil
+        unpublish()
+        stopLaunch()
         clearOffer()
         phase = .idle;invitation="";status=reason;latency=nil
         host=false;remote=false;messages=[];muted=false;nextNumber=nil
@@ -220,11 +405,11 @@ private struct DuoPacket:Codable {
     }
 
     func input(_ action:String,_ value:Any?=nil){
-        if action=="reset" {sample=nil;leave();return}
+        if action=="reset" {sample=nil;householdInvite(nil);householdStatus="";leave();return}
         if advancing && (action=="duoError" || action=="screen") {
             sample=nil;refresh();cancelAdvance();return
         }
-        if action=="duoError" {joining=false;status=NekoLanguage.text("Couldn't open this. Find the same episode in Neko.");updateMode();return}
+        if action=="duoError" {stopLaunch();joining=false;status=NekoLanguage.text("Couldn't open this. Find the same episode in Neko.");updateMode();return}
         let d=value as? [String:Any] ?? [:]
         if action=="duoAction" {
             guard active, !ended, matches,let seconds=d["seconds"] as? Double,let speed=d["speed"] as? Double,
@@ -267,8 +452,14 @@ private struct DuoPacket:Codable {
         recovery?.cancel();recovery=nil
         if joining && (mode=="error" || mode=="external") {input("duoError")}
         sample=next
-        guard phase == .paired else{return}
+        if case .host(.some)=initialLaunch,action=="screen" {stopLaunch()}
+        guard phase == .paired else{proposeFirstVideo();return}
         refresh()
+        proposeFirstVideo()
+        if next != nil,!matches {
+            if joining {joining=false}
+            if case .opening=initialLaunch {stopLaunch()}
+        }
         if !matches {
             if wasMatching {
                 if host {withdraw()}
@@ -282,8 +473,10 @@ private struct DuoPacket:Codable {
         if !host && !wasMatching {
             status=""
             send(.init(.loaded,ticket:ticket,flag:true))
+            joining=false
             updateMode()
         }
+        readyFirstVideo()
         guard let sample else{return}
         if !active {
             if holding && !sample.paused {hold()}
@@ -393,6 +586,7 @@ private struct DuoPacket:Codable {
     }
     func passTurn(){
         guard phase == .paired,host,offer==nil else{return}
+        stopLaunch()
         host=false
         send(.init(.turn))
     }
@@ -409,9 +603,9 @@ private struct DuoPacket:Codable {
         clearOffer()
     }
     func openOffer(){
-        guard canOpen,let source=offer?.source,let slug=offer?.slug,let number=offer?.number,let ticket else{return}
+        guard !(joining && automatic),canOpen,let source=offer?.source,let slug=offer?.slug,let number=offer?.number,let ticket else{return}
         joining=true;status=""
-        display?(["kind":"open","source":source,"slug":slug,"number":number,"ticket":ticket.uuidString])
+        display?(["kind":"open","source":source,"slug":slug,"number":number,"ticket":ticket.uuidString,"automatic":automatic])
     }
     func toggleReady(){
         guard matches,!active,recovery==nil else{return}
@@ -431,6 +625,8 @@ private struct DuoPacket:Codable {
         apply(.init(seconds:sample.position,speed:sample.speed,paused:true))
     }
     private func resetSync(){
+        stopLaunch()
+        autoPrepared=false
         if active || countdown>0 {hold()}
         timer?.cancel();timer=nil
         if recovery != nil {recovery?.cancel();recovery=nil;sample=nil;current=nil}
@@ -570,22 +766,27 @@ private struct DuoPacket:Codable {
             if let reaction=DuoReaction(rawValue:p.text ?? "") {append(false,reaction.label,reaction,p.ticket==ticket ? p.seconds:nil)}
         case .turn:
             guard !host,offer==nil else{return}
+            stopLaunch()
             host=true
             notify?()
         case .offer:
+            guard !host,let room=link?.invitation.room,let movie=p.movie,movie.consistent(in:room) else{return}
             if advancing {
-                guard !host,ticket==p.ticket,offer==nil,let movie=p.movie,movie.valid,
+                guard ticket==p.ticket,offer==nil,
                       let source=movie.source,let slug=movie.slug,let number=movie.number,
                       incomingIdentity=="\(source)/\(slug)/\(number)" else{return}
                 offer=movie;peerLoaded=true
                 prepareNext()
                 return
             }
-            guard !host,let movie=p.movie,movie.valid,let id=p.ticket,id != ticket else{return}
+            guard let id=p.ticket,id != ticket else{return}
+            let first:Bool
+            if case .guest=initialLaunch {first=true} else {first=false}
             clearOffer()
             offer=movie;ticket=id;peerLoaded=true
             updateMode()
             if matches {send(.init(.loaded,ticket:id,flag:true))}
+            if first {acceptFirstVideo(id)}
             notify?()
         default:
             guard ticket != nil,p.ticket==ticket else{return}

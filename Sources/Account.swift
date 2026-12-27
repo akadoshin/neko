@@ -10,8 +10,16 @@ import AppKit
 enum AccountFailure: String, LocalizedError {
     case changed, busy, missing, key, storage, invalid, conflict, offline, rate, limit, revoked
 
+    case choose, duplicate, full, name, mapped, household
+
     var errorDescription: String? {
         switch self {
+        case .choose: return NekoLanguage.isEnglish ? "Choose whose profile to link." : "Elige el perfil que quieres vincular."
+        case .duplicate: return NekoLanguage.text("Another profile already has this name.")
+        case .full: return NekoLanguage.text("You can have up to eight profiles.")
+        case .name: return NekoLanguage.text("Enter a visible name of up to 24 characters.")
+        case .mapped: return NekoLanguage.isEnglish ? "That profile is already linked on this device." : "Ese perfil ya está vinculado en este dispositivo."
+        case .household: return NekoLanguage.isEnglish ? "Confirm that you want to delete the account for all profiles." : "Confirma que quieres eliminar la cuenta de todos los perfiles."
         case .changed: return NekoLanguage.text("Your session changed. Reopen your profile.")
         case .busy: return NekoLanguage.text("Sync is already in progress. Please wait.")
         case .missing: return NekoLanguage.text("Link this profile first.")
@@ -71,6 +79,38 @@ private struct AccountKey {
         derive("mika-scope/"+profile).withUnsafeBytes { Self.encode(Data($0)) }
     }
 
+    // Every use of the account secret has a disjoint HKDF context. The main
+    // profile keeps its original data key and wire format across an upgrade.
+    var family: String { opaque("household/local-account") }
+    func opaque(_ use: String) -> String { derive(use).withUnsafeBytes { Self.encode(Data($0)) } }
+    func profileHeader(_ memberID: String) -> String? {
+        memberID == "main" ? nil : opaque("household/profile/"+memberID)
+    }
+    func library(_ memberID: String) throws -> AccountKey {
+        if memberID == "main" { return self }
+        return try AccountKey(secret:derive("household/library/"+memberID).withUnsafeBytes { Data($0) })
+    }
+    func address(_ memberID: String) -> String { opaque("household/duo/address/"+memberID) }
+    func duo(_ memberID: String) -> DuoCredentials {
+        DuoCredentials(bearer:token, memberID:memberID, address:address(memberID), key:derive("household/duo/invites"))
+    }
+
+    func sealDirectory(_ directory: Household, revision: Int) throws -> Data {
+        let plain = try JSONEncoder().encode(directory.members)
+        guard plain.count <= 32_768, let data = try AES.GCM.seal(plain, using:derive("household/directory"),
+            authenticating:Data("Neko.directory.v1.\(revision)".utf8)).combined else { throw AccountFailure.invalid }
+        return data
+    }
+
+    func openDirectory(_ data: Data, revision: Int) throws -> Household {
+        guard data.count <= 32_796, let box = try? AES.GCM.SealedBox(combined:data),
+              let plain = try? AES.GCM.open(box, using:derive("household/directory"),
+                authenticating:Data("Neko.directory.v1.\(revision)".utf8)),
+              let members = try? JSONDecoder().decode([Household.Member].self,from:plain)
+        else { throw AccountFailure.invalid }
+        return try Household(revision:revision, members:members)
+    }
+
     private func context(_ revision: Int, _ local: Bool) -> Data {
         Data("Neko.v1.\(local ? "local" : "sync").\(revision)".utf8)
     }
@@ -92,6 +132,76 @@ private struct AccountKey {
               object["format"] as? String == "neko-account-1"
         else { throw AccountFailure.invalid }
         return object
+    }
+}
+
+// This capability stays in the native process. It does not expose the recovery
+// secret or the encryption keys for the directory, libraries, or player stream.
+struct DuoCredentials: Sendable {
+    let bearer: String
+    let memberID: String
+    let address: String
+    fileprivate let key: SymmetricKey
+    private static let context = Data("Neko.duo.invite.v1".utf8)
+
+    func seal(_ plain: Data) throws -> Data {
+        guard !plain.isEmpty, plain.count <= 16_384,
+              let packet = try AES.GCM.seal(plain,using:key,authenticating:Self.context).combined
+        else { throw AccountFailure.invalid }
+        return packet
+    }
+
+    func open(_ box: Data) throws -> Data {
+        guard (29...16_412).contains(box.count), let packet = try? AES.GCM.SealedBox(combined:box),
+              let data = try? AES.GCM.open(packet,using:key,authenticating:Self.context)
+        else { throw AccountFailure.invalid }
+        return data
+    }
+}
+
+private struct Household {
+    struct Member: Codable {
+        let id: String
+        let name: String
+        let avatar: Int
+        let color: Int
+
+        init(id: String, request: [String:Any]) throws {
+            guard let identity=request["identity"] as? [String:Any],
+                  let raw=(request["name"] ?? identity["name"]) as? String,
+                  let avatar=identity["avatar"] as? Int, let color=identity["color"] as? Int,
+                  raw.utf8.count<=1024, raw.rangeOfCharacter(from:.controlCharacters) == nil
+            else {throw AccountFailure.invalid}
+            self.id=id
+            name=raw.precomposedStringWithCanonicalMapping.split(whereSeparator:{$0.isWhitespace}).joined(separator:" ")
+            self.avatar=avatar
+            self.color=color
+            guard valid else{throw AccountFailure.name}
+        }
+
+        var valid: Bool {
+            (id=="main" || UUID(uuidString:id)?.uuidString.lowercased()==id) &&
+            (0...7).contains(avatar) && (0...7).contains(color) && (1...24).contains(name.count) &&
+            name.utf8.count<=1024 && name.rangeOfCharacter(from:.controlCharacters)==nil &&
+            name.split(whereSeparator:{$0.isWhitespace}).joined(separator:" ")==name &&
+            name.unicodeScalars.contains{!$0.properties.isDefaultIgnorableCodePoint && !$0.properties.isWhitespace &&
+                !CharacterSet.nonBaseCharacters.contains($0)}
+        }
+        var normalized: String {
+            let folded=name.folding(options:[.caseInsensitive,.widthInsensitive],locale:Locale(identifier:"en_US_POSIX"))
+            return String(folded.unicodeScalars.filter{!$0.properties.isDefaultIgnorableCodePoint})
+        }
+    }
+
+    var revision: Int
+    var members: [Member]
+    init(revision: Int, members: [Member]) throws {
+        guard (1...9_007_199_254_740_990).contains(revision), members.first?.id=="main",
+              members.count<=8, members.allSatisfy({$0.valid}),
+              Set(members.map(\.id)).count==members.count,
+              Set(members.map(\.normalized)).count==members.count else{throw AccountFailure.invalid}
+        self.revision=revision
+        self.members=members
     }
 }
 
@@ -227,10 +337,12 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
     }
 
     func send(_ endpoint: URL, _ method: String, _ key: AccountKey, revision: Int? = nil,
-              box: Data? = nil) async throws -> Reply? {
+              box: Data? = nil, scope: String? = nil, eraseAll: Bool = false) async throws -> Reply? {
         var request = URLRequest(url:endpoint)
         request.httpMethod = method
         request.setValue("Bearer " + key.token,forHTTPHeaderField:"Authorization")
+        request.setValue(scope,forHTTPHeaderField:"X-Neko-Profile")
+        if method == "DELETE" && eraseAll { request.setValue("all",forHTTPHeaderField:"X-Neko-Household") }
         request.setValue("application/json",forHTTPHeaderField:"Accept")
         request.setValue("no-store",forHTTPHeaderField:"Cache-Control")
         if let revision, let box {
@@ -242,6 +354,10 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         }
         let (data,response) = try await session.data(for:request,delegate:self)
         guard let http = response as? HTTPURLResponse, http.url == endpoint else { throw AccountFailure.offline }
+        // An older service can ignore unknown headers. Require an echo on
+        // scoped reads before any write to avoid replacing a legacy library.
+        if let scope, [200,201,304].contains(http.statusCode),
+           http.value(forHTTPHeaderField:"X-Neko-Profile") != scope { throw AccountFailure.invalid }
         switch http.statusCode {
         case 304 where method == "GET" && revision != nil: return nil
         case 401: throw AccountFailure.revoked
@@ -286,8 +402,62 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
 
     private func reference(_ profile: String) -> String { "profile."+profile+".account.v1" }
 
-    private func slot(_ profile: String) -> UUID? {
-        defaults.string(forKey:reference(profile)).flatMap(UUID.init(uuidString:))
+    // Each local profile has its own Keychain reference and sync base, even
+    // when it belongs to the same account. Preserve old UUID-only references.
+    private struct Link: Equatable {
+        let slot: UUID
+        let memberID: String
+        let family: String?
+    }
+
+    private func binding(_ profile: String) -> Link? {
+        let ref = reference(profile)
+        if let raw = defaults.string(forKey:ref), let id = UUID(uuidString:raw) {
+            return Link(slot:id,memberID:"main",family:nil)
+        }
+        guard let info = defaults.dictionary(forKey:ref) as? [String:String],
+              let raw = info["slot"], let id = UUID(uuidString:raw),
+              let family = info["family"], family.utf8.count == 43,
+              let member = info["memberID"],
+              member == "main" || UUID(uuidString:member)?.uuidString.lowercased() == member else { return nil }
+        return Link(slot:id,memberID:member,family:family)
+    }
+
+    private func slot(_ profile: String) -> UUID? { binding(profile)?.slot }
+
+    private func bind(_ profile: String, slot: UUID, key: AccountKey, memberID: String) {
+        defaults.set(["slot":slot.uuidString,"family":key.family,"memberID":memberID],forKey:reference(profile))
+    }
+
+    private func read(_ link: Link) throws -> AccountKey {
+        let key = try vault.read(link.slot)
+        guard link.family == nil || link.family == key.family else { throw AccountFailure.storage }
+        return key
+    }
+
+    private var links: [(profile:String,link:Link)] {
+        let prefix = "profile.", suffix = ".account.v1"
+        return defaults.dictionaryRepresentation().keys.sorted().compactMap { ref in
+            guard ref.hasPrefix(prefix), ref.hasSuffix(suffix) else { return nil }
+            let profile = String(ref.dropFirst(prefix.count).dropLast(suffix.count))
+            guard !profile.isEmpty, let link = binding(profile) else { return nil }
+            return (profile,link)
+        }
+    }
+
+    private func localMembers(_ key: AccountKey) -> [(profile:String,link:Link)] {
+        let family = key.family
+        return links.filter { item in
+            if let tag = item.link.family { return family == tag }
+            // A restored legacy profile can point to an item that never left
+            // the original device. It cannot authenticate this household.
+            return (try? read(item.link))?.family == family
+        }
+    }
+
+    func duoCredentials(profile: String) throws -> DuoCredentials? {
+        guard let link = binding(profile) else { return nil }
+        return try read(link).duo(link.memberID)
     }
 
     func reset() {
@@ -317,28 +487,283 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         try Task.checkCancellation()
         let target=endpoint.deletingLastPathComponent().appendingPathComponent("mika")
         let url=body == nil ? target.appendingPathComponent("usage") : target
-        let initial=slot(profile)
+        let initial=binding(profile)
+        guard initial != nil || defaults.object(forKey:reference(profile)) == nil else { throw AccountFailure.storage }
         let result:(Int,Data)
         if let initial {
             // A revoked or unavailable linked account never becomes a guest implicitly.
-            let key=try vault.read(initial)
-            result=try await AccountTransport.shared.mika(url, auth:"Bearer "+key.token, scope:nil, body:body)
+            let key=try read(initial)
+            result=try await AccountTransport.shared.mika(url, auth:"Bearer "+key.token, scope:key.scope(initial.memberID), body:body)
         } else {
             let key=try guestKey()
             result=try await AccountTransport.shared.mika(url, auth:"NekoGuest "+key.guest,
                 scope:key.scope(profile), body:body)
         }
         try Task.checkCancellation()
-        guard slot(profile)==initial else {throw AccountFailure.changed}
+        guard binding(profile)==initial else {throw AccountFailure.changed}
         return result
     }
 
     private func status(_ profile: String) -> [String:Any] {
         // A damaged base must block reconciliation, but the owner can still
         // reveal the recovery key, unlink or erase the account.
-        let id = slot(profile)
-        let copy = try? id.flatMap(vault.load)
-        return ["ok":true, "linked":id != nil, "revision":copy?.revision ?? 0, "updated":copy?.updated ?? 0]
+        let link = binding(profile)
+        let copy = try? link.flatMap { try vault.load($0.slot) }
+        var families = Set<String>()
+        let sources: [String] = links.sorted { $0.link.memberID == "main" && $1.link.memberID != "main" }
+            .compactMap { item in
+                guard let tag = item.link.family, families.insert(tag).inserted else { return nil }
+                return item.profile
+            }
+        var result: [String:Any] = ["ok":true, "linked":link != nil, "revision":copy?.revision ?? 0,
+            "updated":copy?.updated ?? 0,"household":link?.family != nil,"sources":sources]
+        if let link { result["memberID"] = link.memberID }
+        return result
+    }
+
+    private func roster(_ key: AccountKey) async throws -> Household? {
+        let reply = try await AccountTransport.shared.send(endpoint,"GET",key,scope:"directory")
+        guard let revision = reply?.revision else { throw AccountFailure.invalid }
+        if revision == 0 && reply?.box == nil { return nil }
+        return try key.openDirectory(decode(reply?.box),revision:revision)
+    }
+
+    private func writeRoster(_ members: [Household.Member], revision: Int, key: AccountKey) async throws -> Household {
+        guard members.count <= 8 else { throw AccountFailure.full }
+        guard Set(members.map(\.normalized)).count == members.count else { throw AccountFailure.duplicate }
+        let next = try Household(revision:revision+1,members:members)
+        let data = try key.sealDirectory(next,revision:next.revision)
+        let reply = try await AccountTransport.shared.send(endpoint,"PUT",key,revision:revision,
+                                                           box:data,scope:"directory")
+        guard reply?.revision == next.revision else { throw AccountFailure.invalid }
+        return next
+    }
+
+    // Cache the name of this member alongside its local profile so the
+    // invitation is recognizable even when its local alias is different.
+    func householdName(profile: String) -> String? {
+        guard binding(profile)?.family != nil,
+              let name = defaults.dictionary(forKey:reference(profile))?["name"] as? String,
+              (1...24).contains(name.count), name.utf8.count <= 1024,
+              name.rangeOfCharacter(from:.controlCharacters) == nil else { return nil }
+        return name
+    }
+
+    private func refreshNames(_ directory: Household, for links: [(profile:String,link:Link)]) {
+        for item in links {
+            let ref = reference(item.profile)
+            guard let member = directory.members.first(where:{$0.id == item.link.memberID}),
+                  var info = defaults.dictionary(forKey:ref) as? [String:String],
+                  info["name"] != member.name else { continue }
+            info["name"] = member.name
+            defaults.set(info,forKey:ref)
+        }
+    }
+
+    private func directoryResult(_ directory: Household?, key: AccountKey, profile: String) -> [String:Any] {
+        var result = status(profile)
+        let mapped = localMembers(key)
+        if let directory { refreshNames(directory,for:mapped) }
+        let members = (directory?.members ?? []).map { member in
+            var row: [String:Any] = ["id":member.id,"name":member.name,"avatar":member.avatar,
+                                      "color":member.color,"address":key.address(member.id)]
+            row["localProfileID"] = mapped.first { $0.link.memberID == member.id }?.profile
+            return row
+        }
+        result["members"] = members
+        result["household"] = directory != nil
+        result["rosterRevision"] = directory?.revision ?? 0
+        if let link = binding(profile) {
+            result["member"] = members.first { $0["id"] as? String == link.memberID }
+        }
+        return result
+    }
+
+    private func verifyLibrary(_ key: AccountKey, memberID: String) async throws {
+        let reply = try await AccountTransport.shared.send(endpoint,"GET",key,scope:key.profileHeader(memberID))
+        guard let revision = reply?.revision, (0...9_007_199_254_740_990).contains(revision)
+        else { throw AccountFailure.invalid }
+        if revision > 0 {
+            _ = try key.library(memberID).open(decode(reply?.box),revision:revision)
+        } else if reply?.box != nil { throw AccountFailure.invalid }
+    }
+
+    private func join(_ object: [String:Any], profile: String, create: Bool,
+                      check: @MainActor () throws -> Void) async throws -> [String:Any] {
+        let key = try create ? AccountKey() : AccountKey(recovery:object["key"] as? String ?? "")
+        let first = try create && object["identity"] != nil ? Household.Member(id:"main",request:object) : nil
+        let id = try vault.store(key)
+        var kept = false, posted = false
+        defer { if !kept { try? vault.forget(id) } }
+        do {
+            if create {
+                let reply = try await AccountTransport.shared.send(endpoint,"POST",key)
+                guard reply?.revision == 0 && reply?.box == nil else { throw AccountFailure.invalid }
+                posted = true
+                try check()
+            }
+            if !create || first != nil {
+                guard try await roster(key) == nil else { throw AccountFailure.choose }
+                try check()
+            }
+            if !create {
+                guard localMembers(key).isEmpty else { throw AccountFailure.mapped }
+                try await verifyLibrary(key,memberID:"main")
+                try check()
+            }
+            var directory: Household?
+            if let first {
+                directory = try await writeRoster([first],revision:0,key:key)
+                try check()
+                bind(profile,slot:id,key:key,memberID:"main")
+            } else {
+                defaults.set(id.uuidString,forKey:reference(profile))
+            }
+            kept = true
+            pending = nil
+            if let directory { return directoryResult(directory,key:key,profile:profile) }
+            return status(profile)
+        } catch {
+            if posted && !kept { _ = try? await AccountTransport.shared.send(endpoint,"DELETE",key,eraseAll:true) }
+            if error as? AccountFailure == .revoked { throw AccountFailure.key }
+            throw error
+        }
+    }
+
+    private func householdAction(_ action: String, object: [String:Any], profile: String, start: Link?,
+                                 check: @MainActor () throws -> Void) async throws -> [String:Any] {
+        let attaching = action == "addMember" || action == "selectMember"
+        guard !attaching || start == nil else { throw AccountFailure.busy }
+        let source = object["source"] as? String
+        let sourceLink = source.flatMap(binding)
+        let recovery = object["key"] as? String
+        let key: AccountKey
+        if let start {
+            key = try read(start)
+        } else if !attaching && action != "members" {
+            throw AccountFailure.missing
+        } else if let recovery, !recovery.isEmpty {
+            key = try AccountKey(recovery:recovery)
+        } else if let sourceLink, sourceLink.family != nil {
+            key = try read(sourceLink)
+        } else { throw AccountFailure.missing }
+        func validate() throws {
+            try check()
+            if let source, binding(source) != sourceLink { throw AccountFailure.changed }
+        }
+        var directory: Household?
+        do { directory = try await roster(key) }
+        catch AccountFailure.revoked where start == nil && recovery?.isEmpty == false { throw AccountFailure.key }
+        try validate()
+        if action == "household", directory == nil, start?.memberID == "main", start?.family == nil {
+            let first = try Household.Member(id:"main",request:object)
+            directory = try await writeRoster([first],revision:0,key:key)
+            try validate()
+        }
+        guard var directory else {
+            guard action == "members", start?.family == nil else { throw AccountFailure.missing }
+            return directoryResult(nil,key:key,profile:profile)
+        }
+        if let start {
+            guard let index = directory.members.firstIndex(where:{$0.id == start.memberID}) else {
+                throw AccountFailure.invalid
+            }
+            if action == "updateMember" {
+                guard object["rosterRevision"] as? Int == directory.revision else { throw AccountFailure.conflict }
+                directory.members[index] = try Household.Member(id:start.memberID,request:object)
+                directory = try await writeRoster(directory.members,revision:directory.revision,key:key)
+                try validate()
+            }
+            if start.family == nil { bind(profile,slot:start.slot,key:key,memberID:start.memberID) }
+        } else if attaching {
+            let memberID: String
+            if action == "selectMember" {
+                guard let id = object["memberID"] as? String, directory.members.contains(where:{$0.id == id})
+                else { throw AccountFailure.choose }
+                guard !localMembers(key).contains(where:{$0.link.memberID == id}) else { throw AccountFailure.mapped }
+                try await verifyLibrary(key,memberID:id)
+                try validate()
+                memberID = id
+            } else { memberID = UUID().uuidString.lowercased() }
+            let id = try vault.store(key)
+            var kept = false
+            defer { if !kept { try? vault.forget(id) } }
+            if action == "addMember" {
+                directory.members.append(try Household.Member(id:memberID,request:object))
+                directory = try await writeRoster(directory.members,revision:directory.revision,key:key)
+                try validate()
+            }
+            bind(profile,slot:id,key:key,memberID:memberID)
+            kept = true
+            pending = nil
+        }
+        return directoryResult(directory,key:key,profile:profile)
+    }
+
+    // Import missing members only by explicit request. A newly linked profile
+    // fetches its library on first selection, never overwriting a namesake.
+    func importMembers(profiles: ProfileStore, current: @MainActor () -> Bool) async throws -> [String:Any] {
+        try await addProfiles(nil,profiles:profiles,current:current)
+    }
+
+    func createMember(_ request: [String:Any], profiles: ProfileStore,
+                      current: @MainActor () -> Bool) async throws -> [String:Any] {
+        let new = try Household.Member(id:UUID().uuidString.lowercased(),request:["identity":request])
+        return try await addProfiles(new,profiles:profiles,current:current)
+    }
+
+    private func addProfiles(_ new: Household.Member?, profiles: ProfileStore,
+                             current: @MainActor () -> Bool) async throws -> [String:Any] {
+        let profile = profiles.id
+        guard current() else { throw AccountFailure.changed }
+        guard operation == nil else { throw AccountFailure.busy }
+        guard let start = binding(profile) else { throw AccountFailure.missing }
+        let ticket = UUID()
+        operation = ticket
+        defer { if operation == ticket { operation = nil } }
+        func validate() throws {
+            guard current(), profiles.id == profile, operation == ticket, binding(profile) == start,
+                  !Task.isCancelled else { throw AccountFailure.changed }
+        }
+        let key = try read(start)
+        guard var directory = try await roster(key),
+              directory.members.contains(where:{$0.id == start.memberID}) else { throw AccountFailure.missing }
+        try validate()
+        let mapped = Set(localMembers(key).map { $0.link.memberID })
+        let missing: [Household.Member]
+        if let new {
+            directory = try await writeRoster(directory.members + [new],revision:directory.revision,key:key)
+            try validate()
+            missing = [new]
+        } else {
+            missing = directory.members.filter { !mapped.contains($0.id) }
+        }
+        let added: Int
+        do {
+            added = try profiles.importHousehold(missing.map { ($0.name,$0.avatar,$0.color) }) { ids in
+                var staged = [UUID]()
+                do { for _ in ids { staged.append(try vault.store(key)) } }
+                catch {
+                    for id in staged { try? vault.forget(id) }
+                    throw error
+                }
+                for (index,local) in ids.enumerated() {
+                    bind(local,slot:staged[index],key:key,memberID:missing[index].id)
+                }
+            }
+        } catch where new != nil {
+            // The directory is already committed. Report the new cloud member
+            // and let the owner retry the local import instead of creating twice.
+            added = 0
+        }
+        if start.family == nil { bind(profile,slot:start.slot,key:key,memberID:start.memberID) }
+        var result = directoryResult(directory,key:key,profile:profile)
+        if let new {
+            result["member"] = (result["members"] as? [[String:Any]])?.first { $0["id"] as? String == new.id }
+        }
+        result["added"] = added
+        result["skipped"] = missing.count-added
+        return result
     }
 
     func handle(_ object: [String:Any], profile: String, current: @MainActor () -> Bool) async -> [String:Any] {
@@ -348,50 +773,52 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         operation = ticket
         defer { if operation == ticket { operation = nil } }
         do {
-            let start = slot(profile)
+            let start = binding(profile)
+            guard start != nil || defaults.object(forKey:reference(profile)) == nil else { throw AccountFailure.storage }
             func check() throws {
-                guard current(), operation == ticket, slot(profile) == start else { throw AccountFailure.changed }
+                guard current(), operation == ticket, binding(profile) == start, !Task.isCancelled else {
+                    throw AccountFailure.changed
+                }
             }
             guard let action = object["action"] as? String else { throw AccountFailure.invalid }
             let http = AccountTransport.shared
             if action == "status" { return status(profile) }
             if action == "create" || action == "link" {
                 guard start == nil else { throw AccountFailure.busy }
-                let create = action == "create"
-                let key = try create ? AccountKey() : AccountKey(recovery:object["key"] as? String ?? "")
-                let id = try vault.store(key)
-                var kept = false
-                defer { if !kept { try? vault.forget(id) } }
-                do {
-                    let reply = try await http.send(endpoint,create ? "POST" : "GET",key)
-                    try check()
-                    guard let revision = reply?.revision, (0...9_007_199_254_740_990).contains(revision),
-                          !create || revision == 0 else { throw AccountFailure.invalid }
-                    if revision > 0 {
-                        _ = try key.open(try decode(reply?.box),revision:revision)
-                    } else if reply?.box != nil { throw AccountFailure.invalid }
-                } catch AccountFailure.revoked { throw AccountFailure.key }
-                defaults.set(id.uuidString,forKey:reference(profile))
-                kept = true
-                pending = nil
-                return status(profile)
+                return try await join(object,profile:profile,create:action == "create",check:check)
+            }
+            if ["household","members","addMember","selectMember","updateMember"].contains(action) {
+                return try await householdAction(action,object:object,profile:profile,start:start,check:check)
             }
 
-            guard let id = start else { throw AccountFailure.missing }
+            guard let start else { throw AccountFailure.missing }
+            let id = start.slot
             if action == "unlink" || action == "erase" {
                 guard object["confirm"] as? Bool == true else { throw AccountFailure.invalid }
                 if action == "erase" {
+                    let key = try read(start)
+                    let mapped = localMembers(key)
                     do {
-                        let reply = try await http.send(endpoint,"DELETE",vault.read(id))
+                        if object["all"] as? Bool != true {
+                            guard start.family == nil, try await roster(key) == nil else { throw AccountFailure.household }
+                            try check()
+                        }
+                        let reply = try await http.send(endpoint,"DELETE",key,eraseAll:object["all"] as? Bool == true)
                         guard reply?.deleted == true else { throw AccountFailure.invalid }
                     } catch AccountFailure.revoked { /* Previously deleted on another device. */ }
                     try check()
+                    for item in mapped where item.profile != profile && binding(item.profile) == item.link {
+                        try forget(item.profile)
+                    }
                 }
                 try forget(profile)
                 return status(profile)
             }
 
-            let key = try vault.read(id)
+            let key = try read(start)
+            let scope = key.profileHeader(start.memberID)
+            let library = try key.library(start.memberID)
+
             switch action {
             case "copy":
                 #if os(iOS)
@@ -416,12 +843,12 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                 pending = nil
                 let copy = try vault.load(id)
                 let etag = copy?.local == true ? nil : copy?.revision
-                let reply = try await http.send(endpoint,"GET",key,revision:etag)
+                let reply = try await http.send(endpoint,"GET",key,revision:etag,scope:scope)
                 try check()
                 let revision = reply?.revision ?? (reply == nil ? etag : nil)
                 guard let revision, ((copy?.revision ?? 0)...9_007_199_254_740_990).contains(revision)
                 else { throw AccountFailure.invalid }
-                let base = try copy.map { try key.open($0.data, revision:$0.revision, local:$0.local) }
+                let base = try copy.map { try library.open($0.data, revision:$0.revision, local:$0.local) }
                 let box: Data?
                 let remote: [String:Any]?
                 if reply == nil || (revision == etag && copy != nil) {
@@ -435,7 +862,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                 } else {
                     let data = try decode(reply?.box)
                     box = data
-                    remote = try key.open(data,revision:revision)
+                    remote = try library.open(data,revision:revision)
                 }
                 pending = Pending(slot:id,revision:revision,box:box)
                 return ["ok":true,"linked":true,"revision":revision,"updated":copy?.updated ?? 0,
@@ -448,9 +875,9 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                 }
                 if action == "push" {
                     guard let snapshot = object["data"] as? [String:Any] else { throw AccountFailure.invalid }
-                    let data = try key.seal(snapshot,revision:revision+1)
+                    let data = try library.seal(snapshot,revision:revision+1)
                     pending = nil
-                    let reply = try await http.send(endpoint,"PUT",key,revision:revision,box:data)
+                    let reply = try await http.send(endpoint,"PUT",key,revision:revision,box:data,scope:scope)
                     try check()
                     guard reply?.revision == revision+1 else { throw AccountFailure.invalid }
                     pending = Pending(slot:id,revision:revision+1,box:data)
@@ -462,7 +889,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                     let local = object["data"] != nil
                     let data: Data
                     if let snapshot = object["data"] as? [String:Any] {
-                        data = try key.seal(snapshot,revision:revision,local:true)
+                        data = try library.seal(snapshot,revision:revision,local:true)
                     } else if !local, let packet = candidate.box {
                         data = packet
                     } else { throw AccountFailure.invalid }

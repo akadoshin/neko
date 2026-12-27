@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.8
+# Neko for iPhone · 10.9
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -6,11 +6,19 @@ Choose English or Spanish on the welcome screen or in **Preferences → General 
 
 ## Continue on another device
 
-Under **Preferences → General → Account and sync**, create an account on the first device. Choose **Show private key** and save a copy in your password manager. On the second device, open the profile to connect and choose **I already have a key**. Review the notice before merging libraries. Each account corresponds to one profile.
+1. Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account**. For an existing single-profile account, choose **Enable shared profiles**.
+2. Choose **Show private key** and save the key in a password manager. Share it only with people you trust. The key grants access to all profiles.
+3. Tap **Account profiles → Create profile**. Enter the other person’s name and choose an avatar. Their empty profile appears on this iPhone and the account. Your profile stays active.
+4. On the other device, choose **I already have a key**, enter the key and tap **See profiles**. Choose the matching name and confirm **Link and merge**. If the profile hasn’t been created yet, tap **Add my own profile**.
+5. To connect a second local profile, open it and tap **Join the account of …**. To add existing household profiles to your phone, choose **Account profiles → Bring missing profiles here**.
 
-The app stores the key in Keychain and encrypts the snapshot before sending it. Recovery requires the key or a linked device. Disconnecting keeps the local copy. Deleting an account removes the active server copy and leaves local libraries intact. The device matches searches against Neko's public data. See [how the service works](https://github.com/akadoshin/neko/blob/main/Backend.md).
+Keychain protects the key. Neko encrypts each library and the profile directory before sending them. Recovery requires the key or a linked device. Disconnecting keeps the local copy. Deleting the account removes every profile's server copy and keeps local libraries intact. See [accounts and shared services](../Backend.md).
 
-On **Home**, swipe across the genre row to reveal more options. The ink mark shows the selection. Under **Watch Together**, choose Create room or Join. Before creating an invitation, select Same Wi-Fi or Remote.
+## Watch Together
+
+Keep Neko open on both devices. In the player, tap **Watch Together**. Someone on another profile of your account can tap **Accept and watch**. When both devices have the same playable episode, Neko starts a countdown. Each viewer controls their own volume. Pause and seek apply to both devices.
+
+For another account, share the invitation privately. The second viewer can open **Watch Together → Join** and paste it within ten minutes. **Other connections** offers direct pairing over the same Wi-Fi network or a [custom relay](../Relay/README.md).
 
 ## Build and install
 
@@ -21,7 +29,7 @@ On **Home**, swipe across the genre row to reveal more options. The ink mark sho
 
 ## Browse the library
 
-- On **Home**, touch and hold a cover to open a quick preview. Swipe horizontally over it to continue along the row or vertically to scroll the page. Tap the active tab again to return to the top.
+- On **Home**, swipe across the genre row to see more options. The ink mark shows the selection. Touch and hold a cover to open a quick preview. Swipe horizontally over it to continue along the row or vertically to scroll the page. Tap the active tab again to return to the top.
 - Under **My list → My journal**, swipe the section row to reach **My year** and **Sync**. The row stays visible while you browse the calendar. Open a title's details to see its **Saga guide**.
 - While reading an older reply in Mika's chat, tap **Jump to end** to return to the latest messages.
 
@@ -31,7 +39,7 @@ Mika works immediately without registration or API keys. The catalog, multilingu
 
 **Online analysis** is enabled by default. If you remember a scene and the phone needs help, Neko's server can automatically select a model from OpenAI or Anthropic. Eligible questions and relevant public title details travel over TLS. The server and provider can read them. The app keeps credentials, previous chats and viewing history out of the analysis. Avoid entering personal data.
 
-Guests receive up to 8 analyses per installation each day. Linked accounts receive up to 40 across their devices. Quotas reset at midnight in Colombia. Under **My profile → Mika and my privacy**, tap **Refresh Mika quota** to see your balance. To retain local AI while disabling remote analysis, turn off **Online analysis** and leave **Use AI in Mika** on.
+Guests receive up to 8 analyses per installation each day. Linked accounts receive up to 40 across all profiles and devices. Quotas reset at midnight in Colombia. Under **My profile → Mika and my privacy**, tap **Refresh Mika quota** to see your balance. To retain local AI while disabling remote analysis, turn off **Online analysis** and leave **Use AI in Mika** on.
 
 If **Delete old keys** appears, use it to remove keys earlier versions stored for that profile. See [how Mika makes decisions](../Mika.md).
 

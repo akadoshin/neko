@@ -1,6 +1,8 @@
 import {mika} from './mika.mjs'
 export {MikaBudget,MikaRoom} from './mika.mjs'
-import {account} from './vault.mjs'
+import {account,invite} from './vault.mjs'
+import {duo} from './duo.mjs'
+export {DuoRoom} from './duo.mjs'
 import {feed,publish} from './feed.mjs'
 import {catalog} from './catalog.mjs'
 import {json,limit,method} from './wire.mjs'
@@ -16,6 +18,8 @@ async function route(request,env,ctx){
   if(!(await env.CLIENT.limit({key:ip})).success)return limit()
   if(url.pathname==='/v1/mika'||url.pathname==='/v1/mika/usage')
     return mika(request,env,ip,url.pathname.endsWith('/usage'))
+  if(url.pathname==='/v1/duo')return duo(request,env,ip)
+  if(url.pathname==='/v1/duo/invite')return invite(request,env)
   if(url.pathname==='/v1/account')return account(request,env,ip)
   if(url.pathname==='/v1/publish/calendar'||url.pathname==='/v1/publish/trends')
     return publish(request,env,url.pathname.split('/').pop())
