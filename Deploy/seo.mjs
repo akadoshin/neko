@@ -45,6 +45,24 @@ function translate(el,lang){
   }
 }
 function publicLinks(el,page,lang,cfg,downloads){
+  if(get(el,'id')==='community-link'&&cfg.repository){
+    set(el,'href',cfg.repository)
+    set(el,'target','_blank')
+    set(el,'rel','noopener noreferrer')
+    const label=el.childNodes.find(node=>node.tagName==='span')
+    set(label,'data-en','Star on GitHub')
+    label.childNodes[0].value='Dar una estrella'
+  }
+  if(cfg.coffee && (get(el,'data-funding')!==undefined||get(el,'data-community')!==undefined)){
+    const destination=new URL(cfg.coffee)
+    if(destination.protocol!=='https:'||destination.username||destination.password)throw Error('Invalid contribution URL')
+    set(el,'hidden',get(el,'data-community')!==undefined?'':undefined)
+    if(get(el,'id')==='give')set(el,'href',destination.href)
+    if(get(el,'id')==='support-host'){
+      const host=el.childNodes.find(node=>node.tagName==='bdi')
+      tree.insertText(host,destination.hostname==='github.com'?'GitHub Sponsors':destination.hostname)
+    }
+  }
   if(lang==='en' && get(el,'src')==='assets/setup-es.png')set(el,'src','assets/setup-en.png')
   const other=get(el,'data-lang')
   if(other&&locales.includes(other)){

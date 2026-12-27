@@ -94,7 +94,7 @@
     const action=e.target.closest('a,button')
     if(!action)return
     if(action.matches('[data-github],#repo:not([download])'))return once('repository_click')
-    if(action.matches('#give'))return once('support_click')
+    if(action.matches('.cup-link,#community-link,#give'))return once('support_click')
     if(action.matches('[data-tour],.preview,.zoom,[data-show],[data-device]'))return once('gallery_open')
     if(action.matches('.mac-guide-link'))return once('install_guide_open')
     if(action.matches('a[data-file][download]')&&['mac','dmg','ipa','phone','sim','source'].includes(action.dataset.file)){

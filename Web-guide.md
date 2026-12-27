@@ -72,9 +72,13 @@ node Tests/Web/MacGuide.cjs http://127.0.0.1:8741/ dist/web/descargas/Neko-*-Mac
 
 ## Configure the coffee link
 
-In the distributed site's **config.js**, set **coffee** to your own donation page, such as the public URL of a verified Ko-fi or Buy Me a Coffee profile. The header and support buttons open the same external page. Only HTTPS URLs without credentials are accepted. Keep API keys out of this file.
+On the official site the header takes visitors to the support section in their current language. Until the provider has a public contribution page, that section offers a link to the repository and a share action. Neko never collects card, tax or banking details. A support click measures interest only.
 
-An empty value tells visitors that payments are unavailable and offers other ways to help. To preserve the setting across releases, edit **Web/config.js** in the source tree or set **NEKO_CAFE** in the environment.
+For the automatic integration, the owner of the personal GitHub account completes [Sponsors onboarding](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account), confirms project eligibility and sets up payouts and tax forms directly with GitHub and its partners. Keep the repository owner, **SPONSOR_LOGIN** and **.github/FUNDING.yml** aligned. Offer a one-time tier to let visitors buy a coffee without signing up for a monthly payment. Check the public profile and recipient in a signed-out browser before announcing it. Sponsoring development grants no media rights, subscriptions or premium access.
+
+For a different provider, confirm the provider permits the project and verify the recipient and amount options in its public checkout. Set **coffee** in **Web/config.js** or **NEKO_CAFE** during the build to that reusable HTTPS link. This overrides discovery and also works in static HTML. Never enter a private checkout session, an API key, bank details, an onboarding link or a URL containing credentials. Remove the setting and rebuild if the checkout closes.
+
+Run `node --test Tests/WebSupport.test.cjs Deploy/tests/seo.test.mjs` and `node Tests/Web/Support.cjs` with the same browser setup used for the gallery. After deploying, verify `/apoyo.json` and both `/#apoya` and `/en/#apoya`. Check the recipient, frequency and destination on the provider page without sending money.
 
 ## Build a release
 
@@ -136,4 +140,4 @@ npm run dev --prefix Deploy
 
 Check the site at `http://127.0.0.1:8741`. Upload the contents of `dist/web/descargas` and all three feeds to the corresponding GitHub release and verify the download checksums. The domain owner can run `npm run deploy --prefix Deploy` after checking the account and route in `Deploy/wrangler.jsonc`. In a fork, replace the domain, repository, creator and funding file with your own first.
 
-If `NEKO_CAFE` is empty on the official site, the Worker checks the configured creator's public GitHub Sponsors page. A redirect to the profile or a failed request keeps the option to contribute on GitHub. The response stays cached for ten minutes. The external platform handles payments. The account holder must activate payouts.
+If `NEKO_CAFE` is empty on the official site, the Worker checks the creator’s public GitHub Sponsors page without forwarding browser headers. The public page must identify the owner and contain their sponsorship form. The Worker prefers the one-time tab when offered. Results are cached by creator for five minutes when available or one minute otherwise. If GitHub changes its markup, the contribution button stays hidden until the check is updated. Never substitute another account to make this check pass.

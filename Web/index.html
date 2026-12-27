@@ -49,7 +49,7 @@
         <button type="button" lang="es" data-lang="es" aria-label="ES · Español" aria-pressed="true" title="Español">ES</button>
         <button type="button" lang="en" data-lang="en" aria-label="EN · English" aria-pressed="false" title="English">EN</button>
       </div>
-      <a href="#apoya" class="cup-link" aria-label="Invítame un café" data-en-label="Buy me a coffee"><svg aria-hidden="true"><use href="#cup"/></svg><span data-en="Buy me a coffee">Invítame un café</span></a>
+      <a href="#apoya" class="cup-link" aria-label="Apoya a Neko" data-en-label="Support Neko"><svg aria-hidden="true"><use href="#cup"/></svg><span data-en="Support Neko">Apoya a Neko</span></a>
       <button type="button" class="menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="links" data-en-label="Open menu"><i></i><i></i></button>
     </div>
   </div>
@@ -247,12 +247,15 @@
   <div class="wrap">
     <div class="coffee-copy">
       <p class="eyebrow" data-en="Support Neko"><s></s>Apoya a Neko</p>
-      <h2><span data-en="Coffee for">¿Un café</span><br><span data-en="tomorrow?">para mañana?</span></h2>
-      <p data-en="Neko is free. If it keeps you company on late-night anime marathons, a coffee helps maintain the project and get the next release ready.">Neko es gratis. Si te acompaña en tus maratones, un café ayuda a mantener el proyecto y a preparar la próxima versión.</p>
-      <a id="give" class="button orange" href="#estado-apoyo" data-en="Buy me a coffee"><svg aria-hidden="true"><use href="#cup"/></svg>Invítame un café</a>
-      <p id="estado-apoyo" class="fallback" data-en="Donations aren’t open yet. You can also help by sharing Neko or contributing code.">Los aportes económicos todavía no están activos. También puedes ayudar compartiendo Neko o contribuyendo al código.</p>
+      <h2 data-community><span data-en="Pass it">Pasa</span><br><span data-en="on.">la voz.</span></h2>
+      <p data-community data-en="Know someone who always stays up for one more episode? Send them Neko or give the project a star on GitHub.">¿Conoces a alguien que siempre se queda a ver otro capítulo? Pásale Neko o deja una estrella en GitHub.</p>
+      <h2 data-funding hidden><span data-en="Coffee for">¿Un café</span><br><span data-en="tomorrow?">para mañana?</span></h2>
+      <p data-funding hidden data-en="Your coffee helps cover server costs and keep Neko open source. Every feature is free, with or without a contribution.">Tu café ayuda a pagar los servidores y a mantener Neko como proyecto de código abierto. Todas las funciones siguen siendo gratis, aportes o no.</p>
+      <a id="community-link" data-community class="button orange" href="proyecto.html"><svg aria-hidden="true"><use href="#github"/></svg><span data-en="Contribute">Cómo contribuir</span></a>
+      <a id="give" data-funding hidden class="button orange" target="_blank" rel="noopener noreferrer" data-en="Buy me a coffee"><svg aria-hidden="true"><use href="#cup"/></svg>Invítame un café</a>
       <button type="button" id="share" class="text-link" data-en="Share"><i data-icon="external"></i>Compartir</button>
       <span role="status" id="shared"></span>
+      <small data-funding hidden id="support-host"><span data-en="Contribute on">Aporta en</span> <bdi></bdi> ↗</small>
     </div>
   </div>
 </section>
@@ -282,13 +285,6 @@
       <span class="counter" aria-live="polite"></span>
     </div>
   </div>
-</dialog>
-<dialog id="tip" aria-labelledby="tip-title">
-  <button type="button" class="dismiss" aria-label="Cerrar" data-en-label="Close"><i data-icon="close"></i></button>
-  <svg aria-hidden="true"><use href="#cup"/></svg>
-  <h2 id="tip-title" data-en="Thanks for your support">Gracias por apoyar</h2>
-  <p data-en="While we set up donations, you can star the project or tell us what you’d improve.">Mientras se habilitan los aportes, puedes darle una estrella al proyecto o contar qué mejorarías.</p>
-  <a class="button orange" href="proyecto.html" data-en="How to contribute">Cómo contribuir</a>
 </dialog>
 <dialog id="mac-guide" aria-labelledby="mg-name">
   <div class="mg-bar">

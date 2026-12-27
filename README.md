@@ -1,6 +1,6 @@
 # Neko 10.10.1
 
-[Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
+[Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Support Neko](https://neko.akadoshingames.co/en/#apoya) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
 [Release notes](Release-notes.md) · [iPhone, widgets and Live Activities](iPhone/README.md) · [Mika](Mika.md) · [Website and donations](Web-guide.md)
 

@@ -133,7 +133,7 @@ details a,.source-info p a,.prose a{color:var(--hot);text-decoration:underline;t
 .coffee-copy .button{margin-top:25px}
 #share{margin:22px 0 0 18px}
 #shared{display:block;font-size:14px;margin-top:8px;color:#dedbe0}
-.fallback{font-size:14px!important}
+#support-host{display:block;margin-top:10px;color:#edeef5;overflow-wrap:anywhere}
 footer>.wrap{padding-block:40px;gap:24px}
 footer{border-top:1px solid #ffffff18}
 footer p,footer a{font-size:12px;color:#aaa8b0}
@@ -158,11 +158,6 @@ html:has(dialog[open]){overflow:hidden}
 .viewer-foot .stepper{margin-left:auto}
 .timer{height:3px;background:#313138}
 .timer b{height:100%;display:block;background:var(--hot);transform-origin:left;transform:scaleX(0)}
-#tip{width:min(92vw,440px);padding:34px}
-#tip>.dismiss{position:absolute;right:14px;top:14px}
-#tip>svg{width:49px;height:49px;color:var(--hot)}
-#tip h2{margin:18px 0;font-size:45px}
-#tip p{margin-bottom:24px;color:var(--dim)}
 .prose{max-width:840px;margin:auto;padding-block:60px 100px}
 .prose h1,.prose h2{white-space:normal}
 .prose h1{font-size:clamp(57px,7vw,102px)}
@@ -429,7 +424,7 @@ html:has(dialog[open]){overflow:hidden}
 .coffee-copy{max-width:min(33vw,480px)}
 .coffee-copy h2{font-size:clamp(46px,4.75vw,84px)}
 .coffee-copy p{color:#edeef5}
-#give{border-radius:36px}
+#give,#community-link{border-radius:36px}
 .prose h1{font-size:clamp(54px,6vw,98px);max-width:9em}
 .prose{position:relative}
 .prose:before{content:'';position:absolute;top:67px;right:0;width:18%;height:130px;z-index:-1;background:url(assets/mark.svg) center/contain no-repeat;transform:rotate(15deg)}

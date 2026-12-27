@@ -349,32 +349,47 @@
     }
   }
   const give=$('#give')
-  $('#estado-apoyo').hidden=true
-  function openCoffee(destination){
-    give.onclick=null
-    for (const a of [give,$('.cup-link')]){
-      a.href=destination
-      a.target='_blank'
-      a.rel='noopener noreferrer'
-    }
+  const community=$('#community-link')
+  if(repo){
+    community.removeAttribute('data-page')
+    community.href=repo
+    community.target='_blank'
+    community.rel='noopener noreferrer'
+    localize(()=>{
+      community.href=repo
+      $('span',community).textContent=t('Dar una estrella','Star on GitHub')
+    })
   }
-  if(coffee)openCoffee(coffee)
-  else{
-    give.onclick=e=>{e.preventDefault();$('#tip').showModal()}
-    if(repo){
-      const stars=$('#tip .button')
-      stars.href=repo
-      localize(()=>{stars.textContent=t('Dar una estrella en GitHub','Star Neko on GitHub')})
-      stars.target='_blank'
-      stars.rel='noopener noreferrer'
+  function setSupport(destination){
+    const enabled=!!destination
+    if(enabled){
+      const url=new URL(destination)
+      give.href=url.href
+      $('#support-host bdi').textContent=url.hostname==='github.com'?'GitHub Sponsors':url.hostname
+    }else give.removeAttribute('href')
+    const previous=enabled?community:give
+    const transferFocus=previous===document.activeElement
+    for(const el of all('[data-community]'))el.hidden=enabled
+    for(const el of all('[data-funding]'))el.hidden=!enabled
+    if(transferFocus)(enabled?give:community).focus({preventScroll:true})
+  }
+  if(coffee)setSupport(coffee)
+  else if(home&&repo&&new URL(home).origin===location.origin&&new URL(repo).hostname==='github.com'){
+    const login=new URL(repo).pathname.split('/')[1]
+    const expected='https://github.com/sponsors/'+login
+    let lastCheck=0
+    async function checkSupport(){
+      if(Date.now()-lastCheck<60000)return
+      lastCheck=Date.now()
+      try{
+        const response=await fetch('/apoyo.json',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5500)})
+        const destination=response.ok?(await response.json()).coffee:null
+        setSupport(destination===expected||destination===expected+'?frequency=one-time'?destination:null)
+      }catch{setSupport(null)}
     }
-    if(home&&repo&&new URL(home).origin===location.origin&&new URL(repo).hostname==='github.com'){
-      const login=new URL(repo).pathname.split('/')[1]
-      fetch('/apoyo.json',{credentials:'omit',signal:AbortSignal.timeout(5500)})
-        .then(r=>r.ok?r.json():null)
-        .then(data=>{if(data?.coffee==='https://github.com/sponsors/'+login)openCoffee(data.coffee)})
-        .catch(()=>{})
-    }
+    checkSupport()
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSupport()})
+    $('.cup-link').addEventListener('click',checkSupport)
   }
   window.nekoMacGuide?.({config,deviceIsPhone,t,localize,chooseLanguage,assets})
   const share=$('#share'), shareTarget=home||repo||(/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)?location.href.split('#')[0]:'')

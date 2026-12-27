@@ -72,7 +72,7 @@ async function test(browser,engine){
   assert.deepEqual((await events()).map(a=>a[1]),['page_view'])
   await page.evaluate(()=>{
     document.addEventListener('click',e=>e.preventDefault(),{capture:true})
-    for(const query of ['#quick','.tabs button','.preview','.mac-guide-link','#repo','#give']){
+    for(const query of ['#quick','.tabs button','.preview','.mac-guide-link','#repo','.cup-link','#community-link']){
       document.querySelector(query).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))
     }
   })

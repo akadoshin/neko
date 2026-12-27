@@ -13,10 +13,10 @@ const home=new URL('https://neko.example/')
 const base=new URL('https://releases.example/v1/')
 const settings={window:{}}
 runInNewContext(readFileSync(join(site,'config.js'),'utf8'),settings,{timeout:500})
-function build(t,googleVerification){
+function build(t,googleVerification,coffee=''){
   const dest=mkdtempSync(join(tmpdir(),'neko-pages-'))
   t.after(()=>rmSync(dest,{recursive:true,force:true}))
-  const cfg={...settings.window.NEKO_SITE,repository:'https://github.com/example/neko',googleVerification}
+  const cfg={...settings.window.NEKO_SITE,repository:'https://github.com/example/neko',googleVerification,coffee}
   renderPublicPages({site,dest,cfg,home,base})
   return name=>readFileSync(join(dest,name),'utf8')
 }
@@ -101,6 +101,26 @@ test('Bilingual HTML is discoverable and complete without running client JavaScr
   }
   assert.equal(titles.size,routes.length)
   assert.equal(descriptions.size,routes.length)
+})
+
+test('Both languages offer an honest fallback and support a hosted link without JavaScript',t=>{
+  for(const coffee of ['','https://checkout.example.org/link']){
+    const read=build(t,'',coffee)
+    for(const page of ['index.html','en/index.html']){
+      const nodes=tags(read(page))
+      const action=nodes.find(n=>n.attrs.id==='give')
+      const fallback=nodes.find(n=>n.attrs.id==='community-link')
+      assert.equal(fallback.attrs.href,'https://github.com/example/neko')
+      assert.equal('hidden' in fallback.attrs,!!coffee)
+      assert.equal('hidden' in action.attrs,!coffee)
+      assert.equal(action.attrs.href,coffee||undefined)
+      assert.equal(action.attrs.rel,'noopener noreferrer')
+      if(coffee)assert.equal(nodes.find(n=>n.name==='bdi').text,'checkout.example.org')
+    }
+  }
+  for(const unsafe of ['javascript:alert(1)','http://example.org','https://user:pass@example.org']){
+    assert.throws(()=>build(t,'',unsafe))
+  }
 })
 
 test('Verification accepts only a Search Console token on home pages',t=>{
