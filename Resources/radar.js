@@ -202,19 +202,20 @@
     }
     return card
   }
-  function insight({el,icon,item,resolve,call,line,state,radar,chat=false}){
+  function insight({el,icon,item,resolve,call,line,state,radar,chat=false,showReading}){
     if(state.assistantCloud===false||state.assistantAI===false||!resolve&&!publicCard(item))return
     const node=el('section','nr-cloud')
     const header=el('div','nr-cloud-head'),intro=el('div','nr-cloud-intro')
     const caption=uiText('Análisis de Mika en línea · Solo se envía la ficha pública a OpenAI o Anthropic.')
-    intro.append(el('small','',caption))
+    intro.append(el('small','',showReading?uiText('Mika en línea · Solo la ficha pública'):caption))
     const controls=el('div','nr-cloud-controls'),status=el('div','nr-cloud-status')
     status.setAttribute('role','status')
     const results=el('div','nr-cloud-results')
     results.setAttribute('aria-live','polite')
     const button=el('button','nr-deepen')
     button.type='button'
-    button.title=uiText('Mika analizará solo esta ficha pública a través de Neko.')
+    button.title=caption
+    button.setAttribute('aria-description',caption)
     button.append(icon('glint',15),el('span','',uiText('Profundizar')))
     controls.append(button)
     header.append(intro,controls)
@@ -269,16 +270,16 @@
         const supported=themes.filter(t=>t==='Viajes en el tiempo'?/tiempo|time travel|bucle temporal|viaj\w* al pasado/.test(evidence)&&
           /viaj\w* (?:en|a traves de) el tiempo|viaj\w* al pasado|time travel|bucle temporal|maquina del tiempo|retroced\w* en el tiempo/.test(evidence):
           t==='Vida escolar'?/\b(?:escuel\w*|escolar\w*|instituto|colegio|school|estudiante\w*|academia|secundaria|preparatoria|aula|alumn\w*)\b/.test(evidence):true)
-        for(const topic of supported)tags.append(el('span','',topic))
+        for(const topic of supported)tags.append(el('span','',uiText(topic)))
         const personal=T.analyze(state)
         const topic=supported.find(t=>personal.topics.includes(t))
         const favorite=card.genres.map(T.genre).find(g=>personal.genres.some(p=>p.name===g))
         const avoid=card.genres.map(T.genre).find(g=>state.avoidGenres.includes(g))
         const seed=topic&&personal.seeds.find(row=>!T.same(row,current)&&T.subjects(row).includes(topic))
-        const why=avoid?uiText('Ten en cuenta que incluye ')+avoid.toLowerCase()+uiText(', que prefieres evitar.'):
-          seed?uiText('Comparte «')+topic+uiText('» con «')+seed.title+uiText('», una de tus elecciones.'):
-          topic?uiText('El tema «')+topic+uiText('» también aparece en tus elecciones.'):
-          favorite?uiText('Va con tu interés en ')+favorite.toLowerCase()+'.':''
+        const why=avoid?uiText('Ten en cuenta que incluye ')+uiText(avoid).toLowerCase()+uiText(', que prefieres evitar.'):
+          seed?uiText('Comparte «')+uiText(topic)+uiText('» con «')+seed.title+uiText('», una de tus elecciones.'):
+          topic?uiText('El tema «')+uiText(topic)+uiText('» también aparece en tus elecciones.'):
+          favorite?uiText('Va con tu interés en ')+uiText(favorite).toLowerCase()+'.':''
         const meter=Number.isSafeInteger(answer.tokensIn)&&answer.tokensIn>0&&Number.isSafeInteger(answer.tokensOut)&&answer.tokensOut>0
         Object.assign(block.dataset,{model,provider,managed:'true',cached:String(answer.cached===true)})
         if(meter)Object.assign(block.dataset,{tokensIn:String(answer.tokensIn),tokensOut:String(answer.tokensOut)})
@@ -288,13 +289,18 @@
         const source=provider==='anthropic'?'Anthropic':'OpenAI'
         engine.append(label,el('small','',source+' · '+model+(meter?' · '+answer.tokensIn+uiText(' de entrada y ')+answer.tokensOut+uiText(' de salida'):'')+
           (answer.cached?uiText(' · Sin otra consulta'):'')+uiText('. La relación con tus gustos se calcula en este dispositivo.')))
-        block.append(el('div','nr-line',note))
-        if(why)block.append(el('div','nr-affinity',why))
-        if(supported.length)block.append(tags)
-        block.append(engine)
         results.append(block)
-        intro.firstElementChild.textContent=chat?card.title:uiText('Una mirada más de cerca')
-        button.replaceChildren(icon('check',14),el('span','',uiText('Leído')))
+        if(showReading){
+          showReading({block,note,why,topics:supported,tags,engine})
+          header.hidden=true
+        }else{
+          block.append(el('div','nr-line',note))
+          if(why)block.append(el('div','nr-affinity',why))
+          if(supported.length)block.append(tags)
+          block.append(engine)
+          intro.firstElementChild.textContent=chat?card.title:uiText('Una mirada más de cerca')
+          button.replaceChildren(icon('check',14),el('span','',uiText('Leído')))
+        }
         if(state.assistantAI)radar?.rememberReading?.(current,supported)
       }catch{error=fallback}
       finally{
@@ -304,51 +310,89 @@
         }
       }
     }
-    return {node,close(){closed=true;cancel()}}
+    return {node,caption,close(){closed=true;cancel()}}
   }
-  function reader({el,icon,item,reviews,line,radar,state,call,persist}){
-    let closed=false,loading=false
+let nextReaderID=0
+  function reader({el,icon,item,reviews,line,radar,state,call,persist,accent=0}){
+    let closed=false,loading=false,online=false
     const panel=el('section','nr-reader')
-    const mark=el('div','nr-mark'),header=el('div','nr-name','Mika')
-    const body=el('div','nr-content')
-    const title=el('div','nr-framing'),note=el('div','nr-line')
-    note.setAttribute('aria-live','polite')
-    const tags=el('div','nr-tags')
-    const facts=el('small','nr-reception'),sample=el('small','nr-reviews')
-    const mode=el('small','nr-engine')
-    header.prepend(icon('glint',16));header.append(mode)
-    mark.append(header)
-    body.append(mark,title,note,tags,facts,sample)
-    const cloud=insight({el,icon,item,call,line,state,radar})
-    if(cloud)body.append(cloud.node)
-    panel.append(body)
+    panel.id='mika-reading-'+(++nextReaderID)
+    panel.setAttribute('aria-label',uiText('Análisis de Mika'))
+    const mark=el('div','nr-mark')
+    mark.append(globalThis.NekoAvatars?.draw(7,accent,36)||icon('glint',20))
+    const body=el('div','nr-content'),local=el('div','nr-local')
+    const quote=el('div','nr-quote'),note=el('span','nr-line'),mode=el('small','nr-engine')
+    const speaker=()=>el('strong','nr-speaker','Mika ')
+    quote.setAttribute('aria-live','polite')
+    quote.append(speaker(),mode,note)
+    const empty=el('span','nr-empty',uiText('Aún no tengo suficiente información sobre este título.'))
+    quote.append(empty)
+    const context=el('details','nr-context'),summary=el('summary','nr-summary')
+    const score=el('span','nr-score'),subjects=el('span','nr-subjects')
+    const toggle=el('span','nr-toggle',uiText('Detalles'))
+    toggle.append(icon('down',14))
+    summary.append(score,subjects,toggle)
+    const evidence=el('div','nr-evidence')
+    const framing=el('div','nr-framing'),tags=el('div','nr-tags')
+    const facts=el('div','nr-reception'),sample=el('div','nr-reviews')
+    evidence.append(framing,tags,facts,sample)
+    context.append(summary,evidence)
+    local.append(quote,context)
+    body.append(local)
+    panel.append(mark,body)
     line.after(panel)
+    let extra=false,personalReason=''
     function refresh(){
       if(closed)return
-      const summary=reviews?.summary()
-      facts.textContent=reception(summary)
-      const picks=summary?.panel
-      sample.textContent=picks?uiText('En ')+picks.count+uiText(' reseñas destacadas de AniList, la mediana es ')+picks.median.toFixed(1).replace('.',globalThis.NekoLocale?.english?'.':',')+'/10. '+
+      const data=reviews?.summary()
+      const sources=rows(data?.rows).filter(row=>Number.isFinite(row.value))
+      const values=sources.filter(row=>!row.reference)
+      const picks=data?.panel
+      const decimal=value=>value.toFixed(1).replace('.',globalThis.NekoLocale?.english?'.':',')
+      const average=values.length===1?values[0].value:data?.average
+      score.replaceChildren()
+      if(values.length&&Number.isFinite(average)){
+        const count=values.length===sources.length?String(values.length):
+          values.length+(globalThis.NekoLocale?.english?' of ':' de ')+sources.length
+        score.append(icon('rank',14),el('b','',decimal(average)+'/10'),
+          el('span','',count+' '+uiText(sources.length===1?'fuente':'fuentes')))
+      }
+      facts.textContent=reception(data)
+      sample.textContent=picks?uiText('En ')+picks.count+uiText(' reseñas destacadas de AniList, la mediana es ')+decimal(picks.median)+'/10. '+
         (picks.spread>=3?uiText('Las opiniones varían bastante. '):'')+uiText('Se muestra aparte de la nota.'):''
+      context.hidden=!(extra||facts.textContent||sample.textContent)
+      empty.hidden=!!(loading||online||note.textContent||!context.hidden||cloud)
+      if(!empty.hidden)mode.textContent=''
+      else if(!online&&!loading&&!note.textContent)mode.textContent=uiText('Datos de catálogo')
     }
+    function showSubjects(topics){
+      subjects.textContent=topics.slice(0,2).map(uiText).join(' · ')
+    }
+    function showReading({block,note:answer,why,topics,tags:themes,engine}){
+      if(closed||!line.isConnected)return
+      online=true
+      const restore=body.contains?.(globalThis.document?.activeElement)
+      const reading=el('div','nr-quote')
+      reading.append(speaker(),el('span','nr-line',answer))
+      const hint=why||personalReason
+      framing.textContent=hint===answer?'':hint
+      showSubjects(topics)
+      evidence.replaceChildren(framing,themes,facts,sample,engine)
+      extra=true
+      // Move the existing disclosure, preserving its open state as ratings arrive.
+      local.replaceChildren()
+      local.hidden=true
+      block.append(reading,context)
+      refresh()
+      if(restore)summary.focus?.({preventScroll:true})
+    }
+    const cloud=insight({el,icon,item,call,line,state,radar,showReading})
+    if(cloud)body.append(cloud.node)
     const render=analysis=>{
       if(closed||!line.isConnected)return
       const enriched=radar.decorate(item)
       const personal=T.analyze(state)
       const topics=T.subjects(enriched)
-      const match=topics.find(t=>personal.topics.includes(t))
-      const same=personal.genres.find(g=>rows(enriched.genres).some(t=>T.genre(t)===g.name))
-      const disliked=rows(enriched.genres).map(T.genre).find(g=>state.avoidGenres.includes(g))
-      title.textContent=disliked?uiText('Incluye un género que prefieres evitar, ')+disliked.toLowerCase()+'.':
-        match?uiText('También te interesa el tema «')+match+'».':
-        same?uiText('Encaja con tu interés en ')+same.name.toLowerCase()+'.':
-        state.genres.length?uiText('Una opción fuera de tus géneros habituales.'):uiText('Una mirada a la ficha')
-      mode.textContent=analysis?.provider?uiText('Lectura del índice de Mika'):
-        analysis?uiText('Sobre esta historia'):loading?uiText('Leyendo la sinopsis…'):uiText('Datos de catálogo')
-      note.textContent=analysis?.line||''
-      tags.replaceChildren(...topics.slice(0,4).map(t=>el('span','',t)))
-      if(enriched.trendRank)tags.append(el('span','',uiText('En tendencia en AniList')))
-      refresh()
       if(analysis&&state.assistantAI&&topics.length){
         let changed=false
         const signals=[...state.likes,...(state.learning?[...state.saved,...(state.remember?state.history:[])]:[])]
@@ -357,16 +401,47 @@
         }
         if(changed)persist()
       }
+      if(online)return
+      const match=topics.find(t=>personal.topics.includes(t))
+      const same=personal.genres.find(g=>rows(enriched.genres).some(t=>T.genre(t)===g.name))
+      const disliked=rows(enriched.genres).map(T.genre).find(g=>state.avoidGenres.includes(g))
+      const reason=disliked?uiText('Incluye un género que prefieres evitar, ')+uiText(disliked).toLowerCase()+'.':
+        match?uiText('También te interesa el tema «')+uiText(match)+'».':
+        same?uiText('Encaja con tu interés en ')+uiText(same.name).toLowerCase()+'.':
+        state.genres.length&&rows(enriched.genres).length?uiText('Una opción fuera de tus géneros habituales.'):''
+      personalReason=reason
+      const reading=text(analysis?.line)
+      note.textContent=reading||(!loading?reason:'')
+      mode.textContent=loading?uiText('Leyendo la sinopsis…'):reading?'':uiText('Datos de catálogo')
+      quote.setAttribute('aria-busy',String(loading))
+      framing.textContent=reading&&reason!==reading?reason:''
+      const labels=topics.slice(0,4)
+      if(enriched.trendRank)labels.push('En tendencia en AniList')
+      showSubjects(labels)
+      tags.replaceChildren(...labels.map(t=>el('span','',uiText(t))))
+      const origin=analysis?.provider?uiText('Lectura del índice de Mika'):analysis?uiText('IA local'):''
+      const credit=el('small','nr-origin',[origin,cloud?.caption].filter(Boolean).join(' · '))
+      evidence.replaceChildren(framing,tags,facts,sample,credit)
+      extra=!!(framing.textContent||labels.length||credit.textContent)
+      refresh()
     }
     const cached=radar.annotate(item)
     loading=!cached&&state.assistantAI&&globalThis.companionStatus==='available'&&text(item.summary).length>=50
     render(cached)
-    if(loading)radar.analyze(item).then(value=>{loading=false;render(value)})
-    return {refresh,cancel(){
+    if(loading)radar.analyze(item).catch(()=>null).then(value=>{loading=false;render(value)})
+    return {id:panel.id,refresh,collapse(){
+      const inner=context.querySelector?.('details[open]')
+      const target=inner||context
+      if(!target.open)return false
+      target.open=false
+      target.querySelector('summary').focus({preventScroll:true})
+      return true
+    },cancel(){
       if(closed)return
+      closed=true
       cloud?.close()
       if(loading)call('companion','stop').catch(()=>{})
-      closed=true;panel.remove()
+      panel.remove()
     }}
   }
   globalThis.NekoRadar=Object.freeze({create,index,choose,merge,reception,reader,insight})

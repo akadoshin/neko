@@ -1,3 +1,9 @@
+# Neko 10.9.1
+
+- Open **Mika’s analysis** on a title to see one short reading. Expand **Details** for the rating range, review sample, themes, personal context and analysis source when available.
+- A completed online reading now replaces the local preview. Late results and score updates keep the current reading in place. A failed request leaves the local preview available for retry.
+- The action row fits narrow screens. Keyboard users can press Escape to close the explanation before leaving the title.
+
 # Neko 10.9
 
 - **One account, up to eight profiles.** Go to Profiles → Account & shared profiles. Create an account or enable shared profiles on an existing one. Under Account profiles, create a separate profile for your partner. Save your key privately. Anyone with it has access to every profile.

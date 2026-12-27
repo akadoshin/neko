@@ -14,9 +14,25 @@
 .ns-settings-links {gap:7px;margin-block:1px 7px}
 .ns-settings-links button {background:#ffffff0d;border:1px solid #ffffff12;gap:7px;justify-content:center;border-radius:7px;height:34px;flex:1;font-size:13px;font-weight:600}
 .ns-settings-links .glyph {color:var(--accent)}
-.ns-opinions {grid-column:1/-1;grid-row:4;order:4;gap:19px;flex-wrap:wrap;margin-top:11px}
+.ns-opinions {container:opinions / inline-size;width:100%;min-width:0;grid-column:1/-1;grid-row:4;order:4;gap:0;flex-wrap:wrap;margin-top:11px}
 .ns-opinions button {gap:6px;color:#c5c4cc;font-size:12px;font-weight:580;line-height:26px}
 .ns-opinions button:hover,.ns-vote[aria-pressed=true],.ns-opinions .ns-similar .glyph,.ns-studio .ns-save[aria-pressed=true] {color:var(--accent)}
+.ns-opinions .ns-short {display:none}
+.ns-opinions .nr-read[aria-expanded=true] .glyph-down {transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .ns-opinions .glyph-down {transition:transform .22s var(--ease)}
+}
+@container opinions (min-width:516px){
+  .ns-opinions button+button {margin-left:18px}
+}
+@container opinions (max-width:515px){
+  .ns-opinions button>span:not(.ns-short) {display:none}
+  .ns-opinions .ns-short {display:inline}
+  .ns-opinions .ns-vote {width:44px;min-height:44px;justify-content:center}
+  .ns-opinions .ns-vote svg {width:21px;height:21px}
+  .ns-opinions .ns-similar,.ns-opinions .nr-read {min-height:44px;justify-content:center;flex:1 0 auto;gap:5px}
+}
+
 .ns-shade {position:fixed;inset:0;background:#05050abf;display:grid;place-items:center;z-index:99;backdrop-filter:blur(10px);animation:detailVeil .2s ease-out}
 .ns-studio {
   --dim:#b3b0bd;--line:#ffffff19;--fog:color-mix(in srgb,var(--accent) 11%,transparent);--space:clamp(26px,3.1vw,46px);
@@ -449,4 +465,3 @@
   @keyframes nsThink {from{transform:scaleY(.4)}to{transform:scaleY(1.12)}}
   @keyframes nsBlink {from{opacity:.3}to{opacity:1}}
 }
-

@@ -4329,6 +4329,7 @@
     if (popup) {popup.trigger?.focus();hideMenu();return}
     if (settings) {cleanOverlays();$('#profile').focus();return}
     if (player)return leavePlayer()
+    if(detail&&$('.ns-opinions',detail)?.reader?.collapse())return
     if(detail?.collapseReviews?.())return
     if (detail)return closeDetail()
     if ($('#searchbox').classList.contains('expanded')||route==='search')return endSearch()

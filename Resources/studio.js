@@ -383,18 +383,23 @@
     }
     function opinions(item,reviews){
       const line=el('div','ns-opinions')
-      line.append(voteButton(item,'likes'),voteButton(item,'dislikes'),btn('ns-similar',uiText('Más como este'),()=>api.similar(item),'glint',17))
+      const similar=btn('ns-similar',uiText('Más como este'),()=>api.similar(item),'similar',18)
+      similar.append(el('span','ns-short',uiText('Similares')))
+      line.append(voteButton(item,'likes'),voteButton(item,'dislikes'),similar)
       const analyze=btn('nr-read',uiText('Análisis de Mika'),()=>{
         if(line.reader){
           line.reader.cancel()
           line.reader=null
+          analyze.removeAttribute('aria-controls')
           analyze.setAttribute('aria-expanded','false')
           return
         }
         analyze.setAttribute('aria-expanded','true')
-        line.reader=NekoRadar.reader({el,icon,item,reviews,line,radar,state,call,persist,pack})
+        line.reader=NekoRadar.reader({el,icon,item,reviews,line,radar,state,call,persist,accent:profile().color})
+        analyze.setAttribute('aria-controls',line.reader.id)
       },'glint',17)
       analyze.setAttribute('aria-expanded','false')
+      analyze.append(el('span','ns-short','Mika'),icon('down',12))
       line.append(analyze)
       return line
     }

@@ -986,7 +986,11 @@ try{
   await wait()
   check('Card opens details within Neko',q('.sheet:not([inert])')?.dataset.slug,'serie')
   click('.nr-read')
-  check('Analysis without AI identifies catalog data',q('.nr-engine').innerText,'Datos de catálogo')
+  check('An empty analysis explains why it has no reading',q('.nr-reader .nr-empty').innerText,'Aún no tengo suficiente información sobre este título.')
+  check('No empty disclosure, spinner or remote prompt on a blank title',
+    [q('.nr-context').hidden,!!q('.nr-reader .nr-deepen'),q('.nr-quote').getAttribute('aria-busy')],[true,false,'false'])
+  check('The analysis trigger identifies the open inline reader',
+    q('.nr-read').getAttribute('aria-controls'),q('.nr-reader').id)
   click('.nr-read')
   check('Analysis collapses',!!q('.nr-reader'),false)
   nekoCommand('back')
