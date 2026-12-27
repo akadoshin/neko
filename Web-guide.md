@@ -2,7 +2,15 @@
 
 **Web/** contains the HTML, stylesheets, JavaScript and local assets. The production site needs no package manager. Serve it as static files, including under a subdirectory.
 
-The language switcher updates the home page, gallery and project page. Use **?lang=en** or **?lang=es** for a direct link. An explicit language in the URL takes precedence over the saved browser preference, then the browser language. Screenshots retain the language in which they were captured.
+The language switcher updates the home page, gallery and project page. Use **?lang=en** or **?lang=es** for a direct link. An explicit language in the URL takes precedence over the saved browser preference, then the browser language. The gallery changes the screenshot along with the caption. Use **?lang=en&view=profiles&device=iphone#galeria** to open a specific view. The other device value is **mac**.
+
+## Product screenshots
+
+Keep matching captures in **Web/assets/screens/** under the release number and locale. Each feature has a Mac file and an iPhone file prefixed with **ios-**. Use the actual interface, test profiles and sample content. Check the text, controls and image boundaries at both phone and desktop sizes. When refreshing the gallery, update the image path in **Web/neko.js**, the fallback in **Web/index.html** and the credits in **Web/proyecto.html**. Test the tour, language switching and full-size images with the same Playwright setup as the Mac guide.
+
+```sh
+node Tests/Web/Gallery.cjs http://127.0.0.1:8741/
+```
 
 ## Mac installation guide
 

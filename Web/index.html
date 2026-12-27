@@ -29,6 +29,7 @@
 <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .45a11.75 11.75 0 0 0-3.71 22.9c.59.1.8-.26.8-.57v-2.2c-3.27.71-3.96-1.38-3.96-1.38-.53-1.35-1.31-1.71-1.31-1.71-1.07-.73.08-.72.08-.72 1.18.08 1.8 1.21 1.8 1.21 1.05 1.8 2.75 1.28 3.42.98.11-.76.41-1.28.75-1.58-2.61-.29-5.35-1.3-5.35-5.8 0-1.28.46-2.33 1.21-3.15-.12-.29-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2.95-.26 1.95-.39 2.94-.39s2 .13 2.94.39c2.24-1.52 3.23-1.2 3.23-1.2.64 1.61.24 2.81.12 3.1.75.82 1.2 1.87 1.2 3.15 0 4.51-2.74 5.51-5.35 5.8.42.37.8 1.08.8 2.18v3.22c0 .32.22.69.81.57A11.75 11.75 0 0 0 12 .45Z"/></symbol>
 <symbol id="cup" viewBox="0 0 28 28"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
 <path d="M3 9.5 20.3 9l-.8 7.4a6.2 6.2 0 0 1-5.9 5.1h-4a6 6 0 0 1-5.9-5.6L3 9.5ZM20 10.8l2.5-.2c5.4 0 4.4 7.4-3 7M2 25l20-.8M7 6q-1.9-1.3.5-4.1M12 5.8q-1.6-1.5.7-4.3M17 5.7q-1.5-1.2.5-3.6"/></g><path d="M11.6 18.8 8 15.5c-1.8-2.3 1.7-4.4 3.4-2.1 1.6-2.6 5.2-.6 3.6 1.9Z" fill="currentColor"/></symbol>
+<symbol id="laptop" viewBox="0 0 24 24"><path d="M3.5 16V5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v11m-19 1h21l-1.6 2.8H3.1Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5.4" y="1.4" width="13.2" height="21.2" rx="3.3"/><path d="M10.1 4h3.8M10.4 19.5h3.2"/></g></symbol>
 <symbol id="terminal" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" d="M7 6 1.8 12 7 18m10-12 5.2 6L17 18m-3-15-4 18"/></symbol>
 </svg>
@@ -107,7 +108,7 @@
   <div class="gallery-copy">
     <p class="eyebrow" data-en="Tour"><s></s>Recorrido</p>
     <h2 data-en="Inside Neko">Neko por dentro</h2>
-    <div class="tabs" aria-label="Capturas de la aplicación" data-en-label="App screenshots">
+    <div class="tabs" role="group" aria-label="Capturas de la aplicación" data-en-label="App screenshots">
       <button type="button" data-show="0" aria-pressed="true" data-en="Home"><i data-icon="home"></i>Inicio</button>
       <button type="button" data-show="1" aria-pressed="false" data-en="Explore"><i data-icon="compass"></i>Explorar</button>
       <button type="button" data-show="2" aria-pressed="false"><i data-icon="glint"></i>Mika</button>
@@ -116,6 +117,8 @@
       <button type="button" data-show="5" aria-pressed="false" data-en="Player"><i data-icon="play"></i>Reproductor</button>
       <button type="button" data-show="6" aria-pressed="false" data-en="Journal"><i data-icon="year"></i>Bitácora</button>
       <button type="button" data-show="7" aria-pressed="false" data-en="Sagas"><i data-icon="episodes"></i>Sagas</button>
+      <button type="button" data-show="8" aria-pressed="false" data-en="Profiles"><i data-icon="user"></i>Perfiles</button>
+      <button type="button" data-show="9" aria-pressed="false" data-en="Settings"><i data-icon="gear"></i>Ajustes</button>
     </div>
     <div aria-live="polite" aria-atomic="true" class="caption">
       <h3 id="caption-title" data-en="A home screen that grows with you">Tu portada cambia contigo</h3>
@@ -123,21 +126,29 @@
     </div>
     <div class="stepper">
       <button type="button" data-step="-1" aria-label="Vista anterior" data-en-label="Previous screen"><i data-icon="right"></i></button>
-      <span class="counter">01 / 08</span>
+      <span class="counter">01 / 10</span>
       <button type="button" data-step="1" aria-label="Vista siguiente" data-en-label="Next screen"><i data-icon="right"></i></button>
     </div>
   </div>
-  <button type="button" class="preview" aria-label="Ampliar capturas de Inicio" data-en-label="Enlarge Home screenshots">
-    <img class="desk" src="assets/home.webp" alt="Inicio personalizado de Neko en Mac" loading="lazy" width="1280" height="805" data-en-alt="Personalized Neko Home screen on Mac">
-    <img class="mobile" src="assets/ios-home.webp" alt="Inicio en iPhone" loading="lazy" width="670" height="1458" data-en-alt="Home on iPhone">
-    <span class="zoom"><i data-icon="fullscreen"></i></span>
-  </button>
+  <div class="showcase">
+    <div class="showcase-bar">
+      <div class="devices" role="group" aria-label="Dispositivo" data-en-label="Device">
+        <button type="button" data-device="mac" aria-pressed="true"><svg aria-hidden="true"><use href="#laptop"/></svg>Mac</button>
+        <button type="button" data-device="iphone" aria-pressed="false"><svg aria-hidden="true"><use href="#phone"/></svg>iPhone</button>
+      </div>
+      <button type="button" class="zoom" aria-haspopup="dialog" data-en="Expand"><i data-icon="fullscreen"></i>Ampliar</button>
+    </div>
+    <button type="button" class="preview" aria-haspopup="dialog" aria-label="Ampliar captura">
+      <img alt="" loading="lazy" decoding="async">
+    </button>
+    <noscript><style>.showcase-bar,.preview,.gallery .stepper,.tabs{display:none}</style><img src="assets/screens/10.9.3/es/home.webp" alt="Inicio personalizado de Neko en Mac" loading="lazy" width="1920" height="1263" style="height:auto"></noscript>
+  </div>
 </section>
 <section class="party" id="juntos">
   <div class="wrap">
     <div class="concert">
       <p class="eyebrow"><span data-en="Watch together">Ver juntos</span></p><h2><span data-en="Ready to">¿Le damos</span><br><span data-en="press play?">al play?</span></h2>
-      <p data-en="Tap Watch Together. Your partner taps Join on their profile. Each screen plays its own copy, and one pause stops both.">Tú pulsas Ver juntos y tu pareja toca Unirme en su perfil. Cada pantalla reproduce su copia. Si alguien pausa, se pausa para los dos.</p>
+      <p data-en="Invite another profile on your account from the player. Once they join, you can pause together, chat and send reactions. Each screen plays its own copy.">Invita a otro perfil de tu cuenta desde el reproductor. Cuando se una, podrán pausar a la vez, chatear y enviar reacciones. Cada pantalla reproduce su propia copia.</p>
       <a class="button paper" href="#galeria" data-show="3" data-en="See the room"><i data-icon="duo"></i>Ver la sala</a>
     </div>
     <div class="sticker-stage">
@@ -208,13 +219,16 @@
 </footer>
 <dialog id="viewer" aria-labelledby="tour-name">
   <div class="viewer-head">
-    <span id="tour-name" data-en="Neko · Home">Neko · Inicio</span>
+    <span id="tour-name" aria-live="polite" data-en="Neko · Home">Neko · Inicio</span>
+    <button type="button" id="inspect" aria-controls="capture" aria-pressed="false" aria-label="Ver detalles de la captura" data-en-label="Inspect screenshot">
+      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15.4 15.4 21 21M7 10h6"/><path class="vertical" d="M10 7v6"/></svg>
+    </button>
     <button type="button" class="dismiss" aria-label="Cerrar recorrido" data-en-label="Close tour"><i data-icon="close"></i></button>
   </div>
-  <div class="frame"><img id="large" alt=""></div>
+  <div class="frame" id="capture" role="group" aria-labelledby="tour-name"><img id="large" alt=""></div>
   <div class="timer"><b></b></div>
   <div class="viewer-foot">
-    <button type="button" class="device" hidden></button>
+    <button type="button" class="device"></button>
     <div class="stepper">
       <button type="button" data-step="-1" aria-label="Vista anterior" data-en-label="Previous screen"><i data-icon="right"></i></button>
       <button type="button" id="auto" aria-label="Pausar recorrido" data-en-label="Pause tour"><i data-icon="pause"></i></button>

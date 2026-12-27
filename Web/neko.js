@@ -145,32 +145,47 @@
   addEventListener('scroll',onScroll,{passive:true})
   addEventListener('resize',onScroll)
   currentSection()
-  const spanishFrames=[
-    ['Inicio','Tu portada cambia contigo','Elige los géneros y las series que te gustan. Cada perfil tiene su propia selección, su lista y su historial.','home','ios-home'],
-    ['Explorar','Afina la búsqueda','Combina género, formato, año y estado de emisión. También puedes buscar con palabras que describan la historia.','explore','ios-explore'],
-    ['Mika','¿Cómo se llamaba esa serie?','Dale a Mika las pistas que recuerdas. Aquí encontró Serial Experiments Lain a partir de una niña, internet y un mundo alterno.',null,'ios-Mika'],
-    ['Ver juntos','Dos pantallas, una misma pausa','Una cuenta, perfiles separados. Invita a tu pareja desde el reproductor y compartan pausas, saltos y reacciones.','together','ios-together'],
-    ['Descargas','Tu lista para el viaje','Guarda vídeos de fuentes compatibles o importa tus propios archivos. Cada perfil conserva sus copias y el punto donde paraste.','downloads','ios-downloads'],
-    ['Reproductor','Del portátil al televisor','Retoma el episodio, ajusta la velocidad o envía el vídeo a una pantalla con AirPlay. Las opciones dependen de la fuente y del dispositivo.','player',null],
-    ['Bitácora','¿Cuánto tiempo tienes?','En Mi lista, abre la bitácora y elige los minutos que tienes libres. Neko combina episodios pendientes con títulos de tu perfil.','journal',null],
-    ['Sagas','Película, serie o las dos','La ruta de saga ordena las ediciones por fecha de estreno y te deja marcar de una vez hasta dónde has visto.','saga',null]
+  const scenes=[
+    ['home',
+      ['Tu portada cambia contigo','Elige tus géneros favoritos para descubrir series en Inicio. Cada perfil tiene sus propias recomendaciones, lista e historial.'],
+      ['A home screen that grows with you','Pick your favorite genres to find shows on Home. Each profile has its own recommendations, list and watch history.']],
+    ['explore',
+      ['Afina la búsqueda','Combina géneros, formato, año y estado de emisión. También puedes buscar con palabras que describan la historia.'],
+      ['Narrow your search','Combine genres, format, year and airing status. Or describe a story in your own words.']],
+    ['mika',
+      ['¿Cómo se llamaba esa serie?','Cuéntale a Mika lo que recuerdas. Una niña conectada a internet y un mundo alterno le dieron la pista para sugerir Serial Experiments Lain.'],
+      ['What was that show called?','Tell Mika what you remember. A girl, the internet and a hint about the year led Mika to suggest Serial Experiments Lain.']],
+    ['together',
+      ['Dos pantallas, una misma pausa','Vuelvan a ver la escena que se perdieron. El chat, las reacciones y los controles de ambos están en la sala.'],
+      ['Two screens. One pause.','Rewind together to catch a scene you missed. Chat, reactions and shared playback controls are right in the room.']],
+    ['downloads',
+      ['Todo listo para el viaje','Guarda vídeos de fuentes compatibles o importa tus propios archivos. Cada perfil conserva sus copias y el punto donde paraste.'],
+      ['Ready for the trip','Save videos from supported sources or import your own files. Each profile keeps its own copies and remembers where you stopped.']],
+    ['player',
+      ['De vuelta al episodio','Retoma el vídeo, ajusta la velocidad o envíalo al televisor con AirPlay. Las opciones dependen de la fuente y del dispositivo.'],
+      ['Right where you left off','Resume a video, change the speed or stream it to a TV with AirPlay. Options depend on your source and device.']],
+    ['journal',
+      ['¿Tienes una hora libre?','Abre la bitácora en Mi lista y elige cuánto tiempo tienes. Aquí caben tres episodios de Frieren, Dungeon Meshi y Lain.'],
+      ['An hour to spare?','Open the journal in My List and choose how much time you have. This lineup fits in three episodes, one each of Frieren, Dungeon Meshi and Lain.']],
+    ['saga',
+      ['¿Qué va después de la película?','La ruta de saga ordena películas y temporadas por fecha de estreno. Abre una edición o marca hasta dónde has visto.'],
+      ['What comes after the movie?','The saga guide puts movies and seasons in release order. Open an installment or mark how far you’ve watched.']],
+    ['profiles',
+      ['Una cuenta, hasta ocho perfiles','Elige tu avatar y tu color. Cada persona puede continuar sus series en el Mac o el iPhone sin mezclar listas ni recomendaciones.'],
+      ['One account, up to eight profiles','Pick an avatar and a color. Everyone can pick up on Mac or iPhone with their own watchlist and recommendations.']],
+    ['settings',
+      ['Ahorra datos sin perder el ritmo','Desactiva la precarga y conserva el avance automático. También puedes cambiar el idioma, las animaciones y la sincronización de tu perfil.'],
+      ['Save data and keep watching','Turn off preloading while keeping autoplay on. You can also adjust language, motion and profile sync.']]
   ]
-  const englishFrames=[
-    ['Home','A home screen that grows with you','Pick your favorite shows and genres. Each profile has its own recommendations, list and watch history.'],
-    ['Explore','Narrow your search','Combine genres, formats, years and airing status. Or describe a story in your own words.'],
-    ['Mika','What was that show called?','Tell Mika what you remember. Here, a girl, the internet and an alternate world pointed to Serial Experiments Lain.'],
-    ['Watch together','Two screens. One pause.','Share an account and keep your own profile. Invite your partner from the player, then pause, skip ahead and react together.'],
-    ['Downloads','Ready for the trip','Save videos from supported sources or import your own files. Each profile keeps its own copies and remembers where you stopped.'],
-    ['Player','From laptop to TV','Resume an episode, change the speed or stream to a screen with AirPlay. Options depend on your source and device.'],
-    ['Journal','How much time do you have?','Open the journal in My List and choose how many minutes you have. Neko pairs upcoming episodes with picks for your profile.'],
-    ['Sagas','Movie, series or both?','See each installment in release order and mark everything you’ve watched so far in one go.']
-  ].map((words,i)=>words.concat(spanishFrames[i].slice(3)))
-  let frames=t(spanishFrames,englishFrames)
   const viewer=$('#viewer'), preview=$('.preview'), large=$('#large'), device=$('.device')
   const tabs=all('.tabs button'), auto=$('#auto'), line=$('.timer b')
-  const path=name=>'assets/'+name+'.webp'
+  const devices=all('.devices button'), screenshot=$('img',preview)
   const num=n=>String(n).padStart(2,'0')
-  let index=0, phone=deviceIsPhone, timer, playing=false, animate
+  const params=new URLSearchParams(location.search)
+  let index=Math.max(0,scenes.findIndex(([key])=>key===params.get('view')))
+  const requestedDevice=params.get('device')
+  let phone=requestedDevice==='iphone'||(requestedDevice!=='mac'&&(deviceIsPhone||matchMedia('(max-width: 680px)').matches))
+  let timer, playing=false, animate
   const renderTimer=()=>{
     clearTimeout(timer)
     animate?.cancel()
@@ -181,66 +196,91 @@
     if(!reduce.matches && line.animate)animate=line.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:5800,fill:'forwards'})
     timer=setTimeout(()=>show(index+1,true),5800)
   }
-  function lightbox() {
-    const [title,,,mac,ios]=frames[index]
-    const isPhone=ios && (phone||!mac)
-    device.hidden=!(mac && ios)
-    device.textContent=isPhone?t('Ver en Mac','View on Mac'):t('Ver en iPhone','View on iPhone')
-    const name=title+' · '+(isPhone?'iPhone':'Mac')
-    $('#tour-name').textContent=name
-    large.src=path(isPhone?ios:mac)
-    large.alt='Neko · '+name
-    renderTimer()
+  const capture=$('#capture'),inspect=$('#inspect')
+  function inspectImage(enabled){
+    inspect.setAttribute('aria-pressed',String(enabled))
+    capture.classList.toggle('inspecting',enabled)
+    if(enabled){
+      playing=false
+      renderTimer()
+      capture.tabIndex=0
+      capture.focus({preventScroll:true})
+    }else{
+      capture.removeAttribute('tabindex')
+    }
+    capture.scrollTo(0,0)
   }
-  function show(n,keepPlaying=false) {
-    index=(n+frames.length)%frames.length
-    const [title,heading,text,mac,ios]=frames[index]
-    if(!keepPlaying)playing=false
+  inspect.onclick=large.onclick=()=>inspectImage(!capture.classList.contains('inspecting'))
+  function renderScene(){
+    const [key,es,en]=scenes[index]
+    const [heading,text]=t(es,en)
+    const platform=phone?'iPhone':'Mac'
+    const title=tabs[index].textContent.trim()
+    const name=title+t(' en ',' on ')+platform
+    const path='assets/screens/10.9.3/'+language+'/'+(phone?'ios-':'')+key+'.webp'
     tabs.forEach((tab,k)=>tab.setAttribute('aria-pressed',String(k===index)))
+    devices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.device===platform.toLowerCase())))
     $('#caption-title').textContent=heading
     $('#caption-text').textContent=text
     preview.dataset.scene=index
-    preview.setAttribute('aria-label',t('Ampliar capturas de ','Enlarge screenshots for ')+title)
-    for (const [type,file] of [['desk',mac],['mobile',ios]]) {
-      const image=$('.'+type,preview)
-      image.hidden=!file
-      if (!file) continue
-      image.removeAttribute('width')
-      image.removeAttribute('height')
-      image.src=path(file)
-      image.alt=title+t(' en ',' on ')+(type==='desk'?'Mac':'iPhone')
-      if(!reduce.matches && image.animate)image.animate([{opacity:.25,translate:'8px 0'},{opacity:1,translate:'0 0'}],{duration:300})
+    preview.dataset.orientation=phone&&key!=='player'?'portrait':'landscape'
+    preview.setAttribute('aria-label',t('Ampliar captura de ','Enlarge screenshot of ')+name)
+    all('.counter').forEach(el=>el.textContent=num(index+1)+' / '+num(scenes.length))
+    for(const image of viewer.open?[screenshot,large]:[screenshot]){
+      image.alt='Neko · '+name
+      if(image.getAttribute('src')!==path)image.src=path
     }
-    all('.counter').forEach(el=>el.textContent=num(index+1)+' / '+num(frames.length))
-    if(viewer.open)lightbox()
+    if(viewer.open){
+      inspectImage(false)
+      device.textContent=phone?t('Ver en Mac','View on Mac'):t('Ver en iPhone','View on iPhone')
+      $('#tour-name').textContent=title+' · '+platform
+    }
+    renderTimer()
+  }
+  for(const image of [screenshot,large]){
+    image.onload=()=>{
+      if(!reduce.matches && image.animate)image.animate([{opacity:.45,translate:'6px 0'},{opacity:1,translate:'0 0'}],{duration:240})
+    }
+  }
+  function show(n,keepPlaying=false){
+    index=(n+scenes.length)%scenes.length
+    if(!keepPlaying)playing=false
+    renderScene()
+    if(location.hash==='#galeria'){
+      const url=new URL(location.href)
+      url.searchParams.set('view',scenes[index][0])
+      url.searchParams.set('device',phone?'iphone':'mac')
+      try {history.replaceState(history.state,'',url.href)} catch {}
+    }
   }
   localize(()=>{
-    frames=t(spanishFrames,englishFrames)
-    show(index,true)
+    renderScene()
     toggleMenu(links.classList.contains('open'))
-    if(!viewer.open)renderTimer()
     onScroll()
   })
-  function enlarge(start) {
-    phone=deviceIsPhone
+  function enlarge(start){
     playing=start && !reduce.matches
     viewer.showModal()
-    lightbox()
+    renderScene()
   }
-  all('[data-show]').forEach(el=>el.onclick=()=>{
-    show(Number(el.dataset.show))
-    if(el.matches('button'))el.scrollIntoView({block:'nearest',inline:'nearest'})
-  })
+  all('[data-show]').forEach(el=>el.onclick=()=>show(Number(el.dataset.show)))
   all('[data-step]').forEach(el=>el.onclick=()=>show(index+Number(el.dataset.step)))
-  $('[data-tour]').onclick=e=>{e.preventDefault();show(0);enlarge(true)}
-  preview.onclick=()=>enlarge(false)
-  device.onclick=()=>{playing=false;phone=!phone;lightbox()}
-  auto.onclick=()=>{playing=!playing;renderTimer()}
+  devices.forEach(el=>el.onclick=()=>{phone=el.dataset.device==='iphone';show(index)})
+  $('[data-tour]').onclick=e=>{e.preventDefault();index=0;enlarge(true)}
+  preview.onclick=$('.zoom').onclick=()=>enlarge(false)
+  device.onclick=()=>{phone=!phone;show(index)}
+  auto.onclick=()=>{inspectImage(false);playing=!playing;renderTimer()}
   viewer.onclose=()=>{playing=false;renderTimer()}
   document.addEventListener('visibilitychange',()=>{if(viewer.open)renderTimer()})
-  viewer.addEventListener('keydown',e=>{
-    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1))}
-  })
+  for(const surface of [viewer,$('.gallery')]){
+    surface.addEventListener('keydown',e=>{
+      if(e.target===capture && capture.classList.contains('inspecting'))return
+      if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.metaKey||e.ctrlKey)return
+      e.preventDefault()
+      show(index+(e.key==='ArrowLeft'?-1:1))
+      if(e.target.closest('.tabs'))tabs[index].focus()
+    })
+  }
   for(const dialog of all('dialog')){
     $('.dismiss',dialog).onclick=()=>dialog.close()
     dialog.addEventListener('click',e=>{
@@ -249,12 +289,16 @@
       if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()
     })
   }
-  let startX,startY
-  const frame=$('.frame')
-  frame.ontouchstart=e=>{startX=e.touches[0].clientX;startY=e.touches[0].clientY}
-  frame.ontouchend=e=>{
-    const dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY
-    if(Math.abs(dx)>54 && Math.abs(dx)>1.3*Math.abs(dy))show(index+(dx<0?1:-1))
+  for(const surface of [preview,$('.frame')]){
+    let start
+    surface.ontouchstart=e=>{start=!surface.classList.contains('inspecting') && e.touches.length===1?e.touches[0]:null}
+    surface.ontouchcancel=()=>{start=null}
+    surface.ontouchend=e=>{
+      if(!start || e.touches.length)return
+      const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY
+      start=null
+      if(Math.abs(dx)>54 && Math.abs(dx)>1.3*Math.abs(dy))show(index+(dx<0?1:-1))
+    }
   }
   const give=$('#give')
   $('#estado-apoyo').hidden=true
