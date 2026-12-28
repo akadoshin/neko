@@ -1,3 +1,10 @@
+# Neko 10.14.0
+
+- **Meet 16 new cats** in Fantasy and Café. The eight Originals are still here. Try the dice in Edit profile to meet someone new without changing your color.
+- **Little reactions** bring each portrait to life. Hover or focus a cat, pick one, or tap the large portrait to see it again. Gestures play once and respect Reduce Motion and the Neko animations setting.
+- **Households and friends** recognize all 24 avatars. Older versions show a classic cat and may replace a new avatar when editing profiles. Update all devices before editing.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.7
 
 - **Button highlights** now stay inside the button and fade away. This fixes the stray stripe beside Explore anime in an empty watchlist and the same effect on search, release and playback actions.
