@@ -1,3 +1,9 @@
+# Neko 10.11.2
+
+- **Watch Together** keeps your most recent instruction when you pause or resume and immediately jump to another scene. Older replies no longer restart a paused episode or stop one you just resumed.
+- **Mac and iPhone** include the buffer recovery, drift correction and individual viewing history improvements from 10.11.1. Update both viewers for the best results.
+- **Installation** Mac builds use a local signature and are not Apple-notarized. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.11.1
 
 - **Watch Together** waits for the first playable frame on iPhone and corrects drift without repeatedly seeking or changing your chosen speed.
