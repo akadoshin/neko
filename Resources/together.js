@@ -20,7 +20,7 @@
     const local=()=>(globalThis.profileBook?.profiles||[]).filter(row=>row.id!==profileID)
     const progress=NekoSharedProgress.connect(env)
     let peer='',paired=false,seat=null,track=null,linked=false,joining=false,queue=Promise.resolve()
-    let trackItem=null,recording=false,lastShared=null,accepted=null,pendingCode=''
+    let trackItem=null,recording=false,lastShared=null,accepted=null
     async function send(action,fields){
       try{
         if(current()){
@@ -182,11 +182,11 @@
       if(paired||peer)return env.native()
       social.open()
     }
-    async function showQR(value,parent){
+    async function showQR(value,parent,label=t('Código de amistad','Friend code')){
       const r=await request({op:'qr',value})
       if(!r.ok){parent.remove();return}
       const img=new Image()
-      img.alt=t('Código de amistad','Friend code');img.src=r.src;img.className='nt-qr'
+      img.alt=label;img.src=r.src;img.className='nt-qr'
       parent.replaceChildren(img)
     }
     function scanQR(){
@@ -211,7 +211,22 @@
     }
     const api={...env,play,request,local,sofa,showQR,scanQR,refresh:()=>{refresh();social.refresh()},progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
-      state:()=>state,isLinked:()=>linked,account:env.settings,watch:()=>watch,social:()=>social,
+      state:()=>state,isLinked:()=>linked,account:({friendCode:code}={})=>{
+        const panel=env.settings()
+        if(panel&&account){
+          const resume=()=>{
+            if(!current()||!panel.open||!account.status.linked||account.status.busy)return
+            release()
+            panel.close()
+            if(code)friendCode(code)
+            else social.open(null,{tab:'people'})
+          }
+          let unsubscribe
+          const release=()=>{unsubscribe?.();panel.removeEventListener('close',release)}
+          panel.addEventListener('close',release,{once:true})
+          unsubscribe=account.subscribe(()=>queueMicrotask(resume))
+        }
+      },watch:()=>watch,social:()=>social,
       bookmark:id=>state.remember&&state.sharedBookmarks?.find(r=>r.profile===id&&allowed(r.item)),
       canUndo:()=>!!(state.remember&&state.sharedProgress?.length&&!track&&!watch.active()),
       undoLast:async()=>{
@@ -231,18 +246,15 @@
       linked=!!s.linked
       if(!linked){stop();watch.reset()}
       social.changed()
-      if(linked&&pendingCode)friendCode(pendingCode)
     })
     function friendCode(value){
-      if(!current()||!/^[A-F0-9]{32}$/.test(value))return
-      pendingCode=linked?'':value
-      if(!linked){social.open(null);return}
+      if(!current()||!/^(?:[A-F0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$/.test(value))return
       social.open(null,{tab:'code',prefill:value})
     }
     restore()
     window.addEventListener('pagehide',()=>stop(),{once:true})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)track?.cut()})
-    return {open,friendCode,reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
+    return {open,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
         accepted=null

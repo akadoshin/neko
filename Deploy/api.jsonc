@@ -22,6 +22,7 @@
   },
   "durable_objects": {
     "bindings": [
+      { "name": "DEVICE_PAIRS", "class_name": "DevicePair" },
       { "name": "SOCIAL_DIRECTORY", "class_name": "SocialDirectory" },
       { "name": "SOCIAL_LISTS", "class_name": "SocialList" },
       { "name": "DUO_ROOMS", "class_name": "DuoRoom" },
@@ -35,9 +36,13 @@
     { "tag": "neko-1", "new_sqlite_classes": ["ProfileVault", "PublicFeed"] },
     { "tag": "neko-2", "new_sqlite_classes": ["MikaBudget", "MikaRoom"] },
     { "tag": "neko-3", "new_sqlite_classes": ["DuoRoom"] },
-    { "tag": "neko-4", "new_sqlite_classes": ["SocialDirectory", "SocialList"] }
+    { "tag": "neko-4", "new_sqlite_classes": ["SocialDirectory", "SocialList"] },
+    { "tag": "neko-5", "new_sqlite_classes": ["DevicePair"] }
   ],
   "ratelimits": [
+    { "name": "PAIR_IP", "namespace_id": "10907", "simple": { "limit": 150, "period": 60 } },
+    { "name": "PAIR_OPEN", "namespace_id": "10908", "simple": { "limit": 12, "period": 60 } },
+    { "name": "PAIR_OWNER", "namespace_id": "10909", "simple": { "limit": 8, "period": 60 } },
     { "name": "SOCIAL_IP", "namespace_id": "10904", "simple": { "limit": 600, "period": 60 } },
     { "name": "SOCIAL_CALL", "namespace_id": "10905", "simple": { "limit": 120, "period": 60 } },
     { "name": "SOCIAL_LINK", "namespace_id": "10906", "simple": { "limit": 15, "period": 60 } },

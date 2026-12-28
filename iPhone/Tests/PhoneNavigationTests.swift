@@ -41,9 +41,14 @@ final class PhoneNavigationTests: XCTestCase {
             tab.tap()
             XCTAssertEqual(tab.value as? String,"1")
         }
-        tap("Ver juntos")
+        tap("Amigos y Ver juntos")
         capture("Personas")
-        tap("Sala temporal")
+        selectJournal("Ver juntos")
+        capture("Salas")
+        tap("Entrar con enlace o QR")
+        let createRoom=app.buttons["neko.room.create"].firstMatch
+        XCTAssertTrue(createRoom.wait(for:\.isHittable,toEqual:true,timeout:5))
+        createRoom.tap()
         XCTAssertTrue(app.navigationBars["Ver juntos"].waitForExistence(timeout:6))
         let connections=app.descendants(matching:.any)["neko.room.connections"].firstMatch
         XCTAssertTrue(connections.wait(for:\.isHittable,toEqual:true,timeout:5))
@@ -131,18 +136,20 @@ extension PhoneNavigationTests {
             skip.tap()
             XCTAssertTrue(skip.waitForNonExistence(timeout:5))
         }
-        let open=web.buttons["Watch Together"].firstMatch
+        let open=web.buttons["Friends & Watch Together"].firstMatch
         let join=app.buttons["neko.room.join"].firstMatch
         let code=app.secureTextFields.firstMatch
         let submit=app.buttons["Join room"].firstMatch
         for attempt in 0...1 {
             XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:8))
             open.tap()
-            let temporary=web.buttons["Temporary room"].firstMatch
+            let rooms=web.switches["Watch together"].firstMatch
+            XCTAssertTrue(rooms.wait(for:\.isHittable,toEqual:true,timeout:6))
+            rooms.tap()
+            let temporary=web.buttons["Join by link or QR"].firstMatch
             XCTAssertTrue(temporary.wait(for:\.isHittable,toEqual:true,timeout:6))
             temporary.tap()
-            XCTAssertTrue(app.buttons["neko.room.create"].firstMatch.wait(for:\.isSelected,toEqual:true,timeout:5))
-            join.tap()
+            XCTAssertTrue(join.wait(for:\.isSelected,toEqual:true,timeout:5))
             XCTAssertTrue(code.wait(for:\.isHittable,toEqual:true,timeout:5))
             XCTAssertTrue(submit.waitForExistence(timeout:5))
             XCTAssertFalse(submit.isEnabled)
@@ -153,7 +160,7 @@ extension PhoneNavigationTests {
                 XCTAssertTrue(warning.waitForExistence(timeout:5))
                 XCTAssertFalse(submit.isEnabled)
             } else {
-                let hint=app.staticTexts["Paste the private room code. The invitation lasts ten minutes."].firstMatch
+                let hint=app.staticTexts["Paste the invitation or scan the room QR with Camera. Valid for 10 minutes."].firstMatch
                 XCTAssertTrue(hint.waitForExistence(timeout:5))
             }
             app.navigationBars["Watch Together"].buttons["Done"].firstMatch.tap()

@@ -42,3 +42,25 @@ test('Time, format and genre are hard filters and unknown runtime cannot pass a 
   assert.deepEqual(tonight(pool,91,'movie','Fantasy').map(r=>r.item.title),['Moon'])
   assert.deepEqual(tonight(pool,100,'series','Fantasy'),[])
 })
+
+test('Short profile IDs work in either case, with a nickname, a Neko link, or the older one-use code',()=>{
+  const {parseFriend,displayID,friendLink}=require('../Resources/social.js')
+  const id='926JKMNDQH'
+  assert.equal(displayID(id),'926JK-MNDQH')
+  for(const input of [id,'926jk mndqh','926JK-MNDQH',' #926jk-mndqh ','Nube de té#926JK-MNDQH',
+    'neko-pocket://friend/'+id,friendLink(id),'https://neko.akadoshingames.co/#friend/926jk-mndqh']){
+    assert.equal(parseFriend(input),id)
+  }
+  const legacy='0192AFBCDE0475942FD0ADEC000019E4'
+  assert.equal(parseFriend(legacy.toLowerCase()),legacy)
+  assert.equal(parseFriend('neko-pocket://friend/'+legacy),legacy)
+})
+test('Friend entry never forwards an account key, a room link, a foreign domain or ambiguous characters',()=>{
+  const {parseFriend}=require('../Resources/social.js')
+  for(const raw of [null,{},'',12,'Neko1-926JK-MNDQH','neko-pocket://room/926JKMNDQH',
+    'https://evil.example/#friend/926JKMNDQH','https://neko.akadoshingames.co.evil.example/#friend/926JKMNDQH',
+    'neko-pocket://friend/926JKMNDQH?invite=ABCD','Fiona#926JK#MNDQH','926JK<MNDQH','926JK\nMNDQH',
+    ...'O0LI1'.split('').map(c=>'926JKMNDQ'+c)]){
+    assert.equal(parseFriend(raw),'',JSON.stringify(raw))
+  }
+})

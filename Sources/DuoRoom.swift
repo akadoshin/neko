@@ -1,6 +1,41 @@
 import Foundation
 import Combine
 import CryptoKit
+import CoreImage
+import SwiftUI
+
+struct DuoRoomQR:View {
+    let link:String
+    @State private var picture:CGImage?
+    @State private var visible=false
+    var body:some View {
+        Button {
+            if picture==nil,let qr=CIFilter(name:"CIQRCodeGenerator") {
+                qr.setValue(Data(link.utf8),forKey:"inputMessage")
+                qr.setValue("M",forKey:"inputCorrectionLevel")
+                if let image=qr.outputImage {
+                    picture=CIContext().createCGImage(image,from:image.extent)
+                }
+            }
+            visible.toggle()
+        } label:{
+            Image(systemName:"qrcode").font(.title3).frame(width:44,height:44)
+        }
+        .accessibilityLabel(NekoLanguage.isEnglish ? "Room QR code":"Código QR de la sala")
+        .popover(isPresented:$visible){
+            VStack(spacing:10) {
+                Text(NekoLanguage.isEnglish ? "Scan with your phone":"Escanea con tu celular").font(.headline)
+                if let picture {
+                    Image(decorative:picture,scale:1).interpolation(.none).resizable()
+                        .frame(width:CGFloat(picture.width)*3,height:CGFloat(picture.height)*3)
+                        .padding(14).background(.white,in:RoundedRectangle(cornerRadius:10))
+                }
+                Button(NekoLanguage.isEnglish ? "Done":"Listo"){visible=false}.frame(minHeight:40)
+            }
+            .padding(18).presentationCompactAdaptation(.popover)
+        }
+    }
+}
 
 private func duoText(_ s:String,limit:Int)->String {
     String(s.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) &&
@@ -157,6 +192,12 @@ private struct DuoPacket:Codable {
     @Published private(set) var host=false
     @Published private(set) var remote=false
     @Published private(set) var invitation=""
+    @Published var joinPreview:String?
+    var roomLink:String {DuoInvitation.link(invitation)}
+    func previewInvitation(_ text:String?){
+        guard phase == .idle else{return}
+        joinPreview=text ?? ""
+    }
     @Published private(set) var status=""
     @Published private(set) var current:DuoMovie?
     @Published private(set) var offer:DuoMovie?
@@ -237,14 +278,9 @@ private struct DuoPacket:Codable {
             : "Los demás perfiles de esta cuenta recibirán una invitación. Si usan cuentas distintas, comparte un código privado."
     }
     var sharingHint:String {
-        if !householdStatus.isEmpty {
-            return NekoLanguage.isEnglish
-                ? "You can also share a private code for Watch Together → Join."
-                : "También puedes compartir un código privado para Ver juntos → Unirme."
-        }
-        return NekoLanguage.isEnglish
-            ? "Share privately. On the other device, choose Watch Together → Join."
-            : "Compártela en privado. En el otro dispositivo elige Ver juntos → Unirme."
+        NekoLanguage.isEnglish
+            ? "Send the link privately or scan the QR with your phone. Only one person can join."
+            : "Envía el enlace en privado o escanea el QR con tu celular. Solo puede entrar una persona."
     }
     var launchHint:String {
         if host {
@@ -262,6 +298,16 @@ private struct DuoPacket:Codable {
             : "El primer episodio se abrirá aquí. Si ya ves otro video, tú decides cuándo cambiar."
     }
 
+    func destination(_ target:DuoInvitation)->String {
+        if target.remote && target.address==relayAddress {
+            return NekoLanguage.isEnglish ? "Private Neko room":"Sala privada de Neko"
+        }
+        return target.address
+    }
+    var invitationAdvice:String {
+        NekoLanguage.isEnglish ? "Only join if you know who sent this invitation.":
+            "Únete solo si conoces a quien te envió la invitación."
+    }
     private func managedInvitation(_ code:String)->DuoInvitation? {
         guard let invite=DuoInvitation.parse(code),invite.remote,invite.address==relayAddress else{return nil}
         return invite
@@ -438,7 +484,7 @@ private struct DuoPacket:Codable {
     }
 
     func input(_ action:String,_ value:Any?=nil){
-        if action=="reset" {sample=nil;householdInvite(nil);householdStatus="";leave();return}
+        if action=="reset" {joinPreview=nil;sample=nil;householdInvite(nil);householdStatus="";leave();return}
         if advancing && (action=="duoError" || action=="screen") {
             sample=nil;refresh();cancelAdvance();return
         }

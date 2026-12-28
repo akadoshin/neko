@@ -144,6 +144,11 @@ private struct DuoView:View {
         .preferredColorScheme(.dark).foregroundStyle(.white).tint(paired ? jade:orange)
         .buttonStyle(DuoTap()).font(.system(size:13))
         .animation(reduce ? nil:.easeOut(duration:0.18),value:room.countdown)
+        .onChange(of:room.joinPreview,initial:true){_,value in
+            guard let value,room.phase == .idle else{return}
+            join=true;advanced=false;code=value
+            room.joinPreview=nil
+        }
         .onChange(of:room.phase){_,phase in
             code="";copied=false;panel.draft="";panel.compact=false;panel.controlsExpanded=false;panel.hasActivity=false
             atLatest=true;newMessages=false
@@ -310,16 +315,21 @@ private struct DuoView:View {
             .accessibilityElement(children:.contain)
             .accessibilityLabel(NekoLanguage.text("Room"))
             if join {
-                HStack {
-                    SecureField(NekoLanguage.text("Neko invitation"),text:$code)
-                        .modifier(PanelInput(icon:"ticket.fill",tint:orange))
-                        .onChange(of:code){_,value in if value.utf8.count>1800 {code=""}}
-                    icon("doc.on.clipboard",NekoLanguage.text("Paste invitation")){code=NSPasteboard.general.string(forType:.string) ?? ""}
-                }
                 if let target=preview {
-                    detail((NekoLanguage.isEnglish ? "You'll connect to \(target.address). Only accept invitations you trust." : "Te conectarás a \(target.address). Acepta solo invitaciones de confianza."))
-                        .lineLimit(5)
-                } else {detail(code.isEmpty ? NekoLanguage.text("Paste the code you received privately. It's valid for ten minutes."):NekoLanguage.text("This code is invalid or expired. Ask for a new one."))}
+                    Label(room.destination(target),systemImage:"lock.fill")
+                        .font(.headline).foregroundStyle(jade).fixedSize(horizontal:false,vertical:true)
+                    detail(room.invitationAdvice)
+                    Button(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación"){code=""}
+                        .frame(minHeight:32)
+                } else {
+                    HStack {
+                        SecureField(NekoLanguage.text("Neko invitation"),text:$code)
+                            .modifier(PanelInput(icon:"ticket.fill",tint:orange))
+                            .onChange(of:code){_,value in if value.utf8.count>1800 {code=""}}
+                        icon("doc.on.clipboard",NekoLanguage.text("Paste invitation")){code=NSPasteboard.general.string(forType:.string) ?? ""}
+                    }
+                    detail(code.isEmpty ? (NekoLanguage.isEnglish ? "Paste a private invitation. To scan a QR, use your phone camera." : "Pega la invitación privada. Para leer un QR, usa la cámara del celular."):NekoLanguage.text("This code is invalid or expired. Ask for a new one."))
+                }
                 action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code)}
                     .disabled(preview==nil)
             } else {
@@ -377,9 +387,10 @@ private struct DuoView:View {
                         let pb=NSPasteboard.general
                         pb.clearContents()
                         pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
-                        copied=pb.setString(room.invitation,forType:.string)
+                        copied=pb.setString(room.roomLink,forType:.string)
                     }
-                    ShareLink(item:room.invitation) {
+                    DuoRoomQR(link:room.roomLink)
+                    ShareLink(item:room.roomLink) {
                         Image(systemName:"square.and.arrow.up").frame(width:40,height:39)
                     }.buttonStyle(DuoTap()).help(NekoLanguage.text("Share invitation"))
                         .accessibilityLabel(NekoLanguage.text("Share invitation"))

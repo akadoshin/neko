@@ -72,12 +72,83 @@ socialTest('Social registration binds to an authenticated account and never disc
   assert.equal((await ivy.call()).contacts.length,1)
   await drop(sky.token)
   await sky.call('state',{},401)
+  assert.equal((await ray.call('request',{code:snap.me.friendCode},400)).error,'invalid_code')
   if(local){
     await check(await account(sky.token,'POST'),200)
     accounts.add(sky.token)
     const recreated=await sky.call()
     assert.notEqual(recreated.me.id,sky.id)
+    assert.notEqual(recreated.me.friendCode,snap.me.friendCode)
+    assert.equal((await ray.call('request',{code:snap.me.friendCode},400)).error,'invalid_code')
     assert.deepEqual(recreated.contacts,[])
+  }
+})
+
+socialTest('Private friend addresses are profile-specific, reusable, revocable and require explicit approval',async t=>{
+  const {profile}=await setup(t)
+  const a=await profile('Sky'),b=await profile('Ivy'),other=await profile('Ray',b.token)
+  const [sky,ivy,ray]=await Promise.all([a.call(),b.call(),other.call()])
+  const ids=[sky,ivy,ray].map(s=>s.me.friendCode)
+  assert.equal(new Set(ids).size,3)
+  for(const value of ids){
+    assert.match(value,/^[A-HJKMNP-Z2-9]{10}$/)
+    assert.match(value,/[2-9]/)
+    assert.match(value,/[A-Z]/)
+  }
+  assert.ok(!JSON.stringify(ivy).includes(ray.me.friendCode))
+  assert.ok(!JSON.stringify(ray).includes(ivy.me.friendCode))
+  const raw=sky.me.friendCode,grouped=raw.slice(0,5)+'-'+raw.slice(5)
+  const legacy=(await a.call('code')).code
+  assert.equal((await a.call('request',{code:raw},400)).error,'self')
+  for(const code of [raw.slice(0,8),'Sky',a.id,'0I1LO-0I1LO']){
+    const failure=await b.call('request',{code},400)
+    assert.equal(failure.error,'invalid_code')
+    assert.equal(failure.me,undefined)
+  }
+  const pending=await b.call('request',{code:'Sky#'+grouped.toLowerCase()})
+  assert.equal(pending.requests.find(r=>r.id===a.id).outgoing,true)
+  assert.equal(pending.contacts.some(c=>c.id===a.id),false)
+  assert.ok(!JSON.stringify(pending).includes(raw))
+  assert.ok(!JSON.stringify(await a.call()).includes(ivy.me.friendCode))
+  await b.call('approve',{peer:a.id},403)
+  await b.call('list',{peer:a.id},403)
+  assert.equal((await b.call('request',{code:raw},409)).error,'conflict')
+  const renamed=await a.call('state',{name:'Cielo'})
+  assert.equal(renamed.me.friendCode,raw)
+  assert.equal((await b.call('state',{version:pending.version})).requests[0].name,'Cielo')
+  await a.call('approve',{peer:b.id})
+  assert.ok(!JSON.stringify(await b.call()).includes(raw))
+  // A standing address and an outstanding one-use invitation are independent.
+  await other.call('request',{code:legacy})
+  await a.call('decline',{peer:other.id})
+  await other.call('request',{code:grouped})
+  await a.call('approve',{peer:other.id})
+  const before=await a.call()
+  const attempts=await Promise.all([a.call('rotate',{code:raw},null),a.call('rotate',{code:raw},null)])
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409])
+  const rotated=await a.call('state',{version:before.version})
+  assert.notEqual(rotated.me.friendCode,raw)
+  assert.equal(rotated.me.friendCode,attempts.find(row=>row.ok).me.friendCode)
+  assert.deepEqual(rotated.contacts,before.contacts)
+  await a.call('remove',{peer:b.id})
+  assert.equal((await b.call('request',{code:raw},400)).error,'invalid_code')
+  await b.call('request',{code:rotated.me.friendCode})
+  await a.call('block',{peer:b.id})
+  assert.equal((await b.call('request',{code:rotated.me.friendCode},400)).error,'invalid_code')
+  assert.equal((await a.call('request',{code:ivy.me.friendCode},400)).error,'invalid_code')
+  assert.ok(!JSON.stringify((await a.call()).blocked).includes(ivy.me.friendCode))
+  if(local){
+    // Use a separate local quota so these deliberate failures never touch production.
+    let last
+    for(let i=0;i<32;i++){
+      last=await b.call('request',{code:'short'},null)
+      if(last.status===429)break
+      assert.equal(last.status,400)
+    }
+    assert.equal(last.status,429)
+    assert.equal(last.error,'rate_limited')
+    assert.equal((await other.call('request',{code:'short'},null)).status,429)
+    assert.equal((await b.call()).me.friendCode,ivy.me.friendCode)
   }
 })
 

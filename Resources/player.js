@@ -2009,6 +2009,7 @@
       if (document.querySelector('dialog[open]:not(.np-outputs)')) return;
       const key = event.key.toLowerCase();
       const target = event.composedPath()[0];
+      if (target?.closest?.('.njw-dock,.njw-invite')) return;
       if(output.opened){
         if(key==='escape'){
           event.preventDefault();

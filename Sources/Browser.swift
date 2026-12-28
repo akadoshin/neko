@@ -40,7 +40,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -341,19 +341,26 @@ extension ExploreModel: CatalogPlanner {}
         }
     }
 
-    private var friendCode:String?
+    private var pendingLink:(kind:String,code:String)?
     @discardableResult func friendLink(_ url:URL) -> Bool {
         // A link only fills a form. It never sends a request or joins a room.
         let value=url.absoluteString
-        guard value.range(of:"^neko-pocket://friend/[A-F0-9]{32}$",options:.regularExpression) != nil else{return false}
-        friendCode=String(value.suffix(32))
-        presentFriendCode()
+        guard value.utf8.count<=1800,let code=value.split(separator:"/").last else{return false}
+        if value.range(of:"^neko-pocket://friend/([A-F0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil {
+            pendingLink=("friendCode",String(code))
+        } else if value.range(of:"^neko-pocket://pair/[0-9A-HJKMNP-TV-Z]{8}$",options:.regularExpression) != nil {
+            pendingLink=("pairCode",String(code))
+        } else if value.range(of:"^neko-pocket://room/[A-Za-z0-9_-]{32,1700}$",options:.regularExpression) != nil {
+            pendingLink=("roomLink",value)
+        } else {return false}
+        presentPendingLink()
         return true
     }
-    private func presentFriendCode(){
-        guard ready,let code=friendCode else{return}
-        friendCode=nil
-        duoEvent(["kind":"friendCode","code":code])
+    private func presentPendingLink(){
+        guard ready,let link=pendingLink else{return}
+        pendingLink=nil
+        if link.kind=="roomLink" {onDuo?("duoJoin",link.code)}
+        else {duoEvent(["kind":link.kind,"code":link.code])}
     }
     var onDuo:((String,Any?)->Void)?
     func duoEvent(_ info:[String:Any]){
@@ -465,7 +472,10 @@ extension ExploreModel: CatalogPlanner {}
         if action=="importMembers" || action=="createMember" {
             do {
                 if action=="createMember" {result=try await account.createMember(input,profiles:profiles,current:current)}
-                else {result=try await account.importMembers(profiles:profiles,current:current)}
+                else {
+                    guard input["memberIDs"]==nil || input["memberIDs"] is [String] else{return AccountFailure.invalid.result}
+                    result=try await account.importMembers(profiles:profiles,memberIDs:input["memberIDs"] as? [String],current:current)
+                }
             }
             catch let error as AccountFailure {return error.result}
             catch {return AccountFailure.invalid.result}
@@ -476,7 +486,7 @@ extension ExploreModel: CatalogPlanner {}
         }
         guard current() else {return AccountFailure.changed.result}
         if result["ok"] as? Bool==true {
-            if ["create","link","selectMember","addMember","unlink","erase","household"].contains(action) {
+            if ["create","link","selectMember","pairSelect","addMember","unlink","erase","household","pairApprove"].contains(action) {
                 if let member=result["member"] as? [String:Any] {profiles.adoptIfAutomatic(identity:member)}
                 SecondOpinion.reset()
                 onHouseholdChange?()
@@ -693,7 +703,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","shared-progress.js","watch.js","social.js","together.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -824,7 +834,7 @@ extension ExploreModel: CatalogPlanner {}
         case "ready":
             guard startupNavigation != nil, !booting else { return }
             endStartup()
-            presentFriendCode()
+            presentPendingLink()
             onOffline?("networkLimit",limitPrefetch)
             onOffline?("sync",nil)
             // The network may have changed between script creation and execution.
@@ -862,7 +872,7 @@ extension ExploreModel: CatalogPlanner {}
         case "mini": if watching {setMini(!mini)}
         case "duoDismiss": if ready,let id=value as? String {onHouseholdDismiss?(id)}
         case "duoAccept": if ready,let id=value as? String,currentInvitation?(id)==true {onDuo?(action,nil)}
-        case "duo","duoQuick","duoAction","duoError": if ready {onDuo?(action,value)}
+        case "duo","duoQuick","duoLink","duoJoin","duoAction","duoError": if ready {onDuo?(action,value)}
         case "pulse":
             guard ready,watching,activeChannel==nil else{return}
             desk.current=PlaybackDesk.Item(value)

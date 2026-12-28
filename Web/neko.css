@@ -623,3 +623,30 @@ html:has(dialog[open]){overflow:hidden}
   #iphone .setup-steps section:not([hidden]) {animation:phone-step .2s ease-out both}
   @keyframes phone-step {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 }
+
+/* Friend invitations share the front cover and its day/night switch. */
+#friend{position:relative;z-index:3;max-width:min(46vw,670px)}
+.friend-label,.friend-id,.friend-links,.friend-links>*,#friend-copy{display:flex;align-items:center;gap:10px}
+.friend-label{color:var(--sun);font:italic 900 clamp(18px,1.5vw,25px)/1 Barlow,Inter,sans-serif;letter-spacing:.025em;text-transform:uppercase}
+.friend-label img{transform:rotate(-7deg);width:3.4em;height:auto}
+#friend-title{margin:14px 0 20px -.025em;line-height:.94;font-size:clamp(43px,5.6vw,83px);text-wrap:balance}
+#friend .lead{color:var(--paper);line-height:1.48}
+#friend-open{min-height:52px;margin:22px 0 10px}
+.friend-id{max-width:100%;flex-wrap:wrap;gap:0 17px}
+#friend-code{font:700 clamp(17px,1.38vw,22px)/1.45 ui-monospace,monospace;letter-spacing:.07em;overflow-wrap:anywhere;user-select:all;color:#fff}
+#friend-copy,.friend-links>*{min-height:44px;font-size:15px;font-weight:700;gap:7px}
+#friend-copy{color:var(--sun)}
+#friend-copy:hover,.friend-links>*:hover{text-decoration:underline;text-underline-offset:4px}
+#friend-copy svg,.friend-links svg{width:18px;height:18px}
+.friend-links{gap:0 22px;flex-wrap:wrap}
+#friend-status{font-size:14px;max-width:30em;color:#fff}
+#friend-status:not(:empty){padding:3px 0 8px}
+@media(max-width:680px){
+  #friend{max-width:100%;text-align:center;padding-top:min(4vw,20px)}
+  .friend-label,.friend-id,.friend-links{justify-content:center}
+  #friend-title{font-size:clamp(33px,10.35vw,60px);margin:10px auto 15px}
+  #friend-open{margin-block:18px 10px;min-height:48px}
+  #friend-status{margin-inline:auto}
+  .friend-links{gap:0 16px}
+  .friend-links>*,#friend-copy{font-size:14px}
+}

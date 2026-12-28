@@ -32,6 +32,7 @@
 		20591DF30F7F19DFB073E4CF /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BF0CF21F61E56695D66EE92C /* Localizable.strings */; };
 		21B3AC02986666E849D174D8 /* press.css in Resources */ = {isa = PBXBuildFile; fileRef = 3EDE2ED401BD09A97262DD46 /* press.css */; };
 		2507DEE9627C75CFDE1572C4 /* autocomplete.css in Resources */ = {isa = PBXBuildFile; fileRef = A8D914A7200BB2BB81484F71 /* autocomplete.css */; };
+		2916AF2D5D32987EA640FA90 /* devices.js in Resources */ = {isa = PBXBuildFile; fileRef = 64662F1CBE4EE74D93D3BEEB /* devices.js */; };
 		294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
 		29729626F458D25534704BC2 /* menu.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3D5D8A6665A2A203781DEC26 /* menu.svg */; };
 		2D7122FF41BAE8AB253D8B07 /* Pocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE2175717BA5EE32C78E30B /* Pocket.swift */; };
@@ -284,6 +285,7 @@
 		6118CCCE8F9564EC2A6EBF18 /* radar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = radar.js; sourceTree = "<group>"; };
 		621BCC2251C3579BE10E4936 /* radar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = radar.css; sourceTree = "<group>"; };
 		639CF3DCADFC393FD1DAFAB6 /* home.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = home.js; sourceTree = "<group>"; };
+		64662F1CBE4EE74D93D3BEEB /* devices.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = devices.js; sourceTree = "<group>"; };
 		657B4CA78DE85DA22747F447 /* channels.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = channels.js; sourceTree = "<group>"; };
 		680ADE52F382710C6A175135 /* Marks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marks.swift; sourceTree = "<group>"; };
 		6A7C06569AA7EB0C1954E2DF /* duo-wow.svg */ = {isa = PBXFileReference; path = "duo-wow.svg"; sourceTree = "<group>"; };
@@ -486,6 +488,7 @@
 				F0493225850CEDAB92FFB827 /* curator.js */,
 				6FC1383F593847C1CDE38C23 /* data.js */,
 				2F7A0957D5884C9EF6F949D9 /* details.css */,
+				64662F1CBE4EE74D93D3BEEB /* devices.js */,
 				B41DEB1BE307FB41DC2A54E4 /* discovery.css */,
 				9C0141E0FEF0E78B1717D755 /* discovery.js */,
 				3A0C3FFD464EFF251D8CE32C /* duo-blush.svg */,
@@ -823,6 +826,7 @@
 				0F27938C3FDF641ACD1743E3 /* curator.js in Resources */,
 				BC8C084B1391D3D0F7171022 /* data.js in Resources */,
 				B64C6125448B31DB0CD6DBDE /* details.css in Resources */,
+				2916AF2D5D32987EA640FA90 /* devices.js in Resources */,
 				AB343ADC854978FD3D86DD39 /* discovery.css in Resources */,
 				D3F913619799FC960FA25C12 /* discovery.js in Resources */,
 				BF87CB743706C8D4FDE097B6 /* duo-blush.svg in Resources */,

@@ -4285,9 +4285,18 @@
       const link=btn('nj-link',uiText('Cuenta y sincronización'),()=>{
         cleanOverlays();journal.open(null,null,true)
       },'platforms',21)
-      link.querySelector('span').append(el('small','',account.status.linked?uiText('Ver clave, sincronizar o desconectar'):uiText('Conecta este perfil con tu Mac o iPhone')))
+      link.querySelector('span').append(el('small','',account.status.linked?(globalThis.NekoLocale?.english?'Connect another device or add profiles':'Conectar otro dispositivo o añadir perfiles'):uiText('Conecta este perfil con tu Mac o iPhone')))
       link.append(icon('right',17))
       general.splice(1,0,link)
+      if(globalThis.nekoTogether){
+        const english=globalThis.NekoLocale?.english
+        const people=btn('nj-link nj-people',english?'Friends':'Amigos',()=>{
+          cleanOverlays();globalThis.nekoTogether.people()
+        },'duo',21)
+        people.querySelector('span').append(el('small','',english?'Your friend code, invitations and shared lists':'Tu código, invitaciones y listas compartidas'))
+        people.append(icon('right',17))
+        general.splice(2,0,people)
+      }
     }
     const playback=[byKey('prefetch'),anime,byKey('autoNext'),adult,byKey('autoNextHL')]
     const catalog=[byKey('ratingsOnline'),regionTitle,byKey('prioritizeCR'),choose,credit,...$$('.tmdb',settings)]
@@ -4391,6 +4400,11 @@
   }
   globalThis.nekoDuo=async event=>{
     const {kind,ticket}=event||{}
+    if(kind==='pairCode'){
+      cleanOverlays()
+      journal?.open(null,null,{code:event.code})
+      return
+    }
     if(kind==='friendCode'){globalThis.nekoTogether?.friendCode(event.code);return}
     if(kind==='peer'){globalThis.nekoTogether?.room(event);return}
     if(kind==='invite'){householdNotice(event);return}
@@ -4905,8 +4919,8 @@
     globalThis.nekoTogether=NekoTogether({
       state,shelf,account,allowed,completed,historyRecord,persist,icon,en:!!globalThis.NekoLocale?.english,
       poster:cover,notice:alertUser,detail:item=>details(item),playing:()=>roomItem,holding:()=>duoHolding,
-      settings:()=>{cleanOverlays();journal.open(null,null,true)},
-      native:()=>post('duo'),quick:()=>post('duoQuick'),launch:(item,jumpTime)=>playItem({...item,jumpTime},null,false,null,'',true),
+      settings:()=>{cleanOverlays();return journal.open(null,null,true)},
+      mini:()=>post('mini'),roomLink:()=>post('duoLink'),native:()=>post('duoJoin'),quick:()=>post('duoQuick'),launch:(item,jumpTime)=>playItem({...item,jumpTime},null,false,null,'',true),
       next:item=>{
         const r=roomItem
         if(!r?.next||!same(r,item)||!autoNext(r)||stopAfterEpisode)return null
@@ -4928,7 +4942,7 @@
       }
     })
     if(!globalThis.nekoPhone){
-      const button=btn('nt-open',uiText('Ver juntos'),()=>globalThis.nekoTogether.open(),'duo',23,false)
+      const button=btn('nt-open',globalThis.NekoLocale?.english?'Friends & Watch Together':'Amigos y Ver juntos',()=>globalThis.nekoTogether.open(),'duo',23,false)
       button.dataset.socialOpen=''
       $('#askMika').before(button)
     }

@@ -22,7 +22,7 @@
     input.blur()
   })
   tools.append(close)
-  const duo=button('phone-duo',uiText('Ver juntos'))
+  const duo=button('phone-duo',globalThis.NekoLocale?.english?'Friends & Watch Together':'Amigos y Ver juntos')
   duo.append(globalThis.nekoIcon('duo',23))
   duo.dataset.socialOpen=''
   duo.addEventListener('click',()=>globalThis.nekoTogether?globalThis.nekoTogether.open():window.webkit.messageHandlers.neko.postMessage({

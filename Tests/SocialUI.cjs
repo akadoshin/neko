@@ -7,6 +7,19 @@ if(!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(api))throw Error('Local test server r
 const read=file=>fs.readFileSync(path.resolve(__dirname,'..',file),'utf8')
 const nonce=()=>randomBytes(32).toString('base64url')
 const errors=[]
+// Invoke the app's actual Core Image generator and decoder on macOS.
+const nativeQR=body=>{
+  if(process.platform!=='darwin')return {ok:false}
+  const source=read('Sources/Together.swift')
+  const start=source.indexOf('enum SocialQR {')
+  assert(start>=0)
+  const command=['import Foundation','import CoreImage','import ImageIO',
+    source.slice(start,source.indexOf('#endif',start)),
+    'let request = try! JSONSerialization.jsonObject(with:Data(base64Encoded:"'+Buffer.from(JSON.stringify(body)).toString('base64')+'")!) as! [String:Any]',
+    'print(String(data:try! JSONSerialization.data(withJSONObject:SocialQR.process(request)),encoding:.utf8)!)'
+  ].join('\n')
+  return JSON.parse(require('node:child_process').execFileSync('swift',['-'],{input:command,timeout:30000}))
+}
 async function send(token,route,method,body,scope){
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'}
   if(scope)headers['X-Neko-Profile']=scope
@@ -29,6 +42,7 @@ async function page(browser,who,en,width){
   page.setDefaultTimeout(5000)
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
   await page.route('**/*',route=>route.abort())
+  await page.exposeFunction('nativeQR',nativeQR)
   await page.exposeFunction('socialRequest',body=>call(who,body))
   await page.setContent('<!doctype html><html lang="'+(en?'en':'es')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="home"></main></body></html>')
   for(const file of ['Resources/app.css','Resources/social.css','Resources/watch.css','Resources/together.css',...(width<500?['iPhone/Web/phone.css']:[])])await page.addStyleTag({content:read(file)})
@@ -41,15 +55,32 @@ async function page(browser,who,en,width){
     globalThis.nekoSession='local'
     globalThis.profileBook={active:'mine',profiles:[{name,id:'mine',avatar:2},{name:'Tama',id:'other',avatar:3}]}
     // Replace only the native bridge, retaining the coordinator and real Worker.
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{globalThis.copied=s}}})
+    const status={linked:true,busy:false}
+    const listeners=new Set()
+    const account={status,subscribe:f=>{listeners.add(f);f(status);return ()=>listeners.delete(f)}}
+    globalThis.setLink=(linked,busy=false)=>{
+      Object.assign(status,{linked,busy})
+      listeners.forEach(f=>f(status))
+    }
+    const settings=()=>{
+      const panel=document.createElement('dialog')
+      panel.id='account'
+      document.body.append(panel)
+      panel.showModal()
+      panel.onclose=()=>panel.remove()
+      return panel
+    }
     globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body})=>{
-      if(action!=='social'||['qr','localRead'].includes(body.op))return {ok:false}
+      if(action!=='social'||body.op==='localRead')return {ok:false}
+      if(body.op==='qr')return nativeQR(body)
       return socialRequest(body)
     }}}}
     const socialModule=NekoSocial
     globalThis.NekoSocial=api=>(globalThis.social=socialModule(api))
     let playing=null
     globalThis.together=NekoTogether({
-      en,icon:nekoIcon,notice:()=>{},account:{subscribe:f=>f({linked:true})},playing:()=>playing,
+      en,icon:nekoIcon,notice:()=>{},account,settings,roomLink:()=>{globalThis.privateRoom=true},playing:()=>playing,
       quick:()=>{globalThis.household=true},native:()=>{globalThis.temporary=true},holding:()=>false,state,allowed:r=>NekoTaste.allowed(r),detail:()=>{},
       resolve:async r=>({...r,number:'2',next:'3'}),launch:async(r,seconds)=>{playing=r;globalThis.launchAt=seconds},
       poster:()=>'',save:()=>{},persist:()=>{},completed:r=>r?.completed,historyRecord:r=>r,
@@ -75,6 +106,7 @@ async function run(){
     await current(mac)
     assert.equal(await mac.locator('.nsx-entry .nsx-person').count(),1)
     assert.equal(await mobile.locator('.nsx-entry .nsx-person').count(),0)
+    await click(guest,'Watch together')
     await guest.locator('.nsx-resume').first().click()
     await click(guest,'Just watch')
     await guest.waitForFunction(()=>together.active())
@@ -83,25 +115,85 @@ async function run(){
     await click(guest,'Invite household')
     assert.equal(await guest.evaluate(()=>household),true)
     await guest.evaluate(()=>together.open())
-    await click(guest,'Temporary room')
+    await click(guest,'Create private room')
+    assert.equal(await guest.evaluate(()=>privateRoom),true)
+    await guest.evaluate(()=>together.open())
+    await click(guest,'Join by link or QR')
     assert.equal(await guest.evaluate(()=>temporary),true)
     await guest.evaluate(()=>together.open())
-    await click(mac,'Añadir a alguien')
-    await click(mac,'Crear mi código')
-    const code=await mac.getByLabel('Tu código de un uso').inputValue()
-    assert.match(code,/^[A-F0-9]{32}$/)
-    await click(mobile,'Add a friend')
-    await mobile.getByLabel('Friend code').fill(code)
-    await click(mobile,'Send request')
+    await screenshot(guest,'rooms')
+    await screenshot(mobile,'empty')
+    const initial=(await call(a,{op:'state'})).me.friendCode
+    assert.match(initial,/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/)
+    assert.notEqual((await call(b,{op:'state'})).me.friendCode,initial)
+    await click(mac,'Mi QR y enlace')
+    await click(mac,'Cambiar mi ID')
+    await click(mac,'Generar nuevo ID')
+    const code=(await call(a,{op:'state'})).me.friendCode
+    assert.notEqual(initial,code)
+    const grouped=code.slice(0,5)+'-'+code.slice(5)
+    let image
+    if(process.platform==='darwin'){
+      const qr=mac.locator('.nsx-qr img')
+      await qr.waitFor({timeout:30000})
+      image=Buffer.from((await qr.getAttribute('src')).split(',')[1],'base64')
+      assert.equal(nativeQR({image:image.toString('base64')}).value,'neko-pocket://friend/'+code)
+      await screenshot(mac,'friend-qr')
+    }
+    await click(mac,'Copiar enlace')
+    assert.equal(await mac.evaluate(()=>copied),'https://neko.akadoshingames.co/#friend/'+code)
     await click(mac,'Volver')
+    await click(mac,'Copiar mi ID de amigo · '+grouped)
+    assert.equal(await mac.evaluate(()=>copied),grouped)
+    await click(mobile,'Add a friend')
+    const address=mobile.getByLabel('Friend ID or link')
+    await address.fill('neko1-local-test-key')
+    assert.equal(await address.inputValue(),'')
+    await address.fill((await call(c,{op:'state'})).me.friendCode)
+    await click(mobile,'Send request')
+    assert.match(await mobile.locator('.nsx-error').innerText(),/your own ID/)
+    assert.equal((await call(c,{op:'state'})).requests.length,0)
+    await address.fill(initial)
+    await click(mobile,'Send request')
+    await mobile.locator('.nsx-error').waitFor()
+    if(image){
+      const choose=mobile.waitForEvent('filechooser')
+      await click(mobile,'Read a QR code')
+      await (await choose).setFiles({name:'friend.png',mimeType:'image/png',buffer:image})
+      await mobile.waitForFunction(id=>document.querySelector('#nsx-add').value===id,grouped,{timeout:30000})
+    }
+    await mobile.evaluate(value=>{setLink(false);together.friendCode(value)},code)
+    assert.equal(await mobile.getByLabel('Friend ID or link').inputValue(),grouped)
+    await screenshot(mobile,'pending')
+    await click(mobile,'Connect and continue')
+    await mobile.evaluate(()=>setLink(true,true))
+    assert.equal(await mobile.locator('#account[open]').count(),1)
+    await mobile.evaluate(()=>setLink(true,false))
+    await mobile.getByLabel('Friend ID or link').waitFor()
+    await mobile.locator('.nsx-passport').waitFor()
+    assert.equal(await mobile.getByLabel('Friend ID or link').inputValue(),grouped)
+    assert.equal((await call(a,{op:'state'})).requests.length,0)
+    await screenshot(mobile,'add')
+    await click(mobile,'Send request')
     await current(mac)
+    await screenshot(mac,'pending-inbox')
     await mac.locator('.nsx-tabs .nsx-tab').last().click()
+    await screenshot(mac,'approve')
     await click(mac,'Aceptar')
     await mac.locator('.nsx-tabs .nsx-tab').first().click()
     await current(mobile)
     await mobile.locator('.nsx-tabs .nsx-tab').first().click()
     await click(mac,'Fijar a Mochi')
     await screenshot(mac,'people')
+    await screenshot(mobile,'people-mobile')
+    for(const p of [mobile,mac]){
+      const width=p.viewportSize().width
+      const height=p.viewportSize().height
+      await p.setViewportSize({width:320,height:600})
+      await screenshot(p,p===mobile?'people-compact':'personas-compact')
+      assert(await p.evaluate(()=>new Set([...document.querySelectorAll('.nsx-head .nsx-tab')].map(n=>n.offsetTop)).size===1),'Friend tabs fit a single row')
+      await p.setViewportSize({width,height})
+    }
     await mac.evaluate(()=>social.share(item))
     await mac.locator('.nsx-entry').filter({hasText:'Mochi'}).getByRole('button',{name:'Enviar ficha'}).click()
     await mac.waitForFunction(()=>document.querySelector('.nsx-status').textContent.includes('Mochi'))
@@ -134,11 +226,11 @@ async function run(){
     await screenshot(mac,'group')
     await click(mac,'Crear sala')
     await mac.getByRole('heading',{name:'Sala compartida'}).waitFor()
-    await click(mac,'Invitar sin guardar mi avance')
+    await click(mac,'Invitar sin guardar')
     await mac.waitForFunction(()=>together.active())
     await mobile.evaluate(()=>social.close())
     await current(mobile)
-    await click(mobile,'Invitation from Yuki')
+    await mobile.getByRole('button',{name:/^Invitation from Yuki/}).click()
     await click(mobile,'Join without saving')
     await mobile.waitForFunction(()=>together.active())
     for(const p of [mac,mobile])await p.evaluate(()=>{
@@ -175,8 +267,22 @@ async function run(){
         assert(await p.evaluate(()=>[...document.querySelectorAll('.nsx-scroll,.nsx-social')].every(n=>n.scrollWidth<=n.clientWidth+1)),'Horizontal overflow '+width)
       }
     }
+    await mac.evaluate(()=>social.open(null,{tab:'rooms'}))
+    await click(mac,'Crear sala privada')
+    await mac.locator('.nsx-results .nsx-person').filter({hasText:'Orbit'}).first().click()
+    await mac.waitForFunction(()=>privateRoom===true)
+    await mac.evaluate(()=>{setLink(false);together.people()})
+    await screenshot(mac,'unlinked')
+    await click(mac,'Tengo un ID')
+    await mac.getByLabel('ID o enlace de tu amigo').fill('https://neko.akadoshingames.co/#friend/'+code)
+    await click(mac,'Conectar y continuar')
+    assert.equal(await mac.locator('#account[open]').count(),1)
+    await mac.evaluate(()=>document.querySelector('#account').close())
+    await mac.locator('#account').waitFor({state:'detached'})
+    await mac.evaluate(()=>setLink(true))
+    assert.equal(await mac.locator('#nsx-add').count(),0)
     assert.deepEqual(errors,[])
-    console.log('Passed three profile sessions across two accounts, private votes, same-household isolation, invitations, schedule, local resume, group room and synchronized pause, local ranking, revocation and responsive layouts')
+    console.log('Passed stable friend ID, rotation, onboarding handoff, '+(process.platform==='darwin'?'Core Image QR round trip, ':'')+'three profile sessions across two accounts, private votes, same-household isolation, invitations, schedule, local resume, group room and synchronized pause, local ranking, revocation and responsive layouts')
   }finally{
     await browser.close()
     for(const token of accounts)await send(token,'account','DELETE')

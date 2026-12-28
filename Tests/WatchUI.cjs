@@ -22,7 +22,7 @@ async function serveVideo(file){
     if(route!=='/test.mp4'){
       res.setHeader('Content-Type','text/html; charset=utf-8')
       if(route==='/')return res.end(frameHTML)
-      if(route==='/title')return res.end('<!doctype html><button class="servers mode_normal active">Fixture</button><div id="video_box"><iframe class="player_conte" src="/stream?'+name+'"></iframe></div>')
+      if(route==='/title')return res.end('<!doctype html><html class="neko-embedded"><style>'+read('Resources/embedded.css')+'</style><body><button class="servers mode_normal active">Fixture</button><div id="video_box"><iframe class="player_conte" src="/stream?'+name+'"></iframe></div>')
       if(route==='/stream')return res.end('<!doctype html><video muted playsinline preload="auto" src="/test.mp4?'+name+'"></video>')
       res.writeHead(404);return res.end()
     }
@@ -92,7 +92,8 @@ async function setup(browser,id,phone=false,slow=false){
   const styles=['Resources/app.css','Resources/player.css','Resources/watch.css']
   if(phone)styles.push('iPhone/Web/phone.css','iPhone/Web/videoMobile.css')
   for(const css of styles)await page.addStyleTag({content:read(css)})
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch']
+  await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
@@ -105,6 +106,10 @@ async function setup(browser,id,phone=false,slow=false){
     globalThis.videos=0
     globalThis.notices=[]
     globalThis.wire=[]
+    globalThis.setMini=value=>{
+      document.body.classList.toggle('mini',value)
+      window.dispatchEvent(new Event('neko-mini'))
+    }
     let current=null
     const state=globalThis.testState={remember:true,history:[]}
     const progress=NekoSharedProgress.connect({state,shelf:{reset:rows=>{state.history=rows}},allowed:()=>true,
@@ -122,10 +127,11 @@ async function setup(browser,id,phone=false,slow=false){
         return response
       },profile:()=>name,en:phone,playing:()=>current,allowed:()=>true,
       state:()=>state,progress,icon:nekoIcon,nativeActive:()=>false,
+      mini:()=>setMini(!document.body.classList.contains('mini')),
       play:async item=>{
         videos++
         current=item
-        run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>watch.control(a),finished:()=>watch.ended(),
+        run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>watch.control(a),finished:()=>watch.ended(),mini:()=>setMini(!document.body.classList.contains('mini')),
           pulse:sample=>watch.pulse({...sample,slug:item.slug,source:item.source,number:item.number})})
         return true
       },
@@ -157,7 +163,7 @@ const run=async()=>{
   try{
     for(const profile of [parent,friend]){await send(profile);local.push(profile)}
     const moon=(await send(sibling,{op:'state'})).me
-    const code=(await send(parent,{op:'code'})).code
+    const code=(await send(parent,{op:'state'})).me.friendCode
     const guest=(await send(friend,{op:'request',code})).me
     await send(parent,{op:'approve',peer:guest.id})
     browser=await webkit.launch({headless:true,executablePath:process.env.NEKO_WEBKIT})
@@ -173,10 +179,21 @@ const run=async()=>{
       await accept(page,choice)
     }
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
+    await snap(a,'create-room')
+    await accept(a)
+    await b.evaluate(()=>readInbox())
+    await b.click('.njw-invite button:first-of-type')
+    await snap(b,'join-room')
+    await b.click('.njw-choices button:nth-child(3)')
+    await a.waitForFunction(()=>!watch.active())
+    await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
     await accept(a)
     await join(b)
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
     assert.equal(await b.evaluate(()=>videos),0)
+    await b.fill('.njw-remote input','5')
+    await a.waitForFunction(()=>Math.abs(media().currentTime-5)<.1&&!media().seeking)
+    await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
     await b.click('.njw-bar button:first-of-type')
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Juntos'))
     if(mediaServer)await a.waitForFunction(()=>media()?.currentTime>1&&framesDecoded>3)
@@ -195,8 +212,23 @@ const run=async()=>{
     await b.click('.njw-palette button:first-child')
     await a.waitForFunction(()=>document.querySelector('.njw-log svg[role="img"]'))
     await snap(b,'sofa-phone')
-    await a.evaluate(()=>watch.show())
+    await snap(a,'folded')
+    const folded=await a.locator('.njw-dock').boundingBox()
+    assert(folded.width<250&&folded.height<58)
+    await a.focus('.njw-grip')
+    await a.keyboard.press('ArrowLeft')
+    assert((await a.locator('.njw-dock').boundingBox()).x<folded.x)
+    await a.keyboard.press('Enter')
+    await a.waitForSelector('.njw-wide')
     await snap(a,'sofa-mac')
+    await a.evaluate(()=>setMini(true))
+    await a.setViewportSize({width:360,height:202})
+    await snap(a,'mini')
+    assert.equal(await a.locator('.njw-dock').isVisible(),false)
+    assert.equal((await a.locator('.playerHost').boundingBox()).width,360)
+    await a.locator('.np-outside-duo').evaluate(el=>el.click())
+    await a.setViewportSize({width:1160,height:730})
+    await a.waitForSelector('.njw-wide')
     await b.evaluate(()=>watch.close())
     assert.equal(await b.evaluate(()=>testState.sharedProgress.length),1)
     await a.waitForFunction(()=>!watch.active())
@@ -207,13 +239,21 @@ const run=async()=>{
     await c.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Together'))
     if(mediaServer)await validatePlayback([a,b,c])
     await c.evaluate(()=>watch.show())
-    for(const [width,height] of [[320,568],[390,844],[667,375],[844,390]]){
+    for(const [width,height] of [[320,568],[375,667],[390,844],[568,320],[667,375],[844,390]]){
       await c.setViewportSize({width,height})
+      await c.evaluate(()=>{
+        for(const [key,value] of Object.entries({sat:innerWidth===390?47:0,sab:innerWidth>=844||innerWidth===390?28:0,
+          sal:innerWidth===844?47:0,sar:innerWidth===844?47:0}))
+          document.documentElement.style.setProperty('--native-'+key,value+'px')
+      })
+      await c.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       await snap(c,'group-'+width)
       const result=await c.evaluate(()=>{
         const dock=document.querySelector('.njw-dock')
         const r=dock.getBoundingClientRect()
-        return r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.left>=0&&r.top>=0&&dock.scrollWidth<=r.width+1&&dock.scrollHeight<=r.height+1
+        const p=document.querySelector('.playerHost').getBoundingClientRect()
+        const last=dock.querySelector('.njw-bar button:last-child').getBoundingClientRect()
+        return (p.right<=r.left+1||p.bottom<=r.top+1)&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.left>=0&&r.top>=0&&dock.scrollWidth<=r.width+1&&dock.scrollHeight<=r.height+1&&last.right<=innerWidth-(innerWidth===844?47:0)
       })
       assert(result,'Room overflow '+width)
     }
@@ -242,7 +282,11 @@ const run=async()=>{
     await confirm(a)
     await b.evaluate(()=>readInbox())
     await b.click('.njw-invite button:first-of-type')
-    await b.locator('.njw-range input').nth(1).fill('39')
+    await snap(b,'review')
+    await b.locator('.njw-range input').nth(1).fill('0:77')
+    await b.click('.njw-choices button:first-child')
+    assert(await b.locator('.njw-warning').isVisible())
+    await b.locator('.njw-range input').nth(1).fill('0:39')
     await confirm(b)
     assert.equal(await b.evaluate(()=>testState.history.find(r=>r.number==='4')?.seconds),39)
     await b.evaluate(async()=>watch.undo((await sendSocial({op:'state'})).watch.recent[0]))
@@ -250,7 +294,7 @@ const run=async()=>{
     assert.equal(await b.evaluate(()=>testState.history.some(r=>r.number==='4')),false)
     for(const p of [a,b,c])assert.deepEqual(await p.evaluate(()=>errors),[])
     assert.deepEqual(failures,[])
-    console.log('OK · Local Worker and WebKit — one screen, two profiles, cross-account group, opt-out, group seek, messages, retrospective edit/undo and four viewport sizes')
+    console.log('OK · Local Worker and WebKit — private ID, remote scrubber, two profiles, cross-account group, consent, messages, correction and undo, mini and six phone sizes')
   }finally{
     await browser?.close()
     mediaServer?.close()

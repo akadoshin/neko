@@ -49,6 +49,13 @@ import Foundation
         check(parsed?.address==base.address && parsed?.expires==base.expires &&
               parsed?.room==base.room && parsed?.key==base.key && parsed?.remote==false,
               "The invitation retains room, key, address and expiration when copied")
+        let url=DuoInvitation.link(base.text)
+        let restored=DuoInvitation.parse(url)
+        check(URL(string:url)?.absoluteString==url && !url.contains("=") && restored?.key==base.key &&
+              restored?.room==base.room && restored?.expires==base.expires,"Link retains private invitation")
+        check([url+"?open",url+"#preview",url+"/",url.replacingOccurrences(of:"room/",with:"pair/")].allSatisfy{
+            DuoInvitation.parse($0)==nil
+        },"Refuse altered links and foreign actions")
         func rejected(_ expires:Int?=nil,room:String?=nil,key:Data?=nil,
                       address:String?=nil,remote:Bool=false)->Bool {
             let invalid=DuoInvitation(room:room ?? base.room,key:key ?? base.key,

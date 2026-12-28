@@ -44,7 +44,9 @@ import Combine
         }
         browser.onDuo = { [weak self, weak browser] action,value in
             guard let self else {return}
-            if ["duo","duoQuick","duoAccept"].contains(action) {
+            if ["duo","duoQuick","duoJoin","duoLink","duoAccept"].contains(action) {
+                if action=="duoJoin" {self.room.previewInvitation(value as? String)}
+                if action=="duoLink" {self.room.startDirected()}
                 if action == "duoQuick" {self.room.startTogether()}
                 if action == "duoAccept" {self.room.acceptHousehold()}
                 if self.room.phase == .idle {self.room.refreshHousehold?()}
@@ -215,6 +217,11 @@ struct PhoneTogether:View {
             .confirmationDialog(NekoLanguage.text("Leave the room?"),isPresented:$confirmExit,titleVisibility:.visible) {
                 Button(NekoLanguage.text("Close room"),role:.destructive){room.leave();dismiss()}
             }
+            .onChange(of:room.joinPreview,initial:true){_,value in
+                guard let value,room.phase == .idle else{return}
+                join=true;advanced=false;code=value
+                room.joinPreview=nil
+            }
             .onChange(of:room.phase) {_,next in
                 copied=false
                 if next != .idle {code="";address=""}
@@ -249,20 +256,24 @@ struct PhoneTogether:View {
             .accessibilityElement(children:.contain)
             .accessibilityLabel(NekoLanguage.text("Room"))
             if join {
-                HStack(spacing:6) {
-                    field(.invitation,icon:"ticket.fill") {
-                        SecureField(NekoLanguage.text("Neko invitation"),text:$code,prompt:prompt(NekoLanguage.text("Neko invitation"))).autocorrectionDisabled()
-                            .textInputAutocapitalization(.never).submitLabel(.done)
-                            .onSubmit {focused=nil}
-                            .onChange(of:code) {_,value in if value.utf8.count>1800 {code=""}}
-                    }
-                    PasteButton(payloadType:String.self) {values in code=values.first ?? ""}
-                        .labelStyle(.iconOnly).controlSize(.large).accessibilityLabel(NekoLanguage.text("Paste invitation"))
-                }
-                if let preview {
-                    Text((NekoLanguage.isEnglish ? "You'll connect to \(preview.address). Only accept invitations you trust." : "Te conectarás a \(preview.address). Acepta solo invitaciones de confianza.")).font(.callout)
+                if let target=preview {
+                    Label(room.destination(target),systemImage:"lock.fill")
+                        .font(.headline).foregroundStyle(Color.neko).fixedSize(horizontal:false,vertical:true)
+                    Text(room.invitationAdvice).font(.callout).foregroundStyle(.secondary)
+                    Button(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación"){code=""}
+                        .frame(minHeight:44)
                 } else {
-                    Text(code.isEmpty ? NekoLanguage.text("Paste the private room code. The invitation lasts ten minutes.") : NekoLanguage.text("Check the code. It may be incomplete or expired.")).foregroundStyle(.secondary)
+                    HStack(spacing:6) {
+                        field(.invitation,icon:"ticket.fill") {
+                            SecureField(NekoLanguage.text("Neko invitation"),text:$code,prompt:prompt(NekoLanguage.text("Neko invitation"))).autocorrectionDisabled()
+                                .textInputAutocapitalization(.never).submitLabel(.done)
+                                .onSubmit {focused=nil}
+                                .onChange(of:code) {_,value in if value.utf8.count>1800 {code=""}}
+                        }
+                        PasteButton(payloadType:String.self) {values in code=values.first ?? ""}
+                            .labelStyle(.iconOnly).controlSize(.large).accessibilityLabel(NekoLanguage.text("Paste invitation"))
+                    }
+                    Text(code.isEmpty ? (NekoLanguage.isEnglish ? "Paste the invitation or scan the room QR with Camera. Valid for 10 minutes." : "Pega la invitación o escanea el QR con Cámara. Dura 10 minutos.") : NekoLanguage.text("Check the code. It may be incomplete or expired.")).foregroundStyle(.secondary)
                 }
                 action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code.trimmingCharacters(in:.whitespacesAndNewlines))}
                     .disabled(preview==nil)
@@ -409,12 +420,15 @@ struct PhoneTogether:View {
                 if room.automatic {Text(room.launchHint).font(.callout)}
                 Text(room.sharingHint)
                     .font(.callout).foregroundStyle(.secondary)
-                ShareLink(item:room.invitation) {
+                HStack {
+                    DuoRoomQR(link:room.roomLink)
+                    ShareLink(item:room.roomLink) {
                     Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up").frame(maxWidth:.infinity,minHeight:40)
-                }.buttonStyle(PhoneInkAction())
+                    }.buttonStyle(PhoneInkAction())
+                }
                 Button {
                     guard let link=DuoInvitation.parse(room.invitation) else{return}
-                    UIPasteboard.general.setItems([["public.utf8-plain-text":room.invitation]],options:[
+                    UIPasteboard.general.setItems([["public.utf8-plain-text":room.roomLink]],options:[
                         .localOnly:true,.expirationDate:Date(timeIntervalSince1970:Double(link.expires))
                     ])
                     copied=true

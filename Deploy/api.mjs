@@ -2,6 +2,8 @@ import {mika} from './mika.mjs'
 export {MikaBudget,MikaRoom} from './mika.mjs'
 import {account,invite} from './vault.mjs'
 import {social} from './social.mjs'
+import {pair} from './pair.mjs'
+export {DevicePair} from './pair.mjs'
 export {SocialDirectory,SocialList} from './social.mjs'
 import {duo} from './duo.mjs'
 export {DuoRoom} from './duo.mjs'
@@ -18,6 +20,7 @@ async function route(request,env,ctx){
   if(url.search||request.headers.has('Origin'))return json({error:'unsupported_request'},400)
   const ip=request.headers.get('CF-Connecting-IP')||'local'
   if(url.pathname==='/v1/social')return social(request,env,ip)
+  if(url.pathname==='/v1/pair')return pair(request,env,ip)
   if(!(await env.CLIENT.limit({key:ip})).success)return limit()
   if(url.pathname==='/v1/mika'||url.pathname==='/v1/mika/usage')
     return mika(request,env,ip,url.pathname.endsWith('/usage'))

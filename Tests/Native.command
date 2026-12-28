@@ -90,6 +90,10 @@ import WebKit
         try #"window.webkit.messageHandlers.neko.postMessage({action:'ready'})"#.write(to:app,atomically:true,encoding:.utf8)
         browser.start(force:true)
         check(await wait(8) { browser.ready } && browser.error == nil,"Retry and receive ready")
+        let supported=["friend/ABCD234567","friend/"+String(repeating:"A",count:32),"pair/ACD302TV"]
+        let invalid=["pair/ABCD1234?approve","pair/0000U000","friend/ABCD234567/drop","friend/neko1-private","room/1234"]
+        check(supported.allSatisfy{browser.friendLink(URL(string:"neko-pocket://"+$0)!)} &&
+              invalid.allSatisfy{!browser.friendLink(URL(string:"neko-pocket://"+$0)!)},"Only recognized codes may open invitation forms")
         func checkNetworkSignal() async throws {
             let code="return typeof globalThis.nekoLimitPrefetch"
             let inside=try await browser.view.callAsyncJavaScript(code,arguments:[:],in:nil,contentWorld:browser.world)

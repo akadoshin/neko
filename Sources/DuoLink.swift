@@ -21,8 +21,24 @@ struct DuoInvitation:Codable {
         guard let data=try? JSONEncoder().encode(self) else{return ""}
         return Self.prefix+data.base64EncodedString()
     }
+    private static let linkPrefix="neko-pocket://room/"
+    // Keep the relay protocol and older pasted invitations unchanged. The link
+    // is delivered directly between apps, never through the public website.
+    static func link(_ invitation:String)->String {
+        guard invitation.hasPrefix(prefix) else{return ""}
+        let payload=String(invitation.dropFirst(prefix.count))
+        return linkPrefix+payload.replacingOccurrences(of:"+",with:"-")
+            .replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")
+    }
     @MainActor static func parse(_ str:String)->Self? {
-        let code=str.trimmingCharacters(in:.whitespacesAndNewlines)
+        var code=str.trimmingCharacters(in:.whitespacesAndNewlines)
+        if code.hasPrefix(linkPrefix){
+            guard code.utf8.count<=1800 else{return nil}
+            let payload=String(code.dropFirst(linkPrefix.count))
+            guard payload.range(of:"^[A-Za-z0-9_-]+$",options:.regularExpression) != nil else{return nil}
+            code=prefix+payload.replacingOccurrences(of:"-",with:"+").replacingOccurrences(of:"_",with:"/") +
+                String(repeating:"=",count:(4-payload.utf8.count%4)%4)
+        }
         guard code.utf8.count<=1800,code.hasPrefix(prefix),
               let bytes=Data(base64Encoded:String(code.dropFirst(prefix.count))),
               let v=try? JSONDecoder().decode(Self.self,from:bytes),v.validTime,v.key.count==32,

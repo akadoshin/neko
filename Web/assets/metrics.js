@@ -1,6 +1,7 @@
 // Basic consent mode. No Google code or event queue exists until permission is granted.
 ;(()=>{
   'use strict'
+  if(document.documentElement.hasAttribute('data-friend-visit')||/^#friend/i.test(location.hash))return
   const {measurementId:id,website}=window.NEKO_SITE||{}
   const settings=document.querySelector('[data-privacy]')
   if(!settings||!/^G-[A-Z0-9]{10}$/.test(id)||location.protocol!=='https:'||window.top!==window)return

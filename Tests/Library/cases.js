@@ -160,6 +160,25 @@ async function checkOffline(){
   }
 }
 
+const socialButton=label=>[...document.querySelectorAll('.nsx-social button')].find(b=>b.getAttribute('aria-label')===label)
+async function checkUnlinkedFriends(){
+  const start=messages.length
+  click('[data-social-open]')
+  check('A separate installation can open Friends before linking a profile',
+    [nekoTogether.isOpen(),socialButton('Amigos')?.getAttribute('aria-pressed'),!!socialButton('Conectar mi perfil'),
+      !!socialButton('Tengo un ID'),!!q('.nsx-passport')],[true,'true',true,true,false])
+  socialButton('Tengo un ID')?.click()
+  check('Adding a friend distinguishes friendship from device pairing',
+    [!!q('#nsx-add'),q('.nsx-social')?.textContent.includes('Para vincular otro dispositivo, usa Cuenta y sincronización'),
+      !!socialButton('Conectar y continuar'),!!socialButton('Enviar solicitud')],[true,true,true,false])
+  socialButton('Cerrar')?.click()
+  await nekoDuo({kind:'friendCode',code:'ACD3F59KWP'})
+  check('A friend link opens review on an unlinked device with no automatic invitation',
+    [q('#nsx-add')?.value,!!socialButton('Conectar y continuar'),messages.slice(start).some(r=>r.action.startsWith('duo'))],
+    ['ACD3F-59KWP',true,false])
+  socialButton('Cerrar')?.click()
+}
+
 async function checkDuoPlayer(control){
   const synced=[],reactions=[]
   const onSync=e=>synced.push(e.detail),onReaction=e=>reactions.push(e.detail)
@@ -171,10 +190,16 @@ async function checkDuoPlayer(control){
   window.addEventListener('neko-duo-reaction',onReaction)
   try{
     control.duo()
-    check('Watch Together opens the profile selector before sending an invitation',nekoTogether.isOpen(),true)
-    const temp=[...document.querySelectorAll('.nsx-social button')].find(b=>b.textContent.includes('Sala temporal'))
-    temp?.click()
-    check('A temporary session remains available without linking an account',[messages.at(-1).action,nekoTogether.isOpen()],['duo',false])
+    check('An active player opens Watch Together with a direct route to Friends',
+      [nekoTogether.isOpen(),socialButton('Ver juntos')?.getAttribute('aria-pressed'),!!socialButton('Amigos')],[true,'true',true])
+    socialButton('Entrar con enlace o QR')?.click()
+    check('An unlinked profile can join a native room by link or QR',
+      [messages.at(-1).action,nekoTogether.isOpen()],['duoJoin',false])
+    control.duo()
+    socialButton('Crear sala privada')?.click()
+    await wait()
+    check('A private room can be created without sending an invitation to the household',
+      [messages.at(-1).action,nekoTogether.isOpen()],['duoLink',false])
     const mark=messages.length
     await nekoDuo({kind:'invite',name:'<i>Guest</i>',id:'old'})
     const stale=document.querySelector('.nj-join')
@@ -284,6 +309,7 @@ async function checkDuoInvitations(){
 }
 async function runAll(){
 try{
+  await checkUnlinkedFriends()
   const migrated=NekoLibrary.restoreState({}, {saved:[{slug:'serie'}]}, {saved:[{slug:'serie'}]})
   check('Migration preserves both sources for a shared ID',migrated.saved.map(x=>x.source),['jk','hl'])
   check('Home combines both catalogs',!!q('.issue-latest .hit[data-source=hl]')&&!!q('.issue-latest .hit[data-source=jk]'),true)

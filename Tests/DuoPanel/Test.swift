@@ -83,7 +83,11 @@ import SwiftUI
         try await capture("sent",w)
         a.householdStatus=""
         other.show(b)
-        b.join(a.invitation)
+        let sent=a.roomLink
+        b.previewInvitation(sent)
+        try await capture("preview",other)
+        check(b.phase == .idle,"Preview does not join a private room")
+        b.join(sent)
         for _ in 0..<50 where a.phase != .paired || b.phase != .paired {try await settle(60)}
         check(a.phase == .paired && b.phase == .paired,"Two paired panels")
         let info:[String:Any]=["mode":"media","seconds":350.0,"duration":1450.0,"speed":1.0,"paused":true,"slug":"estacion","source":"jk","number":"7","title":"La estación de las luciérnagas","label":"Episodio 7","duoNext":"8"]

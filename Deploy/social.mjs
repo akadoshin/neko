@@ -6,6 +6,27 @@ import {watch,watchInbox,watchRevoke} from './watch.mjs'
 const maxContacts=48,maxPinned=6,maxItems=100,maxMessages=24
 const minute=60_000,day=1440*minute
 const uuid=()=>crypto.randomUUID()
+// A routing address for explicit requests, never a login credential or a
+// derivative of the account bearer. Avoid lookalike digits and letters.
+const friendAlphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+function makeFriendCode(){
+  const limit=256-256%friendAlphabet.length
+  for(;;){
+    let value=''
+    for(const n of crypto.getRandomValues(new Uint8Array(16))){
+      if(n<limit)value+=friendAlphabet[n%friendAlphabet.length]
+      if(value.length===10)break
+    }
+    if(value.length===10&&/[2-9]/.test(value)&&/[A-Z]/.test(value))return value
+  }
+}
+function friendCode(value){
+  if(!clean(value,80))return
+  const suffix=value.slice(value.lastIndexOf('#')+1).trim()
+  if(!/^[a-z0-9]{5}[- ]?[a-z0-9]{5}$/i.test(suffix))return
+  const code=suffix.replace(/[- ]/,'').toUpperCase()
+  if([...code].every(ch=>friendAlphabet.includes(ch)))return code
+}
 const uuidOK=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value)
 const clean=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&
   !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|wss?:|www\./i.test(value)
@@ -65,8 +86,11 @@ export async function social(request,env,ip){
   if(!data||Object.getPrototypeOf(data)!==Object.prototype||!clean(data.op,40)||!clean(data.name,64)||
      !Number.isInteger(data.avatar)||data.avatar<0||data.avatar>7||data.publicKey!=null&&!profileKey(data.publicKey))
     return json({error:'invalid_profile'},400)
-  if(['code','request','invite','share','schedule'].includes(data.op)&&
+  if(['code','request','rotate','invite','share','schedule'].includes(data.op)&&
      !(await env.SOCIAL_LINK.limit({key:account+':'+scope})).success)return limit()
+  if((data.op==='request'||data.op==='rotate')&&(
+     !(await env.SOCIAL_CALL.limit({key:'discover-ip:'+ip})).success||
+     !(await env.SOCIAL_LINK.limit({key:'discover-account:'+account})).success))return limit()
   const household=await env.PROFILES.getByName(account).socialHandle()
   if(!household)return json({error:'unauthorized'},401)
   const directory=env.SOCIAL_DIRECTORY.getByName('relationships:v1')
@@ -136,6 +160,7 @@ const tables=[
   'CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY,house TEXT,scope TEXT,name TEXT,avatar INTEGER,publicKey TEXT,version INTEGER DEFAULT 1,UNIQUE(house,scope))',
   'CREATE TABLE IF NOT EXISTS removed (house TEXT PRIMARY KEY,expires INTEGER)',
   'CREATE TABLE IF NOT EXISTS codes (owner TEXT PRIMARY KEY,code TEXT UNIQUE,expires INTEGER)',
+  'CREATE TABLE IF NOT EXISTS friend_codes (owner TEXT PRIMARY KEY,code TEXT NOT NULL UNIQUE)',
   'CREATE TABLE IF NOT EXISTS requests (sender TEXT,target TEXT,expires INTEGER,PRIMARY KEY(sender,target))',
   'CREATE INDEX IF NOT EXISTS requests_target ON requests(target)',
   'CREATE TABLE IF NOT EXISTS ties (a TEXT,b TEXT,space TEXT UNIQUE,summary TEXT,revision INTEGER DEFAULT 0,marker TEXT,until INTEGER DEFAULT 0,PRIMARY KEY(a,b))',
@@ -183,6 +208,8 @@ export class SocialDirectory extends DurableObject{
       if(name!==existing.name||avatar!==existing.avatar||publicKey&&publicKey!==existing.publicKey){
         this.run('UPDATE people SET name=?,avatar=?,publicKey=COALESCE(publicKey,?) WHERE id=?',name,avatar,publicKey||null,existing.id)
         this.bump(existing.id,...this.peers(existing.id).map(row=>row.a===existing.id?row.b:row.a))
+        for(const {sender,target} of this.rows('SELECT sender,target FROM requests WHERE sender=? OR target=?',existing.id,existing.id))
+          this.bump(existing.id===sender?target:sender)
         return this.person(existing.id)
       }
       return existing
@@ -230,6 +257,8 @@ export class SocialDirectory extends DurableObject{
         for(const row of this.rows('SELECT sender,target FROM requests WHERE sender=? OR target=?',id,id))this.bump(row.sender,row.target)
         this.run('DELETE FROM requests WHERE sender=? OR target=?',id,id)
         this.run('DELETE FROM codes WHERE owner=?',id)
+        this.run('DELETE FROM friend_codes WHERE owner=?',id)
+        for(const {owner} of this.rows('SELECT owner FROM prefs WHERE peer=? AND blocked=1',id))this.bump(owner)
         this.run('DELETE FROM prefs WHERE owner=? OR peer=?',id,id)
         this.run('DELETE FROM letters WHERE sender=? OR target=?',id,id)
         this.run('DELETE FROM people WHERE id=?',id)
@@ -257,12 +286,23 @@ export class SocialDirectory extends DurableObject{
     if(await this.retire())await this.scheduleCleanup()
   }
 
+  issueFriendCode(owner){
+    // Called inside the directory's synchronous SQLite transaction. Check
+    // collisions before swapping so a concurrent device cannot lose a code.
+    let code
+    do{code=makeFriendCode()}while(this.one('SELECT 1 FROM friend_codes WHERE code=?',code))
+    this.run('INSERT INTO friend_codes VALUES (?,?) ON CONFLICT(owner) DO UPDATE SET code=excluded.code',owner,code)
+    this.bump(owner)
+    return code
+  }
   state(person,version){
     const {id}=person
+    const saved=this.one('SELECT code FROM friend_codes WHERE owner=?',id)
+    const code=saved?.code||this.issueFriendCode(id)
     const context=this.context(person)
     const watch=watchInbox(context)
     const me=this.person(id)
-    if(version===me.version)return ok({version,unchanged:true})
+    if(saved&&version===me.version)return ok({version,unchanged:true})
     const contacts=this.rows(
       'SELECT p.*,t.summary,t.marker,f.pinned,f.muted FROM ties t JOIN people p ON p.id=CASE WHEN t.a=? THEN t.b ELSE t.a END '+
       'LEFT JOIN prefs f ON f.owner=? AND f.peer=p.id WHERE t.a=? OR t.b=? ORDER BY f.pinned DESC,p.name COLLATE NOCASE,p.id',
@@ -282,7 +322,7 @@ export class SocialDirectory extends DurableObject{
       if(row.target===id)inbox.push({...msg,from:row.sender})
       else sent.push({...msg,to:row.target})
     }
-    return ok({me:project(me),version:me.version,contacts,requests,blocked,inbox,sent,watch})
+    return ok({me:{...project(me),friendCode:code},version:me.version,contacts,requests,blocked,inbox,sent,watch})
   }
   request(person,data){
     const {id}=person,now=Date.now()
@@ -291,14 +331,24 @@ export class SocialDirectory extends DurableObject{
       this.run('INSERT OR REPLACE INTO codes VALUES (?,?,?)',id,code,expiresAt)
       return ok({code,expiresAt})
     }
-    if(!clean(data.code,40))return fail('invalid_code')
-    const row=this.one('SELECT owner FROM codes WHERE code=? AND expires>?',data.code.trim().toUpperCase(),now)
-    if(!row||row.owner===id||this.blocked(id,row.owner))return fail('invalid_code')
+    const stable=friendCode(data.code)
+    if(data.op==='rotate'){
+      if(!stable||!this.one('SELECT 1 FROM friend_codes WHERE owner=? AND code=?',id,stable))return conflict()
+      this.issueFriendCode(id)
+      return this.state(person)
+    }
+    // No lookup or directory search. Resolving an address always creates
+    // a request, and only the receiving profile can approve it.
+    const legacy=clean(data.code,40)&&/^[a-f0-9]{32}$/i.test(data.code.trim())
+    const row=stable?this.one('SELECT owner FROM friend_codes WHERE code=?',stable):
+      legacy&&this.one('SELECT owner FROM codes WHERE code=? AND expires>?',data.code.trim().toUpperCase(),now)
+    if(!row||this.blocked(id,row.owner))return fail('invalid_code')
+    if(row.owner===id)return fail(stable?'self':'invalid_code')
     const peer=row.owner
     if(this.allowed(id,peer))return conflict()
     if(this.one('SELECT 1 FROM requests WHERE (sender=? AND target=?) OR (sender=? AND target=?)',id,peer,peer,id))return conflict()
     if([id,peer].some(user=>this.one('SELECT count(*) n FROM requests WHERE sender=? OR target=?',user,user).n>=maxMessages))return full()
-    this.run('DELETE FROM codes WHERE owner=?',peer)
+    if(legacy)this.run('DELETE FROM codes WHERE owner=?',peer)
     this.run('INSERT INTO requests VALUES (?,?,?)',id,peer,now+7*day)
     this.bump(id,peer)
     return this.state(person)
@@ -346,7 +396,7 @@ export class SocialDirectory extends DurableObject{
     const {id,house}=person,{op,peer,value}=data
     if(op==='state')return this.state(person,data.version)
     if(op.startsWith('watch.'))return watch(this.context(person),data)
-    if(op==='code'||op==='request')return this.request(person,data)
+    if(op==='code'||op==='request'||op==='rotate')return this.request(person,data)
     if(op==='accept'||op==='dismiss')return this.respond(person,data)
     if(!uuidOK(peer)||peer===id)return fail('invalid_peer')
     const [a,b]=pair(id,peer)

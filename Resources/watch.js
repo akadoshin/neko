@@ -33,7 +33,9 @@
       number:String(item.number),id:item.id==null?undefined:String(item.id),year:Number(item.year)||undefined,
       presentation:item.presentation,prev:item.prev?String(item.prev):undefined,next:item.next?String(item.next):undefined
     })
-    const compound=(item)=>item.title+' · '+item.number
+    const part=item=>['film','movie','single'].includes(item.presentation)?'':
+      (item.presentation==='parts'?t('Parte ','Part '):t('Episodio ','Episode '))+item.number
+    const compound=item=>[item.title,part(item)].filter(Boolean).join(' · ')
     const noItem=()=>api.notice(t('Abre un episodio compatible para empezar.','Open an eligible episode to start.'))
     const retry=()=>api.notice(t('No se pudo conectar. Vuelve a intentarlo.','Could not connect. Please try again.'))
     const fail=r=>{
@@ -42,8 +44,8 @@
       if(r?.error==='room_unavailable')return api.notice(t('La sala o invitación ya no está disponible.','This room or invitation is no longer available.'))
       retry()
     }
-    const privacy=t('El servidor de Neko coordina la sala. El chat es temporal. Se comparte el episodio y tu nombre de perfil.',
-      'The Neko server coordinates this room. Chat is temporary. Your episode and profile name are shared.')
+    const privacy=t('La sala muestra tu nombre y el título. Neko conserva el chat solo durante la sesión.',
+      'The room shows your name and the title. Neko keeps the chat only during the session.')
     let current=null,banner=null,dialog=null,latest=null,generation=0,opening=false
     const ignored=new Set()
     async function request(op,body){
@@ -51,26 +53,34 @@
       try{return await api.request(JSON.parse(JSON.stringify({op:'watch.'+op,...body})))}catch{return {ok:false,error:'offline'}}
     }
     // Keep prompts modal only for explicit actions. Incoming invites never steal focus.
-    function prompt(title,description,actions,content){
+    function prompt(title,description,actions,content,item,cancelLabel=t('Cancelar','Cancel')){
       dialog?.close()
       const d=node('dialog','prompt'),buttons=node('div','choices')
       dialog=d
-      const h=node('h2','',title)
+      const h=node('h2','',title),header=node('header','prompt-head')
       h.id='njw-heading'
       d.setAttribute('aria-labelledby',h.id)
-      d.append(api.icon('duo',55),h,node('p','',description))
+      header.append(api.icon('duo',48),h)
+      d.append(header)
+      if(item)d.append(node('strong','subject',compound(item)))
+      if(description)d.append(node('p','',description))
       if(content)d.append(content)
-      for(const [text,fn] of actions){
-        const b=button('',text,async()=>{
+      for(const [text,fn,glyph] of actions){
+        const b=button(glyph||'',text,async()=>{
           if(b.disabled)return
+          d.setAttribute('aria-busy','true')
           for(const option of buttons.children)option.disabled=true
           try{
             if(await fn()!==false&&d.open)d.close()
-          }catch{retry()}finally{for(const option of buttons.children)option.disabled=false}
-        })
+          }catch{retry()}finally{
+            d.removeAttribute('aria-busy')
+            for(const option of buttons.children)option.disabled=false
+          }
+        },true)
         buttons.append(b)
       }
-      buttons.append(button('',t('Cancelar','Cancel'),()=>d.close()))
+      d.oncancel=e=>{if(d.hasAttribute('aria-busy'))e.preventDefault()}
+      buttons.append(button('',cancelLabel,()=>d.close()))
       d.append(buttons)
       d.onkeydown=e=>e.stopPropagation()
       d.onclose=()=>{if(d===dialog)dialog=null;d.remove()}
@@ -92,15 +102,18 @@
       clearBanner()
       const b=node('aside','invite')
       b.dataset.room=row.room;b.setAttribute('role','status')
-      const name=row.type==='receipt'?t('¿Lo vieron juntos?','Did you watch together?'):t('Invitación de ','Invitation from ')+row.name
-      b.append(api.icon('duo',34),button('',name,()=>open(row)),
+      const name=row.type==='receipt'?t('¿Lo viste con ','Did you watch with ')+row.name+'?':t('Invitación de ','Invitation from ')+row.name
+      const review=button('',name,()=>open(row))
+      review.append(node('small','',compound(row.item)))
+      review.setAttribute('aria-label',name+' · '+compound(row.item))
+      b.append(api.icon('duo',38),review,
         button('close',t('Ver después','Later'),()=>{ignored.add(row.room);clearBanner()}))
       document.body.append(b);banner=b
       return true
     }
     async function decline(row){
       const epoch=generation
-      const r=await request(row.type==='receipt'?'reject':'decline',{room:row.room,device:device()})
+      const r=await request(row.type==='receipt'?'reject':'decline',{room:row.room,device:NekoSharedProgress.identifier()})
       if(epoch!==generation)return
       if(!r?.ok)return fail(r)
       ignored.add(row.room);clearBanner();api.refresh()
@@ -109,22 +122,33 @@
       if(!valid(row.item))return noItem()
       if(!remember())return api.notice(t('El historial está en pausa.','Watch history is paused.'))
       const host=node('div','range'),start=node('input'),end=node('input'),total=node('input')
+      const readTime=n=>{
+        const text=n.value.trim()
+        if(!/^\d{1,5}(?::[0-5]\d){0,2}$/.test(text))return NaN
+        return text.split(':').reduce((sum,part)=>sum*60+Number(part),0)
+      }
       function field(n,name,value,readOnly=false){
         const caption=node('label','',name)
-        n.type='number';n.min='0';n.max='86399';n.inputMode='numeric';n.value=integer(value)||''
+        n.type='text';n.maxLength=8;n.value=clock(integer(value));n.spellcheck=false
+        n.onfocus=()=>n.select()
+        n.onblur=()=>{
+          const seconds=readTime(n)
+          if(Number.isFinite(seconds)&&seconds<86400)n.value=clock(seconds)
+        }
         n.readOnly=readOnly;caption.append(n);host.append(caption)
       }
-      field(start,t('Desde (s)','From (s)'),row.start||0);start.value=String(integer(row.start))
-      field(end,t('Hasta (s)','To (s)'),row.seconds||row.duration)
-      field(total,t('Duración (s)','Duration (s)'),row.duration,accept)
+      field(start,t('Desde','From'),row.start||0)
+      field(end,t('Hasta','To'),row.seconds||row.duration)
+      field(total,t('Duración','Duration'),row.duration,accept)
       const warning=node('p','warning')
-      host.append(warning)
+      warning.setAttribute('role','alert')
+      host.append(node('small','',t('Minutos y segundos (1:30) o segundos (90).','Minutes and seconds (1:30) or seconds (90).')),warning)
       const epoch=generation
       prompt(accept?t('¿Qué parte viste con ','What did you watch with ')+row.name+'?':t('La vimos juntos','We watched together'),
-        compound(row.item)+' · '+(accept?t('Confirma solo lo que viste.','Confirm only what you watched.'):
-          t('La otra persona debe confirmar antes de registrar el episodio.','The other viewer must confirm before it counts.')),
+        accept?t('Confirma solo lo que viste.','Confirm only what you watched.'):
+          t('La otra persona debe confirmar antes de registrar el episodio.','The other viewer must confirm before it counts.'),
         [[accept?t('Registrar en mi perfil','Add to my history'):t('Pedir confirmación','Ask to confirm'),async()=>{
-          const a=Number(start.value),b=Number(end.value),d=Number(total.value)
+          const a=readTime(start),b=readTime(end),d=readTime(total)
           if(!(a>=0&&a<b&&b<=d&&d<86400)){warning.textContent=t('Revisa el intervalo y la duración.','Check the times and duration.');return false}
           const r=await request(accept?'accept':'propose',{room:row.room,peer:row.peer,item:project(row.item),start:a,seconds:b,duration:d})
           if(epoch!==generation)return
@@ -135,7 +159,7 @@
           }
           if(accept){ignored.add(row.room);clearBanner()}
           api.notice(accept?t('Avance guardado.','Progress saved.'):t('Solicitud enviada.','Request sent.'));api.refresh()
-        }],...(accept?[[t('No la vi','I did not watch'),()=>decline(row)]]:[])],host)
+        },'history'],...(accept?[[t('No la vi','I did not watch'),()=>decline(row)]]:[])],host,row.item)
     }
     const retrospective=(peer,item,seconds,duration)=>edit({peer,item,seconds:seconds||item?.seconds,duration:duration||item?.duration},false)
     function undo(row){
@@ -157,9 +181,10 @@
       const at=same(selected,project(item))&&same(latestPulse,project(item))?latestPulse.seconds:seconds
       const payload={mode,peers,item:project(item),seconds:integer(at)}
       const actions=[]
-      if(remember())actions.push([t('Invitar y guardar avance','Invite and save progress'),()=>enter('start',payload,true)])
-      actions.push([t('Invitar sin guardar mi avance','Invite without saving my progress'),()=>enter('start',payload,false)])
-      prompt(mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),compound(item)+' · '+privacy,actions)
+      if(remember())actions.push([t('Invitar y guardar mi avance','Invite and save my progress'),()=>enter('start',payload,true),'history'])
+      actions.push([t('Invitar sin guardar','Invite without saving'),()=>enter('start',payload,false),'eyeOff'])
+      prompt(mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),
+        (mode==='sofa'?t('El vídeo se verá en este dispositivo. ','The video will play on this device. '):'')+privacy,actions,null,item)
     }
     function open(row){
       if(row.type==='receipt')return edit(row,true)
@@ -170,11 +195,13 @@
       const companion=row.mode==='sofa'&&(!live||latest?.live?.find(v=>v.room===row.room)?.companion)
       if(companion&&api.playing())return api.notice(t('Cierra tu vídeo para usar solo el mando.','Close your video to use the remote.'))
       const options=[]
-      if(remember())options.push([t('Guardar desde que entre','Save from when I join'),()=>enter('join',{room:row.room},true)])
-      options.push([t('Acompañar sin guardar','Join without saving'),()=>enter('join',{room:row.room},false)])
-      if(!live)options.push([t('Rechazar','Decline'),()=>decline(row)])
-      prompt(companion?t('Usar solo el mando','Use the remote only'):t('Entrar en la sala','Join room'),
-        compound(row.item)+' · '+(companion?t('Aquí no se abrirá otro vídeo. ','No second video will open. '):'')+privacy,options)
+      if(remember())options.push([t('Entrar y guardar mi avance','Join and save my progress'),()=>enter('join',{room:row.room},true),'history'])
+      options.push([t('Entrar sin guardar','Join without saving'),()=>enter('join',{room:row.room},false),'eyeOff'])
+      if(!live)options.push([t('Rechazar invitación','Decline invitation'),()=>decline(row),'close'])
+      const title=live?t('Volver a la sala','Rejoin room'):t('Ver con ','Watch with ')+row.name
+      prompt(title,(companion?t('Este dispositivo será tu mando. El vídeo seguirá en la otra pantalla. ',
+        'Use this device as a remote. The video stays on the other screen. '):'')+privacy,options,null,row.item,
+        live?undefined:t('Más tarde','Later'))
     }
 
     let latestPulse=null
@@ -196,13 +223,14 @@
         const r=await request(op,{...payload,device:id,consent:consent&&remember()})
         if(epoch!==generation)return
         if(!r?.ok||!r.state){fail(r);return false}
-        clearBanner()
+        clearBanner();dialog?.close()
         const s=current={device:id,profile:api.profile(),room:r.state,seq:0,queue:Promise.resolve(),seen:new Set(),
-          busy:0,ended:false,expanded:false,muted:false,latest:0,status:'',savedAt:0}
+          busy:0,ended:false,expanded:false,muted:false}
         const room=s.room
         s.companion=room.mode==='sofa'&&room.host!==room.me
         s.expanded=s.companion
         s.ui=mount(s)
+        render(s)
         api.refresh()
         if(!await prepare(s))return
         if(validSession(s)){render(s);schedule(s,0)}
@@ -356,6 +384,7 @@
       }
       const prior=s.pulse,wasWaiting=stalled(s)
       s.pulse=sample
+      if(sample.mode==='media'&&Number.isFinite(sample.seconds)&&!sample.seeking)s.ui.timer.textContent=clock(sample.seconds)
       if(sample.seeking&&!prior?.seeking)s.seekingAt=performance.now()
       if(sample.mode==='media'&&(!prior||prior.mode!=='media'))synchronize(s,true)
       if(wasWaiting!==stalled(s)||prior?.mode!==sample.mode||prior?.seeking&&!sample.seeking)nudge(s,85)
@@ -404,7 +433,12 @@
       generation++;opening=false;latestPulse=null;latest=null;ignored.clear();clearBanner();dialog?.close()
       if(current)finish(current)
     }
-    function show(){if(current)expand(current,true)}
+    const mini=()=>document.body.classList.contains('mini')
+    function show(){
+      if(!current)return
+      if(mini())api.mini?.()
+      expand(current,true)
+    }
     document.addEventListener('visibilitychange',()=>{
       if(!current)return
       if(document.hidden){
@@ -416,9 +450,16 @@
 
     function mount(s){
       const panel=node('aside','dock'),bar=node('div','bar'),body=node('div','body')
-      const status=node('strong','status'),title=node('b','title'),roster=node('div','roster')
+      const status=node('strong','status'),title=node('div','title'),roster=node('div','roster')
+      const phase=node('span'),timer=node('time')
+      phase.setAttribute('aria-live','polite')
+      status.append(phase,timer)
+      body.id='njw-room-controls'
       const play=button('play',t('Reproducir','Play'),()=>post(s,'control',{action:s.room.paused?'play':'pause'}))
       const chat=button('duo',t('Abrir chat y controles','Open chat and controls'),()=>expand(s,!s.expanded))
+      chat.setAttribute('aria-controls',body.id)
+      play.className='njw-play'
+      chat.className='njw-chat'
       const move=button('swing',t('Cambiar de lado','Switch sides'),()=>{
         s.left=!s.left;s.position=null;position(s)
       })
@@ -427,27 +468,44 @@
           t('Tu perfil dejará de registrar el avance.','Your profile will stop recording progress.'),
         [[t('Salir','Leave'),()=>close()]]))
       const grip=node('div','grip')
-      grip.title=t('Arrastra para mover','Drag to move')
-      grip.append(node('span','dots'),status)
+      grip.append(node('span','dots'),api.icon('duo',37),status)
       bar.append(grip,play,chat,move,quit)
-      let drag
+      let drag,moved=false
       grip.onpointerdown=e=>{
         if(s.expanded||e.button!==0)return
         const r=panel.getBoundingClientRect()
-        drag={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId}
+        moved=false
+        drag={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId,startX:e.clientX,startY:e.clientY}
         grip.setPointerCapture(e.pointerId)
       }
       grip.onpointermove=e=>{
         if(!drag||drag.id!==e.pointerId)return
+        if(!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return
+        moved=true
         s.position={x:e.clientX-drag.x,y:e.clientY-drag.y}
         position(s)
       }
       grip.onlostpointercapture=()=>drag=null
+      grip.onclick=()=>{if(!s.expanded&&!moved)expand(s,true)}
+      grip.onkeydown=e=>{
+        if(s.expanded)return
+        if(e.key==='Enter'||e.key===' '){
+          e.preventDefault();expand(s,true);chat.focus({preventScroll:true});return
+        }
+        const delta={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowDown:[0,24],ArrowUp:[0,-24]}[e.key]
+        if(!delta)return
+        e.preventDefault()
+        const rect=panel.getBoundingClientRect()
+        s.position={x:rect.left+delta[0],y:rect.top+delta[1]}
+        position(s)
+      }
       const reactionBar=node('div','palette'),second=button('more',t('Más reacciones','More reactions'),()=>{
         s.page=!s.page
         palette()
         second.focus({preventScroll:true})
       })
+      reactionBar.setAttribute('role','group')
+      reactionBar.setAttribute('aria-label',t('Reacciones','Reactions'))
       function palette(){
         const first=s.page?6:0
         second.setAttribute('aria-label',s.page?t('Reacciones anteriores','Previous reactions'):t('Más reacciones','More reactions'))
@@ -470,6 +528,7 @@
       const mute=button('eye',t('Ocultar reacciones','Hide reactions'),()=>{
         s.muted=!s.muted
         mute.replaceChildren(api.icon(s.muted?'eyeOff':'eye',20))
+        mute.setAttribute('aria-pressed',String(!s.muted))
         mute.title=s.muted?t('Mostrar reacciones','Show reactions'):t('Ocultar reacciones','Hide reactions')
         mute.setAttribute('aria-label',mute.title)
       })
@@ -480,12 +539,37 @@
       })
       const seek=button('back10',t('Pedir repetir diez segundos','Ask to replay ten seconds'),()=>post(s,'chat',{type:'again'}))
       const scene=button('bookmark',t('Marcar escena en el chat','Mark this scene in chat'),()=>post(s,'chat',{type:'scene'}))
-      actions.append(button('pause',t('Ya vuelvo','Be right back'),()=>post(s,'control',{action:'away'}),true),seek,scene,mute,credit)
+      const away=button('pause',t('Pausar y avisar que vuelvo','Pause and tell everyone I’ll be right back'),()=>post(s,'control',{action:'away'}))
+      for(const [control,label] of [[away,t('Ya vuelvo','Be back')],[seek,t('¿Otra vez?','Replay?')],
+        [scene,t('Marcar','Bookmark')],[mute,t('Reacciones','Reactions')],[credit,t('Historial','History')]]){
+        control.dataset.caption=label
+        actions.append(control)
+      }
+      mute.setAttribute('aria-pressed','true')
+      const remote=node('div','remote'),slider=node('input'),elapsed=node('span'),total=node('span')
+      slider.type='range';slider.min='0';slider.max='1';slider.step='1'
+      slider.setAttribute('aria-label',t('Posición para todos','Playback position for everyone'))
+      const preview=()=>{
+        const seconds=Number(slider.value)
+        elapsed.textContent=clock(seconds)
+        slider.setAttribute('aria-valuetext',elapsed.textContent)
+        slider.style.setProperty('--njw-value',(seconds/Number(slider.max)*100)+'%')
+      }
+      slider.oninput=()=>{s.preview=true;preview()}
+      slider.onpointercancel=()=>{s.preview=false;render(s)}
+      slider.onchange=async()=>{
+        try{await post(s,'control',{action:'seek',seconds:Number(slider.value)})}
+        finally{s.preview=false;if(validSession(s))render(s)}
+      }
+      remote.append(slider,elapsed,total)
       const log=node('div','log'),form=node('form','form'),field=node('input')
       field.maxLength=240;field.autocomplete='off';field.placeholder=t('Escribe al grupo…','Message the room…')
+      field.enterKeyHint='send'
       field.setAttribute('aria-label',field.placeholder)
       const send=button('right',t('Enviar','Send'),null)
       send.type='submit';send.onclick=null
+      send.disabled=true
+      field.oninput=()=>{send.disabled=!field.value.trim()}
       form.append(field,send)
       form.onsubmit=async e=>{
         e.preventDefault()
@@ -496,7 +580,7 @@
           const size=s.seen.size
           await post(s,'chat',{type:'chat',text})
           if(s.seen.size>size&&field.value.trim()===text)field.value=''
-        }finally{send.disabled=false}
+        }finally{send.disabled=!field.value.trim()}
       }
       log.setAttribute('role','log')
       log.setAttribute('aria-label',t('Chat temporal','Temporary chat'))
@@ -505,8 +589,10 @@
       },true)
       log.onscroll=()=>{if(log.scrollTop+log.clientHeight>=log.scrollHeight-10)update.hidden=true}
       update.hidden=true
-      body.append(title,roster,actions,vote,log,update,form)
-      panel.append(bar,reactionBar,body)
+      body.append(title,roster)
+      if(s.companion)body.append(remote)
+      body.append(actions,vote,log,update,reactionBar,form)
+      panel.append(bar,body)
       panel.setAttribute('aria-label',t('Sala compartida','Shared room'))
       panel.onkeydown=e=>{
         e.stopPropagation()
@@ -514,8 +600,17 @@
       }
       const resize=()=>position(s)
       window.addEventListener('resize',resize)
-      const ui={panel,play,chat,move,title,status,roster,body,reactionBar,log,vote,credit,update,cleanup:()=>{
-        window.removeEventListener('resize',resize);panel.remove()
+      window.addEventListener('neko-mini',resize)
+      window.visualViewport?.addEventListener('resize',resize)
+      window.visualViewport?.addEventListener('scroll',resize)
+      field.onfocus=field.onblur=resize
+      const ui={panel,play,chat,move,grip,title,phase,timer,roster,body,reactionBar,log,vote,credit,update,field,
+        slider,total,preview,cleanup:()=>{
+        window.removeEventListener('resize',resize)
+        window.removeEventListener('neko-mini',resize)
+        window.visualViewport?.removeEventListener('resize',resize)
+        window.visualViewport?.removeEventListener('scroll',resize)
+        panel.remove()
       }}
       s.ui=ui
       document.body.append(panel)
@@ -523,8 +618,8 @@
       return ui
     }
     function position(s){
-      const {panel,move}=s.ui
-      const open=s.expanded
+      const {panel,move,field}=s.ui
+      const open=s.expanded&&!mini()
       panel.classList.toggle('njw-wide',open)
       panel.classList.toggle('njw-start',!!s.left)
       document.body.classList.toggle('njw-expanded',open&&!s.companion)
@@ -532,24 +627,39 @@
       move.hidden=open&&(s.companion||innerWidth<740&&innerHeight>innerWidth)
       panel.classList.toggle('njw-companion',s.companion)
       panel.style.left='';panel.style.top='';panel.style.right=''
+      const viewport=window.visualViewport
+      const keyboard=open&&viewport&&document.activeElement===field?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0
+      panel.style.setProperty('--njw-keyboard',keyboard+'px')
+      panel.classList.toggle('njw-typing',keyboard>40)
+      if(keyboard>40)panel.style.setProperty('--njw-visible',viewport.height+'px')
       if(!open&&s.position){
-        const pad=side=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa'+side))||0
-        const safeX=pad('l')+8,top=pad('t')+8,limit=Math.max(top,innerHeight*.65-panel.offsetHeight)
         panel.style.right='auto'
-        panel.style.left=Math.round(Math.max(safeX,Math.min(innerWidth-panel.offsetWidth-pad('r')-8,s.position.x)))+'px'
-        panel.style.top=Math.round(Math.max(top,Math.min(limit,s.position.y)))+'px'
+        // The iPhone insets may themselves be max(env(...), ...), not pixels.
+        panel.style.left='clamp(calc(var(--sal,0px) + 8px), '+Math.round(s.position.x)+'px, calc(100vw - var(--sar,0px) - '+(panel.offsetWidth+8)+'px))'
+        panel.style.top='clamp(calc(var(--sat,0px) + 8px), '+Math.round(s.position.y)+'px, calc(100dvh - var(--sab,0px) - '+(panel.offsetHeight+8)+'px))'
       }
     }
     function expand(s,value){
       const u=s.ui
       s.expanded=value
       u.body.hidden=!value
+      u.grip.tabIndex=value?-1:0
+      if(value){
+        u.grip.removeAttribute('role');u.grip.removeAttribute('aria-label')
+        u.grip.removeAttribute('title')
+      }else{
+        const label=t('Abrir sala. Arrastra o usa las flechas para mover.','Open room. Drag or use arrow keys to move.')
+        u.grip.title=label
+        u.grip.setAttribute('role','button')
+        u.grip.setAttribute('aria-label',label)
+      }
       u.chat.setAttribute('aria-expanded',String(value))
       u.chat.title=value?t('Minimizar','Minimize'):t('Abrir chat y controles','Open chat and controls')
       u.chat.setAttribute('aria-label',u.chat.title)
       u.chat.replaceChildren(api.icon(value?'down':'duo',value?20:30))
-      if(value){u.chat.removeAttribute('data-unread');u.log.scrollTop=u.log.scrollHeight}
+      if(value)u.chat.removeAttribute('data-unread')
       position(s)
+      if(value)u.log.scrollTop=u.log.scrollHeight
     }
     function messages(s,r){
       const {log,chat,update}=s.ui
@@ -559,7 +669,8 @@
         if(!mine&&!s.companion&&message.at>(s.pulse?.seconds??0)+1.5)continue
         s.seen.add(message.key)
         const tail=log.scrollTop+log.clientHeight>=log.scrollHeight-15
-        const row=node('div','line'),tag=node('span','by',message.name+' · '+clock(message.at))
+        const row=node('div','line'),tag=node('span','by',message.name)
+        tag.append(node('time','',clock(message.at)))
         row.append(tag)
         if(mine)row.classList.add('njw-mine')
         if(message.type==='reaction'&&types.includes(message.text)){
@@ -583,7 +694,10 @@
         }
         log.append(row)
         if(log.childElementCount>48)log.firstChild.remove()
-        if(!mine&&!s.expanded)chat.dataset.unread='1'
+        if(!mine&&!s.expanded){
+          chat.dataset.unread='1'
+          chat.setAttribute('aria-label',t('Abrir sala con mensajes nuevos','Open room with new messages'))
+        }
         if(tail||mine)log.scrollTop=log.scrollHeight
         else update.hidden=false
       }
@@ -595,16 +709,49 @@
         edition:t('Otra edición','Different cut'),loading:t('Cargando','Loading')}
       const on=s.offline?t('Sin conexión','Offline'):reasons[r.holding]||
         (r.paused?t('En pausa','Paused'):t('Juntos','Together'))
-      const elapsed=clock(r.seconds)
-      u.status.textContent=on+' · '+elapsed
-      u.title.textContent=compound(r.item)
+      const localTime=s.pulse?.seconds
+      const elapsed=clock(!s.companion&&Number.isFinite(localTime)&&!s.pulse.seeking&&Math.abs(localTime-r.seconds)<1.5?localTime:r.seconds)
+      if(u.phase.textContent!==on)u.phase.textContent=on
+      u.timer.textContent=elapsed
+      const hints={
+        away:t('La sala espera a quien perdió la conexión.','Waiting for a viewer to reconnect.'),
+        alone:t('Enviamos tu invitación. La sala está lista.','Invitation sent. Your room is ready.'),
+        edition:t('Los vídeos tienen distinta duración. Elijan la misma edición.','The videos have different lengths. Choose the same cut.'),
+        loading:t('Seguimos cuando todos estén listos.','Playback resumes when everyone is ready.')
+      }
+      u.log.dataset.empty=s.offline?t('Intentando recuperar la conexión…','Trying to reconnect…'):hints[r.holding]||
+        t('Envía una reacción o escribe el primer mensaje.','Send a reaction or start the conversation.')
+      u.panel.classList.toggle('njw-hold',!!(s.offline||r.holding))
+      if(u.title.title!==compound(r.item)){
+        u.title.title=compound(r.item)
+        u.title.replaceChildren(node('strong','',r.item.title))
+        if(part(r.item))u.title.append(node('span','',part(r.item)))
+      }
       if(u.play.dataset.state!==String(r.paused)){
         u.play.title=r.paused?t('Reproducir para todos','Play for everyone'):t('Pausar para todos','Pause for everyone')
         u.play.setAttribute('aria-label',u.play.title)
         u.play.replaceChildren(api.icon(r.paused?'play':'pause',20));u.play.dataset.state=String(r.paused)
       }
       u.play.disabled=s.offline||!r.duration||r.holding==='edition'||r.seconds>=r.duration
-      u.roster.textContent=r.members.map(v=>v.name+(v.joined&&!v.away?'':' …')).join('  /  ')
+      const roster=r.members.map(v=>[v.id,v.name,v.joined,v.away])
+      const signature=JSON.stringify(roster)
+      if(s.roster!==signature){
+        s.roster=signature
+        u.roster.replaceChildren(...r.members.map(v=>{
+          const present=v.joined&&!v.away
+          const name=node('span',present?'present':'absent',v.name)
+          name.title=v.name+' · '+(present?t('En la sala','In the room'):v.joined?t('Reconectando','Reconnecting'):t('Invitación enviada','Invited'))
+          name.setAttribute('aria-label',name.title)
+          return name
+        }))
+      }
+      if(s.companion&&!s.preview){
+        u.slider.disabled=s.offline||!r.duration||r.holding==='edition'
+        u.slider.max=String(Math.max(1,Math.floor(r.duration)))
+        u.slider.value=String(Math.floor(r.seconds))
+        u.total.textContent=r.duration?clock(r.duration):'–:––'
+        u.preview()
+      }
       const canVote=r.duration>0&&r.seconds>=r.duration-10&&!['film','single','movie'].includes(r.item.presentation)&&
         (r.host!==r.me||valid(api.next?.(r.item)))
       u.vote.hidden=!canVote

@@ -44,7 +44,9 @@ import SwiftUI
         }
         b.onDuo={ [weak b, weak duo, weak duoWindow, weak tv] action,value in
             guard let duo else{return}
-            if ["duo","duoQuick","duoAccept"].contains(action) {
+            if ["duo","duoQuick","duoJoin","duoLink","duoAccept"].contains(action) {
+                if action=="duoJoin" {duo.previewInvitation(value as? String)}
+                if action=="duoLink" {duo.startDirected()}
                 if action=="duoAccept" && !duo.hasHouseholdInvite {return}
                 if action=="duoQuick" {duo.startTogether()}
                 if action=="duoAccept" {duo.acceptHousehold()}

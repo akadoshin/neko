@@ -3,7 +3,7 @@
 .nsx-social{
   --nsx-space:clamp(16px,3.6vw,28px);--nsx-top:var(--sat,0px);--nsx-bottom:var(--sab,0px);
   position:fixed;z-index:2001;inset:0;padding:0;overflow:hidden;
-  width:min(620px,94vw);height:fit-content;max-height:min(800px,90dvh);
+  width:min(620px,94vw);max-width:none;height:fit-content;max-height:min(800px,90dvh);
   margin:auto;border:1px solid #ffffff2b;border-radius:19px;background:#17171d;
   box-shadow:0 22px 92px #000a;font:1rem/1.42 -apple-system,BlinkMacSystemFont,sans-serif;
   text-align:left;isolation:isolate
@@ -53,7 +53,7 @@
 }
 .nsx-social .nsx-field:focus{outline:none;border-color:var(--nsx-accent)}
 .nsx-social .nsx-search{gap:12px;color:var(--nsx-dim)}
-.nsx-social .nsx-qr img{max-width:min(192px,80%);height:auto;margin:12px auto;border-radius:9px}
+
 .nsx-social .nsx-tabs{gap:6px;flex:none;flex-wrap:wrap;border-bottom:1px solid var(--nsx-rule)}
 .nsx-social>.nsx-tabs{padding:0 calc(var(--nsx-space) - 9px)}
 .nsx-tabs .nsx-tab{position:relative;border-radius:0;flex:none;color:var(--nsx-dim);background:none;min-height:47px}
@@ -138,5 +138,99 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   .nsx-social .nsx-line>.nsx-action{max-width:38%;flex-shrink:1}
   .nsx-social .nsx-line>.nsx-action .glyph-duo{display:none}
   .nsx-social .nsx-person>.neko-avatar{width:34px;height:34px}
+}
+/* The header is a single navigation row. Secondary sheets keep their title
+   and a back button instead, including when opened from a friend link. */
+.nsx-social .nsx-sr{position:absolute;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px}
+.nsx-social.nsx-top .nsx-head{padding-block:8px;gap:15px}
+.nsx-social.nsx-top .nsx-head::before{inset-inline-start:71%;opacity:.22}
+.nsx-social .nsx-head .nsx-tabs{border:0;gap:5px;flex:1;flex-wrap:nowrap}
+.nsx-social .nsx-head .nsx-tab{flex:0 1 auto;min-width:0;overflow-wrap:normal;padding:7px 11px;min-height:44px;font-size:1.02rem;letter-spacing:-.025em}
+.nsx-social .nsx-head .nsx-tab[aria-pressed=true]::after{bottom:-5px}
+.nsx-social .nsx-count{color:var(--nsx-accent);font-weight:800;font-size:.85rem}
+.nsx-social .nsx-route{display:inline-flex;gap:9px;align-items:center;line-height:1.35;min-width:0;padding:6px 7px;font-size:.94rem}
+.nsx-route>.glyph{color:var(--nsx-accent)}
+.nsx-social .nsx-intro{display:flex;align-items:center;gap:16px;padding:8px 0}
+.nsx-social .nsx-intro .nsx-info small{font-size:.95rem;line-height:1.43}
+.nsx-social .nsx-intro .nsx-info strong,.nsx-social .nsx-line>.nsx-section{font-size:1.15rem;letter-spacing:-.03em}
+.nsx-social .nsx-line>.nsx-section{flex:1;font-weight:730}
+.nsx-social .nsx-roomTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,192px),1fr));gap:3px}
+.nsx-social .nsx-pending{display:flex;gap:12px;width:100%;align-items:center;padding-block:9px;color:var(--nsx-accent)}
+.nsx-social .nsx-pending .nsx-info strong{color:var(--nsx-mint)}
+.nsx-social .nsx-pending .neko-avatar{border-radius:9px;transform:rotate(-3deg)}
+.nsx-social .nsx-roster{margin-top:4px}
+.nsx-social .nsx-roster .nsx-entry{padding:9px 0}
+.nsx-social .nsx-roster .nsx-entry:last-child{padding-bottom:0}
+.nsx-social .nsx-roster .nsx-person{gap:12px}
+.nsx-social .nsx-roster .nsx-person .nsx-info small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsx-social .nsx-roster .nsx-person .nsx-info strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nsx-social .nsx-roster .nsx-person:hover .nsx-info strong{color:var(--nsx-mint)}
+.nsx-social .nsx-roster .nsx-person:hover .neko-avatar{transform:rotate(3deg)}
+.nsx-social .nsx-roster .nsx-line>.nsx-action{background:none;padding-inline:7px}
+.nsx-social .nsx-roster .nsx-line>.nsx-action:hover{background:#ffffff12}
+.nsx-social .nsx-roster .nsx-mini:not([aria-pressed=true]) .glyph{fill:none;stroke:currentColor;stroke-width:1.75}
+.nsx-social .nsx-roster .nsx-mini:not([aria-pressed=true]) path{fill:transparent;stroke:currentColor;stroke-width:1.65}
+.nsx-social .nsx-fieldTitle{display:block;font-size:1.05rem;font-weight:700;letter-spacing:-.025em}
+.nsx-social .nsx-inputRow{display:flex;align-items:center;gap:6px;margin-top:7px}
+.nsx-social .nsx-inputRow .nsx-mini{background:#ffffff09;color:var(--nsx-paper)}
+.nsx-social .nsx-field[aria-invalid=true]{border-color:#ff9ea8}
+.nsx-social .nsx-idSheet{display:grid;justify-items:center;gap:14px;text-align:center;padding:4px 0 14px;border-bottom:1px solid var(--nsx-rule)}
+.nsx-social .nsx-idSheet .nsx-line{width:fit-content;max-width:100%;text-align:left}
+.nsx-social .nsx-idSheet .neko-avatar{border-radius:8px}
+.nsx-social .nsx-idSheet .nsx-desc{max-width:36ch}
+.nsx-social .nsx-qr{display:grid;justify-items:center;width:min(206px,78%,33dvh);aspect-ratio:1;background:white;border-radius:10px;padding:10px}
+.nsx-social .nsx-qr img{width:100%;max-width:none;height:auto;display:block;margin:0;image-rendering:pixelated;object-fit:contain;border-radius:0}
+.nsx-social .nsx-idValue{display:flex;align-items:center;gap:10px;padding-inline:8px;font:bold 1.36rem/1.15 ui-monospace,monospace;letter-spacing:.04em}
+.nsx-social .nsx-idValue svg{order:1;color:var(--nsx-mint)}
+/* The profile and its QR form the two halves of one concert ticket. */
+.nsx-passport{
+  --stub:68px;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;
+  display:flex;align-items:stretch;background:#25252e;
+  background-image:radial-gradient(#ffffff14 .8px,transparent 1px);
+  background-size:5px 5px
+}
+.nsx-passport::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#24242c 39%,#24242c66 87%,transparent)}
+.nsx-passport::after{content:"";position:absolute;inset:0 var(--stub) 0 auto;width:12px;transform:translateX(50%);
+  background:radial-gradient(circle at center top,#17171d 5px,transparent 5.5px),radial-gradient(circle at center bottom,#17171d 5px,transparent 5.5px),
+    repeating-linear-gradient(transparent 0 4px,#fff4 4px 7px) center/1px 100% no-repeat;pointer-events:none}
+.nsx-social .nsx-myCode{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:14px}
+.nsx-social .nsx-myCode .neko-avatar{transform:rotate(-3deg);border-radius:9px}
+.nsx-social .nsx-myCode>.glyph-copy{margin-left:auto;color:var(--nsx-dim)}
+.nsx-codeText{display:grid;min-width:0;gap:3px}
+.nsx-codeText>span{font-size:.9rem;font-weight:560;color:var(--nsx-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsx-codeText>strong{font:730 1.22rem/1.22 ui-monospace,monospace;letter-spacing:.055em;white-space:nowrap;font-variant-ligatures:none}
+.nsx-social .nsx-passport>.nsx-mini{width:var(--stub);color:var(--nsx-paper)}
+.nsx-social .nsx-passport>.nsx-mini svg{width:26px;height:26px}
+.nsx-social .nsx-myCode:hover>.glyph-copy,.nsx-social .nsx-passport>.nsx-mini:hover{color:var(--nsx-mint)}
+@media(max-width:535px){
+  .nsx-social.nsx-top .nsx-head{gap:6px;padding-inline:10px 6px;padding-block:5px}
+  .nsx-social .nsx-head .nsx-tabs{gap:0;justify-content:space-evenly}
+  .nsx-social .nsx-head .nsx-tab{padding-inline:6px;letter-spacing:-.03em;font-size:.96rem}
+  .nsx-social .nsx-head .nsx-tab[aria-pressed=true]::after{bottom:-3px}
+  .nsx-social .nsx-head>.glyph-duo{width:32px}
+  .nsx-passport{--stub:56px}
+  .nsx-social .nsx-myCode{gap:10px;padding:11px}
+  .nsx-social .nsx-myCode .neko-avatar{width:40px;height:40px}
+  .nsx-codeText>strong{font-size:1.08rem}
+  .nsx-social .nsx-roster .nsx-person{gap:9px}
+}
+@media(max-width:405px){
+  .nsx-social.nsx-top .nsx-head>.glyph-duo{display:none}
+  .nsx-social .nsx-head .nsx-tab{font-size:.91rem;gap:3px;padding-inline:4px}
+  .nsx-social .nsx-line>.nsx-section{font-size:1.02rem}
+  .nsx-social .nsx-myCode{gap:8px;padding:9px}
+  .nsx-codeText>strong{font-size:clamp(.87rem,4.1vw,1.04rem);letter-spacing:.025em}
+  .nsx-social .nsx-myCode .neko-avatar{width:36px;height:36px}
+  .nsx-passport{--stub:48px}
+  .nsx-social .nsx-roomTools{grid-template-columns:1fr}
+}
+@media(max-width:349px){
+  .nsx-social.nsx-top .nsx-head{padding-inline:6px 3px;gap:1px}
+  .nsx-social .nsx-head .nsx-tab{font-size:.87rem;padding-inline:3px}
+  .nsx-social .nsx-roster .nsx-info small{line-height:1.26;white-space:normal;overflow-wrap:break-word}
+}
+@media(prefers-reduced-motion:no-preference){
+  .nsx-social .nsx-roster .neko-avatar,.nsx-social .nsx-passport .glyph{transition:transform .25s var(--ease,ease),color .2s}
+  .nsx-social .nsx-passport>.nsx-mini:hover svg{transform:rotate(-5deg) scale(1.07)}
 }
 @media(prefers-reduced-motion:reduce){.nsx-social[open],.nsx-banner{animation:none}}

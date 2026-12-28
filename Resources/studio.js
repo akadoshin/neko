@@ -302,7 +302,7 @@
         add.prepend(ink)
         grid.append(add)
       }
-      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Cuenta y perfiles compartidos','Account & shared profiles'),()=>{close();api.openAccount()},'platforms',18))
+      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Mi cuenta y dispositivos','My account & devices'),()=>{close();api.openAccount()},'platforms',18))
       function paint(){
         grid.classList.toggle('ns-modifying',modifying)
         heading.textContent=modifying?copy('¿A quién quieres editar?','Which profile do you want to edit?'):copy('¿Quién va a ver anime?','Who’s watching?')

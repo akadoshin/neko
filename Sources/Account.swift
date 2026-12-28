@@ -10,10 +10,12 @@ import AppKit
 enum AccountFailure: String, LocalizedError {
     case changed, busy, missing, key, storage, invalid, conflict, offline, rate, limit, revoked
 
-    case choose, duplicate, full, name, mapped, household
+    case choose, duplicate, full, name, mapped, household, pairExpired, pairMismatch
 
     var errorDescription: String? {
         switch self {
+        case .pairExpired: return NekoLanguage.isEnglish ? "This device code is unavailable. Start again on the new device." : "Este código de dispositivo ya no está disponible. Inicia de nuevo en el dispositivo nuevo."
+        case .pairMismatch: return NekoLanguage.isEnglish ? "The numbers didn't match. Pairing was cancelled." : "Los números no coinciden. Se canceló la vinculación."
         case .choose: return NekoLanguage.isEnglish ? "Choose whose profile to link." : "Elige el perfil que quieres vincular."
         case .duplicate: return NekoLanguage.text("Another profile already has this name.")
         case .full: return NekoLanguage.text("You can have up to eight profiles.")
@@ -36,8 +38,8 @@ enum AccountFailure: String, LocalizedError {
     var result: [String: Any] { ["ok":false, "code":rawValue, "message":localizedDescription] }
 }
 
-// The recovery key never goes over the network. Separate HKDF contexts for
-// authenticating to the server and encrypting snapshots on the device.
+// The recovery key never goes to the server in plaintext. Server authentication,
+// snapshot encryption and trusted-device transfers use separate key material.
 private struct AccountKey {
     let secret: Data
     private static let prefix = "neko1-"
@@ -338,6 +340,43 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         let deleted: Bool?
     }
 
+    struct PairReply: Decodable {
+        let state: String
+        let expiresAt: Int?
+        let commit: String?
+        let publicKey: String?
+        let box: String?
+    }
+
+    func pair(_ endpoint: URL, _ fields: [String:String], bearer: String?) async throws -> PairReply {
+        let url=endpoint.deletingLastPathComponent().appendingPathComponent("pair")
+        var request=URLRequest(url:url)
+        request.httpMethod="POST"
+        request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+        request.setValue("no-store", forHTTPHeaderField:"Cache-Control")
+        if let bearer {request.setValue("Bearer "+bearer,forHTTPHeaderField:"Authorization")}
+        request.httpBody=try JSONEncoder().encode(fields)
+        let (stream,response)=try await session.bytes(for:request,delegate:self)
+        defer {stream.task.cancel()}
+        guard let reply=response as? HTTPURLResponse,reply.url==url,reply.mimeType=="application/json",
+              reply.expectedContentLength<=1024 else {throw AccountFailure.invalid}
+        switch reply.statusCode {
+        case 200:break
+        case 401:throw AccountFailure.revoked
+        case 409,410:throw AccountFailure.pairExpired
+        case 429:throw AccountFailure.rate
+        case 400:throw AccountFailure.invalid
+        default:throw AccountFailure.offline
+        }
+        var data=Data()
+        for try await byte in stream {
+            guard data.count<1024 else{throw AccountFailure.invalid}
+            data.append(byte)
+        }
+        guard let value=try? JSONDecoder().decode(PairReply.self,from:data) else{throw AccountFailure.invalid}
+        return value
+    }
+
     func send(_ endpoint: URL, _ method: String, _ key: AccountKey, revision: Int? = nil,
               box: Data? = nil, scope: String? = nil, eraseAll: Bool = false) async throws -> Reply? {
         var request = URLRequest(url:endpoint)
@@ -375,11 +414,111 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
     }
 }
 
+// Session keys live only for a single pairing. Both peers commit before
+// revealing their public keys. The short code only locates the relay object.
+// The six verification digits and the wrapping key use distinct HKDF labels.
+@MainActor private final class DevicePairing {
+    private static let alphabet=Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+    private static let domain="Neko.pair.v1/"
+    let profile:String
+    let slot:UUID?
+    let code:String
+    let bearer:String?
+    var owner:Bool {slot != nil}
+    let deadline=ContinuousClock.now.advanced(by:.seconds(300))
+    var expiresAt=0
+    var peerCommit:String?
+    var proof:Proof?
+    var received:AccountKey?
+    var choices=Set<String>()
+    var opened=false
+    private let ticket=SymmetricKey(size:.bits256).withUnsafeBytes{Data($0).base64EncodedString()}
+    private let key=Curve25519.KeyAgreement.PrivateKey()
+    var publicKey:String {key.publicKey.rawRepresentation.base64EncodedString()}
+
+    struct Proof {
+        let peer:String
+        let digits:String
+        let context:Data
+        let wrapping:SymmetricKey
+
+        func wrap(_ key:AccountKey)throws->String {
+            guard let box=try AES.GCM.seal(key.secret,using:wrapping,authenticating:context).combined,
+                  box.count==60 else{throw AccountFailure.invalid}
+            return box.base64EncodedString()
+        }
+        func unwrap(_ text:String?)throws->AccountKey {
+            guard let text,let bytes=Data(base64Encoded:text),bytes.count==60,
+                  let box=try? AES.GCM.SealedBox(combined:bytes),
+                  let secret=try? AES.GCM.open(box,using:wrapping,authenticating:context),secret.count==32
+            else{throw AccountFailure.pairMismatch}
+            return try AccountKey(secret:secret)
+        }
+    }
+
+    init(profile:String,slot:UUID?,bearer:String?,input:String?)throws{
+        self.profile=profile
+        self.slot=slot
+        self.bearer=bearer
+        if slot != nil{
+            guard let input,input.utf8.count<=24,input.utf8.allSatisfy({$0<128})else{throw AccountFailure.pairExpired}
+            let code=input.uppercased().filter{$0 != "-" && $0 != " "}
+            guard code.count==8,code.allSatisfy({Self.alphabet.contains($0)})else{throw AccountFailure.pairExpired}
+            self.code=code
+        }else{
+            var rng=SystemRandomNumberGenerator()
+            code=String((0..<8).map{_ in Self.alphabet[Int.random(in:Self.alphabet.indices,using:&rng)]})
+        }
+    }
+
+    private func commitment(_ data:String,owner:Bool)->String {
+        let text=Self.domain+(owner ? "owner":"device")+"/"+code+"/"+data
+        return Data(SHA256.hash(data:Data(text.utf8))).base64EncodedString()
+    }
+    func request(_ op:String,box:String?=nil)->[String:String] {
+        var fields=["op":op,"code":code,"ticket":ticket]
+        if op=="start" || op=="join"{fields["commit"]=commitment(publicKey,owner:owner)}
+        if op=="open"{fields["publicKey"]=publicKey}
+        if let box{fields["box"]=box}
+        return fields
+    }
+
+    func verify(_ reply:AccountTransport.PairReply)throws{
+        guard let peer=reply.publicKey,peer != publicKey,let raw=Data(base64Encoded:peer),
+              raw.count==32,raw.base64EncodedString()==peer,
+              let digest=reply.commit,digest==commitment(peer,owner:!owner),
+              peerCommit==nil || peerCommit==digest,proof==nil || proof?.peer==peer
+        else{throw AccountFailure.pairMismatch}
+        if proof != nil{return}
+        let keys=owner ? [peer,publicKey]:[publicKey,peer]
+        let context=Data((Self.domain+code+"/"+keys.joined(separator:"/")).utf8)
+        guard let other=try? Curve25519.KeyAgreement.PublicKey(rawRepresentation:raw),
+              let shared=try? key.sharedSecretFromKeyAgreement(with:other) else{throw AccountFailure.pairMismatch}
+        func derive(_ label:String)->SymmetricKey{
+            shared.hkdfDerivedSymmetricKey(using:SHA256.self,salt:context,sharedInfo:Data((Self.domain+label).utf8),outputByteCount:32)
+        }
+        let value=derive("verification").withUnsafeBytes {bytes in
+            bytes.prefix(4).reduce(UInt32(0)){($0 << 8) | UInt32($1)}
+        }
+        let digits=String(("000000"+String(value%1_000_000)).suffix(6))
+        proof=Proof(peer:peer,digits:digits,context:context,wrapping:derive("wrap"))
+        peerCommit=digest
+    }
+    func status(_ state:String)->[String:Any] {
+        var row:[String:Any]=["ok":true,"pairState":state,"expiresAt":expiresAt]
+        if state=="waiting" && !owner{row["code"]=code}
+        if state=="checking"{row["digits"]=proof?.digits}
+        return row
+    }
+}
+
 @MainActor final class NekoAccount {
     private let endpoint: URL
     private let vault: AccountVault
     private let defaults: UserDefaults
     private var operation: UUID?
+    private var pairing: DevicePairing?
+    private var pairExpiry: Task<Void,Never>?
     private struct Pending {
         let slot: UUID
         let revision: Int
@@ -401,6 +540,127 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         vault = AccountVault(service:service,directory:directory)
     }
     #endif
+
+    @discardableResult private func discardPair(cancel:Bool=true)->Task<Void,Never>? {
+        pairExpiry?.cancel()
+        pairExpiry=nil
+        guard let session=pairing else{return nil}
+        pairing=nil
+        guard cancel else{return nil}
+        let body=session.request("cancel"),token=session.bearer,url=endpoint
+        return Task {
+            _=try? await AccountTransport.shared.pair(url,body,bearer:token)
+        }
+    }
+
+    private func pairAction(_ action:String,object:[String:Any],profile:String,start:Link?,
+                            check:@MainActor () throws->Void)async throws->[String:Any] {
+        let session:DevicePairing
+        let beginning=action=="pairStart" || action=="pairJoin"
+        if beginning {
+            guard (action=="pairJoin") == (start != nil) else {
+                throw start==nil ? AccountFailure.missing:AccountFailure.busy
+            }
+            let token=try start.map{try read($0).token}
+            session=try DevicePairing(profile:profile,slot:start?.slot,bearer:token,input:object["code"] as? String)
+            discardPair()
+            pairing=session
+            pairExpiry=Task { [weak self,weak session] in
+                do{try await Task.sleep(for:.seconds(300))}catch{return}
+                if let self,let session,self.pairing===session {self.discardPair(cancel:false)}
+            }
+        }else{
+            guard let active=pairing,active.profile==profile,active.slot==start?.slot else{throw AccountFailure.pairExpired}
+            session=active
+        }
+        func live()throws {
+            try check()
+            guard self.pairing===session,ContinuousClock.now<session.deadline else{throw AccountFailure.pairExpired}
+        }
+        func call(_ op:String,box:String?=nil)async throws->AccountTransport.PairReply {
+            try live()
+            let reply=try await AccountTransport.shared.pair(endpoint,session.request(op,box:box),bearer:session.bearer)
+            try live()
+            return reply
+        }
+        do{
+            if beginning {
+                let first=try await call(session.owner ? "join":"start")
+                guard first.state=="waiting",let expiry=first.expiresAt,expiry>0 else{throw AccountFailure.invalid}
+                session.expiresAt=expiry
+                if session.owner {
+                    guard let digest=first.commit,Data(base64Encoded:digest)?.count==32 else{throw AccountFailure.invalid}
+                    session.peerCommit=digest
+                    let opened=try await call("open")
+                    guard opened.state=="waiting" || opened.state=="checking" else{throw AccountFailure.invalid}
+                    session.opened=true
+                }
+                return session.status("waiting")
+            }
+            try live()
+            if action=="pairApprove"{
+                guard let start,let proof=session.proof,session.owner,session.opened,
+                      object["confirm"] as? Bool==true,object["digits"] as? String==proof.digits
+                else{throw AccountFailure.pairMismatch}
+                let key=try read(start)
+                var directory=try await roster(key)
+                try live()
+                // Upgrade a pre-household account only after explicit approval.
+                if directory==nil,start.family==nil,start.memberID=="main"{
+                    let first=try Household.Member(id:"main",request:object)
+                    directory=try await writeRoster([first],revision:0,key:key)
+                    try live()
+                }
+                guard directory?.members.contains(where:{$0.id==start.memberID})==true else{throw AccountFailure.revoked}
+                let result=try await call("approve",box:proof.wrap(key))
+                guard result.state=="approved" else{throw AccountFailure.invalid}
+                if start.family==nil {bind(profile,slot:start.slot,key:key,memberID:start.memberID)}
+                discardPair(cancel:false)
+                return session.status("approved")
+            }
+            if action=="pairSelect" {
+                guard !session.owner,let key=session.received,let member=object["memberID"] as? String,
+                      session.choices.contains(member) else{throw AccountFailure.choose}
+                let result=try await householdAction("selectMember",object:["memberID":member],profile:profile,
+                                                     start:nil,approvedKey:key,check:live)
+                discardPair(cancel:false)
+                return result
+            }
+            if session.received==nil {
+                let reply=try await call("poll")
+                switch reply.state{
+                case "waiting":return session.status("waiting")
+                case "checking":
+                    try session.verify(reply)
+                    if !session.opened{
+                        // Reveal only after pinning and validating the other public key.
+                        let opened=try await call("open")
+                        guard opened.state=="checking" else{throw AccountFailure.invalid}
+                        try session.verify(opened)
+                        session.opened=true
+                    }
+                    return session.status("checking")
+                case "approved":
+                    guard !session.owner,session.opened,let proof=session.proof else{throw AccountFailure.invalid}
+                    session.received=try proof.unwrap(reply.box)
+                default:throw AccountFailure.invalid
+                }
+            }
+            guard let key=session.received,let directory=try await roster(key) else{throw AccountFailure.invalid}
+            try live()
+            session.choices=Set(directory.members.map(\.id))
+            let info=directoryResult(directory,key:key,profile:profile)
+            var result=session.status("choose")
+            result["members"]=info["members"]
+            return result
+        }catch{
+            let kind=error as? AccountFailure
+            let retryable = !beginning && (kind == .choose || kind == .mapped || kind == .rate ||
+                kind == .offline || error is URLError || kind == .storage)
+            if pairing===session && !retryable {await discardPair()?.value}
+            throw error
+        }
+    }
 
     private func reference(_ profile: String) -> String { "profile."+profile+".account.v1" }
 
@@ -463,11 +723,13 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
     }
 
     func reset() {
+        _=discardPair()
         pending = nil
         operation = nil
     }
 
     func forget(_ profile: String) throws {
+        if pairing?.profile==profile {_=discardPair()}
         guard let id = slot(profile) else { return }
         try vault.forget(id)
         if pending?.slot == id { pending = nil }
@@ -633,6 +895,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
     }
 
     private func householdAction(_ action: String, object: [String:Any], profile: String, start: Link?,
+                                 approvedKey: AccountKey? = nil,
                                  check: @MainActor () throws -> Void) async throws -> [String:Any] {
         let attaching = action == "addMember" || action == "selectMember"
         guard !attaching || start == nil else { throw AccountFailure.busy }
@@ -640,7 +903,9 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         let sourceLink = source.flatMap(binding)
         let recovery = object["key"] as? String
         let key: AccountKey
-        if let start {
+        if let approvedKey,action=="selectMember",start==nil {
+            key=approvedKey
+        } else if let start {
             key = try read(start)
         } else if !attaching && action != "members" {
             throw AccountFailure.missing
@@ -704,8 +969,8 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
 
     // Import missing members only by explicit request. A newly linked profile
     // fetches its library on first selection, never overwriting a namesake.
-    func importMembers(profiles: ProfileStore, current: @MainActor () -> Bool) async throws -> [String:Any] {
-        try await addProfiles(nil,profiles:profiles,current:current)
+    func importMembers(profiles: ProfileStore, memberIDs: [String]? = nil, current: @MainActor () -> Bool) async throws -> [String:Any] {
+        try await addProfiles(nil,profiles:profiles,memberIDs:memberIDs,current:current)
     }
 
     func createMember(_ request: [String:Any], profiles: ProfileStore,
@@ -714,7 +979,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         return try await addProfiles(new,profiles:profiles,current:current)
     }
 
-    private func addProfiles(_ new: Household.Member?, profiles: ProfileStore,
+    private func addProfiles(_ new: Household.Member?, profiles: ProfileStore, memberIDs:[String]? = nil,
                              current: @MainActor () -> Bool) async throws -> [String:Any] {
         let profile = profiles.id
         guard current() else { throw AccountFailure.changed }
@@ -738,7 +1003,10 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             try validate()
             missing = [new]
         } else {
-            missing = directory.members.filter { !mapped.contains($0.id) }
+            let selected=memberIDs ?? directory.members.map(\.id)
+            guard selected.count<=8,Set(selected).count==selected.count,
+                  Set(selected).isSubset(of:Set(directory.members.map(\.id))) else{throw AccountFailure.invalid}
+            missing = directory.members.filter { !mapped.contains($0.id) && selected.contains($0.id) }
         }
         let added: Int
         do {
@@ -770,6 +1038,10 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
 
     func handle(_ object: [String:Any], profile: String, current: @MainActor () -> Bool) async -> [String:Any] {
         guard current() else { return AccountFailure.changed.result }
+        if object["action"] as? String=="pairCancel" {
+            if pairing?.profile==profile {await discardPair()?.value}
+            return ["ok":true,"pairState":"cancelled"]
+        }
         guard operation == nil else { return AccountFailure.busy.result }
         let ticket = UUID()
         operation = ticket
@@ -785,6 +1057,11 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             guard let action = object["action"] as? String else { throw AccountFailure.invalid }
             let http = AccountTransport.shared
             if action == "status" { return status(profile) }
+            if ["pairStart","pairJoin","pairPoll","pairApprove","pairSelect"].contains(action) {
+                return try await pairAction(action,object:object,profile:profile,start:start,check:check)
+            }
+            if ["create","link","addMember","selectMember","unlink","erase"].contains(action),
+               pairing?.profile==profile { _=discardPair() }
             if action == "create" || action == "link" {
                 guard start == nil else { throw AccountFailure.busy }
                 return try await join(object,profile:profile,create:action == "create",check:check)

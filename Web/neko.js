@@ -1,5 +1,16 @@
 (() => {
   "use strict"
+  // Remove the private fragment before locale routing, sharing or analytics.
+  // Keep the code in this page's closure and never forward the input URL.
+  function consumeFriend(){
+    const raw=location.hash
+    if(!/^#friend/i.test(raw))return null
+    document.documentElement.dataset.friendVisit=''
+    try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+    const match=/^#friend\/([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}|[a-f0-9]{32})$/i.exec(raw)
+    return match?match[1].toUpperCase():''
+  }
+  let friendCode=consumeFriend()
   const $ = (s, root = document) => root.querySelector(s)
   const all = (s, root = document) => [...root.querySelectorAll(s)]
   const storageKey = 'neko.site.language'
@@ -131,6 +142,58 @@
     }
   }
   if (!$('#principal')) return
+  const friend=$('#friend')
+  if(friend){
+    const hero=friend.closest('.hero'),copy=$('.copy',hero),code=$('#friend-code')
+    const status=$('#friend-status'),open=$('#friend-open')
+    function showFriend(){
+      const active=friendCode!==null
+      copy.hidden=active
+      friend.hidden=!active
+      hero.setAttribute('aria-labelledby',active?'friend-title':'lema')
+      status.textContent=''
+      code.textContent=friendCode||''
+      $('#friend-tools').hidden=!friendCode
+      $('#friend-title').textContent=friendCode?t('¿Nos agregamos?','Let’s be friends.'):t('Enlace incompleto','Invalid link')
+      $('#friend-note').textContent=friendCode?
+        t('Envía tu solicitud desde Neko. Cuando la otra persona la acepte, podrán compartir listas y ver anime juntos.',
+          'Send a friend request in Neko. Once they accept, you can share lists and watch anime together.'):
+        t('Pide a tu amigo que vuelva a compartir su enlace desde Neko.','Ask your friend to share their link again from Neko.')
+      $('#friend-get').href=deviceIsPhone?'#iphone':'#descargas'
+    }
+    localize(showFriend)
+    window.addEventListener('hashchange',event=>{
+      const next=consumeFriend()
+      if(next===null)return
+      // Other hash listeners would otherwise receive the unredacted newURL.
+      event.stopImmediatePropagation()
+      friendCode=next
+      showFriend()
+      $('#friend-title').focus()
+    },true)
+    open.onclick=()=>{
+      if(!friendCode)return
+      status.textContent=t('Si no se abre, copia el código y pégalo en Amigos.','If the app doesn’t open, copy the code and paste it in Friends.')
+      try{location.assign('neko-pocket://friend/'+friendCode)}catch{}
+    }
+    $('#friend-copy').onclick=async()=>{
+      const current=friendCode
+      if(!current)return
+      try{
+        await navigator.clipboard.writeText(current)
+        if(friendCode===current)status.textContent=t('Código copiado. Pégalo en Amigos.','Code copied. Paste it in Friends.')
+      }catch{
+        if(friendCode!==current)return
+        window.getSelection()?.selectAllChildren(code)
+        status.textContent=t('Copia el código seleccionado y pégalo en Amigos.','Copy the selected code and paste it in Friends.')
+      }
+    }
+    $('#friend-close').onclick=()=>{
+      friendCode=null
+      showFriend()
+      $('#quick').focus({preventScroll:true})
+    }
+  }
   if (deviceIsPhone) {
     const quick = $('#quick')
     quick.removeAttribute('download')

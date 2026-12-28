@@ -203,6 +203,7 @@
     const available=()=>current()&&!env.document.hidden&&!api.busy?.()
     let info={linked:false,household:false,sources:[],ready:false,busy:false,updated:0,message:'',code:''}
     let generation=0,failures=0,timer=0,dirty=false,disposed=false,pendingSave=false,checked=false
+    let pairing=false
     const listeners=new Set()
     function notify(changes){
       info={...info,...changes}
@@ -218,11 +219,26 @@
       if(!result?.ok)throw error(result?.code||'invalid',result?.message||uiText('No se pudo completar la operación.'))
       return result
     }
+    // A rendezvous is not a sync operation. Polling must not invalidate the
+    // merge baseline or overwrite linked, dirty, and last-sync state.
+    async function pair(action,fields={}){
+      if(!['pairStart','pairJoin','pairPoll','pairApprove','pairCancel'].includes(action))
+        throw error('invalid',uiText('No se pudo completar la operación.'))
+      pairing=action!=='pairCancel'
+      try{
+        const result=await send(action,{...fields,action,session,profileID})
+        if(result.pairState==='approved')pairing=false
+        return result
+      }finally{
+        if(!pairing&&info.linked&&!info.busy)plan(1800)
+      }
+    }
     function plan(ms){
       env.clearTimeout(timer)
       if(!current()||disposed||env.document.hidden)return
       if(info.ready&&!info.linked)return
       timer=env.setTimeout(()=>{
+        if(pairing){plan(3000);return}
         if(!available()||info.busy){plan(15000);return}
         run(info.ready?'sync':'status',{},true)
       },ms)
@@ -280,6 +296,7 @@
       try{
         if(action!=='sync'){
           const result=await send(action,fields)
+          if(action==='pairSelect')pairing=false
           if(action==='reveal')return result.key
           if(action==='copy'){notify({message:uiText('Clave copiada. Guárdala en un lugar privado.')});return}
           if(result.profileBook){
@@ -309,7 +326,10 @@
           return
         }
         failures=0
-        notify({updated:Date.now(),message:action==='create'?uiText('Cuenta creada. Guarda tu clave para conectar otro equipo.'):['link','selectMember','addMember'].includes(action)?uiText('Perfil vinculado y sincronizado.'):''})
+        const connected=['link','selectMember','pairSelect','addMember'].includes(action)
+        const created=env.NekoLocale?.english?'Sync enabled. Keep a private backup of your recovery key.':
+          'Sincronización activa. Guarda una copia privada de tu clave de recuperación.'
+        notify({updated:Date.now(),message:action==='create'?created:connected?uiText('Perfil vinculado y sincronizado.'):''})
         if(dirty)next=3000
       }catch(e){
         next=Math.min(900000,15000*2**Math.min(failures++,6))
@@ -338,7 +358,7 @@
     env.addEventListener('online',resume)
     env.addEventListener('focus',resume)
     run('status')
-    return {run,changed,resume,stop,get status(){return info},subscribe(fn){listeners.add(fn);fn(info);return ()=>listeners.delete(fn)}}
+    return {run,pair,changed,resume,stop,get status(){return info},subscribe(fn){listeners.add(fn);fn(info);return ()=>listeners.delete(fn)}}
   }
   globalThis.NekoAccount=Object.freeze({capture,combine,encode,decode,transaction,apply,connect})
 })()
