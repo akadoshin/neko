@@ -4740,7 +4740,7 @@
     search:submitTitle,export:content=>{if(new TextEncoder().encode(content).length<6000000)post('exportJournal',content);else alertUser(uiText('El perfil es demasiado grande para exportarlo.'))},
     refresh:()=>{clearPreparations();reloadHomeRows();syncProgress();if(route==='saved')library()},
     ask:(text,row)=>studio.open('chat',text,row)})
-  studio=NekoStudio.create({el,btn,icon,openAccount:()=>journal.open(null,null,true),selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
+  studio=NekoStudio.create({el,btn,icon,account:()=>account,openAccount:()=>journal.open(null,null,true),selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
     play:item=>playItem(item),data:()=>data,notice:alertUser,timeline:syncTimeline,updateRadar,busy:()=>!!(player||channelSession),
     prepare:()=>{autocomplete?.close();resolving=null;cleanOverlays();reserve.clear('resume')},
     details:(item,from)=>{returnStudio=from;details(item)},

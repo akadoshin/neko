@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import Security
+import LocalAuthentication
 #if os(iOS)
 import UIKit
 #else
@@ -8,7 +9,7 @@ import AppKit
 #endif
 
 enum AccountFailure: String, LocalizedError {
-    case changed, busy, missing, key, storage, invalid, conflict, offline, rate, limit, revoked
+    case changed, busy, missing, key, locked, storage, invalid, conflict, offline, rate, limit, revoked
 
     case choose, duplicate, full, name, mapped, household, pairExpired, pairMismatch
 
@@ -26,6 +27,7 @@ enum AccountFailure: String, LocalizedError {
         case .busy: return NekoLanguage.text("Sync is already in progress. Please wait.")
         case .missing: return NekoLanguage.text("Link this profile first.")
         case .key: return NekoLanguage.text("Check your recovery key and copy every character.")
+        case .locked: return NekoLanguage.isEnglish ? "Unlock Neko in Keychain to continue. Your local library is safe." : "Desbloquea Neko en el llavero para continuar. Tu biblioteca local está a salvo."
         case .storage: return NekoLanguage.text("Couldn't access Keychain or save data on this device.")
         case .invalid: return NekoLanguage.text("Couldn't validate the backup. Your local library is safe.")
         case .conflict: return NekoLanguage.text("The backup changed on another device. Sync again.")
@@ -209,44 +211,147 @@ private struct Household {
     }
 }
 
-private struct AccountVault {
+@MainActor private final class AccountVault: NSObject {
     let service: String
     let directory: URL
+    private(set) var blocked = Set<UUID>()
+    private var grant: (id: UUID, key: AccountKey, until: ContinuousClock.Instant)?
+    private var expiry: Task<Void, Never>?
+    private var generation = UUID()
+    private var authorizing = false
+    var onExpiry: (() -> Void)?
 
-    // A new, unguessable Keychain reference on each link prevents silent
-    // relinking when a device has been reset or the app was reinstalled.
+    init(service: String, directory: URL) {
+        self.service = service
+        self.directory = directory
+        super.init()
+        #if os(macOS)
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(expire), name:name, object:nil)
+        }
+        DistributedNotificationCenter.default().addObserver(self, selector:#selector(expire),
+            name:Notification.Name("com.apple.screenIsLocked"), object:nil)
+        #else
+        NotificationCenter.default.addObserver(self, selector:#selector(expire),
+            name:UIApplication.protectedDataWillBecomeUnavailableNotification, object:nil)
+        #endif
+    }
+
+    @objc private nonisolated func expire(_ notification: Notification) {
+        Task { @MainActor [weak self] in self?.endGrant() }
+    }
+
+    private func endGrant() {
+        let active = grant != nil
+        reset()
+        if active { onExpiry?() }
+    }
+
+    func reset() {
+        generation = UUID()
+        expiry?.cancel()
+        expiry = nil
+        grant = nil
+    }
+
+    private nonisolated static func perform(_ operation: String, service: String, id: UUID,
+                                            data: Data = Data()) -> (OSStatus, Data) {
+        #if NEKO_ACCOUNT_BRIDGE
+        return NekoVaultIPC.request(operation, id:id.uuidString, data:data)
+        #else
+        var q: [String:Any] = [kSecClass as String:kSecClassGenericPassword,
+            kSecAttrSynchronizable as String:false,
+            kSecAttrService as String:service, kSecAttrAccount as String:id.uuidString]
+        if ["read","store","discard"].contains(operation) {
+            let context = LAContext()
+            context.interactionNotAllowed = true
+            q[kSecUseAuthenticationContext as String] = context
+        }
+        switch operation {
+        case "store","create":
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            q[kSecValueData as String] = data
+            return (SecItemAdd(q as CFDictionary,nil), Data())
+        case "forget","discard":
+            return (SecItemDelete(q as CFDictionary), Data())
+        case "read","unlock":
+            q[kSecReturnData as String] = true
+            q[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(q as CFDictionary,&result)
+            return (status, result as? Data ?? Data())
+        default: return (errSecParam, Data())
+        }
+        #endif
+    }
+
+    private func validate(_ status: OSStatus, id: UUID? = nil) throws {
+        guard status != errSecSuccess else { return }
+        if [errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled, errSecInteractionRequired].contains(status) {
+            if let id { blocked.insert(id) }
+            throw AccountFailure.locked
+        }
+        throw AccountFailure.storage
+    }
+
+    // A fresh reference prevents silent relinking after a device reset.
     func store(_ key: AccountKey) throws -> UUID {
+        guard !authorizing else { throw AccountFailure.busy }
         let id = UUID()
-        var q = query(id)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        q[kSecValueData as String] = key.secret
-        guard SecItemAdd(q as CFDictionary,nil) == errSecSuccess else { throw AccountFailure.storage }
+        try validate(Self.perform("store", service:service, id:id, data:key.secret).0)
         return id
     }
 
-    private func query(_ id: UUID) -> [String:Any] {
-        [kSecClass as String:kSecClassGenericPassword,
-         kSecAttrSynchronizable as String:false,
-         kSecAttrService as String:service, kSecAttrAccount as String:id.uuidString]
-    }
-
     func read(_ id: UUID) throws -> AccountKey {
-        var q = query(id)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary,&result) == errSecSuccess, let data = result as? Data
-        else { throw AccountFailure.storage }
+        if let grant, grant.id == id, grant.until > .now { return grant.key }
+        guard !blocked.contains(id) else { throw AccountFailure.locked }
+        guard !authorizing else { throw AccountFailure.busy }
+        let (status, data) = Self.perform("read", service:service, id:id)
+        try validate(status, id:id)
         return try AccountKey(secret:data)
     }
 
-    func forget(_ id: UUID) throws {
+    // Only an explicit user action may initiate an interactive read. The sheet
+    // can stay up while the active profile changes or the Mac goes to sleep.
+    func unlock(_ id: UUID, family: String?, creating: AccountKey? = nil, check: () throws -> Void) async throws {
+        guard !authorizing else { throw AccountFailure.busy }
+        authorizing = true
+        let stamp = generation, namespace = service
+        let (status, bytes) = await Task.detached {
+            Self.perform(creating == nil ? "unlock" : "create", service:namespace, id:id,
+                         data:creating?.secret ?? Data())
+        }.value
+        authorizing = false
+        do {
+            try check()
+            guard stamp == generation else { throw AccountFailure.changed }
+        } catch {
+            if creating != nil && status == errSecSuccess { try? forget(id, silent:true) }
+            throw error
+        }
+        try validate(status, id:creating == nil ? id : nil)
+        let key = try creating ?? AccountKey(secret:bytes)
+        guard family == nil || family == key.family else { throw AccountFailure.storage }
+        blocked.remove(id)
+        // Bound an Allow Once grant to this reference and one short session.
+        reset()
+        grant = (id, key, .now.advanced(by:.seconds(300)))
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(300)) } catch { return }
+            self?.endGrant()
+        }
+    }
+
+    func forget(_ id: UUID, silent: Bool = false) throws {
+        guard !authorizing else { throw AccountFailure.busy }
+        let status = Self.perform(silent ? "discard" : "forget", service:service, id:id).0
+        if status != errSecItemNotFound { try validate(status) }
+        if grant?.id == id { reset() }
+        blocked.remove(id)
         let url = file(id)
         if FileManager.default.fileExists(atPath:url.path) {
             do { try FileManager.default.removeItem(at:url) } catch { throw AccountFailure.storage }
         }
-        let status = SecItemDelete(query(id) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw AccountFailure.storage }
     }
 
     struct Copy: Codable {
@@ -515,6 +620,10 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
 @MainActor final class NekoAccount {
     private let endpoint: URL
     private let vault: AccountVault
+    var onAccessExpired: (() -> Void)? {
+        get { vault.onExpiry }
+        set { vault.onExpiry = newValue }
+    }
     private let defaults: UserDefaults
     private var operation: UUID?
     private var pairing: DevicePairing?
@@ -723,6 +832,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
     }
 
     func reset() {
+        vault.reset()
         _=discardPair()
         pending = nil
         operation = nil
@@ -736,15 +846,30 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         defaults.removeObject(forKey:reference(profile))
     }
 
+    private let guestReference = "mika.installation.v1"
+    private var guestCreationLocked = false
+
+    private var guestSlot: UUID? { defaults.string(forKey:guestReference).flatMap(UUID.init(uuidString:)) }
+
+    func locked(profile: String) -> Bool {
+        if let id = slot(profile) { return vault.blocked.contains(id) }
+        if let id = guestSlot { return vault.blocked.contains(id) }
+        return guestCreationLocked
+    }
+
     private func guestKey() throws -> AccountKey {
-        let name="mika.installation.v1"
-        if let reference=defaults.string(forKey:name),let id=UUID(uuidString:reference) {
-            return try vault.read(id)
+        if let id = guestSlot { return try vault.read(id) }
+        guard defaults.object(forKey:guestReference) == nil else { throw AccountFailure.storage }
+        guard !guestCreationLocked else { throw AccountFailure.locked }
+        let key = AccountKey()
+        do {
+            let id = try vault.store(key)
+            defaults.set(id.uuidString, forKey:guestReference)
+            return key
+        } catch AccountFailure.locked {
+            guestCreationLocked = true
+            throw AccountFailure.locked
         }
-        let key=AccountKey()
-        let id=try vault.store(key)
-        defaults.set(id.uuidString,forKey:name)
-        return key
     }
 
     func requestMika(_ body:Data?, profile:String) async throws -> (Int,Data) {
@@ -779,7 +904,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                 guard let tag = item.link.family, families.insert(tag).inserted else { return nil }
                 return item.profile
             }
-        var result: [String:Any] = ["ok":true, "linked":link != nil, "revision":copy?.revision ?? 0,
+        var result: [String:Any] = ["ok":true, "linked":link != nil, "locked":locked(profile:profile), "revision":copy?.revision ?? 0,
             "updated":copy?.updated ?? 0,"household":link?.family != nil,"sources":sources]
         if let link { result["memberID"] = link.memberID }
         return result
@@ -858,7 +983,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         let first = try create && object["identity"] != nil ? Household.Member(id:"main",request:object) : nil
         let id = try vault.store(key)
         var kept = false, posted = false
-        defer { if !kept { try? vault.forget(id) } }
+        defer { if !kept { try? vault.forget(id, silent:true) } }
         do {
             if create {
                 let reply = try await AccountTransport.shared.send(endpoint,"POST",key)
@@ -954,7 +1079,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             } else { memberID = UUID().uuidString.lowercased() }
             let id = try vault.store(key)
             var kept = false
-            defer { if !kept { try? vault.forget(id) } }
+            defer { if !kept { try? vault.forget(id, silent:true) } }
             if action == "addMember" {
                 directory.members.append(try Household.Member(id:memberID,request:object))
                 directory = try await writeRoster(directory.members,revision:directory.revision,key:key)
@@ -1014,7 +1139,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
                 var staged = [UUID]()
                 do { for _ in ids { staged.append(try vault.store(key)) } }
                 catch {
-                    for id in staged { try? vault.forget(id) }
+                    for id in staged { try? vault.forget(id, silent:true) }
                     throw error
                 }
                 for (index,local) in ids.enumerated() {
@@ -1057,6 +1182,26 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             guard let action = object["action"] as? String else { throw AccountFailure.invalid }
             let http = AccountTransport.shared
             if action == "status" { return status(profile) }
+            if action == "unlock" {
+                if let link = start {
+                    try await vault.unlock(link.slot, family:link.family, check:check)
+                } else if let id = guestSlot {
+                    try await vault.unlock(id, family:nil) {
+                        try check()
+                        guard self.guestSlot == id else { throw AccountFailure.changed }
+                    }
+                } else {
+                    guard guestCreationLocked, defaults.object(forKey:guestReference) == nil else { throw AccountFailure.missing }
+                    let id = UUID()
+                    try await vault.unlock(id, family:nil, creating:AccountKey()) {
+                        try check()
+                        guard self.defaults.object(forKey:self.guestReference) == nil else { throw AccountFailure.changed }
+                    }
+                    defaults.set(id.uuidString, forKey:guestReference)
+                    guestCreationLocked = false
+                }
+                return status(profile)
+            }
             if ["pairStart","pairJoin","pairPoll","pairApprove","pairSelect"].contains(action) {
                 return try await pairAction(action,object:object,profile:profile,start:start,check:check)
             }

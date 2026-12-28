@@ -218,7 +218,14 @@
       async function browse(fields={},note=''){
         const token=++revision
         const found=await account.run('members',fields)
-        if(!alive||token!==revision||!found||document.hidden)return
+        if(!alive||token!==revision||document.hidden)return
+        if(!found){
+          const owner=local(fields.source)
+          if(owner&&account.status.code==='locked')status.textContent=copy(
+            'Switch to “'+owner.name+'” and unlock sync there first.',
+            'Cambia al perfil «'+owner.name+'» y desbloquea la sincronización allí primero.')
+          return
+        }
         credentials=fields
         roster=found
         feedback=note
@@ -259,7 +266,13 @@
         const about=uiText('Se cifran la lista, gustos, filtros sin texto y ajustes de catálogo y avance de «')+name+'».'
         const rememberText=!state.remember?uiText(' Historial y escenas en pausa.'):
           uiText(' También progreso, escenas y aperturas.')+(state.learning?uiText(' Mika recuerda lo que dejas pendiente.'):uiText(' El aprendizaje está desactivado aquí.'))
-        if(!accountState.ready){
+        if(accountState.locked&&accountState.linked){
+          body.append(hint(copy('Neko needs the account key saved in Keychain to resume syncing. Your local library is still available.',
+            'Para volver a sincronizar, Neko necesita la clave de tu cuenta guardada en el llavero. Puedes seguir usando tu biblioteca local.')))
+          if(!globalThis.nekoPhone)body.append(hint(copy('macOS may ask for your login password in a system window.',
+            'macOS puede pedirte la contraseña de inicio de sesión en una ventana del sistema.')))
+          row(command(copy('Unlock and sync','Desbloquear y sincronizar'),()=>account.run('unlock'),'shield','nj-primary'))
+        }else if(!accountState.ready){
           if(accountState.code)row(command(uiText('Reintentar'),()=>account.run('status'),'refresh'))
         }else if(page==='device'){
           stopPair=devicePair({body,account,copy,profile,exit:()=>render(),seed:initial,command,row})
@@ -467,7 +480,7 @@
         }
       }
       const update=info=>{
-        const position=[info.ready,info.linked,info.household,info.memberID,info.sources,!info.ready&&!!info.code].join('-')
+        const position=[info.ready,info.linked,info.locked,info.household,info.memberID,info.sources,!info.ready&&!!info.code].join('-')
         const last=info.updated?new Date(info.updated).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''
         section.dataset.linked=String(info.linked)
         label.textContent=profile()?.name||'Neko'
@@ -477,9 +490,14 @@
           art.replaceChildren(NekoAvatars.draw(portrait.avatar,portrait.color,43))
         }
         status.classList.toggle('nj-error',!!info.code)
-        status.textContent=info.busy?(mode==='reveal'?uiText('Accediendo al llavero…'):uiText('Actualizando…')):info.message||
-          (info.linked?(last?uiText('Última sincronización · ')+last:uiText('Primera sincronización pendiente')):uiText('Solo en este equipo'))
-        if(previous!==position){previous=position;render(initial&&info.ready&&info.linked?'device':'',false)}
+        status.textContent=info.busy?(mode==='reveal'||info.locked&&info.linked?uiText('Accediendo al llavero…'):uiText('Actualizando…')):info.message||
+          (info.locked&&info.linked?copy('Sync paused','Sincronización en pausa'):
+            info.linked?(last?uiText('Última sincronización · ')+last:uiText('Primera sincronización pendiente')):uiText('Solo en este equipo'))
+        if(previous!==position){
+          const keepFocus=body.contains(document.activeElement)
+          previous=position
+          render(initial&&info.ready&&info.linked?'device':'',keepFocus)
+        }
         for(const button of body.querySelectorAll('button'))button.setAttribute('aria-disabled',String(info.busy))
       }
       const off=account.subscribe(update)

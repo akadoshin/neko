@@ -201,13 +201,18 @@
     const {state,shelf}=api
     const current=()=>env.nekoSession===session&&env.profileBook?.active===profileID
     const available=()=>current()&&!env.document.hidden&&!api.busy?.()
-    let info={linked:false,household:false,sources:[],ready:false,busy:false,updated:0,message:'',code:''}
+    let info={linked:false,locked:false,household:false,sources:[],ready:false,busy:false,updated:0,message:'',code:''}
     let generation=0,failures=0,timer=0,dirty=false,disposed=false,pendingSave=false,checked=false
     let pairing=false
     const listeners=new Set()
     function notify(changes){
       info={...info,...changes}
       for(const listener of listeners)listener(info)
+    }
+    function pauseForUnlock(){
+      if(!current()||disposed||!info.linked||info.locked)return
+      env.clearTimeout(timer)
+      notify({locked:true,code:'',message:''})
     }
     async function send(action,fields={}){
       const check=()=>{if(!current()||disposed)throw error('changed',uiText('El perfil cambió. Vuelve a abrir tu bitácora.'))}
@@ -216,7 +221,10 @@
       try{result=await bridge.postMessage({session,profileID,action,...fields})}
       catch{throw error('offline',uiText('No pude conectar con Neko. Los cambios locales se conservan.'))}
       check()
-      if(!result?.ok)throw error(result?.code||'invalid',result?.message||uiText('No se pudo completar la operación.'))
+      if(!result?.ok){
+        if(result?.code==='locked')pauseForUnlock()
+        throw error(result?.code||'invalid',result?.message||uiText('No se pudo completar la operación.'))
+      }
       return result
     }
     // A rendezvous is not a sync operation. Polling must not invalidate the
@@ -235,7 +243,7 @@
     }
     function plan(ms){
       env.clearTimeout(timer)
-      if(!current()||disposed||env.document.hidden)return
+      if(!current()||disposed||env.document.hidden||info.locked)return
       if(info.ready&&!info.linked)return
       timer=env.setTimeout(()=>{
         if(pairing){plan(3000);return}
@@ -290,7 +298,7 @@
       }
     }
     async function run(action,fields={},automatic=false){
-      if(!current()||disposed||info.busy)return
+      if(!current()||disposed||info.busy||info.locked&&(automatic||action==='sync'))return
       notify({busy:true,message:'',code:''})
       let next=150000
       try{
@@ -309,8 +317,14 @@
             if(!checked||pendingSave||dirty)next=2800
             return result
           }
-          notify({linked:result.linked===true,household:result.household===true,
+          notify({linked:result.linked===true,locked:result.locked===true,household:result.household===true,
             sources:result.sources||[],memberID:result.memberID,updated:result.updated||0,ready:true})
+          if(info.locked&&(info.linked||action==='unlock'))return false
+          if(action==='unlock'){
+            failures=0
+            next=500
+            return true
+          }
           if(!info.linked){
             dirty=pendingSave=checked=false
             if(action==='erase'||action==='unlink')
@@ -358,7 +372,7 @@
     env.addEventListener('online',resume)
     env.addEventListener('focus',resume)
     run('status')
-    return {run,pair,changed,resume,stop,get status(){return info},subscribe(fn){listeners.add(fn);fn(info);return ()=>listeners.delete(fn)}}
+    return {run,pair,changed,resume,stop,pauseForUnlock,get status(){return info},subscribe(fn){listeners.add(fn);fn(info);return ()=>listeners.delete(fn)}}
   }
   globalThis.NekoAccount=Object.freeze({capture,combine,encode,decode,transaction,apply,connect})
 })()

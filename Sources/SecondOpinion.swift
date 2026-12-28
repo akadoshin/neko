@@ -252,6 +252,7 @@ enum SecondOpinion {
     private static func failure(_ reason: String, retry: Int? = nil, reset: Int? = nil) -> String {
         let info:(String,String)
         switch reason {
+        case "locked":info=("locked","Unlock Neko in My profile to resume online analysis.")
         case "invalid":info=("invalid","Check your question and remove any personal details, links, or keys.")
         case "quota":info=("quota","You’ve reached Mika’s analysis limit. Local features are still available.")
         case "rate":info=("rate","Wait a moment before asking Mika again.")
@@ -370,6 +371,7 @@ enum SecondOpinion {
             return stamp==generation && !Task.isCancelled && !job.isCancelled ? result : "{}"
         } catch {
             if stamp != generation || Task.isCancelled || job.isCancelled || error is CancellationError {return "{}"}
+            if error as? AccountFailure == .locked {return failure("locked")}
             if error is URLError {return failure("offline")}
             if let issue=error as? Failure {
                 if [.invalid,.question].contains(issue) {return failure("invalid")}

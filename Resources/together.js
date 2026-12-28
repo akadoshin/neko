@@ -19,7 +19,7 @@
     const current=()=>session===globalThis.nekoSession&&profileID===globalThis.profileBook?.active
     const local=()=>(globalThis.profileBook?.profiles||[]).filter(row=>row.id!==profileID)
     const progress=NekoSharedProgress.connect(env)
-    let peer='',paired=false,seat=null,track=null,linked=false,joining=false,queue=Promise.resolve()
+    let peer='',paired=false,seat=null,track=null,linked=false,locked=false,joining=false,queue=Promise.resolve()
     let trackItem=null,recording=false,lastShared=null,accepted=null
     async function send(action,fields){
       try{
@@ -31,11 +31,13 @@
       return {ok:false,error:'offline'}
     }
     async function request(body){
+      if(locked&&!['qr','localRead','localAck','localStore'].includes(body.op))return {ok:false,error:'locked'}
       const join=body.op==='accept'
       if((join||body.op==='invite')&&(watch.active()||seat||peer||paired))return {ok:false,error:'busy'}
       if(join)joining=true
       try{
         const r=await send('social',{body})
+        if(r.error==='locked')account?.pauseForUnlock?.()
         if(join&&r.ok){
           accepted={player:env.playing(),until:Date.now()+90000}
           social.close()
@@ -211,11 +213,11 @@
     }
     const api={...env,play,request,local,sofa,showQR,scanQR,refresh:()=>{refresh();social.refresh()},progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
-      state:()=>state,isLinked:()=>linked,account:({friendCode:code}={})=>{
+      state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code}={})=>{
         const panel=env.settings()
         if(panel&&account){
           const resume=()=>{
-            if(!current()||!panel.open||!account.status.linked||account.status.busy)return
+            if(!current()||!panel.open||!account.status.linked||account.status.locked||account.status.busy)return
             release()
             panel.close()
             if(code)friendCode(code)
@@ -242,7 +244,12 @@
     const watch=NekoWatch(api),social=NekoSocial(api)
     social.start()
     account?.subscribe(s=>{
-      if(linked===!!s.linked)return
+      const paused=locked
+      locked=!!(s.linked&&s.locked)
+      if(linked===!!s.linked){
+        if(paused!==locked)social.refresh()
+        return
+      }
       linked=!!s.linked
       if(!linked){stop();watch.reset()}
       social.changed()

@@ -83,6 +83,8 @@
 .ns-cover::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(125deg,transparent 70%,var(--fog) 70% 73%,transparent 73% 74%,var(--fog) 74% 87%,transparent 87%)}
 .ns-cover>.neko-avatar {transform:rotate(-5deg);filter:drop-shadow(0 7px 8px #0003)}
 .ns-welcome {min-width:0;flex:1;padding-right:31px}
+.ns-studio .ns-sync-paused {gap:5px;text-align:left;min-height:40px;margin-block:-9px 0;letter-spacing:normal;text-transform:none;font-size:13px}
+.ns-studio .ns-sync-paused:hover {color:var(--paper)}
 .ns-profile-actions {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:13px}
 .ns-studio .ns-outline {padding:7px 12px;border-radius:7px;border:1px solid #ffffff40;font-size:12px}
 .ns-outline:hover,.ns-quiet:hover {background:#ffffff10}
@@ -423,8 +425,12 @@
   padding:0 0 15px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--dim)}
 .ns-quota-label strong {color:var(--paper);font-variant-numeric:tabular-nums}
 .ns-quota-label small {display:block;margin-top:2px;font-size:12px}
-.ns-quota .ns-icon {grid-area:1/2/3/3;color:var(--accent);width:40px;height:40px}
-.ns-quota .ns-icon:disabled {opacity:.5}
+.ns-studio .ns-quota-action {grid-area:1/2/3/3;color:var(--accent);padding:6px;gap:6px;min-height:44px}
+.ns-quota-action[aria-disabled="true"] {opacity:.6;cursor:wait}
+@media (max-width:440px){
+  .ns-quota:not([hidden]):has(.glyph-shield) {grid-template-columns:minmax(0,1fr)}
+  .ns-quota-action:has(.glyph-shield) {grid-area:auto;justify-self:start}
+}
 .ns-ink-meter {height:5px;transform:skew(-22deg);margin:0 2px;
   background:linear-gradient(to right,var(--accent) var(--remaining),var(--line) var(--remaining));
   mask-image:repeating-linear-gradient(to right,#000 0 11px,transparent 11px 14px)}

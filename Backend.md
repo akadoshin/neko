@@ -27,6 +27,12 @@ Only the chosen profile appears on the new device at first. **An approved device
 - To connect an existing local profile on a shared device, switch to it and choose **Use [name]’s account**. Select the matching profile or choose **Add my own profile** for a separate library.
 - **Sync and recovery → Sync now** sends pending changes. Exit the player and keep Neko in the foreground until sync finishes.
 
+### Paused Keychain access
+
+On Mac, a previous version may have stored the account key under an older application signature. If macOS requires approval, **My profile → Sync paused → Unlock and sync** lets you request access. Local viewing remains available if you decline. The next sync reconciles pending changes. A guest who uses online analysis can choose **Check** under Mika’s quota and then **Unlock**. The installation key and each linked profile use separate Keychain items.
+
+Background checks in the locally signed release never open a password dialog. The system can ask for approval when you explicitly unlock or remove an item. Enter the password only in the macOS dialog. A one-time approval can require a later unlock. Neko drops its temporary key after five minutes, a profile change, sleep or a screen lock. If you do not want to grant access, keep using the local library. You do not need to erase or recreate your account.
+
 ### Recovery and removal
 
 Choose **Sync and recovery → Show private key** and save a private backup in a password manager. The recovery key grants access to every profile. Keep it out of chats, invitations and screenshots. If no connected device is available, choose **Use a recovery key → See profiles**, select your profile and review the merge. Losing both the key and every connected device makes recovery impossible.

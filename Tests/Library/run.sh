@@ -8,3 +8,4 @@ xcrun swiftc -swift-version 5 -parse-as-library Test.swift -o "$workdir/LibraryT
 NEKO_RAILS=small "$workdir/LibraryTests" "../../Resources"
 NEKO_RAILS=desktop "$workdir/LibraryTests" "../../Resources"
 NEKO_RAILS=home "$workdir/LibraryTests" "../../Resources"
+NEKO_RAILS=account "$workdir/LibraryTests" "../../Resources"

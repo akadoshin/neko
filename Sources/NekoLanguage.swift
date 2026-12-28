@@ -96,6 +96,7 @@ enum NekoLanguage {
         "You’ve reached Mika’s analysis limit. Local features are still available.": "Se alcanzó el límite de análisis de Mika. Puedes seguir usando las funciones locales.",
         "Wait a moment before asking Mika again.": "Espera un momento antes de volver a consultar a Mika.",
         "Check your linked Neko account in Preferences.": "Revisa la vinculación de tu cuenta Neko en Preferencias.",
+        "Unlock Neko in My profile to resume online analysis.": "Desbloquea Neko en Mi perfil para reanudar el análisis en línea.",
         "I could not support another interpretation with these clues.": "Con estas pistas no pude fundamentar otra lectura.",
         "I couldn’t connect to Mika. Local features are still available.": "No pude conectar con Mika. Puedes seguir usando las funciones locales.",
         "Mika’s online analysis is currently unavailable.": "El análisis en línea de Mika no está disponible en este momento.",

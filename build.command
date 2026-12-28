@@ -10,7 +10,16 @@ mkdir -p "$bundle/Contents/"{MacOS,Resources}
 cp Info.plist "$bundle/Contents/"
 cp -R Resources/. "$bundle/Contents/Resources/"
 opts=(-O)
+localRelease=0
 if [[ ${NEKO_RELEASE_BUILD:-0} == 1 && ${NEKO_TEST:-0} != 1 ]]; then
+  if [[ -z ${NEKO_DEVELOPER_ID:-} ]]; then
+    [[ ${NEKO_LOCAL_SIGNATURE:-0} == 1 ]] || { echo 'Select a persistent release identity.' >&2; exit 1; }
+    localRelease=1
+    pin=$(/usr/bin/openssl x509 -in Tools/LocalSigning/Neko.crt -outform DER | /usr/bin/shasum -a 1 | cut -c1-40)
+    Tools/KeychainService/build.sh "$bundle" "$pin"
+    printf 'let nekoCertificate = "%s"\n' "$pin" > "$tmp/Signer.swift"
+    opts+=(-D NEKO_ACCOUNT_BRIDGE Tools/KeychainService/Channel.swift "$tmp/Signer.swift")
+  fi
   sdk=$(Tools/sparkle.sh)
   mkdir -p "$bundle/Contents/Frameworks"
   ditto "$sdk/Sparkle.framework" "$bundle/Contents/Frameworks/Sparkle.framework"
@@ -30,7 +39,11 @@ else
 fi
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library "${opts[@]}" Sources/*.swift -o "$bundle/Contents/MacOS/Neko"
 plutil -lint "$bundle/Contents/Info.plist"
-codesign --force --sign - "$bundle"
+if (( localRelease )); then
+  Tools/LocalSigning/sign.sh "$bundle"
+else
+  codesign --force --sign - "$bundle"
+fi
 codesign --verify --deep --strict "$bundle"
 if [[ -e "$destination/Neko.app" ]]; then
   if [[ "$(plutil -extract CFBundleIdentifier raw "$destination/Neko.app/Contents/Info.plist")" != "$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")" ]]; then

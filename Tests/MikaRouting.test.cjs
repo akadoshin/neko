@@ -284,6 +284,20 @@ test('Transport failures avoid duplicate requests and preserve local responses',
   assert.match(NekoMika.cloudMessage('quota'),/cupo/)
   for(const code of ['constructor','__proto__','<script>'])assert.equal(NekoMika.cloudMessage(code),'')
 })
+test('A locked key preserves the local result and provides a path to unlock without retrying',async()=>{
+  for(const payload of [{error:'locked'},{code:'locked',error:'Keychain access paused'}]){
+    const routing={status:'unavailable'},turn={items:[],answer:'Local'}
+    let attempts=0
+    const request={state:profile,turn,live:()=>true,status(){},call:async()=>{attempts++;return JSON.stringify(payload)},
+      message:'Explica la amistad en esta serie',action:'chat',provider:'openai',routing,rows:[]}
+    await NekoMika.reason(request)
+    await NekoMika.reason({...request,provider:'anthropic'})
+    assert.equal(attempts,1)
+    assert.equal(turn.answer,'Local')
+    assert.equal(NekoMika.record(routing).cloud,'locked')
+    assert.match(NekoMika.cloudMessage('locked'),/perfil.*cupo de Mika/)
+  }
+})
 test('Exhausted quota preserves catalog results without retrying',async()=>{
   const routing={status:'unavailable'},turn={items:[{item:items[0]}],answer:'Resultado del catálogo'}
   const before=structuredClone(turn),requests=[]

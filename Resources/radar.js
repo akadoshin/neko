@@ -258,7 +258,7 @@
         if(!answer||Array.isArray(answer)||typeof answer!=='object'){error=fallback;return}
         if(!Object.keys(answer).length)return
         if(answer.error){
-          error=NekoMika.cloudMessage(answer.code)||fallback
+          error=NekoMika.cloudMessage(answer.code??answer.error)||fallback
           return
         }
         const {line:note,themes,model,provider}=answer

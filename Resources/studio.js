@@ -136,8 +136,10 @@
       if(detail)copy.append(el('p','ns-muted',detail))
     }
     let prepared=false
-    let insight
+    let insight,stopAccount
     function cancel(){
+      stopAccount?.()
+      stopAccount=null
       insight?.close()
       insight=null
       ++job
@@ -464,7 +466,8 @@
       const actions=el('div','ns-profile-actions')
       actions.append(btn('ns-outline',uiText('Editar perfil'),()=>go('edit',p),'nib',17),
         btn('nr-interview',uiText('Configurar con Mika'),()=>introduce(true),'glint',16))
-      info.append(el('span','ns-eyebrow',created?uiText('Perfil creado el ')+created:uiText('En este Mac')),el('h2','',p.name),actions)
+      const caption=el('span','ns-eyebrow',created?uiText('Perfil creado el ')+created:uiText('En este Mac'))
+      info.append(caption,el('h2','',p.name),actions)
       const badge=el('div','ns-crest')
       badge.setAttribute('aria-hidden','true')
       badge.append(avatar(p,212))
@@ -688,7 +691,7 @@
             })
           }
           persist()
-          if(key==='assistantAI'||key==='assistantCloud')updateQuota()
+          if(key==='assistantAI'||key==='assistantCloud')resetQuota()
           side()
         })
         const hint=el('small','',note)
@@ -708,24 +711,60 @@
       const meter=el('div','ns-ink-meter')
       const pending=el('div','ns-quota-label')
       const scope=el('small','')
-      const refreshQuota=iconButton(uiText('Actualizar cupo de Mika'),updateQuota,'refresh',17)
+      const refreshQuota=btn('ns-quiet ns-quota-action','',updateQuota)
       meter.setAttribute('aria-hidden','true')
+      pending.id='ns-quota-label'
       pending.setAttribute('role','status')
       pending.setAttribute('aria-atomic','true')
+      refreshQuota.setAttribute('aria-describedby',pending.id)
       usage.append(pending,meter,refreshQuota)
       controls.append(usage)
       let revision=0
-      async function updateQuota(){
-        const ticket=++revision
+      function quotaAction(label,name,glyph){
+        refreshQuota.replaceChildren(icon(glyph,17),el('span','',label))
+        refreshQuota.setAttribute('aria-label',name)
+        refreshQuota.removeAttribute('aria-disabled')
+      }
+      function lockedQuota(denied=false){
+        usage.dataset.status='locked'
+        scope.textContent=denied?uiText('El acceso sigue en pausa. Puedes volver a intentarlo.'):
+          uiText('Para consultar el cupo, Neko necesita acceder a su clave en el llavero.')
+        pending.replaceChildren(el('strong','',uiText('Cupo de Mika')),scope)
+        quotaAction(uiText('Desbloquear'),uiText('Desbloquear y consultar cupo de Mika'),'shield')
+      }
+      function resetQuota(){
+        revision++
         usage.hidden=!(state.assistantAI&&state.assistantCloud)
+        meter.hidden=true
         if(usage.hidden)return
-        refreshQuota.disabled=true
+        if(api.account?.()?.status.locked)return lockedQuota()
+        usage.dataset.status='idle'
+        pending.textContent=uiText('Cupo de Mika')
+        quotaAction(uiText('Consultar'),uiText('Consultar cupo de Mika'),'refresh')
+      }
+      async function updateQuota(){
+        if(usage.hidden||usage.dataset.status==='loading')return
+        const ticket=++revision
+        const current=()=>revision===ticket&&usage.isConnected
+        const unlock=usage.dataset.status==='locked'
+        const account=api.account?.()
+        refreshQuota.setAttribute('aria-disabled','true')
         meter.hidden=true
         usage.dataset.status='loading'
+        if(unlock){
+          pending.textContent=uiText('Accediendo al llavero…')
+          const granted=await account?.run('unlock')
+          if(!current())return
+          if(!granted)return lockedQuota(true)
+        }
         pending.textContent=uiText('Consultando el cupo de Mika…')
         const result=await call('secondOpinion','usage').then(JSON.parse).catch(()=>null)
-        if(revision!==ticket||!usage.isConnected)return
-        refreshQuota.disabled=false
+        if(!current())return
+        if(result?.error==='locked'||result?.code==='locked'){
+          account?.pauseForUnlock?.()
+          return lockedQuota()
+        }
+        quotaAction(uiText('Actualizar'),uiText('Actualizar cupo de Mika'),'refresh')
         const quota=NekoMika.quota(result)
         if(!quota){
           usage.dataset.status='error'
@@ -780,7 +819,17 @@
         })
       }
       pane.append(signals,controls)
-      updateQuota()
+      resetQuota()
+      const account=api.account?.()
+      if(account&&api.openAccount){
+        const pause=btn('ns-eyebrow ns-sync-paused',uiText('Sincronización en pausa'),()=>{close();api.openAccount()},'shield',16)
+        pause.append(icon('right',14))
+        stopAccount=account.subscribe(status=>{
+          const locked=status.linked&&status.locked
+          if(locked&&caption.parentNode)caption.replaceWith(pause)
+          if(!locked&&pause.parentNode)pause.replaceWith(caption)
+        })
+      }
       legacyKeys()
     }
     function show(item){

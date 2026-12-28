@@ -173,6 +173,7 @@
         case 'rate':case 'rate_limited':return tr('Demasiadas acciones seguidas. Espera un momento.','Too many actions in a row. Please wait a moment.')
         case 'limit':case 'full':return tr('Se alcanzó el límite. Quita una entrada para continuar.','Limit reached. Remove an entry to continue.')
         case 'missing':case 'unauthorized':return tr('Vuelve a conectar tu cuenta desde este perfil.','Reconnect your account from this profile.')
+        case 'locked':return tr('Desbloquea tu cuenta para ver tus contactos.','Unlock your account to see your friends.')
         case 'invalid':case 'invalid_request':case 'invalid_payload':return tr('Revisa los datos e inténtalo de nuevo.','Check these details and try again.')
         case 'busy':return tr('Termina tu sesión actual antes de abrir otra.','End your current session before opening another one.')
         default:return result.message||offline
@@ -204,11 +205,15 @@
     }
     function pollLater(){
       clearTimeout(pollTimer)
-      if(started&&!document.hidden)pollTimer=setTimeout(()=>refresh(false),active()?5500:16000)
+      if(started&&!document.hidden&&!api.isLocked?.())pollTimer=setTimeout(()=>refresh(false),active()?5500:16000)
     }
     async function refresh(force=true){
       const id=scope
       clearTimeout(pollTimer)
+      if(api.isLocked?.()){
+        if(active())paint(true)
+        return
+      }
       if(!api.isLinked()||document.hidden&&!force){
         if(loaded&&!api.isLinked())changed()
         else pollLater()
@@ -218,7 +223,7 @@
       const page=view
       const previous=loaded,previousCode=data.me?.friendCode
       const response=await request({op:'state',...(!force&&data.version!=null?{version:data.version}:{})})
-      if(!response||id!==scope)return
+      if(!response||id!==scope||api.isLocked?.())return
       if(!response.ok&&['unauthorized','missing','revoked'].includes(response.error)){
         data=inactive();lists.clear();loaded=false;api.verifyPeer?.([])
         banner?.remove();renderHome();refreshBadge()
@@ -458,8 +463,13 @@
       status.setAttribute('role','status')
       root.replaceChildren(head)
       root.append(status,scroller)
-      if(fault&&api.isLinked())scroller.append(div('line',desc(fault),button(tr('Reintentar','Retry'),'refresh',()=>refresh())))
-      if(peer&&!p)scroller.append(empty('user',tr('El vínculo ya no está disponible.','This link is no longer available.')))
+      const locked=api.isLocked?.()
+      if(locked&&tab!=='choose')scroller.append(div('line',desc(errorText({error:'locked'})),
+        button(tr('Mi cuenta','My account'),'shield',()=>account(frame.prefill),'route')))
+      else if(fault&&api.isLinked())scroller.append(div('line',desc(fault),button(tr('Reintentar','Retry'),'refresh',()=>refresh())))
+      if(locked&&tab!=='rooms'&&tab!=='choose'){
+        scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>go({tab:'rooms'},true),'route'))
+      }else if(peer&&!p)scroller.append(empty('user',tr('El vínculo ya no está disponible.','This link is no longer available.')))
       else switch(tab){
         case 'people':people();break
         case 'rooms':rooms();break
@@ -614,7 +624,7 @@
       })
     }
     function rooms(){
-      const linked=api.isLinked(),live=isLive()
+      const linked=api.isLinked()&&!api.isLocked?.(),live=isLive()
       if(source)showSource()
       else scroller.append(button(tr('Elegir qué ver','Choose a title'),'search',()=>go({tab:'choose'}),'search'))
       const launch=api.roomLink||(!linked&&api.quick)
@@ -654,7 +664,7 @@
         scroller.append(box)
       }
       if(api.canUndo?.())scroller.append(button(tr('Deshacer último registro','Undo last record'),'history',()=>{close();api.undoLast?.()},'route'))
-      if(!linked||loaded&&!data.contacts.length)scroller.append(button(linked?tr('Añadir amigo','Add a friend'):tr('Conectar mi perfil','Connect my profile'),
+      if(!api.isLocked?.()&&(!linked||loaded&&!data.contacts.length))scroller.append(button(linked?tr('Añadir amigo','Add a friend'):tr('Conectar mi perfil','Connect my profile'),
         'addFriend',()=>linked?go({tab:'code'}):account(),'route'))
     }
     async function copy(value,label){

@@ -91,6 +91,8 @@ globalThis.checkProfile=async function(){
   check('Disabling cloud hides quota and offers no API key settings',
     [q('.ns-quota')?.hidden,!!q('.ns-connect-api')],[true,false])
   click('.ns-flag[data-key="assistantCloud"]')
+  check('Online analysis opt-in does not read the quota until requested',
+    [q('.ns-quota')?.dataset.status,q('.ns-quota-action')?.getAttribute('aria-label')],['idle','Consultar cupo de Mika'])
   click('.ns-link[data-tab="chat"]')
   check('Reactivating displays privacy notice before next send',
     [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,draft])

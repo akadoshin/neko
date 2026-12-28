@@ -218,9 +218,13 @@ import WebKit
             stage="open_profile"
             try await js(b,"nekoCommand('profile')")
             try await until(b,"d('.ns-quota') && !d('.ns-connect-api') && d('.ns-flag[data-key=assistantCloud]')?.getAttribute('aria-checked')==='true'")
-            try await until(b,"d('.ns-quota')?.dataset.status!=='loading'",35)
+            try await until(b,"d('.ns-quota')?.dataset.status==='idle' && !!d('.ns-quota-action')")
+            if mode=="status" {
+                try await js(b,"d('.ns-quota-action').click()")
+                try await until(b,"!['idle','loading'].includes(d('.ns-quota')?.dataset.status)",35)
+            }
             let state=try await js(b,"return d('.ns-quota').dataset.status") as? String ?? "unknown"
-            emit(["usage":state,"dialogs":0,"attempted":false])
+            emit(["usage":state,"dialogs":0,"attempted":mode=="status"])
             if mode=="status" && !["ready","empty"].contains(state) {throw Problem.unexpected}
             try await js(b,"d('.ns-quota').scrollIntoView({block:'center'})")
             try await Task.sleep(for:.milliseconds(750))
@@ -228,6 +232,9 @@ import WebKit
             stage="opt_out"
             try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
             try await until(b,"d('.ns-quota').hidden && d('.ns-flag[data-key=assistantCloud]').getAttribute('aria-checked')==='false'")
+            try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            try await until(b,"!d('.ns-quota').hidden && d('.ns-quota').dataset.status==='idle'")
+            try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
             guard window.attachedSheet==nil,consulted.isEmpty else {throw Problem.unexpected}
             stage="complete"
             return true

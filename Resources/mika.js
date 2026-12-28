@@ -197,6 +197,7 @@
     quota:uiText('Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.'),
     rate:uiText('Los análisis en línea están en pausa. Inténtalo en un momento.'),
     offline:uiText('Sin conexión con Neko. Mika sigue disponible en este dispositivo.'),
+    locked:uiText('El análisis en línea está en pausa. Para reactivarlo, abre tu perfil y consulta el cupo de Mika.'),
     unauthorized:uiText('No pude verificar tu sesión de Neko. Revisa tu cuenta en el perfil.'),
     unavailable:uiText('El análisis en línea no está disponible ahora.'),
     unsupported:uiText('No encontré suficiente información para respaldar otra lectura.'),
@@ -206,7 +207,7 @@
   })
   const knownCode=code=>typeof code==='string'&&Object.hasOwn(notices,code)
   const cloudMessage=code=>knownCode(code)?notices[code]:''
-  const failure=r=>knownCode(r?.code)?r.code:r&&typeof r==='object'&&!Object.keys(r).length?'cancelled':'failed'
+  const failure=r=>knownCode(r?.code)?r.code:r?.error==='locked'?'locked':r&&typeof r==='object'&&!Object.keys(r).length?'cancelled':'failed'
   function quota(r){
     if(!Number.isSafeInteger(r?.limit)||r.limit<1||r.limit>1_000_000||!Number.isSafeInteger(r.remaining)||r.remaining<0||r.remaining>r.limit||
         !Number.isSafeInteger(r.resetAt)||r.resetAt<1||r.resetAt>8640000000000||typeof r.linked!=='boolean'||typeof r.available!=='boolean')return

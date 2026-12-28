@@ -456,7 +456,9 @@ extension ExploreModel: CatalogPlanner {}
             if op=="localRead" || op=="localStore" || op=="localAck" {
                 return profiles.sofa(body)
             }
-            guard let together,let keys=socialKeys else{return ["ok":false,"error":"missing"]}
+            guard let together,let keys=socialKeys else{
+                return ["ok":false,"error":account.locked(profile:profiles.id) ? "locked" : "missing"]
+            }
             return await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
                 guard let self else{return false}
                 return self.ready && self.accepts(input) && self.socialKeys?.address==keys.address
@@ -487,9 +489,13 @@ extension ExploreModel: CatalogPlanner {}
             fields["identity"]=profiles.activeIdentity
             result=await account.handle(fields,profile:profiles.id,current:current)
         }
+        if action=="unlock" && !current() { onHouseholdChange?() }
         guard current() else {return AccountFailure.changed.result}
+        if result["code"] as? String=="locked" && account.locked(profile:profiles.id) {
+            onHouseholdChange?()
+        }
         if result["ok"] as? Bool==true {
-            if ["create","link","selectMember","pairSelect","addMember","unlink","erase","household","pairApprove"].contains(action) {
+            if ["create","link","selectMember","pairSelect","addMember","unlink","erase","household","pairApprove","unlock"].contains(action) {
                 if let member=result["member"] as? [String:Any] {profiles.adoptIfAutomatic(identity:member)}
                 SecondOpinion.reset()
                 onHouseholdChange?()
@@ -589,6 +595,9 @@ extension ExploreModel: CatalogPlanner {}
         config.suppressesIncrementalRendering = false
         view = WKWebView(frame:.zero, configuration:config)
         super.init()
+        #if !CHECKS || ACCOUNT_CHECKS
+        account.onAccessExpired = { [weak self] in self?.onHouseholdChange?() }
+        #endif
         strict = !settings.bool(forKey:profiles.key("compatibility"))
         #if os(iOS)
         view.scrollView.contentInsetAdjustmentBehavior = .never

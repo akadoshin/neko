@@ -30,6 +30,9 @@ private final class OffscreenWindow:NSWindow {
                 case "home":
                     fixtures = ["mock.js","mock-home.js"]
                     cases = ["access.js","home.js"]
+                case "account":
+                    fixtures = ["mock.js","mock-account.js",path+"locale.js",path+"account.js",path+"devices.js"]
+                    cases = ["account.js"]
                 default:
                     fixtures = ["mock.js","mock-rails.js"]
                     cases = ["rails.js","news.js"]

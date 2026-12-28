@@ -105,7 +105,7 @@ async function device(state,remote,config={}){
       if(fail)return fail
       const ok={ok:true,linked,updated:50}
       switch(m.action){
-        case 'status':return ok
+        case 'status':case 'unlock':return ok
         case 'link':case 'create':linked=true;return {...ok,linked}
         case 'unlink':case 'erase':linked=false;return {...ok,linked}
         case 'pull':
@@ -127,6 +127,69 @@ async function device(state,remote,config={}){
   await tick()
   return {account,env,calls,get base(){return base},fire:async()=>{timer?.();await tick()}}
 }
+test('Locked startup keeps the link and local edits, and resumes sync only after an explicit successful unlock',async()=>{
+  const state=local(),remote={rev:0,value:null}
+  const denial={ok:false,code:'locked',message:'Keychain access paused'}
+  let denied=true
+  const d=await device(state,remote,{before:m=>{
+    if(m.action==='status')return {ok:true,linked:true,locked:true,updated:50,household:true,memberID:'me'}
+    if(m.action==='unlock'&&denied)return denial
+  }})
+  assert.equal(d.account.status.locked,true)
+  state.saved.push(show('pending'))
+  d.account.changed()
+  for(const target of ['focus','online'])d.env.dispatchEvent(new Event(target))
+  d.env.document.dispatchEvent(new Event('visibilitychange'))
+  await d.fire()
+  await d.account.run('sync')
+  assert.deepEqual(d.calls,['status'])
+  await d.account.run('unlock')
+  assert.equal(d.account.status.message,denial.message)
+  assert.equal(d.account.status.memberID,'me')
+  assert.equal(d.account.status.linked,true)
+  assert.equal(d.account.status.updated,50)
+  d.account.resume()
+  await d.fire()
+  assert.deepEqual(d.calls,['status','unlock'])
+  denied=false
+  assert.equal(await d.account.run('unlock'),true)
+  assert.equal(d.account.status.locked,false)
+  await d.fire()
+  assert.deepEqual(d.calls,['status','unlock','unlock','pull','push','accept'])
+  assert.deepEqual(remote.value.saved.map(id),['pending'])
+})
+test('A locked sync or social read pauses automatic requests without clearing the profile',async()=>{
+  for(const path of ['sync','social']){
+    let locked=true
+    const d=await device(local(),{rev:0,value:null},{before:m=>locked&&m.action==='pull'?{ok:false,code:'locked'}:null})
+    if(path==='sync')await d.fire()
+    else d.account.pauseForUnlock()
+    assert.equal(d.account.status.linked,true)
+    assert.equal(d.account.status.locked,true)
+    const before=[...d.calls]
+    d.account.changed()
+    d.account.resume()
+    await d.fire()
+    assert.deepEqual(d.calls,before)
+    locked=false
+    await d.account.run('unlock')
+    await d.fire()
+    assert.equal(d.account.status.locked,false)
+    assert.equal(d.calls.at(-1),'accept')
+  }
+})
+test('Guest unlock is explicit and does not establish a sync link or schedule a pull',async()=>{
+  let denied=true
+  const d=await device(local(),{rev:0,value:null},{linked:false,before:m=>m.action==='unlock'&&denied?{ok:false,code:'locked'}:null})
+  assert.ok(!await d.account.run('unlock'))
+  assert.equal(d.account.status.linked,false)
+  assert.equal(d.account.status.locked,false)
+  denied=false
+  assert.equal(await d.account.run('unlock'),true)
+  await d.fire()
+  assert.deepEqual(d.calls,['status','unlock','unlock'])
+  assert.equal(d.account.status.linked,false)
+})
 test('Two devices create, merge, delete and converge without writes on reads',async()=>{
   const remote={rev:0,value:null}
   const first=local({saved:[show('uno')],history:[ep(80,10)]}),second=local({saved:[show('dos')]})

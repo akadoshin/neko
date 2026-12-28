@@ -83,6 +83,14 @@ function buildMac(imported) {
   run('ditto',['-x','-k',zip,check])
   const app=join(check,'Neko.app')
   run('codesign',['--verify','--deep','--strict',app])
+  const vault=join(app,'Contents/XPCServices/local.neko.jkanime.Keychain.xpc')
+  if(existsSync(vault)||!imported&&!process.env.NEKO_DEVELOPER_ID){
+    assert(existsSync(vault),'The local release requires the signed Keychain service.')
+    run('Tools/LocalSigning/verify.sh',[app])
+    run('Tools/KeychainService/verify.sh',[app])
+  } else {
+    run('spctl',['--assess','--type','execute',app])
+  }
   const meta=JSON.parse(get('plutil','-convert','json','-o','-',join(app,'Contents/Info.plist')))
   assert.deepEqual(meta,JSON.parse(get('plutil','-convert','json','-o','-','Info.plist')))
   assert(get('otool','-L',join(app,'Contents/MacOS/Neko')).includes('@rpath/Sparkle.framework/'))
