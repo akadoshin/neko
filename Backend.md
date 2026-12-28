@@ -2,27 +2,54 @@
 
 ## One account for the household
 
-1. On the device with your library, open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and give your profile a name. If you already have a single-profile account, choose **Enable shared profiles**. Your existing library becomes the first profile.
-2. Choose **Show private key** and save it in a password manager. Open **Account profiles → Create profile**, enter the other person’s name and select an avatar. This creates an empty profile on the account and this device. Your active profile stays selected.
-3. On the second device, open a local profile, choose **I already have a key**, enter the key and select **See profiles**. Choose the matching name and confirm **Link and merge**. If the name is missing, choose **Add my own profile** to keep the two libraries separate. Each account supports up to eight profiles.
-4. If a second local profile already exists on your device, open it and choose **Join the account of …**. To bring over existing account profiles, choose **Account profiles → Bring missing profiles here**. This also retries a local import if a profile was created online but could not be added to the device.
-5. Exit the player after watching. Keep Neko in the foreground until your changes sync. You can choose **Sync now** before switching devices.
+Choose the connection that fits what you want to do.
 
-**Share the key only with people you trust.** Profiles keep recommendations, lists and progress separate. Anyone with the key can access, modify or delete every profile on the account. For separate access rights, keep separate accounts. You can view the key on a linked device. If you lose both the key and access to all linked devices, the service cannot recover it. Keep a private export before reinstalling, changing the app's code signature or merging important libraries.
+| Goal | Where to start | What you confirm |
+| --- | --- | --- |
+| Sync your Mac and iPhone | **My account & devices → Connect this device** | Eight-character code, six matching digits and approval on a connected device |
+| Share lists with a separate account | **Friends → Add a friend** | 10-character friend ID or link, then a request the recipient accepts |
+| Watch once without an account | **Watch together → Create private room** | A private invitation the guest reviews before selecting **Join room** |
 
-**Disconnect** unlinks the current profile and keeps local data. Deleting a local profile only affects that device. **Delete account** asks for confirmation and erases all server libraries, the profile directory and any pending invitation. Other devices retain their local copies and detect the deletion when they reconnect. If you lose a device, you can revoke access by deleting the account from a trusted device and creating a new account with a different key.
+### Set up and connect a device
+
+1. On the device with your library, open **Profiles → My account & devices** or **Preferences → General → Account and sync**. Select **Create my account**, review your name and choose **Create and sync**. An existing single-profile account can choose **Enable shared profiles**.
+2. On the new device, choose **Connect this device**. It displays an eight-character code, a QR and **Copy link**. They represent the same five-minute request. Keep both apps open.
+3. On the connected device, open **Connect another device**. Enter the code or paste the link and choose **Compare numbers**. You can scan the QR with a connected iPhone’s Camera or use **Read QR from image**.
+4. Compare the six digits on the two screens. Approve **only your own device** with **Numbers match · Approve**. If the digits differ, cancel on both devices. Start again with a new code after expiry.
+5. On the new device, select your profile and choose **Sync this profile**. If your local profile has data, review **Link and merge**. It merges lists and uses the most recent progress. Cancel if the local data belongs to someone else. Opening a link, entering a code or scanning a QR never approves a device on its own.
+
+### Profiles and access
+
+Only the chosen profile appears on the new device at first. **An approved device can access the entire account**, including adding other profiles and deleting the account. Use separate accounts and Friends when people need independent access.
+
+- **Profiles on this account → Create profile** adds an empty library to the account and current device. Your active profile stays selected. Up to eight people can have separate profiles.
+- **Add to this device** imports just the selected profile. **Add all to this device** appears when several profiles are missing. Anyone using Neko on the device can switch between its local profiles.
+- To connect an existing local profile on a shared device, switch to it and choose **Use [name]’s account**. Select the matching profile or choose **Add my own profile** for a separate library.
+- **Sync and recovery → Sync now** sends pending changes. Exit the player and keep Neko in the foreground until sync finishes.
+
+### Recovery and removal
+
+Choose **Sync and recovery → Show private key** and save a private backup in a password manager. The recovery key grants access to every profile. Keep it out of chats, invitations and screenshots. If no connected device is available, choose **Use a recovery key → See profiles**, select your profile and review the merge. Losing both the key and every connected device makes recovery impossible.
+
+**Disconnect** unlinks the current profile and keeps local data. Deleting a local profile affects only its device. **Delete account** requires confirmation and erases all server libraries, the profile directory and pending invitations. Other devices retain their local copies and detect the deletion when they reconnect. If a device is lost, deleting the account from a trusted device and creating a new account with a new key revokes the old account’s access. This affects everyone in the household.
 
 ## Watch Together
 
-A household shares one recovery key. Its profiles are separate identities within that trust boundary. A household member who knows the key can access every profile. Use a one-time friend link or code for another account. Opening a link fills the request form. Sending a request and approving it are separate actions. Neko never uploads an address book.
+Open the two cats for **Friends & Watch Together**. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.
+
+Under **Add a friend**, enter their ID, paste a link or read a QR from an image. Camera on iPhone can open a friend QR directly. An unlinked profile can choose **Connect and continue** and review the request after linking. Select **Send request**. The recipient can **Accept**, **Decline** or **Block** in **Activity**. Requests expire in seven days. Earlier 32-character one-use invitations are accepted until used or expired. A friend link never grants device access or automatically adds a contact. Neko never uploads an address book.
+
+Tap a friend’s name for **Our list**. Choose **Watch today** to vote, **Reserve** to get a reminder before watching alone, or **Mika for two** for a shortlist based on shared choices. Pin the friend to put the list and joint resume point on Home. You can send a title, suggest a time or invite a single profile from the episode you’re watching.
 
 The authenticated `POST /v1/social` endpoint uses a per-profile scope and a random household handle. The server can read social data, including display names, avatars, relationships, shared titles, list changes, votes, suggested times and joint positions. Only a match reveals the other person's vote to you. Pinning and muting are personal. Each relationship has a separate list with up to 100 entries. An atomic revision check rejects stale reordering. Unlinking revokes access, cancels pending invitations and retires the list. Either person may already have saved a personal copy. Blocking also prevents new requests. Deleting the entire account removes its server-side relationships.
 
-**Private pair.** Direct invitations last ten minutes. The native client wraps the room invitation using the two profile keys and authenticated encryption. Public keys come from Neko. The [two-person relay](Relay/README.md) forwards encrypted controls, chat and reactions. The social service separately stores a joint position for direct invitations. Use Invite household to let another household profile join, or Temporary room for a one-off session.
+Use the gear to open **Contact options**. Choose **Suggest a time**, **Mute invitations** or **Pin to Home**. **Block** and **Remove connection** end access to the shared space. If it contains titles, **Copy titles to My List** lets you keep a copy before you confirm. Members of the same household can block invitations but cannot remove their household connection here.
+
+**Private pair.** Direct invitations last ten minutes. The native client wraps the room invitation using the two profile keys and authenticated encryption. Public keys come from Neko. The [two-person relay](Relay/README.md) forwards encrypted controls, chat and reactions. The social service separately stores a joint position for direct invitations. Choose **Invite household** to offer another household profile the second seat. For a one-off session, select **Create private room** and share the link privately. Guests can open the link, scan the QR with Camera or use **Join by link or QR** to paste an invitation, including an older room code. Check the relay address and explicitly select **Join room**.
 
 **One screen and groups.** A local guest can confirm on the host device. Their pending progress is applied when that profile opens. A remote companion can control a screen without opening a second video. Group and companion sessions use HTTPS. The server can read their controls, chat and reactions. Chat stays in memory and can disappear on a restart. The server stores a temporary room snapshot without chat. These rooms expire after ten minutes without activity. The host and guests need the app open for live control. Each remote video player obtains its own stream.
 
-**History.** Each guest can decline progress in one-screen and group sessions. Playback intervals exclude gaps caused by seeking or buffering. A host may propose a past viewing, but the recipient must confirm or edit the interval. A bounded local ledger supports undo and protects later solo plays. Shared progress enters ordinary profile sync only when that profile saves it. Personal lists and viewing history are never copied into the friend directory. The shared picker ranks shared candidates locally.
+**History.** Each guest can decline progress in one-screen and group sessions. Playback intervals exclude gaps caused by seeking or buffering. For an episode in your history, open **Watch together** with a friend and choose **We watched it together**. The recipient must confirm or edit the proposed interval before it enters their history. A bounded local ledger supports undo and protects later solo plays. Shared progress enters ordinary profile sync only when that profile saves it. Personal lists and viewing history are never copied into the friend directory. The shared picker ranks shared candidates locally.
 
 ## What syncs across devices
 
@@ -46,7 +73,9 @@ The app works without an account and when the service is unavailable. It keeps p
 | Public catalog | Everyone uses the same compressible index. Edge caches store data by version. The device verifies the digest and revalidates with an ETag. |
 | Trends and calendar | GitHub Actions generates two public feeds. Two independent objects retain the latest updates. Edge caches refresh at least every five minutes. |
 | Private account | One SQLite-backed Durable Object per account stores independently versioned libraries, a profile directory and a temporary invitation. The device encrypts each payload. Private responses disable HTTP caching. |
-| Watch Together | The account object delivers invitations. A different object for each two-person room coordinates encrypted messages. |
+| Device pairing | A temporary DevicePair object coordinates approval between a new device and a connected device. |
+| Friends and lists | SocialDirectory holds profile relationships and invitations. SocialList keeps each pair’s list and votes. |
+| Watch Together | The account object delivers household invitations. A separate object for each private room relays encrypted messages. Group and companion rooms use the social service. |
 | Mac and iPhone | Keychain protects the key. The device handles library operations, search, personalization and merging changes. |
 | Mika | [Mika’s backend](Deploy/Mika.md) selects the model and manages keys, usage and limits. Response caches are scoped to each profile. The account shares a daily allowance. The server and model can read online queries, which are separate from the encrypted sync copy. |
 
@@ -74,6 +103,12 @@ Each slot accepts a conditional `GET` and a revision-checked `PUT`. A new slot o
 
 Only the root accepts `POST` and `DELETE`. Once a directory or extra slot exists, deletion also requires `X-Neko-Household: all`. A legacy client that tries to delete a shared account receives HTTP 409. The explicit acknowledgement protects against accidental deletion. It grants no extra privileges.
 
+### Device pairing API
+
+`POST /v1/pair` coordinates one short-lived exchange per eight-character device code. The new device starts it. The connected device authenticates to the account and joins. Each participant also keeps its own random private ticket. The code alone cannot retrieve the account key. The native clients compare six digits derived locally from the exchange. The connected device sends the sealed account material only after explicit approval.
+
+The Worker keeps commitments, public keys, hashed tickets, an opaque account handle and the sealed envelope. It receives neither the verification digits nor the plaintext recovery key. Once the new device retrieves the envelope or someone cancels, the service retains only the expiration time to prevent reuse before the five-minute deadline. A connection loss after retrieval may require starting over. See [trusted device checks](Tests/Pairing/README.md).
+
 ### Invitations and room transport
 
 - The authenticated `/v1/duo/invite` endpoint accepts one encrypted invitation per account. A WebSocket sends the current record on connection and updates when it changes. The app checks the intended audience, dismissals and expiration locally. HTTPS `GET` provides a fallback if upgrades fail. A record contains an opaque invitation ID, the encrypted box and a Unix expiration time in seconds. An empty mailbox returns `{"id":null}`.
@@ -88,6 +123,7 @@ The [edge limits](Deploy/api.jsonc) apply per minute and per Cloudflare location
 | IP address | 8 account creations and 20 room connections |
 | Account | 25 sync writes across all profiles |
 | Account invitations | 72 reads, 16 writes and 20 connection attempts |
+| Device pairing | 150 requests per IP, including at most 12 starts or joins per IP and 8 joins per account |
 
 ## Run and operate the service
 
@@ -109,15 +145,17 @@ zsh Tests/Atlas.command
 bash Tests/Account/run.sh
 Tests/DuoHousehold/run.sh
 Tests/Together/run.sh
+Tests/Pairing/run.sh
+node --test Deploy/tests/pair.test.mjs
 node --test Tests/SharedProgress.test.cjs Tests/Social.test.cjs Deploy/tests/{social,watch,watch-integration}.test.mjs
 NEKO_DUO_TEST_RELAY=ws://127.0.0.1:8753/v1/duo Tests/DuoRoom/run.sh
 ```
 
-The last four tests require macOS and the Xcode tools. The household test runs two native room clients against the local Worker. It verifies delivery, joining and playback synchronization. Server integration tests create temporary accounts and delete them afterward. The HTTP and Swift suites share rate limits. Give account creation a minute to reset between the two suites or start a separate local Worker. The HTTP tests accept a loopback origin via `NEKO_TEST_API`. Set `NEKO_ACCOUNT_TEST_PORT` for a different Swift test port. In development, the feeds query their public source when no publisher is configured. Never use a real account key for tests.
+The Swift and shell checks require macOS and the Xcode tools. The household test runs two native room clients against the local Worker. It verifies delivery, joining and playback synchronization. Server integration tests create temporary accounts and delete them afterward. The HTTP and Swift suites share rate limits. Give account creation a minute to reset between the two suites or start a separate local Worker. The HTTP tests accept a loopback origin via `NEKO_TEST_API`. Set `NEKO_ACCOUNT_TEST_PORT` for a different Swift test port. In development, the feeds query their public source when no publisher is configured. Never use a real account key for tests.
 
 ### Self-hosting
 
-- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Together.swift`, `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service. The `neko-3` migration adds `DuoRoom` without replacing the account objects. Deploy the API before releasing household clients.
+- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Together.swift`, `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service. Keep the `neko-3` room migration, `neko-4` social objects and `neko-5` device pairing object in order. Deploy the API before releasing clients. Update the friend link origin in `Resources/social.js` and the corresponding website handler if you host the landing page separately.
 - Update the allowed repository in `.github/workflows/bulletins.yml` and enable Actions. Generate a random 32-byte publisher credential encoded as unpadded base64url. Store it as the `NEKO_BULLETIN` secret in both the repository and the Worker. Keep it out of source code, the app, process arguments and distributed files.
 - In `Deploy`, review the output of `npm run api:check` and deploy to your Cloudflare account with `npm run api:deploy`. Use the interactive prompt in `npx wrangler secret put NEKO_BULLETIN -c api.jsonc` to set the Worker secret. Run the feed workflow manually and check both views. The publisher credential grants access only to those two feeds.
 - Monitor [Durable Objects quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and scheduled workflow failures. [Per-location rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) help absorb spikes. They do not enforce a global quota. The service has had no large-scale capacity test and offers no availability guarantee.

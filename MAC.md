@@ -10,14 +10,23 @@ Verify the downloaded DMG, open it, drag Neko into Applications and eject the di
 
 ## Neko account
 
-Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and save your private key. If you already have a single-profile account, choose **Enable shared profiles**.
+Open **Profiles → My account & devices** or **Preferences → General → Account and sync**. On the Mac with your library, select **Create my account**, check the profile name and click **Create and sync**. Existing single-profile accounts can choose **Enable shared profiles**. Under **Sync and recovery → Show private key**, save a private copy in your password manager.
 
-- **Create a profile for someone else.** Choose **Account profiles → Create profile**, enter their name and pick an avatar. The new library starts empty on the account and this Mac. Your profile stays active.
-- **On a second device.** Choose **I already have a key**, enter the key and click **See profiles**. Select the matching name and confirm **Link and merge**. If no profile exists for that person yet, choose **Add my own profile**.
-- **Connect an existing local profile.** Switch to that profile on this Mac and choose **Join the account of …**.
-- **More profiles on this Mac.** Choose **Account profiles → Bring missing profiles here**. The account supports up to eight profiles.
+### Connect a Mac or iPhone
 
-Anyone with the key can access every profile. Disconnecting your profile keeps its local library. Deleting the account removes all server libraries. See [account setup and privacy](Backend.md).
+1. On the **new device**, open **My account & devices → Connect this device**. The QR, link and eight-character device code refer to the same five-minute request. Keep Neko open on both devices.
+2. On the **already connected device**, choose **Connect another device**. Enter the code or paste the device link and click **Compare numbers**. You can also use **Read QR from image** on Mac or scan the QR with Camera on a connected iPhone.
+3. Compare the **six digits** on the two screens. Click **Numbers match · Approve** on the connected device only if both screens agree and the new device is yours. Otherwise cancel. If the timer runs out, start again on the new device.
+4. On the new device, choose your profile and select **Sync this profile**. If the local profile already holds data, **Link and merge** combines lists and keeps the latest progress. Cancel if the local library belongs to another person.
+
+### Manage profiles and recover access
+
+- **Profiles on this account → Create profile** creates a separate library on the account and this Mac. Pick a name and avatar. Your current profile stays active.
+- **Add to this device** imports one additional profile. **Add all to this device** appears when several profiles are missing. To connect an existing local profile, switch to it and choose **Use [name]’s account**. An account can hold eight profiles.
+- **Sync and recovery → Sync now** sends pending changes. **Disconnect** keeps the local library. **Delete account** removes all profiles’ server copies.
+- **Use a recovery key → See profiles** restores access if your other device is unavailable. Choose your profile and review the merge. If you lose both the key and all connected devices, the service cannot restore your account.
+
+Each approved device has access to the entire account, including profiles you leave off its picker. Keep the recovery key private. For independent accounts, use **Friends**. See [account setup and privacy](Backend.md).
 
 ## Playback and profile safeguards
 
@@ -55,11 +64,22 @@ During playback, click the Cast icon or press **⌘⇧T**. You can also cast fro
 
 ## Watch Together
 
-Choose **Watch Together** on Home, in the player or on a title. Select a profile to invite just that person or **Invite household** to let another profile join. Pin a person to see your shared row on Home. To add someone on another account, exchange a friend code, link or QR image, send the request and approve it in Activity. Never share your recovery key with a friend.
+Click the two cats on Home to open **Friends & Watch Together**. In the player, the same control opens **Watch together** first. You can switch to **Friends** without closing the player.
 
-Choose a local profile for the same screen or select **One screen** with a contact to use their phone as a remote. For separate screens, each player needs its own access. Keep both apps open. Once a private pair agrees on a matching episode, playback starts after a three-second countdown. If the other person is playing something else, they choose whether to switch. See [privacy and progress](Backend.md#watch-together).
+### Friends and shared lists
 
-- **Temporary room.** Open the panel with **⌘⇧J**, the **Watch Together** menu, **Watch Together → Temporary room** or the desktop panel. Choose **Create room** if needed and send the invitation privately. The other viewer chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes.
+- Your linked profile has a **10-character friend ID**. Click the ID to copy it or **My QR and link** to show the QR and copy the friend link. **Change my ID → Generate new ID** invalidates your old ID and its link. Existing friends, lists and requests remain.
+- From **Add a friend**, enter the ID, paste a friend link or choose the QR button to read an image. A phone can open the link with Camera. Older 32-character, one-use friend codes still work until used or expired. If you need to connect your profile, Neko returns you to the request for review. Click **Send request**. The recipient checks the name and avatar in **Activity** and chooses **Accept**, **Decline** or **Block**.
+- Click a friend’s name to open **Our list**. Vote with **Watch today**, reserve a title for later or open **Mika for two**. A star pins shared picks and joint progress to Home. From a title, choose **Watch Together** to send the title, add it to a shared list or invite a friend.
+- Open **Contact options** with the gear to **Suggest a time** or **Mute invitations**. Before **Remove connection** or **Block**, you can copy shared titles to your own list. Your individual history stays intact.
+
+### Choose a screen or invite someone
+
+Use **On this screen** when a local profile is sitting with you. A friend on another device can join **One screen** to use their phone as a remote. **Create a group** supports up to four profiles. The guest decides whether to record their progress. For separate screens, each viewer needs access to the episode. Keep both apps open. See [privacy and progress](Backend.md#watch-together).
+
+- **Direct invitation.** Choose a contact to invite that person. During playback, **Invite household** offers the second seat to the household.
+- **Private room.** In **Watch together**, choose **Create private room**. Use **Copy invitation**, **Share invitation** or **Room QR code**. A guest can scan with their phone camera. On a Mac, choose **Join by link or QR**, paste the link or an older room code, check the relay address and click **Join room**. Opening a link or scanning a QR only fills the invitation. It contains a room secret and expires in ten minutes. Keep it private.
+- **Native controls.** Open the panel with **⌘⇧J**, the **Watch Together** menu or the desktop panel. A compatible shared episode can start after a three-second countdown. If another title is playing, the guest decides whether to switch.
 - **Connection options.** Neko uses a managed relay by default. **Other connections** offers a [custom relay](Relay/README.md) or a direct connection on a private IPv4 network. Grant local network access if macOS asks. The relay operator can observe IP addresses, a random room identifier, timing and traffic volume.
 - **Manual playback.** Whoever has the turn opens the video, clicks **Share and pause** and waits. The other person clicks **Open on this Mac**. Both choose **I'm ready**. After three seconds, playback begins at the position of the person who proposed the episode. At the end you can choose another episode and share it again. To switch turns, withdraw the proposal with the X and click **Pass the turn to my partner**.
 - **Next episode together** appears when another episode is available and the profile has autoplay enabled. Both people must turn it on in the room. When both finish watching, Neko checks that the series and next episode match, opens the videos paused, compares their durations and starts another three-second countdown. You can stop autoplay from the panel. The room allows up to 45 seconds to prepare the videos. If loading fails or the cuts differ, choose again without losing the chat. This option requires the built-in player, two online copies and both screens active. It respects the end-of-episode timer and excludes movies, private files and external sources.

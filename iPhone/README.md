@@ -16,19 +16,27 @@ For maintainers, the project setting `NEKO_PHONE_CHANNEL` defaults to `local` fo
 
 ## Continue on another device
 
-1. Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account**. For an existing single-profile account, choose **Enable shared profiles**.
-2. Choose **Show private key** and save the key in a password manager. Share it only with people you trust. The key grants access to all profiles.
-3. Tap **Account profiles → Create profile**. Enter the other person’s name and choose an avatar. Their empty profile appears on this iPhone and the account. Your profile stays active.
-4. On the other device, choose **I already have a key**, enter the key and tap **See profiles**. Choose the matching name and confirm **Link and merge**. If the profile hasn’t been created yet, tap **Add my own profile**.
-5. To connect a second local profile, open it and tap **Join the account of …**. To add existing household profiles to your phone, choose **Account profiles → Bring missing profiles here**.
+Tap **Profiles → My account & devices** or **Preferences → General → Account and sync**. If your library has never synced, choose **Create my account → Create and sync** on the device that holds it. On an older account, choose **Enable shared profiles** if offered.
 
-Keychain protects the key. Neko encrypts each library and the profile directory before sending them. Recovery requires the key or a linked device. Disconnecting keeps the local copy. Deleting the account removes every profile's server copy and keeps local libraries intact. See [accounts and shared services](../Backend.md).
+1. **On the new device**, tap **Connect this device**. Leave the QR and eight-character code on screen. Both expire in five minutes.
+2. **On the connected device**, choose **Connect another device**. Enter the code or paste the device link and choose **Compare numbers**. If your connected device is an iPhone, you can scan the QR with Camera and open it in Neko. **Read QR from image** accepts a saved image.
+3. Check all **six digits** on both screens. Tap **Numbers match · Approve** on the connected device only when the digits match and you control both devices. Cancel if anything looks wrong.
+4. On the new device, select the matching profile and tap **Sync this profile**. If the local library already has data, **Link and merge** merges lists and uses the newest progress. If those libraries belong to different people, cancel and create a separate profile first.
+
+Only the selected profile appears initially. Under **Profiles on this account**, tap an individual profile to add it, **Add all to this device** for several missing profiles, or **Create profile** for an empty library. Each account supports eight profiles. **An approved device has account-wide access**, even if it displays just one profile. Use Friends for separate accounts.
+
+Keep a private backup under **Sync and recovery → Show private key**. To restore access without a connected device, choose **Use a recovery key → See profiles**. Keychain protects the local key. If you lose the key and every connected device, the service cannot recover the account. Disconnecting preserves your local library. See [accounts and shared services](../Backend.md).
 
 ## Watch Together
 
-Tap the two cats on Home, a title or the player. Pick a household profile, or add someone on a different account with a one-time link, code or QR image. Send the request and have them approve it in Activity. Never send anyone your recovery key.
+Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
 
-Use **One screen** to control the video on a Mac from your phone. Choose whether to save your own progress. In a remote pair or group, keep the apps open while each screen plays its own copy. The group can vote to continue. For a one-off invitation, use **Temporary room**. Read [shared data and privacy](../Backend.md#watch-together).
+- **Add a friend.** Enter a friend ID or paste a link. Scan a QR with Camera, or use **Read a QR code** to load an image. Older one-use friend codes work until used or expired. If prompted, **Connect and continue** brings you back to review the request. Tap **Send request**. The other person chooses **Accept** or **Decline** in **Activity**.
+- **Pick something together.** Tap a name for **Our list**. Vote with **Watch today**, reserve a title or ask **Mika for two**. Pin a friend with the star to resume together from Home. Tap the gear for **Contact options**, including **Suggest a time** and **Mute invitations**.
+- **Choose your screens.** In **Watch together**, pick **On this screen** for a local guest. With **One screen**, a companion can use their phone as a remote for a Mac. Guests can choose whether to save progress. A group can include up to four profiles. Keep the apps open. Each remote player needs its own access to the episode.
+- **Private room.** Tap **Create private room** and choose **Share invitation**, **Copy invitation** or **Room QR code**. Send it privately. To join, open the link or scan the QR with Camera. To paste a link or an older room code, tap **Join by link or QR**. Check the address and tap **Join room**. The invitation expires in ten minutes. Opening a link alone grants no approval.
+
+Read [what Neko stores for shared sessions](../Backend.md#watch-together).
 
 During playback, minimize the room to keep the video visible. Tap or drag the double chevron to move the controls between the top and bottom positions. The ellipsis opens six more reactions. Both devices need an updated app to display all twelve. Tap the chat button to read or write a message. Minimizing preserves your draft. The close button on the compact controls hides them without leaving the room. Leaving the room clears the draft.
 

@@ -36,20 +36,25 @@ The iPhone project includes shared sources and the touch interface in `iPhone/`.
 
 ## Account and sync
 
-One account supports up to eight profiles. Open **Profiles → Account & shared profiles** or **Preferences → General → Account and sync**. Choose **Create account** and save the private key. On an existing account, choose **Enable shared profiles**.
+Open **Profiles → My account & devices** or **Preferences → General → Account and sync**. Choose **Create my account** on the device with your library. Save your recovery key privately under **Sync and recovery → Show private key**.
 
-Choose **Account profiles → Create profile**. Enter the other person’s name and pick an avatar. Their empty profile appears on the account and this device. Your profile stays active. On their device, they can choose **I already have a key → See profiles**, enter the shared key, select their name and confirm the merge.
+1. On your new Mac or iPhone, choose **Connect this device**. Keep the eight-character code on screen.
+2. On your connected device, choose **Connect another device**, enter the code and select **Compare numbers**. You can also scan the QR with the connected iPhone’s Camera.
+3. Compare the six digits on both screens. Select **Numbers match · Approve** only on a device you control and only if the numbers agree.
+4. On the new device, choose the profile to sync. Review any **Link and merge** prompt before combining local and account data.
 
-If you haven’t created their profile yet, they can choose **Add my own profile** instead. An existing local profile can use **Join the account of …** on the same device. Neko encrypts the directory and each library on the device. Anyone with the key has access to all profiles. See [accounts, privacy and self-hosting](Backend.md).
+**Profiles on this account** lets you add more profiles individually. Up to eight profiles can share a household. An approved device has access to the whole account even if you sync just one profile. To recover your account without a connected device, choose **Use a recovery key**. Keep the key to yourself. See [setup, recovery and privacy](Backend.md).
 
 ## Watch Together
 
-Open the two-cat button on Home, a title or the player. Choose someone in your household or add a friend by one-time link, code or QR. Each friend request needs approval. Keep your recovery key private.
+Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
 
-- Pin a profile to resume together from Home. Send a title, suggest a time, reserve a series or vote on your private list.
-- Pick **One screen** to watch with another local profile or use a phone as a remote. A guest can save from the moment they join or just watch.
-- Choose a group for up to four profiles. For a private two-person session, invite someone directly. A [temporary room](Relay/README.md) also works without adding a friend.
-- Read [how shared data and history work](Backend.md#watch-together) before inviting someone. Instructions for [Mac](MAC.md#watch-together) and [iPhone](iPhone/README.md#watch-together) cover the player controls.
+- **Add a friend.** Copy your 10-character ID or open **My QR and link**. The other person chooses **Add a friend**, enters the ID or link and selects **Send request**. You decide whether to accept in **Activity**. Earlier one-use friend links work until used or expired.
+- **Choose what to watch.** Open a friend’s shared list to vote, reserve a series or get suggestions from **Mika for two**. Use the star to pin the list to Home. From a title, send its details or invite someone to watch.
+- **Watch together.** Choose **On this screen** for a local guest, **One screen** for a remote control or **Create a group** for up to four profiles. Each person can choose whether to save progress.
+- **Invite by private link.** Choose **Create private room**. Share the invitation privately or show the QR for the other person’s phone camera. To join manually, choose **Join by link or QR**, paste the link or a previous-format room code and confirm **Join room**. Opening the link alone never joins a room. Invitations last ten minutes.
+
+See [Mac controls](MAC.md#watch-together), [iPhone controls](iPhone/README.md#watch-together), [shared data and progress](Backend.md#watch-together) and the [private relay](Relay/README.md).
 
 ## Support Neko
 
@@ -66,7 +71,7 @@ Guests get up to **8 analyses per installation per day**. A linked account gets 
 ## Data and preferences
 
 - Neko contacts external services to refresh the catalog, retrieve title details and play videos. The catalog includes adult content sources. Some titles, searches and image requests go to the corresponding services.
-- You can optionally [sync each profile](Backend.md) between Mac and iPhone using a private key. Downloads stay on the device. Apple Intelligence features depend on the operating system and available models.
+- You can optionally [sync selected profiles](Backend.md) between Mac and iPhone through device pairing. Downloads stay on the device. Apple Intelligence features depend on the operating system and available models.
 - TMDB credentials are optional and independent of Mika. Keep them outside the repository.
 - Some sources restrict access by region or subscription. Only access or save material you have permission to use. The app's open source license grants no rights to third-party videos or trademarks.
 

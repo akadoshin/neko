@@ -1,12 +1,27 @@
 # Private relay for Neko Duo
 
-Select **Watch Together** and invite a profile directly or choose **Invite household**. Keep both apps open. For a one-off session, choose **Temporary room** and send its invitation privately. The guest selects **Temporary room → Join**. Anyone with this invitation can take the second slot. This document covers the two-person relay. [Groups and companion controls](../Backend.md#watch-together) use a different protocol.
+The two-person relay carries synchronized controls, messages and reactions. Each player gets its own video. Keep both apps open. [Group rooms and companion controls](../Backend.md#watch-together) use a separate protocol.
 
-The first matching episode starts after both devices confirm the same edition. You can cancel the countdown. Private videos require manual sharing. When a different video is playing, the guest decides whether to switch. Auto-advance requires both viewers to opt in separately.
+## Invite a second viewer
 
-The managed relay runs at `wss://neko-api.akadoshingames.co/v1/duo`. The household inbox uses a separate authenticated connection and stores the encrypted invitation until it is withdrawn or expires. The room itself uses the invitation key. **Other connections** offers manual pairing over the same local network or through the self-hosted relay below.
+1. Open the two cats and choose **Watch together → Create private room**. Choose an episode if prompted. A private room works without an account.
+2. Select **Copy invitation**, **Share invitation** or **Room QR code**. Send the link privately or show the QR to your guest. Anyone holding a valid invitation can take the second seat.
+3. The guest opens the link or scans the QR with their phone’s Camera. For manual entry, choose **Watch together → Join by link or QR** and paste the full link or a previous-format `NEKO-DUO-1.` invitation.
+4. Review the destination relay and choose **Join room**. Opening the link only fills the invitation. It never accepts it for you. Invitations expire in ten minutes.
 
-Each person plays their own video. The relay forwards binary messages between two Neko instances. The app encrypts and authenticates messages with ChaChaPoly before sending them. The private invitation contains the key and expires after ten minutes. The room identifier travels separately in the `X-Neko-Room` header. It cannot establish identity on its own.
+To invite someone already on your contact list, choose the person in **Watch together**. **Invite household** offers the second seat to a household profile. The first matching episode starts after both devices confirm the same edition. You can cancel the countdown. Private videos require manual sharing. If another video is playing, the guest decides whether to switch. Auto-advance requires both viewers to opt in separately.
+
+## Which code do I need?
+
+- **Room invitations** use `neko-pocket://room/` links. They contain the room secret. Keep them out of public posts, screenshots and logs.
+- **Friends** use a stable 10-character profile ID, friend link or QR. Older one-use friend links work until used or expired. Choose **Add a friend → Send request**. The recipient approves in **Activity**. Adding a friend grants no account access.
+- **Device pairing** starts at **My account & devices → Connect this device**. The eight-character code expires in five minutes. Compare the six digits on both screens before approving and select the local profile to sync. Approve only your own devices. See [device access and recovery](../Backend.md#one-account-for-the-household). A recovery key belongs only in the recovery flow.
+
+## How the relay works
+
+The managed relay runs at `wss://neko-api.akadoshingames.co/v1/duo`. The household inbox uses a separate authenticated connection and stores the encrypted invitation until it is withdrawn or expires. The room uses its own invitation key. Neko encrypts and authenticates binary messages with ChaChaPoly before sending them. The room identifier travels separately in the `X-Neko-Room` header. It cannot establish identity on its own.
+
+**Other connections** in the native room panel offers a private local network or a self-hosted relay. On Mac, use **⌘⇧J** to open the panel.
 
 ## Install an optional self-hosted relay
 
@@ -37,7 +52,7 @@ location = /duo {
 }
 ```
 
-In Neko, open **Watch Together → Other connections → Custom relay** and enter an address such as `wss://couple.example.org/duo` using your actual domain. The proxy must accept WebSocket connections directly, preserve the path and avoid redirects. The client rejects credentials, query parameters and fragments in the URL. Keep the process port off the public internet.
+In the native room panel, open **Other connections → Custom relay** and enter an address such as `wss://couple.example.org/duo` using your actual domain. The proxy must accept WebSocket connections directly, preserve the path and avoid redirects. The client rejects credentials, query parameters and fragments in the URL. Keep the process port off the public internet.
 
 The server prints its port on startup. Rooms live only in memory. The infrastructure operator can observe IP addresses, room IDs, timing and message sizes. Review proxy and hosting logs. Rooms work without accounts. For private use, restrict access at the proxy or through a VPN and limit connections per IP. Someone with the room ID could occupy a slot and cause the session to close.
 
