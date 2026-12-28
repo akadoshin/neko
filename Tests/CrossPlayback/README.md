@@ -1,6 +1,13 @@
 # Mac and iPhone playback integration
 
-Use Apple silicon, Xcode with an iPhone simulator, XcodeGen, FFmpeg with libx264, ffprobe and Node.js. Install the locked Worker dependencies with `npm ci --prefix Deploy`. Ports 8784, 8785 and 9484 on loopback must be free.
+Use Apple silicon, Xcode with an iPhone simulator, XcodeGen, FFmpeg with libx264, ffprobe, Node.js 22 or later and Python 3 with NumPy. Ports 8784, 8785 and 9484 on loopback must be free.
+
+From the repository root, install the locked Worker dependencies and build its catalog before running either relay mode. Both modes use the local Worker for accounts and invitations. Rebuilding the catalog during a test can restart the Worker and interrupt a session.
+
+```sh
+npm ci --prefix Deploy
+npm run api:build --prefix Deploy
+```
 
 List devices with `xcrun simctl list devices available`. Set `NEKO_SIMULATOR` to the simulator UDID, then run from the repository root.
 

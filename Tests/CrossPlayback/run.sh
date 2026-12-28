@@ -8,6 +8,19 @@ export NEKO_CROSS_RELAY=${NEKO_CROSS_RELAY:-local}
 [[ "$NEKO_CROSS_RELAY" == local || "$NEKO_CROSS_RELAY" == managed ]] || { echo 'Relay must be local or managed';exit 1; }
 export SIMCTL_CHILD_NEKO_CROSS_RELAY="$NEKO_CROSS_RELAY"
 [[ "$NEKO_CROSS_DELAY" == mac || "$NEKO_CROSS_DELAY" == phone ]] || { echo 'Delay must be mac or phone';exit 1; }
+[[ -x Deploy/node_modules/.bin/wrangler ]] || { echo 'Install the local Worker dependencies with npm ci --prefix Deploy.' >&2; exit 1; }
+# Even with the managed room relay, local accounts and invitations use this Worker.
+if [[ ! -d dist/catalog ]]; then
+  WRANGLER_SEND_METRICS=false node <<'NODE'
+const {dirname,resolve}=require('node:path')
+const {rawConfig,configPath}=require('./Deploy/node_modules/wrangler').experimental_readRawConfig({config:'Deploy/api.jsonc'})
+const assets=rawConfig.assets?.directory
+if(assets && resolve(dirname(configPath),assets)===resolve('dist/catalog')){
+  console.error('The local Worker needs dist/catalog. Run npm run api:build --prefix Deploy before starting this test.')
+  process.exitCode=1
+}
+NODE
+fi
 api=8784
 web=8785
 bundle=local.neko.playback.qa
