@@ -52,7 +52,7 @@ Make an encrypted offline backup of the Sparkle signing key under the publisher'
 
 ## Check the release revision
 
-Review the [CodeQL workflow](.github/workflows/codeql.yml) on the release pull request and the merged commit. The Swift job uses an Intel Mac to cross-compile the Apple silicon desktop app, its helper, the iPhone app and the widget. It uses development builds without distribution credentials. Confirm that all four languages uploaded results for the intended revision before publishing. A job that timed out in the runner queue provides no coverage. If the Mac image changes, verify the selected Xcode and SDK versions in the build log before retrying.
+Review the [CodeQL workflow](.github/workflows/codeql.yml) on the release pull request and the merged commit. The Swift job uses an Intel Mac to cross-compile the Apple silicon desktop app with Sparkle, its helper, the Keychain service, the signing tool, the iPhone app and the widget. Run `bash Tools/codeql-swift.sh` to reproduce the compilation locally without distribution credentials. Confirm that all four languages uploaded results for the intended revision before publishing. A job that timed out in the runner queue provides no coverage. If the Mac image changes, verify the selected Xcode and SDK versions in the build log before retrying.
 
 After publishing, run `gh release verify v<version>` and `gh release verify-asset v<version> <file>` on the downloaded assets to check GitHub's attestation. The checksums in `SHA256SUMS.txt` cover the six packaged downloads. Sparkle verifies the Mac update independently.
 
