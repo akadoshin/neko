@@ -1,3 +1,10 @@
+# Neko 10.13.0
+
+- **Video playback** measures how quickly playable video arrives at your chosen speed. On a strong connection Neko can prepare the next episode earlier. When the buffer shrinks, the current episode gets priority over automatic downloads.
+- **Seeking and recovery** combine rapid skips, preserve useful buffered ranges and give slow transfers time to finish. An offline interruption no longer counts against a video source.
+- **Watch Together** keeps a pause followed by a small seek in order. Rooms check for playable video before restarting and send smaller updates when chat and participants stay the same. Update all viewers for the full benefit.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.12.0
 
 - **My account & devices** connects your own Mac or iPhone with a five-minute QR or code. Compare both screens before approving. Bring over just your profile or add others to a shared device.
