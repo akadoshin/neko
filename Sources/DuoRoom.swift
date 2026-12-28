@@ -274,6 +274,7 @@ struct DuoTransit {
     private var timer:Task<Void,Never>?
     private var recovery:Task<Void,Never>?
     private var refill:Task<Void,Never>?
+    private var checkingMotion=false
     private var refillPoint=0.0
     private var rangesSeen=false
     private var recoveredAt:Double?
@@ -631,6 +632,7 @@ struct DuoTransit {
     private func clearRefill(){
         refill?.cancel()
         refill=nil
+        checkingMotion=false
     }
     // A decoded frame can raise readyState to 4 while the requested range is
     // still empty. Hold the other screen only after a real wait or seek. A
@@ -649,8 +651,21 @@ struct DuoTransit {
               previous?.waiting==true || previous?.seeking==true else{return}
         refillPoint=sample.seconds
         let delay=rangesSeen && ahead==0 ? 16.0:1.45
+        // A quick local seek often lands before WebKit refreshes its ranges.
+        // Allow two timeupdates to confirm motion. A real wait or a previously
+        // blocked peer keeps the existing hold throughout recovery.
+        let probe=active && !stalled && !peerWaiting && previous?.seeking==true &&
+            previous?.waiting != true && (sample.readyState ?? 0)>=3
+        let grace=probe ? max(0.62,0.28/sample.speed+0.3):0
+        checkingMotion=probe
         refill=Task { @MainActor [weak self] in
-            do {try await Task.sleep(for:.seconds(delay))}catch{return}
+            if probe {
+                do {try await Task.sleep(for:.seconds(grace))}catch{return}
+                guard let self,!Task.isCancelled else{return}
+                self.checkingMotion=false
+                _=self.updateWait(reloaded:false)
+            }
+            do {try await Task.sleep(for:.seconds(delay-grace))}catch{return}
             guard let self,!Task.isCancelled else{return}
             self.refill=nil
             if self.active {_=self.updateWait(reloaded:false)}
@@ -659,7 +674,7 @@ struct DuoTransit {
     }
     private func updateWait(reloaded:Bool)->Bool {
         guard let sample,active,matches else{return false}
-        let wait=sample.waiting || refill != nil
+        let wait=sample.waiting || (refill != nil && !checkingMotion)
         guard stalled != wait else{return false}
         let position=bufferPosition(waiting:wait,at:sample.seconds)
         stalled=wait

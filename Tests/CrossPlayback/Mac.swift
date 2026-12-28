@@ -108,9 +108,15 @@ extension Screen{
             x.running && y.running && x.seconds<12 && self.drift(x,y)<0.4 && self.read("operation")==nil
         }
         try await guest("toggle")
-        try await until("Pause from phone"){x,y in x.paused && y.paused && !x.seeking && !y.seeking}
+        // Both decoders may be paused for buffering before the phone's
+        // pause command reaches the host. Require its actual acknowledgement.
+        try await until("Pause from phone"){x,y in
+            self.room.paused && x.paused && y.paused && !x.seeking && !y.seeking
+        }
         try await eval("exercise('toggle')")
-        try await until("Both players resume before the rapid controls"){x,y in x.running && y.running}
+        try await until("Both players resume before the rapid controls"){x,y in
+            self.room.playingTogether && x.running && y.running
+        }
         try await guest("pauseSeek")
         try await until("Immediate pause and seek from phone"){x,y in
             x.paused && y.paused && abs(x.seconds-12)<0.2 && abs(y.seconds-12)<0.2 && !x.seeking && !y.seeking
@@ -151,7 +157,7 @@ extension Screen{
         }
         try await measure("post-seek",scope:scope)
         try await guest("toggle")
-        try await until("Final pause"){x,y in x.paused && y.paused}
+        try await until("Final pause"){x,y in self.room.paused && x.paused && y.paused}
         try await sleep(380)
         try await guest("progress")
         let phone=try await take("history")

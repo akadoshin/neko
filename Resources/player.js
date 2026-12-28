@@ -313,7 +313,7 @@
 
     const mini=()=>document.body.classList.contains('mini');
     const together=()=>document.body.classList.contains('neko-duo');
-    let lastPulse=null, bufferingMedia=false, protectedStream, holdUntil=0, holdTimer;
+    let lastPulse=null, bufferingMedia=false, protectedStream, holdUntil=0, holdTimer, refillPoint=null;
     let slowSeekTimer=0, rateTimer=0, initialSync=null, pausedTarget=null, settleUntil=0;
     // Clock corrections are temporary. Never persist a fraction as the user's
     // chosen speed, send it as a control, or carry it across media changes.
@@ -402,7 +402,16 @@
       // The final progress event can land within the heartbeat interval.
       // Deliver a transition across the room's playable threshold immediately.
       const reserve=Math.min(.8*speed,Math.max(0,total-seconds));
-      const refilled=lastPulse&&together()&&lastPulse.ahead+.05<reserve&&ahead+.05>=reserve;
+      const inRoom=mode==='media'&&together();
+      const refilled=inRoom&&lastPulse&&lastPulse.ahead+.05<reserve&&ahead+.05>=reserve;
+      // WebKit can advance frames before it publishes the new TimeRanges.
+      // Match DuoRoom's motion check instead of waiting a full heartbeat.
+      if(!inRoom||stopped||stalled||seeking||ahead+.05>=reserve)refillPoint=null;
+      else if(lastPulse?.seeking||lastPulse?.waiting)refillPoint=seconds;
+      else if(refillPoint!==null&&seconds-refillPoint>.2){
+        refillPoint=null;
+        immediate=true;
+      }
       if(!immediate&&!refilled&&lastPulse&&now-lastPulse.at<1000&&lastPulse.mode===mode&&lastPulse.paused===stopped&&
         lastPulse.speed===speed&&lastPulse.duration===total&&lastPulse.waiting===stalled&&
         lastPulse.seeking===seeking&&lastPulse.readyState===readyState)return;
@@ -1767,7 +1776,9 @@
         lastTime=media.currentTime;
         const usable=media.readyState>=3&&(offline||metrics.ahead(media)>.1);
         if(started&&!media.paused&&usable)attempt.play();
-        if(media.paused||usable)setWaiting(false);
+        // A quick seek can publish its new frame before its range. Keep a
+        // real wait, but avoid creating one solely from stale TimeRanges.
+        if(media.paused||usable||together()&&!bufferingMedia&&media.readyState>=3)setWaiting(false);
         else if(started)setWaiting(true,true);
         pulse(true);
         trackNext();
@@ -1777,7 +1788,7 @@
       on('progress', () => {
         observeTransfer();
         if(explicitSeek&&metrics.ahead(media,explicitSeek.target)>0)explicitSeek=null;
-        if(media.paused&&together())pulse();
+        if(together()&&(media.paused||refillPoint!==null))pulse();
         syncTimeline();
       });
       on('waiting', () => {

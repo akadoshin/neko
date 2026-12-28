@@ -46,6 +46,25 @@ async function testDuo(){
         sync(30.6)
         assert(v.currentTime===29.9,'Follow-up correction fetched a new range')
     })
+    await testInRoom('report actual motion before the next heartbeat on a stale range',async({options,pulses})=>{
+        run({},options)
+        await ready('A')
+        const v=media()
+        v.currentTime=48
+        v.seeking=true
+        v.dispatchEvent(new Event('seeking'))
+        v.seeking=false
+        v.dispatchEvent(new Event('seeked'))
+        assert(!pulses.at(-1).waiting,'A decoded quick seek reported a false wait')
+        v.dispatchEvent(new Event('playing'))
+        const count=pulses.length
+        v.currentTime=48.25
+        v.dispatchEvent(new Event('timeupdate'))
+        assert(pulses.length===count+1&&pulses.at(-1).seconds===48.25,'Playback motion was suppressed')
+        v.currentTime=48.5
+        v.dispatchEvent(new Event('timeupdate'))
+        assert(pulses.length===count+1,'Repeated motion triggered extra heartbeats')
+    })
     await testInRoom('standard, floating and out-of-room access',async({options,actions,panels})=>{
         connected(false)
         run({},options)
