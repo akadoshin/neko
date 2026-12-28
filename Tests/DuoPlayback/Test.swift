@@ -231,10 +231,13 @@ private struct Video: Decodable {
             }
             // Introduce a subsecond offset on the guest. Count every WebKit seek,
             // including the one used to create the offset.
+            // Measure the baseline on the host. The guest can already be
+            // slightly behind it after a network handshake.
+            let reference = try await a.inspect().seconds
             try await b.run("""
                 window.seeks=0
                 media().addEventListener('seeking',()=>window.seeks++)
-                media().currentTime+=0.32
+                media().currentTime=\(reference)+0.32
                 """)
             let initial=try await b.inspect().seconds - a.inspect().seconds
             var skew=[Double](),adjusted=false
