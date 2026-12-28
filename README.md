@@ -1,18 +1,23 @@
 # Neko 10.20.0
 
-[Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Support Neko](https://neko.akadoshingames.co/en/#apoya) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
+<img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
-[Release notes](Release-notes.md) · [iPhone, widgets and Live Activities](iPhone/README.md) · [Mika](Mika.md) · [Website and donations](Web-guide.md)
+Neko is an open source anime player for Apple silicon Macs and iPhones. Ask Mika to identify a show from a scene, keep a separate watchlist for each profile, or watch in sync with friends. Each remote screen needs access to its own video.
 
-Neko brings anime search, series and movie details, playback, profiles and recommendations to Mac and iPhone. Mika can identify a title from clues and search the local index. Watch Together lets people share controls, messages and reactions. For remote playback each screen needs its own access to the video.
+[Tour Neko](https://neko.akadoshingames.co/en/) · [Spanish site](https://neko.akadoshingames.co/) · [Latest release](https://github.com/akadoshin/neko/releases/latest) · [Release notes](Release-notes.md) · [Support Neko](https://neko.akadoshingames.co/en/#apoya)
+
+[Contribute](CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/akadoshin/neko/issues/new/choose) · [Report a security issue privately](SECURITY.md)
+
+## Get started
+
+| Your device | Installation | Before you install |
+| --- | --- | --- |
+| Apple silicon Mac · macOS 14 or later | [Mac guide](https://neko.akadoshingames.co/en/#instalar-mac) | The Mac download is locally signed and lacks Apple notarization. |
+| iPhone · iOS 17 or later | [iPhone guide](https://neko.akadoshingames.co/en/#iphone) | Use AltStore Classic or Xcode for personal signing. |
+
+The catalog includes adult sources. You can use Neko without an account. [Mika’s online chat](#getting-started-with-mika) is on by default. [App analytics](#optional-app-analytics) are opt-in.
 
 Choose **English**, **Español** or **System default** on the welcome screen or in **Preferences → General → App language**. The choice stays on that device. Neko follows English or Spanish system preferences and uses Spanish for other system languages. Your saved titles, watch history and conversations stay intact.
-
-## Optional app analytics
-
-Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. A second choice enables live activity and playback counts using a temporary session code. Existing daily consent never enables live reporting. The [private dashboard](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
-
-Online services separately count requests, failures, aggregate Mika budget use, invitation outcomes and device transfers. The [operations guide](Insights.md#read-the-operations-report) explains these totals and the limits of live room counts. Operators can [open the private panel](Insights.md#open-the-private-dashboard) to check services, recover delayed feeds and adjust Mika's limits.
 
 ## Opening the Mac download
 
@@ -82,18 +87,22 @@ Guests get up to **8 analyses per installation per day**. A linked account gets 
 - TMDB credentials are optional and independent of Mika. Keep them outside the repository.
 - Some sources restrict access by region or subscription. Only access or save material you have permission to use. The app's open source license grants no rights to third-party videos or trademarks.
 
+## Optional app analytics
+
+Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. A second choice enables live activity and playback counts using a temporary session code. Existing daily consent never enables live reporting. The [private dashboard](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
+
+Online services separately count requests, failures, aggregate Mika budget use, invitation outcomes and device transfers. The [operations guide](Insights.md#read-the-operations-report) explains these totals and the limits of live room counts. Operators can [open the private panel](Insights.md#open-the-private-dashboard) to check services, recover delayed feeds and adjust Mika's limits.
+
 ## Documentation
 
-- [Mac manual](MAC.md) and [interface design](Design.md)
+- [Mac manual](MAC.md), [iPhone, widgets and Live Activities](iPhone/README.md) and [interface design](Design.md)
 - [Mika](Mika.md), [local index](Tools/ExploreIndex.md) and [multilingual models](Tools/Multilingual.md)
 - [Performance](Performance.md) and [regional catalog](Colombia.md)
 - [Credits, data licenses and external resources](THIRD_PARTY.md)
 
 ## Check your contribution
 
-From the repository root, run `node --test Tests/*.test.cjs Tools/editorial.test.mjs` with Node.js 22 or later. Additional macOS tests are in `Tests/`. For iPhone, press ⌘U with a test simulator selected. Read the instructions before running tests that contact third parties.
-
-Describe the change, how you tested it and the source of any new assets. Remove credentials, profile data, private material and temporary URLs from shared reports and screenshots.
+The [contributing guide](CONTRIBUTING.md) explains how to run Neko CI locally, test a change on Mac or iPhone, and open a pull request. Read the [code of conduct](CODE_OF_CONDUCT.md) before participating.
 
 ## Website
 

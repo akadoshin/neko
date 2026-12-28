@@ -18,6 +18,11 @@
     return {auto:keys(x?.auto),intros:Object.fromEntries(Object.entries(x?.intros||{}).filter(([k,v])=>keys([k]).length&&Number.isInteger(v)&&v>0&&v<=600).slice(-200)),
       pins:list(x?.pins).filter(p=>safe(p?.row)&&num(p.row.number)&&seconds(p.time)===p.time).slice(0,300).map(p=>({row:reduced(p.row),time:p.time,label:text(p.label,80)}))}
   }
+  // Remove caption styling only. Preserve math and display every cue as textContent.
+  function cueText(lines){
+    const style=/<\/?(?:b|i|u|s|c|v|lang|ruby|rt|font)(?:[.\s][^<>\n]{0,512})?>|<(?:\d{2}:)?\d{2}:\d{2}\.\d{3}>|\{\\[^{}\n]{0,512}\}/gi
+    return lines.join('\n').split(style).join('').slice(0,512).trim()
+  }
   function subtitles(data){
     const time=s=>s.replace(',','.').split(':').reduce((a,n)=>a*60+Number(n),0)
     const cues=[]
@@ -27,7 +32,7 @@
       if(line<0)continue
       const range=parts[line].match(/^\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})\s+-->\s+((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})(?:\s.*)?$/)
       if(!range)continue
-      const start=time(range[1]),end=time(range[2]),value=parts.slice(line+1).join('\n').replace(/<[^>]*>|\{\\[^}]*\}/g,'').slice(0,512).trim()
+      const start=time(range[1]),end=time(range[2]),value=cueText(parts.slice(line+1))
       if(value&&end>start&&end<86400)cues.push({start,end,value})
       if(cues.length===15000)break
     }

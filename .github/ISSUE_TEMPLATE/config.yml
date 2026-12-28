@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/akadoshin/neko/security/advisories/new
+    about: Share a security or privacy concern with maintainers before posting publicly.
+  - name: Mac and iPhone installation guides
+    url: https://neko.akadoshingames.co/en/#descargas
+    about: Follow the Mac installation video or the iPhone signing instructions.

@@ -239,7 +239,7 @@ test('Criteria support canonical alternatives and exclusions and reject arbitrar
     avoidThemes:['Robots','<script>'],themes:['Amistad','Robots'],sports:['baloncesto','<b>'],avoidSports:['<a>']},items}
   const {root}=scene(turn)
   assert.match(root.textContent,/Romance o Comedia.*Sin robots.*Amistad/i)
-  assert.doesNotMatch(root.textContent,/<script>|<b>|<a>/)
+  assert.doesNotMatch(root.textContent,/[<>]/)
   if(NekoTaste.sports)assert.match(root.textContent,/Baloncesto/)
 })
 

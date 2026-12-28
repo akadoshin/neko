@@ -54,8 +54,9 @@ test('Room counts show unknown values separately from zero and history is text o
   const html=body({history:[{at:generatedAt,action:'sources',ok:false,detail,token:'private-value'}]})
   assert.match(html,/Salas conectadas<\/dt><dd>2/)
   assert.match(html,/Invitaciones a sala pendientes<\/dt><dd>—/)
-  assert.match(html,/&lt;script&gt;/)
-  assert.doesNotMatch(html,/private-value|<script>|NaN|>undefined/)
+  assert(html.includes('&lt;/template&gt;&lt;script&gt;window.invalid=true&lt;/script&gt;'))
+  assert(!html.includes(detail))
+  assert.doesNotMatch(html,/private-value|NaN|>undefined/)
   assert.match(body({operations:{...operations,community:{...community,roomInvites:0}}}),/Invitaciones a sala pendientes<\/dt><dd>0/)
 })
 

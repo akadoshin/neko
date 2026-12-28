@@ -39,10 +39,12 @@ export function publishedView(kind,value,time,sourceExpiry=Infinity){
   const until=kind==='calendar'?Math.min(expires,...items.map(event=>event.date)):expires
   return {value:{...value,items,stale},until}
 }
+const entities={'&amp;':'&','&nbsp;':' ','&#039;':"'",'&quot;':'"'}
 const safe=(x,n=96)=>{
   if(typeof x!=='string'||x.length>12000)return null
-  const s=x.replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/&#039;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim()
-  return !s||/[<>\p{Cc}]/u.test(s)||s.includes('://')?null:[...s].slice(0,n).join('').trim()
+  // Decode one layer. Reject ambiguous labels that would change on republication.
+  const s=x.replace(/<[^<>]*>/g,' ').replace(/&(?:amp|nbsp|#039|quot);/g,key=>entities[key]).replace(/\s+/g,' ').trim()
+  return !s||/[<>\p{Cc}]|&(?:amp|nbsp|#039|quot);/u.test(s)||s.includes('://')?null:[...s].slice(0,n).join('').trim()
 }
 const explicit=x=>/^(hentai|ecchi|adult|erotica|18\+|explicit sex|nudity)$/i.test(x)
 const number=(x,lo=1,hi=1e9)=>Number.isSafeInteger(x)&&x>=lo&&x<=hi?x:null

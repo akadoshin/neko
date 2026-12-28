@@ -68,7 +68,8 @@ test('Friend entry never forwards an account key, a room link, a foreign domain 
   for(const raw of [null,{},'',12,'Neko1-926JK-MNDQH','neko-pocket://room/926JKMNDQH',
     link+'?',link+'#share',link+'//',link.slice(0,-1),link.replace('.co/','.co.example/'),link.replace('https:','http:'),
     link+'?lang=fr',link+'/?lang=ES',link+'?lang=en&send=1',link+'?other=es',link+'/?lang=en#extra',
-    link.replace('neko.','name@neko.'),link.replace('AB','%41%42'),'https://neko.akadoshingames.co/friend/926JKMNDQH',
+    'https://name@neko.akadoshingames.co/friend/'+'AB'.repeat(16),
+    'https://neko.akadoshingames.co/friend/%41%42'+'AB'.repeat(15),'https://neko.akadoshingames.co/friend/926JKMNDQH',
     'https://evil.example/#friend/926JKMNDQH','https://neko.akadoshingames.co.evil.example/#friend/926JKMNDQH',
     'neko-pocket://friend/926JKMNDQH?invite=ABCD','Fiona#926JK#MNDQH','926JK<MNDQH','926JK\nMNDQH',
     ...'O0LI1'.split('').map(c=>'926JKMNDQ'+c)]){

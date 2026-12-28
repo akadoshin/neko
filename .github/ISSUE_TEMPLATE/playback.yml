@@ -4,12 +4,14 @@ title: "[Video] "
 body:
   - type: markdown
     attributes:
-      value: "This report is public. Omit viewing history, credentials, video links, profile data and room codes."
+      value: |
+        This report is public. Omit viewing history, credentials, video links, profile data and room codes.
+        [Report security issues privately](https://github.com/akadoshin/neko/security/advisories/new).
   - type: input
     id: environment
     attributes:
       label: Neko and operating system versions
-      placeholder: Neko 10.5 on macOS 15
+      description: Include the app version and macOS or iOS version.
     validations:
       required: true
   - type: input
@@ -31,6 +33,6 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce and actual behavior
-      description: If possible, include the seek timestamp and the resolution, buffer and stall counts shown by the player.
+      description: If possible, include the playback position, network type, resolution and any stall counts shown by the player.
     validations:
       required: true
