@@ -1,3 +1,9 @@
+# Neko 10.13.7
+
+- **Button highlights** now stay inside the button and fade away. This fixes the stray stripe beside Explore anime in an empty watchlist and the same effect on search, release and playback actions.
+- **Motion and focus** keep keyboard outlines visible and skip the highlight on touchscreens and when motion is reduced.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.6
 
 - **Profiles** groups Edit profiles and Change primary under the avatars. Both actions have matching touch targets, illustrated icons and keyboard support. Escape returns focus to the action you chose.

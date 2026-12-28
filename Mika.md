@@ -1,4 +1,4 @@
-# Mika in Neko 10.13.6
+# Mika in Neko 10.13.7
 
 Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
