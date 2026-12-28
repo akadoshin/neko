@@ -1,3 +1,10 @@
+# Neko 10.13.4
+
+- **Keychain on Mac** now uses a stable signed service. If an older account key needs permission, background sync pauses quietly. Choose **Unlock and sync** in your profile when you are ready. macOS may ask for approval for each older key.
+- **Profiles and Friends** keep your linked profile and local changes when you decline. You can resume from the same screen without linking the account again.
+- **Mika** checks the online quota on request. Opening a profile or changing a preference leaves the quota alone.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.3
 
 - **Mika** keeps your viewing preferences and sports filters when you ask what to watch. Questions about the story of an unknown title still use plot identification.
