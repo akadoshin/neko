@@ -1,3 +1,10 @@
+# Neko 10.13.1
+
+- **My profile** shows favorite genres and genres to avoid in separate, compact lists. Series and movie preferences stay visible above them.
+- **Edit genres** lets you prioritize or avoid each genre directly. Select the same option again to clear it. Changes save automatically, and Undo restores both lists.
+- **Small screens** keep the column labels and actions in view as you scroll. Genre suggestions now use the profile’s display language.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.0
 
 - **Video playback** measures how quickly playable video arrives at your chosen speed. On a strong connection Neko can prepare the next episode earlier. When the buffer shrinks, the current episode gets priority over automatic downloads.
