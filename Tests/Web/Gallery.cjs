@@ -17,7 +17,6 @@ async function test(browser,engine){
   const device=d=>page.locator('.devices [data-device="'+d+'"]')
   const preview=page.locator('.preview'),viewer=page.locator('#viewer')
   const step=(scope,n)=>page.locator(scope+' [data-step="'+n+'"]').click()
-  let directory
 
   async function picture(locator,lang,d,i){
     await locator.waitFor({state:'visible'})
@@ -28,8 +27,8 @@ async function test(browser,engine){
     const file=lang+'/'+(d==='iphone'?'ios-':'')+keys[i]+'.webp'
     const url=new URL(src)
     assert.equal(url.origin,root.origin)
-    directory??=new URL('../',url).pathname
-    assert.match(directory,/\/assets\/screens\/[^/]+\/$/)
+    const edition=keys[i]==='profiles'?'10.13.6':'10.9.3'
+    const directory='/assets/screens/'+edition+'/'
     assert.equal(url.pathname,directory+file)
     assert(alt,'Missing alt text for '+file)
     assert(width>0&&height>0,'Missing image dimensions for '+file)

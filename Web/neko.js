@@ -269,8 +269,8 @@
       ['¿Qué va después de la película?','La ruta de saga ordena películas y temporadas por fecha de estreno. Abre una edición o marca hasta dónde has visto.'],
       ['What comes after the movie?','The saga guide puts movies and seasons in release order. Open an installment or mark how far you’ve watched.']],
     ['profiles',
-      ['Una cuenta, hasta ocho perfiles','Elige tu avatar y tu color. Cada persona puede continuar sus series en el Mac o el iPhone sin mezclar listas ni recomendaciones.'],
-      ['One account, up to eight profiles','Pick an avatar and a color. Everyone can pick up on Mac or iPhone with their own watchlist and recommendations.']],
+      ['Una cuenta, hasta ocho perfiles','Elige quién ve anime en cada dispositivo. Puedes abrir Neko con el perfil principal o el último que usaste. Cada perfil conserva su lista y su progreso.'],
+      ['One account, up to eight profiles','Choose who’s watching on each device. Start Neko with the primary profile or the last one you used. Each profile keeps its own watchlist and progress.'],'10.13.6'],
     ['settings',
       ['Ahorra datos sin perder el ritmo','Desactiva la precarga y conserva el avance automático. También puedes cambiar el idioma, las animaciones y la sincronización de tu perfil.'],
       ['Save data and keep watching','Turn off preloading while keeping autoplay on. You can also adjust language, motion and profile sync.']]
@@ -321,12 +321,12 @@
   }
   inspect.onclick=large.onclick=()=>inspectImage(!capture.classList.contains('inspecting'))
   function renderScene(){
-    const [key,es,en]=scenes[index]
+    const [key,es,en,edition='10.9.3']=scenes[index]
     const [heading,text]=t(es,en)
     const platform=phone?'iPhone':'Mac'
     const title=tabs[index].textContent.trim()
     const name=title+t(' en ',' on ')+platform
-    const path=assets+'screens/10.9.3/'+language+'/'+(phone?'ios-':'')+key+'.webp'
+    const path=assets+'screens/'+edition+'/'+language+'/'+(phone?'ios-':'')+key+'.webp'
     tabs.forEach((tab,k)=>tab.setAttribute('aria-pressed',String(k===index)))
     devices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.device===platform.toLowerCase())))
     $('#caption-title').textContent=heading
