@@ -61,7 +61,7 @@ The budget covers calls made through this service at the configured rates. It ca
 
 ## Identifying an anime
 
-For a public title search the provider receives a specialized schema within the existing dialogue operation. It assesses the medium and match, quotes short clues, proposes a single title with a brief explanation and supplies a distinguishing question. The service verifies that quoted clues occur in the current question. Repetitions and overlapping spans count once. A record match has to name a supplied work. Independent proposals require additional support on ambiguous requests. An uncertain assessment becomes a clarification, without requesting a second opinion just to obtain a name. A refusal stops the request.
+For a public title search the provider chooses identification, clarification or refusal using a structured schema. An identification names one work, explains the fit and quotes a phrase from the current question. The service checks that the quote occurs in the question and that the answer names the proposal. A claim of catalog support requires a supplied title. A provider may also propose an independent title, even when the shortlist is nonempty. A clarification asks for a distinguishing detail without nominating a work. A refusal stops the request. The service never converts uncertainty into a title.
 
 The public response has the same fields as other dialogue turns. Neither client receives the assessment fields. The service checks structure and textual support. The client makes the final catalog match, including edition checks. These checks cannot establish the truth of every generated sentence. See [Mika's identification flow](../Mika.md#identifying-a-title-from-memory).
 
@@ -73,9 +73,9 @@ The server controls the destination, models, instructions, length and schema. It
 | --- | --- | --- |
 | Answer a direct question, match straightforward plot clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
 | Generate editorial metadata or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
-| Compare titles, interpret complex questions or resolve uncertain names and follow-up clues | GPT‑5.4 mini | 0.75 and 4.50 |
+| Interpret complex questions, compare narrative features or combine constraints | GPT‑5.4 mini | 0.75 and 4.50 |
 
-The [router](costs.mjs) evaluates the validated question for interpretation, comparisons, constraints and ambiguity. A client hint, message length or number of cards alone cannot select the more expensive model. Straightforward metadata lookups use the lower-cost route. Interpretations and multi-part decisions retain the reasoning route when budget permits.
+The [router](costs.mjs) evaluates the validated question for interpretation, comparisons and constraints. The identification schema is independent of pricing. An approximate spelling, a follow-up marker, a client hint, message length or number of cards alone cannot select the more expensive model. Straightforward lookups use the lower-cost route. Interpretations and multi-part decisions retain the reasoning route when budget permits.
 
 This follows [OpenAI’s cost guidance](https://developers.openai.com/api/docs/guides/cost-optimization) on reducing calls, input and output. Admission assumes full input price. [OpenAI prefix caching](https://developers.openai.com/api/docs/guides/prompt-caching) and [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) depend on model, length and repeat traffic. Do not pad requests or share personalized answers across users to chase cache hits. [Cloudflare rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) are an edge abuse control. The shared transactional ledger enforces spending limits.
 
@@ -92,7 +92,7 @@ NEKO_PREFLIGHT_LIVE=1 Tests/Companion.command
 python3 Tests/CloudUI/check.py
 ```
 
-To check three real turns in the Mac app, use `python3 Tests/CloudUI/check.py --live clues --shots <new-directory>`. This consumes three analyses against the published service. It checks model receipts and the rendered title and year after a public description, an approximate correction and an unrelated semantic query. Inspect the screenshots to evaluate the wording.
+To check three real turns in the Mac app, run `python3 Tests/CloudUI/check.py --live clues --shots <new-directory>`. Use `--live holdout` for four separate public questions, including an ambiguous request. Both suites consume metered analyses against the published service. Each turn needs a fresh managed receipt from the native bridge. The tests compare the actual proposal, visible wording, provenance and rendered card against independently declared expectations. These prompts and expected aliases are test inputs only. A failed assertion, quota error or missing receipt is not a passing run. Review the screenshots for factual quality.
 
 The local model check needs a compatible Mac with Apple Intelligence enabled. The routing corpus measures dispatch and validation without paid calls. `Tests/MikaLive.command --live` makes five metered requests to the published endpoint. A test of the published endpoint does not exercise undeployed Worker changes.
 

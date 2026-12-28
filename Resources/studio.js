@@ -1260,13 +1260,15 @@
       const route=t.routing
       if(route){
         const dialogue=route.status==='dialogue'
+        if(dialogue&&route.answerSource)turn.dataset.answerSource=route.answerSource
+        if(dialogue&&route.match)turn.dataset.match=route.match
         const remote=!!route.version&&(!dialogue||route.managed===true)&&(route.used==='openai'||route.used==='anthropic')
         const apple=route.status==='ok'
         const name=remote?(route.used==='openai'?'OpenAI':'Anthropic'):apple?'Apple Intelligence':uiText('Solo catálogo')
         const info=el('div','ns-route-info')
         const model=remote?name+' · '+route.version:''
         const explanation=routeExplanation(route,remote)
-        const trace=({reviewed:uiText('Contrasté las obras candidatas con tu descripción usando el modelo local.'),converged:uiText('La propuesta del modelo coincide con el significado de la sinopsis.'),translated:uiText('Encontré una coincidencia al consultar sinopsis en inglés.'),supported:uiText('Las pistas del catálogo respaldan la propuesta del modelo.'),index:uiText('La coincidencia proviene del índice local.'),uncertain:uiText('No había suficientes pistas para identificar una obra.')})[route.match]
+        const trace=({reviewed:uiText('Contrasté las obras candidatas con tu descripción usando el modelo local.'),converged:uiText('La propuesta del modelo coincide con el significado de la sinopsis.'),translated:uiText('Encontré una coincidencia al consultar sinopsis en inglés.'),supported:uiText('Las pistas del catálogo respaldan la propuesta del modelo.'),index:uiText('La coincidencia proviene del índice local.'),unverified:uiText('No se mostró la propuesta del modelo porque faltaba confirmación.'),uncertain:uiText('No había suficientes pistas para identificar una obra.')})[route.match]
         const source=({guide:uiText('Usé los ajustes disponibles en esta versión de Neko.'),identify:trace||uiText('Contrasté tu descripción con las pistas, los títulos y las ediciones del índice local.'),facts:uiText('Los datos proceden del índice de Neko.'),ratings:uiText('Neko calculó las notas con las fuentes indicadas.'),continue:uiText('Usé el progreso guardado en este perfil.'),saved:uiText('Consulté tu lista.'),search:uiText('Busqué las fichas en el catálogo.')})[t.route]
         let outcome=''
         if(!remote)outcome=NekoMika.cloudMessage(route.cloud)
@@ -1275,12 +1277,16 @@
         else if(!dialogue)outcome=uiText('Mika usó tu pregunta y las referencias públicas disponibles.')
         info.append(el('strong','',model||(apple?'Apple Intelligence':uiText('Mika · Catálogo'))),el('span','',[explanation,source,route.cross?uiText('También comparé el significado de tus pistas con las sinopsis mediante un índice multilingüe local.'):'',t.premises?.length?uiText('Consulté la sinopsis de ')+t.premises.join(uiText(' y '))+'.':'',outcome].filter(Boolean).join(' ')))
         info.hidden=true
-        const toggle=btn('ns-route',name,()=>{
+        const origin=dialogue&&route.answerSource
+        const caption=origin==='catalog'?uiText('Datos de Neko'):origin==='mixed'?name+' + Neko':name
+        if(origin==='catalog')info.append(el('span','',uiText('El modelo participó en la consulta. Neko generó el texto que ves.')))
+        if(origin==='mixed')info.append(el('span','',uiText('La respuesta combina texto del modelo y datos de Neko.')))
+        const toggle=btn('ns-route',caption,()=>{
           info.hidden=!info.hidden
           toggle.setAttribute('aria-expanded',String(!info.hidden))
         },remote?'glint':'signal',14)
         toggle.setAttribute('aria-expanded','false')
-        toggle.setAttribute('aria-label',(model||name)+uiText(' · Cómo respondió Mika'))
+        toggle.setAttribute('aria-label',caption+uiText(' · Cómo respondió Mika'))
         toggle.title=model||uiText('Cómo respondió Mika')
         turn.dataset.inference=route.used||route.status
         if(remote)Object.assign(turn.dataset,{managed:String(route.managed===true),model:route.version,cached:String(route.cached===true),redacted:String(route.redacted===true)})

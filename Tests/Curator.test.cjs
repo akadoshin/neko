@@ -123,6 +123,7 @@ test('A conceptual question shows managed prose directly and preserves the model
   const restored=open({conversation:[result]}).state.conversation[0]
   assert.equal(restored.engine,'online')
   assert.equal(restored.routing.version,'gpt-5.4-mini')
+  assert.equal(restored.routing.answerSource,'provider')
 })
 test('Private requests reject attempts to redirect the action or name a title',async()=>{
   for(const response of [reply('search','Estas son las opciones.','Bruma'),reply('saved','Estas son las opciones.','',['Luz'])]){
@@ -321,19 +322,21 @@ test('Specific online queries consult the provider once and store only view crit
   assert.doesNotMatch(JSON.stringify(restored[1].routing),/tokens|evidence|question|hint/)
 })
 test('Comparisons retain alternatives and reject invented titles',async()=>{
-  for(const [line,chosen] of [['Vería Luz.',1],['Empezaría por Piratas.',0]]){
+  for(const [line,source] of [['Vería Luz.','provider'],['Luz y Bruma tienen estilos diferentes.','provider'],['Empezaría por Piratas.','catalog']]){
     const {open,calls}=fixture({model:()=>reply('compare',line)})
     const result=await open().ask('Compara estas opciones',turns([east,west,privateRows[0]]))
     assert.deepEqual(titles(result),[east.title,west.title])
     assert.equal(result.ai,true)
     assert.equal(result.layout,'compare')
-    assert.equal(result.selected,chosen)
+    assert.equal(result.selected,undefined)
+    assert.equal(result.routing.answerSource,source)
     assert.doesNotMatch(result.answer,/Piratas|Privado/)
-    assert.match(result.answer,chosen===1?/Luz/:/Bruma/)
+    if(source==='provider')assert.equal(result.answer,line)
     assert.equal(calls.length,1)
     const saved=open({conversation:[result]}).state.conversation[0]
     assert.equal(saved.layout,'compare')
-    assert.equal(saved.selected,chosen)
+    assert.equal(saved.selected,undefined)
+    assert.equal(saved.routing.answerSource,source)
   }
 })
 test('Known runtimes compare locally after a single provider consultation',async()=>{
@@ -342,14 +345,14 @@ test('Known runtimes compare locally after a single provider consultation',async
   const opts=turns([river,brief,east])
   const {ask}=open()
   const general=await ask('Compara estas opciones',opts)
-  assert.equal(general.selected,0)
+  assert.equal(general.selected,undefined)
   assert.equal(general.routing.intent,'compare')
   const quick=await ask('¿Cuál de estas dura menos?',opts)
   assert.equal(quick.selected,1)
   assert.match(quick.answer,/Faro.*20 min/)
   const offline=await open({assistantCloud:false}).ask('Compara estas opciones',opts)
-  assert.equal(offline.selected,0)
-  assert.match(offline.answer,/Faro.*20 min/)
+  assert.equal(offline.selected,undefined)
+  assert.deepEqual(titles(offline),[river.title,brief.title,east.title])
   assert.equal(calls.length,2)
   assert.ok(calls.every(({channel})=>channel==='secondOpinion'))
 })
@@ -570,4 +573,26 @@ test('A suggested title must match a real edition and pass profile exclusions',a
   const {open}=fixture({home:[river],model:()=>reply('recommend','Prueba Cordillera.','',[wanted.title,lost.title,'Invención'])})
   const result=await open({avoidGenres:['Terror']}).ask('Recomiéndame una serie de aventura')
   assert.deepEqual(titles(result),[wanted.title])
+  assert.equal(result.routing.answerSource,'catalog')
+  assert.doesNotMatch(result.answer,/Cordillera|Invención/)
+})
+
+test('Authorship follows the selected tool even if two sources produce identical strings',async()=>{
+  const question='Una película de aventura sin terror'
+  const baseline=await fixture().open({assistantAI:false}).ask(question)
+  const {open}=fixture({model:()=>reply('recommend',baseline.answer)})
+  const result=await open().ask(question)
+  assert.equal(result.answer,baseline.answer)
+  assert.equal(result.routing.answerSource,'catalog')
+  assert.equal(open({conversation:[result]}).state.conversation[0].routing.answerSource,'catalog')
+})
+test('Unrelated model suggestions cannot leak through conversational routes',async()=>{
+  const line='Me parece que la obra que buscabas era Extramuros.'
+  for(const question of ['Hola','¿Qué significa el ritmo narrativo en el anime?']){
+    const {open}=fixture({model:()=>reply('identify',line,'',[lost.title])})
+    const result=await open().ask(question)
+    assert.notEqual(result.answer,line)
+    assert.equal(result.routing.answerSource,'catalog')
+    assert.deepEqual(titles(result),[])
+  }
 })

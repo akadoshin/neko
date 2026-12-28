@@ -19,7 +19,8 @@
           !dialogueIntents.includes(raw.intent))return
       return {status:'dialogue',used:raw.used,managed:true,version:raw.version,intent:raw.intent,
         cached:raw.cached===true,redacted:raw.redacted===true,
-        ...(['supported','index','uncertain'].includes(raw.match)?{match:raw.match}:{})}
+        ...(['provider','mixed','catalog'].includes(raw.answerSource)?{answerSource:raw.answerSource}:{}),
+        ...(['supported','index','uncertain','unverified'].includes(raw.match)?{match:raw.match}:{})}
     }
     // Preserve attribution on conversations from earlier releases.
     if(!raw||!['ok','declined','disabled','unavailable','failed','episode'].includes(raw.status))return

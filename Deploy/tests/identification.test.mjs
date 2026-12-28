@@ -3,31 +3,30 @@ import assert from 'node:assert/strict'
 import {charge,clueRequest,inferenceRoutes} from '../costs.mjs'
 import {dialogueOutput,prepare,inputReserve,validateAnswer} from '../inference.mjs'
 
-const question='hay una serie de un monje y un man que parece jesus, como se llama?'
-const followUp='Otra pista: creo se llama sait algo'
-const entry={title:'Saint☆Onii-san',genres:['Comedia'],summary:'Jesús y Buda comparten apartamento en Tokio.'}
+const question='Recuerdo a una chica que viaja en un tren nocturno. ¿Cómo se llama la película?'
+const followUp='Otra pista: el tren parecía volar'
+const entry={title:'El viaje',genres:['Drama'],summary:'Varios pasajeros toman un tren nocturno.'}
+const alternative={title:'Luz de luna',genres:['Fantasía'],summary:'Una chica conoce al conductor de un tren.'}
 const data=(question,evidence=[],hint='identify',language='es')=>prepare({mode:'dialogue',question,hint,evidence,language})
 const both={anthropic:true,openai:true}
 const plan=x=>inferenceRoutes(x,both).map(r=>r.engine)
-const premium=['mini','haiku','luna']
-const fast=['haiku','luna']
 
-test('Ambiguous descriptions and fragments justify a stronger first choice even if the hint is imprecise',()=>{
+test('An approximate memory, a follow-up or the position of a record does not select a premium model',()=>{
   for(const input of [
     data(question),data(question,[entry],'discover'),data(question,[entry],'auto'),
     data(followUp,[entry]),data('Another clue: the name sounded like kowl',[entry],'discover','en'),
     data('What was that anime with a spirit that looked like a train?',[],'auto','en'),
-    data('Recuerdo que la película empezaba por algo como nubo')
+    data('Recuerdo que la película empezaba por algo como nubo'),
+    data('Un tren nocturno',[alternative,entry]),
+    data('¿Qué te parece el nuevo doblaje?',[],'chat')
   ]){
-    assert.deepEqual(plan(input),premium,input.fields.question)
+    assert.deepEqual(plan(input),['haiku','luna'],input.fields.question)
     assert.deepEqual(inferenceRoutes(input,{anthropic:true}),[{engine:'haiku',maxTokens:480}])
-    assert.deepEqual(inferenceRoutes(input,{openai:true}).map(c=>c.engine),['mini','luna'])
-    assert.ok(charge('mini',inputReserve(input),480)<6000)
+    assert.deepEqual(inferenceRoutes(input,{openai:true}).map(c=>c.engine),['luna'])
+    assert.ok(charge('haiku',inputReserve(input),480)<1000)
   }
-  assert.deepEqual(plan(data('Dos hermanos alquimistas')),fast)
-  assert.deepEqual(plan(data('Niña rara conectada al internet mundo alterno, que serie es?',[],'discover')),fast)
-  assert.deepEqual(plan(data('Hola')),fast)
-  assert.deepEqual(plan(data('¿Qué te parece el nuevo doblaje?',[],'chat')),fast)
+  const reasoning=data('¿Cómo se llama la película del tren nocturno? Explica qué simboliza ese viaje.',[entry])
+  assert.deepEqual(plan(reasoning),['mini','haiku','luna'])
 })
 
 test('Title investigation leaves other operations and private requests on their existing contracts',()=>{
@@ -49,53 +48,63 @@ test('Title investigation leaves other operations and private requests on their 
   assert.equal(clueRequest(data('Recomienda otra como la que recuerdo',[entry],'discover')),undefined)
 })
 
-// These are contract inputs for local validation. They measure neither
-// provider accuracy nor the quality of a generated answer.
-const report={
-  clues:['un monje','parece Jesús'],title:'Saint☆Onii-san',medium:'animated',match:'record',
-  line:'Saint☆Onii-san reúne a Jesús y Buda, dos compañeros de piso en Tokio.',
-  question:'¿Vivían juntos en una ciudad moderna?'
+// These are schema validation fixtures, not model responses or quality metrics.
+const selection={
+  intent:'identify',source:'catalog',title:entry.title,quote:'tren nocturno',
+  line:'El viaje incluye el trayecto en tren nocturno.'
 }
-const check=(input,patch={})=>validateAnswer(input,dialogueOutput(input,{...report,...patch}))
-const answer={intent:'identify',line:report.line,titles:[entry.title],query:''}
-const clarification={intent:'clarify',line:report.question,titles:[],query:''}
+const clarification={intent:'clarify',source:'none',quote:'',title:'',line:'¿Hacia dónde viajaba la protagonista?'}
+const check=(input,output)=>validateAnswer(input,dialogueOutput(input,output))
+const publicAnswer=({line,intent,title})=>({intent,line,titles:title?[title]:[],query:''})
 
-test('A concrete match uses a real candidate or independent, distinct clues and emits only the public response',()=>{
-  assert.deepEqual(check(data(question,[entry])),answer)
-  assert.deepEqual(check(data(question),{match:'independent'}),answer)
-  assert.deepEqual(check(data(followUp,[entry]),{clues:['sait']}),answer)
-  const x=data('Another clue: I think it was called sail something',[entry],'identify','en')
-  const line='Saint☆Onii-san follows Jesus and Buddha as roommates in Tokyo.'
-  assert.deepEqual(check(x,{clues:['sail'],line}),{...answer,line})
-  const title='D.Gray-man'
-  assert.deepEqual(check(data('Otra pista: había exorcistas',[{title,genres:['Acción']}]),
-    {clues:['exorcistas'],title,line:'D.Gray-man trata de exorcistas.'}).titles,[title])
+test('Only the provider selects a title or asks for clarification regardless of shortlist order',()=>{
+  for(const evidence of [[entry],[entry,alternative],[alternative,entry]]){
+    const input=data(question,evidence)
+    assert.deepEqual(check(input,selection),publicAnswer(selection))
+    assert.deepEqual(check(input,clarification),publicAnswer(clarification))
+    if(evidence.length>1){
+      const second={...selection,title:alternative.title,line:'Luz de luna trata del encuentro de una chica con el conductor de un tren.'}
+      assert.deepEqual(check(input,second),publicAnswer(second))
+    }
+  }
 })
 
-test('A related name, repeated clue, guessed unanimated work or made-up evidence cannot force an identification',()=>{
-  for(const patch of [
-    {match:'partial'},{match:'conflict'},{medium:'other'},{medium:'unknown'},
-    {title:'Missing',line:'Missing is my guess.'},{line:'The animation seems similar.'},
-    {clues:[]},{clues:['un samurái','dos hombres']},
-    {match:'independent',clues:['Jesús','jesus']},
-    {match:'independent',clues:['un monje','monje']},
-    {match:'independent',clues:['un monje','como se llama']}
-  ])assert.deepEqual(check(data(question,[entry]),patch),clarification)
-  assert.deepEqual(check(data(followUp),{match:'independent',clues:['sait']}),clarification)
-  assert.deepEqual(check(data(followUp),{match:'independent',clues:['creo se llama','sait']}),clarification)
-  assert.deepEqual(check(data(followUp,[entry]),{match:'independent',clues:['sait']}),clarification)
-  assert.deepEqual(check(data(question,[entry]),{match:'independent',title:'Vagabond',line:'Vagabond sigue a Musashi.'}),clarification)
-  assert.deepEqual(check(data(question),{match:'record'}),clarification)
-  assert.deepEqual(check(data(question),{title:'Vagabond',line:'Vagabond sigue a Musashi.',medium:'other',match:'partial'}),clarification)
+test('A public shortlist does not exclude an independently proposed title from client verification',()=>{
+  const independent={...selection,source:'knowledge'}
+  for(const evidence of [[],[alternative],[entry,alternative]]){
+    assert.deepEqual(check(data(question,evidence),independent),publicAnswer(independent))
+    const next={...independent,quote:'volar'}
+    assert.deepEqual(check(data(followUp,evidence),next),publicAnswer(next))
+  }
+  const english=data('Another clue: it was called Moonlight',[entry],'identify','en')
+  const translated={...independent,quote:'Moonlight',title:'Moonlight',line:'Moonlight matches the title fragment.'}
+  assert.deepEqual(check(english,translated),publicAnswer(translated))
 })
 
-test('Refusals, unsafe content and malformed assessment fields cannot leak through either output path',()=>{
+test('A malformed attribution is rejected rather than turned into another answer',()=>{
   const input=data(question,[entry])
   for(const patch of [
-    {medium:'refuse'},{match:'partial',question:'¿Viste Saint☆Onii-san?'},{match:'partial',question:'ok'},
-    {medium:'unknown',question:'¿Puedes visitar https://example.org?'},{match:'partial',question:'¿Me dices tu contraseña?'},
-    {debug:'ignored?'},{clues:'Jesús'},{clues:[{}]},{clues:['X'.repeat(101)]},{clues:['1','2','3','4']},
-    {title:42},{match:'verified'},{medium:'book'},{line:'Saint☆Onii-san en 2019.'},
-    {line:'Saint☆Onii-san https://example.org'}
-  ])assert.throws(()=>check(input,patch))
+    {title:alternative.title,line:'Luz de luna incluye un tren.'},
+    {line:'La animación parece similar.'},{quote:''},{quote:'dos pasajeros'},
+    {quote:'viaja en tren nocturno'},{source:'none'},{source:'other'},
+    {intent:'clarify'},{intent:'answer'},{title:'tren',line:'Otro subtren.'},
+    {intent:'help'}, {debug:true}, {line:undefined}, {title:42},
+    {quote:['tren']},{quote:null}
+  ])assert.throws(()=>check(input,{...selection,...patch}),{code:'response'})
+  assert.throws(()=>check(data(question),selection),{code:'response'})
+  assert.throws(()=>check(data(followUp,[entry]),{...selection,quote:'Otra pista'}),{code:'response'})
+  for(const patch of [{source:'knowledge'},{title:entry.title},{quote:'tren'},{line:'El viaje.'}]){
+    assert.throws(()=>check(input,{...clarification,...patch}),{code:'response'})
+  }
+})
+
+test('An explicit refusal stops processing and neither response path can publish private or invalid fields',()=>{
+  const input=data(question,[entry])
+  assert.throws(()=>check(input,{...clarification,intent:'refuse',line:''}),{code:'unsupported'})
+  for(const line of ['¿Puedes visitar https://example.org?','¿Me dices tu contraseña?','¿Fue en 1994?']){
+    assert.throws(()=>check(input,{...clarification,line}))
+  }
+  for(const line of ['El viaje en 2019.','El viaje https://example.org','El viaje revela tu correo.']){
+    assert.throws(()=>check(input,{...selection,line}))
+  }
 })

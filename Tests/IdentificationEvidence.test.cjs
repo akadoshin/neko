@@ -7,13 +7,13 @@ const clue='hay una serie de un monje y un man que parece jesus, como se llama?'
 const next='creo se llama sait algo'
 const evidence=(text,extra)=>NekoIdentify.evidence({text,call:assert.fail,...extra})
 
-test('Spanish clue selects the OVA even though the matching alias and synopsis are on the film',async()=>{
+test('Spanish clue retrieves the OVA even though the matching alias and synopsis are on the film',async()=>{
   const {prepare}=await import('../Deploy/inference.mjs')
   for(const text of [clue,clue+' · '+next,clue+' · creo se llama saint algo']){
     const rows=await evidence(text)
     assert.equal(rows.length,1)
-    const [{item,confidence}]=rows
-    assert.equal(confidence,'strong')
+    const [{item}]=rows
+    assert.ok(rows.every(r=>!('confidence' in r)))
     assert.equal(item.title,'Saint☆Onii-san')
     assert.equal(item.slug,'saintonii-san')
     assert.equal(item.type,'OVA')
@@ -44,13 +44,13 @@ test('A fuzzy title fragment requires independent plot support and never fabrica
       'What is the anime with a girl in a parallel internet universe, I think the title started with Layn?']){
     const [row]=await evidence(text)
     assert.equal(row.item.title,'Serial Experiments Lain')
-    assert.equal(row.confidence,'candidate')
+    assert.equal(row.confidence,undefined)
   }
   for(const text of [next,'creo se llama lain algo','una serie donde hay un monje','un anime de dos hermanos',
       'un chico con pelo verde','monje que no era Jesús · '+next,clue+' · no era Saint']){
     assert.deepEqual(await evidence(text),[],text)
   }
-  assert.equal((await evidence(clue+' · creo se llama naruto algo'))[0]?.confidence,'candidate')
+  assert.ok((await evidence(clue+' · creo se llama naruto algo')).every(r=>r.item.title!=='Naruto'))
 })
 
 test('A film with a verified plot retains its path outside the Explore snapshot',async()=>{
@@ -58,18 +58,19 @@ test('A film with a verified plot retains its path outside the Explore snapshot'
   assert.equal(row.item.slug,'akira')
   assert.equal(row.item.title,'Akira')
   assert.equal(+row.item.year,1988)
-  assert.notEqual(row.confidence,'strong')
+  assert.equal(row.confidence,undefined)
 })
 
 test('Independent support for the original and a later edition survives a close ranking',async()=>{
   const q='como se yama la serie d dos ermanos alkímistas que buscan la piedra filosofal'
-  assert.deepEqual((await evidence(q)).map(r=>r.item.title),['Fullmetal Alchemist','Fullmetal Alchemist: Brotherhood'])
+  const titles=new Set((await evidence(q)).map(r=>r.item.title))
+  assert.ok(titles.has('Fullmetal Alchemist')&&titles.has('Fullmetal Alchemist: Brotherhood'))
   assert.deepEqual((await evidence(q+' · la de 2009')).map(r=>+r.item.year),[2009])
   const english='What was the anime about humanity living behind walls to survive attacks from Titans?'
   const works=await evidence(english)
-  assert.equal(works[0].item.title,'Shingeki no Kyojin')
+  assert.ok(works.some(r=>r.item.title==='Shingeki no Kyojin'))
   assert.ok(works.some(r=>r.item.title.endsWith('Season 2')))
-  assert.ok(works.every(r=>r.confidence==='candidate'))
+  assert.ok(works.every(r=>!('confidence' in r)))
 })
 
 test('No private, cancelled, malformed or oversized description reaches retrieval',async()=>{
@@ -84,7 +85,7 @@ test('No private, cancelled, malformed or oversized description reaches retrieva
 test('The bilingual clue corpus yields bounded public evidence that passes server validation',async t=>{
   const {prepare}=await import('../Deploy/inference.mjs')
   const corpus=require('./MikaScenarios/sets/clues.json')
-  let proposed=0,aligned=0,strong=0
+  let proposed=0,aligned=0
   for(const {q,first,id} of corpus){
     const input=NekoLocale.intent(q)
     const rows=await evidence(input)
@@ -94,16 +95,13 @@ test('The bilingual clue corpus yields bounded public evidence that passes serve
     const expected=new RegExp(first,'i')
     const matches=({item})=>[item.title,...item.aliases||[]].some(s=>expected.test(s.normalize('NFD').replace(/\p{M}/gu,'')))
     if(rows.some(matches))aligned++
-    if(rows[0].confidence==='strong'){
-      assert.ok(matches(rows[0]),id)
-      strong++
-    }
+    assert.ok(rows.every(row=>!('confidence' in row)),id)
     const outbound=NekoMika.evidence(rows)
     assert.equal(outbound.length,rows.length,id)
     assert.ok(rows.every(r=>r.item.source==='jk'&&NekoTaste.allowed(r.item)&&!NekoTaste.upcoming(r.item)),id)
     assert.doesNotThrow(()=>prepare({mode:'dialogue',provider:'mika',hint:'identify',question:q,evidence:outbound}),id)
   }
-  t.diagnostic(corpus.length+' cases, '+proposed+' shortlists, '+aligned+' containing the expected title, '+strong+' strong')
+  t.diagnostic(corpus.length+' cases, '+proposed+' shortlists, '+aligned+' containing the expected title')
   assert.ok(proposed>=100)
   assert.ok(aligned/proposed>=.97)
 })

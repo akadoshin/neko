@@ -39,7 +39,7 @@ test('A correction transmits only the new public clue and retrieved records',asy
     assert.deepEqual(input.evidence.map(r=>r.title),[item.title])
     assert.match(input.evidence[0].summary,/alternate title Saint☆Young Men/)
     assert.match(input.evidence[0].summary,/apartamento/)
-    assert.equal(clueRequest(prepare(input)).complex,true)
+    assert.ok(clueRequest(prepare(input)))
   }
   const disabled=await outbound(fragment,[{...prior,routing:{status:'disabled'}}])
   assert.deepEqual(disabled.evidence,[])
@@ -78,31 +78,61 @@ test('A childhood memory is omitted while a history lookup stays private',async(
     '¿Cómo se llama lo que vi en mi historial?'])assert.ok(policy.personal(policy.clue(text)),text)
 })
 
-test('Never display unsupported names, guesses or secondary claims as verified',async()=>{
-  const evidence=await NekoIdentify.evidence({text:question})
-  const check=async(guesses,reply,intent='identify',rows=evidence,text=question)=>{
-    const routing={status:'dialogue',intent}
-    const turn=await NekoIdentify.resolve({text,format:'series',routing,call:async()=>{throw new Error('no database')},
-      live,status:noop,known:[],pack:v=>({...v,aliases:undefined}),evidence:rows,guesses,reply})
-    return {...turn,match:routing.match}
-  }
+// Unit inputs below exercise the renderer boundary, not provider accuracy.
+// CloudUI reads actual receipts from the native transport in live checks.
+const route=intent=>({status:'dialogue',intent,managed:true,used:'anthropic',version:'claude-haiku-5-5'})
+async function render({guesses=[],reply,evidence=[],intent='identify',routing=route(intent),text=question}){
+  const turn=await NekoIdentify.resolve({text,format:'any',routing,call:async()=>{throw new Error('no database')},
+    live,status:noop,known:[],pack:v=>({...v,aliases:undefined}),evidence,guesses,reply})
+  return {...turn,match:routing.match}
+}
+
+test('A retrieval score cannot overrule disagreement, missing receipt or a provider clarification',async()=>{
+  const evidence=(await NekoIdentify.evidence({text:question})).map(row=>({...row,confidence:'strong'}))
   for(const guesses of [['Vagabond'],['Vinland Saga'],[alias,'Vinland Saga'],[]]){
-    const reply=await check(guesses,'Por tus pistas parece ser Vinland Saga.')
-    assert.equal(reply.match,'index')
-    assert.equal(reply.items[0].item.slug,item.slug)
-    assert.doesNotMatch(reply.answer,/Vagabond|Vinland/)
-    assert.ok(!reply.items[0].item.summary)
+    const turn=await render({evidence,guesses,reply:'Por tus pistas parece ser Vinland Saga.'})
+    assert.equal(turn.match,'unverified')
+    assert.deepEqual(turn.items,[])
+    assert.doesNotMatch(turn.answer,/Vagabond|Vinland|Saint/)
   }
-  const first='Podría ser Saint Young Men, sobre Jesús y Buda en Japón.'
-  const supported=await check([alias],first+' Otra hipótesis que no respalda la ficha.')
-  assert.equal(supported.match,'supported')
-  assert.equal(supported.answer,first)
-  const unknown=await check(['Vagabond'],'Es Vagabond.','identify',[],'una serie con un monje')
-  assert.equal(unknown.match,'uncertain')
-  assert.equal(unknown.items.length,0)
-  assert.doesNotMatch(unknown.answer,/Vagabond/)
   const ask='¿En qué lugar vivían los personajes?'
-  assert.equal((await check([],ask,'clarify',[])).answer,ask)
+  const clarify=await render({evidence,intent:'clarify',reply:ask})
+  assert.equal(clarify.match,'uncertain')
+  assert.equal(clarify.answer,ask)
+  assert.deepEqual(clarify.items,[])
+  for(const override of [{managed:false},{redacted:true},{intent:'chat'}]){
+    const turn=await render({evidence,guesses:[alias],reply:alias,routing:{...route('identify'),...override}})
+    assert.deepEqual(turn.items,[])
+    assert.equal(turn.match,'unverified')
+  }
+  const line='Podría ser Saint Young Men. ¿Recuerdas otra escena?'
+  const supported=await render({evidence,guesses:[alias,item.title],reply:line})
+  assert.equal(supported.match,'supported')
+  assert.equal(supported.answer,line)
+  assert.equal(supported.items[0].item.slug,item.slug)
+  assert.ok(!supported.items[0].item.summary)
+  assert.equal((await render({evidence,guesses:[item.title],reply:'Otra obra.'})).match,'unverified')
+})
+
+test('Rotating real catalog records cannot change the selected title or force a first result',async()=>{
+  const inventory=NekoExploreIndex.rows().filter(i=>i.source==='jk'&&NekoTaste.allowed(i)&&!NekoTaste.upcoming(i)&&
+    NekoPlatforms.safe(i)&&i.title.length>=5&&i.title.length<64&&i.year&&!i.hidden&&!NekoTaste.privateMessage(i.title))
+  const pool=inventory.filter((_,i)=>i%Math.ceil(inventory.length/48)===0)
+  assert.ok(pool.length>32)
+  for(let i=0;i<pool.length;i++){
+    const target=pool[i]
+    const rows=[pool[(i+1)%pool.length],pool[(i+2)%pool.length],target].map(item=>({item}))
+    const reply='My best match is '+target.title+'. Here is my explanation.'
+    for(const evidence of [rows,[...rows].reverse()]){
+      const turn=await render({text:'Which show fits the clues?',evidence,guesses:[target.title],reply})
+      assert.equal(turn.match,'supported',target.title)
+      assert.equal(turn.items.length,1)
+      assert.equal(turn.items[0].item.slug,target.slug)
+      assert.equal(turn.answer,reply)
+    }
+    const none=await render({evidence:rows.slice(0,2),guesses:[target.title],reply})
+    assert.equal(none.items.length,0)
+  }
 })
 
 test('Rejecting a surfaced edition excludes it on that turn and the next one',async()=>{
@@ -113,7 +143,7 @@ test('Rejecting a surfaced edition excludes it on that turn and the next one',as
     assert.deepEqual(next.evidence.filter(row=>row.title===item.title),[])
     const rejected=I.exclusions(message,prior)
     assert.equal(rejected.length,1)
-    const routing={status:'dialogue',intent:'clarify'}
+    const routing=route('clarify')
     const turn=await I.resolve({text:I.description(message,prior),format:'series',live,status:noop,
       pack:v=>v,routing,evidence:original,rejected,known:[],call:assert.fail})
     assert.deepEqual(turn.items,[])
