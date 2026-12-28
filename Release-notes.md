@@ -1,3 +1,9 @@
+# Neko 10.13.2
+
+- **Loading** uses the Neko mascot in your profile color. It gives a little hop and a wink when you open an episode, browse titles or wait for a room. Smaller controls use a simpler mark, and downloads keep their progress bars when the total is known.
+- **Reduced motion** keeps the mark still when you turn off animations in Neko or enable Reduce Motion on your device. The player keeps brief buffering gaps free of visual interruptions.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.1
 
 - **My profile** shows favorite genres and genres to avoid in separate, compact lists. Series and movie preferences stay visible above them.

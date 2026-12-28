@@ -26,9 +26,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>10.13.1</string>
+	<string>10.13.2</string>
 	<key>CFBundleVersion</key>
-	<string>68</string>
+	<string>69</string>
 	<key>SUFeedURL</key>
 	<string>https://neko.akadoshingames.co/updates/appcast.xml</string>
 	<key>SUPublicEDKey</key>
