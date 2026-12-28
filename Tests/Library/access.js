@@ -59,12 +59,21 @@ async function accessChecks({check,pause,stored}){
   check('Preferences takes focus and exposes animation and rotation status',
     q('.settings').contains(active())&&motion().getAttribute('aria-checked')==='false'&&rotate().getAttribute('aria-checked')==='false')
   check('Tab and Shift-Tab stay inside Preferences',wrap(q('.settings')))
+  const marks=[nekoIcon('loading',20),nekoIcon('loading',80)]
+  const motionNames=n=>ongoing(n).map(a=>a.animationName)
+  document.body.append(...marks)
+  check('Large and inline loading marks are decorative, static with animations off and have no focus targets',
+    marks.every(n=>n.getAttribute('aria-hidden')==='true'&&n.getAttribute('focusable')==='false'&&!ongoing(n).length))
   rotate().click()
   check('Highlight rotation respects disabled motion',
     stored().rotate===true&&still()&&!visible(control())&&!ongoing(hero()).length)
   motion().click()
   check('Animations honor system Reduce Motion',
     stored().motion===true&&motion().getAttribute('aria-checked')==='true'&&still()===system&&visible(control())===!system)
+  check('Both sizes follow Reduce Motion and reserve the extra sparkle for large marks',
+    marks.every(n=>system?!ongoing(n).length:motionNames(n).includes('nkHop')&&motionNames(n).includes('nkBlink'))&&
+    !q('.nk-gleam',marks[0])&&!!q('.nk-gleam',marks[1]))
+  marks.forEach(n=>n.remove())
   press('Escape')
   check('Escape closes Preferences and returns focus to profile',
     !q('.settings')&&active()===q('#profile')&&active().getAttribute('aria-expanded')==='false')

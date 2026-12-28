@@ -44,7 +44,7 @@
 .menu-item:not([aria-selected=true]) .glyph {opacity:.4}
 .menu-item:hover .glyph {transform:translateX(2px);opacity:1}
 #main>.busy {color:var(--accent);background:radial-gradient(ellipse 33% 25%,var(--nf-wash),transparent)}
-#main>.busy>svg {width:42px;height:42px}
+#main>.busy .glyph-loading {width:clamp(66px,8vw,88px);height:auto}
 #main>.status,.catalog>.status {isolation:isolate;position:relative;gap:11px}
 #main>.status:before,.catalog>.status:before {
   content:'';position:absolute;width:min(600px,70%);height:min(80%,290px);color:#ffffff22;

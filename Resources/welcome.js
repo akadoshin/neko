@@ -162,7 +162,7 @@
     function pressed(button,on){button.setAttribute('aria-pressed',String(on))}
     function status(text,mark='glint'){
       response.replaceChildren()
-      if(text)response.append(icon(mark,16),el('span','',text))
+      if(text)response.append(icon(mark,mark==='loading'?20:16),el('span','',text))
     }
     function show(to,edit=false){
       if(done)return
@@ -290,7 +290,7 @@
         let model=null
         if(hasAI()){
           pending=true;ready()
-          status(uiText('Mika está interpretando tus gustos en este Mac…'),'spinner')
+          status(uiText('Mika está interpretando tus gustos en este Mac…'),'loading')
           const inputData={message,previous:'',genres:T.genres,tastes:[],options:[]}
           model=await timed(async()=>JSON.parse(await call('companion',JSON.stringify(inputData))),16000)
           if(job!==revision||done)return
@@ -481,7 +481,7 @@
         touched=true
         const job=++revision
         send.disabled=true
-        status(uiText('Buscando en el catálogo…'),'spinner')
+        status(uiText('Buscando en el catálogo…'),'loading')
         const live=()=>!done&&job===revision
         const result=await timed(async()=>{
           const direct=Promise.resolve().then(()=>Catalog.list({q},'anime')).catch(()=>null)

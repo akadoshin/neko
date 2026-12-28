@@ -421,10 +421,13 @@ extension ExploreModel: CatalogPlanner {}
     private var homeLearning = false
     private var homeRemember = false
     private var ratingsOnline = false
+    let loadingAppearance = NekoLoadingAppearance()
     fileprivate var canPlanCatalog: Bool {
         ready && !watching && activeChannel == nil && companionRequests == 0 && planningAllowed
     }
-    private func applyPlanningPermissions(_ shelf: [String:Any]) {
+    private func applyProfileSettings(_ shelf: [String:Any]) {
+        loadingAppearance.motion = shelf["motion"] as? Bool != false
+        loadingAppearance.colorIndex = profiles.activeIdentity["color"] as? Int ?? 0
         let allowed = shelf["assistantAI"] as? Bool != false
         let learning = shelf["learning"] as? Bool != false
         let remember = shelf["remember"] as? Bool != false
@@ -534,7 +537,9 @@ extension ExploreModel: CatalogPlanner {}
             PhoneCredentials.remove(removed)
             #endif
         }
+        loadingAppearance.colorIndex = profiles.activeIdentity["color"] as? Int ?? 0
         if profiles.id != previous {
+            loadingAppearance.motion = false
             onOffline?("switch",profiles.id)
             SecondOpinion.reset()
             #if os(iOS)
@@ -719,7 +724,7 @@ extension ExploreModel: CatalogPlanner {}
                 }
                 let editorial = await Task.detached(priority:.utility){ Editorial.load() }.value
                 let shelf = profiles.startingData("shelfUnified")
-                applyPlanningPermissions((try? JSONSerialization.jsonObject(with:Data(shelf.utf8)) as? [String:Any]) ?? [:])
+                applyProfileSettings((try? JSONSerialization.jsonObject(with:Data(shelf.utf8)) as? [String:Any]) ?? [:])
                 let boot = """
                   if (location.origin !== "https://\(Source.url.host!)") throw new Error("Unexpected origin");
                   globalThis.getHL = path => window.webkit.messageHandlers.nekoCatalog.postMessage(path);
@@ -823,7 +828,7 @@ extension ExploreModel: CatalogPlanner {}
             settings.removeObject(forKey:profiles.key("sofa.receipts"))
             onOffline?("clearProgress",nil)
         }
-        applyPlanningPermissions(shelf)
+        applyProfileSettings(shelf)
         let key = profiles.key("shelfUnified")
         settings.set(data,forKey:key)
         return !verify || settings.data(forKey:key) == data

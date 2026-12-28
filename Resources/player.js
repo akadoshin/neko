@@ -75,14 +75,8 @@
   globalThis.nekoLoader = (icon, item) => {
     const loading = node('div', 'loading');
     loading.setAttribute('role', 'status');
-    const mark = node('div','mark');
-    mark.setAttribute('aria-hidden','true');
-    mark.append(icon('mascot', 70), node('i','spark'));
-    const steps = node('div', 'steps');
-    steps.setAttribute('aria-hidden','true');
-    for(let i=0; i<5; i++) steps.append(node('i'));
     const format = NekoCinema.format(item);
-    loading.append(mark, node('span', '', loadingLabel(!item?.number && format==='series' ? '' : format)), steps);
+    loading.append(icon('loading', 80), node('span', '', loadingLabel(!item?.number && format==='series' ? '' : format)));
     return loading;
   };
   const playback = {volume:globalThis.testing ? 0 : 1, muted:!!globalThis.testing, speed:1};
@@ -733,15 +727,13 @@
     const center = node('div', 'center');
     const bigPlay = btn('big', uiText('Reproducir'), 'play', togglePlay, 32);
     const loading = host.querySelector('.np-intro .np-loading') || nekoLoader(icon, item);
-    const orbit = node('div', 'orbit');
-    orbit.setAttribute('aria-hidden', 'true');
     const loadText=loading.querySelector('span');
     const buffering = node('div', 'buffering');
     buffering.setAttribute('role', 'status');
     buffering.setAttribute('aria-label', uiText('Cargando vídeo'));
     const stalledText=node('span','interruption',uiText('Recuperando la reproducción…'));
     stalledText.hidden=true;
-    buffering.append(orbit,stalledText);
+    buffering.append(icon('loading',48),stalledText);
     const message = node('div', 'message');
     message.setAttribute('aria-live', 'polite');
     const flashBox = node('div', 'flash');

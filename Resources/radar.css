@@ -22,7 +22,6 @@
 .nr-cloud-status {margin-top:10px}
 .nr-cloud-status:empty {display:none}
 .nr-cloud-status>svg {color:var(--accent);flex:none}
-@media(prefers-reduced-motion:no-preference){.nr-cloud-status .glyph-spinner{animation:spin 1s linear infinite}}
 .nr-cloud-status .nr-cloud-stop {margin-left:auto;padding:4px 7px;min-height:28px;font-size:12px}
 .nr-cloud-reading {margin-top:12px;overflow-wrap:anywhere;animation:detailEnter .22s var(--ease)}
 .nr-cloud-reading .nr-engine {color:var(--accent)}

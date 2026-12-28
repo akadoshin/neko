@@ -101,5 +101,5 @@ import WebKit
     }
 }
 SWIFT
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS "$base/Native.swift" Sources/{NekoLanguage,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,OfflineScheme,Browser,Source,Rules,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,Availability}.swift -o "$root/MacOS/Neko"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS "$base/Native.swift" Sources/{NekoLanguage,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,OfflineScheme,NekoLoading,Browser,Source,Rules,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,Availability}.swift -o "$root/MacOS/Neko"
 "$root/MacOS/Neko"

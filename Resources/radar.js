@@ -244,7 +244,7 @@
       stop.type='button'
       stop.prepend(icon('close',13))
       stop.onclick=cancel
-      status.replaceChildren(icon('spinner',14),el('span','',uiText('Mika está revisando la ficha…')),stop)
+      status.replaceChildren(icon('loading',18),el('span','',uiText('Mika está revisando la ficha…')),stop)
       const fallback=uiText('No pude completar la lectura. Puedes seguir usando la ficha.')
       let error=''
       try{

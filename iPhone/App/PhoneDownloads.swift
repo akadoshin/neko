@@ -37,7 +37,11 @@ struct PhoneDownloads:View {
                         ForEach(shelf.jobs) {job in
                             VStack(alignment:.leading,spacing:10) {
                                 Text(name(job.clip)).bold()
-                                ProgressView(value:job.progress)
+                                if let fraction=job.progress {ProgressView(value:fraction)}
+                                else if job.state == .loading && !job.held {
+                                    NekoLoading(NekoLanguage.text(job.url.isFileURL ? "Importing":"Downloading"),size:19)
+                                        .font(.callout)
+                                }
                                 if job.held {Text(NekoLanguage.text("Waiting for a better connection")).font(.caption)}
                                 if case .failed(let reason)=job.state {Text(reason).font(.caption)}
                                 HStack {

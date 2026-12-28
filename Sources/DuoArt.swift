@@ -231,7 +231,7 @@ struct DuoNextWait:View {
             HStack {
                 if room.countdown>0 {
                     Text("\(room.countdown)").font(.title2.bold()).monospacedDigit()
-                } else { ProgressView().controlSize(.small) }
+                } else { NekoLoading() }
                 Text(room.advancing ? NekoLanguage.text("Preparing the next episode…") : room.marathonText).font(.headline)
             }
             Button(NekoLanguage.text("Stop autoplay")){room.cancelAdvance()}.buttonStyle(.bordered)

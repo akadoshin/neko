@@ -392,7 +392,8 @@
       }
       if(model.status==='pending'){
         const loading=el('div','na-wait',uiText('Buscando por trama…'))
-        loading.prepend(icon('spinner',15))
+        loading.setAttribute('role','status')
+        loading.prepend(icon('loading',18))
         fragment.append(loading)
       }
       box.replaceChildren(fragment)

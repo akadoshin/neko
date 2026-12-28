@@ -10,6 +10,9 @@
   const book=stroke('M5.5 20.8 6 4.45Q6 3 7.4 3h9.8q1.42 0 1.38 1.58l-.44 16.07-6.31-4.14Z')
   const dial=stroke('M20.93 8.65A9.45 9.45 0 1 1 15.5 3.2')
   const adjust=stroke('M2.3 6h4m5.2 0h10.2M2.3 17.9h10.6m5.2 0h3.6')
+  const catHead='M9 80 Q14 35 26 11 Q28 7 34 9 Q54 21 65 36 Q82 33 94 36 Q110 17 128 9 Q133 7 135 12 Q148 42 152 80 Q157 90 155 98 L132 102 L151 109 C143 135 107 146 80 146 C46 146 16 132 9 109 L28 102 L5 98 Q4 88 9 80Z'
+  const catStar='M55 48 C58 68 63 75 81 79 C63 83 58 90 55 109 C51 90 46 83 28 79 C46 75 51 68 55 48 Z'
+  const catWink='M90 91C97 68 121 64 132 78Q134 83 127 82Q110 81 98 94Q88 102 90 91Z'
   const icons={
     cloudShelf:[stroke('M6 18.9C.6 18.7.1 11 5.3 10.1 6.4 2 17 1.9 18.3 10.1 24 10.2 23.8 18.3 18.6 18.5L6 18.9Z M8 15.2l7.7-.3',1.8)],
     nib:[
@@ -372,14 +375,13 @@
     collapse:['M3.86 3.46h3.35L12 7.47l4.74-4.01h3.25L12 11.15ZM3.86 20.61 12 12.89l7.99 7.72h-3.25L12 16.48l-4.79 4.13Z'],
     more:['M5.84 12a2.1 2.1 0 1 1-4.2 0 2.1 2.1 0 1 1 4.2 0Zm16.62 0a2.1 2.1 0 1 1-4.2 0 2.1 2.1 0 1 1 4.2 0Z','M11.96 8.2Q12.5 11.3 15.75 12q-3.06.64-3.79 3.8-.68-3.26-3.66-3.8 3.11-.8 3.66-3.8Z'],
     info:[dial,'M13.57 7.41a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0Zm-4.2 3.03h3.9l-.81 5.18h1.74l-.33 1.74H8.83l.31-1.74h1.19l.44-3.28H9ZM17.3 1.97l4.52 3.7-3.3-.11Z'],
-    spinner:['M18.57 3.08C10.91.18 3.22 7.06 5.07 14.15c1.45 5.47 7.44 8.7 14.09 5.02A10.41 10.41 0 1 1 18.57 3.08Z','M15.44 5.48q1.18 5.79 7.51 6.4-6.79 1.18-7.98 6.88-.61-5.7-6.4-6.9 5.76-1.1 6.87-6.38Z'],
     refresh:['M20.92 14.1a9.4 9.4 0 1 1-1.41-7.86L21 2l.68 8.69-8.36-1.86 4.31-1.15a7.19 7.19 0 1 0 1.27 7.98Z'],
     alert:[stroke('M11.12 3.6q1.4-2.04 2.38 0L22.05 19c.42.85.06 1.43-.97 1.43H2.83q-1.6 0-.83-1.47Z'),'M11.07 7.96h2.65l-1.05 6.08h-1.6Zm2.07 9.01a1.37 1.37 0 1 1-2.74 0 1.37 1.37 0 0 1 2.74 0Z'],
     folder:[stroke('M3.13 5.46Q3.21 4 4.71 4h5.87l2.63 3.24h7.67q1.47 0 1.21 1.4l-1.92 10.23q-.27 1.49-1.57 1.49H3.24q-1.37 0-1.34-1.4Z'),'M2.84 10.24h14.74l-.8 1.65-14 .46Z'],
     related:[stroke('M9.92 8.53 16.29 5M9.63 15.1l5.86 3.87M10.31 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'),'M21.9 5a3.45 3.45 0 1 1-6.9 0 3.45 3.45 0 1 1 6.9 0Zm-.6 14a3.45 3.45 0 1 1-6.9 0 3.45 3.45 0 1 1 6.9 0Z'],
     studio:[stroke('M3.35 10.94H20.6l-.61 8.52q-.13 1.26-1.46 1.26H4.09q-1.48 0-1.39-1.1Zm.56-.28L2.74 6.99l16.8-4.13.83 3.76Z'),'M6.1 6.89 8.23 6.35l2.28 2.4-2.05.62Zm6.17-1.61 2.19-.54 2.25 2.5-2.02.48ZM9.48 13.1l5.68 2.74-6.1 2.64Z'],
     user:[stroke('M3.24 20.3q.23-6.65 8.76-6.65t8.76 6.65Z'),'M12.3 1.66a4.92 4.92 0 1 0 0 9.84 4.92 4.92 0 1 0 0-9.84Zm.15 2.06a2.81 2.81 0 1 1 0 5.62 2.81 2.81 0 1 1 0-5.62Z'],
-    mascot:['M9 80 Q14 35 26 11 Q28 7 34 9 Q54 21 65 36 Q82 33 94 36 Q110 17 128 9 Q133 7 135 12 Q148 42 152 80 Q157 90 155 98 L132 102 L151 109 C143 135 107 146 80 146 C46 146 16 132 9 109 L28 102 L5 98 Q4 88 9 80ZM55 48 C58 68 63 75 81 79 C63 83 58 90 55 109 C51 90 46 83 28 79 C46 75 51 68 55 48 ZM90 91C97 68 121 64 132 78Q134 83 127 82Q110 81 98 94Q88 102 90 91Z']
+    mascot:[catHead+catStar+catWink]
   }
   icons.prev=flip(icons.next)
   icons.left=flip(icons.right)
@@ -423,9 +425,32 @@
     for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value))
     return n
   }
+  function loadingMark(size){
+    const compact=size<32
+    const svg=create('svg',{
+      class:'glyph glyph-loading',width:size,height:size,viewBox:compact?'0 0 160 160':'-16 -25 198 198',
+      'aria-hidden':true,focusable:false,overflow:'visible'
+    })
+    const jump=create('g',{class:'nk-hop'})
+    const face=create('g',{class:'glyph-mascot',transform:'rotate(-5 80 80)'})
+    const ink='#191521'
+    face.append(create('path',{d:catHead,fill:'currentColor',stroke:ink,'stroke-width':compact?0:5}),
+      create('path',{d:catStar,class:'nk-eye',fill:ink}),
+      create('path',{d:catWink,fill:ink}))
+    jump.append(face)
+    if(!compact){
+      svg.append(create('path',{class:'nk-shadow',fill:'currentColor',opacity:'.32',
+        d:'M28 160 Q55 152 142 156 L124 162 49 165 55 161Z'}))
+      jump.append(create('path',{class:'nk-gleam',fill:'#fff6df',
+        d:'M158 4Q160 22 176 25Q159 28 156 45Q154 28 139 26Q154 23 158 4Z'}))
+    }
+    svg.append(jump)
+    return svg
+  }
   const stickers=new Set(Object.keys(icons).filter(name=>/^duo[A-Z]/.test(name)).map(name=>name.slice(3).toLowerCase()))
   globalThis.nekoIsSticker=value=>stickers.has(value)
   globalThis.nekoIcon=(name,size=22)=>{
+    if(name==='loading')return loadingMark(size)
     if(!Object.hasOwn(icons,name))name='info'
     const svg=create('svg',{
       class:'glyph glyph-'+name,width:size,height:size,viewBox:name==='mascot'?'0 0 160 160':'0 0 24 24',

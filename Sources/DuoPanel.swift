@@ -402,7 +402,7 @@ private struct DuoView:View {
                         Text(Date(timeIntervalSince1970:Double(v.expires)),style:.timer).monospacedDigit()
                     }.foregroundStyle(dim)
                 }
-            } else {ProgressView().controlSize(.small).padding(18)}
+            } else {NekoLoading(NekoLanguage.text("Connecting to the room…")).padding(.vertical,14)}
             action(NekoLanguage.text("Cancel"),"xmark",accent:nil){room.leave()}
         }
     }
@@ -437,7 +437,7 @@ private struct DuoView:View {
         VStack(alignment:.leading,spacing:10){
             if room.advancing || room.ended {DuoNextWait(room:room)}
             else if room.preparing {
-                ProgressView(NekoLanguage.text("Your video is loading")).controlSize(.small)
+                NekoLoading(NekoLanguage.text("Your video is loading"))
             }
             else if let offer=room.offer {
                 HStack(alignment:.top){
@@ -447,7 +447,7 @@ private struct DuoView:View {
                 if room.matches {sharedControls;DuoNextSwitch(room:room)}
                 else if room.wrongCut {detail(NekoLanguage.text("The lengths differ by more than three seconds. Open the same cut to sync."))}
                 else if room.joining && room.automatic {
-                    ProgressView(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…").controlSize(.small)
+                    NekoLoading(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…")
                 } else if room.canOpen {
                     action(NekoLanguage.text("Open on this Mac"),"rectangle.on.rectangle"){room.openOffer()}
                 } else {detail(NekoLanguage.text("Open the same private video on this Mac. Its title stays private."))}
@@ -611,7 +611,7 @@ private final class DuoFloatingPanel:NSPanel {
         lastControlScreen=nil
         placedFrame=nil
     }
-    func show(_ room:DuoRoom,on screen:NSScreen?=nil) {
+    func show(_ room:DuoRoom,on screen:NSScreen?=nil,appearance:NekoLoadingAppearance?=nil) {
         if room.phase == .idle {room.refreshHousehold?()}
         unread=false
         let target = screen == lastControlScreen ? panel?.screen ?? screen : screen
@@ -633,6 +633,7 @@ private final class DuoFloatingPanel:NSPanel {
             p.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary,.ignoresCycle]
             state.place={ [weak self] position in self?.place(position) }
             let root=DuoView(room:room,panel:state,hide:{[weak p] in p?.orderOut(nil)})
+                .environment(appearance)
                 .fixedSize()
                 .background(GeometryReader{[weak self,weak p] g in
                     Color.clear.onChange(of:g.size,initial:true){ _,size in

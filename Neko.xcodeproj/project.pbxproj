@@ -96,6 +96,7 @@
 		8DD2FF46E993A3EC11F5A7D8 /* duo-dizzy.svg in Resources */ = {isa = PBXBuildFile; fileRef = C139A6D3E7B9CC94D6823835 /* duo-dizzy.svg */; };
 		8FE89D5B0807C4E5D84E6ACF /* duo.svg in Resources */ = {isa = PBXBuildFile; fileRef = 31E7D69CBF39ABE443E78A40 /* duo.svg */; };
 		907A541002D844902002DDD7 /* account.js in Resources */ = {isa = PBXBuildFile; fileRef = 5188D4F62310D1FE36B34DF9 /* account.js */; };
+		93512C2B108E046CF29CF35C /* NekoLoading.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8792D59BBD9A969D5CACD3A /* NekoLoading.swift */; };
 		9533C69E2DC248DBB965A039 /* scenes.css in Resources */ = {isa = PBXBuildFile; fileRef = F2B0F86FD83907C6D2965B60 /* scenes.css */; };
 		9653E568FE582DC03905C135 /* channels.js in Resources */ = {isa = PBXBuildFile; fileRef = 657B4CA78DE85DA22747F447 /* channels.js */; };
 		97827CD6569E93C1A63C3DB0 /* PhoneDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8944501CF09EC331C535E77 /* PhoneDownloads.swift */; };
@@ -403,6 +404,7 @@
 		F4623784776EB4DE000FEE4D /* Leaderboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Leaderboard.swift; sourceTree = "<group>"; };
 		F60D490F7DEAD75154B977C9 /* locale.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = locale.js; sourceTree = "<group>"; };
 		F78E67F45A2B296494AF16E5 /* ExploreModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreModel.swift; sourceTree = "<group>"; };
+		F8792D59BBD9A969D5CACD3A /* NekoLoading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NekoLoading.swift; sourceTree = "<group>"; };
 		F95DAD0BF37DF33B17A4E234 /* standby.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = standby.js; sourceTree = "<group>"; };
 		F9C13D6419CAC7F15D5698E8 /* roof.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = roof.css; sourceTree = "<group>"; };
 		FAE2175717BA5EE32C78E30B /* Pocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pocket.swift; sourceTree = "<group>"; };
@@ -646,6 +648,7 @@
 				847EE4F2BAA3E63F8332AB73 /* Multilingual.swift */,
 				39864350CE0808398E244F6A /* MyAnimeList.swift */,
 				EF68626DE849850E9A9E1511 /* NekoLanguage.swift */,
+				F8792D59BBD9A969D5CACD3A /* NekoLoading.swift */,
 				BA3D944E197F67DDC84CF273 /* OfflineController.swift */,
 				A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */,
 				B9839EE12728A373AE8AB81C /* OfflineShelf.swift */,
@@ -967,6 +970,7 @@
 				E0E0E1A600B3447E1FDF8EC9 /* Multilingual.swift in Sources */,
 				CF1ADB83F670B2C614250D69 /* MyAnimeList.swift in Sources */,
 				294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */,
+				93512C2B108E046CF29CF35C /* NekoLoading.swift in Sources */,
 				15D5014879E2CAC69AA32A7F /* NekoPhone.swift in Sources */,
 				5AA8F7C2281E74A9B32F94AB /* NowWatching.swift in Sources */,
 				42F93B2A19054584B94E7684 /* OfflineController.swift in Sources */,

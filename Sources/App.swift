@@ -30,7 +30,7 @@ import SwiftUI
     @StateObject private var updates = MacUpdates()
     #endif
     private func showDuo(){
-        duoWindow.show(duo,on:tv.controlScreen ?? b.view.window?.screen)
+        duoWindow.show(duo,on:tv.controlScreen ?? b.view.window?.screen,appearance:b.loadingAppearance)
         b.duoEvent(["kind":"read"])
     }
     private func attachDuo(){
@@ -50,7 +50,7 @@ import SwiftUI
                 if action=="duoAccept" && !duo.hasHouseholdInvite {return}
                 if action=="duoQuick" {duo.startTogether()}
                 if action=="duoAccept" {duo.acceptHousehold()}
-                duoWindow?.show(duo,on:tv?.controlScreen ?? b?.view.window?.screen)
+                duoWindow?.show(duo,on:tv?.controlScreen ?? b?.view.window?.screen,appearance:b?.loadingAppearance)
                 b?.duoEvent(["kind":"read"])
             } else {
                 if action=="reset" {duoWindow?.reset()}

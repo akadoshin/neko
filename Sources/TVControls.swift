@@ -105,7 +105,7 @@ struct TVControls:View {
                     .lineLimit(1).help(headline)
             }
             Spacer(minLength:0)
-            if controller.busy {ProgressView().controlSize(.small)}
+            if controller.busy {NekoLoading().environment(b.loadingAppearance)}
             let label=output.active ? NekoLanguage.text("Minimize remote"):NekoLanguage.text("Hide remote")
             Button {controller.collapse()} label:{Image(systemName:"chevron.down")}
                 .help(label).accessibilityLabel(label)

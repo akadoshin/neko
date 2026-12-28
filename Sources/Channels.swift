@@ -321,7 +321,7 @@ struct ChannelView: View {
     private var compactHeader: some View {
         HStack(spacing:6) {
             if session.phase == .waiting {
-                ProgressView().controlSize(.mini)
+                NekoLoading(size:17)
             } else {
                 Image(systemName:"rectangle.stack.badge.play.fill")
                     .foregroundStyle(Color(red:1,green:0.46,blue:0.29)).accessibilityHidden(true)
@@ -353,14 +353,15 @@ struct ChannelView: View {
 
     private var regularHeader: some View {
         HStack(spacing:14) {
-            if let url = Bundle.main.url(forResource:"mark",withExtension:"svg"), let image = NSImage(contentsOf:url) {
+            if session.phase == .waiting {
+                NekoLoading(size:32)
+            } else if let url = Bundle.main.url(forResource:"mark",withExtension:"svg"), let image = NSImage(contentsOf:url) {
                 Image(nsImage:image).resizable().frame(width:32,height:32).accessibilityHidden(true)
             }
             VStack(alignment:.leading,spacing:2) {
                 Text("YOUTUBE").font(.system(size:11,weight:.heavy)).tracking(1.2).foregroundStyle(Color(red:1,green:0.46,blue:0.29))
                 Text(label).font(.system(size:16,weight:.bold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            if session.phase == .waiting { ProgressView().controlSize(.small) }
             Spacer()
             Button {
                 session.load()

@@ -103,12 +103,12 @@ private struct PhoneScreen: View {
                 }
                 if !browser.ready {
                     VStack(spacing:22) {
-                        Image("Logo").resizable().scaledToFit().frame(width:84,height:84).accessibilityLabel("Neko")
                         if let error=browser.error {
+                            Image("Logo").resizable().scaledToFit().frame(width:84,height:84).accessibilityLabel("Neko")
                             Text(error).multilineTextAlignment(.center)
                             Button(NekoLanguage.text("Try again")) {browser.start(force:true)}
                                 .buttonStyle(PhoneInkAction())
-                        } else {ProgressView().tint(.neko).accessibilityLabel(NekoLanguage.text("Opening Neko"))}
+                        } else {NekoLoading(size:84,spoken:NekoLanguage.text("Opening Neko"))}
                     }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity)
                         .background(Color("Ink").ignoresSafeArea())
                 }
@@ -210,6 +210,7 @@ private struct PhoneScreen: View {
                 Button(NekoLanguage.text("Return to Neko")) { browser.closeChannel(request) }
             }
         }
+        .environment(browser.loadingAppearance)
     }
 
     private func route() {
@@ -278,7 +279,7 @@ private struct PhoneProvider: View {
             }.padding(.horizontal,10)
             ZStack {
                 PhoneWeb(web:session.view)
-                if session.phase == .waiting {ProgressView().allowsHitTesting(false)}
+                if session.phase == .waiting {NekoLoading(size:48,spoken:NekoLanguage.text("Preparing playback…"))}
                 if session.phase == .failed {
                     VStack(spacing:20) {
                         Text(NekoLanguage.text("The channel couldn't open the video."))

@@ -123,14 +123,6 @@ video.np-episode { object-fit:contain }
   content: ""; width: 6px; height: .96em; transform: skewX(-17deg);
   border-inline: 2px solid currentColor;
 }
-.np-orbit::before {
-  content: "";
-  display: inline-block;
-  width: 1.18em;
-  aspect-ratio: 1;
-  clip-path: var(--np-star);
-  background: var(--np-accent);
-}
 .np-top button, .np-controls .np-next, .np-player .np-slow, .np-actions .np-secondary {
   background: #16161c80;
   border-color: #ffffff29;
@@ -301,57 +293,16 @@ body.mini .np-player .np-top .np-save {display:none}
   mask-image:linear-gradient(120deg,#000,transparent 36%,transparent 73%,#000);
   animation:np-reveal .32s ease-out
 }
-.np-loading .np-mark:before,.np-loading .np-mark:after {
-  content:"";position:absolute;top:44%;height:16%;width:100%;
-  background:var(--np-amber);opacity:.7;right:110%;
-  clip-path:polygon(14% 0,100% 0,91% 29%,0 19%,70% 17%,81% 80%,94% 62%,84% 100%,36% 100%,71% 81%,86% 10%);
-}
-.np-loading .np-mark:after {right:auto;left:110%;scale:-1 1}
 .np-player[data-mode=error] .np-message>.glyph {color:var(--np-accent);justify-self:center}
 .np-player[data-mode=error] .np-message h2 {
   font:italic 900 clamp(34px,3.9vw,84px)/1.1 "Avenir Next Condensed",sans-serif;
   text-transform:uppercase;letter-spacing:-.02em
 }
-.np-loading .np-mark {position:relative;color:var(--np-accent);filter:drop-shadow(0 6px 15px #0007);animation:np-nod 2.1s ease-in-out infinite}
-.np-loading .np-spark {position:absolute;top:7px;right:9px;width:18px;height:18px;background:var(--np-cream);clip-path:var(--np-star);animation:np-flare 2.1s ease-in-out infinite}
-.np-loading .np-steps {display:flex;gap:4px;transform:skew(-22deg)}
-.np-loading .np-steps i {width:13px;height:4px;background:var(--np-accent);animation:np-line 1.3s ease-in-out infinite}
-.np-loading .np-steps i:nth-child(2) {animation-delay:.1s}
-.np-loading .np-steps i:nth-child(3) {animation-delay:.2s}
-.np-loading .np-steps i:nth-child(4) {animation-delay:.3s}
-.np-loading .np-steps i:nth-child(5) {animation-delay:.4s}
+.np-center :is(.np-loading,.np-buffering) .glyph-loading {
+  color:var(--np-accent);filter:drop-shadow(0 3px 5px #0008)
+}
 .np-loading button.np-slow {position:absolute;top:calc(100% + 24px);white-space:nowrap}
-@keyframes np-line {0%,75%,100% {opacity:.25} 32% {opacity:1}}
-@keyframes np-nod {0%,72%,100% {transform:none} 33% {transform:translateY(-5px) rotate(-7deg)} 53% {transform:rotate(4deg)}}
-@keyframes np-flare {0%,70%,100% {transform:scale(.84)} 36% {transform:scale(1.26) rotate(90deg)}}
-.np-orbit {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 63px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #10101573;
-  box-shadow: 0 0 0 2px #ffffff1c, 0 0 42px #ff784c25;
-}
-.np-orbit::before {
-  width: 51%;
-  background: linear-gradient(145deg, #ffbe80, var(--np-accent) 70%);
-  animation: np-glint 1.85s ease-in-out infinite;
-}
-.np-orbit::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: conic-gradient(transparent 14%, var(--np-accent) 85%, #ffd6ac);
-  -webkit-mask: radial-gradient(farthest-side,transparent calc(100% - 3px), #000 calc(100% - 2px));
-  animation: np-spin .98s linear infinite;
-}
-.np-buffering .np-orbit { width: 49px }
 .np-player .np-slow { pointer-events:auto; padding:0 19px; border-radius:8px; font-size:14px; font-weight:630 }
-@keyframes np-spin { to { transform: rotate(360deg) } }
-@keyframes np-glint { 50% { transform: scale(.72); opacity: .7 } }
 .np-player[data-mode=media].np-paused:not(.np-wait) .np-big {
   display: flex;
   border-radius: 50%;
@@ -818,12 +769,11 @@ body.mini .np-player .np-upcoming {min-width:0;gap:0}
 body.mini .np-player .np-upcoming-label {font-size:13px;gap:6px}
 body.mini .np-player .np-upcoming-time,body.mini .np-player .np-prepared {font-size:11px}
 body.mini .np-player .np-loading {gap:6px;font-size:14px}
-body.mini .np-player .np-loading .np-mark svg {width:40px;height:auto}
-body.mini .np-player .np-loading .np-spark {width:11px;height:11px}
+body.mini .np-player .np-loading .glyph-loading {width:44px;height:44px}
 body.mini .np-player .np-loading button.np-slow {top:calc(100% + 8px);font-size:12px;height:30px}
 body.mini .np-player .np-center .np-buffering {gap:6px}
 body.mini .np-player .np-interruption {font-size:12px}
-body.mini .np-player .np-orbit {width:32px}
+body.mini .np-player .np-buffering .glyph-loading {width:32px;height:32px}
 body.mini .np-player .np-flash {padding:8px}
 body.mini .np-player .np-flash svg {width:20px;height:auto}
 body.mini .np-player:is([data-mode=error],[data-mode=ended]) .np-center {top:var(--np-head-height);height:calc(100% - var(--np-head-height) - 4px)}

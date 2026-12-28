@@ -41,7 +41,6 @@ input[type="search"]::-webkit-search-cancel-button {display:none}
 #shuffle,#resumeQuick {height:35px;width:32px;display:grid;place-items:center;color:white;filter:drop-shadow(0 1px 5px #000a)}
 #resumeQuick:is(:hover,:focus-visible) {transform:translateY(-2px)}
 #shuffle:hover {transform:rotate(16deg)}
-#shuffle.rolling svg {animation:roll .52s var(--ease)}
 #searchbox {
   height:38px;width:36px;overflow:hidden;cursor:text;border:1px solid transparent;border-radius:7px;
   transition:width .38s var(--ease),border-color .25s,background .25s
@@ -64,7 +63,6 @@ input[type="search"]::-webkit-search-cancel-button {display:none}
 #splash svg {overflow:visible;width:100%;height:auto}
 #splash svg .glint {animation:shine .8s .12s var(--ease) both}
 #splash.done {opacity:0}
-@keyframes roll {0%{transform:none}35%{transform:translateY(-7px) rotate(150deg)}100%{transform:rotate(360deg)}}
 @keyframes shine {0%{transform:rotate(-80deg) scale(.2)}60%{transform:rotate(50deg) scale(1.35)}100%{transform:rotate(90deg) scale(1)}}
 @keyframes brandIn {from{transform:translateY(8px) scale(.88);opacity:0;filter:blur(7px)}to{opacity:1;transform:none}}
 .appear {animation:reveal .38s var(--ease) both}
@@ -245,7 +243,32 @@ input[type="search"]::-webkit-search-cancel-button {display:none}
 .clear-history {border-top:1px solid #ffffff23;margin-top:7px;color:#eee}
 .clear-history:not(:disabled):hover {color:#ff626c}
 .busy,.status {height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:22px;min-height:152px}
-.busy svg {color:var(--red);animation:spin .84s linear infinite!important}
+.busy .glyph-loading {color:var(--accent)}
+.glyph-loading {display:block;flex:none;pointer-events:none;overflow:visible}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .glyph-loading .nk-hop {transform-origin:80px 145px;animation:nkHop 1.8s ease-in-out infinite}
+  html:not(.still) .glyph-loading .nk-eye {transform-origin:55px 79px;animation:nkBlink 1.8s ease-in-out infinite}
+  html:not(.still) .glyph-loading .nk-gleam {transform-origin:157px 25px;animation:nkGleam 1.8s ease-in-out infinite}
+  html:not(.still) .glyph-loading .nk-shadow {transform-origin:80px 160px;animation:nkShadow 1.8s ease-in-out infinite}
+  @keyframes nkHop {
+    0%,58%,100% {transform:none}
+    12% {transform:scale(1.045,.92)}
+    28% {transform:translateY(-13px) rotate(-4deg) scale(.98,1.03)}
+    45% {transform:scale(1.035,.94)}
+  }
+  @keyframes nkBlink {
+    0%,20%,37%,100% {transform:none}
+    27%,29% {transform:scale(.96,.14)}
+  }
+  @keyframes nkGleam {
+    0%,12%,58%,100% {transform:scale(.38);opacity:.35}
+    31% {transform:scale(1.14);opacity:1}
+  }
+  @keyframes nkShadow {
+    0%,53%,100% {transform:none;opacity:.32}
+    28% {transform:scaleX(.63);opacity:.14}
+  }
+}
 .status p {color:#c1c1c3;max-width:455px}
 .status>.action {margin-top:12px;font-size:15px}
 .catalog>.status {min-height:52vh}
@@ -260,7 +283,6 @@ input[type="search"]::-webkit-search-cancel-button {display:none}
 @keyframes fadeOut {from{opacity:1}to{opacity:0}}
 @keyframes rise {from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
 @keyframes raise {from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-@keyframes spin {to{transform:rotate(360deg)}}
 @keyframes pop {from{transform:scale(.48)}to{transform:scale(1)}}
 .menu,.settings {border-radius:16px;background:#1c1c20fc;box-shadow:0 16px 60px #0009}
 .menu-item {border-radius:10px}
@@ -325,7 +347,6 @@ input[type="search"]::-webkit-search-cancel-button {display:none}
 }
 html.still .tile:is(:hover,:focus-within),html.still .tile:is(:hover,:focus-within) .frame img {transform:none}
 html.still *,html.still *::after,html.still *::before {transition-duration:0s!important;animation-duration:.001s!important;animation-delay:0s!important}
-html.still .busy svg {animation:none!important}
 .tile,.chapter,.menu-item {scroll-margin-block:10px}
 #splash {animation:escapeSplash 1ms 3s forwards}
 @keyframes escapeSplash {to{visibility:hidden}}
@@ -357,7 +378,6 @@ html.still .busy svg {animation:none!important}
 .feed-tail {min-height:70px;gap:10px;font-size:14px;color:#c4c0c1;margin-top:20px;font-weight:550}
 .feed-tail>.glyph,.feed-loading .glyph {color:var(--accent)}
 .feed-loading {gap:10px;animation:reveal .22s var(--ease)}
-.feed-loading svg {animation:spin 1.1s linear infinite}
 .feed-retry {gap:7px;padding:9px 15px;color:var(--paper);background:#ffffff10;border-radius:7px}
 .feed-retry:hover {background:#ffffff21}
 .feed-retry svg {color:var(--accent)}

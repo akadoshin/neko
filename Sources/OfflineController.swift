@@ -171,7 +171,7 @@ private final class DownloadsPanel:NSPanel {
             p.level = .floating;p.isOpaque=false;p.backgroundColor = .clear;p.hasShadow=true
             p.isMovableByWindowBackground=true;p.hidesOnDeactivate=true
             p.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary,.ignoresCycle]
-            let view=NSHostingView(rootView:OfflineView(controller:self,shelf:shelf))
+            let view=NSHostingView(rootView:OfflineView(controller:self,shelf:shelf).environment(b.loadingAppearance))
             view.sizingOptions=[]
             p.contentView=view
             p.minSize=NSSize(width:530,height:450)

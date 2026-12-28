@@ -147,7 +147,7 @@ struct PhoneUpdateView: View {
                         Divider()
                     }
                     if checking {
-                        ProgressView(en ? "Checking for updates…" : "Buscando actualizaciones…")
+                        NekoLoading(en ? "Checking for updates…" : "Buscando actualizaciones…")
                     } else {
                         details
                     }

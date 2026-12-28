@@ -358,7 +358,8 @@
   #main .billboard .hero-copy .white .glyph {width:20px;height:20px}
   #main .billboard .meta {gap:9px;font-size:12.5px}
   #main .billboard .nh-why .neko-avatar {width:22px;height:22px}
-  #main .discovery .ne-interpret span {display:none}
+  #main .discovery .ne-interpret :is(span,.glyph-loading) {display:none}
+  #main .discovery .ne-interpret .glyph-close {display:block}
   #main .discovery .ne-interpret {padding:0}
   #main .catalog:not(.favorites) .section-heading {gap:6px}
   #main .discovery .ne-fields .dropdown .glyph-down {display:none}

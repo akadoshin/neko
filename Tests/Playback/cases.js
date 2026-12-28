@@ -350,6 +350,10 @@ async function runAll(){
         const v=media()
         v.readyState=2
         v.dispatchEvent(new Event('waiting'))
+        const buffering=q('.np-buffering')
+        assert(buffering.getAttribute('role')==='status'&&buffering.getAttribute('aria-label')&&
+            buffering.querySelector('.glyph-loading[aria-hidden="true"]'),'Missing accessible rebuffering state')
+        assert(!buffering.offsetWidth,'A brief stall flashed the loading indicator immediately')
         tick(2100)
         v.currentTime+=1; v.readyState=4
         v.dispatchEvent(new Event('timeupdate'))
@@ -533,7 +537,10 @@ async function runAll(){
     })
     await test('Movies omit episode navigation, shortcuts and erroneous auto-advance',async()=>{
         const info={presentation:'film',type:'Película',year:'2016'}
-        assert(nekoLoader(nekoIcon,info).textContent==='Cargando película…','Startup used series terminology before lookup')
+        const opening=nekoLoader(nekoIcon,info)
+        assert(opening.getAttribute('role')==='status'&&opening.querySelector('.glyph-loading .glyph-mascot'),
+            'Startup should announce a single status with the Neko mark')
+        assert(opening.textContent==='Cargando película…','Startup used series terminology before lookup')
         assert(!/episodio/i.test(nekoLoader(nekoIcon,{}).textContent),'An episode without data is announced')
         run({},{autoplay:true,number:1,info,metadata:item=>Object.assign(item,{next:'2',prev:'3',title:'Título actualizado'})})
         await ready('A')

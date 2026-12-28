@@ -133,9 +133,11 @@ private func timecode(_ seconds:Double)->String {
                     case .paused,.loading:
                         let state=job.held ? NekoLanguage.text("Waiting for a better connection"):job.state == .paused ? NekoLanguage.text("Paused"):job.url.isFileURL ? NekoLanguage.text("Importing"):NekoLanguage.text("Downloading")
                         let details=job.size.map{ (NekoLanguage.isEnglish ? "  ·  \(weight(job.bytes)) of \(weight($0))" : "  ·  \(weight(job.bytes)) de \(weight($0))") } ?? ""
-                        Text(state+details).monospacedDigit()
+                        HStack(spacing:6) {
+                            if job.progress == nil && job.state == .loading && !job.held {NekoLoading(size:18)}
+                            Text(state+details).monospacedDigit()
+                        }
                         if let fraction=job.progress {bar(fraction,color:job.state == .paused ? mango:mint)}
-                        else if job.state == .loading {ProgressView().progressViewStyle(.linear).tint(mint).controlSize(.small)}
                     }
                 }.foregroundStyle(mist).font(.callout)
             }
@@ -212,7 +214,7 @@ private func timecode(_ seconds:Double)->String {
                             if adding {resetForm()} else {controller.dismissProposal();adding=true;shelf.notice=""}
                         }
                         Spacer()
-                        if controller.saving {ProgressView().controlSize(.small);Text(NekoLanguage.text("Saving…")).foregroundStyle(mist)}
+                        if controller.saving {NekoLoading(NekoLanguage.text("Saving…")).foregroundStyle(mist)}
                     }.id("top")
                     if let p=controller.proposal {proposal(p)}
                     if adding {linkForm}

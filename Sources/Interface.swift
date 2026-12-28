@@ -59,6 +59,7 @@ struct Shell: View {
                                b.channelEvent(request,type:type,seconds:seconds,duration:duration)
                             },
                             onClose:{ b.closeChannel(request) })
+                    .environment(b.loadingAppearance)
                     .id(request.id)
                     .zIndex(1)
             }

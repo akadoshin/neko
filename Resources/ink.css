@@ -192,7 +192,7 @@ button:active>.glyph {scale:.91}
   animation:detailEnter .2s .24s var(--ease) backwards
 }
 .draw-loading kbd {font:550 11px -apple-system;color:#d7d3d5;border:1px solid #fff3;border-radius:4px;padding:2px 5px}
-.draw-loading svg,#shuffle.rolling {color:var(--accent)}
+.draw-loading svg,#shuffle[aria-busy=true],.reroll[aria-busy=true] .glyph-loading {color:var(--accent)}
 .surprise .draw-badge {
   position:absolute;top:24px;left:var(--inset);display:flex;gap:9px;align-items:center;
   font:900 18px/1 "Avenir Next Condensed","Helvetica Neue",sans-serif;letter-spacing:.03em;text-transform:uppercase;
@@ -238,9 +238,10 @@ button:active>.glyph {scale:.91}
 }
 .surprise .detail-copy .reroll:hover {background:#fff3}
 .surprise .detail-copy .reroll:is(:hover,:focus-visible) svg {color:var(--accent);animation:inkSnap .36s var(--ease)}
-.surprise .detail-copy .reroll.rolling svg,.draw-loading svg {animation:roll .85s var(--ease) infinite}
 .surprise .detail-copy .action:focus-visible,.hero-copy .action:focus-visible {outline:2px solid var(--paper);outline-offset:-3px}
-.surprise:not(.settled,.closing) .draw-badge .glyph {animation:roll .55s var(--ease)}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .surprise:not(.settled,.closing) .draw-badge .glyph {animation:inkSnap .46s var(--ease)}
+}
 .surprise:not(.settled,.closing) .panel-art {animation:panelIn .48s var(--ease) backwards}
 .surprise:not(.settled,.closing) .panel-art:nth-child(2) {animation-delay:55ms}
 .surprise:not(.settled,.closing) .panel-art:nth-child(3) {animation-delay:110ms}
@@ -257,4 +258,3 @@ button:active>.glyph {scale:.91}
   .surprise .detail-copy .reroll {min-width:0}
   .surprise:has(.detail-previous) .draw-badge {display:none}
 }
-html.still #shuffle.rolling svg,html.still .draw-loading svg {animation:none!important}

@@ -410,7 +410,7 @@ struct PhoneTogether:View {
     private var invite:some View {
         VStack(alignment:.leading,spacing:16) {
             if room.invitation.isEmpty {
-                ProgressView(NekoLanguage.text("Connecting to the room…"))
+                NekoLoading(NekoLanguage.text("Connecting to the room…"))
             } else {
                 DuoBadge().frame(width:112,height:74)
                 if !room.householdStatus.isEmpty {
@@ -458,7 +458,7 @@ struct PhoneTogether:View {
         if room.advancing || room.ended {
             DuoNextWait(room:room)
         } else if room.preparing {
-            ProgressView(NekoLanguage.text("Your video is loading"))
+            NekoLoading(NekoLanguage.text("Your video is loading"))
         } else if let movie=room.offer {
             Text(verbatim:[movie.displayTitle,movie.part].filter{!$0.isEmpty}.joined(separator:" · ")).font(.headline)
             if room.matches {
@@ -467,7 +467,7 @@ struct PhoneTogether:View {
             } else if room.wrongCut {
                 Text(NekoLanguage.text("The runtimes differ. Find the same edition."))
             } else if room.joining && room.automatic {
-                ProgressView(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…")
+                NekoLoading(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…")
             } else if room.canOpen {
                 action(NekoLanguage.text("Open on this iPhone"),"play.fill"){room.openOffer();dismiss()}
             } else {Text(NekoLanguage.text("Open the same video on your iPhone to sync."))}

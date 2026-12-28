@@ -232,7 +232,13 @@
   const localizedFormats=new Map([['MOVIE',uiText('Película')],['TV',uiText('Serie')],['TV_SHORT',uiText('Serie corta')],['SPECIAL',uiText('Especial')]])
   const prettify = str => uiText((localizedFormats.get(str)||str||'').replace(/\bemision\b/ig,uiText('emisión')).replace(/Pelicula/ig,uiText('Película')).replace(/^Accion$/,'Acción').replace(/^Fantasia$/,'Fantasía').replace(/^Comico$/,uiText('Cómico')).replace(/^Romantico$/,uiText('Romántico')))
   const timeLeft = h => Math.max(1,Math.ceil((h.duration-h.seconds)/60))
-  const waiting = () => { const n=el('div','busy'); n.setAttribute('aria-label',uiText('Cargando'));n.append(icon('spinner',34));return n }
+  const waiting = () => {
+    const n=el('div','busy')
+    n.setAttribute('role','status')
+    n.setAttribute('aria-label',uiText('Cargando'))
+    n.append(icon('loading',52))
+    return n
+  }
   const alertUser = text => {
     const n=$('#notice')
     n.replaceChildren(icon('mascot',25),el('span','',text))
@@ -2283,8 +2289,8 @@
     let loading=false,failed=false,cycles=cache?.cycles||1,media=[],timer=0
     const original=cache?.original?.slice()||[...result.items,...aliases]
     const retry=btn('feed-retry',uiText('Reintentar'),()=>{failed=false;load()},'refresh',17)
-    const spinner=el('span','feed-loading',uiText('Cargando más títulos'))
-    spinner.prepend(icon('spinner',18))
+    const moreTitles=el('span','feed-loading',uiText('Cargando más títulos'))
+    moreTitles.prepend(icon('loading',21))
     function finish(){
       layout.grid.setAttribute('aria-busy','false')
       footer.replaceChildren()
@@ -2397,7 +2403,7 @@
       footer.replaceChildren()
       const source=stream
       const live=()=>active()&&source===stream
-      const showLoading=setTimeout(()=>{if(live()&&loading&&!explore?.active)footer.replaceChildren(spinner)},140)
+      const showLoading=setTimeout(()=>{if(live()&&loading&&!explore?.active)footer.replaceChildren(moreTitles)},140)
       try{
         const batch=await source.next()
         if(!live())return
@@ -2645,7 +2651,7 @@
     bar.classList.toggle('solid',!['home','saved','browse'].includes(to))
     bar.classList.remove('scrolled')
     post('screen',to)
-    const spin=setTimeout(()=>{if(id===revision)main.replaceChildren(waiting())},130)
+    const showLoading=setTimeout(()=>{if(id===revision)main.replaceChildren(waiting())},130)
     try {
       if(to==='home'||to==='news'){
         const current=data||await Catalog.home('all',{allowEmpty:true,onUpdate:next=>{
@@ -2681,7 +2687,7 @@
         main.replaceChildren(status(uiText('No se pudo cargar el catálogo'),uiText('Revisa tu conexión o vuelve a intentarlo.'),()=>{clearCatalog();navigate(to,args,false)}))
       }
     } finally {
-      clearTimeout(spin)
+      clearTimeout(showLoading)
       if(id===revision) finishSplash()
     }
   }
@@ -4553,10 +4559,10 @@
   let surprise=[]
   function cancelPick(focus=false) {
     if(!selecting)return
-    const {trigger,loading,label,title}=selecting
+    const {trigger,loading,label,title,originalIcon,pendingIcon}=selecting
     selecting=null
     loading?.remove()
-    trigger.classList.remove('rolling')
+    if(originalIcon)pendingIcon.replaceWith(originalIcon)
     trigger.removeAttribute('aria-busy')
     trigger.setAttribute('aria-label',label)
     trigger.title=title
@@ -4573,14 +4579,16 @@
     cleanOverlays()
     const draw=selecting={trigger,label:trigger.getAttribute('aria-label'),title:trigger.title}
     const live=()=>selecting===draw&&trigger.isConnected
-    trigger.classList.add('rolling')
+    draw.originalIcon=trigger.querySelector('svg')
+    draw.pendingIcon=trigger===shuffle?icon('close',20):icon('loading',22)
+    draw.originalIcon?.replaceWith(draw.pendingIcon)
     trigger.setAttribute('aria-busy','true')
     trigger.setAttribute('aria-label',uiText('Cancelar selección'))
     trigger.title=uiText('Cancelar selección · Esc')
     if(trigger===shuffle){
       const loading=draw.loading=el('div','draw-loading')
       loading.setAttribute('role','status')
-      loading.append(icon('dice',21),el('span','',uiText('Buscando algo para ti…')),el('kbd','','Esc'))
+      loading.append(icon('loading',22),el('span','',uiText('Buscando algo para ti…')),el('kbd','','Esc'))
       overlays.append(loading)
       const r=trigger.getBoundingClientRect()
       loading.style.top=(r.bottom+9)+'px'

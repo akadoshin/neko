@@ -135,16 +135,12 @@
 .na-option[aria-selected=true] .na-copy mark,.na-copy mark{color:color-mix(in srgb,var(--accent) 72%,white)}
 .na-copy mark{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px}
 .na-pop .na-keys{gap:8px 13px}
-.na-pop .na-wait .glyph{animation:naProgress 1.2s linear infinite}
-@keyframes naProgress{to{rotate:360deg}}
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) .na-sheet{animation:naRead .22s var(--ease) backwards}
   html:not(.still) .na-print{animation:naPull .25s var(--ease) backwards}
   @keyframes naRead{from{opacity:.35;transform:translateY(4px)}}
   @keyframes naPull{from{transform:rotate(-8deg) translateX(-5px)}}
 }
-@media(prefers-reduced-motion:reduce){.na-pop .na-wait .glyph{animation:none}}
-html.still .na-pop .na-wait .glyph{animation:none}
 
 
 /* Plot match. */
