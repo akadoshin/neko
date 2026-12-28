@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-for(const f of ['platforms','taste','starters','ratings','scoreboard','facts','mika','curator'])require('../Resources/'+f+'.js')
+for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','facts','identify','mika','curator'])require('../Resources/'+f+'.js')
 const {plan,clues,evidence,record,mentioned}=NekoMika
 const items=NekoStarters.rows()
 const literal='¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?'
@@ -14,6 +14,51 @@ for(const [text,field] of [
   ['Buenas, Mika','greeting'],['¿Por qué la segunda?','referring']
 ])test('Signals before classification · '+text,()=>{
   assert.equal(clues(text,NekoTaste.plan(text),[{item:items[0]}])[field],true)
+})
+test('Explicit viewing requests retain their filters in Spanish and English',()=>{
+  for(const [question,key,filter] of [
+    ['¿Qué puedo ver sobre soccer?','sports','fútbol'],
+    ['¿Qué anime podría ver sobre béisbol?','sports','béisbol'],
+    ['What can I watch about basketball?','sports','baloncesto'],
+    ['What should we watch about volleyball?','sports','voleibol'],
+    ['¿Qué podemos ver de ciencia ficción?','genres','Ciencia ficción']
+  ]){
+    const message=NekoLocale.intent(question),local=NekoTaste.plan(message)
+    assert.deepEqual(local[key],[filter],question)
+    assert.equal(NekoMika.ambiguous(message,local,clues(message,local,[])),false,question)
+    assert.equal(NekoCurator.needsModel(message,local),false,question)
+  }
+  const description='Niña rara conectada al internet mundo alterno, qué serie es?'
+  const local=NekoTaste.plan(description)
+  assert.equal(clues(description,local,[]).choosing,false)
+  assert.equal(NekoMika.ambiguous(description,local,clues(description,local,[])),true)
+})
+test('A conflicting planner suggestion cannot turn an explicit recommendation into a plot search or analysis',async t=>{
+  const previous=globalThis.companionStatus
+  t.after(()=>{globalThis.companionStatus=previous})
+  globalThis.companionStatus='available'
+  for(const intent of ['identify','analysis','facts','ratings']){
+    const proposals=[],requests=[]
+    let live=true
+    const brain=NekoCurator.create({state:{...profile,assistantCloud:false},data:()=>({}),pack:item=>item,
+      call:async(_,request)=>{
+        proposals.push(JSON.parse(request))
+        return JSON.stringify({id:crypto.randomUUID(),intent,reasoning:'deep',model:'apple',
+          query:intent==='facts'?'¿Qué serie tiene más episodios?':'¿Qué serie tiene la mejor nota?'})
+      },
+      direct:async request=>{requests.push(request);live=false}
+    })
+    await brain.ask('What can I watch about soccer?',[],()=>live,()=>{})
+    assert.deepEqual(proposals.map(r=>r.hint),['recommend'])
+    assert.equal(requests.length,1)
+    const route=requests[0]
+    assert.equal(route.inference.intent,intent)
+    assert.equal(route.intent,'recommend')
+    assert.equal(route.conversation,false)
+    assert.equal(route.analysis,false)
+    assert.equal(route.ratingMode,undefined)
+    assert.equal(route.factMode,undefined)
+  }
 })
 test('Public cards exclude personal state, markers, IDs and channels',()=>{
   const item={...items[0],summary:'Una sinopsis de prueba\ncon un salto de línea.',seenAt:42,number:'8',completed:true}

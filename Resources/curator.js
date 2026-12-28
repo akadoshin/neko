@@ -38,7 +38,7 @@
     if(options&&comparison(message))return !onlyCompare(message)
     if(plan.intent==='recommend'&&(byProfile(message)||openPrompt(message)&&/para m[ií]/i.test(message)))return false
     if(/\b(?:siento|[aá]nimo|necesito|cansad[oa]|relajar\w*|desconectar|emocion\w*|pensar|tranquil\w*|sutil|intens[oa]|sorprend\w*|estoy|llorar|re[ií]r|prefiero|quiero sentir|final feliz|para cuando|para un d[ií]a)\b/i.test(message))return true
-    return !(plan.genres.length||plan.avoid.length||plan.minutes||plan.format!=='any'||taste.subjects({summary:message}).length)
+    return !(plan.genres.length||plan.avoid.length||plan.sports?.length||plan.avoidSports?.length||plan.minutes||plan.format!=='any'||taste.subjects({summary:message}).length)
   }
   function criteria(data){
     const safe=(list,fn)=>[...new Set((Array.isArray(list)?list:[]).map(fn).filter(Boolean))].slice(0,5)
@@ -387,13 +387,13 @@
       const advice=planner?await planner.plan({call,live,status,state,message:description===message?original:description,previous,rows,hint,references}):{}
       if(!live())return
       const {inference,providers,remoteFallback}=advice
-      const fallbackClues=discover&&!inference&&!factRequest&&!local.genres?.length&&!local.themes?.length
+      const fallbackClues=discover&&!inference&&!factRequest&&!local.genres?.length&&!local.themes?.length&&!local.sports?.length&&!local.avoidSports?.length
       if(!identifying&&finder&&(inference?.intent==='identify'||fallbackClues)&&!ratingRequest&&!reference&&
           (discover||!factRequest&&local.intent==='chat'&&!clues.greeting&&!clues.personal&&!clues.explain)){
         factRequest=null
         local={...taste.plan(''),intent:'identify',query:'',format:taste.identificationFormat(message)}
       }
-      if(advice.query&&!reference&&!clues.personal&&!ratingRequest&&!measurement){
+      if(advice.query&&!reference&&!clues.personal&&!clues.choosing&&!ratingRequest&&!measurement){
         if(inference.intent==='ratings'){
           const candidate=globalThis.NekoScoreboard?.parse(advice.query,previous)
           if(candidate){ratingRequest=candidate;factRequest=null}
@@ -405,7 +405,7 @@
           if(refined.intent==='recommend'&&!refined.query)local=refined
         }
       }
-      const responds=!!inference&&['analysis','chat','clarify'].includes(inference.intent)&&
+      const responds=!!inference&&!clues.choosing&&['analysis','chat','clarify'].includes(inference.intent)&&
         (advice.reply||inference.reasoning==='deep')
       const openChat=!reference&&!ratingRequest&&!factRequest&&!clues.greeting&&!clues.personal&&
         (clues.explain||responds&&!clues.referring&&!byTaste&&!again&&!trending(message)&&
@@ -413,7 +413,7 @@
             !/\b(?:recom\w*|sugiere\w*|quiero|necesito|busco|siento|estoy|opciones|similar)\b/i.test(message)))
       const needed=!factRequest&&!ratingRequest&&!reference&&!again&&!openChat&&needsModel(message,local,rows.length)
       const directed=direct?await dispatch({mode:'route',intent:local.intent,factMode:factRequest?.mode,interpretFact:!!factRequest?.semantic,ratingMode:ratingRequest?.mode,perspective:!!ratingRequest?.lens,message,count:rows.length,direct:!!reference,
-        inference,providers,remoteFallback,conversation:!!openChat,analysis:!!(openChat||clues.explain||compare||inference?.intent==='analysis'),
+        inference,providers,remoteFallback,conversation:!!openChat,analysis:!!(openChat||clues.explain||compare||!clues.choosing&&inference?.intent==='analysis'),
         localEnabled:!advice.declined&&available(),needsModel:needed,useProfile:!!byTaste,compare:!!compare,trending:trending(message),
         inherited:!!(prior?.query&&prior.query===local.query&&!message.includes(local.query))}):null
       if(!live())return

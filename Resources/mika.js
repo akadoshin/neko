@@ -48,12 +48,15 @@
     const thematic=/\b(?:hipotesis|simbolism\w*|narrativ\w*|metafora\w*|subtexto|interpretacion\w*|analiza a fondo)\b/.test(q)
     const namedPart=/\b(?:como se llama(?:ba)?|cual (?:es|era) el nombre del?|quien (?:es|era)) (?:el |la |los |las )?(?:protagonista|personaje|villan[oa]|antagonista|amig[oa]|perro|gato|mascota|herman[oa]|madre|padre|papa|mama|hij[oa]|maestr[oa]|poder|habilidad|mentor|rival|lider|companer[oa])s?\b/.test(q)
     const choice=/^(?:mika )?(?:explicame|cuentame|hablame de) (?:la|el) (?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|ultim[ao])(?: opcion| titulo| serie| pelicula)?$/.test(q)
-    return {personal,explain:!choice&&(explain||thematic||namedPart),greeting,referring}
+    // A request for viewing options is explicit even when the topic also sounds like a plot clue.
+    const choosing=local.intent==='recommend'&&!local.query&&
+      /\b(?:que|cual(?:es)?) (?:animes? |series? |peliculas? |pelis? |historias? )?(?:puedo|podemos|podria(?:mos)?|deberia(?:mos)?) (?:ver|mirar)\b|\b(?:recomiend\w*|sugier\w*|dame opciones|que hay para ver|quiero ver)\b/.test(q)
+    return {personal,explain:!choice&&(explain||thematic||namedPart),greeting,referring,choosing}
   }
   // Extracted filters cannot distinguish a scene description from a recommendation request.
   // The model resolves this ambiguity without receiving preferences, history, or previous titles.
   function ambiguous(message,local,clues){
-    if(clues.personal||clues.explain||clues.greeting||local.minutes||local.minMinutes||local.impossible)return false
+    if(clues.personal||clues.explain||clues.greeting||clues.choosing||local.minutes||local.minMinutes||local.impossible)return false
     const q=folded(message)
     if(/[«»“”"]/.test(message)||q.split(' ').length<4)return false
     if(local.intent==='similar')return !/^(?:algo |una? \w+ )?como\b|\b(?:similar|parecid\w*|al estilo de|me gusto)\b/.test(q)&&q.split(' como ')[0].split(' ').length>=6
