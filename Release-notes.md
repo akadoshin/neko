@@ -1,3 +1,10 @@
+# Neko 10.20.0
+
+- **Mika chat** now uses OpenAI or Anthropic for every eligible turn. The service chooses a model according to the question, availability and remaining budget. Open the provider label to see which model answered.
+- **Privacy** keeps personal results on the device. For private actions like checking your list, the model receives only the action type. Existing opt-outs remain in place. To enable chat, open Mika and choose **Enable chat**.
+- **Recovery** keeps your draft if the service is unavailable. Retry or use the catalog. Apple Intelligence can still help with Home, search and lightweight analysis outside chat.
+- **Installation** uses signed updates on Mac with a local signature and no Apple notarization. The iPhone IPA still requires personal signing.
+
 # Neko 10.19.0
 
 - **Optional live counts** let you share whether this device is active or playing video. You can join on Home or in **Preferences → Privacy**. The new option starts off, including for people who already share daily totals.
