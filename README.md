@@ -1,10 +1,10 @@
-# Neko 10.10.1
+# Neko 10.11.0
 
 [Neko website](https://neko.akadoshingames.co/) · [Downloads](https://github.com/akadoshin/neko/releases/latest) · [Support Neko](https://neko.akadoshingames.co/en/#apoya) · [Report an issue](https://github.com/akadoshin/neko/issues/new/choose)
 
 [Release notes](Release-notes.md) · [iPhone, widgets and Live Activities](iPhone/README.md) · [Mika](Mika.md) · [Website and donations](Web-guide.md)
 
-Neko brings anime search, series and movie details, playback, profiles and recommendations to Mac and iPhone. Mika can identify a title from clues and search the local index. Watch Together lets people share controls, messages and reactions. Each participant needs their own access to the video.
+Neko brings anime search, series and movie details, playback, profiles and recommendations to Mac and iPhone. Mika can identify a title from clues and search the local index. Watch Together lets people share controls, messages and reactions. For remote playback each screen needs its own access to the video.
 
 Choose **English**, **Español** or **System default** on the welcome screen or in **Preferences → General → App language**. The choice stays on that device. Neko follows English or Spanish system preferences and uses Spanish for other system languages. Your saved titles, watch history and conversations stay intact.
 
@@ -44,7 +44,16 @@ If you haven’t created their profile yet, they can choose **Add my own profile
 
 ## Watch Together
 
-Open Neko on two devices with different profiles on the same account. In the player, choose **Watch Together**. The other viewer chooses **Accept and watch**. Once the two copies match, playback starts after a countdown. You can also send a private invitation to someone outside your account. See [room options](Relay/README.md).
+Open the two-cat button on Home, a title or the player. Choose someone in your household or add a friend by one-time link, code or QR. Each friend request needs approval. Keep your recovery key private.
+
+- Pin a profile to resume together from Home. Send a title, suggest a time, reserve a series or vote on your private list.
+- Pick **One screen** to watch with another local profile or use a phone as a remote. A guest can save from the moment they join or just watch.
+- Choose a group for up to four profiles. For a private two-person session, invite someone directly. A [temporary room](Relay/README.md) also works without adding a friend.
+- Read [how shared data and history work](Backend.md#watch-together) before inviting someone. Instructions for [Mac](MAC.md#watch-together) and [iPhone](iPhone/README.md#watch-together) cover the player controls.
+
+## Support Neko
+
+Support development with a [one-time coffee on GitHub Sponsors](https://github.com/sponsors/akadoshin?frequency=one-time). Sponsorship is optional and does not change access to Neko.
 
 ## Getting started with Mika
 

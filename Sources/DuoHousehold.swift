@@ -223,6 +223,10 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
 extension Browser {
     func attachHousehold(_ room:DuoRoom) {
         guard onHouseholdChange==nil else{return}
+        let social=TogetherTransport(room:room)
+        social.open={ [weak self] in self?.onDuo?("duo",nil) }
+        social.peerChanged={ [weak self] peer in self?.duoEvent(["kind":"peer","id":peer ?? ""]) }
+        together=social
         let mailbox=DuoHousehold(room:room,name:{[weak self] in
             guard let self else{return ""}
             return self.account.householdName(profile:self.libraryProfile) ?? self.libraryName
@@ -233,8 +237,11 @@ extension Browser {
         currentInvitation={mailbox.incoming==$0 && !$0.isEmpty}
         onHouseholdDismiss={mailbox.dismiss($0)}
         onHouseholdChange={ [weak self] in
-            guard let self,self.ready else{mailbox.bind(nil);return}
-            mailbox.bind(try? self.account.duoCredentials(profile:self.libraryProfile))
+            guard let self else{return}
+            let next=self.ready ? try? self.account.duoCredentials(profile:self.libraryProfile):nil
+            if self.socialKeys?.address != next?.address {social.reset()}
+            self.socialKeys=next
+            mailbox.bind(next)
         }
         onHouseholdChange?()
     }

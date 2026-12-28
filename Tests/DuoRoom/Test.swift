@@ -486,6 +486,12 @@ import Foundation
         try await until("Away notice pauses both players") {
             host.paused && guest.paused && host.messages.last?.text == NekoLanguage.text("Let's take a break. Be right back.")
         }
+        a.pulse(430, paused:true)
+        host.chat("Later scene")
+        try await Task.sleep(for:.milliseconds(160))
+        check(guest.messages.last?.text != "Later scene","Upcoming scenes are hidden during a pause")
+        b.pulse(430, paused:true)
+        try await until("Scene note appears after reaching its timestamp"){guest.messages.last?.text == "Later scene"}
         b.pulse(episode: "8")
         try await until("Changing episode as guest interrupts previous synchronization") {
             !host.active && !guest.active && !host.peerLoaded && !guest.matches &&

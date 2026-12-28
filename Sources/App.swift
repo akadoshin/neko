@@ -68,6 +68,7 @@ import SwiftUI
                 }
                 #endif
                 #if !CHECKS
+                .onOpenURL {url in b.friendLink(url)}
                 .onAppear { attachDuo();tv.attach(b);downloads.attach(b);deskWindow.show(showDesk,browser:b) }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in downloads.shutdown();tv.close();duo.leave();duoWindow.reset() }
                 .onReceive(NotificationCenter.default.publisher(for:NSWindow.willCloseNotification)) { note in

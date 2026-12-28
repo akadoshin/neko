@@ -1,4 +1,4 @@
-# Neko 10.10.1 for Mac
+# Neko 10.11.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -55,9 +55,11 @@ During playback, click the Cast icon or press **⌘⇧T**. You can also cast fro
 
 ## Watch Together
 
-In the player, choose **Watch Together** to invite other profiles on your account. Keep both apps open on Mac or iPhone. The other viewer selects **Accept and watch**. When both devices confirm a matching episode, playback starts after a three-second countdown. You can cancel the countdown. If another video is playing, the other viewer chooses whether to switch.
+Choose **Watch Together** on Home, in the player or on a title. Select a profile to invite just that person or **Invite household** to let another profile join. Pin a person to see your shared row on Home. To add someone on another account, exchange a friend code, link or QR image, send the request and approve it in Activity. Never share your recovery key with a friend.
 
-- **Invite someone outside the account.** Open the panel with **⌘⇧J**, the **Watch Together** menu, the two-cat button or the desktop panel. Choose **Create room** if needed and send the invitation privately. The other viewer chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes.
+Choose a local profile for the same screen or select **One screen** with a contact to use their phone as a remote. For separate screens, each player needs its own access. Keep both apps open. Once a private pair agrees on a matching episode, playback starts after a three-second countdown. If the other person is playing something else, they choose whether to switch. See [privacy and progress](Backend.md#watch-together).
+
+- **Temporary room.** Open the panel with **⌘⇧J**, the **Watch Together** menu, **Watch Together → Temporary room** or the desktop panel. Choose **Create room** if needed and send the invitation privately. The other viewer chooses **Join**, pastes the code, verifies the address and accepts. The code contains the room key and expires after ten minutes.
 - **Connection options.** Neko uses a managed relay by default. **Other connections** offers a [custom relay](Relay/README.md) or a direct connection on a private IPv4 network. Grant local network access if macOS asks. The relay operator can observe IP addresses, a random room identifier, timing and traffic volume.
 - **Manual playback.** Whoever has the turn opens the video, clicks **Share and pause** and waits. The other person clicks **Open on this Mac**. Both choose **I'm ready**. After three seconds, playback begins at the position of the person who proposed the episode. At the end you can choose another episode and share it again. To switch turns, withdraw the proposal with the X and click **Pass the turn to my partner**.
 - **Next episode together** appears when another episode is available and the profile has autoplay enabled. Both people must turn it on in the room. When both finish watching, Neko checks that the series and next episode match, opens the videos paused, compares their durations and starts another three-second countdown. You can stop autoplay from the panel. The room allows up to 45 seconds to prepare the videos. If loading fails or the cuts differ, choose again without losing the chat. This option requires the built-in player, two online copies and both screens active. It respects the end-of-episode timer and excludes movies, private files and external sources.

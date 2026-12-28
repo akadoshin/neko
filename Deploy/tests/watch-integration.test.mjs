@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {account,check,identity,local,send} from './api.mjs'
 
-test('Worker accepts household and cross-account group members, isolates outsiders and revokes active sessions',{skip:!local},async t=>{
+test('Worker accepts household and cross-account group members, isolates outsiders and revokes active sessions',{skip:!local&&process.env.NEKO_SOCIAL_LIVE!=='1'},async t=>{
   const tokens=[identity(),identity(),identity()]
   for(const token of tokens){
     await check(await account(token,'POST'),200)

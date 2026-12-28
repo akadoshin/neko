@@ -250,6 +250,10 @@ extension ExploreModel: CatalogPlanner {}
     var onHouseholdVisibility:((Bool)->Void)?
     var currentInvitation:((String)->Bool)?
     var onHouseholdDismiss:((String)->Void)?
+    #if !CHECKS
+    var together:TogetherTransport?
+    var socialKeys:DuoCredentials?
+    #endif
     @Published private(set) var ready = false {
         didSet {if ready != oldValue {onHouseholdChange?()}}
     }
@@ -337,6 +341,20 @@ extension ExploreModel: CatalogPlanner {}
         }
     }
 
+    private var friendCode:String?
+    @discardableResult func friendLink(_ url:URL) -> Bool {
+        // A link only fills a form. It never sends a request or joins a room.
+        let value=url.absoluteString
+        guard value.range(of:"^neko-pocket://friend/[A-F0-9]{32}$",options:.regularExpression) != nil else{return false}
+        friendCode=String(value.suffix(32))
+        presentFriendCode()
+        return true
+    }
+    private func presentFriendCode(){
+        guard ready,let code=friendCode else{return}
+        friendCode=nil
+        duoEvent(["kind":"friendCode","code":code])
+    }
     var onDuo:((String,Any?)->Void)?
     func duoEvent(_ info:[String:Any]){
         guard ready else{return}
@@ -421,6 +439,20 @@ extension ExploreModel: CatalogPlanner {}
     let account: NekoAccount
     func accountRequest(_ input: [String:Any]) async -> [String:Any] {
         guard ready, accepts(input) else { return AccountFailure.changed.result }
+        #if !CHECKS
+        if input["action"] as? String=="social",let body=input["body"] as? [String:Any] {
+            let op=body["op"] as? String
+            if op=="qr" {return SocialQR.process(body)}
+            if op=="localRead" || op=="localStore" || op=="localAck" {
+                return profiles.sofa(body)
+            }
+            guard let together,let keys=socialKeys else{return ["ok":false,"error":"missing"]}
+            return await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
+                guard let self else{return false}
+                return self.ready && self.accepts(input) && self.socialKeys?.address==keys.address
+            }
+        }
+        #endif
         if input["action"] as? String == "persist" {
             guard let value = input["value"] as? String else { return AccountFailure.invalid.result }
             guard value.utf8.count < 6_000_000 else { return AccountFailure.limit.result }
@@ -660,8 +692,8 @@ extension ExploreModel: CatalogPlanner {}
                 helper = "globalThis.testing=true;\n" + helper
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
-                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map(Assets.read).joined(separator:"\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","journal.js","shared-progress.js","watch.js","social.js","together.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -778,6 +810,7 @@ extension ExploreModel: CatalogPlanner {}
             cancelPlans()
             SecondOpinion.reset()
             profiles.clearArchivedProgress()
+            settings.removeObject(forKey:profiles.key("sofa.receipts"))
             onOffline?("clearProgress",nil)
         }
         applyPlanningPermissions(shelf)
@@ -791,6 +824,7 @@ extension ExploreModel: CatalogPlanner {}
         case "ready":
             guard startupNavigation != nil, !booting else { return }
             endStartup()
+            presentFriendCode()
             onOffline?("networkLimit",limitPrefetch)
             onOffline?("sync",nil)
             // The network may have changed between script creation and execution.

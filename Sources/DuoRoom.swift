@@ -181,15 +181,21 @@ private struct DuoPacket:Codable {
     var notify:(()->Void)?
     private var link:DuoLink?
     private var sample:DuoSample?
+    private var deferredNotes=[DuoPacket]()
+    private var lastAnimated:(mine:Bool,time:Double)?
     private var ticket:UUID? {
         didSet {
             lastReaction = 0
             lastPeerAnimation = 0
+            lastAnimated=nil
+            deferredNotes.removeAll()
         }
     }
     @Published private(set) var joining=false
     private var timer:Task<Void,Never>?
     private var recovery:Task<Void,Never>?
+    // Allow a single in-flight playback sample before holding a scene note.
+    private static let spoilerWindow = 1.5
     private static let reactionInterval = 0.32
     private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0,lastPeerAnimation=0.0
     private var clockTime=0.0
@@ -274,6 +280,12 @@ private struct DuoPacket:Codable {
         if let incomingCode {acceptTogether(incomingCode);return}
         connect(host:true,invite:.make(address:relayAddress,remote:true),automatic:true)
     }
+    // The caller delivers this invitation through a single recipient's inbox.
+    // Never consume a pending household invitation or broadcast a private room.
+    func startDirected() {
+        guard phase == .idle else{return}
+        connect(host:true,invite:.make(address:relayAddress,remote:true),automatic:true,directed:true)
+    }
     func acceptHousehold(){
         guard let incomingCode else{return}
         acceptTogether(incomingCode)
@@ -351,7 +363,7 @@ private struct DuoPacket:Codable {
         guard let v=DuoInvitation.parse(code.trimmingCharacters(in:.whitespacesAndNewlines)) else{status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.");return}
         connect(host:false,invite:v,automatic:v.remote && v.address==relayAddress)
     }
-    private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false){
+    private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false,directed:Bool=false){
         guard phase == .idle else{return}
         householdInvite(nil)
         householdStatus=""
@@ -365,7 +377,7 @@ private struct DuoPacket:Codable {
         channel.onReady={ [weak self] code in
             guard let self else{return}
             self.invitation=code;self.phase = .waiting
-            if automatic,host,let publish=self.publishInvite {
+            if automatic,host,!directed,let publish=self.publishInvite {
                 self.published=true
                 publish(code)
             }
@@ -493,6 +505,11 @@ private struct DuoPacket:Codable {
         if !active {
             if holding && !sample.paused {hold()}
             return
+        }
+        if !deferredNotes.isEmpty {
+            let ready=deferredNotes.filter{($0.seconds ?? 0)<=sample.position+Self.spoilerWindow}
+            deferredNotes.removeAll{($0.seconds ?? 0)<=sample.position+Self.spoilerWindow}
+            for note in ready {showNote(note)}
         }
         if now-lastPing>8 {ping()}
         if oldWaiting != sample.waiting {
@@ -767,9 +784,19 @@ private struct DuoPacket:Codable {
         if let reaction,let ticket,let sample,sameProposal,!muted,matches,
            mine || now-lastPeerAnimation>=Self.reactionInterval {
             if !mine {lastPeerAnimation=now}
-            display?(["kind":"reaction","value":reaction.rawValue,"identity":sample.identity,"ticket":ticket.uuidString])
+            let combo=lastAnimated.map{$0.mine != mine && now-$0.time<1.4} ?? false
+            lastAnimated=combo ? nil:(mine,now)
+            display?(["kind":"reaction","value":reaction.rawValue,"identity":sample.identity,
+                      "ticket":ticket.uuidString,"combo":combo])
         }
         if !mine {notify?()}
+    }
+    private func showNote(_ p:DuoPacket){
+        if p.kind == .chat,let text=p.text {
+            append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket)
+        } else if p.kind == .reaction,let reaction=DuoReaction(rawValue:p.text ?? "") {
+            append(false,reaction.label,reaction,p.seconds,proposal:p.ticket)
+        }
     }
     private func receive(_ bytes:Data){
         guard phase == .paired,let p=try? JSONDecoder().decode(DuoPacket.self,from:bytes) else{return}
@@ -778,10 +805,12 @@ private struct DuoPacket:Codable {
             if let t=p.seconds {send(.init(.pong,seconds:t))}
         case .pong:
             if let t=p.seconds,t==lastPing,(0...16).contains(now-t) {latency=Int((now-t)*1000)}
-        case .chat:
-            if let text=p.text {append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket)}
-        case .reaction:
-            if let reaction=DuoReaction(rawValue:p.text ?? "") {append(false,reaction.label,reaction,p.seconds,proposal:p.ticket)}
+        case .chat,.reaction:
+            if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=p.seconds,
+               at>sample.position+Self.spoilerWindow,at<=sample.duration {
+                if deferredNotes.count>=48 {deferredNotes.removeFirst()}
+                deferredNotes.append(p)
+            } else {showNote(p)}
         case .turn:
             guard !host,offer==nil else{return}
             stopLaunch()

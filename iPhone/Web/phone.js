@@ -24,7 +24,8 @@
   tools.append(close)
   const duo=button('phone-duo',uiText('Ver juntos'))
   duo.append(globalThis.nekoIcon('duo',23))
-  duo.addEventListener('click',()=>window.webkit.messageHandlers.neko.postMessage({
+  duo.dataset.socialOpen=''
+  duo.addEventListener('click',()=>globalThis.nekoTogether?globalThis.nekoTogether.open():window.webkit.messageHandlers.neko.postMessage({
     action:'duo',session:globalThis.nekoSession,profileID:globalThis.profileBook?.active
   }))
   tools.insertBefore(duo,document.getElementById('askMika'))

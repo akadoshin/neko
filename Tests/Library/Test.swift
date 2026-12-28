@@ -20,7 +20,7 @@ private final class OffscreenWindow:NSWindow {
         Task {@MainActor in
             do {
                 let path=CommandLine.arguments[1]+"/"
-                let css=try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css"].map{try String(contentsOfFile:path+$0,encoding:.utf8)}.joined(separator:"\n")
+                let css=try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map{try String(contentsOfFile:path+$0,encoding:.utf8)}.joined(separator:"\n")
                 let rails = ProcessInfo.processInfo.environment["NEKO_RAILS"]
                 let fixtures: [String], cases: [String]
                 switch rails {
@@ -34,7 +34,7 @@ private final class OffscreenWindow:NSWindow {
                     fixtures = ["mock.js","mock-rails.js"]
                     cases = ["rails.js","news.js"]
                 }
-                let bundle=["catalog","routing","plan","icons","platforms","crunchy","grid","cinema","ratings","standby","taste","signals","starters","shortlist","avatars","scenes","knowledge","radar","guide","mika","curator","library","studio","welcome","tuning","home","explore-index","explore","typeahead","autocomplete","journal","app"].map{path+$0+".js"}
+                let bundle=["catalog","routing","plan","icons","platforms","crunchy","grid","cinema","ratings","standby","taste","signals","starters","shortlist","avatars","scenes","knowledge","radar","guide","mika","curator","library","studio","welcome","tuning","home","explore-index","explore","typeahead","autocomplete","journal","shared-progress","watch","social","together","app"].map{path+$0+".js"}
                 let js=try (fixtures+bundle+cases).map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                 let cfg=WKWebViewConfiguration()
                 cfg.websiteDataStore = .nonPersistent()

@@ -171,7 +171,10 @@ async function checkDuoPlayer(control){
   window.addEventListener('neko-duo-reaction',onReaction)
   try{
     control.duo()
-    check('Watch Together starts a managed room directly from a shareable video',messages.at(-1).action,'duoQuick')
+    check('Watch Together opens the profile selector before sending an invitation',nekoTogether.isOpen(),true)
+    const temp=[...document.querySelectorAll('.nsx-social button')].find(b=>b.textContent.includes('Sala temporal'))
+    temp?.click()
+    check('A temporary session remains available without linking an account',[messages.at(-1).action,nekoTogether.isOpen()],['duo',false])
     const mark=messages.length
     await nekoDuo({kind:'invite',name:'<i>Guest</i>',id:'old'})
     const stale=document.querySelector('.nj-join')

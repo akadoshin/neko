@@ -1,5 +1,5 @@
 window.NEKO_SITE = {
-  coffee: "",
+  coffee: "https://github.com/sponsors/akadoshin?frequency=one-time",
   repository: "",
   website: "",
   release: "",

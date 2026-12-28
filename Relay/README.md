@@ -1,6 +1,6 @@
 # Private relay for Neko Duo
 
-Select **Watch Together** in the player to create a room using the built-in relay. The other viewer can use **Accept and watch** on a different profile of the same account. Keep both apps open. For different accounts, share the invitation privately and choose **Watch Together → Join** on the second device. Anyone with the invitation can take the second slot.
+Select **Watch Together** and invite a profile directly or choose **Invite household**. Keep both apps open. For a one-off session, choose **Temporary room** and send its invitation privately. The guest selects **Temporary room → Join**. Anyone with this invitation can take the second slot. This document covers the two-person relay. [Groups and companion controls](../Backend.md#watch-together) use a different protocol.
 
 The first matching episode starts after both devices confirm the same edition. You can cancel the countdown. Private videos require manual sharing. When a different video is playing, the guest decides whether to switch. Auto-advance requires both viewers to opt in separately.
 

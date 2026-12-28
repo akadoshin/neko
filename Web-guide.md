@@ -72,7 +72,7 @@ node Tests/Web/MacGuide.cjs http://127.0.0.1:8741/ dist/web/descargas/Neko-*-Mac
 
 ## Configure the coffee link
 
-On the official site the header takes visitors to the support section in their current language. Until the provider has a public contribution page, that section offers a link to the repository and a share action. Neko never collects card, tax or banking details. A support click measures interest only.
+The official site links directly to [the maintainer's one-time sponsorship page](https://github.com/sponsors/akadoshin?frequency=one-time) in both languages, including static HTML. The project also exposes the Sponsor button through GitHub's funding configuration. If the listing closes, remove the configured link and rebuild to restore the automatic check and community fallback. Neko never collects card, tax or banking details. A support click measures interest only.
 
 For the automatic integration, the owner of the personal GitHub account completes [Sponsors onboarding](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account), confirms project eligibility and sets up payouts and tax forms directly with GitHub and its partners. Keep the repository owner, **SPONSOR_LOGIN** and **.github/FUNDING.yml** aligned. Offer a one-time tier to let visitors buy a coffee without signing up for a monthly payment. Check the public profile and recipient in a signed-out browser before announcing it. Sponsoring development grants no media rights, subscriptions or premium access.
 

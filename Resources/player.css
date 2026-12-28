@@ -701,6 +701,7 @@ body:not(.neko-duo) .np-reactions {display:none}
   width:100%;height:auto;
   filter:drop-shadow(1px 1px 0 #fff6e6) drop-shadow(-1px -1px 0 #fff6e6) drop-shadow(0 3px 2px #110e1db3)
 }
+.np-reaction.np-pair svg+svg{position:absolute;left:67%;bottom:22%;transform:rotate(12deg) scale(.8)}
 .np-reaction::before,.np-reaction::after {
   content:'';position:absolute;background:var(--sticker);clip-path:var(--np-star);
   width:.44em;height:.44em;top:-.28em;right:-.17em;animation:np-twinkle .62s ease-out

@@ -92,7 +92,8 @@ private struct AccountKey {
     }
     func address(_ memberID: String) -> String { opaque("household/duo/address/"+memberID) }
     func duo(_ memberID: String) -> DuoCredentials {
-        DuoCredentials(bearer:token, memberID:memberID, address:address(memberID), key:derive("household/duo/invites"))
+        DuoCredentials(bearer:token, memberID:memberID, address:address(memberID), key:derive("household/duo/invites"),
+                       agreement:derive("social/keys/"+memberID))
     }
 
     func sealDirectory(_ directory: Household, revision: Int) throws -> Data {
@@ -142,6 +143,7 @@ struct DuoCredentials: Sendable {
     let memberID: String
     let address: String
     fileprivate let key: SymmetricKey
+    let agreement: SymmetricKey
     private static let context = Data("Neko.duo.invite.v1".utf8)
 
     func seal(_ plain: Data) throws -> Data {

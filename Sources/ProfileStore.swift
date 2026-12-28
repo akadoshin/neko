@@ -190,6 +190,49 @@ import Foundation
 
     func snapshot() -> String { String(decoding:encoded(),as:UTF8.self) }
 
+    // Write only a bounded receipt for a consenting profile on this device.
+    // The receiver merges it into its own shelf on activation. Never return a
+    // second profile's history, preferences or account credentials.
+    func sofa(_ body:[String:Any])->[String:Any] {
+        let invalid:[String:Any]=["ok":false,"error":"invalid"]
+        guard let op=body["op"] as? String else{return invalid}
+        var target=id
+        if op=="localStore" {
+            guard let other=body["profile"] as? String,other != id,
+                  directory.profiles.contains(where:{$0.id==other}) else{return invalid}
+            target=other
+        }
+        let prefix=target=="main" ? "":Self.prefix(target)
+        let key=prefix+"sofa.receipts"
+        var rows=defaults.data(forKey:key).flatMap{try? JSONSerialization.jsonObject(with:$0) as? [[String:Any]]} ?? []
+        switch op {
+        case "localRead": return ["ok":true,"rows":rows]
+        case "localAck":
+            guard let ids=body["ids"] as? [String] else{return invalid}
+            rows.removeAll{ids.contains($0["recordId"] as? String ?? "")}
+        case "localStore":
+            guard let row=body["receipt"] as? [String:Any],let record=row["recordId"] as? String,
+                  UUID(uuidString:record) != nil,let item=row["item"] as? [String:Any],
+                  ["jk","av","tio"].contains(item["source"] as? String ?? ""),
+                  JSONSerialization.isValidJSONObject(row),
+                  let data=try? JSONSerialization.data(withJSONObject:row),data.count<=12288 else{return invalid}
+            for source in ["shelfUnified","shelf2"] {
+                if let raw=defaults.data(forKey:prefix+source),
+                   let shelf=try? JSONSerialization.jsonObject(with:raw) as? [String:Any] {
+                    if shelf["remember"] as? Bool==false {return ["ok":true]}
+                    break
+                }
+            }
+            rows.removeAll{$0["recordId"] as? String==record}
+            rows.append(row)
+            rows=Array(rows.suffix(48))
+        default: return invalid
+        }
+        guard let blob=try? JSONSerialization.data(withJSONObject:rows) else{return invalid}
+        defaults.set(blob,forKey:key)
+        return ["ok":defaults.data(forKey:key)==blob]
+    }
+
     @discardableResult func change(_ json: String) throws -> String {
         guard json.utf8.count <= 4096, let request = try? JSONDecoder().decode(Request.self,from:Data(json.utf8)) else {
             throw Failure(NekoLanguage.text("Couldn't read the profile request."))

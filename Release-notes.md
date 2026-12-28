@@ -1,3 +1,10 @@
+# Neko 10.11.0
+
+- **Watch Together** now opens your people, private invitations and shared lists. Add a friend with a one-time code, QR image or link. Pin someone to resume together from Home. Keep account recovery keys private.
+- **One screen** lets a second profile record only the part they watched or join without saving. A phone can act as a remote. Group rooms support up to four people, with playback controls, reactions, scene notes and a vote to continue.
+- **Mac and iPhone** now have movable playback controls and twelve reactions. Shared votes can help you choose a title. Accept or correct viewing requests and undo a shared entry without erasing later progress.
+- **Installation** Mac builds use a local signature and are not Apple-notarized. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.10.1
 
 - **Mac** Open the DMG and drag Neko to Applications. The [illustrated guide](https://neko.akadoshingames.co/en/#instalar-mac) checks the DMG or ZIP on your device. This build is locally signed and has no Apple notarization ticket. If you already use automatic updates, keep using them.

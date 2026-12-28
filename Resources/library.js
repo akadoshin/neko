@@ -40,6 +40,8 @@
     }
     return {
       ...NekoCurator.stateFrom(original,pathOK),
+      sharedProgress:Array.isArray(original.sharedProgress)?original.sharedProgress.filter(r=>r?.id&&pathOK(r.item)&&Array.isArray(r.intervals)).slice(-48):[],
+      sharedBookmarks:Array.isArray(original.sharedBookmarks)?original.sharedBookmarks.filter(r=>r?.profile&&pathOK(r.item)).slice(-32):[],
       journal:globalThis.NekoJournal?.restore(original.journal),
       saved:combine('saved'), history:restoreProgress(combine('history'),original.progressV1),
       exploreSaved:globalThis.NekoExplore?.restore(original.exploreSaved)||[],
@@ -97,6 +99,8 @@
       byNumber=older=null
       if(state.journal)state.journal.pins=[]
       state.history=[]
+      state.sharedProgress=[]
+      state.sharedBookmarks=[]
       if(globalThis.initialState){globalThis.initialState.history=[];delete globalThis.initialState.progressV1}
       for(const source of [archive.jk,archive.hl])if(source)source.history=[]
       archive.hasProgress=false

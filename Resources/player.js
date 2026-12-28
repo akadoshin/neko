@@ -685,6 +685,10 @@
       sticker.setAttribute('role','img');
       sticker.setAttribute('aria-label',label);
       sticker.append(icon(glyph,32));
+      if(event.combo&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        sticker.classList.add('np-pair');
+        sticker.append(icon('duoHug',27));
+      }
       if(stickers.childElementCount>=3)removeSticker(stickers.firstElementChild);
       stickers.append(sticker);
       expiry.set(sticker,setTimeout(()=>removeSticker(sticker),2200));

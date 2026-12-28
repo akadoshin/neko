@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.10.1
+# Neko for iPhone · 10.11.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -26,9 +26,9 @@ Keychain protects the key. Neko encrypts each library and the profile directory 
 
 ## Watch Together
 
-Keep Neko open on both devices. In the player, tap **Watch Together**. Someone on another profile of your account can tap **Accept and watch**. When both devices have the same playable episode, Neko starts a countdown. Each viewer controls their own volume. Pause and seek apply to both devices.
+Tap the two cats on Home, a title or the player. Pick a household profile, or add someone on a different account with a one-time link, code or QR image. Send the request and have them approve it in Activity. Never send anyone your recovery key.
 
-For another account, share the invitation privately. The second viewer can open **Watch Together → Join** and paste it within ten minutes. **Other connections** offers direct pairing over the same Wi-Fi network or a [custom relay](../Relay/README.md).
+Use **One screen** to control the video on a Mac from your phone. Choose whether to save your own progress. In a remote pair or group, keep the apps open while each screen plays its own copy. The group can vote to continue. For a one-off invitation, use **Temporary room**. Read [shared data and privacy](../Backend.md#watch-together).
 
 During playback, minimize the room to keep the video visible. Tap or drag the double chevron to move the controls between the top and bottom positions. The ellipsis opens six more reactions. Both devices need an updated app to display all twelve. Tap the chat button to read or write a message. Minimizing preserves your draft. The close button on the compact controls hides them without leaving the room. Leaving the room clears the draft.
 

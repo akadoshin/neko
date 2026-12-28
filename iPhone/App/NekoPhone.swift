@@ -145,6 +145,7 @@ private struct PhoneScreen: View {
             await updates.check(manual:false,english:NekoLanguage.isEnglish)
         }
         .onOpenURL {url in
+            if browser.friendLink(url){return}
             guard let link=PocketLink(url:url) else {return}
             requested = link
             route()

@@ -14,9 +14,15 @@
 
 ## Watch Together
 
-Open Neko on two devices with **different profiles** on the same account. In the player, select **Watch Together**. The other person chooses **Accept and watch** in Neko. Leave both apps open. An invitation expires after ten minutes.
+A household shares one recovery key. Its profiles are separate identities within that trust boundary. A household member who knows the key can access every profile. Use a one-time friend link or code for another account. Opening a link fills the request form. Sending a request and approving it are separate actions. Neko never uploads an address book.
 
-For another account, use the private invitation instead. People using the same profile will also need to share an invitation manually. The [relay guide](Relay/README.md) covers local pairing, alternative relays and joining an existing room. Each viewer plays their own copy. The room carries encrypted playback events and reactions.
+The authenticated `POST /v1/social` endpoint uses a per-profile scope and a random household handle. The server can read social data, including display names, avatars, relationships, shared titles, list changes, votes, suggested times and joint positions. Only a match reveals the other person's vote to you. Pinning and muting are personal. Each relationship has a separate list with up to 100 entries. An atomic revision check rejects stale reordering. Unlinking revokes access, cancels pending invitations and retires the list. Either person may already have saved a personal copy. Blocking also prevents new requests. Deleting the entire account removes its server-side relationships.
+
+**Private pair.** Direct invitations last ten minutes. The native client wraps the room invitation using the two profile keys and authenticated encryption. Public keys come from Neko. The [two-person relay](Relay/README.md) forwards encrypted controls, chat and reactions. The social service separately stores a joint position for direct invitations. Use Invite household to let another household profile join, or Temporary room for a one-off session.
+
+**One screen and groups.** A local guest can confirm on the host device. Their pending progress is applied when that profile opens. A remote companion can control a screen without opening a second video. Group and companion sessions use HTTPS. The server can read their controls, chat and reactions. Chat stays in memory and can disappear on a restart. The server stores a temporary room snapshot without chat. These rooms expire after ten minutes without activity. The host and guests need the app open for live control. Each remote video player obtains its own stream.
+
+**History.** Each guest can decline progress in one-screen and group sessions. Playback intervals exclude gaps caused by seeking or buffering. A host may propose a past viewing, but the recipient must confirm or edit the interval. A bounded local ledger supports undo and protects later solo plays. Shared progress enters ordinary profile sync only when that profile saves it. Personal lists and viewing history are never copied into the friend directory. The shared picker ranks shared candidates locally.
 
 ## What syncs across devices
 
@@ -56,7 +62,7 @@ The index is rebuilt when the source resources change and the API is deployed. T
 
 The client generates a random 256-bit key with CryptoKit. HKDF derives distinct keys for authorization, the directory, profile libraries and household invitations. The authenticated data includes the revision. The recovery key stays off the server. The storage identifier comes from a digest of the authentication secret. Linked devices have equal authority. The API uses HTTPS and disallows browser-based sign-in.
 
-The server sees request frequency, opaque identifiers, revisions and payload sizes. The hosting provider processes the connecting IP address and may retain technical data or recovery copies under its policies. Worker traces and invocation logs are disabled. Deleting the active copy leaves other devices untouched. The provider may retain backups for a time after deletion.
+For encrypted account backups, the server sees request frequency, opaque identifiers, revisions and payload sizes. The hosting provider processes the connecting IP address and may retain technical data or recovery copies under its policies. Worker traces and invocation logs are disabled. Deleting the active copy leaves other devices untouched. The provider may retain backups for a time after deletion.
 
 The app compares the last accepted baseline with the local and remote states. The server checks the revision and saves changes in one atomic operation. A conflict returns HTTP 409. The client fetches the latest state and merges again, with up to three attempts per round. It increases the delay between attempts on unstable networks. The app batches closely spaced changes and checks for updates roughly every 150 seconds in the foreground. It avoids competing with playback or interrupting edits. Progress timestamps depend on each device's clock.
 
@@ -102,6 +108,8 @@ node --test Tests/*.test.cjs Tools/editorial.test.mjs
 zsh Tests/Atlas.command
 bash Tests/Account/run.sh
 Tests/DuoHousehold/run.sh
+Tests/Together/run.sh
+node --test Tests/SharedProgress.test.cjs Tests/Social.test.cjs Deploy/tests/{social,watch,watch-integration}.test.mjs
 NEKO_DUO_TEST_RELAY=ws://127.0.0.1:8753/v1/duo Tests/DuoRoom/run.sh
 ```
 
@@ -109,7 +117,7 @@ The last four tests require macOS and the Xcode tools. The household test runs t
 
 ### Self-hosting
 
-- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service. The `neko-3` migration adds `DuoRoom` without replacing the account objects. Deploy the API before releasing household clients.
+- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Together.swift`, `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service. The `neko-3` migration adds `DuoRoom` without replacing the account objects. Deploy the API before releasing household clients.
 - Update the allowed repository in `.github/workflows/bulletins.yml` and enable Actions. Generate a random 32-byte publisher credential encoded as unpadded base64url. Store it as the `NEKO_BULLETIN` secret in both the repository and the Worker. Keep it out of source code, the app, process arguments and distributed files.
 - In `Deploy`, review the output of `npm run api:check` and deploy to your Cloudflare account with `npm run api:deploy`. Use the interactive prompt in `npx wrangler secret put NEKO_BULLETIN -c api.jsonc` to set the Worker secret. Run the feed workflow manually and check both views. The publisher credential grants access only to those two feeds.
 - Monitor [Durable Objects quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and scheduled workflow failures. [Per-location rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) help absorb spikes. They do not enforce a global quota. The service has had no large-scale capacity test and offers no availability guarantee.

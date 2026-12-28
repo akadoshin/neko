@@ -1,0 +1,19 @@
+.nt-routes{display:flex;align-items:center;flex-wrap:wrap;column-gap:22px}
+.nt-share{display:inline-flex;align-items:center;gap:9px;font-weight:690;font-size:15px;padding:9px 0;color:var(--accent)}
+.nt-share:hover{color:var(--paper)}
+.nt-open{width:38px;height:42px;display:grid;place-items:center;flex:none;color:var(--paper)}
+.nt-open:hover,.nt-open:focus-visible{color:var(--accent);transform:rotate(-6deg)}
+.nt-confirm{color:var(--paper);width:min(360px,calc(100vw - 30px));max-height:85dvh;padding:22px;border:1px solid #ffffff24;
+  border-radius:19px;background:#16161d;box-shadow:0 16px 72px #0009;overflow:auto;overscroll-behavior:contain;text-align:center}
+.nt-confirm::backdrop{background:#04040aaf}
+.nt-confirm>svg{margin:0 auto 10px;color:var(--accent)}
+.nt-confirm h2{font-size:21px;line-height:1.15;letter-spacing:-.03em;overflow-wrap:anywhere;text-wrap:balance}
+.nt-confirm p{color:#c8c8d6;line-height:1.4;margin:10px 0 19px;text-wrap:pretty;overflow-wrap:anywhere}
+.nt-confirm button{display:block;width:100%;min-height:44px;border-radius:9px;font-weight:650;padding:10px;text-align:center}
+.nt-confirm button+button{margin-top:4px}
+.nt-confirm button:hover{background:#ffffff11}
+.nt-confirm button:first-of-type{color:#0d0d12;background:var(--accent)}
+.nt-confirm button:last-child{color:#b2b1be;font-size:14px}
+.nt-qr{padding:9px;background:white;image-rendering:pixelated}
+@media(max-width:970px){.nt-open{width:31px}#searchbox.expanded~.nt-open{display:none}}
+@media(prefers-reduced-motion:reduce){.nt-open:hover,.nt-open:focus-visible{transform:none}}

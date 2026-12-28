@@ -127,12 +127,14 @@
       playItem(pickedScene?.id===packet.item.id?{...packet.item,jumpTime:pickedScene.at}:packet.item,null,!!packet.restart,{id:packet.item.id,url:packet.url,lease:packet.lease})
     }
   }
+  let roomItem=null
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   function deskTitle(row){
     if(!NekoPlatforms.safe(row))return {title:uiText('Vídeo privado'),label:''}
     return {title:String(row.title||'Neko').slice(0,180),label:standalone(row)?cinema.title(row):cinema.part(row,true)}
   }
   function finishTimer(){
+    globalThis.nekoTogether?.ended()
     if(!stopAfterEpisode)return
     stopAfterEpisode=false
     post('sleepDone')
@@ -1721,6 +1723,7 @@
     signature='';lastPlan=null
     const rows=el('div','rows')
     rows.append(el('div','resumeZone'))
+    globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
     if(data.top.length)rows.append(ranking(data.top))
     else rows.append(el('template','nk-anchor'))
@@ -3219,7 +3222,10 @@
         eps.append(totalLabel)
         eps.setAttribute('aria-pressed','true')
         tabs.append(eps)
-        if(journal&&!isHL(show))intro.append(btn('nj-ribbon',uiText('Ruta de saga'),()=>journal.open(show,{episodes:()=>table.map((slot,i)=>episodeAt(i)||{...pack(picked),number:slot.number,next:table[i+1]?.number||'',prev:table[i-1]?.number||''}),refresh:()=>{compose();refresh()}}),'episodes',17))
+        const routes=el('div','nt-routes')
+        if(globalThis.nekoTogether?.allowed(show))routes.append(btn('nt-share',uiText('Ver juntos'),()=>globalThis.nekoTogether.share(show),'duo',17))
+        if(journal&&!isHL(show))routes.append(btn('nj-ribbon',uiText('Ruta de saga'),()=>journal.open(show,{episodes:()=>table.map((slot,i)=>episodeAt(i)||{...pack(picked),number:slot.number,next:table[i+1]?.number||'',prev:table[i-1]?.number||''}),refresh:()=>{compose();refresh()}}),'episodes',17))
+        if(routes.childElementCount)intro.append(routes)
         let related,controller,relatedView,restoreTop=0
         let firstPage, pageSize=16, base=[], table=[], alternatives=[], extras=extensions.get(identity(show))||[]
         let language=channelLanguage.get(show.slug)||Object.keys(show.tracks||{})[0]
@@ -3751,6 +3757,8 @@
     if(!player)return
     reserve.clear('next')
     const kept=closeMovie?.(restore)
+    globalThis.nekoTogether?.stop(switching)
+    roomItem=null
     if(localLease){post('localClosed',localLease);localLease=''}
     closeMovie=null
     account?.resume()
@@ -3917,12 +3925,15 @@
     const {next,prev,embeds,episodeId,preferredLanguage,image,seconds,duration,restart,completed,advance,...series}=owner
     return {...series,number:String(number)}
   }
-  async function playItem(choice,recovery=null,fromStart=false,offline=null,duoTransition='') {
+  async function playItem(choice,recovery=null,fromStart=false,offline=null,duoTransition='',shared=false) {
     autocomplete?.close()
     resolving=null
     if(!pathOK(choice))return
+    const together=globalThis.nekoTogether
+    if(together&&!shared&&!recovery&&!duoTransition&&!duoTicket&&!together.active()&&
+       together.reserved(choice).length&&!await together.confirmSolo(choice))return
     ++duoLoad
-    if(!offline&&!recovery&&!duoTransition&&copies.length&&(preferLocal||navigator.onLine===false)){
+    if(!shared&&!offline&&!recovery&&!duoTransition&&copies.length&&(preferLocal||navigator.onLine===false)){
       const wanted=choice.number?choice:preferred(choice)||choice
       const copy=copyOf(wanted,wanted.number||'1')
       if(copy){sceneCopy=Number.isFinite(choice.jumpTime)?{id:copy.id,at:choice.jumpTime}:null;post('localPlay',{id:copy.id,restart:fromStart});return}
@@ -3999,7 +4010,7 @@
         current=await plan.take()
         if(player!==host)return
       }
-      if(!current || duoTransition && (duoTransition!==duoTicket||channel(current)||!NekoPlatforms.safe(current)))throw Error(uiText('Vídeo no disponible'))
+      if(!current || duoTransition&&duoTransition!==duoTicket || (shared||duoTransition)&&(channel(current)||!NekoPlatforms.safe(current)))throw Error(uiText('Vídeo no disponible'))
       if(info)item=withFormat(item,info)
       const owner={...item,...recovery?.owner}
       if(!owner.type&&!owner.presentation&&current.type)owner.type=current.type
@@ -4028,6 +4039,7 @@
         playItem(record,{plan,owner:record,resume:Math.max(0,seconds),paused:paused===true,language})
         return true
       }
+      roomItem=!offline&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?{...record,source:origin(record)}:null
       const duoDetails={source:origin(record),slug:record.slug,number:String(record.number??'')}
       duoIdentity=[duoDetails.source,duoDetails.slug,duoDetails.number].join('/')
       closeMovie=mountPlayer(host, playing,{
@@ -4053,15 +4065,15 @@
         },
         progress:(_,seconds,duration)=>{
           if(offline&&remember(record))post('localProgress',{id:offline.id,seconds,lease:offline.lease})
-          if(syncHistory&&record.source!=='local')report(record,seconds,duration)
+          if(syncHistory&&record.source!=='local'&&!globalThis.nekoTogether?.tracking())report(record,seconds,duration)
         },
         mini:()=>post('mini'),
         cast:()=>{if(player===host&&!handedOff)post('cast')},
         airplay:(active,compatible)=>{
           if(player===host&&!handedOff)post('airplay',{active:active===true,compatible:compatible===true})
         },
-        duo:()=>post(player===host&&!handedOff&&playing&&!offline&&!channel(record)&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?'duoQuick':'duo'),
-        duoAction:info=>{if(player===host&&playing&&!handedOff)post('duoAction',info)},
+        duo:()=>globalThis.nekoTogether?globalThis.nekoTogether.open():post(player===host&&!handedOff&&playing&&!offline&&!channel(record)&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?'duoQuick':'duo'),
+        duoAction:info=>{if(player===host&&playing&&!handedOff&&!globalThis.nekoTogether?.control(info))post('duoAction',info)},
         protectStream:busy=>{if(player===host&&!handedOff)post('playbackBusy',busy)},
         pulse:info=>{
           if(player!==host||!playing||handedOff)return
@@ -4069,13 +4081,15 @@
           const description=privateVideo?{title:uiText('Vídeo privado'),label:''}:deskTitle(playing)
           const duoNext=!offline&&!privateVideo&&!solo&&playing.next&&!stopAfterEpisode&&
             autoNext(record)&&!document.hidden ? String(playing.next):''
-          post('pulse',{...info,...description,...duoDetails,privateVideo,duoNext,
-            next:!solo&&!!playing.next,previous:!solo&&!!playing.prev})
+          const sample={...info,...description,...duoDetails,privateVideo,duoNext,
+            next:!solo&&!!playing.next,previous:!solo&&!!playing.prev}
+          post('pulse',sample)
+          globalThis.nekoTogether?.pulse(sample)
         },
         finished:finishTimer,
         transport:reserved?.transport,failedPreparation:reserved?.failed,
         prepare:(number,buffer)=>{
-          if(offline||!state.prefetch||player!==host||handedOff||!number||duoHolding||!autoNext(record)||!reserve.canPrepare())return false
+          if(offline||!state.prefetch||player!==host||handedOff||!number||duoHolding||globalThis.nekoTogether?.active()||!autoNext(record)||!reserve.canPrepare())return false
           const target=adjacent(record,number)
           if(!buffer){
             if(warmed!==number){NekoPlan.warm(target);warmed=number}
@@ -4112,7 +4126,7 @@
           const entry=state.history.find(h=>sameShow(h,record)&&h.number===String(record.number))
           return entry?resumeAt(record):record.seconds||0
         },
-        autoplay:()=>!duoHolding&&!stopAfterEpisode&&autoNext(record),icon
+        autoplay:()=>!duoHolding&&!globalThis.nekoTogether?.active()&&!stopAfterEpisode&&autoNext(record),icon
       })
       if(pausePending){
         pausePending=false
@@ -4333,6 +4347,7 @@
     $('#profile').setAttribute('aria-expanded','true')
   }
   function back() {
+    if(globalThis.nekoTogether?.isOpen())return globalThis.nekoTogether.back()
     if(autocomplete?.visible())return autocomplete.close()
     if(studio?.active)return studio.back()
     if(resolving){resolving=null;return}
@@ -4376,6 +4391,8 @@
   }
   globalThis.nekoDuo=async event=>{
     const {kind,ticket}=event||{}
+    if(kind==='friendCode'){globalThis.nekoTogether?.friendCode(event.code);return}
+    if(kind==='peer'){globalThis.nekoTogether?.room(event);return}
     if(kind==='invite'){householdNotice(event);return}
     if(kind==='room'){
       const paired=event.paired===true
@@ -4384,6 +4401,7 @@
       duoTicket=paired?String(ticket||''):''
       duoHolding=paired&&event.holding===true
       if(duoHolding)reserve.clear('next')
+      globalThis.nekoTogether?.room(event)
       return
     }
     if(kind==='read'||kind==='unread')document.body.classList.toggle('duo-unread',kind==='unread')
@@ -4393,7 +4411,7 @@
       window.dispatchEvent(new CustomEvent('neko-sync',{detail:{seconds,paused,speed,force}}))
     }
     if(kind==='reaction'&&playing&&duoIdentity&&duoIdentity===event.identity&&ticket&&ticket===duoTicket&&nekoIsSticker(event.value))
-      window.dispatchEvent(new CustomEvent('neko-duo-reaction',{detail:event.value}))
+      window.dispatchEvent(Object.assign(new CustomEvent('neko-duo-reaction',{detail:event.value}),{combo:event.combo===true}))
     if(!['open','advance'].includes(kind)||!ticket||duoTicket!==ticket)return
     const {source,slug,number}=event
     if(!['jk','av','tio'].includes(source)||typeof slug!=='string'||!pathOK({slug})||slug.length>180||
@@ -4401,7 +4419,8 @@
     const request=++duoLoad
     try{
       const next=kind==='advance'
-      const blocked=()=>event.automatic&&(player||channelSession||studio.active||studio.welcome||document.querySelector('dialog[open]'))
+      const switching=!!globalThis.nekoTogether?.joining()
+      const blocked=()=>event.automatic&&(!switching&&player||channelSession||studio.active||studio.welcome||document.querySelector('dialog[open]'))
       if(blocked())throw Error()
       if(next&&(!duoHolding||!playing||duoIdentity!==event.previous||stopAfterEpisode||document.hidden||
           !autoNext(playing)||String(playing.next)!==number||!duoIdentity.startsWith(source+'/'+slug+'/')))throw Error()
@@ -4786,7 +4805,7 @@
     if (!path.includes($('#searchbox')) && !query.value)$('#searchbox').classList.remove('expanded')
   },true)
   window.addEventListener('keydown',e=>{
-    if (document.querySelector('dialog.nj[open]')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+    if (document.querySelector('dialog:is(.nj,.nsx-social,.njw-prompt,.nt-confirm)[open]')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
     if(e.key==='Escape') {
@@ -4879,6 +4898,41 @@
       else if(route==='home')refreshPersonal()
     }
   })
+  if(globalThis.NekoTogether){
+    const allowed=item=>!!(item&&pathOK(item)&&item.slug.length<=180&&item.title&&
+      ['jk','av','tio'].includes(item.source||'jk')&&!item.private&&!item.privateVideo&&!item.offline&&
+      NekoPlatforms.safe(item)&&NekoTaste.allowed(item))
+    globalThis.nekoTogether=NekoTogether({
+      state,shelf,account,allowed,completed,historyRecord,persist,icon,en:!!globalThis.NekoLocale?.english,
+      poster:cover,notice:alertUser,detail:item=>details(item),playing:()=>roomItem,holding:()=>duoHolding,
+      settings:()=>{cleanOverlays();journal.open(null,null,true)},
+      native:()=>post('duo'),quick:()=>post('duoQuick'),launch:(item,jumpTime)=>playItem({...item,jumpTime},null,false,null,'',true),
+      next:item=>{
+        const r=roomItem
+        if(!r?.next||!same(r,item)||!autoNext(r)||stopAfterEpisode)return null
+        return adjacent(r,r.next)
+      },
+      resolve:async item=>{
+        if(!allowed(item))return null
+        const resume=preferred(item)
+        if(resume&&allowed(resume))return resume
+        const show=await Catalog.series(item.slug,origin(item))
+        if(!allowed(show)||!same(item,show))return null
+        const episodes=await Catalog.episodes(show)
+        const first=episodes.items[0]
+        return allowed(first)?withFormat(first,show):null
+      },
+      save:items=>{
+        for(const item of items)if(allowed(item)&&!saved(item))state.saved.unshift(pack(item))
+        persist();syncSaved()
+      }
+    })
+    if(!globalThis.nekoPhone){
+      const button=btn('nt-open',uiText('Ver juntos'),()=>globalThis.nekoTogether.open(),'duo',23,false)
+      button.dataset.socialOpen=''
+      $('#askMika').before(button)
+    }
+  }
   if(shelf.needsImport)post('persist',shelf.encode())
   setTimeout(finishSplash,1750)
   navigate('home',{},false)
