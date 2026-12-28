@@ -86,7 +86,7 @@
       row.append(avatar(p,44),info,icon('right',17))
       node.append(row)
       const actions=el('div','ns-settings-links')
-      actions.append(btn('',uiText('Perfiles'),()=>open('manage'),'user',17),btn('','Mika',()=>open('chat'),'glint',17))
+      actions.append(btn('',uiText('Perfiles'),()=>open('manage'),'viewers',17),btn('','Mika',()=>open('chat'),'glint',17))
       node.append(actions)
     }
     function side(){
@@ -102,7 +102,7 @@
       links.setAttribute('role','group')
       links.setAttribute('aria-label',uiText('Secciones del perfil'))
       NekoWelcome.navigate(links)
-      for(const [key,title,glyph] of [['profile',uiText('Mi perfil'),'user'],['chat','Mika','glint'],['manage',uiText('Perfiles'),'deck']]){
+      for(const [key,title,glyph] of [['profile',uiText('Mi perfil'),'user'],['chat','Mika','glint'],['manage',uiText('Perfiles'),'viewers']]){
         const entry=btn('ns-link',title,()=>{
           if(key!==tab)go(key)
           else if(tab==='chat')input.focus({preventScroll:true})
@@ -287,17 +287,29 @@
       grid.setAttribute('role','group')
       grid.setAttribute('aria-labelledby',heading.id)
       const actions=el('div','ns-house-actions')
+      actions.setAttribute('role','group')
+      actions.setAttribute('aria-label',uiText('Administrar perfiles'))
       let mode='view'
       function selectMode(next,event){
         mode=next===mode?'view':next
         paint()
-        if(mode!=='view'&&!event.detail)grid.querySelector('.ns-face')?.focus()
+        if(mode==='view')event.currentTarget.focus()
+        else if(!event.detail)grid.querySelector('.ns-face')?.focus()
+        else if(heading.getBoundingClientRect().top<pane.getBoundingClientRect().top)heading.scrollIntoView({block:'start'})
       }
       const edit=btn('ns-edit-mode','',event=>selectMode('edit',event))
       const select=btn('ns-set-main','',event=>selectMode('primary',event))
       actions.append(edit)
       if(book.profiles.length>1)actions.append(select)
-      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Mi cuenta y dispositivos','My account & devices'),()=>{close();api.openAccount()},'platforms',18))
+      const settings=el('div','ns-house-settings')
+      if(api.openAccount){
+        const label=copy('Mi cuenta y dispositivos','My account & devices')
+        const account=btn('ns-house-sync',label,()=>{close();api.openAccount()},'linkedDevices',21)
+        const name=profile().name
+        account.setAttribute('aria-label',label+' · '+name)
+        account.append(el('small','',name),icon('right',15))
+        settings.append(account)
+      }
       const choices=book.profiles.map(row=>{
         const own=row.id===book.active
         const pick=btn('ns-face',row.name,()=>{
@@ -331,15 +343,18 @@
       const launch=copy('Al abrir Neko','When Neko opens')
       options.setAttribute('role','group')
       options.setAttribute('aria-label',launch)
-      options.append(el('strong','',launch))
+      const prompt=el('strong','',launch)
+      prompt.prepend(icon('home',20))
+      options.append(prompt)
       for(const pinned of [true,false]){
         const choice=btn(pinned?'ns-start-main':'ns-start-last',pinned?copy('Principal','Primary'):copy('Último usado','Last used'),()=>{
           if(pinned!==!!book.openPrimary)change({action:'startup',openPrimary:pinned})
-        },pinned?'fullStar':'recent',15)
+        },pinned?'fullStar':'history',15)
         up(choice,pinned===!!book.openPrimary)
         options.append(choice)
       }
       const reset=btn('ns-reset-device',copy('Restablecer Neko en este dispositivo','Reset Neko on this device'),()=>review('resetDevice',null,reset),'refresh',16)
+      settings.append(options,reset)
       function paint(){
         const choosing=mode==='primary',modifying=mode==='edit'
         grid.classList.toggle('ns-modifying',modifying)
@@ -347,19 +362,18 @@
         if(add)add.hidden=choosing
         edit.hidden=choosing
         select.hidden=modifying
-        const account=actions.querySelector('.ns-house-sync')
-        if(account)account.hidden=mode!=='view'
-        options.hidden=mode!=='view'||choices.length<2
+        settings.hidden=mode!=='view'
+        options.hidden=choices.length<2
         reset.hidden=mode!=='view'
-        heading.textContent=choosing?copy('¿Cuál será el principal?','Which profile should be primary?'):modifying?copy('¿A quién quieres editar?','Which profile do you want to edit?'):copy('¿Quién va a ver anime?','Who’s watching?')
+        heading.textContent=choosing?copy('¿Cuál será el principal?','Set primary profile'):modifying?copy('¿A quién quieres editar?','Edit a profile'):copy('¿Quién va a ver anime?','Who’s watching?')
         tip.textContent=choosing?copy('Elige un perfil para abrirlo al iniciar Neko en este dispositivo. Seguirás usando tu perfil actual.','Choose a profile to open when Neko starts on this device. You’ll stay in your current profile for now.'):
           modifying?copy('Elige un perfil para editarlo, restablecerlo o eliminarlo.','Choose a profile to edit, reset or delete.'):
-          copy('Cada perfil guarda su lista, su progreso y sus gustos. Cualquiera que use Neko en este dispositivo puede cambiar de perfil.','Each profile has its own list, progress and preferences. Anyone using Neko on this device can switch profiles.')
-        for(const [button,active,title,glyph] of [[edit,modifying,copy('Editar perfiles','Edit profiles'),'nib'],[select,choosing,copy('Cambiar principal','Change primary'),'fullStar']]){
+          copy('Cualquiera que use este dispositivo puede cambiar de perfil.','Anyone using this device can switch profiles.')
+        for(const [button,active,title,glyph] of [[edit,modifying,copy('Editar perfiles','Edit profiles'),'profilePen'],[select,choosing,copy('Cambiar principal','Change primary'),'profileStar']]){
           const label=active?(choosing?uiText('Cancelar'):copy('Listo','Done')):title
           button.setAttribute('aria-label',label)
           up(button,active)
-          button.replaceChildren(icon(active?(choosing?'close':'check'):glyph,17),el('span','',label))
+          button.replaceChildren(icon(active?(choosing?'close':'check'):glyph,active?18:24),el('span','',label))
         }
         for(const {pick,badge,caption,row,own} of choices){
           const main=row.id===primaryID()
@@ -375,7 +389,7 @@
         }
       }
       paint()
-      wrap.append(heading,grid,actions,tip,options,reset)
+      wrap.append(heading,grid,actions,tip,settings)
       pane.append(wrap)
     }
 

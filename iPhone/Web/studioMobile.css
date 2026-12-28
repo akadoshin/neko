@@ -123,18 +123,15 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-studio .ns-people:has(>.ns-create:nth-child(3),>:nth-child(5)) :is(.ns-face,.ns-create) {
   width:calc(33.333% - 9px)
 }
-.ns-studio .ns-chooser {padding:5px 0 0}
-.ns-house-actions {gap:2px 14px}
-.ns-house-actions .ns-house-sync {flex-basis:100%}
+.ns-studio .ns-chooser {padding:clamp(5px,24vh - 145px,60px) 0 0}
+.ns-studio .ns-chooser:has(.ns-people>.ns-face:nth-child(3)) {padding-top:5px}
 .ns-studio .ns-local-actions {gap:0 16px}
-.ns-studio .ns-local-actions button,.ns-house-actions button {font-size:max(13px,.86rem)}
+.ns-studio .ns-local-actions button {font-size:max(13px,.86rem)}
 .ns-studio[data-review=resetDevice] .ns-pane {padding-right:var(--space)}
 .ns-studio .ns-removal .ns-actions {gap:4px}
 .ns-studio .ns-removal .ns-actions button {padding-inline:12px}
 @media (max-width:360px){
   .ns-removal .ns-actions button {width:100%}
-  .ns-studio .ns-house-actions {gap:0 10px}
-  .ns-studio .ns-house-actions .ns-edit-mode {padding-inline:8px}
 }
 .ns-chooser .ns-muted {margin-top:12px}
 .ns-avatars,.ns-colors {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}

@@ -4293,7 +4293,7 @@
     if(account&&journal){
       const link=btn('nj-link',uiText('Cuenta y sincronización'),()=>{
         cleanOverlays();journal.open(null,null,true)
-      },'platforms',21)
+      },'linkedDevices',21)
       link.querySelector('span').append(el('small','',account.status.linked?(globalThis.NekoLocale?.english?'Connect another device or add profiles':'Conectar otro dispositivo o añadir perfiles'):uiText('Conecta este perfil con tu Mac o iPhone')))
       link.append(icon('right',17))
       general.splice(1,0,link)

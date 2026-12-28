@@ -12,6 +12,24 @@ async function runAll(){
   click('.ns-link[data-tab=manage]')
   check('Existing installations show primary and last used separately',
     q('[data-primary]').dataset.id==='main'&&q('.ns-start-last[aria-pressed=true]'))
+  const edit=q('.ns-edit-mode'),primary=q('.ns-set-main'),account=q('.ns-house-sync')
+  check('Profile actions have equally sized touch targets',
+    edit.offsetHeight>=44&&primary.offsetHeight>=44&&edit.offsetWidth>=44&&primary.offsetWidth>=44&&
+    Math.abs(edit.offsetWidth-primary.offsetWidth)<=1&&Math.abs(edit.offsetHeight-primary.offsetHeight)<=1)
+  if(account)check('Account navigation is separate from profile actions',
+    !account.closest('.ns-house-actions')&&account.getClientRects().length>0)
+  for(const [mode,button] of [['edit',edit],['primary',primary]]){
+    button.focus()
+    button.click()
+    check('Keyboard entry focuses the first profile in '+mode+' mode',
+      document.activeElement===q('.ns-face')&&button.getAttribute('aria-pressed')==='true')
+    if(account)check('Account navigation is hidden in '+mode+' mode',!account.getClientRects().length)
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))
+    await wait()
+    check('Escape exits '+mode+' mode without writing and restores focus',
+      document.activeElement===button&&button.getAttribute('aria-pressed')==='false'&&profileCalls.length===0)
+    if(account)check('Account navigation returns after '+mode+' mode',account.getClientRects().length>0)
+  }
   click('.ns-set-main')
   check('Choosing a primary profile hides Create and reset controls',q('.ns-create').hidden&&q('.ns-reset-device').hidden)
   await submit('.ns-face[data-id=another]')
