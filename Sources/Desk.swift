@@ -59,9 +59,9 @@ import WebKit
 struct MenuGlyph:View {
     @ObservedObject var desk:PlaybackDesk
     var body:some View {
-        Image(nsImage:NekoMark.playing(desk.current))
+        Image(nsImage:NekoMark.playing(desk.television ?? desk.current))
             .accessibilityLabel(NekoLanguage.text("Neko controls"))
-            .accessibilityValue(desk.current.map { $0.paused ? NekoLanguage.text("Paused") : NekoLanguage.text("Playing") } ?? "")
+            .accessibilityValue((desk.television ?? desk.current).map { $0.paused ? NekoLanguage.text("Paused") : NekoLanguage.text("Playing") } ?? "")
     }
 }
 
@@ -122,8 +122,8 @@ struct DeskControls:View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     static let tint=Color(red:0.37,green:0.90,blue:0.80)
     private static let orange=Color(red:1,green:0.53,blue:0.36)
-    private var item:PlaybackDesk.Item? { b.watching ? desk.current:desk.resume }
-    private var controls:Bool {b.watching && ["media","channel"].contains(item?.mode ?? "")}
+    private var item:PlaybackDesk.Item? {desk.television ?? (b.watching ? desk.current:desk.resume)}
+    private var controls:Bool {desk.television != nil || b.watching && ["media","channel"].contains(item?.mode ?? "")}
     private var clock:String {
         if let label=item?.label,!label.isEmpty,titles {return " · "+label}
         return ""
@@ -136,6 +136,7 @@ struct DeskControls:View {
         return b.watching ? NekoLanguage.text("Opening video…"):NekoLanguage.text("What should we watch?")
     }
     private var caption:String {
+        if let tv=desk.television {return "TV · "+NekoLanguage.text(tv.paused ? "PAUSED":"PLAYING")+clock}
         if !b.watching {return item == nil ? "NEKO" : NekoLanguage.text("CONTINUE")+clock}
         switch item?.mode {
         case "ended":return NekoLanguage.text("FINISHED")+clock
@@ -153,7 +154,7 @@ struct DeskControls:View {
             if w.isMiniaturized {w.deminiaturize(nil)}
             w.makeKeyAndOrderFront(nil)
         }
-        if let command { b.command(command) }
+        if desk.television != nil {b.command("cast")}else if let command { b.command(command) }
     }
     private func icon(_ symbol:String,_ text:String,large:Bool=false,_ action:@escaping ()->Void)->some View {
         Button(action:action){ Image(systemName:symbol).accessibilityHidden(true) }
@@ -214,11 +215,11 @@ struct DeskControls:View {
     @ViewBuilder private var transport:some View {
         if controls,let i=item {
             HStack(spacing:14) {
-                if i.previous {icon("backward.end.fill",NekoLanguage.text("Previous")){b.command("previous")}}
+                if desk.television==nil && i.previous {icon("backward.end.fill",NekoLanguage.text("Previous")){b.command("previous")}}
                 icon("gobackward.10",NekoLanguage.text("Back 10 seconds")){b.command("rewind")}
                 icon(i.paused ? "play.fill":"pause.fill",i.paused ? NekoLanguage.text("Play"):NekoLanguage.text("Pause playback"),large:true){b.command("toggle")}
                 icon("goforward.10",NekoLanguage.text("Forward 10 seconds")){b.command("forward")}
-                if i.next {icon("forward.end.fill",NekoLanguage.text("Next")){b.command("next")}}
+                if desk.television==nil && i.next {icon("forward.end.fill",NekoLanguage.text("Next")){b.command("next")}}
             }.frame(maxWidth:.infinity)
         } else if !b.watching && b.ready {
             HStack(spacing:8) {

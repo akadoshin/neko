@@ -202,6 +202,15 @@ async function test(browser,engine,width,height,lang){
       await quiet()
       assert(await bubble.isVisible())
     }
+    for(const view of ['tv','mac','phone']){
+      const option=page.locator('.handoff-options [data-scene="'+view+'"]')
+      await option.click()
+      assert.equal(await option.getAttribute('aria-pressed'),'true')
+      assert.equal(await page.locator('.handoff-art').getAttribute('data-device'),view)
+      assert.equal(await page.locator('.handoff-options [aria-pressed=true]').count(),1)
+      assert(await page.locator('#scene-'+view).isVisible())
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    }
     assert.deepEqual(errors,[])
     console.log(engine,width,lang,'PASS layout, language, scenes, menus, Mika, anchors and reduced-motion reactions')
   }catch(error){

@@ -32,6 +32,98 @@ async function testOutputs(){
         v.dispatchEvent(ev)
     }
     const open=()=>q('.np-outputs').open
+    await test('Casting · cancelling an alternate search cannot stop or take over the player',async()=>{
+        let search,finish
+        setup({nativeCast:true,tvLinks:(_,signal)=>{
+            search=signal
+            return new Promise(resolve=>{finish=resolve})
+        }})
+        await ready('A')
+        const control=globalThis.nekoTVControl
+        const request=control('source','alternate')
+        assert(search&&!search.aborted,'No alternate lookup for a manifest')
+        control('release','alternate')
+        assert(search.aborted&&await request===null,'Cancelled lookup is still alive')
+        finish([])
+        assert(control('hold','alternate')===null,'Cancelled lookup took media control')
+    })
+    await test('Casting · Mac targets Neko first, keeps AirPlay available and restores progress',async()=>{
+        const {calls}=setup({nativeCast:true,airVideo:v=>{
+            mockOutput(v)
+            v.currentSrc='https://a3.mp4upload.com:183/watch/episode.mp4'
+        }})
+        await ready('A')
+        q('.np-cast').click()
+        assert(!open()&&calls.length===1,'Cast button bypassed the native panel')
+        const invoke=globalThis.nekoTVControl
+        const source=await invoke('source','one')
+        assert(source?.reason==='direct'&&source.expected>0,'Media was not handed to the native picker')
+        assert(invoke('hold','other')===null,'Another request can pause the player')
+        assert(Number.isFinite(invoke('hold','one'))&&media().paused,'The Mac should pause before sending')
+        assert(invoke('sync','one',29)&&invoke('release','one',33),'Missing progress callback')
+        assert(media().currentTime===33&&invoke('release','one',9)===null,'Replayed TV callback')
+        show()
+        assert(open(),'AirPlay disappeared from the native route')
+    })
+    await test('Casting · iframe TV source needs a current nonce, and cannot answer a download',async()=>{
+        const {calls}=setup({hl:true,nativeCast:true})
+        await ensure(()=>mode()==='media','No active media')
+        const frame=q('.np-episode')
+        const invoke=globalThis.nekoTVControl
+        const request=invoke('source','tv')
+        const nonce=String(token)
+        const url='https://a3.mp4upload.com:183/stream/one.mp4'
+        const reply={url,reason:'direct',height:1080}
+        sendSynthetic(frame,'tvSource',{nonce:'other',...reply,url:'https://other.invalid/episode.mp4'})
+        sendSynthetic(frame,'tvSource',{nonce,token:'old',...reply,url:'https://old.invalid/episode.mp4'})
+        sendSynthetic(frame,'download',{nonce,...reply})
+        sendSynthetic(frame,'tvSource',{nonce,...reply})
+        const result=await request
+        assert(result?.url===url&&result.expected===1240,'Wrong iframe or transfer ticket')
+        run()
+        assert(invoke('hold','tv')===null,'Old player can pause a different episode')
+    })
+    await test('Casting · leave the player, report progress while browsing, then resume on Mac',async()=>{
+        const saved=[],returned=[],closed=[]
+        setup({nativeCast:true,report:seconds=>saved.push(seconds),tvClosed:id=>closed.push(id),
+          tvDone:(resume,seconds)=>returned.push([resume,seconds]),airVideo:v=>{
+            mockOutput(v);v.currentSrc='https://example.invalid/video.mp4'
+          }})
+        await ready('A')
+        const openTV=globalThis.nekoTVControl
+        assert((await openTV('source','current'))?.reason==='direct','No playable media')
+        openTV('hold','current')
+        assert(openTV('browse')===true,'TV could not detach')
+        dispose(false);dispose=null
+        const background=globalThis.nekoTVControl
+        assert(closed.length===0&&background!==openTV,'Back stopped the TV')
+        assert(!background('sync','old',99),'An old session can report time')
+        assert(background('sync','current',77)&&saved.at(-1)===77,'Lost progress in catalog')
+        assert(background('resume','current',79)&&returned.length===1&&returned[0][0]&&returned[0][1]===79,'Incorrect resume position')
+        assert(!globalThis.nekoTVControl,'Residual background controller')
+    })
+    await test('Casting · only this receiver can commit a prepared chapter',async()=>{
+        const saved=[],changes=[]
+        setup({nativeCast:true,report:n=>saved.push(n),tvChapter:async direction=>({expected:56,direction}),
+          tvCommit:()=>{changes.push(true);return true},airVideo:v=>{
+            mockOutput(v);v.currentSrc='https://example.invalid/video.mp4'
+          }})
+        await ready('A')
+        const openTV=globalThis.nekoTVControl
+        assert((await openTV('source','here'))?.reason==='direct','No source')
+        openTV('hold','here')
+        openTV('browse')
+        dispose(false);dispose=null
+        const remote=globalThis.nekoTVControl
+        assert(!remote('next','old')&&!remote('commit','here'),'Wrong receiver')
+        assert((await remote('next','here')).direction==='next','Next unavailable')
+        remote('cancelChapter','here')
+        assert(!remote('commit','here')&&!changes.length,'Cancelled episode took over')
+        assert((await remote('previous','here')).direction==='previous','Previous unavailable')
+        assert(remote('commit','here')&&!remote('commit','here')&&changes.length===1,'Repeated commit')
+        assert(remote('sync','here',80)&&saved.at(-1)===56,'Progress kept old duration')
+        remote('release','here',34)
+    })
     await test('Casting · hide control without native panel',async()=>{
         run({}, {airVideo:mockOutput}); await ready('A')
         show()

@@ -360,5 +360,72 @@
     navigator.connection?.addEventListener?.('change',()=>clear())
     return {clear,withdraw,prepare,claim,park,ready,busy:()=>!!slot,canPrepare:allowed}
   }
-  globalThis.NekoStandby={create,servers,candidates,display,bounds,wrong,choose,wrongEpisode}
+  // Race at most two verified alternatives. Give the preferred copy a head
+  // start and remove losing frames even on screen changes or timeouts.
+  async function tvEdition(links,duration,signal){
+    if(signal.aborted||!links.length)return null
+    if(links.length===1||!NekoRouting.canPrefetch()){
+      for(const link of links){
+        if(signal.aborted)break
+        const copy=await tvCopy(link,duration,signal)
+        if(copy)return copy
+      }
+      return null
+    }
+    const group=new AbortController(),cancel=()=>group.abort()
+    signal.addEventListener('abort',cancel,{once:true})
+    try{
+      const results=links.slice(0,2).map(async(link,i)=>{
+        if(i)await new Promise(resolve=>setTimeout(resolve,400))
+        const copy=await tvCopy(link,duration,group.signal)
+        if(!copy)throw new Error('Incompatible edition')
+        return copy
+      })
+      return await Promise.any(results)
+    }catch{return null}
+    finally{signal.removeEventListener('abort',cancel);cancel()}
+  }
+  // Only a direct, castable copy can
+  // replace the local edition. Never forward a manifest, blob or protected URL.
+  function tvCopy(link,duration,signal){
+    if(signal.aborted||!Number.isFinite(duration)||duration<=0)return null
+    return new Promise(resolve=>{
+      const origin=new URL(link.url).origin,token=crypto.randomUUID(),nonce=crypto.randomUUID()
+      const frame=document.createElement('iframe')
+      frame.hidden=true
+      frame.name='neko-standby'
+      frame.allow="autoplay 'none'"
+      frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation')
+      frame.referrerPolicy='strict-origin-when-cross-origin'
+      const tolerance=Math.max(3,Math.min(24,duration*.015))
+      const minDuration=Math.max(1,duration-tolerance),maxDuration=duration+tolerance
+      const events=new AbortController(),options={signal:events.signal}
+      const finish=result=>{clearTimeout(timer);events.abort();frame.remove();resolve(result)}
+      const timer=setTimeout(()=>finish(null),11000)
+      const post=(type,value)=>frame.contentWindow?.postMessage({channel:'neko/control',token,type,value,minDuration,maxDuration},origin)
+      const prepare=()=>post('prepareTV',0)
+      let sent=false
+      signal.addEventListener('abort',()=>finish(null),{...options,once:true})
+      frame.addEventListener('load',prepare,options)
+      window.addEventListener('message',e=>{
+        const info=e.data
+        if(e.source!==frame.contentWindow||e.origin!==origin||info?.channel!=='neko/video')return
+        if(info.type==='ready'){prepare();return}
+        if(info.token!==token)return
+        if(info.type==='error'){finish(null);return}
+        const matches=Number.isFinite(info.duration)&&info.duration>=minDuration&&info.duration<=maxDuration
+        if(info.type==='tvSource'){
+          if(sent&&info.nonce===nonce){
+            const copy=nekoSaveCandidate.checked(info,true)
+            finish(matches&&copy.reason==='direct'?{...copy,expected:info.duration}:null)
+          }
+          return
+        }
+        if(!sent&&matches&&info.readyState>=1&&info.paused&&info.muted){sent=true;post('tvSource',nonce)}
+      },options)
+      frame.src=link.url
+      document.body.append(frame)
+    })
+  }
+  globalThis.NekoStandby={create,servers,candidates,display,bounds,wrong,choose,wrongEpisode,tvEdition}
 })()

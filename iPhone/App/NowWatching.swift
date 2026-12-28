@@ -34,11 +34,11 @@ import ActivityKit
         let state = Watching.ContentState(title:String(item.title.prefix(80)),label:String(item.label.prefix(36)),
                                           paused:item.paused,waiting:item.waiting,
                                           position:item.seconds,duration:item.duration,speed:item.speed,sampled:now)
-        if let old=previous,old.title==state.title,old.label==state.label,old.paused==state.paused,old.waiting==state.waiting,
+        if let old=previous,current?.activityState == .active,old.title==state.title,old.label==state.label,old.paused==state.paused,old.waiting==state.waiting,
            old.speed==state.speed,abs(old.duration-state.duration)<1 {
             let since=now.timeIntervalSince(old.sampled)
             let expected=old.position + (old.playing ? old.speed*since : 0)
-            if since<75 && abs(state.position-expected)<3 {return}
+            if since>=0 && since<75 && abs(state.position-expected)<3 {return}
         }
         let stale = state.playing ? state.clock.upperBound.addingTimeInterval(10) : now.addingTimeInterval(600)
         let content = ActivityContent(state:state,staleDate:stale)

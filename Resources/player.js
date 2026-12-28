@@ -132,10 +132,16 @@
   function outputPicker({api,btn,icon,player,watch,showUI}){
     const label=uiText('Transmitir (⌘⇧T)');
     const onTV=()=>document.body.classList.contains('neko-tv');
-    const trigger=btn('cast',label,'sendScreen',()=>onTV()?api.cast?.():open(),23);
+    const trigger=btn('cast',label,'sendScreen',()=>(onTV()||api.nativeCast)?api.cast?.():open(),23);
     trigger.setAttribute('aria-keyshortcuts','Meta+Shift+T');
     trigger.setAttribute('aria-haspopup','dialog');
     trigger.hidden=!api.cast;
+    if(api.nativeCast){
+      let intent;
+      const warm=()=>{clearTimeout(intent);intent=setTimeout(()=>{if(trigger.isConnected)api.tvIntent?.()},170)};
+      for(const event of ['pointerenter','focus'])trigger.addEventListener(event,warm);
+      for(const event of ['pointerleave','blur'])trigger.addEventListener(event,()=>clearTimeout(intent));
+    }
     const box=node('dialog','outputs');
     box.id='np-output-options';
     box.setAttribute('aria-label',uiText('Transmitir'));
@@ -453,6 +459,149 @@
       if(!disposed && origin)frame.contentWindow?.postMessage({channel:'neko/control',token:generation,type,value,
         ...(type==='hello'?limits:extra)},origin);
     };
+    // Only the native Mac picker can request a source in the isolated client world.
+    // A reply belongs to a specific frame generation, element and player lifetime.
+    let tvRequest=null,tvSession=null;
+    function startupDuration(){
+      const owner=api.owner||item;
+      const minutes=Catalog.runtimeMinutes?.(owner.runtime)||Catalog.runtimeMinutes?.(owner.duration);
+      if(minutes)return minutes*60;
+      return Number.isFinite(owner.duration)&&owner.duration>=60&&owner.duration<=36000?owner.duration:0;
+    }
+    function finishTV(candidate){
+      const req=tvRequest;
+      if(!req)return;
+      if(candidate&&!['direct','library'].includes(candidate.reason)&&!req.search&&api.tvLinks&&!offline){
+        const track=externalSource?variants[variant]?.lang:jkTrack(available().language?.selectedOptions[0]);
+        const expected=req.early||duration();
+        const {signal}=req.search=new AbortController();
+        clearTimeout(req.timer);
+        req.timer=setTimeout(()=>{if(req===tvRequest)finishTV(null)},28500);
+        (async()=>{
+          const exclude=externalSource&&!req.early?variants[variant]?.entries[selectedServer]?.url:null;
+          const links=await api.tvLinks(track,signal,exclude);
+          return NekoStandby.tvEdition(links,expected,signal);
+        })().catch(()=>null).then(copy=>{if(req===tvRequest)finishTV(copy)});
+        return;
+      }
+      tvRequest=null;
+      req.search?.abort();
+      clearTimeout(req.timer);
+      if(req.early&&!disposed&&!delegating&&!together()&&!output.active&&candidate?.reason==='direct'&&
+         req.generation===generation&&!invalid&&candidate.expected>checkpoint){
+        tvSession={id:req.id,early:true,total:candidate.expected,held:false};
+        req.resolve({...candidate,seconds:Math.floor(checkpoint)});
+        return;
+      }
+      if(disposed||delegating||invalid||mode!=='media'||!video||video!==req.element||
+         generation!==req.generation||!duration()||wrong(video)||together()||
+         !['direct','library'].includes(candidate?.reason)){
+        req.resolve(null);
+        return;
+      }
+      tvSession={id:req.id,element:video,generation,total:candidate.expected||duration(),held:false};
+      req.resolve({url:candidate.url||'',reason:candidate.reason,expected:candidate.expected||duration(),seconds:Math.floor(video.currentTime)});
+    }
+    function tvControl(action,id,at){
+      if(action==='release'&&tvRequest?.id===id){finishTV(null);return true}
+      if(action==='warm'&&(globalThis.nekoLimitPrefetch||!NekoRouting.canPrefetch()||mode!=='media'))return null;
+      if(action==='source'||action==='warm'){
+        const early=!offline&&api.tvLinks&&!invalid&&['loading','error'].includes(mode)?startupDuration():0;
+        if(tvRequest||tvSession?.held||disposed||delegating||(!early&&(mode!=='media'||!video))||together()||output.active)return null;
+        return new Promise(resolve=>{
+          const nonce=crypto.randomUUID();
+          tvRequest={id,nonce,resolve,generation,element:video,early,timer:setTimeout(()=>finishTV(null),2800)};
+          if(early)return finishTV({reason:'waiting'});
+          if(offline)return finishTV({reason:'library'});
+          if(externalSource){
+            if(!origin||adapter!==video)return finishTV(null);
+            sendControl('tvSource',nonce);
+          }else{
+            const reader=video.ownerDocument?.defaultView?.nekoSaveCandidate||globalThis.nekoSaveCandidate;
+            finishTV(reader?.current(video,true));
+          }
+        });
+      }
+      if(action==='catalog'&&tvSession?.held&&tvSession.id===id){api.back();return true}
+      if(action==='browse'){
+        if(!tvSession?.held||disposed)return false;
+        const detached=tvSession;
+        let total=detached.total,proposed=null;
+        const language=externalSource?variants[variant]?.lang:jkTrack(available().language?.selectedOptions[0]);
+        tvSession=null;
+        // The element can be disposed. Only this profile's progress and resume
+        // callbacks remain addressable, with the native session identifier.
+        const detachedControl=(command,key,seconds)=>{
+          if(key!==detached.id)return null;
+          if(command==='next'||command==='previous'){
+            return api.tvChapter?.(command,language,total).then(result=>{proposed=result;return result})??null;
+          }
+          if(command==='cancelChapter'){api.cancelTVSearch?.();proposed=null;return true}
+          if(command==='commit'){
+            if(!proposed||!api.tvCommit?.())return false;
+            total=proposed.expected;proposed=null;return true;
+          }
+          if(!['sync','release','resume'].includes(command))return null;
+          if(Number.isFinite(seconds)&&seconds>=0){
+            if(api.tvProgress)api.tvProgress(Math.min(seconds,total),total);
+            else api.progress(item,Math.min(seconds,total),total);
+          }
+          if(command!=='sync'){
+            if(globalThis.nekoTVControl===detachedControl)delete globalThis.nekoTVControl;
+            api.cancelTVSearch?.();
+            api.tvDone?.(command==='resume',seconds);
+          }
+          return true;
+        };
+        globalThis.nekoTVControl=detachedControl;
+        return true;
+      }
+      if(tvSession?.id!==id)return null;
+      const session=tvSession;
+      if(action==='release'||action==='resume'){
+        tvSession=null;
+        player.classList.remove('np-tv-remote');
+      }
+      if(session.early&&!disposed&&!delegating&&!together()&&!output.active){
+        if(action==='hold'){
+          session.wasPlaying=!!video&&!video.paused;
+          session.held=true;
+          setPaused(true);
+          return Math.floor(checkpoint);
+        }
+        if(action==='sync'&&session.held&&Number.isFinite(at)&&at>=0){
+          api.progress(item,Math.min(at,session.total),session.total);
+          // The remote started first. Close the waiting screen once the TV confirms playback.
+          api.back();
+          return true;
+        }
+        if(session.held&&(action==='resume'||session.wasPlaying))setPaused(false);
+        return true;
+      }
+      if(disposed||delegating||invalid||mode!=='media'||!video||video!==session.element||
+         generation!==session.generation||!duration()||together())return null;
+      if(action==='hold'){
+        session.wasPlaying=!video.paused;
+        session.held=true;
+        player.classList.add('np-tv-remote');
+        setPaused(true);
+        return Math.max(0,Math.floor(video.currentTime));
+      }
+      if(!session.held)return null;
+      if(action==='sync'&&Number.isFinite(at)&&at>=0&&at<=duration()+1){
+        checkpoint=lastProgress=Math.min(at,duration());
+        api.progress(item,checkpoint,duration());
+      }
+      if(action==='release'||action==='resume'){
+        if(Number.isFinite(at)&&at>=0){
+          seek(Math.min(at,duration()));
+          api.progress(item,Math.min(at,duration()),duration());
+        }
+        if((at===-1&&session.wasPlaying)||action==='resume')setPaused(false);
+      }
+      return true;
+    }
+    if(api.nativeCast)globalThis.nekoTVControl=tvControl;
     let pendingDownload=null;
     function cancelDownload(){
       clearTimeout(pendingDownload?.timer);
@@ -553,6 +702,11 @@
           return;
         }
         if(info.token!==generation)return;
+        if(info.type==='tvSource'){
+          if(tvRequest&&tvRequest.generation===generation&&info.nonce===tvRequest.nonce&&adapter===video)
+            finishTV(globalThis.nekoSaveCandidate.checked(info,true));
+          return;
+        }
         if(info.type==='download'){
           if(!pendingDownload||pendingDownload.generation!==generation||info.nonce!==pendingDownload.nonce||
              !video||adapter!==video||mode!=='media')return;
@@ -1025,6 +1179,7 @@
       transfer.observe(target,metrics.ahead(video,target));
     }
     function checkDelay(){
+      if(tvRequest?.early||tvSession?.early)return;
       paintMetrics();
       if(waiting&&mode==='media'&&!paused&&!dragging&&stalledSince&&activeTime()-stalledSince>4500)stalledText.hidden=false;
       if(document.hidden||disconnected()||mode==='ended'||mode==='error'||deferredError||opened||output.active){
@@ -1251,6 +1406,7 @@
     }
 
     function report(force = false, manualSeek = false) {
+      if(tvSession?.held)return;
       const total = duration();
       if (invalid || wrong(video) || pendingJump!==null || (!started && !manualSeek) || !total || !video || (!force && video.seeking) || !Number.isFinite(video.currentTime)) return;
       const at = video.ended ? total : explicitSeek?.target??video.currentTime;
@@ -1446,6 +1602,7 @@
     }
 
     function togglePlay() {
+      if(tvSession?.held){api.cast?.();return}
       if (!video || mode !== 'media') return;
       setPaused(!video.paused&&!video.ended,true);
       showUI();
@@ -1578,6 +1735,7 @@
       failed();
     }
     function failed() {
+      if(tvRequest?.early||tvSession?.early)return;
       if (mode === 'error' || mode === 'ended' || disposed || delegating) return;
       if(offline){
         if(opened)openSettings(false);
@@ -1616,7 +1774,14 @@
       message.querySelector('.np-primary')?.focus({preventScroll:true});
     }
 
-    function unbind() {
+    function unbind(binding=false) {
+      if(!binding||!tvRequest?.early)finishTV(null);
+      if(tvSession&&(!binding||!tvSession.early)) {
+        const id=tvSession.id;
+        tvSession=null;
+        player.classList.remove('np-tv-remote');
+        api.tvClosed?.(id);
+      }
       normalRate();
       settleUntil=0;
       initialSync=null;
@@ -1657,7 +1822,7 @@
       if (media === video || disposed || invalid) return;
       if(wrong(media)){rejectMovie(media);return}
       retryOnline=false;
-      unbind();
+      unbind(true);
       video = media;
       const doc = video.ownerDocument;
       if(externalSource)sendControl('skin',mediaStyle);
@@ -2256,6 +2421,8 @@
         }
       }
       disposed = true;
+      finishTV(null);
+      if(globalThis.nekoTVControl===tvControl)delete globalThis.nekoTVControl;
       lifecycle.abort();
       clearTimeout(idleTimer);
       clearTimeout(stallTimer);

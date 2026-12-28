@@ -25,6 +25,9 @@ verify() {
 }
 id=local.neko.jkanime
 verify "$app/Contents/Helpers/NekoService" "$id.NekoService"
+if [[ -e "$app/Contents/Helpers/NekoConverter" ]]; then
+    verify "$app/Contents/Helpers/NekoConverter" "$id.NekoConverter"
+fi
 xpc="$app/Contents/XPCServices/$id.Keychain.xpc"
 if [[ -e "$xpc" ]]; then verify "$xpc" "$id.Keychain"; fi
 verify "$app" "$id"

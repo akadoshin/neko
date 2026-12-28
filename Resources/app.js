@@ -3775,10 +3775,11 @@
     if(!player)return
     usage?.close(recovering)
     reserve.clear('next')
-    const kept=closeMovie?.(restore)
+    const onTV=restore&&!switching&&!recovering&&globalThis.nekoTVControl?.('browse')===true
+    const kept=closeMovie?.(restore&&!onTV)
     globalThis.nekoTogether?.stop(switching)
     roomItem=null
-    if(localLease){post('localClosed',localLease);localLease=''}
+    if(localLease){if(!onTV)post('localClosed',localLease);localLease=''}
     closeMovie=null
     account?.resume()
     if(!kept)player.remove()
@@ -3793,6 +3794,7 @@
       pausePending=false
       post('screen',route)
     }
+    if(onTV)latestSession=null
     if(restore) {
       syncResume()
       const anchor=(main.scrollTop>48||lastFocus?.card)&&$('.rows>.rail',main)
@@ -4072,6 +4074,33 @@
       roomItem=!offline&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?{...record,source:origin(record)}:null
       const duoDetails={source:origin(record),slug:record.slug,number:String(record.number??'')}
       duoIdentity=[duoDetails.source,duoDetails.slug,duoDetails.number].join('/')
+      let tvRecord=record,tvPending=null,tvSearch=null
+      function cancelTVSearch(){
+        tvSearch?.abort()
+        tvSearch=tvPending=null
+      }
+      async function tvChapter(direction,track,seconds){
+        cancelTVSearch()
+        const number=direction==='next'?tvRecord.next:tvRecord.prev
+        if(!number||!track||solo||offline||!NekoPlatforms.safe(tvRecord))return null
+        const search=tvSearch=new AbortController()
+        const target=adjacent(tvRecord,number)
+        const plan=NekoPlan.open(target)
+        const selected=await plan.take(track)
+        if(search.signal.aborted||!selected||String(number)!==String(selected.number))return null
+        const links=await plan.tvLinks(track,search.signal)
+        const meta=Catalog.episode(target.slug,target.number,origin(target)).catch(()=>null)
+        const result=await NekoStandby.tvEdition(links,seconds,search.signal)
+        if(!result||search.signal.aborted)return null
+        const episode=await Promise.race([meta,new Promise(resolve=>setTimeout(()=>resolve(null),450))])
+        if(search.signal.aborted)return null
+        const info=episode&&NekoRouting.sameEpisode(target,episode)?episode:selected
+        const row={...target,image:tvRecord.image,next:info.next||'',prev:info.prev||''}
+        if(direction==='next')row.prev=tvRecord.number
+        else row.next=tvRecord.number
+        tvPending=row
+        return {...result,...deskTitle(row),next:!!row.next,previous:!!row.prev,mode:'media'}
+      }
       closeMovie=mountPlayer(host, playing,{
         ...(globalThis.nekoPhone ? {notice:alertUser} : {}),
         back:leavePlayer, play:target=>{
@@ -4099,6 +4128,19 @@
           if(syncHistory&&record.source!=='local'&&!globalThis.nekoTogether?.tracking(record,seconds))report(record,seconds,duration)
         },
         mini:()=>post('mini'),
+        nativeCast:!globalThis.nekoPhone,
+        tvIntent:()=>post('tvIntent'),
+        tvLinks:plan?.tvLinks,
+        tvChapter, cancelTVSearch,
+        tvCommit:()=>{if(!tvPending)return false;tvRecord=tvPending;cancelTVSearch();return true},
+        tvProgress:offline?null:(seconds,total)=>{if(syncHistory)report(tvRecord,seconds,total)},
+        tvClosed:id=>post('tvClosed',id),
+        tvDone:(resume,seconds)=>{
+          if(offline)post('localClosed',offline.lease)
+          if(player||!resume||!Number.isFinite(seconds)||seconds<0)return
+          if(offline){sceneCopy={id:offline.id,at:seconds};post('localPlay',{id:offline.id,restart:false})}
+          else playItem({...tvRecord,jumpTime:seconds})
+        },
         cast:()=>{if(player===host&&!handedOff)post('cast')},
         airplay:(active,compatible)=>{
           if(player===host&&!handedOff)post('airplay',{active:active===true,compatible:compatible===true})

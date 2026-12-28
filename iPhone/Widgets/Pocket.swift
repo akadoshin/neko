@@ -66,8 +66,14 @@ private struct Schedule:TimelineProvider {
     }
     func getTimeline(in context:Context,completion:@escaping (Timeline<PocketTime>)->Void) {
         let now = Date()
-        let later = [5,12,18].compactMap { Calendar.current.nextDate(after:now, matching:DateComponents(hour:$0,minute:0),matchingPolicy:.nextTime) }.min()
-        completion(Timeline(entries:[PocketTime(date:now)],policy:.after(later ?? now.addingTimeInterval(3600))))
+        let calendar=Calendar.current
+        var entries=[PocketTime(date:now)]
+        for _ in 0..<6 {
+            let after=entries.last?.date ?? now
+            guard let next=[5,12,18].compactMap({calendar.nextDate(after:after,matching:DateComponents(hour:$0,minute:0,second:0),matchingPolicy:.nextTime)}).min(),next>after else{break}
+            entries.append(PocketTime(date:next))
+        }
+        completion(Timeline(entries:entries,policy:.atEnd))
     }
 }
 

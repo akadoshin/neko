@@ -38,7 +38,7 @@ helper="$app/Contents/Helpers/NekoService"
 [[ -x $helper ]] || fail 'The release helper is missing.'
 framework="$app/Contents/Frameworks/Sparkle.framework"
 sparkle="$framework/Versions/B"
-for item in "$sparkle"/XPCServices/*.xpc "$sparkle/Autoupdate" "$sparkle/Updater.app" "$framework" "$helper" "$app"; do
+for item in "$sparkle"/XPCServices/*.xpc "$sparkle/Autoupdate" "$sparkle/Updater.app" "$framework" "$helper" "$app/Contents/Helpers/NekoConverter" "$app"; do
   codesign --force --sign "$identity" --options runtime --timestamp "$item"
   codesign --verify --strict --verbose=2 "$item"
 done
