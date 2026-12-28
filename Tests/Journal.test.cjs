@@ -57,6 +57,10 @@ test('SRT and WebVTT timing overlaps, tags, backward seeks and invalid lines',()
  assert.equal(J.activeCue(cues,2),'A')
  assert.equal(J.activeCue(cues,5),'')
 })
+test('Caption styles and timestamps leave comparisons and line breaks intact',()=>{
+ const cues=J.subtitles('00:00.000 --> 00:03.500\n<v Speaker><c.red>2 < 3 > 1</c></v>\n{\\i1}<00:01.500><i>OK</i>')
+ assert.equal(J.activeCue(cues,2),'2 < 3 > 1\nOK')
+})
 test('Automatic preferences are independent, bounded and reject arbitrary paths',()=>{
  assert.deepEqual(J.restore({auto:['jk/cuento','bad/../x'],intros:{'jk/cuento':120,'jk/invalid':601}}),{auto:['jk/cuento'],intros:{'jk/cuento':120},pins:[]})
 })

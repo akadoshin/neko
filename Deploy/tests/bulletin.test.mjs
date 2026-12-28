@@ -1,11 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {publishedView} from '../bulletin.mjs'
+import {digest,publication,publishedView} from '../bulletin.mjs'
 
 const fetchedAt=1_800_000_000
 const clock=seconds=>fetchedAt+seconds
 const rows=[3,7200,9100,100000].map((seconds,i)=>({name:'Series',date:clock(seconds),episode:i+1}))
 const original={fetchedAt,stale:false,items:rows}
+
+test('Calendar titles decode once and survive publication without reinterpretation',()=>{
+  const titles=['<b>Rock</b>&nbsp;&amp; Roll &#039;99 &quot;Live&quot;', 'A &amp;quot; B', 'A &amp;amp; B']
+  const airingSchedules=titles.map((romaji,i)=>({airingAt:clock(60),episode:i+1,
+    media:{type:'ANIME',isAdult:false,id:i+1,title:{romaji}}}))
+  const page=digest('calendar',{data:{Page:{airingSchedules}}},fetchedAt)
+  assert.deepEqual(page.items.map(r=>r.name),['Rock & Roll \'99 "Live"'])
+  assert.deepEqual(publication('calendar',page,fetchedAt),page)
+})
 
 test('A scheduled publication survives a late run without resetting its age',()=>{
   const trends={fetchedAt,stale:false,items:[{id:1}]}
