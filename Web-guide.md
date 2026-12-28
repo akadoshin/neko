@@ -9,6 +9,17 @@
 
 Public URLs determine the language. Old **?lang=en** and **?lang=es** links still work. The offline archive honors the query, saved preference and browser language in that order. Switching languages preserves gallery and guide state. To link a specific screen use **/en/?view=profiles&device=iphone#galeria** or set **device=mac**. Use **#descargas** for both platforms and **#iphone** to open the iPhone installation instructions directly.
 
+## Landing page interactions
+
+The cover keeps the same artwork in both languages. The first pointer or keyboard interaction with the scene switch loads the night illustration. The Watch Together demo runs entirely in the browser. It keeps the selected sticker visible even with reduced motion enabled.
+
+Run the following with the Playwright setup used by the gallery. The suite checks keyboard navigation, sticky header clearance, landscape downloads, language switching, reactions and reduced motion in Chromium and WebKit.
+
+```sh
+node Tests/Web/Landing.cjs Web
+node Tests/Web/Landing.cjs dist/public
+```
+
 ## Search and sharing
 
 The public build creates localized HTML, reciprocal hreflang links, canonical URLs, social previews, structured data and an XML sitemap. It serves a bilingual 404 for unknown URLs. Keep the domain verification record active and submit **/sitemap.xml** to the matching URL-prefix property in Google Search Console. For a new domain, verify ownership independently. An optional meta token is supported for sites without DNS verification. Check the four URLs with JavaScript disabled before publishing. Do not supply a rating for the client based on ratings of shows.

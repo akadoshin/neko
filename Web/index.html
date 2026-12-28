@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#053795">
+<meta name="theme-color" content="#15131d">
 <meta name="color-scheme" content="dark">
 <title data-en="Neko — Watch anime together on Mac and iPhone">Neko — Ver anime con amigos en Mac y iPhone</title>
 <meta name="description" content="Busca anime con Mika, descarga episodios y mira en sincronía con amigos. Neko es una app gratuita y de código abierto para Mac y iPhone." data-en-content="Find anime with Mika, download episodes and watch in sync with friends. Neko is a free, open source app for Mac and iPhone.">
@@ -18,6 +18,7 @@
 <meta property="og:locale" content="es_CO" data-en-content="en_US">
 <meta property="og:locale:alternate" content="en_US" data-en-content="es_CO">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="preload" href="assets/barlow.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="neko.css">
 <link rel="stylesheet" href="assets/mac-guide.css">
 <script defer src="assets/glyphs.js"></script>
@@ -63,6 +64,8 @@
 <section class="hero" aria-labelledby="lema">
   <div class="art" aria-hidden="true">
     <picture><source media="(max-width:680px)" srcset="assets/cover-small.webp"><img src="assets/cover.webp" alt="" width="1817" height="866" fetchpriority="high"></picture>
+    <div class="cover-ink"></div>
+    <div class="sky-marks"><b></b><b></b><b></b></div>
     <svg class="wind" viewBox="0 0 1800 866" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <path d="M775 555Q1251 208 1900 213M620 698Q1056 740 1870 478M830 360Q1456 137 1811 102M720 598Q1355 580 1900 510M725 691Q1320 850 1960 655M815 493Q1650 252 1850 322"/>
     </svg>
@@ -87,10 +90,9 @@
     </section>
     <div class="copy">
       <p class="platform-note" data-en="Anime for Mac and iPhone"><svg aria-hidden="true" viewBox="0 0 48 23"><path fill="currentColor" d="M21 1 14 10l8 1-16 12 5-10L0 12zM43 0 35 9l10 1-17 13 5-10-11-1z"/></svg>Anime para Mac y iPhone</p>
-      <h1 id="lema"><span data-en="One more">Uno más</span> <span data-en="before bed">y a dormir<span class="dot">.</span></span>
-        <svg class="spark" aria-hidden="true" viewBox="0 0 82 78"><path fill="currentColor" d="M7 46Q22 23 26 0L39 5Q18 41 7 46M19 54Q43 31 67 19L76 32Q54 37 19 54M25 65L80 52L78 66Z"/></svg>
+      <h1 id="lema"><span data-en="One more">Uno más<svg class="spark" aria-hidden="true" viewBox="0 0 82 78"><path fill="currentColor" d="M7 46Q22 23 26 0L39 5Q18 41 7 46M19 54Q43 31 67 19L76 32Q54 37 19 54M25 65L80 52L78 66Z"/></svg></span> <span data-en="before bed">y a dormir<span class="dot">.</span></span>
       </h1>
-      <p class="lead" data-en="Find your next anime with Mika, save episodes for the trip and watch together, even when you’re miles apart.">Encuentra tu próximo anime con Mika, guarda episodios para el viaje y dale al play con quien quieras, aunque esté lejos.</p>
+      <p class="lead" data-en="Find your next anime with Mika. Save episodes for the trip or watch in sync with friends, wherever you are.">Descubre tu próximo anime con Mika. Guarda episodios para el viaje o míralos en sincronía con tus amigos, estén donde estén.</p>
       <div class="actions">
         <div class="get">
           <a class="primary" id="quick" href="descargas/Neko-Mac.dmg" download data-file="dmg"><svg aria-hidden="true"><use href="#apple"/></svg><span data-en="Download for Mac">Descargar para Mac</span></a>
@@ -109,7 +111,7 @@
     </div>
   </div>
   <button id="shift" type="button" aria-pressed="false" aria-label="Ver la portada de noche" title="Ver la portada de noche" data-en-label="Switch to the night scene" data-en-title="Switch to the night scene">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M19 2C2 1-1 22 11 28c8 4 18-1 19-10-10 9-22-4-11-16Z"/><path fill="#ffac45" d="m23 4 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M19 2C2 1-1 22 11 28c8 4 18-1 19-10-10 9-22-4-11-16Z"/><path fill="#ff8045" d="m23 4 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></svg>
     <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7" fill="#ffac45"/><path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M16 1v4m0 22v4M1 16h4m22 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"/></svg>
   </button>
   <div class="rail" aria-hidden="true">
@@ -172,11 +174,15 @@
   <div class="wrap">
     <div class="concert">
       <p class="eyebrow"><span data-en="Watch together">Ver juntos</span></p><h2><span data-en="Ready to">¿Le damos</span><br><span data-en="press play?">al play?</span></h2>
-      <p data-en="Pick a show from your shared list and invite a friend or up to three guests. Watch from different places or share a screen and use your phone as the remote.">Elijan una serie de su lista compartida e invita a una, dos o tres personas. Pueden verla a distancia o compartir pantalla y usar el teléfono como mando.</p>
+      <p data-en="Pick a show from your shared list and invite up to three friends. Watch in sync from miles apart or share a screen and use your phone as the remote.">Elige una serie de tu lista compartida e invita hasta a tres amigos. Vean el episodio en sincronía a distancia o compartan pantalla y usen el celular como control.</p>
       <a class="button paper" href="#galeria" data-show="3" data-en="See the room"><i data-icon="duo"></i>Ver la sala</a>
     </div>
     <div class="sticker-stage">
-      <div id="burst"><img class="duo-art" src="assets/duo.svg" width="256" height="168" loading="lazy" alt="Dos gatos de Neko" data-en-alt="Two Neko cats"></div>
+      <div id="burst">
+        <div class="flash" aria-hidden="true"></div>
+        <img class="duo-art" src="assets/duo.svg" width="256" height="168" loading="lazy" alt="Dos gatos de Neko" data-en-alt="Two Neko cats">
+        <div class="shout" aria-hidden="true" hidden><img width="80" height="80" alt=""></div>
+      </div>
       <p id="try" data-en="Try a reaction">Prueba una reacción</p>
       <div class="emotes" role="group" aria-labelledby="try"><button type="button" aria-label="Me encanta" data-sticker="heart" data-en-label="Love it"><img src="assets/duo-heart.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Qué risa" data-sticker="laugh" data-en-label="That’s hilarious"><img src="assets/duo-laugh.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Increíble" data-sticker="wow" data-en-label="Wow"><img src="assets/duo-wow.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Estoy llorando" data-sticker="cry" data-en-label="I’m crying"><img src="assets/duo-cry.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Un abrazo" data-sticker="hug" data-en-label="Sending a hug"><img src="assets/duo-hug.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Épico" data-sticker="fire" data-en-label="Epic"><img src="assets/duo-fire.svg" width="80" height="80" loading="lazy" alt=""></button></div>
     </div>
@@ -253,6 +259,12 @@
 </section>
 <section id="codigo" class="source wrap">
   <div>
+    <div class="contributors" aria-hidden="true">
+      <img loading="lazy" src="assets/duo-cool.svg" alt="" width="80" height="80">
+      <img loading="lazy" src="assets/duo-blush.svg" alt="" width="80" height="80">
+      <img loading="lazy" src="assets/duo-nervous.svg" alt="" width="80" height="80">
+      <svg viewBox="0 0 52 42"><path d="m16 6-13 15 12 11m21-24 13 10-12 14M31 2 20 40" stroke="currentColor" stroke-width="5"/></svg>
+    </div>
     <p class="eyebrow" data-en="Open source"><s></s>Código abierto</p>
     <h2><span data-en="Open from">Abierto de</span><br><span data-en="ear to ear.">oreja a oreja.</span></h2>
   </div>

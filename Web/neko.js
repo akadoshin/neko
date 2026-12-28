@@ -223,9 +223,27 @@
   function toggleOptions(open) {
     choose.setAttribute('aria-expanded',String(open))
     options.hidden=!open
+    if(open) placeOptions()
   }
-  menu.onclick=()=>toggleMenu(!links.classList.contains('open'))
-  choose.onclick=()=>toggleOptions(options.hidden)
+  function placeOptions(){
+    if(options.hidden)return
+    const rect=choose.getBoundingClientRect()
+    const above=rect.top-header.offsetHeight-18
+    const below=innerHeight-rect.bottom-18
+    options.classList.toggle('below',above<options.scrollHeight+2 && below>above)
+    options.style.maxHeight=Math.max(68,above,below)+'px'
+  }
+  menu.onclick=e=>{
+    toggleMenu(!links.classList.contains('open'))
+    if(!e.detail&&links.classList.contains('open'))nav[0].focus({preventScroll:true})
+  }
+  choose.onclick=e=>{
+    toggleOptions(options.hidden)
+    if(!options.hidden){
+      options.scrollTop=0
+      if(!e.detail)$('a',options).focus({preventScroll:true})
+    }
+  }
   document.addEventListener('click',e=>{
     if (!menu.contains(e.target)) toggleMenu(false)
     if (!choose.contains(e.target)) toggleOptions(false)
@@ -241,16 +259,21 @@
     if (links.classList.contains('open')) {toggleMenu(false); menu.focus()}
   })
   const nav=all('a',links)
+  const header=$('#header'),rail=$('.rail')
   let queued=false
   function currentSection() {
     queued=false
-    const line=$('#header').offsetHeight+Math.min(180,innerHeight*.27)
+    header.classList.toggle('scrolled',scrollY>24)
+    if(rail)rail.style.setProperty('--train',reduce.matches?'0px':Math.round(-Math.min(scrollY,innerHeight)*1.28)+'px')
+    placeOptions()
+    const line=header.offsetHeight+Math.min(180,innerHeight*.27)
     const active=nav.filter(a=>$(a.hash).getBoundingClientRect().top<=line).at(-1)
     nav.forEach(a=>a===active ? a.setAttribute('aria-current','location') : a.removeAttribute('aria-current'))
   }
   function onScroll() {if(!queued){queued=true;requestAnimationFrame(currentSection)}}
   addEventListener('scroll',onScroll,{passive:true})
   addEventListener('resize',onScroll)
+  reduce.addEventListener('change',onScroll)
   currentSection()
   const scenes=[
     ['home',
@@ -533,27 +556,14 @@
     if(location.hash==='#iphone')setup.open=true
   }
 
-  const header=document.querySelector('#header'),rail=document.querySelector('.rail')
-  const quiet=matchMedia('(prefers-reduced-motion:reduce)')
-  if(!rail)return
-  let scheduled=false
-  const travel=()=>{
-    scheduled=false
-    header.classList.toggle('scrolled',scrollY>24)
-    rail.style.setProperty('--train',quiet.matches?'0':Math.round(-Math.min(scrollY,innerHeight)*1.28)+'px')
-  }
-  travel()
-  window.addEventListener('scroll',()=>{if(!scheduled){scheduled=true;requestAnimationFrame(travel)}},{passive:true})
-  quiet.addEventListener('change',travel)
   if('IntersectionObserver' in window){
     const observer=new IntersectionObserver(entries=>{
       for(const e of entries)if(e.isIntersecting){
-        e.target.classList.add('just-in')
-        e.target.addEventListener('animationend',()=>e.target.classList.remove('just-in'),{once:true})
+        if(!reduce.matches)e.target.classList.add('just-in')
         observer.unobserve(e.target)
       }
     },{threshold:.06})
-    document.querySelectorAll('.concert,.sticker-stage,.platforms article,.source>div,.coffee-copy,.gallery-copy').forEach(e=>observer.observe(e))
+    document.querySelectorAll('.concert,.sticker-stage,.platforms article,.source>div,.coffee-copy,.gallery-copy,.showcase').forEach(e=>observer.observe(e))
   }
   const shift=document.querySelector('#shift')
   function loadNight(){
@@ -582,32 +592,52 @@
     loadNight()
     document.querySelector('.hero').classList.toggle('night-on')
     updateSceneLabel()
-    if(!quiet.matches&&shift.animate){
-      shift.animate([{rotate:'0deg'},{rotate:'360deg'}],{duration:670,easing:'cubic-bezier(.2,.84,.35,1)'})
+    if(!reduce.matches&&shift.animate){
+      const icon=$('svg'+(shift.getAttribute('aria-pressed')==='true'?':last-child':':first-child'),shift)
+      icon.animate([{rotate:'-65deg',scale:.5},{scale:1.13,offset:.63},{rotate:'0deg',scale:1}],{duration:480,easing:'ease-out'})
+      all('.sky-marks b').forEach((star,i)=>star.animate([{scale:1},{scale:.27,offset:.32},{scale:1.2,offset:.71},{scale:1}],{duration:640,delay:90*i}))
       document.querySelector('.wind').animate([{opacity:0,strokeDashoffset:'300'},{opacity:.7,offset:.2},{opacity:0,strokeDashoffset:'-1060'}],{duration:920})
     }
   }
-  const burst=document.querySelector('#burst')
-  let turn=0
-  for(const button of document.querySelectorAll('[data-sticker]')){
+  const burst=$('#burst'),duo=$('.duo-art',burst),shout=$('.shout',burst)
+  const stickers=all('[data-sticker]')
+  const tones={heart:'#ff9cc6',laugh:'#ffee5f',wow:'#c1a5ff',cry:'#82c7ff',hug:'#80efd4',fire:'#ffcf50'}
+  let turn=0,reactions=[]
+  function clearReactions(){
+    reactions.forEach(animation=>animation.cancel())
+    reactions=[]
+    burst.querySelectorAll('.pop').forEach(el=>el.remove())
+  }
+  reduce.addEventListener('change',clearReactions)
+  for(const button of stickers){
+    button.setAttribute('aria-pressed','false')
     button.onclick=()=>{
-      const photo=button.querySelector('img'),cat=burst.querySelector('img')
-      burst.querySelectorAll('.pop').forEach(el=>el.remove())
-      const reduced=quiet.matches||!cat.animate
-      if(!reduced)cat.animate([{rotate:'0deg'},{rotate:++turn%2?'6deg':'-6deg',scale:1.06},{rotate:'0deg'}],{duration:425,easing:'ease-out'})
-      for(let i=0;i<(reduced?1:7);i++){
+      clearReactions()
+      const photo=$('img',button)
+      stickers.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))
+      burst.style.setProperty('--tone',tones[button.dataset.sticker])
+      $('img',shout).src=photo.src
+      shout.hidden=false
+      if(reduce.matches||!duo.animate)return
+      const ease='cubic-bezier(.16,.87,.23,1)'
+      reactions.push(
+        duo.animate([{rotate:'0deg'},{rotate:++turn%2?'6deg':'-6deg',scale:1.06},{rotate:'0deg'}],{duration:425,easing:'ease-out'}),
+        shout.animate([{scale:.3,rotate:'-10deg'},{scale:1.1,rotate:'16deg',offset:.5},{scale:1,rotate:'10deg'}],{duration:460,easing:ease}),
+        $('.flash',burst).animate([{scale:.72,rotate:'-8deg'},{scale:1.1,offset:.52},{scale:1,rotate:'0deg'}],{duration:520,easing:ease})
+      )
+      for(let i=0;i<7;i++){
         const icon=photo.cloneNode()
         icon.className='pop'
         icon.setAttribute('aria-hidden','true')
         burst.append(icon)
-        if(reduced){setTimeout(()=>icon.remove(),1250);break}
-        const dx=(i-3)*96,dy=-175-(i%2)*90
+        const dx=(i-3)*90,dy=-198-(i%2)*98
         const motion=icon.animate([
           {opacity:0,transform:'scale(.25)'},{opacity:1,offset:.15},
           {transform:'translate('+dx+'%, '+dy+'%) rotate('+(i-3)*16+'deg) scale('+(i===3?1.7:1)+')',opacity:1,offset:.7},
           {transform:'translate('+dx*1.18+'%, '+(dy-50)+'%) scale(.61)',opacity:0}],
           {duration:920,delay:i*24,fill:'both',easing:'ease-out'})
-        motion.onfinish=()=>icon.remove()
+        reactions.push(motion)
+        motion.onfinish=()=>{icon.remove();motion.cancel()}
       }
     }
   }

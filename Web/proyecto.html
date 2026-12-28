@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101012">
+<meta name="theme-color" content="#141320">
 <title data-en="Neko — Source code, privacy and licenses">Neko — Código fuente, privacidad y licencias</title>
 <meta name="description" content="Accede al código de Neko, compila la app para Mac o iPhone y verifica las descargas. Consulta cómo se tratan tus datos y qué licencias usa el proyecto." data-en-content="Get the Neko source code, build the Mac or iPhone app and verify downloads. Read how Neko handles your data and which licenses the project uses.">
 <meta property="og:type" content="website">
@@ -18,13 +18,15 @@
 <meta property="og:locale:alternate" content="en_US" data-en-content="es_CO">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="neko.css">
-<link rel="preload" href="assets/lilita.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/barlow.woff2" as="font" type="font/woff2" crossorigin>
 <script defer src="config.js"></script>
 <link rel="stylesheet" href="assets/metrics.css">
+<link rel="stylesheet" href="assets/project.css">
 <script defer src="neko.js"></script>
 <script defer src="assets/metrics.js"></script>
 </head>
-<body>
+<body id="project">
+<a class="skip" href="#chapters" data-en="Skip to content">Ir al contenido</a>
 <header id="header"><div class="bar wrap">
 <a class="logo" href="index.html" aria-label="Volver a Neko" data-en-label="Back to Neko"><img src="assets/lockup.svg" alt="Neko" width="130" height="39"></a>
 <div class="end"><div class="language" role="group" aria-label="Idioma" data-en-label="Language" hidden>
@@ -33,35 +35,71 @@
       </div>
 <a class="cup-link" href="index.html#descargas" data-en="Back to downloads">Volver a descargas</a></div>
 </div></header>
-<main class="prose wrap">
+<main class="prose">
+<section class="project-cover" aria-labelledby="project-title">
+<div class="wrap">
+<div class="project-intro">
 <p class="eyebrow" data-en="Open source"><s></s>Código abierto</p>
-<h1 data-en="Contribute to Neko">Participa en Neko</h1>
-<p><span data-en="The Mac app, iPhone project, optional Watch Together server and this site share one repository. The">La app de Mac, el proyecto de iPhone, el servidor opcional de Ver juntos y esta web se desarrollan en el mismo proyecto. El</span> <a href="descargas/Neko-Fuente.zip" data-file="source" download data-en="source ZIP">ZIP del código fuente</a> <span data-en="contains the files, instructions and tests you need to work locally.">contiene los archivos para trabajar localmente, las instrucciones y las pruebas.</span></p>
-<p><a data-github hidden href="index.html#codigo" target="_blank" rel="noopener" data-en="Open the repository on GitHub ↗">Abrir el repositorio en GitHub ↗</a></p>
-<p><a data-issues hidden href="index.html#codigo" target="_blank" rel="noopener" data-en="Report an issue ↗">Informar de un problema ↗</a></p>
+<h1 id="project-title"><span data-en="Contribute">Participa</span> <span data-en="to Neko">en Neko</span>
+  <svg viewBox="0 0 80 70" aria-hidden="true">
+    <path fill="#ff7849" d="M29 12Q29 36 58 40 30 44 27 70 24 44 0 40 26 36 29 12Z"/>
+    <path fill="#fff6e7" d="M67 0Q67 13 80 15 66 16 65 32 64 17 50 15 65 14 67 0Z"/>
+  </svg>
+</h1>
+<p data-en="One repository for the Mac and iPhone apps, the optional Watch Together server and this website. The ZIP includes the source code, setup instructions and tests.">La app de Mac y iPhone, el servidor opcional de Ver juntos y esta web comparten repositorio. El ZIP incluye el código, las instrucciones y las pruebas.</p>
+<div class="project-actions">
+  <a href="descargas/Neko-Fuente.zip" data-file="source" download data-en="Download source (.zip)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-6-6 6 6 6-6M3 15l1 6 17-1v-5"/></svg>Descargar código (.zip)</a>
+  <a data-github hidden href="index.html#codigo" target="_blank" rel="noopener" data-en="View on GitHub">Ver en GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 19 5M8 6l12-2-1 12"/></svg></a>
+</div>
+</div>
+<div class="project-crew" aria-hidden="true">
+  <img src="assets/project-neko.svg" width="228" height="228" alt="">
+  <img src="assets/project-mochi.svg" width="160" height="160" alt="">
+  <img src="assets/project-mika.svg" width="218" height="218" alt="">
+  <svg viewBox="0 0 142 104" stroke-linejoin="round" stroke-linecap="round">
+    <path stroke="#18131b" stroke-width="25" d="M39 26 12 52 39 78 M86 14 57 90 M104 26 130 52 104 78"/>
+    <path stroke="#fff7eb" stroke-width="12" d="M39 26 12 52 39 78 M86 14 57 90 M104 26 130 52 104 78"/>
+  </svg>
+</div>
+</div>
+</section>
+<div id="chapters" class="wrap">
+<nav class="project-index" aria-label="Secciones del proyecto" data-en-label="Project sections">
+  <a href="#contribuir" data-en="Contribute"><i aria-hidden="true">01</i>Contribuir</a>
+  <a href="#verificar" data-en="Verify"><i aria-hidden="true">02</i>Verificar</a>
+  <a href="#privacidad" data-en="Privacy"><i aria-hidden="true">03</i>Privacidad</a>
+  <a href="#licencias" data-en="Licenses"><i aria-hidden="true">04</i>Licencias</a>
+</nav>
+<div class="project-text">
 <h2 id="contribuir" data-en="How to contribute">Cómo contribuir</h2>
 <ol>
 <li><span data-en="Unzip the source and open">Descomprime el código y abre</span> <b>README.md</b><span data-en=". On an Apple Silicon Mac, run">. Para Mac con Apple Silicon ejecuta</span> <code>./build.command</code> <span data-en="from the project root. For iPhone, open">desde la carpeta raíz. Para iPhone abre</span> <b>Neko.xcodeproj</b> <span data-en="in Xcode, select a simulator and press ⌘R.">en Xcode, elige un simulador y pulsa ⌘R.</span></li>
 <li data-en="Start with a small change. Fix a VoiceOver label, improve a filter or add a question that Mika misunderstood.">Prueba una mejora pequeña. Puedes corregir una etiqueta para VoiceOver, mejorar un filtro o añadir una pregunta que Mika haya interpretado mal.</li>
 <li><span data-en="Follow the steps in">Comprueba tu cambio con los pasos de</span> <b>CONTRIBUTING.md</b><span data-en=". Include your device, version, expected result and actual result. Use a test profile and leave out keys, private data and room invitations.">. Incluye el dispositivo, la versión, el resultado esperado y el resultado observado. Usa un perfil de prueba y omite claves, datos privados e invitaciones a salas.</span></li>
 </ol>
+<p><a data-issues hidden href="index.html#codigo" target="_blank" rel="noopener" data-en="Report an issue ↗">Informar de un problema ↗</a></p>
 <h2 id="verificar" data-en="Verify your download">Verifica tu descarga</h2>
 <p><span data-en="Download the">Descarga el archivo de</span> <a data-file="hashes" href="descargas/SHA256SUMS.txt" data-en="SHA-256 checksums">sumas SHA-256</a> <span data-en="and the DMG into the same folder. Open that folder in Terminal and run">y el DMG en la misma carpeta. En Terminal, abre esa carpeta y ejecuta</span> <code>shasum -a 256 Neko-*-Mac.dmg</code><span data-en=". For ZIP or IPA files, substitute the filename. The resulting string must match the one listed for your file. If it differs, discard the download.">. Para un ZIP o IPA, sustituye el nombre. La cadena que aparece debe coincidir con la que acompaña a ese archivo. Si es distinta, descarta la descarga.</span></p>
 <p><a href="index.html#instalar-mac" data-en="Check the Mac DMG or ZIP in your browser and follow the installation guide →">Verifica el DMG o ZIP para Mac en tu navegador y sigue la guía de instalación →</a></p>
 <h2 id="privacidad" data-en="Privacy">Privacidad</h2>
+<h3 data-en="Website analytics">Estadísticas del sitio</h3>
 <p data-en="Google Analytics is optional. If you accept, Google receives the page and language, browser and device information, and actions such as opening the gallery, using the guide or clicking a download. Download clicks do not confirm installations. We do not send your Neko profile, search terms, watch history or the contents of files you check here.">Google Analytics es opcional. Si aceptas, Google recibe la página y el idioma, datos del navegador y del dispositivo, y acciones como abrir la galería, usar la guía o pulsar un enlace de descarga. Los clics de descarga no confirman instalaciones. No enviamos tu perfil de Neko, búsquedas, historial de reproducción ni el contenido de los archivos que verificas aquí.</p>
 <p data-en="This site remembers your choice for 180 days. Analytics cookies last up to 90 days. You can change your choice at any time. Turning analytics off clears those cookies and stops future measurement. We respect Do Not Track and Global Privacy Control. We do not use these events for advertising.">Este sitio recuerda tu decisión durante 180 días. Las cookies de estadísticas duran hasta 90 días. Puedes cambiar tu decisión cuando quieras. Al desactivar las estadísticas se eliminan esas cookies y se detienen las mediciones futuras. Respetamos las señales Do Not Track y Global Privacy Control. No usamos estos eventos para publicidad.</p>
 <button type="button" data-privacy hidden></button>
 <p><a href="https://policies.google.com/technologies/partner-sites" data-en="How Google uses data from partner sites">Cómo usa Google los datos de los sitios asociados</a></p>
+<h3 data-en="Hosting and contributions">Alojamiento y aportes</h3>
 <p data-en="This site serves its own fonts, illustrations and screenshots. It stores your language choice in your browser. Cloudflare checks whether the GitHub Sponsors profile accepts donations without forwarding your details to GitHub. The payment provider handles the contribution. Neko never asks for your card or bank details. The hosting provider may log requests. If you follow an external link, the destination’s own terms apply.">Esta web carga tipografías, ilustraciones y capturas desde el propio sitio. Tu navegador guarda el idioma que eliges. El sitio consulta si el perfil de GitHub Sponsors admite aportes. Cloudflare hace la consulta sin reenviar tus datos a GitHub. La plataforma de pago procesa el aporte. Neko nunca te pide datos bancarios ni de tarjeta. El proveedor del alojamiento puede registrar solicitudes. Si eliges un enlace externo, el servicio de destino aplica sus propias condiciones.</p>
+<h3 data-en="Your profile and library">Tu perfil y tu biblioteca</h3>
 <p data-en="Neko keeps your library on your device. If you enable profile sync, the server receives an encrypted copy of your preferences, list and progress. Your recovery key stays in Keychain. Videos, chats, credentials and adult titles stay out of the copy. In Account and Sync, you can delete your account or disconnect one profile. Neko uses external sources for catalogs, covers, ratings and video. Some providers include adult content. Others require a subscription or restrict availability by region.">Neko conserva tu biblioteca en el dispositivo. Si activas la sincronización de un perfil, el servidor recibe una copia cifrada de tus preferencias, lista y progreso. La clave de recuperación se guarda en el llavero. Los vídeos, los chats, las credenciales y los títulos para adultos quedan fuera de la copia. Desde Cuenta y sincronización puedes borrar la cuenta o desconectar solo un perfil. Consulta fuentes externas para obtener catálogos, portadas, valoraciones y vídeo. Algunos proveedores incluyen contenido para adultos y otros requieren suscripción o limitan la disponibilidad según la región.</p>
 <p data-en="When you copy or share a friend link, anyone with it can see the profile name and avatar you shared. Messaging apps may cache a preview. Change your friend ID to revoke the link. Your watch history and lists stay private. Invitation pages do not load analytics.">Cuando copies o compartas un enlace de amistad, cualquiera que lo reciba podrá ver el nombre y el avatar que compartiste. Las apps de mensajería pueden conservar la vista previa. Cambia tu ID de amigo para invalidar el enlace. Tu historial y tus listas siguen siendo privados. Las páginas de invitación no cargan analítica.</p>
+<h3 data-en="Search and Mika">Búsqueda y Mika</h3>
 <p data-en="Neko distributes a shared index of related titles, trends and release dates. Search matches your clues on your device. Mika can also use Apple Intelligence when available.">Neko distribuye un índice común de afinidades, tendencias y calendario. El buscador compara tus pistas en tu dispositivo. Mika también puede usar Apple Intelligence cuando está disponible.</p>
 <p><b data-en="Mika’s online analysis is on by default.">El análisis en línea de Mika está activo por defecto.</b> <span data-en="Use it without signing up or configuring API keys. To turn it off, open">Puedes usarlo sin registrarte ni configurar claves de API. Para desactivarlo, abre</span> <b data-en="My Profile → Mika and My Privacy → Online Analysis">Mi perfil → Mika y mi privacidad → Análisis en línea</b><span data-en=". The local catalog remains available.">. El catálogo local sigue disponible.</span></p>
 <p data-en="For eligible online requests, your current question and the necessary public listings travel over a TLS-encrypted connection. Neko’s server can read them and automatically selects an OpenAI or Anthropic model to process them. The app leaves out credentials, previous chats, lists and viewing history. Keep personal information out of your questions.">Cuando una consulta admite análisis en línea, la pregunta actual y las fichas públicas necesarias viajan por una conexión cifrada con TLS. El servidor de Neko puede leerlas y elige automáticamente un modelo de OpenAI o Anthropic para procesarlas. La app no adjunta al análisis tus credenciales, chats anteriores, listas ni historial de reproducción. Evita incluir datos personales en tus preguntas.</p>
 <p><span data-en="The server groups identical requests and may reuse the answer from memory within your active profile for up to 30 minutes. See the data retention policies of">El servidor agrupa solicitudes idénticas y puede reutilizar la respuesta en memoria dentro de tu perfil activo durante un máximo de 30 minutos. Los proveedores tienen sus propias condiciones de conservación de datos. Consulta las de</span> <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI</a> <span data-en="and">y</span> <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic</a>.</p>
 <p data-en="Guests get up to 8 analyses per installation each day. Link an account for up to 40 a day shared across all your profiles and devices. The allowance resets at midnight in Colombia.">Como invitado tienes hasta 8 análisis diarios por instalación. Si vinculas una cuenta, dispones de hasta 40 al día entre todos tus perfiles y dispositivos. El cupo se renueva a medianoche, hora de Colombia.</p>
 <p data-en="For an episode recap, Neko checks the episode number and edition with Tenrai. The model receives that episode’s public synopsis. Your progress and preferences are applied on your device.">Para recordar un episodio, Neko consulta el número y la edición en Tenrai. El modelo recibe la sinopsis pública de ese episodio. Tu progreso y tus preferencias se aplican en tu dispositivo.</p>
+<h3 data-en="Household and Watch Together">Hogar y Ver juntos</h3>
 <p data-en="One key unlocks all eight household profiles. To add a friend, use a one-time code, QR image or link. Keep your key private. Neko stores your social connections, shared lists, votes and joint positions. Deleting the account removes its synced profiles and relationships.">Una clave da acceso a los ocho perfiles del hogar. Para añadir amistades, usa un código de un uso, una imagen QR o un enlace. Guarda tu clave en privado. Neko almacena tus vínculos, listas compartidas, votos y puntos de reanudación en común. Eliminar la cuenta borra sus perfiles sincronizados y sus vínculos.</p>
 <p data-en="Private pairs exchange encrypted chat and controls. In groups and remote-control sessions, Neko can read playback events and temporary messages. Each remote player accesses its own video. When sharing a screen, guests decide whether to record progress.">Las parejas en sala privada intercambian mensajes y controles cifrados. En grupos y sesiones con mando remoto, Neko puede leer las acciones de reproducción y los mensajes temporales. A distancia, cada reproductor accede a su propio vídeo. Al compartir pantalla, cada invitado decide si guarda su avance.</p>
 <h2 id="licencias" data-en="Licenses and credits">Licencias y créditos</h2>
@@ -70,4 +108,6 @@
 <p><span data-en="The fonts are distributed with their SIL Open Font License 1.1 files for">Las tipografías se incluyen con sus licencias SIL Open Font License 1.1,</span> <a href="assets/Lilita-LICENSE.txt">Lilita One</a>, <a href="assets/Barlow-LICENSE.txt">Barlow Condensed</a> <span data-en="and">e</span> <a href="assets/Inter-LICENSE.txt">Inter</a>.</p>
 <p><span data-en="Sources for the index and multilingual model include anime-offline-database, Anime Dataset 2023 and Model2Vec. For attribution and applicable terms, see">El índice y el modelo multilingüe utilizan, entre otras fuentes, anime-offline-database, Anime Dataset 2023 y Model2Vec. En el archivo de código encontrarás</span> <b>THIRD_PARTY.md</b>, <b>Resources/NekoIndex.LICENSE</b> <span data-en="and">y</span> <b>Resources/NekoMulti.LICENSE</b> <span data-en="in the source archive.">con las atribuciones y condiciones aplicables.</span></p>
 <a class="text-link" href="index.html" data-en="← Back to Neko">← Volver a Neko</a>
+</div>
+</div>
 </main></body></html>
