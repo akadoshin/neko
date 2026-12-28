@@ -47,6 +47,7 @@
   }
   globalThis.exercise=op=>{
     if(op==='toggle')q('.np-play').click()
+    if(op==='pauseSeek'){q('.np-play').click();seek(12)}
     if(op==='seek')seek(12)
     if(op==='stall')seek(52)
     if(op==='undoSeek')seek(19)

@@ -81,6 +81,7 @@ struct DuoClock:Codable {
     var speed:Double
     var paused:Bool
     var force=false
+    var commandID:UUID?
     var valid:Bool {(0...86400).contains(seconds) && Self.rates.contains(speed)}
 }
 
@@ -201,6 +202,13 @@ private struct DuoPacket:Codable {
     private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0,lastPeerAnimation=0.0
     private var clockTime=0.0
     private var target=DuoClock(seconds:0,speed:1,paused:true)
+    // Local transport controls take effect before the host's round trip. Keep
+    // only the newest request and never wait beyond the relay's response window.
+    private var pending:(clock:DuoClock,sent:Double)?
+    private var requested:DuoClock? {
+        guard let pending,now-pending.sent<5 else{return nil}
+        return pending.clock
+    }
     private var now:Double {ProcessInfo.processInfo.systemUptime}
     private var lag:Double {min(0.5,Double(latency ?? 0)/2000)}
     var matches:Bool {
@@ -439,7 +447,7 @@ private struct DuoPacket:Codable {
         if action=="duoAction" {
             guard active, !ended, matches,let seconds=d["seconds"] as? Double,let speed=d["speed"] as? Double,
                   d["paused"] is Bool,let type=d["type"] as? String,["rate","seek","pause","play"].contains(type) else{return}
-            let intent=type=="pause" ? true:type=="play" ? false:paused
+            let intent=type=="pause" ? true:type=="play" ? false:(requested?.paused ?? paused)
             command(.init(seconds:seconds,speed:speed,paused:intent,force:type=="seek"))
             return
         }
@@ -655,6 +663,7 @@ private struct DuoPacket:Codable {
         apply(.init(seconds:sample.position,speed:sample.speed,paused:true))
     }
     private func resetSync(){
+        pending=nil
         stopLaunch()
         autoPrepared=false
         if active || countdown>0 {hold()}
@@ -697,6 +706,7 @@ private struct DuoPacket:Codable {
         }
     }
     private func activate(_ clock:DuoClock){
+        pending=nil
         if advancing {
             if nextNumber==nil {marathon=false}
             clearAdvance()
@@ -715,6 +725,7 @@ private struct DuoPacket:Codable {
         var state=target
         if playingTogether {state.seconds=min(offer?.duration ?? 86400,state.seconds+max(0,now-clockTime)*state.speed)}
         state.force=false
+        state.commandID=nil
         return state
     }
     // Freeze on the starved screen's media position. A late wait packet from
@@ -735,20 +746,26 @@ private struct DuoPacket:Codable {
         let position=min(sample.duration,clock.seconds + (stop || host ? 0:lag*clock.speed))
         display?(["kind":"sync","seconds":position,"paused":stop,"speed":clock.speed,"force":clock.force,"identity":sample.identity])
     }
-    private func broadcast(force:Bool,local:Bool){
+    private func broadcast(force:Bool,local:Bool,reply:UUID?=nil){
         var state=timeline()
         state.force=force
+        state.commandID=reply
         lastUpdate=now
         if local {apply(state)}
         send(.init(.state,ticket:ticket,clock:state))
     }
     private func command(_ clock:DuoClock){
         guard active,matches,clock.valid,clock.seconds<=(offer?.duration ?? 0)+3 else{return}
-        if host {setTarget(clock);broadcast(force:clock.force,local:true)}
-        else {send(.init(.control,ticket:ticket,clock:clock))}
+        if host {setTarget(clock);broadcast(force:clock.force,local:true,reply:clock.commandID)}
+        else {
+            var request=clock
+            request.commandID=UUID()
+            pending=(request,now)
+            send(.init(.control,ticket:ticket,clock:request))
+        }
     }
     func togglePlayback(){
-        var clock=timeline()
+        var clock=requested ?? timeline()
         clock.paused.toggle()
         command(clock)
     }
@@ -763,11 +780,12 @@ private struct DuoPacket:Codable {
     }
     func returnTo(_ note:DuoNote){
         guard canReturn(to:note),let at=note.at else{return}
-        command(.init(seconds:Double(at),speed:target.speed,paused:paused,force:true))
+        let state=requested ?? target
+        command(.init(seconds:Double(at),speed:state.speed,paused:state.paused,force:true))
     }
     func takeBreak(){
         guard active else{return}
-        if !paused {togglePlayback()}
+        if !(requested?.paused ?? paused) {togglePlayback()}
         chat(NekoLanguage.text("Let's take a break. Be right back."))
     }
     func chat(_ text:String){
@@ -897,6 +915,13 @@ private struct DuoPacket:Codable {
                 if host,let state=p.clock {command(state)}
             case .state:
                 if !host,active,matches,let state=p.clock {
+                    if let request=requested,state.commandID != request.commandID {
+                        // Older hosts do not echo command IDs. Accept their
+                        // matching reply but ignore a stale heartbeat.
+                        guard state.commandID==nil,state.paused==request.paused,state.speed==request.speed,
+                              !request.force || (state.force && abs(state.seconds-request.seconds)<0.5) else{return}
+                    }
+                    pending=nil
                     setTarget(state)
                     apply(state)
                 }

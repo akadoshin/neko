@@ -16,6 +16,8 @@ The default input is an 85-second generated motion pattern with frame numbers, e
 
 ## What the results measure
 
+The server runs locally by default. Set `NEKO_CROSS_RELAY=managed` to route the encrypted playback controls through Neko's public WebSocket relay. The video, test accounts, invitations and profile storage still use the local fixture and Worker. The test sends a pause and a seek in the same JavaScript turn, before either client could receive an acknowledgement.
+
 - The local fixture supplies one episode record and the embed page. The player, room transport, progress tracker and account encryption are the app's own code. Both WebViews decode independent streams. The iPhone submits telemetry to the test driver through its simulator sandbox.
 - Two clocks are compared in each playback window. One uses the media element's current position and the other uses the timestamp of the most recently presented frame. Samples are adjusted for the elapsed time between measurements. The report includes p95 drift and seek convergence times. It excludes stale snapshots and requires new frames to be presented on each side.
 - The fixture withholds actual HTTP response bytes beyond an MP4 sample near second 34. The fast peer seeks to second 52. Playback must wait for the blocked peer, recover after release and present frames near the requested time. By default the blocked client is the Mac. Set `NEKO_CROSS_DELAY=phone` to reverse the test.

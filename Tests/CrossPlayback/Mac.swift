@@ -109,9 +109,15 @@ extension Screen{
         }
         try await guest("toggle")
         try await until("Pause from phone"){x,y in x.paused && y.paused && !x.seeking && !y.seeking}
-        try await guest("seek")
-        try await until("Paused seek from phone"){x,y in
+        try await eval("exercise('toggle')")
+        try await until("Both players resume before the rapid controls"){x,y in x.running && y.running}
+        try await guest("pauseSeek")
+        try await until("Immediate pause and seek from phone"){x,y in
             x.paused && y.paused && abs(x.seconds-12)<0.2 && abs(y.seconds-12)<0.2 && !x.seeking && !y.seeking
+        }
+        try await sleep(450)
+        try await until("No delayed reply undoes the guest pause",limit:1){x,y in
+            self.room.paused && x.paused && y.paused && abs(x.seconds-12)<0.2 && abs(y.seconds-12)<0.2
         }
         try await eval("exercise('toggle')")
         let delayPhone=ProcessInfo.processInfo.environment["NEKO_CROSS_DELAY"]=="phone"

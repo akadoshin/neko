@@ -4,6 +4,9 @@ umask 077
 cd "${0:A:h}/../.."
 sim=${NEKO_SIMULATOR:?Set NEKO_SIMULATOR to an iPhone simulator UDID}
 export NEKO_CROSS_DELAY=${NEKO_CROSS_DELAY:-mac}
+export NEKO_CROSS_RELAY=${NEKO_CROSS_RELAY:-local}
+[[ "$NEKO_CROSS_RELAY" == local || "$NEKO_CROSS_RELAY" == managed ]] || { echo 'Relay must be local or managed';exit 1; }
+export SIMCTL_CHILD_NEKO_CROSS_RELAY="$NEKO_CROSS_RELAY"
 [[ "$NEKO_CROSS_DELAY" == mac || "$NEKO_CROSS_DELAY" == phone ]] || { echo 'Delay must be mac or phone';exit 1; }
 api=8784
 web=8785

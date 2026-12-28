@@ -60,7 +60,8 @@ final class TestWindow:NSWindow{
         address=URL(string:"http://127.0.0.1:\(web)/?\(tag)")!
         profile=["name":tag,"avatar":1,"color":2]
         page=WKWebView(frame:.zero,configuration:config)
-        room=DuoRoom(testRelay:"ws://127.0.0.1:\(api)/v1/duo")
+        room=ProcessInfo.processInfo.environment["NEKO_CROSS_RELAY"]=="managed" ?
+            DuoRoom() : DuoRoom(testRelay:"ws://127.0.0.1:\(api)/v1/duo")
         transport=TogetherTransport(room:room,endpoint:URL(string:"http://127.0.0.1:\(api)/v1/social")!)
         accountURL=URL(string:"http://127.0.0.1:\(api)/v1/account")!
         account=NekoAccount(defaults:defaults,url:accountURL,directory:storage,service:suite)

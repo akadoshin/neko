@@ -366,10 +366,18 @@ import Foundation
         try await until("The other person can resume playback") {
             host.playingTogether && guest.playingTogether && a.stopped == false && b.stopped == false
         }
-        b.action("pause", 53, paused: true)
-        try await until("The guest can also pause") {
-            host.paused && guest.paused && a.stopped == true && b.stopped == true && a.time == 53
+        b.action("pause", 49, paused: true)
+        b.action("seek", 53, paused: true)
+        try await until("A guest seek sent before the pause reply stays paused") {
+            host.paused && guest.paused && a.stopped == true && b.stopped == true && a.time == 53 && b.time == 53
         }
+        b.action("play", 53)
+        b.action("seek", 64)
+        try await until("A guest seek sent before the play reply keeps playing") {
+            host.playingTogether && guest.playingTogether && abs(a.time-64)<0.1 && abs(b.time-64)<0.2
+        }
+        b.action("pause",64,paused:true)
+        try await until("The guest can also pause") {host.paused && guest.paused}
         b.action("seek", 412, paused: true)
         try await until("Guest seek preserves pause and forces position") {
             a.forced && b.forced && a.time == 412 && b.time == 412 && host.paused && guest.paused
