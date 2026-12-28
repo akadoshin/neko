@@ -822,6 +822,10 @@
 
     function setMode(value) {
       if(value!=='media'){output.close();cancelDownload()}
+      if(value==='loading'&&disconnected()){
+        loadText.textContent=uiText('Parece que no tienes conexión.');
+        if(!video)retryOnline=true;
+      }
       clearTimeout(stallTimer);
       if (value === 'loading') stallTimer = setTimeout(()=>{
         if (!disposed && mode==='loading'&&!disconnected())loadText.textContent=uiText('Esperando el vídeo…');
@@ -857,6 +861,10 @@
       clearTimeout(waitTimer);
       if (value) {
         if(mode==='media'){suspendPrefetch(true);stopAdvance()}
+        if(disconnected()){
+          stalledText.textContent=uiText('Parece que no tienes conexión.');
+          stalledText.hidden=false;
+        }
         deadline = activeTime() + (mode==='loading'?28000:42000);
         stalledSince=activeTime();
         waitTimer = setTimeout(() => {
@@ -905,7 +913,7 @@
       } else if (restore) {
         (settingsTrigger?.offsetWidth ? settingsTrigger : gear).focus({ preventScroll: true });
       }
-      if (!value && deferredError) failed();
+      if(!value)resumeRecovery();
       showUI();
     }
 
@@ -1581,6 +1589,7 @@
         return;
       }
       api.discard?.();
+      retryOnline=disconnected()&&!invalid&&!!(video||currentKey||mode==='loading');
       if(opened||document.hidden){
         deferredError=true;
         clearTimeout(retryTimer);
@@ -1588,7 +1597,6 @@
       }
       deferredError=false;
       if(recover())return;
-      retryOnline=disconnected()&&!invalid&&!!(video||currentKey);
       if(navigator.onLine!==false)endAttempt(true);
       if(fallback())return;
       clearTimeout(retryTimer);
@@ -1647,6 +1655,7 @@
     function bind(media) {
       if (media === video || disposed || invalid) return;
       if(wrong(media)){rejectMovie(media);return}
+      retryOnline=false;
       unbind();
       video = media;
       const doc = video.ownerDocument;
@@ -2092,12 +2101,22 @@
     });
     watch(window,'neko-network-policy',trackNext);
     watch(window, 'pagehide', () => {report(true);endAttempt()});
+    function resumeRecovery(){
+      if(document.hidden||opened||disposed||delegating||mode==='ended')return;
+      if(retryOnline&&!disconnected()){
+        retryOnline=deferredError=false;
+        loadEpisode();
+      }else if(deferredError)failed();
+    }
     function networkChanged(){
       updateClock();
       if(offline||disposed||delegating||mode==='ended')return;
       if(disconnected()){
         suspendPrefetch(true);
-        if(mode==='loading')loadText.textContent=uiText('Parece que no tienes conexión.');
+        if(mode==='loading'){
+          loadText.textContent=uiText('Parece que no tienes conexión.');
+          if(!video)retryOnline=true;
+        }
         stalledText.textContent=uiText('Parece que no tienes conexión.');
         if(waiting)stalledText.hidden=false;
         return;
@@ -2107,10 +2126,8 @@
       if(document.hidden||opened)return;
       // A terminal transport error needs a fresh element. If WebKit still
       // has a usable stream, keep its buffered ranges and the user's pause.
-      if(retryOnline&&mode==='error'){
-        retryOnline=false;
-        loadEpisode();
-      }else if(mode!=='error')checkFrame();
+      if(retryOnline||deferredError)resumeRecovery();
+      else if(mode!=='error')checkFrame();
     }
     watch(window,'offline',networkChanged);
     watch(window,'online',networkChanged);
@@ -2123,8 +2140,7 @@
         attempt.pause();
         return;
       }
-      if(deferredError&&!opened)failed();
-      else if(retryOnline)networkChanged();
+      if(deferredError||retryOnline)resumeRecovery();
       else if(started&&video&&!video.paused&&!video.seeking&&video.readyState>=3)attempt.play();
     });
     window.addEventListener('keydown', event => {

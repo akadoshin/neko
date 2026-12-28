@@ -52,6 +52,10 @@ function sendSynthetic(frame,type,changes={}){
 Object.defineProperty(HTMLIFrameElement.prototype,'src',{
     set(path){
       if(!this.matches('.np-episode,.neko-buffer'))throw Error('Unexpected frame')
+      if(config.blankFrame){
+        this.srcdoc='<!DOCTYPE html><body></body>'
+        return
+      }
       if(config.hl){
         const host=new URL(path).hostname.split('.')[0].toUpperCase()
         this.dataset.testHost=host

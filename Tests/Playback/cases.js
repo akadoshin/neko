@@ -1185,4 +1185,24 @@ async function testRecovery(){
         signal(true)
         assert(media()===next,'Duplicate online event restarted playback')
     })
+    await test('Closing settings completes a deferred reconnect without rejecting the route',async()=>{
+        run();await ready('A')
+        const v=media()
+        q('.np-settings').click()
+        signal(false)
+        v.dispatchEvent(new Event('error'))
+        signal(true)
+        assert(!hidden()&&media()===v,'Reconnected under the open settings panel')
+        q('.np-close').click()
+        await ready('A')
+        assert(media()!==v&&!clicks.length,'Reconnect was lost or penalized the route')
+    })
+    await test('Opening a new episode without a connection retries its silent iframe on return',async()=>{
+        run({},{online:false,blankFrame:true})
+        await delay(120)
+        assert(mode()==='loading'&&q('.np-player').textContent.includes('Parece que no tienes conexión.'),'Missing offline state')
+        config.blankFrame=false
+        signal(true)
+        await ready('A')
+    })
 }
