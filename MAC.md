@@ -1,4 +1,4 @@
-# Neko 10.18.0 for Mac
+# Neko 10.19.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 

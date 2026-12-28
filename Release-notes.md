@@ -1,3 +1,10 @@
+# Neko 10.19.0
+
+- **Optional live counts** let you share whether this device is active or playing video. You can join on Home or in **Preferences → Privacy**. The new option starts off, including for people who already share daily totals.
+- **Playback reporting** counts video that actually advances, including mini player playback. Pauses, buffering and jumps do not count as playback. The temporary session code is separate from daily analytics. No title, profile or account is included.
+- **Service monitoring** now flags outdated calendar and trend data even when the server responds normally. Neko keeps the last valid publication while attempting recovery.
+- **Installation** uses signed updates on Mac with a local signature and no Apple notarization. The iPhone IPA still requires personal signing.
+
 # Neko 10.18.0
 
 - **Optional analytics** lets you share usage and playback quality counters for the current device. Choose on Home or change your mind in **Preferences → Privacy**. Sharing is off until you opt in. Turning it off also requests deletion.
