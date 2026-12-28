@@ -1,4 +1,4 @@
-# Neko 10.20.1 for Mac
+# Neko 10.21.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -7,6 +7,12 @@ Neko is an independent client for [JKAnime](https://jkanime.net/), [AnimeAV1](ht
 ## First launch
 
 Verify the downloaded DMG, open it, drag Neko into Applications and eject the disk image. Launch Neko from Applications. The ZIP contains the same app. Use the [illustrated guide](https://neko.akadoshingames.co/en/#instalar-mac) or [video walkthrough](https://neko.akadoshingames.co/en/#video-mac). If Apple could not verify Neko, [jump to the warning](https://neko.akadoshingames.co/en/#aviso-mac). The release uses a local signature and lacks Apple notarization. Stop if the file differs, you are unsure of its origin, or macOS reports damage or malware.
+
+### TV playback components
+
+The Mac download includes a separate executable built from [FFmpeg](https://ffmpeg.org/) under LGPL 2.1 or later, with [dav1d](https://code.videolan.org/videolan/dav1d) under the BSD license. No additional installation is required. For the corresponding source archives, license texts and build instructions, open the app package and look in **Contents/Resources/Converter**. The helper uses system frameworks for H.264 encoding. The TV receives a temporary local URL restricted to its address. Treat the local network as trusted.
+
+When building from source, install the developer prerequisites with `brew install meson ninja pkgconf` and run `./build.command`. The initial build downloads and checks both pinned archives. To rebuild the standalone converter from the included sources, set `NEKO_MEDIA_CACHE` to a writable directory containing the two archives and run `bash build.sh /path/to/output` on Apple silicon. The executable is written under Helpers.
 
 ## Neko account
 
@@ -55,6 +61,7 @@ The macOS tests use Swift, ffmpeg and Python 3 in temporary folders. Run `Tests/
 
 During playback, click the Cast icon or press **⌘⇧T**. You can also cast from the mini player and Mac panels. Neko waits for you to choose a destination.
 
+- **Direct playback.** With a compatible UPnP AV renderer on the same private network, select the TV in Neko. Allow local network access and approve the Mac on the TV if prompted. The Mac prepares a compatible stream in the background. Leave Neko running and keep the Mac awake. Use Back to browse while watching. The remote shows the TV, episode, playback time, available buffer and transport controls. Skipping far ahead may require a short wait. Chapter controls need a matching episode in the same language. Choose Stop or Return to Mac before quitting. Some sources cannot be sent to another device.
 - **Video AirPlay** appears when a video element supports the WebKit picker and provides a compatible source. Choose the device in the macOS picker. To stop, reopen it and select your Mac. The receiver must support the source. For embedded viewers controlled through messages or for videos that cannot transfer directly, choose another display. When sending only the video, reactions and subtitle overlays may stay on your Mac.
 - **Extended display.** Connect your TV via HDMI or use Control Center → Screen Mirroring to choose a compatible device and extend your desktop. You can also connect an iPad via Sidecar. Select the destination in Neko. The same window fills that display. Your Mac keeps the remote, Watch Together chat and timer. The corner button minimizes the remote. Press **⌘⇧T** to expand it again. Choose **Return to Mac** or press **⌥⌘T** to restore the window. If the sound stays on the computer, select **Sound output**.
 - **Google Cast.** Open the local view in Chrome and choose the Neko window. Check the image, then use Chrome's menu to cast that tab to Chromecast or Google TV. Select **Video only**. Everything visible in the selected window will appear on the TV. The page requests video without audio and records no file. Sound stays on your Mac. To finish, stop capture in the tab and casting in Chrome. Chrome and macOS manage permissions and availability. Some protected videos may appear black.

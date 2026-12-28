@@ -272,6 +272,59 @@
     </div>
   </div>
 </section>
+<section class="handoff" id="pantallas" aria-labelledby="handoff-title">
+  <div class="wrap">
+    <div class="handoff-copy">
+      <p class="eyebrow"><s></s><span data-en="Neko controls">Controles de Neko</span></p>
+      <h2 id="handoff-title"><span data-en="Your show.">Tu serie.</span><br><em data-en="Your screen.">Tu pantalla.</em></h2>
+      <div class="handoff-options" role="group" aria-label="Ver funciones por dispositivo" data-en-label="Preview features by device">
+        <button type="button" data-scene="tv" aria-controls="scene-tv" aria-pressed="true">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23V6L29 5v17H15M12 27h10M3 13q10 0 10 10m-10-5q5 0 5 5m-5 0h.2"/></svg>
+          <span data-en="Living room TV">Televisor</span>
+        </button>
+        <button type="button" data-scene="mac" aria-controls="scene-mac" aria-pressed="false"><svg aria-hidden="true"><use href="#laptop"/></svg><span>Mac</span></button>
+        <button type="button" data-scene="phone" aria-controls="scene-phone" aria-pressed="false"><svg aria-hidden="true"><use href="#phone"/></svg><span>iPhone</span></button>
+      </div>
+      <div class="handoff-text" aria-live="polite">
+        <div id="scene-tv">
+          <h3 data-en="The episode goes on the TV. Your desktop stays private.">El episodio en la tele. Tu escritorio en privado.</h3>
+          <p data-en="On Mac, open Cast with ⇧⌘T and pick a compatible DLNA TV on your Wi-Fi. Browse Neko while it plays. Keep your Mac awake and Neko open.">En Mac, abre Transmitir con ⇧⌘T y elige un televisor DLNA compatible en tu wifi. Puedes seguir explorando Neko. Mantén el Mac despierto y la app abierta.</p>
+          <small data-en="Some videos need conversion. Start time depends on the source and your Mac.">Algunos vídeos necesitan conversión. El tiempo de inicio depende de la fuente y de tu Mac.</small>
+        </div>
+        <div id="scene-mac" hidden>
+          <h3 data-en="A remote that fits on your desktop">Un mando en tu escritorio</h3>
+          <p data-en="Open the desktop panel with ⇧⌘E or use the menu bar. Pause, skip ten seconds or check how much time is left. Switch to the mini player to keep watching above another window.">Abre el panel de escritorio con ⇧⌘E o usa la barra de menús. Pausa, salta diez segundos o consulta cuánto falta. Con el minirreproductor puedes seguir viendo el vídeo sobre otra ventana.</p>
+        </div>
+        <div id="scene-phone" hidden>
+          <h3 data-en="One tap back to your episode">Vuelve al episodio en un toque</h3>
+          <p data-en="Add the Neko widget to your Home Screen or Lock Screen. The medium widget opens Mika, Explore and Downloads. Control iPhone playback from Live Activities and Dynamic Island on supported models.">Añade el widget de Neko al inicio o a la pantalla bloqueada. El tamaño mediano incluye Mika, Explorar y Descargas. Controla la reproducción del iPhone desde las Actividades en vivo y la Dynamic Island en modelos compatibles.</p>
+        </div>
+      </div>
+    </div>
+    <div class="handoff-art" data-device="tv" aria-hidden="true">
+      <div class="ray-dots"></div>
+      <div class="room-tv">
+        <img src="assets/night.webp" width="1881" height="836" alt="" loading="lazy">
+        <span class="screen-mark">NEKO</span>
+      </div>
+      <div class="room-remote">
+        <div class="room-top"><img alt="" src="assets/mark.svg" width="40" height="40" loading="lazy"><strong class="room-name" data-en="Living room">Sala</strong><strong class="room-desk" data-en="Desktop panel">Panel de escritorio</strong><span>•••</span></div>
+        <strong data-en="Episode 4">Episodio 4</strong>
+        <div class="room-time"><span>8:14</span><b></b><span>23:46</span></div>
+        <div class="room-keys"><span>↶ 10</span><i></i><span>10 ↷</span></div>
+      </div>
+      <div class="room-phone">
+        <div class="room-island"><img alt="" src="assets/mark.svg" width="20" height="20" loading="lazy"><b>15:32</b></div>
+        <div class="room-clock">20:14</div>
+        <div class="room-widget">
+          <div><img src="assets/mark.svg" alt="" width="32" height="32" loading="lazy"><small data-en="TONIGHT">ESTA NOCHE</small><strong data-en="Continue">Continuar</strong></div>
+          <div><span>✦ Mika</span><span data-en="◎ Explore">◎ Explorar</span><span data-en="↓ Downloads">↓ Descargas</span></div>
+        </div>
+        <div class="room-live"><img src="assets/mark.svg" alt="" width="29" height="29" loading="lazy"><div><span data-en="Episode 4">Episodio 4</span><b></b></div><i></i></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="downloads" id="descargas">
   <div class="wrap">
     <p class="eyebrow"><s></s><span data-version>Neko</span></p>

@@ -97,6 +97,10 @@ struct LocalIdentity: Codable {
         }
         let runtime = ["--code-signature-flags", "runtime"]
         try signOne(service, extra: runtime + ["--binary-identifier", Self.app + ".NekoService"])
+        let converter = content.appendingPathComponent("Helpers/NekoConverter")
+        if files.fileExists(atPath: converter.path) {
+            try signOne(converter, extra: runtime + ["--binary-identifier", Self.app + ".NekoConverter"])
+        }
         if hasBridge { try signOne(bridge, extra: runtime) }
         // The local host has no Apple Team ID and loads the bundled Sparkle framework.
         // Do not disable library validation by entitlement to force runtime on it.

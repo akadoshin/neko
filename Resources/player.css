@@ -819,8 +819,8 @@ body.duo-unread .np-player :is(.np-duo,.np-outside-duo)::after {
 
 .np-player .np-cast:is(:hover,:focus-visible,[aria-expanded=true]) svg {transform:translateY(-1px) rotate(-4deg)}
 .np-player .np-cast .flick {fill:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output) .np-top .np-cast {color:var(--np-ink);background:var(--np-accent);border-color:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output) .np-cast .flick {fill:var(--np-ink)}
+:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-top .np-cast {color:var(--np-ink);background:var(--np-accent);border-color:var(--np-amber)}
+:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-cast .flick {fill:var(--np-ink)}
 .np-player .np-outputs {
   --cast-gap:13px; position:fixed;inset:clamp(86px,11.8vh,118px) var(--np-pad) auto auto;
   width:min(375px,calc(100% - 2 * var(--np-pad)));max-width:none;max-height:calc(100vh - 118px);

@@ -69,7 +69,21 @@ test('Preloaded viewers withhold links even on request',()=>{
   f.cmd('prepare',5)
   f.cmd('skin','video{}')
   f.ask()
+  f.cmd('tvSource',nonce)
   assert.ok(f.messages.every(m=>m.type!=='download'&&m.url===undefined))
+})
+test('A TV-specific standby checks output permissions and returns the measured runtime',()=>{
+  for(const disabled of [false,true]){
+    const f=fixture()
+    f.video.disableRemotePlayback=disabled
+    f.cmd('prepareTV',0)
+    f.cmd('tvSource',nonce)
+    const result=f.messages.at(-1)
+    assert.equal(result.type,'tvSource')
+    assert.equal(result.duration,1200)
+    assert.equal(result.reason,disabled?'protected':'direct')
+    assert.equal(result.url,disabled?'':address)
+  }
 })
 test('Viewer rejections omit video addresses and metadata',()=>{
   for (const [reason,configure] of [
@@ -222,4 +236,31 @@ test('Seeks during reload retain the latest destination until metadata arrives',
   assert.equal(f.video.currentTime,24)
   f.events.seeked({target:f.video})
   assert.equal(f.messages.at(-1).seekId,2)
+})
+
+test('TV handoff uses a dedicated capability for the current HTTPS media edge',()=>{
+  const f=fixture()
+  f.activate()
+  function request(){
+    f.cmd('tvSource',nonce)
+    const result=f.messages.at(-1)
+    assert.equal(result.type,'tvSource')
+    assert.equal(result.nonce,nonce)
+    return result
+  }
+  f.video.currentSrc='https://a3.mp4upload.com:183/watch/episode.mp4'
+  assert.equal(request().reason,'direct')
+  assert.equal(f.ask().reason,'format')
+  for(const url of ['file:///clip.mp4','https://edge.mp4upload.com.invalid:183/file.mp4',
+    'https://edge.mp4upload.com:183/file.m3u8','https://localhost:183/file.mp4',
+    'https://edge.mp4upload.com:184/file.mp4']){
+    f.video.currentSrc=url
+    assert.equal(request().reason,'format')
+  }
+  f.video.currentSrc=address
+  f.video.disableRemotePlayback=true
+  assert.equal(request().reason,'protected')
+  f.video.disableRemotePlayback=false
+  f.deny()
+  assert.equal(request().reason,'protected')
 })

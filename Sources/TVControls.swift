@@ -51,7 +51,7 @@ struct TVControls:View {
     @AppStorage("showNekoTitles") private var titles=true
     @State private var guide:Guide?
     private enum Guide {case connect,chrome}
-    private var active:Bool {output.active || b.wireless}
+    private var active:Bool {output.active || b.wireless || controller.casting}
     private var screens:[NSScreen] {
         output.screens.filter { screen in
             guard let id=TVWindow.identifier(screen) else{return false}
@@ -62,6 +62,7 @@ struct TVControls:View {
         b.watching && (desk.current?.mode=="media" || desk.current?.mode=="channel")
     }
     private var headline:String {
+        if let tv=controller.destination {return tv.name}
         if output.active {return output.target?.localizedName ?? NekoLanguage.text("External display")}
         if b.wireless {return NekoLanguage.text("AirPlay connected")}
         if controller.busy {return NekoLanguage.text("Moving video…")}
@@ -167,7 +168,61 @@ struct TVControls:View {
             }
         }
     }
+    @ViewBuilder private var nearby:some View {
+        HStack {
+            Text(NekoLanguage.text(controller.searching ? "Looking for TVs…":"Nearby TVs"))
+                .font(.system(size:14,weight:.bold)).foregroundStyle(lightInk)
+            Spacer()
+            Button {controller.scan()} label:{Image(systemName:"arrow.clockwise")}
+                .help(NekoLanguage.text("Find TVs again")).accessibilityLabel(NekoLanguage.text("Find TVs again"))
+                .disabled(controller.searching)
+        }
+        if !controller.receivers.isEmpty {
+            ScrollView {
+                VStack(spacing:6) {
+                    ForEach(controller.receivers){tv in
+                        choice(tv.name,NekoLanguage.text("Play video and audio without sharing your screen"),
+                               "tv.and.hifispeaker.fill",aqua){controller.transmit(tv)}
+                            .disabled(controller.busy).accessibilityIdentifier("neko.tv.receiver")
+                    }
+                }
+            }.frame(height:min(122,CGFloat(controller.receivers.count*64-6)))
+        } else if !controller.searching {
+            info(NekoLanguage.text("No TVs found. Check Wi-Fi and Local Network access."))
+        }
+    }
+    private var localRemote:some View {
+        VStack(alignment:.leading,spacing:14) {
+            if let item=desk.television ?? desk.current,titles {
+                Text(verbatim:[item.title,item.label].filter{!$0.isEmpty}.joined(separator:" · ")).font(.headline).lineLimit(2)
+            }
+            if controller.casting {
+                TVScrubber(controller:controller)
+                TVTransport(controller:controller,desk:desk).frame(maxWidth:.infinity)
+                if controller.changing {
+                    Text(NekoLanguage.text(controller.movingChapter ? "Preparing episode…":"Seeking…"))
+                        .font(.caption.bold()).foregroundStyle(aqua)
+                }
+                info(NekoLanguage.text("Keep Neko open on your Mac while watching."))
+                action(NekoLanguage.text("Return to Mac"),"macbook",aqua){controller.restore()}
+                action(NekoLanguage.text("Stop casting"),"stop.fill",nil){controller.endCast();controller.hide()}
+            } else {
+                HStack {
+                    Text(controller.preparation).font(.headline)
+                    Spacer()
+                    if controller.fraction>0 {Text(controller.fraction,format:.percent.precision(.fractionLength(0))).monospacedDigit()}
+                }
+                if controller.fraction>0 {
+                    ProgressView(value:controller.fraction).progressViewStyle(.linear)
+                }
+                info(NekoLanguage.text(controller.preparation==NekoLanguage.text("Connecting…") ?
+                      "If the TV asks for permission, choose Allow.":"Leave Neko open. You can keep watching here until the TV connects."))
+                action(NekoLanguage.text("Cancel"),"xmark",nil){controller.endCast()}
+            }
+        }.padding(.vertical,8)
+    }
     @ViewBuilder private var destinations:some View {
+        if b.activeChannel==nil {nearby}
         if !screens.isEmpty {
             ScrollView {
                 VStack(spacing:6){
@@ -198,7 +253,7 @@ struct TVControls:View {
                 action(NekoLanguage.text("Open in Google Chrome"),"arrow.up.right.square",flame){controller.chromeCast()}
             } else {info(NekoLanguage.text("You need Google Chrome on this Mac and a Google Cast receiver on the same network."))}
         }
-        if guide==nil && screens.isEmpty {
+        if guide==nil && screens.isEmpty && b.activeChannel != nil {
             info(NekoLanguage.text("Extend the desktop to move video to the TV and keep the remote here. Mirroring also shows your desktop."))
         }
     }
@@ -222,7 +277,9 @@ struct TVControls:View {
             else {
             header
             if !controller.message.isEmpty {info(controller.message)}
-            if active {remote} else {destinations}
+            if controller.destination != nil {localRemote}
+            else if active {remote} else {destinations}
+            if controller.destination==nil {
             Divider().overlay(.white.opacity(0.1))
             HStack {
                 Button{controller.settings(.sound)}label:{Label(NekoLanguage.text("Sound output"),systemImage:"speaker.wave.2.fill")}
@@ -230,6 +287,7 @@ struct TVControls:View {
                 Text("⌘ ⇧ T").font(.system(size:13,weight:.bold,design:.rounded))
                     .accessibilityLabel(NekoLanguage.text("Command Shift T"))
             }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).foregroundStyle(lightInk)
+            }
             }
         }
         .padding(controller.compact ? 12:18).frame(width:388)
@@ -254,5 +312,133 @@ struct TVControls:View {
             else if guide != nil {guide=nil}
             else {controller.hide()}
         }
+    }
+}
+
+private struct TVScrubber:View {
+    @ObservedObject var controller:TVController
+    @State private var preview:Int?
+    @State private var hover:Int?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var point:Int {preview ?? controller.pendingTarget ?? controller.position}
+    private func clock(_ value:Int)->String {
+        let time=TVRenderer.clock(max(value,0))
+        return value<3600 ? String(time.suffix(5)):time
+    }
+    var body:some View {
+        HStack(spacing:10){
+            Text(verbatim:clock(hover ?? point)).foregroundStyle(hover != nil || preview != nil ? aqua:.white)
+            GeometryReader { geo in
+                let width=max(geo.size.width,1)
+                let duration=CGFloat(max(controller.total,1))
+                let x=width*min(1,CGFloat(point)/duration)
+                let height:CGFloat=hover==nil && preview==nil ? 4:7
+                ZStack(alignment:.leading){
+                    Capsule().fill(.white.opacity(0.16))
+                    Capsule().fill(aqua.opacity(0.31)).frame(width:width*min(1,CGFloat(controller.buffered)/duration))
+                    Capsule().fill(aqua).frame(width:x)
+                    Circle().fill(.white).frame(width:11,height:11).offset(x:x-5)
+                    if let hover {Rectangle().fill(.white).frame(width:2,height:14).offset(x:CGFloat(hover)*width/duration)}
+                }.frame(height:height).frame(maxHeight:.infinity)
+                    .frame(width:width).contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):hover=Int(max(0,min(1,location.x/width))*(duration-1))
+                        case .ended:hover=nil
+                        }
+                    }
+                    .gesture(DragGesture(minimumDistance:0)
+                        .onChanged { value in preview=Int(max(0,min(1,value.location.x/width))*(duration-1)) }
+                        .onEnded { value in
+                            controller.seek(Int(max(0,min(1,value.location.x/width))*(duration-1)))
+                            preview=nil;hover=nil
+                        })
+                    .animation(reduced ? nil:.easeOut(duration:0.14),value:height)
+            }.frame(height:24)
+            Text(verbatim:clock(controller.total)).foregroundStyle(lightInk)
+        }
+        .font(.system(size:12,weight:.semibold).monospacedDigit())
+        .accessibilityElement(children:.ignore)
+        .accessibilityLabel(NekoLanguage.text("Playback progress"))
+        .accessibilityValue(clock(point)+NekoLanguage.text(" of ")+clock(controller.total))
+        .accessibilityAdjustableAction { controller.adjust($0 == .increment ? 10:-10) }
+        .disabled(controller.changing)
+    }
+}
+
+private struct TVTransport:View {
+    @ObservedObject var controller:TVController
+    @ObservedObject var desk:PlaybackDesk
+    private func key(_ icon:String,_ label:String,primary:Bool=false,_ run:@escaping ()->Void)->some View {
+        Button(action:run){
+            Image(systemName:icon).font(.system(size:primary ? 17:15,weight:.semibold))
+                .frame(width:primary ? 50:36,height:primary ? 40:36)
+        }.buttonStyle(TVTap(fill:primary ? aqua:nil)).help(NekoLanguage.text(label))
+            .accessibilityLabel(NekoLanguage.text(label))
+    }
+    var body:some View {
+        HStack(spacing:7){
+            if desk.television?.previous==true {
+                key("backward.end.fill","Previous episode"){controller.chapter(false)}
+            }
+            key("gobackward.10","Back 10 seconds"){controller.adjust(-10)}
+            key(controller.stopped ? "play.fill":"pause.fill",controller.stopped ? "Play":"Pause playback",primary:true){
+                controller.drive(controller.stopped ? .play:.pause)
+            }
+            key("goforward.10","Forward 10 seconds"){controller.adjust(10)}
+            if desk.television?.next==true {
+                key("forward.end.fill","Next episode"){controller.chapter(true)}
+            }
+        }.disabled(controller.changing)
+    }
+}
+
+struct TVNowPlaying:View {
+    @ObservedObject var controller:TVController
+    @ObservedObject var desk:PlaybackDesk
+    @AppStorage("showNekoTitles") private var titles=true
+    private var details:some View {
+        Button {controller.show()} label:{
+            HStack(spacing:8){
+                TVMark(active:true).scaleEffect(0.78)
+                VStack(alignment:.leading,spacing:4){
+                    Text(verbatim:controller.destination?.name ?? "TV").font(.caption.bold()).foregroundStyle(aqua).lineLimit(1)
+                    if controller.changing {
+                        Text(NekoLanguage.text(controller.movingChapter ? "Preparing episode…":"Seeking…")).font(.headline)
+                    }else if titles,let item=desk.television {
+                        Text(verbatim:[item.title,item.label].filter{!$0.isEmpty}.joined(separator:" · "))
+                            .font(.headline).lineLimit(1).truncationMode(.middle)
+                    }else{Text(NekoLanguage.text(controller.stopped ? "Paused":"Playing")).font(.headline)}
+                }
+                Spacer(minLength:0)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).help(NekoLanguage.text("Playback controls"))
+    }
+    private var output:some View {
+        HStack(spacing:6) {
+            Button {controller.restore()} label:{Image(systemName:"macbook").frame(width:36,height:36)}
+                .help(NekoLanguage.text("Return to Mac")).accessibilityLabel(NekoLanguage.text("Return to Mac"))
+            Button {controller.endCast();controller.hide()} label:{Image(systemName:"stop.fill").frame(width:36,height:36)}
+                .help(NekoLanguage.text("Stop casting")).accessibilityLabel(NekoLanguage.text("Stop casting"))
+        }.buttonStyle(TVTap())
+    }
+    var body:some View {
+        VStack(spacing:2){
+            TVScrubber(controller:controller)
+            ViewThatFits(in:.horizontal){
+                HStack(spacing:12) {
+                    details.frame(minWidth:202)
+                    TVTransport(controller:controller,desk:desk)
+                    output.frame(minWidth:102,maxWidth:.infinity,alignment:.trailing)
+                }
+                VStack(spacing:5) {
+                    HStack {details;output}
+                    TVTransport(controller:controller,desk:desk)
+                }
+            }
+        }
+        .padding(.horizontal,18).padding(.bottom,10).foregroundStyle(.white)
+        .background(LinearGradient(colors:[Color(red:0.063,green:0.135,blue:0.139),carbon,carbon],startPoint:.leading,endPoint:.trailing))
+        .preferredColorScheme(.dark)
     }
 }

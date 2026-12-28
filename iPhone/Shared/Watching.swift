@@ -25,9 +25,12 @@ struct Watching:ActivityAttributes {
         let speed:Double
         let sampled:Date
         var clock:ClosedRange<Date> {
-            sampled.addingTimeInterval(-position / speed)...sampled.addingTimeInterval((duration-position) / speed)
+            let length=duration.isFinite ? min(max(duration,1),86400):1
+            let point=position.isFinite ? min(max(position,0),length):0
+            let rate=speed.isFinite && speed>0 ? min(max(0.25,speed),4):1
+            return sampled.addingTimeInterval(-point/rate)...sampled.addingTimeInterval((length-point)/rate)
         }
-        var fraction:Double {duration>0 ? position/duration : 0}
+        var fraction:Double {duration.isFinite && position.isFinite && duration>0 ? min(max(position/duration,0),1):0}
     }
 }
 

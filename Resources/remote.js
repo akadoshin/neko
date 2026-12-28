@@ -39,25 +39,28 @@
   }
   globalThis.NekoMediaCheck=Object.freeze({placeholder,mismatch,choose})
   const unavailable=reason=>({url:'',reason,height:0})
-  const checked=({url,reason,height})=>{
+  const checked=({url,reason,height},forTV=false)=>{
     if(reason!=='direct')return unavailable(['waiting','format','protected'].includes(reason)?reason:'proxy')
     try{
       if(typeof url!=='string'||url.length>8192||/[\s\\#]/.test(url))return unavailable('format')
       const src=new URL(url)
-      if(src.protocol!=='https:'||src.username||src.password||src.port||src.pathname==='/')return unavailable('format')
+      const edge=forTV&&src.port==='183'&&src.hostname.endsWith('.mp4upload.com')&&/\.mp4$/i.test(src.pathname)
+      if(src.protocol!=='https:'||src.username||src.password||(src.port&&!edge)||src.pathname==='/')return unavailable('format')
       const path=decodeURIComponent(src.pathname+src.search)
       if(/\.(?:m3u8?|mpd|m4s|ts|ism|html?)(?:$|[/?&;])|[?&](?:type|format|protocol)=(?:hls|dash)(?:$|&)/i.test(path))return unavailable('format')
       return {url:src.href,reason,height:Number.isInteger(height)&&height>0&&height<=16384?height:0}
     }catch{return unavailable('format')}
   }
-  function current(media){
+  function current(media,forTV=false){
     const Video=media?.ownerDocument?.defaultView?.HTMLVideoElement||HTMLVideoElement
     if(!(media instanceof Video)||!media.isConnected||media.error||placeholder(media))return unavailable('waiting')
+    if(forTV&&(media.disableRemotePlayback||media.hasAttribute?.('disableremoteplayback')||
+        media.getAttribute('x-webkit-airplay')?.toLowerCase()==='deny'))return unavailable('protected')
     if(protectedMedia.has(media)||media.mediaKeys||media.webkitKeys||media.controlsList?.contains('nodownload')||
         /(?:^|\s)nodownload(?:\s|$)/i.test(media.getAttribute('controlslist')||''))return unavailable('protected')
     if(!media.readyState||!media.currentSrc)return unavailable('waiting')
     if(media.srcObject||!Number.isFinite(media.duration)||media.duration<=0)return unavailable('format')
-    return checked({url:media.currentSrc,reason:'direct',height:media.videoHeight})
+    return checked({url:media.currentSrc,reason:'direct',height:media.videoHeight},forTV)
   }
   globalThis.nekoSaveCandidate=Object.freeze({current,checked})
   if (window === top || parent !== top || location.protocol !== 'https:') return
@@ -65,7 +68,7 @@
   const owner = 'https://jkanime.net'
   let media, active=false, style, lastTick=0, token=''
   let held=false,awaitingPlay=false,startTimer
-  let preparing=false,position=0,observer
+  let preparing=false,tvStandby=false,position=0,observer
   let minDuration=60,maxDuration=36000,seekId=0,pendingSeek=null,rejected=false,checkTimer
   const wrong=video=>mismatch(video,minDuration,maxDuration)
   const candidate=()=>choose(document,minDuration,maxDuration)
@@ -259,9 +262,9 @@
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==owner||e.data?.channel!=='neko/control')return
     const {type,value}=e.data
-    if(type==='hello'||type==='prepare') {
+    if(type==='hello'||type==='prepare'||type==='prepareTV') {
       if(typeof e.data.token!=='string'||!e.data.token||token===e.data.token||retired.has(e.data.token))return
-      if(type==='prepare'&&(token||!Number.isFinite(value)||value<0||value>36000))return
+      if(type!=='hello'&&(token||!Number.isFinite(value)||value<0||value>36000))return
       if(startTimer)clearInterval(startTimer)
       if(token)retired.add(token)
       cancelCheck()
@@ -273,7 +276,8 @@
       token=e.data.token
       const resuming=held||awaitingPlay||preparing
       held=false
-      preparing=type==='prepare'
+      tvStandby=type==='prepareTV'
+      preparing=type!=='hello'
       position=preparing?value:0
       if(!preparing){observer?.disconnect();observer=null}
       const current=resuming&&media?.isConnected&&!wrong(media)?media:candidate()
@@ -303,6 +307,11 @@
       guard()
       return
     }
+    if(type==='tvSource'&&tvStandby&&preparing&&media?.muted&&media.paused&&!rejected&&!wrong(media)){
+      if(typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value))
+        send(type,{nonce:value,duration:media.duration,...current(media,true)})
+      return
+    }
     if(!media||preparing||rejected)return
     if(wrong(media)){discard(media);return}
     if(type==='skin'&&typeof value==='string'&&value.length<4096){
@@ -316,9 +325,9 @@
       return
     }
     if(!active)return
-    if(type==='download'){
+    if(type==='download'||type==='tvSource'){
       if(typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value)&&!awaitingPlay)
-        send('download',{nonce:value,...current(media)})
+        send(type,{nonce:value,...current(media,type==='tvSource')})
       return
     }
     if(type==='play'){
