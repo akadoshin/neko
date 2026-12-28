@@ -50,6 +50,12 @@ For a bad deployment, roll back the website and feeds together to the last verif
 
 Make an encrypted offline backup of the Sparkle signing key under the publisher's control using [Sparkle's key management guidance](https://sparkle-project.org/documentation/). Verify a restoration on a trusted Mac before replacing the signing machine. Losing the only copy can require another manual installation. New signing keys must be introduced through a carefully tested migration. Replacing a public key in source alone cannot update existing users. Never reuse this project's keys, repository or feed URLs for a fork.
 
+## Check the release revision
+
+Review the [CodeQL workflow](.github/workflows/codeql.yml) on the release pull request and the merged commit. The Swift job uses an Intel Mac to cross-compile the Apple silicon desktop app with Sparkle, its helper, the Keychain service, the signing tool, the iPhone app and the widget. Run `bash Tools/codeql-swift.sh` to reproduce the compilation locally without distribution credentials. Confirm that all four languages uploaded results for the intended revision before publishing. A job that timed out in the runner queue provides no coverage. If the Mac image changes, verify the selected Xcode and SDK versions in the build log before retrying.
+
+After publishing, run `gh release verify v<version>` and `gh release verify-asset v<version> <file>` on the downloaded assets to check GitHub's attestation. The checksums in `SHA256SUMS.txt` cover the six packaged downloads. Sparkle verifies the Mac update independently.
+
 ## Monitor published releases
 
 Run `node Tools/release-history.mjs` with an authenticated GitHub CLI to compare public releases with their tags. The [weekly check](.github/workflows/release-history.yml) also runs on demand from Actions. It uses read-only permissions.

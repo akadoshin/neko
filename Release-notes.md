@@ -1,3 +1,9 @@
+# Neko 10.20.1
+
+- **Subtitles** display imported SRT and WebVTT cues as plain text. Formatting tags stay out of the dialogue, while line breaks and comparisons remain readable.
+- **Downloads** are now published as immutable GitHub releases. You can verify each file against the release checksums. Future fixes ship under a new version number.
+- **Installation** keeps signed Mac updates with the existing local certificate and Sparkle key. The Mac app is not notarized by Apple. The iPhone IPA requires personal signing.
+
 # Neko 10.20.0
 
 - **Mika chat** now uses OpenAI or Anthropic for every eligible turn. The service chooses a model according to the question, availability and remaining budget. Open the provider label to see which model answered.
