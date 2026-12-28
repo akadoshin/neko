@@ -1,0 +1,190 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {account,send,check,identity,local,box} from './api.mjs'
+
+const socialTest=(title,run)=>test(title,{skip:!local&&process.env.NEKO_SOCIAL_LIVE!=='1'},run)
+const setup=async t=>{
+  const accounts=new Set()
+  t.after(async()=>{
+    for(const token of accounts)await check(await account(token,'DELETE',null,{'X-Neko-Household':'all'}),200)
+  })
+  async function create(){
+    const key=identity()
+    await check(await account(key,'POST'),200)
+    accounts.add(key)
+    return key
+  }
+  async function drop(token){
+    await check(await account(token,'DELETE',null,{'X-Neko-Household':'all'}),200)
+    accounts.delete(token)
+  }
+  async function profile(name,token=undefined,scope=identity()){
+    if(!token)token=await create()
+    const publicKey=randomBytes(32).toString('base64')
+    const call=async(op='state',fields={},status=200)=>{
+      const response=await send('social',{method:'POST',headers:{
+        'Content-Type':'application/json',Authorization:'Bearer '+token,'X-Neko-Profile':scope
+      },body:JSON.stringify({op,name,avatar:1,publicKey,...fields})})
+      const data=await response.json()
+      assert.match(response.headers.get('Cache-Control'),/no-store/)
+      if(status===null)return {...data,status:response.status}
+      assert.equal(response.status,status,op+' returned '+response.status+' '+(data.error||''))
+      if(status===200)assert.equal(data.ok,true)
+      else assert.ok(data.error)
+      return data
+    }
+    const info=await call()
+    return {token,scope,publicKey,call,id:info.me.id}
+  }
+  async function connect(a,b){
+    const {code,expiresAt}=await a.call('code')
+    assert.match(code,/^[A-F0-9]{32}$/)
+    assert(expiresAt>Date.now()&&expiresAt<=Date.now()+11*60_000)
+    const req=await b.call('request',{code})
+    assert.equal(req.requests.find(p=>p.id===a.id)?.outgoing,true)
+    await a.call('approve',{peer:b.id})
+  }
+  return {accounts,profile,connect,drop}
+}
+
+socialTest('Social registration binds to an authenticated account and never discloses its scope',async t=>{
+  const {profile,drop,accounts}=await setup(t)
+  await check(await send('social'),405)
+  await check(await send('social',{method:'POST'}),401)
+  const sky=await profile('Sky'),ivy=await profile('Ivy',sky.token),ray=await profile('Ray',undefined,sky.scope)
+  assert.notEqual(sky.id,ray.id)
+  const snap=await sky.call()
+  assert.equal(snap.contacts.length,1)
+  assert.equal(snap.contacts[0].id,ivy.id)
+  assert.equal(snap.contacts[0].household,true)
+  assert(!(await ray.call()).contacts.length)
+  for(const secret of [sky.token,sky.scope,ivy.scope])assert.ok(!JSON.stringify(snap).includes(secret))
+  assert.equal((await sky.call('state',{version:snap.version})).unchanged,true)
+  await sky.call('pin',{peer:ivy.id,value:true})
+  assert((await sky.call('state',{version:snap.version})).contacts[0].pinned)
+  assert(!(await ivy.call()).contacts[0].pinned)
+  await sky.call('remove',{peer:ivy.id},409)
+  await sky.call('block',{peer:ivy.id})
+  await ivy.call('list',{peer:sky.id},403)
+  assert.equal((await ivy.call()).contacts.length,0)
+  await sky.call('unblock',{peer:ivy.id})
+  assert.equal((await ivy.call()).contacts.length,1)
+  await drop(sky.token)
+  await sky.call('state',{},401)
+  if(local){
+    await check(await account(sky.token,'POST'),200)
+    accounts.add(sky.token)
+    const recreated=await sky.call()
+    assert.notEqual(recreated.me.id,sky.id)
+    assert.deepEqual(recreated.contacts,[])
+  }
+})
+
+const title={source:'jk',slug:'test-story',title:'Horizon',year:'2026',presentation:'series',genres:['Adventure','Fantasy'],number:'3'}
+socialTest('Single use links, mutual consent and directed encrypted room acceptance across two accounts',async t=>{
+  const {profile,drop}=await setup(t)
+  const a=await profile('A'),b=await profile('B'),other=await profile('Other',b.token)
+  const {code}=await a.call('code')
+  await b.call('request',{code})
+  await other.call('request',{code},400)
+  await b.call('approve',{peer:a.id},403)
+  await b.call('invite',{peer:a.id,box:box()},403)
+  await a.call('approve',{peer:b.id})
+  assert.equal((await b.call()).contacts.find(c=>c.id===a.id).publicKey,a.publicKey)
+  assert.equal((await other.call()).contacts.some(c=>c.id===a.id),false)
+  await a.call('invite',{peer:b.id,box:'plaintext'},400)
+  const envelope=box()
+  const {id}=await a.call('invite',{peer:b.id,box:envelope})
+  const incoming=await b.call()
+  assert.equal(incoming.inbox[0].id,id)
+  assert.ok(!JSON.stringify(incoming).includes(envelope))
+  assert.deepEqual((await other.call()).inbox,[])
+  await other.call('accept',{id},404)
+  await a.call('accept',{id},403)
+  const mark={peer:a.id,item:title,seconds:130.3,at:Date.now()}
+  await b.call('marker',mark,403)
+  const claims=await Promise.all([b.call('accept',{id},null),b.call('accept',{id},null)])
+  assert.deepEqual(claims.map(c=>c.status).sort(),[200,404])
+  const accepted=claims.find(c=>c.ok)
+  assert.equal(accepted.box,envelope)
+  assert.equal(accepted.publicKey,a.publicKey)
+  await b.call('accept',{id},404)
+  await b.call('marker',mark)
+  assert.equal((await a.call()).contacts[0].marker.seconds,130.3)
+  await b.call('marker',{...mark,seconds:1,at:mark.at-1})
+  assert.equal((await a.call()).contacts[0].marker.seconds,130.3)
+  await a.call('end',{peer:b.id})
+  await b.call('marker',mark,403)
+  const second=await a.call('invite',{peer:b.id,box:box()})
+  await a.call('dismiss',{id:second.id})
+  await b.call('accept',{id:second.id},404)
+  const share=await a.call('share',{peer:b.id,item:{...title,stream:'https://example.invalid/private'}})
+  assert.equal((await b.call()).inbox[0].item.stream,undefined)
+  await b.call('dismiss',{id:share.id})
+  await b.call('mute',{peer:a.id,value:true})
+  await a.call('share',{peer:b.id,item:title},403)
+  await b.call('mute',{peer:a.id,value:false})
+  await a.call('schedule',{peer:b.id,item:title,at:Date.now()-1000},400)
+  const at=Date.now()+2*60*60_000
+  await a.call('schedule',{peer:b.id,item:title,at})
+  assert.equal((await b.call()).inbox[0].at,at)
+  await drop(a.token)
+  const state=await b.call()
+  assert.deepEqual(state.inbox,[])
+  assert.ok(!state.contacts.some(c=>c.id===a.id))
+})
+
+socialTest('Collaborative list revisions protect concurrent votes, ordering, privacy and revocation',async t=>{
+  const {profile,connect}=await setup(t)
+  const a=await profile('A'),b=await profile('B')
+  await connect(a,b)
+  const left=(op,fields={},status)=>a.call(op,{peer:b.id,...fields},status)
+  const right=(op,fields={},status)=>b.call(op,{peer:a.id,...fields},status)
+  await left('add',{item:{...title,privateVideo:true}},400)
+  await left('add',{item:{...title,adult:true}},400)
+  await left('add',{item:{...title,source:'ht'}},400)
+  const first=await left('add',{item:title})
+  const key=first.items[0].key
+  const alternate=await right('add',{item:{...title,source:'av',slug:'alternate'}})
+  assert.equal(alternate.items.length,1)
+  assert.equal(alternate.revision,first.revision)
+  await left('vote',{key,value:true})
+  const before=await right('list')
+  assert.equal(before.items[0].match,false)
+  assert.equal(before.items[0].vote,false)
+  assert.equal(before.items[0].votes,undefined)
+  await right('vote',{key,value:true})
+  await left('reserve',{key,value:true})
+  const pinned=await right('pin',{value:true})
+  assert.equal(pinned.contacts[0].preview[0].match,true)
+  assert.deepEqual(pinned.contacts[0].reserved,[{slug:title.slug,source:title.source}])
+  const second=await left('add',{item:{...title,source:'av',slug:'movie',presentation:'film'}})
+  assert.equal(second.items.length,2)
+  const last=second.items[1].key
+  await right('move',{key:last,before:key,revision:1},409)
+  const change={key:last,before:key,revision:second.revision}
+  const writes=await Promise.all([right('move',change,null),left('move',change,null)])
+  assert.deepEqual(writes.map(c=>c.status).sort(),[200,409])
+  const moved=writes.find(c=>c.ok)
+  assert.equal(moved.items[0].key,last)
+  const archive=await left('archive',{key:last,value:true})
+  assert(archive.items[0].archived)
+  await left('drop',{key})
+  await right('reserve',{key,value:false},409)
+  const retry=await right('add',{item:title})
+  assert.notEqual(retry.items[1].key,key)
+  await left('pin',{value:true})
+  await left('remove')
+  await right('list',{},403)
+  await connect(a,b)
+  assert.deepEqual((await left('list')).items,[])
+  assert.deepEqual((await right('list')).items,[])
+  assert.equal((await a.call()).contacts[0].pinned,false)
+  assert.equal((await b.call()).contacts[0].pinned,false)
+  await left('block')
+  await right('list',{},403)
+  await b.call('request',{code:(await a.call('code')).code},400)
+  await left('unblock')
+  assert.deepEqual((await a.call()).contacts,[])
+})

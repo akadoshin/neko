@@ -26,6 +26,17 @@ export class ProfileVault extends DurableObject{
     this.invites=new Invitations(ctx)
   }
   exists(){return this.ctx.storage.kv.get('revision')!==undefined}
+  // A recreated account must never inherit its previous social identity.
+  // The directory sees this random handle rather than the vault's name.
+  socialHandle(){
+    const db=this.ctx.storage.kv
+    if(!this.exists()||db.get('deletingSocial'))return null
+    const existing=db.get('socialHandle')
+    if(existing)return existing
+    const id=crypto.randomUUID()
+    db.put('socialHandle',id)
+    return id
+  }
   invitation(action,data){
     if(!this.exists())return {status:401,error:'unauthorized'}
     return this.invites.change(action,data)
@@ -49,11 +60,20 @@ export class ProfileVault extends DurableObject{
       return {status:200,revision:0,box:null}
     }
     if(root===undefined)return {status:401}
+    if(db.get('deletingSocial')&&action!=='DELETE')return {status:409,error:'deleting'}
     if(action==='DELETE'&&!slot){
       // Older clients can delete their own library but cannot acknowledge
       // deleting every member. Check in the same turn as the deletion.
       if(!wholeHousehold&&(db.get('directory:revision')||db.get('profileCount')))
         return {status:409,error:'household_confirmation'}
+      const handle=db.get('socialHandle')
+      if(handle){
+        // A failed purge is retried by the same DELETE. Do not race a
+        // second request with a new account using the same bearer.
+        db.put('deletingSocial',true)
+        await this.env.SOCIAL_DIRECTORY.getByName('relationships:v1').forget(handle)
+        if(db.get('socialHandle')!==handle)return {status:200,deleted:true}
+      }
       this.invites.revoke()
       await this.ctx.storage.deleteAll()
       return {status:200,deleted:true}

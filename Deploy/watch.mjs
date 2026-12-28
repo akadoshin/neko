@@ -1,0 +1,340 @@
+// Commands are serialized in the authenticated social object's SQLite transaction.
+// The server orders controls. Players choose their own media and report readiness.
+// Never persist connection channels or chat. After hibernation the clock freezes
+// at its last checkpoint until invited members come back.
+const minute=60000,day=1440*minute,timeout=8000,ttl=10*minute
+const rooms=new WeakSet(),uid=()=>crypto.randomUUID()
+const isID=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
+const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|www\.|wss?:/i.test(v)?v.trim():''
+const seconds=n=>Number.isFinite(n)&&n>=0&&n<=86400
+const episode=n=>typeof n==='string'&&/^\d{1,6}(?:\.\d{1,3})?$/.test(n)
+const ok=fields=>({status:200,ok:true,...fields})
+const fail=(error='bad_watch',status=400)=>({status,ok:false,error})
+const gone=()=>fail('room_unavailable',404)
+const reaction=new Set('heart laugh wow cry hug fire kiss blush sleepy nervous cool dizzy'.split(' '))
+function show(r){
+  if(!r||typeof r!=='object'||!['jk','av','tio'].includes(r.source)||typeof r.slug!=='string'||
+    !/^[\w.-]{1,180}$/.test(r.slug)||!/[A-Za-z0-9]/.test(r.slug)||!episode(r.number)||
+    r.privateVideo||r.hidden||r.isAdult||r.adult||r.private||r.local||r.offline||
+    Array.isArray(r.genres)&&r.genres.some(g=>/^(adultos?|hentai|18\+)$/i.test(g))||!clean(r.title,160))return
+  const item={title:r.title.trim(),source:r.source,slug:r.slug,number:r.number}
+  if(['film','movie','series','single','parts'].includes(r.presentation))item.presentation=r.presentation
+  if(typeof r.id==='string'&&/^\d{1,10}$/.test(r.id))item.id=r.id
+  if(Number.isInteger(r.year)&&r.year>1890&&r.year<2200)item.year=r.year
+  if(episode(r.next))item.next=r.next
+  if(episode(r.prev))item.prev=r.prev
+  return item
+}
+function connection(ctx){
+  const sql=ctx.storage.sql
+  if(!rooms.has(sql)){
+    sql.exec('CREATE TABLE IF NOT EXISTS watch_rooms(id TEXT PRIMARY KEY, body TEXT NOT NULL, expires INTEGER NOT NULL)')
+    sql.exec('CREATE TABLE IF NOT EXISTS watch_links(profile TEXT, room TEXT, PRIMARY KEY(profile,room))')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_link_room ON watch_links(room)')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_ttl ON watch_rooms(expires)')
+    sql.exec('CREATE TABLE IF NOT EXISTS watch_marks(a TEXT,b TEXT,show TEXT,room TEXT,body TEXT,at INTEGER,PRIMARY KEY(a,b,show))')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_marks_peer ON watch_marks(b,at)')
+    sql.exec('CREATE TABLE IF NOT EXISTS watch_receipts(id TEXT PRIMARY KEY, sender TEXT, target TEXT, body TEXT, accepted INTEGER,expires INTEGER)')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_sent ON watch_receipts(sender,expires)')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_received ON watch_receipts(target,expires)')
+    sql.exec('CREATE INDEX IF NOT EXISTS watch_receipt_ttl ON watch_receipts(expires)')
+    rooms.add(sql)
+  }
+  return (sqlText,...args)=>Array.from(sql.exec(sqlText,...args))
+}
+const cacheKey=id=>'watch:'+id
+const bump=(ctx,r)=>r.members.forEach(m=>ctx.bump(m.id))
+function save(ctx,q,r){
+  r.saved=ctx.now
+  const {messages,...data}=r
+  q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),ctx.now+ttl)
+  ctx.ephemeral.set(cacheKey(r.id),r)
+}
+function read(ctx,q,id){
+  const cached=ctx.ephemeral.get(cacheKey(id))
+  if(cached&&cached.saved+ttl>ctx.now)return cached
+  const row=q('SELECT body FROM watch_rooms WHERE id=? AND expires>?',id,ctx.now)[0]
+  if(!row)return
+  const r=JSON.parse(row.body)
+  r.at=ctx.now;r.paused=true;r.messages=[]
+  for(const member of r.members)member.seen=0
+  ctx.ephemeral.set(cacheKey(id),r)
+  return r
+}
+function destroy(ctx,q,id){
+  for(const row of q('SELECT profile FROM watch_links WHERE room=?',id))ctx.bump(row.profile)
+  q('DELETE FROM watch_links WHERE room=?',id)
+  q('DELETE FROM watch_rooms WHERE id=?',id)
+  ctx.ephemeral.delete(cacheKey(id))
+}
+function prune(ctx,q){
+  const last=ctx.ephemeral.get('watch-cleanup')
+  if(last&&last+minute>ctx.now)return
+  ctx.ephemeral.set('watch-cleanup',ctx.now)
+  for(const row of q('SELECT id FROM watch_rooms WHERE expires<=? LIMIT 48',ctx.now))destroy(ctx,q,row.id)
+  q('DELETE FROM watch_receipts WHERE id IN (SELECT id FROM watch_receipts WHERE expires<=? LIMIT 96)',ctx.now)
+}
+const userRooms=(ctx,q,id)=>q('SELECT room FROM watch_links WHERE profile=? LIMIT 16',id)
+  .map(row=>read(ctx,q,row.room)).filter(Boolean)
+const authorized=(ctx,r)=>r.members.every((m,i)=>!i||ctx.allowed(r.host,m.id)&&
+  !r.members.some((other,j)=>j<i&&ctx.blocked(m.id,other.id)))
+const person=(ctx,id)=>ctx.user(id)?.name||'Neko'
+function member(id,device,at,consent,companion){
+  return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,vote:false,intervals:[],position:0}
+}
+const accepted=r=>r.members.filter(m=>m.device)
+function hold(r,now){
+  const joined=accepted(r)
+  return joined.length<2?'alone':joined.some(m=>m.seen+timeout<now)?'away':
+    joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting)?'loading':''
+}
+function add(m,a,b){
+  const recent=m.intervals.at(-1)
+  if(recent&&Math.abs(recent[1]-a)<0.002)recent[1]=b
+  else if(m.intervals.length<128)m.intervals.push([a,b])
+  else return
+  m.position=b
+}
+function advance(r,now){
+  // Never credit a gap, a seek, a full pause or an unconfirmed connection.
+  const until=Math.min(now,...accepted(r).map(m=>m.seen+timeout))
+  if(r.duration&&!r.paused&&!hold(r,r.at)&&until>r.at){
+    const before=r.seconds
+    r.seconds=Math.min(r.duration,before+(until-r.at)*r.speed/1000)
+    if(r.seconds>before)for(const m of accepted(r))if(m.consent)add(m,before,r.seconds)
+    if(r.seconds>=r.duration)r.paused=true
+  }
+  r.at=now
+}
+function mark(ctx,q,a,b,item,room,position){
+  if(!position||!ctx.allowed(a,b))return
+  if(a>b)[a,b]=[b,a]
+  q('INSERT OR REPLACE INTO watch_marks VALUES(?,?,?,?,?,?)',a,b,item.source+'/'+item.slug,room,JSON.stringify({item,seconds:position}),ctx.now)
+  q('DELETE FROM watch_marks WHERE rowid IN (SELECT rowid FROM watch_marks WHERE a=? AND b=? ORDER BY at DESC LIMIT -1 OFFSET 12)',a,b)
+  ctx.bump(a);ctx.bump(b)
+}
+function checkpoint(ctx,q,r){
+  if(!r.members[0].consent||!r.members[0].position)return
+  for(const m of r.members.slice(1))if(m.consent&&m.position)mark(ctx,q,r.host,m.id,r.item,r.id,m.position)
+}
+function progress(r,m){
+  if(!m.consent||!m.intervals.length)return null
+  return {startedAt:r.started,room:r.id,recordId:r.turn,item:r.item,seconds:m.position,duration:r.duration,intervals:m.intervals}
+}
+function view(ctx,r,m){
+  return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,
+    item:r.item,seconds:r.seconds,duration:r.duration,speed:r.speed,paused:r.paused,
+    revision:r.revision,holding:hold(r,ctx.now),progress:progress(r,m),previous:m.previous||null,next:r.next,
+    members:r.members.map(v=>({id:v.id,name:person(ctx,v.id),joined:!!v.device,ready:v.ready,away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote})),
+    messages:r.messages.filter(msg=>msg.time>ctx.now-ttl)}
+}
+function forget(ctx,q,r,m){
+  if(m.id===r.host){destroy(ctx,q,r.id);return}
+  r.members=r.members.filter(v=>v!==m)
+  r.messages=r.messages.filter(msg=>msg.id!==m.id)
+  ctx.bump(m.id)
+  q('DELETE FROM watch_links WHERE profile=? AND room=?',m.id,r.id)
+  if(r.members.length<2){destroy(ctx,q,r.id);return}
+  r.paused=true
+  save(ctx,q,r);bump(ctx,r)
+}
+export function watchRevoke(ctx,peer){
+  const q=connection(ctx)
+  for(const {room} of q('SELECT room FROM watch_links WHERE profile=?',ctx.id)){
+    if(!peer||q('SELECT 1 FROM watch_links WHERE room=? AND profile=?',room,peer).length)destroy(ctx,q,room)
+  }
+  const ids=peer?[ctx.id,peer,peer,ctx.id]:[ctx.id,ctx.id]
+  q('DELETE FROM watch_marks WHERE '+(peer?'(a=? AND b=?) OR (a=? AND b=?)':'a=? OR b=?'),...ids)
+  q('DELETE FROM watch_receipts WHERE '+(peer?'(sender=? AND target=?) OR (sender=? AND target=?)':'sender=? OR target=?'),...ids)
+}
+export function watchInbox(ctx){
+  const q=connection(ctx),invites=[],live=[],pending=[],recent=[]
+  prune(ctx,q)
+  for(const r of userRooms(ctx,q,ctx.id)){
+    if(!authorized(ctx,r))continue
+    const m=r.members.find(m=>m.id===ctx.id)
+    if(!m||!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))continue
+    const collection=m.device?live:invites
+    collection.push({room:r.id,mode:r.mode,from:r.host,name:person(ctx,r.host),item:r.item,companion:r.mode==='sofa'&&r.host!==ctx.id})
+  }
+  const markers=q('SELECT a,b,body,at FROM watch_marks WHERE a=? OR b=? ORDER BY at DESC LIMIT 40',ctx.id,ctx.id)
+    .map(row=>({...JSON.parse(row.body),at:row.at,peer:row.a===ctx.id?row.b:row.a})).filter(row=>ctx.allowed(ctx.id,row.peer))
+  for(const row of q('SELECT * FROM watch_receipts WHERE target=? AND expires>? ORDER BY expires DESC LIMIT 24',ctx.id,ctx.now)){
+    if(!ctx.allowed(ctx.id,row.sender)||ctx.muted(ctx.id,row.sender))continue
+    const list=row.accepted?recent:pending
+    list.push({...JSON.parse(row.body),room:row.id,recordId:row.id,from:row.sender,name:person(ctx,row.sender),type:'receipt'})
+  }
+  return {invites,live,pending,recent,markers}
+}
+function receipt(ctx,q,p){
+  if(p.op==='watch.propose'){
+    const item=show(p.item)
+    if(!item||!isID(p.peer)||p.peer===ctx.id||!seconds(p.start)||!seconds(p.seconds)||!seconds(p.duration)||
+      p.start>=p.seconds||p.seconds>p.duration)return fail()
+    if(!ctx.allowed(ctx.id,p.peer)||ctx.muted(p.peer,ctx.id))return gone()
+    if(q('SELECT id FROM watch_receipts WHERE (sender=? OR target=?) AND expires>? LIMIT 24',ctx.id,p.peer,ctx.now).length>=24)return fail('limit',429)
+    const id=uid(),record={item,start:p.start,seconds:p.seconds,duration:p.duration,startedAt:ctx.now}
+    q('INSERT INTO watch_receipts VALUES(?,?,?,?,0,?)',id,ctx.id,p.peer,JSON.stringify(record),ctx.now+7*day)
+    ctx.bump(p.peer)
+    return ok({room:id})
+  }
+  if(!isID(p.room))return fail()
+  const row=q('SELECT * FROM watch_receipts WHERE id=? AND target=? AND expires>?',p.room,ctx.id,ctx.now)[0]
+  if(!row||!ctx.allowed(ctx.id,row.sender))return gone()
+  const data=JSON.parse(row.body)
+  if(p.op==='watch.undo'||p.op==='watch.reject'){
+    if(!!row.accepted!==(p.op==='watch.undo'))return gone()
+    q('DELETE FROM watch_receipts WHERE id=?',row.id)
+    q('DELETE FROM watch_marks WHERE room=?',row.id)
+    ctx.bump(ctx.id);ctx.bump(row.sender)
+    return ok({recordId:row.id})
+  }
+  if(!row.accepted){
+    if(!seconds(p.start)||!seconds(p.seconds)||p.start>=p.seconds||p.seconds>data.duration)return fail()
+    data.start=p.start;data.seconds=p.seconds
+    q('UPDATE watch_receipts SET accepted=1,body=? WHERE id=?',JSON.stringify(data),row.id)
+    mark(ctx,q,ctx.id,row.sender,data.item,row.id,p.seconds)
+  }
+  return ok({progress:{...data,room:row.id,recordId:row.id,intervals:[[data.start,data.seconds]]}})
+}
+
+
+function start(ctx,q,p){
+  const item=show(p.item)
+  if(!item||!['group','sofa'].includes(p.mode)||!seconds(p.seconds)||!Array.isArray(p.peers)||
+    !p.peers.length||p.peers.length>3||new Set([ctx.id,...p.peers]).size!==p.peers.length+1||
+    !p.peers.every(isID))return fail()
+  const id=uid(),peers=[ctx.id,...p.peers]
+  for(const [i,key] of peers.entries()){
+    if(i&&(!ctx.allowed(ctx.id,key)||ctx.muted(key,ctx.id)||peers.slice(0,i).some(v=>ctx.blocked(v,key))))return gone()
+    const active=userRooms(ctx,q,key)
+    if(!i&&active.some(r=>r.members.some(m=>m.id===key&&m.device&&m.seen+timeout>=ctx.now)))return fail('already_live',409)
+    if(active.length>=8)return fail('room_limit',429)
+  }
+  const r={id,host:ctx.id,mode:p.mode,item,created:ctx.now,started:ctx.now,turn:uid(),at:ctx.now,
+    seconds:p.seconds,duration:0,speed:1,revision:1,paused:true,messages:[],next:null,
+    members:peers.map((key,i)=>member(key,i?null:p.device,i?0:ctx.now,!i&&p.consent===true,false))}
+  for(const key of peers)q('INSERT INTO watch_links VALUES(?,?)',key,id)
+  save(ctx,q,r);bump(ctx,r)
+  return ok({state:view(ctx,r,r.members[0])})
+}
+export function watch(ctx,p){
+  const q=connection(ctx)
+  prune(ctx,q)
+  if(['watch.propose','watch.accept','watch.reject','watch.undo'].includes(p.op))return receipt(ctx,q,p)
+  if(!isID(p.device))return fail()
+  if(p.op==='watch.start')return start(ctx,q,p)
+  if(!isID(p.room))return fail()
+  const r=read(ctx,q,p.room)
+  const m=r?.members.find(v=>v.id===ctx.id)
+  if(!m||!authorized(ctx,r))return gone()
+  const host=m.id===r.host,companion=!host&&r.mode==='sofa'
+  if(p.op==='watch.decline'&&!m.device){
+    forget(ctx,q,r,m)
+    return ok({left:true})
+  }
+  if(p.op==='watch.join'){
+    if(m.device&&m.device!==p.device&&m.seen+timeout>=ctx.now)return fail('already_live',409)
+    if(!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))return gone()
+    if(userRooms(ctx,q,ctx.id).some(other=>other.id!==r.id&&
+      other.members.some(peer=>peer.id===ctx.id&&peer.device&&peer.seen+timeout>=ctx.now)))return fail('already_live',409)
+    if(m.device!==p.device)m.seq=0
+    advance(r,ctx.now)
+    m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true
+    m.ready=companion;m.waiting=false
+    save(ctx,q,r);bump(ctx,r)
+    return ok({state:view(ctx,r,m)})
+  }
+  if(!m.device||m.device!==p.device)return gone()
+  if(p.op!=='watch.poll'&&p.op!=='watch.leave'&&p.turn!==r.turn)return fail('episode_changed',409)
+  if(!Number.isSafeInteger(p.seq)||p.seq<1)return fail()
+  if(p.seq<=(m.seq||0))return ok({state:view(ctx,r,m)})
+  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.leave','watch.consent'].includes(p.op))return fail()
+  const before=hold(r,ctx.now)
+  // A player that could not start playback can stop the clock. A delayed
+  // background pause must never override a newer transport command.
+  const stopped=p.op==='watch.poll'&&!companion&&p.turn===r.turn&&
+    p.stopped===true&&!r.paused&&!before&&p.revision===r.revision
+  if(stopped){r.paused=true;r.revision++}
+  advance(r,ctx.now)
+  if(p.op==='watch.leave'){
+    checkpoint(ctx,q,r)
+    const record=progress(r,m)
+    forget(ctx,q,r,m)
+    return ok({left:true,progress:record})
+  }
+  let dirty=stopped||r.saved+20000<=ctx.now,updateMarker=dirty
+  if(m.seen+timeout<ctx.now){
+    // A rejoin never restarts a room that paused on loss of contact.
+    r.paused=true
+    dirty=true
+  }
+  m.seen=ctx.now;m.seq=p.seq
+  if(!companion&&p.turn===r.turn){
+    if(seconds(p.duration)&&p.duration>=1){
+      if(host&&r.duration===0){
+        r.duration=p.duration;r.seconds=Math.min(r.seconds,r.duration);dirty=true
+      }
+      m.duration=p.duration
+      m.ready=true
+      for(const peer of r.members)peer.mismatch=!!(r.duration&&peer.duration&&Math.abs(peer.duration-r.duration)>3)
+    }
+    if(typeof p.waiting==='boolean')m.waiting=p.waiting
+    if(p.ended&&r.duration>0&&r.seconds>=r.duration-3){
+      m.ended=true;r.paused=true
+      if(host){r.seconds=r.duration;updateMarker=true;dirty=true}
+    }
+  }
+  if(p.op==='watch.consent'){
+    if(typeof p.consent!=='boolean')return fail()
+    if(!p.consent&&m.consent)checkpoint(ctx,q,r)
+    m.consent=p.consent
+    dirty=true
+  }
+  if(p.op==='watch.control'){
+    const op=p.action
+    if(op==='seek'&&seconds(p.seconds)&&r.duration&&p.seconds<=r.duration){
+      r.seconds=p.seconds
+      for(const v of r.members){v.vote=false;v.ended=false}
+      r.next=null
+    }else if(op==='play'&&r.duration&&r.seconds<r.duration)r.paused=false
+    else if(op==='pause'||op==='away')r.paused=true
+    else if(op==='rate'&&[0.5,0.75,1,1.25,1.5,1.75,2].includes(p.speed))r.speed=p.speed
+    else return fail()
+    dirty=true;updateMarker=true;r.revision++
+  }
+  if(p.op==='watch.chat'||p.op==='watch.control'&&p.action==='away'){
+    if(m.posted&&ctx.now-m.posted<300&&p.op==='watch.chat')return fail('rate_limited',429)
+    const type=p.op==='watch.control'?'away':p.type
+    const text=type==='chat'?clean(p.text,240):type==='reaction'&&reaction.has(p.text)?p.text:''
+    if(!['reaction','chat','again','scene','away'].includes(type)||(['reaction','chat'].includes(type)&&!text))return fail()
+    m.posted=ctx.now
+    r.messages.push({id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,type,text})
+    if(r.messages.length>48)r.messages.shift()
+  }
+  if(p.op==='watch.vote'){
+    if(['movie','film','single'].includes(r.item.presentation)||!r.duration||r.seconds<r.duration-10||typeof p.yes!=='boolean')return fail()
+    if(host&&p.yes){
+      const next=show(p.next)
+      if(!next||next.source!==r.item.source||next.slug!==r.item.slug||
+        (r.item.next?next.number!==r.item.next:Number(next.number)<=Number(r.item.number)))return fail()
+      r.next=next
+    }
+    m.vote=p.yes
+    dirty=true
+    if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)){
+      checkpoint(ctx,q,r)
+      for(const v of r.members)v.previous=progress(r,v)
+      r.item=r.next;r.next=null;r.seconds=0;r.duration=0;r.turn=uid();r.started=ctx.now;r.messages=[];r.paused=false;r.revision++
+      for(const v of r.members){
+        v.ready=r.mode==='sofa'&&v.id!==r.host
+        v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0;v.waiting=false;v.mismatch=false
+      }
+      bump(ctx,r)
+    }
+  }
+  if(before!==hold(r,ctx.now))dirty=true
+  if(updateMarker)checkpoint(ctx,q,r)
+  if(dirty)save(ctx,q,r)
+  return ok({state:view(ctx,r,m)})
+}

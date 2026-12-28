@@ -1,0 +1,443 @@
+import {DurableObject} from 'cloudflare:workers'
+import {address} from './vault.mjs'
+import {json,limit,method,readJSON,validBox} from './wire.mjs'
+import {watch,watchInbox,watchRevoke} from './watch.mjs'
+
+const maxContacts=48,maxPinned=6,maxItems=100,maxMessages=24
+const minute=60_000,day=1440*minute
+const uuid=()=>crypto.randomUUID()
+const uuidOK=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value)
+const clean=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&
+  !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|wss?:|www\./i.test(value)
+const ok=data=>({status:200,ok:true,...data})
+const fail=(error='invalid',status=400)=>({status,error,ok:false})
+const denied=()=>fail('forbidden',403)
+const conflict=()=>fail('conflict',409)
+const full=()=>fail('limit',409)
+const ops=new Set(['list','add','drop','move','reserve','archive','vote'])
+const expiry={invite:10*minute,share:14*day}
+const project=p=>({id:p.id,name:p.name,avatar:p.avatar})
+const pair=(a,b)=>a<b?[a,b]:[b,a]
+const profileKey=s=>typeof s==='string'&&/^[a-zA-Z0-9+/]{43}=$/.test(s)
+const sourceOK=new Set(['jk','av','tio'])
+const presentations=new Set(['film','series','single','parts'])
+
+function metadata(raw){
+  if(!raw||!clean(raw.title,180)||!sourceOK.has(raw.source)||!clean(raw.slug,180)||
+    !/^[a-zA-Z0-9_.-]+$/.test(raw.slug)||!/[a-z0-9]/i.test(raw.slug)||
+    raw.isAdult||raw.adult||raw.privateVideo||raw.private||raw.offline||raw.local||raw.hidden)return
+  const item={title:raw.title.trim(),source:raw.source,slug:raw.slug}
+  for(const [key,max] of [['id',100],['year',4],['number',16],['runtime',32],['type',40],['presentation',12]]){
+    if(raw[key]==null||raw[key]==='')continue
+    if(!['string','number'].includes(typeof raw[key]))return
+    const value=String(raw[key])
+    if(!clean(value,max)||value.includes('://'))return
+    item[key]=value
+  }
+  if(item.year&&!/^\d{4}$/.test(item.year)||item.presentation&&!presentations.has(item.presentation)||
+    item.number&&!/^\d{1,6}(?:\.\d{1,3})?$/.test(item.number)||item.id&&!/^[1-9]\d{0,12}$/.test(item.id))return
+  if(raw.genres!=null){
+    if(!Array.isArray(raw.genres)||raw.genres.length>16||raw.genres.some(g=>!clean(g,40)||/^(adultos?|hentai|18\+)$/i.test(g)))return
+    item.genres=Array.from(new Set(raw.genres))
+  }
+  return item
+}
+function sameEdition(a,b){
+  if(a.source===b.source&&a.slug===b.slug)return true
+  if(a.presentation&&b.presentation&&a.presentation!==b.presentation||a.year&&b.year&&a.year!==b.year)return false
+  if(a.id&&b.id)return a.id===b.id
+  const normalized=t=>t.normalize('NFKC').toLowerCase().replace(/[\s.-]+/gu,' ').trim()
+  return a.source!==b.source&&a.year&&a.year===b.year&&normalized(a.title)===normalized(b.title)
+}
+
+export async function social(request,env,ip){
+  if(request.method!=='POST')return method('POST')
+  if(!(await env.SOCIAL_IP.limit({key:ip})).success)return limit()
+  const account=await address(request.headers.get('Authorization'))
+  const scope=request.headers.get('X-Neko-Profile')
+  if(!account||request.headers.has('Cookie')||request.headers.has('Upgrade'))return json({error:'unauthorized'},401)
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(scope||'')||request.headers.has('X-Neko-Scope'))return json({error:'invalid_profile'},400)
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return json({error:'type'},415)
+  if(!(await env.SOCIAL_CALL.limit({key:account+':'+scope})).success)return limit()
+  let data
+  try{data=await readJSON(request,16_384)}
+  catch(e){return json({error:'invalid_payload'},e instanceof RangeError?413:400)}
+  if(!data||Object.getPrototypeOf(data)!==Object.prototype||!clean(data.op,40)||!clean(data.name,64)||
+     !Number.isInteger(data.avatar)||data.avatar<0||data.avatar>7||data.publicKey!=null&&!profileKey(data.publicKey))
+    return json({error:'invalid_profile'},400)
+  if(['code','request','invite','share','schedule'].includes(data.op)&&
+     !(await env.SOCIAL_LINK.limit({key:account+':'+scope})).success)return limit()
+  const household=await env.PROFILES.getByName(account).socialHandle()
+  if(!household)return json({error:'unauthorized'},401)
+  const directory=env.SOCIAL_DIRECTORY.getByName('relationships:v1')
+  const {status,...result}=await directory.dispatch(household,scope,data)
+  return json(result,status)
+}
+
+// One actor per list. A new relationship always uses a fresh actor, including
+// after unblocking. The only public projection of a vote is a two-person match.
+export class SocialList extends DurableObject{
+  clear(){
+    this.ctx.storage.kv.delete('list')
+    this.ctx.storage.kv.put('closed',true)
+  }
+  apply(left,right,id,op){
+    const db=this.ctx.storage.kv
+    if(db.get('closed')||![left,right].includes(id))return denied()
+    const list=db.get('list')??{items:[],revision:0}
+    const entries=list.items
+    const changed=()=>{list.revision++;db.put('list',list)}
+    if(op.op!=='list'&&op.revision!=null&&op.revision!==list.revision)return conflict()
+    if(op.op==='add'){
+      const item=metadata(op.item)
+      if(!item)return fail('invalid_item')
+      if(!entries.some(row=>sameEdition(row.item,item))){
+        if(entries.length>=maxItems)return full()
+        entries.push({key:uuid(),item,by:id,reserved:false,archived:false,votes:[]})
+        changed()
+      }
+    }else if(op.op!=='list'){
+      const index=entries.findIndex(row=>row.key===op.key)
+      if(index<0)return conflict()
+      const entry=entries[index]
+      if(op.op==='drop')entries.splice(index,1)
+      else if(op.op==='move'){
+        if(!Number.isSafeInteger(op.revision)||op.before===op.key)return fail()
+        entries.splice(index,1)
+        const target=op.before===null?entries.length:entries.findIndex(row=>row.key===op.before)
+        if(target<0)return conflict()
+        entries.splice(target,0,entry)
+      }else{
+        if(typeof op.value!=='boolean')return fail()
+        if(op.op==='vote'){
+          entry.votes=entry.votes.filter(user=>user!==id)
+          if(op.value)entry.votes.push(id)
+        }else if(op.op==='reserve')entry.reserved=op.value
+        else if(op.op==='archive')entry.archived=op.value
+        else return fail()
+      }
+      changed()
+    }
+    const visible=entries.map(row=>({...row.item,key:row.key,by:row.by,reserved:row.reserved,
+      archived:row.archived,match:row.votes.length===2,revision:list.revision}))
+    const active=visible.filter(row=>!row.archived)
+    const preview=active.sort((a,b)=>Number(b.match)-Number(a.match)).slice(0,6)
+    const reserved=active.filter(row=>row.reserved).map(({source,slug})=>({source,slug}))
+    return ok({revision:list.revision,items:visible.map((row,i)=>({...row,vote:entries[i].votes.includes(id)})),
+      summary:{preview,reserved}})
+  }
+}
+
+
+// Only relationship metadata, ephemeral mailbox grants and live permissions
+// share the directory transaction. Each list and each account has its own DO.
+// Never persist recovery credentials, playback URLs or personal histories.
+const tables=[
+  'CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY,house TEXT,scope TEXT,name TEXT,avatar INTEGER,publicKey TEXT,version INTEGER DEFAULT 1,UNIQUE(house,scope))',
+  'CREATE TABLE IF NOT EXISTS removed (house TEXT PRIMARY KEY,expires INTEGER)',
+  'CREATE TABLE IF NOT EXISTS codes (owner TEXT PRIMARY KEY,code TEXT UNIQUE,expires INTEGER)',
+  'CREATE TABLE IF NOT EXISTS requests (sender TEXT,target TEXT,expires INTEGER,PRIMARY KEY(sender,target))',
+  'CREATE INDEX IF NOT EXISTS requests_target ON requests(target)',
+  'CREATE TABLE IF NOT EXISTS ties (a TEXT,b TEXT,space TEXT UNIQUE,summary TEXT,revision INTEGER DEFAULT 0,marker TEXT,until INTEGER DEFAULT 0,PRIMARY KEY(a,b))',
+  'CREATE INDEX IF NOT EXISTS ties_reverse ON ties(b)',
+  'CREATE TABLE IF NOT EXISTS prefs (owner TEXT,peer TEXT,pinned INTEGER DEFAULT 0,muted INTEGER DEFAULT 0,blocked INTEGER DEFAULT 0,PRIMARY KEY(owner,peer))',
+  'CREATE INDEX IF NOT EXISTS prefs_peer ON prefs(peer)',
+  'CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY,sender TEXT,target TEXT,kind TEXT,expires INTEGER,content TEXT)',
+  'CREATE INDEX IF NOT EXISTS inbox ON letters(target)',
+  'CREATE INDEX IF NOT EXISTS sent ON letters(sender)',
+  'CREATE TABLE IF NOT EXISTS retired (space TEXT PRIMARY KEY)',
+  ...['codes','requests','letters','removed'].map(name=>'CREATE INDEX IF NOT EXISTS '+name+'_expiry ON '+name+'(expires)')
+]
+const blockedPair='SELECT 1 FROM prefs WHERE blocked=1 AND ((owner=? AND peer=?) OR (owner=? AND peer=?))'
+
+export class SocialDirectory extends DurableObject{
+  constructor(ctx,env){
+    super(ctx,env)
+    this.ephemeral=new Map()
+    this.st=ctx.storage
+    this.run=(sql,...args)=>this.st.sql.exec(sql,...args)
+    this.rows=(sql,...args)=>this.run(sql,...args).toArray()
+    this.one=(sql,...args)=>this.rows(sql,...args)[0]
+    this.st.transactionSync(()=>{for(const sql of tables)this.run(sql)})
+  }
+  bump(...ids){
+    for(const id of ids)this.run('UPDATE people SET version=version+1 WHERE id=?',id)
+  }
+  person(id){return this.one('SELECT * FROM people WHERE id=?',id)}
+  peers(id){
+    return this.rows('SELECT a,b,space,summary,revision,marker FROM ties WHERE a=? OR b=?',id,id)
+  }
+  blocked(id,peer){return !!this.one(blockedPair,id,peer,peer,id)}
+  allowed(id,peer){return !!this.one('SELECT 1 FROM ties WHERE a=? AND b=?',...pair(id,peer))}
+  muted(id,peer){return !!this.one('SELECT 1 FROM prefs WHERE owner=? AND peer=? AND muted=1',id,peer)}
+  context(person){
+    return {id:person.id,name:person.name,storage:this.st,ephemeral:this.ephemeral,now:Date.now(),
+      allowed:(id,peer)=>this.allowed(id,peer),muted:(id,peer)=>this.muted(id,peer),
+      blocked:(id,peer)=>this.blocked(id,peer),user:id=>{const p=this.person(id);return p&&project(p)},
+      bump:id=>this.bump(id)}
+  }
+  register(house,scope,{name,avatar,publicKey}){
+    const existing=this.one('SELECT * FROM people WHERE house=? AND scope=?',house,scope)
+    if(existing){
+      if(publicKey&&existing.publicKey&&publicKey!==existing.publicKey)return null
+      if(name!==existing.name||avatar!==existing.avatar||publicKey&&publicKey!==existing.publicKey){
+        this.run('UPDATE people SET name=?,avatar=?,publicKey=COALESCE(publicKey,?) WHERE id=?',name,avatar,publicKey||null,existing.id)
+        this.bump(existing.id,...this.peers(existing.id).map(row=>row.a===existing.id?row.b:row.a))
+        return this.person(existing.id)
+      }
+      return existing
+    }
+    const siblings=this.rows('SELECT id FROM people WHERE house=?',house)
+    if(siblings.length>=8)return null
+    const id=uuid()
+    this.run('INSERT INTO people (id,house,scope,name,avatar,publicKey) VALUES (?,?,?,?,?,?)',id,house,scope,name,avatar,publicKey||null)
+    for(const sibling of siblings)this.connect(id,sibling.id)
+    return this.person(id)
+  }
+  connect(id,peer){
+    this.run('INSERT INTO ties (a,b,space) VALUES (?,?,?)',...pair(id,peer),uuid())
+    this.bump(id,peer)
+  }
+  revoke(person,peer){
+    const {id}=person
+    const [a,b]=pair(id,peer)
+    this.run('INSERT OR IGNORE INTO retired SELECT space FROM ties WHERE a=? AND b=?',a,b)
+    this.run('DELETE FROM ties WHERE a=? AND b=?',a,b)
+    this.run('DELETE FROM letters WHERE (sender=? AND target=?) OR (sender=? AND target=?)',a,b,b,a)
+    this.run('DELETE FROM requests WHERE (sender=? AND target=?) OR (sender=? AND target=?)',a,b,b,a)
+    this.run('DELETE FROM prefs WHERE blocked=0 AND ((owner=? AND peer=?) OR (owner=? AND peer=?))',a,b,b,a)
+    watchRevoke(this.context(person),peer)
+    this.bump(id,peer)
+  }
+
+  // Consume retired grants after commit. A stale list write can never make
+  // a removed list visible again, even if a cleanup RPC has to be retried.
+  async retire(){
+    const chunk=this.rows('SELECT space FROM retired LIMIT 12')
+    await Promise.all(chunk.map(async({space})=>{
+      await this.env.SOCIAL_LISTS.getByName(space).clear()
+      this.run('DELETE FROM retired WHERE space=?',space)
+    }))
+    return chunk.length
+  }
+  async forget(house){
+    this.st.transactionSync(()=>{
+      this.run('INSERT OR REPLACE INTO removed VALUES (?,?)',house,Date.now()+day)
+      for(const person of this.rows('SELECT * FROM people WHERE house=?',house)){
+        const {id}=person
+        for(const {a,b} of this.peers(id))this.revoke(person,a===id?b:a)
+        watchRevoke(this.context(person))
+        for(const row of this.rows('SELECT sender,target FROM requests WHERE sender=? OR target=?',id,id))this.bump(row.sender,row.target)
+        this.run('DELETE FROM requests WHERE sender=? OR target=?',id,id)
+        this.run('DELETE FROM codes WHERE owner=?',id)
+        this.run('DELETE FROM prefs WHERE owner=? OR peer=?',id,id)
+        this.run('DELETE FROM letters WHERE sender=? OR target=?',id,id)
+        this.run('DELETE FROM people WHERE id=?',id)
+      }
+    })
+    await this.scheduleCleanup()
+    await this.retire()
+  }
+  async scheduleCleanup(){
+    const at=Date.now()+minute
+    if(((await this.st.getAlarm())??Infinity)>at)await this.st.setAlarm(at)
+  }
+  sweep(now){
+    for(const table of ['requests','letters']){
+      const gone=this.rows('DELETE FROM '+table+' WHERE expires<=? RETURNING sender,target',now)
+      for(const row of gone)this.bump(row.sender,row.target)
+    }
+    this.run('DELETE FROM codes WHERE expires<=?',now)
+    this.run('DELETE FROM removed WHERE expires<=?',now)
+  }
+  async alarm(){
+    this.st.transactionSync(()=>this.sweep(Date.now()))
+    const next=this.one('SELECT MIN(t) AS next FROM (SELECT MIN(expires) t FROM requests UNION ALL SELECT MIN(expires) FROM letters UNION ALL SELECT MIN(expires) FROM codes UNION ALL SELECT MIN(expires) FROM removed)').next
+    if(next)await this.st.setAlarm(Math.max(Date.now()+1000,next))
+    if(await this.retire())await this.scheduleCleanup()
+  }
+
+  state(person,version){
+    const {id}=person
+    const context=this.context(person)
+    const watch=watchInbox(context)
+    const me=this.person(id)
+    if(version===me.version)return ok({version,unchanged:true})
+    const contacts=this.rows(
+      'SELECT p.*,t.summary,t.marker,f.pinned,f.muted FROM ties t JOIN people p ON p.id=CASE WHEN t.a=? THEN t.b ELSE t.a END '+
+      'LEFT JOIN prefs f ON f.owner=? AND f.peer=p.id WHERE t.a=? OR t.b=? ORDER BY f.pinned DESC,p.name COLLATE NOCASE,p.id',
+      id,id,id,id).map(p=>{
+        const {reserved=[],preview=[]}=p.summary?JSON.parse(p.summary):{}
+        return {...project(p),publicKey:p.publicKey,household:p.house===me.house,pinned:!!p.pinned,muted:!!p.muted,reserved,
+          preview:p.pinned?preview:[],marker:p.marker?JSON.parse(p.marker):null}
+      })
+    const blocked=this.rows('SELECT p.id,p.name,p.avatar FROM prefs f JOIN people p ON p.id=f.peer WHERE f.owner=? AND f.blocked=1',id)
+    const requests=this.rows(
+      'SELECT p.id,p.name,p.avatar,r.sender FROM requests r JOIN people p ON p.id=CASE WHEN r.sender=? THEN r.target ELSE r.sender END WHERE r.sender=? OR r.target=?',id,id,id
+    ).map(p=>({...project(p),outgoing:p.sender===id}))
+    const inbox=[],sent=[]
+    for(const row of this.rows('SELECT * FROM letters WHERE sender=? OR target=? ORDER BY rowid DESC',id,id)){
+      const msg={id:row.id,kind:row.kind,expiresAt:row.expires}
+      if(row.kind!=='invite')Object.assign(msg,JSON.parse(row.content))
+      if(row.target===id)inbox.push({...msg,from:row.sender})
+      else sent.push({...msg,to:row.target})
+    }
+    return ok({me:project(me),version:me.version,contacts,requests,blocked,inbox,sent,watch})
+  }
+  request(person,data){
+    const {id}=person,now=Date.now()
+    if(data.op==='code'){
+      const code=uuid().replaceAll('-','').toUpperCase(),expiresAt=now+10*minute
+      this.run('INSERT OR REPLACE INTO codes VALUES (?,?,?)',id,code,expiresAt)
+      return ok({code,expiresAt})
+    }
+    if(!clean(data.code,40))return fail('invalid_code')
+    const row=this.one('SELECT owner FROM codes WHERE code=? AND expires>?',data.code.trim().toUpperCase(),now)
+    if(!row||row.owner===id||this.blocked(id,row.owner))return fail('invalid_code')
+    const peer=row.owner
+    if(this.allowed(id,peer))return conflict()
+    if(this.one('SELECT 1 FROM requests WHERE (sender=? AND target=?) OR (sender=? AND target=?)',id,peer,peer,id))return conflict()
+    if([id,peer].some(user=>this.one('SELECT count(*) n FROM requests WHERE sender=? OR target=?',user,user).n>=maxMessages))return full()
+    this.run('DELETE FROM codes WHERE owner=?',peer)
+    this.run('INSERT INTO requests VALUES (?,?,?)',id,peer,now+7*day)
+    this.bump(id,peer)
+    return this.state(person)
+  }
+  respond(person,{op,id:letter}){
+    if(!uuidOK(letter))return fail()
+    const row=this.one('SELECT * FROM letters WHERE id=? AND expires>?',letter,Date.now())
+    if(!row||row.target!==person.id&&row.sender!==person.id)return fail('expired',404)
+    if(op==='accept'&&(row.target!==person.id||row.kind!=='invite'||!this.allowed(row.sender,row.target)))return denied()
+    this.run('DELETE FROM letters WHERE id=?',letter)
+    this.bump(row.sender,row.target)
+    if(op==='dismiss')return this.state(person)
+    this.run('UPDATE ties SET until=? WHERE a=? AND b=?',Date.now()+8*60*minute,...pair(row.sender,row.target))
+    return ok({id:letter,from:row.sender,box:row.content,publicKey:this.person(row.sender).publicKey})
+  }
+  send(person,data){
+    const {id}=person,{peer,op}=data
+    if(this.muted(peer,id))return denied()
+    let content,expires=Date.now()+expiry[op]
+    if(op==='invite'){
+      if(!person.publicKey||!this.person(peer).publicKey||!validBox(data.box,8192))return fail('invalid_invite')
+      content=data.box
+    }else{
+      const item=metadata(data.item)
+      if(!item&&(op==='share'||data.item))return fail('invalid_item')
+      if(op==='schedule'){
+        if(!Number.isSafeInteger(data.at)||data.at<=Date.now()||data.at>Date.now()+90*day)return fail('invalid_time')
+        expires=data.at+day
+      }
+      content=JSON.stringify({item,at:op==='schedule'?data.at:undefined})
+    }
+    const duplicate=this.one('SELECT id FROM letters WHERE sender=? AND target=? AND kind=? AND content=?',id,peer,op,content)
+    if(duplicate)return ok({id:duplicate.id})
+    if(op==='invite')this.run('DELETE FROM letters WHERE sender=? AND target=? AND kind=?',id,peer,op)
+    if(this.one('SELECT count(*) n FROM letters WHERE target=?',peer).n>=maxMessages||
+       this.one('SELECT count(*) n FROM letters WHERE sender=?',id).n>=maxMessages)return full()
+    const nonce=uuid()
+    this.run('INSERT INTO letters VALUES (?,?,?,?,?,?)',nonce,id,peer,op,expires,content)
+    this.bump(id,peer)
+    return {...this.state(person),id:nonce}
+  }
+
+
+  operate(person,data){
+    const {id,house}=person,{op,peer,value}=data
+    if(op==='state')return this.state(person,data.version)
+    if(op.startsWith('watch.'))return watch(this.context(person),data)
+    if(op==='code'||op==='request')return this.request(person,data)
+    if(op==='accept'||op==='dismiss')return this.respond(person,data)
+    if(!uuidOK(peer)||peer===id)return fail('invalid_peer')
+    const [a,b]=pair(id,peer)
+    const target=this.person(peer)
+    const siblings=target?.house===house
+    const existing=this.one('SELECT * FROM ties WHERE a=? AND b=?',a,b)
+    if(op==='approve'||op==='decline'){
+      const incoming=this.one('SELECT 1 FROM requests WHERE sender=? AND target=?',peer,id)
+      if(!incoming&&(op==='approve'||!this.one('SELECT 1 FROM requests WHERE sender=? AND target=?',id,peer)))return denied()
+      if(op==='approve'){
+        if(!target||existing||this.blocked(id,peer))return denied()
+        if([id,peer].some(user=>this.peers(user).length>=maxContacts))return full()
+        this.connect(id,peer)
+      }
+      this.run('DELETE FROM requests WHERE (sender=? AND target=?) OR (sender=? AND target=?)',a,b,b,a)
+      this.bump(id,peer)
+      return this.state(person)
+    }
+    if(op==='unblock'){
+      if(!this.run('DELETE FROM prefs WHERE owner=? AND peer=? AND blocked=1',id,peer).rowsWritten)return denied()
+      if(siblings&&!this.blocked(id,peer))this.connect(id,peer)
+      this.bump(id,peer)
+      return this.state(person)
+    }
+    if(op==='block'||op==='remove'){
+      if(!existing&&(op==='remove'||!this.one('SELECT 1 FROM requests WHERE sender=? AND target=?',peer,id)))return denied()
+      if(siblings&&op==='remove')return fail('household',409)
+      if(op==='block'&&this.one('SELECT count(*) n FROM prefs WHERE owner=? AND blocked=1',id).n>=96)return full()
+      this.revoke(person,peer)
+      if(op==='block')this.run('INSERT OR REPLACE INTO prefs (owner,peer,blocked) VALUES (?,?,1)',id,peer)
+      return this.state(person)
+    }
+    if(!existing||!target)return denied()
+    if(op==='pin'||op==='mute'){
+      if(typeof value!=='boolean')return fail()
+      if(op==='pin'&&value&&this.one('SELECT count(*) n FROM prefs WHERE owner=? AND peer!=? AND pinned=1',id,peer).n>=maxPinned)return full()
+      this.run('INSERT OR IGNORE INTO prefs (owner,peer) VALUES (?,?)',id,peer)
+      this.run(op==='pin'?'UPDATE prefs SET pinned=? WHERE owner=? AND peer=?':'UPDATE prefs SET muted=? WHERE owner=? AND peer=?',Number(value),id,peer)
+      if(op==='mute'&&value){
+        this.run('DELETE FROM letters WHERE sender=? AND target=?',peer,id)
+        this.bump(peer)
+      }
+      this.bump(id)
+      return this.state(person)
+    }
+    if(op==='invite'||op==='share'||op==='schedule')return this.send(person,data)
+    if(op==='end'||op==='marker'){
+      if(op==='end'){
+        this.run('UPDATE ties SET until=0 WHERE a=? AND b=?',a,b)
+        return ok()
+      }
+      if(existing.until<=Date.now())return denied()
+      const {seconds,at}=data,item=metadata(data.item)
+      if(!item||!Number.isFinite(seconds)||seconds<0||seconds>86400||!Number.isSafeInteger(at)||Math.abs(at-Date.now())>5*minute)return fail('invalid_marker')
+      if(!existing.marker||JSON.parse(existing.marker).at<at){
+        this.run('UPDATE ties SET marker=? WHERE a=? AND b=?',JSON.stringify({item,seconds,at}),a,b)
+        this.bump(id,peer)
+      }
+      return ok()
+    }
+    if(ops.has(op))return {space:existing.space,a,b,id}
+    return fail('unknown_op')
+  }
+
+  async dispatch(house,scope,data){
+    const result=this.st.transactionSync(()=>{
+      const now=Date.now()
+      if(this.one('SELECT 1 FROM removed WHERE house=?',house))return denied()
+      if(!data.op.startsWith('watch.'))this.sweep(now)
+      const person=this.register(house,scope,data)
+      if(!person)return full()
+      return this.operate(person,data)
+    })
+    if(result.space){
+      const {space,a,b,id}=result
+      const answer=await this.env.SOCIAL_LISTS.getByName(space).apply(a,b,id,data)
+      const {summary,...publicResult}=answer
+      return this.st.transactionSync(()=>{
+        const tie=this.one('SELECT revision FROM ties WHERE space=?',space)
+        if(!tie)return denied()
+        if(answer.ok&&answer.revision>tie.revision){
+          this.run('UPDATE ties SET summary=?,revision=? WHERE space=?',JSON.stringify(summary),answer.revision,space)
+          this.bump(a,b)
+        }
+        return publicResult
+      })
+    }
+    if(result.status===200){
+      if(['code','request','invite','schedule','share','remove','block'].includes(data.op))await this.scheduleCleanup()
+      if(data.op==='remove'||data.op==='block')await this.retire()
+    }
+    return result
+  }
+}
