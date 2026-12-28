@@ -35,6 +35,7 @@ try {
   git('archive', '--format=zip', '--prefix=Neko-iPhone/', '--add-virtual-file=Neko-iPhone/README.md:' + readme,
       '-o', join(stage, source), revision, '--', 'LICENSE', 'THIRD_PARTY.md', 'Backend.md', 'Mika.md',
       'Phone.yml', 'Neko.xcodeproj', 'iPhone', ...shared, 'Resources', ':(exclude)Resources/Neko.icns',
+      'Web/assets/barlow.woff2', 'Web/assets/Barlow-LICENSE.txt',
       ':(exclude)Resources/Cast.html', 'Relay', 'Tests/DuoLocal', 'Tests/DuoLink', 'Tests/DuoRoom',
       'Tests/StoryRecovery.command', 'Tests/MikaScenarios/stories/core.json', 'Tests/Playback',
       'Tools/duo-art.mjs', 'Tools/index.py', 'Tools/clues.py', 'Tools/StoryTags.py')
@@ -83,6 +84,9 @@ try {
   read('unzip', '-q', join(stage, device), '-d', verify)
   const unpacked = join(verify, 'Payload/Neko.app')
   read('codesign', '--verify', '--deep', '--strict', unpacked)
+  for (const bundle of [checked,unpacked]) {
+    for (const file of ['barlow.woff2','Barlow-LICENSE.txt']) read('cmp',join(root,'Web/assets',file),join(bundle,file))
+  }
   const appID = plist(join(checked, 'Info.plist')).CFBundleIdentifier
   for (const [bundle, suffix] of [[unpacked, ''], [join(unpacked, 'PlugIns/NekoWidget.appex'), '.widget']]) {
     const info = plist(join(bundle, 'Info.plist'))

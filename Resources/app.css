@@ -1,4 +1,5 @@
 :root{
+  --neko-display:"Neko Display",Impact,"Arial Narrow",system-ui,sans-serif;
   --bg:#0b0b0e;--raised:#1d1e27;--muted:#a7a7b4;--accent:#ff784c;--red:var(--accent);--paper:#fff;
   --ink-line:polygon(0 42%,5% 34%,4% 25%,37% 12%,97% 0,91% 18%,100% 24%,71% 46%,80% 53%,33% 74%,44% 82%,5% 100%,7% 79%,0 75%,3% 59%);
   --ease:cubic-bezier(.17,.78,.28,1);--gap:clamp(10px,1vw,21px);--side:4.65vw;--columns:5;--posters:7;

@@ -58,13 +58,19 @@
       if((await send('persist',{value:shelf.encode()})).ok)
         await request({op:'localAck',ids:r.rows.map(row=>row.recordId)})
     }
-    function choose(title,body,options){
+    function choose(title,body,options,person){
       const dialog=document.createElement('dialog')
       dialog.className='nt-confirm'
       const heading=document.createElement('h2'),copy=document.createElement('p')
       heading.id='nt-question';heading.textContent=title;copy.textContent=body
       dialog.setAttribute('aria-labelledby',heading.id)
-      dialog.append(icon('duo',38),heading,copy)
+      const avatar=person&&globalThis.NekoAvatars?.draw(person.avatar,person.color,66)
+      if(avatar){
+        const tone=globalThis.NekoAvatars.colors[person.color]
+        if(tone)dialog.style.setProperty('--print',tone)
+        heading.dir='auto'
+      }
+      dialog.append(avatar||icon('duo',94),heading,copy)
       for(const [value,label] of options.concat([['',t('Cancelar','Cancel')]])){
         const b=document.createElement('button')
         b.type='button';b.textContent=label;b.onclick=()=>dialog.close(value)
@@ -96,7 +102,7 @@
       const p=local().find(r=>r.id===id)
       if(!p||seat||paired||peer||watch.active()||!allowed(item))return
       const consent=await choose(p.name,t('¿Quieres guardar en tu perfil lo que veamos desde ahora?','Save what we watch from now on to your profile?'),
-        [['save',t('Guardar mi avance','Save my progress')],['visit',t('Solo acompañar','Just watch')]])
+        [['save',t('Guardar mi avance','Save my progress')],['visit',t('Solo acompañar','Just watch')]],p)
       if(!consent||!current())return
       if(!await play(item,seconds)){notice(t('No se pudo abrir el episodio.','Could not open this episode.'));return}
       seat={id,name:p.name,save:consent==='save'}
@@ -177,7 +183,7 @@
       if(seat){
         const guest=seat
         const choice=await choose(guest.name,t('Compartiendo esta pantalla.','Sharing this screen.'),
-          [['end',t('Terminar sesión juntos','End shared session')]])
+          [['end',t('Terminar sesión juntos','End shared session')]],local().find(p=>p.id===guest.id))
         if(choice==='end'&&seat===guest){flush();seat=null;notice(t('Sesión finalizada','Session ended'))}
         return
       }

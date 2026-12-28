@@ -83,3 +83,74 @@
 
 .nh-offline{display:flex;align-items:center;gap:10px;margin:22px var(--side);font-size:14px;color:#bdbbc5}
 .nh-offline button{color:var(--accent);padding:6px}
+
+/* Print the screentone behind the lettering only. The original art stays full bleed. */
+.homepage .nh-personal .hero-copy {isolation:isolate}
+.homepage .nh-personal .hero-copy::before {
+  content:"";position:absolute;inset:-15% 12% -9% calc(-1 * var(--side));pointer-events:none;z-index:-1;
+  background:radial-gradient(#fff6ea33 .8px,transparent 1.15px) 0 0/6px 6px;
+  mask-image:radial-gradient(ellipse 70% 49% at 0 49%,#000,transparent)
+}
+.homepage .nh-personal .hero-copy .nh-why span {text-shadow:0 1px 3px #070714,0 1px 8px #070714}
+.homepage .nh-personal .hero-copy .nh-why::after {
+  content:"";flex:none;width:1.55em;height:1.42em;margin:-.65em 0 0 -.15em;background:var(--accent);
+  clip-path:polygon(0 77%,25% 0,40% 8%,0 77%,86% 22%,96% 38%,0 77%,100% 78%,98% 97%,0 77%);
+  transform-origin:left 80%
+}
+.homepage .nh-personal .hero-copy .title-letters {
+  font-family:var(--neko-display,"Avenir Next Condensed",sans-serif);font-style:italic;transform:none;
+  letter-spacing:-.016em;text-shadow:0 .048em #110f19b3,0 .09em .25em #04061159
+}
+.homepage .nh-shelf[data-shelf=picks] .rail-head h2 {
+  font:italic 900 clamp(23px,2.18vw,47px)/1.05 var(--neko-display,system-ui);
+  text-transform:uppercase;letter-spacing:-.01em;padding-right:.09em;color:var(--paper)
+}
+.homepage .nh-shelf[data-shelf=picks] .rail-head h2>.glyph {width:1em;height:1em}
+.homepage .nk-ranking {--letter:var(--neko-display,"Avenir Next Condensed",sans-serif)}
+.homepage .nk-ranking .rail-head h2,.homepage .nk-ranking .nk-text h3 {letter-spacing:-.016em}
+
+/* A small editorial spread. Leave the moon and the three covers unobstructed. */
+.homepage .nh-collection .nh-editor {
+  color:var(--paper);padding:0;min-height:0;margin:0;gap:9px;
+  text-shadow:0 1px 4px #070719;line-height:1.25
+}
+.homepage .nh-editor .neko-avatar {flex:none;transform:rotate(-6deg)}
+.homepage .nh-collection .nh-collection-title {
+  position:relative;width:fit-content;max-width:100%;margin:.31em 0 .48em;
+  font:italic 900 clamp(28px,3.1vw,78px)/1 var(--neko-display,system-ui);letter-spacing:-.015em;
+  text-transform:uppercase;overflow-wrap:anywhere;text-wrap:balance;color:var(--paper);
+  text-shadow:0 .06em #0e0d1c,0 .12em .3em #09091eb3;transform:rotate(-2deg);transform-origin:left bottom
+}
+.homepage .nh-collection-title::after {
+  content:"";position:absolute;bottom:-.28em;left:0;width:min(95%,5.8em);height:.21em;
+  background:linear-gradient(98deg,#ffd27b,#ff885e);clip-path:var(--ink-line);transform-origin:left center
+}
+.homepage .nh-collection .nh-topic {color:#f5f1ed;font-size:clamp(13px,1.05vw,20px);text-wrap:balance;overflow-wrap:anywhere}
+.homepage .nh-collection .nh-more {margin-top:clamp(10px,1.15vw,26px)}
+.homepage .nh-collection::after {
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:-1;
+  background:radial-gradient(#fff5dc35 .95px,transparent 1.25px) 0 0/6px 6px;
+  mask-image:radial-gradient(ellipse 27% 86% at 0 0,#000,transparent),radial-gradient(ellipse 28% 95% at 100% 100%,#000,transparent)
+}
+@media(min-width:520px){
+  .homepage .nh-collection .nh-collection-title {max-width:clamp(155px,22vw,100%)}
+}
+@media(max-width:519px){
+  .homepage .nh-personal .hero-copy::before {opacity:.5}
+  #main .homepage .nh-collection {background:#0d0d18}
+  #main .homepage .nh-collection::before {
+    background:linear-gradient(90deg,#101225d6,transparent 78%),var(--roof) no-repeat left top/200% auto;
+    mask-image:linear-gradient(black 47vw,transparent 58vw)
+  }
+  #main .homepage .nh-collection-copy {
+    max-width:64%;min-height:48vw;display:flex;flex-direction:column;align-items:flex-start;justify-content:center
+  }
+}
+@media(max-width:369px){
+  .homepage .nh-personal .hero-copy .nh-why::after {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .homepage .slide:not(.out,.settled) .nh-why::after {animation:nhShout .38s .25s var(--ease) backwards}
+  html:not(.still) .homepage .nh-collection:is(:hover,:focus-within) .nh-collection-title::after {animation:nhBrush .36s var(--ease)}
+  @keyframes nhShout {from{transform:scale(.3) rotate(18deg);opacity:0}70%{transform:scale(1.16) rotate(-4deg)}}
+}

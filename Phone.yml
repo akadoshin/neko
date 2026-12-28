@@ -37,6 +37,10 @@ targets:
       - path: Resources
         excludes: ["Neko.icns", "Cast.html"]
         buildPhase: resources
+      - path: Web/assets/barlow.woff2
+        buildPhase: resources
+      - path: Web/assets/Barlow-LICENSE.txt
+        buildPhase: resources
     info:
       path: iPhone/Info.plist
       properties:

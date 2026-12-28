@@ -2,6 +2,8 @@
    own space so it never sits on top of subtitles or the seek bar. */
 .njw-prompt,.njw-dock,.njw-invite {
   --paper:#fff8f0;--muted:#c5c3d0;--mint:#75ead4;--peach:#ffab88;
+  --njw-hot:#ff8852;--njw-ink:#17141f;--njw-cream:#fff3d9;
+  --njw-cut:polygon(3% 4%,100% 0,98% 36%,100% 32%,96% 97%,0 100%,3% 66%,0 70%);
   color:var(--paper);background:#181820;font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;
   border:1px solid #fff2;box-shadow:0 8px 26px #04040960;border-radius:16px;
   overflow-wrap:anywhere;isolation:isolate;position:fixed
@@ -16,7 +18,7 @@
 }
 .njw-prompt::before,.njw-dock.njw-wide::before {
   content:"";position:absolute;inset:0 0 auto auto;width:198px;height:108px;pointer-events:none;
-  background:radial-gradient(#78eed82c 1px,transparent 1.5px) 0 0/7px 7px;
+  background:radial-gradient(#ff885236 1px,transparent 1.5px) 0 0/6px 6px;
   mask-image:linear-gradient(225deg,#000,transparent 70%);z-index:-1
 }
 .njw-prompt {
@@ -26,15 +28,17 @@
 .njw-prompt::backdrop {background:#08080ac9;backdrop-filter:blur(6px)}
 .njw-prompt-head {display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .njw-prompt-head svg,.njw-invite>svg {flex:none}
-.njw-prompt h2 {margin:0;font-size:22px;letter-spacing:-.035em;line-height:1.12}
+.njw-prompt h2,.njw-headline,.njw-wide .njw-status span {
+  margin:0;font:italic 900 25px/1.08 var(--neko-display,-apple-system,sans-serif);text-transform:uppercase
+}
 .njw-prompt .njw-subject {display:block;margin-bottom:6px;font-size:16px;letter-spacing:-.02em}
 .njw-prompt p {color:var(--muted);margin:0;line-height:1.5}
 .njw-choices {display:grid;gap:6px;margin-top:17px}
 .njw-choices button {min-height:44px;padding:9px 10px;line-height:1.3;text-align:center}
 .njw-choices button:last-child {color:var(--muted);font-size:13px}
 .njw-choices button:not(:first-child,:last-child) {background:#ffffff0d}
-.njw-choices button:first-child {background:var(--mint);color:#101218}
-.njw-choices button:first-child:enabled:hover {background:#adffef}
+.njw-choices button:first-child {background:var(--njw-hot);color:var(--njw-ink)}
+.njw-choices button:first-child:enabled:hover {background:#ffb281}
 .njw-choices button:first-child:focus-visible {outline-color:#112421;outline-offset:-4px}
 .njw-range {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
 .njw-range label {font-weight:600;font-size:13px}
@@ -91,9 +95,22 @@ body.njw-expanded.njw-left:not(.mini) .playerHost {left:var(--njw-width);width:a
   background:#14141c;padding:calc(10px + var(--sat,0px)) calc(13px + var(--sar,0px)) calc(12px + var(--sab,0px)) 13px
 }
 .njw-wide.njw-start {right:auto;left:0;padding-left:calc(13px + var(--sal,0px));padding-right:13px}
-.njw-wide .njw-grip {padding:0;cursor:default}
+.njw-wide .njw-grip {padding:0;cursor:default;gap:6px;container-type:inline-size}
 .njw-wide .njw-grip svg {flex:none}
 .njw-wide .njw-dots {display:none}
+.njw-wide .njw-status span {font-size:clamp(17px,4.6vw,20px);color:var(--njw-cream);padding-right:3px}
+.njw-wide.njw-hold .njw-status span {color:var(--peach)}
+@container (width < 164px) {
+  .njw-wide .njw-status span {font-size:17px}
+  .njw-wide.njw-hold .njw-grip svg {display:none}
+}
+@container (width < 133px) {
+  .njw-wide .njw-grip svg {display:none}
+  .njw-wide.njw-hold .njw-status span {font-size:15px}
+}
+.njw-wide .njw-bar .njw-play:enabled {background:var(--njw-hot);color:var(--njw-ink)}
+.njw-wide .njw-bar .njw-play:enabled:hover {background:var(--peach)}
+.njw-wide .njw-bar .njw-play:focus-visible {outline-color:var(--njw-ink);outline-offset:-4px}
 .njw-body {flex:1;display:flex;flex-direction:column;min-height:0;gap:7px}
 .njw-title {gap:8px;margin-top:11px;font-size:18px;font-weight:700;letter-spacing:-.035em}
 .njw-title strong,.njw-roster>span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
@@ -105,25 +122,84 @@ body.njw-expanded.njw-left:not(.mini) .playerHost {left:var(--njw-width);width:a
 .njw-actions {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid #ffffff14;margin-top:7px}
 .njw-actions button {flex-direction:column;gap:5px;font-weight:560;min-width:0;color:var(--muted);height:63px;padding:0}
 .njw-actions button::after {content:attr(data-caption);font-size:11px;line-height:1.2;letter-spacing:-.02em}
-.njw-actions button[aria-pressed=true] svg,.njw-body>button {color:var(--mint)}
+.njw-actions button[aria-pressed=true] svg,.njw-body>button {color:var(--peach)}
 .njw-actions button[aria-pressed=false] {color:#aba9b7}
-.njw-log {overflow-y:auto;min-height:0;overscroll-behavior:contain;flex:1;-webkit-user-select:text;user-select:text}
-.njw-log:empty {display:grid;place-items:center}
-.njw-log:empty::after {content:attr(data-empty);color:var(--muted);font-size:14px;line-height:1.45;text-align:center;max-width:25ch}
+.njw-log {overflow-y:auto;min-height:0;overscroll-behavior:contain;flex:1;-webkit-user-select:text;user-select:text;container-type:size}
+/* Only use spare space in the empty log. The remote, keyboard and vote can
+   all change its size independently of the viewport. */
+.njw-greeting {display:grid;justify-items:center;align-content:center;min-height:100%;text-align:center;gap:9px}
+.njw-hint {color:var(--muted);font-size:14px;line-height:1.4;max-width:28ch;text-wrap:balance}
+.njw-headline {
+  font-size:19px;letter-spacing:.01em;transform:rotate(-3deg);padding:5px 15px 6px;
+  background:var(--njw-cream);color:var(--njw-ink);clip-path:var(--njw-cut)
+}
+.njw-illustration {
+  position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:clamp(80px,42cqh,144px)
+}
+.njw-illustration::before,.njw-illustration::after {
+  content:'';position:absolute;inset:-7% 0 -21%;z-index:-1;
+  mask-image:radial-gradient(ellipse closest-side,#000 32%,#0009 55%,#0003 76%,transparent)
+}
+.njw-illustration::before {
+  background:repeating-conic-gradient(from 2deg,#ffdb8f 0 3deg,transparent 3deg 11deg),
+    radial-gradient(ellipse closest-side,#ffda74 28%,#ff893f 70%,#ed4729)
+}
+.njw-illustration::after {
+  background:radial-gradient(#22112770 .9px,transparent 1.2px) 0 0/4px 4px;
+  mask-image:radial-gradient(ellipse closest-side,transparent 34%,#000 63%,transparent)
+}
+.njw-illustration svg {position:absolute;width:clamp(96px,47cqh,158px);height:auto;filter:drop-shadow(0 3px #36152155)}
+.njw-illustration svg:not(.glyph-duo) {width:auto;height:82%}
+.njw-hold .njw-headline {display:none}
+@container (height < 186px) {
+  .njw-headline {display:none}
+  .njw-illustration {height:66px}
+}
+@container (height < 135px) {
+  .njw-illustration {display:none}
+  .njw-hint {font-size:13px}
+}
 .njw-line {display:flex;flex-direction:column;align-items:flex-start;padding:7px 1px;font-size:15px;line-height:1.35}
 .njw-mine {align-items:flex-end}
 .njw-line p,.njw-line button {
-  max-width:90%;min-width:0;padding:8px 12px;background:#272732;border-radius:3px 13px 13px;
+  max-width:90%;min-width:0;padding:8px 12px;border-radius:2px 15px 15px;
   margin:0;overflow-wrap:anywhere
 }
-.njw-line.njw-mine :is(p,button) {background:#203035;border-radius:13px 3px 13px 13px}
+.njw-line.njw-mine :is(p,button) {border-radius:15px 2px 15px 15px}
+.njw-line p {background:var(--njw-cream);color:var(--njw-ink);font-weight:500}
+.njw-line.njw-mine p {background:#ffc093}
+.njw-stamp {
+  width:74px;height:53px;position:relative;isolation:isolate;display:grid;place-items:center;
+  transform:rotate(-7deg)
+}
+.njw-mine .njw-stamp {transform:rotate(7deg)}
+.njw-stamp::before {
+  content:'';position:absolute;inset:9px 2px 8px;transform:rotate(-4deg);z-index:-1;
+  background:radial-gradient(#50274a55 1px,transparent 1px) 0 0/4px 4px,var(--njw-cream);clip-path:var(--njw-cut)
+}
+.njw-stamp::after {
+  content:'';position:absolute;right:3px;top:0;width:13px;height:14px;background:var(--njw-cream);
+  clip-path:polygon(50% 0,65% 35%,100% 50%,64% 64%,50% 100%,35% 64%,0 50%,35% 35%)
+}
+.njw-stamp svg {width:46px;height:auto;filter:drop-shadow(1px 2px 0 #0c0b15)}
 .njw-line button {background:#2a2933;min-height:40px}
 .njw-by {font-size:12px;font-weight:650;color:var(--peach);display:block;margin-bottom:5px}
 .njw-by time {margin-left:6px;font-weight:450;color:var(--muted);font-variant-numeric:tabular-nums}
 .njw-mine .njw-by {color:var(--mint)}
 .njw-palette {min-width:0;border-top:1px solid #fff1;padding-top:4px}
-.njw-palette button {width:calc(100% / 7);min-width:0;padding:0;height:44px}
+.njw-palette button {width:calc(100% / 7);min-width:0;padding:0;height:44px;position:relative}
 .njw-palette button svg {max-width:93%}
+.njw-palette .njw-page {color:var(--peach)}
+.njw-palette button:not(.njw-page)::after {
+  content:attr(aria-label);display:none;position:absolute;bottom:calc(100% + 6px);pointer-events:none;
+  background:var(--njw-cream);color:var(--njw-ink);padding:6px 10px;white-space:nowrap;
+  font-size:13px;font-weight:730;box-shadow:2px 3px var(--njw-ink);border-radius:7px 7px 7px 2px
+}
+.njw-palette button:first-child::after {left:0}
+.njw-palette button:focus-visible::after {display:block}
+@media(hover:hover) {
+  .njw-palette button:hover::after {display:block}
+}
 .njw-form {border:1px solid #fff3;border-radius:10px;padding:3px 3px 3px 12px;background:#0909128c}
 .njw-form:focus-within {border-color:var(--mint)}
 .njw-dock .njw-form input {flex:1;min-width:0;font-size:16px;outline:none}
@@ -159,7 +235,6 @@ body.mini :is(.njw-dock,.njw-invite) {display:none}
   .njw-dock.njw-wide:not(.njw-companion) {padding-top:5px}
   .njw-line {font-size:14px;padding:3px 0}
   .njw-palette {padding:0}
-  .njw-log:empty::after {font-size:13px}
   .njw-form {padding-block:0}
 }
 @media(max-height:440px) and (orientation:landscape) {
@@ -191,7 +266,17 @@ body.mini :is(.njw-dock,.njw-invite) {display:none}
 }
 @media(prefers-reduced-motion:no-preference) {
   .njw-dock,.njw-prompt[open],.njw-invite {animation:njw-in .16s ease-out}
-  .njw-palette svg {transition:transform .15s}
-  .njw-palette button:hover svg {transform:rotate(-9deg) scale(1.12)}
+  html:not(.still) :is(.njw-illustration,.njw-stamp) svg {animation:njw-pop .4s ease-out}
+  html:not(.still) .njw-headline {animation:njw-in .24s ease-out}
+  .njw-palette svg,.njw-actions svg {transition:transform .21s cubic-bezier(.2,.75,.35,1.6)}
+  .njw-palette button:active svg {transform:scale(.83)}
+  @media(hover:hover) {
+    html:not(.still) .njw-palette button:hover:not(:active,.njw-page) svg {transform:translateY(-3px) rotate(-9deg) scale(1.14)}
+    html:not(.still) .njw-actions button:hover svg {transform:translateY(-2px) rotate(-5deg)}
+  }
+  @keyframes njw-pop {
+    from {transform:translateY(3px) scale(.82) rotate(-7deg)}
+    56% {transform:scale(1.08) rotate(3deg)}
+  }
   @keyframes njw-in {from {opacity:.15;transform:translateY(-6px)}}
 }

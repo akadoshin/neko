@@ -83,6 +83,7 @@ function buildMac(imported) {
   run('ditto',['-x','-k',zip,check])
   const app=join(check,'Neko.app')
   run('codesign',['--verify','--deep','--strict',app])
+  for(const file of ['barlow.woff2','Barlow-LICENSE.txt'])run('cmp',[join('Web/assets',file),join(app,'Contents/Resources',file)])
   const vault=join(app,'Contents/XPCServices/local.neko.jkanime.Keychain.xpc')
   if(existsSync(vault)||!imported&&!process.env.NEKO_DEVELOPER_ID){
     assert(existsSync(vault),'The local release requires the signed Keychain service.')

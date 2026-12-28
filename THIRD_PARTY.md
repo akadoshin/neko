@@ -2,6 +2,10 @@
 
 The license for original code applies only to project code for which the contributors can grant those rights. Keep third-party notices and terms separate. The Neko name and symbols identify this project. Other services' trademarks belong to their respective owners.
 
+## App typography
+
+The Mac and iPhone apps bundle [Barlow Condensed](Web/assets/Barlow-LICENSE.txt) under the SIL Open Font License 1.1. The font and its license are included with each app for offline use.
+
 ## Indexes
 
 - [NekoIndex.LICENSE](Resources/NekoIndex.LICENSE) includes credits, the Open Database License 1.0 and the Database Contents License 1.0 for the datasets it describes. Data from anime-offline-database and Anime Dataset 2023 was transformed into lookup tables, vocabulary and tags. Tools documents the transformations and inputs.

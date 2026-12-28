@@ -258,11 +258,42 @@
   .ns-chooser .ns-people:has(>:nth-child(5)) {--size:88px;gap:8px 14px;margin:19px 0 10px}
   .ns-people:has(>:nth-child(5)) .ns-portrait {margin-bottom:10px}
 }
-.ns-chooser h2 {margin:0;font-size:clamp(26px,2.65vw,36px);letter-spacing:-.04em;text-wrap:balance}
+/* A short masthead and a printed burst frame the portraits without adding another panel. */
+.ns-chooser h2,.ns-studio[data-page=edit] .ns-pane>h2 {
+  position:relative;width:fit-content;max-width:92%;margin:0;color:#fff4df;
+  font:italic 900 clamp(27px,3.6vw,42px)/1 var(--neko-display,system-ui);
+  text-transform:uppercase;letter-spacing:.004em;text-wrap:balance
+}
+.ns-chooser h2 {font-size:clamp(23px,8.3cqi,46px)}
+.ns-chooser h2::before,.ns-studio[data-page=edit] .ns-pane>h2::before {
+  content:"";position:absolute;right:-.87em;top:-.14em;width:.72em;height:.72em;
+  background:linear-gradient(46deg,var(--accent) 65%,#fff4df 65%);
+  clip-path:polygon(0 66%,24% 57%,34% 29%,44% 57%,69% 66%,43% 75%,34% 100%,25% 75%,0 66%,60% 20%,74% 15%,80% 0,85% 14%,100% 20%,86% 25%,80% 40%,74% 25%,60% 20%)
+}
+.ns-chooser h2::after,.ns-studio[data-page=edit] .ns-pane>h2::after {
+  content:"";position:absolute;bottom:-.17em;left:0;width:100%;height:.17em;
+  clip-path:var(--ink-line);background:var(--accent);transform-origin:left
+}
 .ns-people {
-  --size:clamp(84px,9.7vw,112px);
+  --size:clamp(84px,9.7vw,112px);position:relative;isolation:isolate;
   display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;
   width:100%;gap:19px 14px;margin:35px auto 24px
+}
+.ns-people::before,.ns-preview::before,.ns-crest {
+  --ray:color-mix(in srgb,var(--accent),#fff4cf 46%);
+  background:radial-gradient(#19102145 1px,transparent 1.3px) 0 0/5px 5px,
+    repeating-conic-gradient(from 14deg at var(--origin,50% 50%),var(--ray) 0deg 5deg,var(--accent) 5deg 21deg,var(--ray) 21deg 22deg,var(--accent) 22deg 36deg)
+}
+.ns-people::before,.ns-preview::before {content:"";position:absolute;pointer-events:none;z-index:-1}
+.ns-people::before {
+  inset:3px calc(-1 * var(--space)) auto;height:var(--size);
+  clip-path:polygon(0 21%,27% 13%,23% 10%,77% 5%,72% 2%,100% 0,100% 79%,70% 91%,74% 93%,21% 96%,26% 98%,0 100%);
+  mask-image:linear-gradient(90deg,#0008,#000 30% 70%,#0008)
+}
+.ns-people:has(>:nth-child(4))::before {
+  height:100%;top:-6px;
+  mask-image:linear-gradient(145deg,#000,#0001 23% 77%,#000);
+  clip-path:polygon(0 6%,67% 0,62% 4%,100% 1%,100% 88%,23% 100%,27% 96%,0 98%)
 }
 .ns-people :is(.ns-face,.ns-create) {
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
@@ -270,16 +301,15 @@
   border-radius:12px;color:#dedbe4;font-size:15px;font-weight:620;line-height:1.25
 }
 .ns-portrait {width:min(var(--size),88%);aspect-ratio:1;position:relative;isolation:isolate;display:grid;place-items:center;margin:0 0 15px}
-.ns-portrait .neko-avatar {width:100%;height:auto;box-shadow:0 7px 15px #06051266}
-.ns-portrait:before {
-  content:"";position:absolute;inset:-5px;z-index:-1;border-radius:21%;opacity:0;
-  border:2px solid var(--person,var(--accent));transform:rotate(-4deg)
+.ns-portrait .neko-avatar {width:100%;height:auto;transform:rotate(-4deg)}
+.ns-face:nth-child(even) .neko-avatar {transform:rotate(4deg)}
+.ns-portrait .neko-avatar,.ns-preview .neko-avatar,.ns-cover>.neko-avatar {
+  box-shadow:0 0 0 3px #fff4df,0 0 0 5px #18121e,2px 5px 0 4px #120e19b3
 }
 .ns-portrait:after {
   content:"";position:absolute;inset:-5% -14% auto auto;width:24%;height:27%;background:var(--person,var(--accent));opacity:0;
   clip-path:polygon(0 60%,40% 0,52% 10%,13% 68%,91% 35%,100% 55%,27% 82%,83% 86%,81% 100%,0 96%)
 }
-.ns-face[aria-current] .ns-portrait:before {opacity:1}
 .ns-face[aria-current] {color:var(--paper)}
 .ns-badge {
   display:grid;place-items:center;position:absolute;bottom:-6px;right:-7px;
@@ -294,9 +324,9 @@
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
 }
 .ns-create .ns-portrait {
-  color:#dbd7e6;background:linear-gradient(152deg,#ffffff15,#ffffff06);border-radius:20%
+  color:#fff4df;background:#211f29;border-radius:20%;box-shadow:0 0 0 3px #15131b,2px 5px 0 3px #120e198a
 }
-.ns-create .ns-portrait:before {opacity:1;inset:0;border-color:#ffffff2a;transform:none}
+.ns-create .ns-portrait:before {content:"";position:absolute;inset:4px;border-radius:18%;border:2px dashed #fff4df77}
 .ns-modifying .ns-portrait .neko-avatar {filter:brightness(.65)}
 .ns-modifying .ns-badge {inset:auto;position:absolute;color:#171420;background:var(--paper);width:38px;height:38px;box-shadow:0 3px 12px #110e17aa}
 .ns-modifying .ns-badge .glyph {width:22px;height:22px}
@@ -330,7 +360,9 @@
 .ns-house-actions button:active>.glyph {color:inherit}
 .ns-house-actions button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .ns-chooser .ns-muted {margin-top:14px;max-width:var(--tools-width);overflow-wrap:anywhere;text-wrap:balance}
-.ns-studio .ns-face:focus-visible,.ns-studio .ns-create:focus-visible {outline-offset:3px}
+.ns-studio .ns-face:focus-visible,.ns-studio .ns-create:focus-visible {
+  outline:2px solid #fff4df;outline-offset:2px;box-shadow:0 0 0 6px #15131b
+}
 .ns-people :is(.ns-face,.ns-create):focus-visible .ns-portrait:after {opacity:1}
 @media(hover:hover){
   .ns-people button:hover {color:var(--paper)}
@@ -339,23 +371,31 @@
   }
   .ns-house-sync:hover .glyph {color:var(--accent)}
   .ns-people button:hover .ns-portrait:after {opacity:1}
-  .ns-create:hover .ns-portrait {background:var(--fog);color:var(--accent)}
-  .ns-face:hover .ns-portrait:before {opacity:1}
+  .ns-create:hover .ns-portrait {background:var(--ink);color:var(--accent)}
+  .ns-create:hover .ns-portrait:before {border-color:currentColor}
 }
 @media(prefers-reduced-motion:no-preference){
-  html:not(.still) .ns-portrait,html:not(.still) .ns-portrait:before,html:not(.still) .ns-portrait:after {transition:transform .23s var(--ease),opacity .19s}
-  html:not(.still) .ns-people button:is(:hover,:focus-visible) .ns-portrait {transform:translateY(-4px) rotate(-3deg)}
+  html:not(.still) .ns-portrait,html:not(.still) .ns-portrait:after {transition:transform .23s var(--ease),opacity .19s}
+  html:not(.still) .ns-people button:is(:hover,:focus-visible) .ns-portrait {transform:translateY(-5px) scale(1.035)}
+  html:not(.still) .ns-people .ns-face:is(:hover,:focus-visible) .neko-avatar {transform:rotate(0deg)}
+  html:not(.still) .ns-chooser h2::after,html:not(.still) .ns-studio[data-page=edit] .ns-pane>h2::after {animation:nhBrush .32s var(--ease) backwards}
+  html:not(.still) .ns-people::before,html:not(.still) .ns-preview::before {animation:nsPrint .32s var(--ease) backwards}
+  @keyframes nsPrint {from{opacity:0;transform:scaleY(.28)}}
   html:not(.still) .ns-people button:active .ns-portrait {transform:scale(.96)}
   html:not(.still) .ns-house-actions button:is(:hover,:focus-visible) .glyph-profilePen {transform:rotate(-10deg) translateY(-2px)}
   html:not(.still) .ns-house-actions button:is(:hover,:focus-visible) .glyph-profileStar {transform:translate(2px,-2px) rotate(9deg)}
   html:not(.still) .ns-house-sync:is(:hover,:focus-visible) .glyph-right {transform:translateX(3px)}
 }
 .ns-editor {margin-top:25px}
-.ns-fields {gap:21px}
+.ns-fields {--preview-gap:clamp(24px,4vw,52px);gap:var(--preview-gap)}
+.ns-preview::before {
+  --origin:44% 48%;inset:-9px calc(7px - var(--preview-gap)) -9px calc(-1 * var(--space));
+  clip-path:polygon(0 6%,100% 0,91% 35%,93% 33%,83% 70%,86% 66%,78% 100%,0 95%)
+}
 .ns-name-field {font-size:14px;font-weight:600;flex:1;min-width:0}
 .ns-name {padding:11px 14px;margin-top:6px;border-radius:8px;display:block;width:100%;border:1px solid #fff3;background:#101014;font-weight:500;font-size:16px}
 .ns-editor h3 {margin:23px 0 13px;font-size:15px}
-.ns-studio .ns-preview {position:relative;flex:none;border-radius:19%}
+.ns-studio .ns-preview {position:relative;isolation:isolate;flex:none;border-radius:19%}
 .ns-preview .nv-badge {
   position:absolute;bottom:-6px;right:-6px;display:grid;place-items:center;width:27px;height:27px;
   background:var(--paper);color:#17151f;border-radius:50%;box-shadow:0 0 0 2px #16161b
@@ -382,6 +422,10 @@
 .ns-avatars .neko-avatar {width:calc(100% - 8px);height:auto;margin-top:4px}
 .ns-avatars .nv-name {font-size:12px;line-height:16px;letter-spacing:-.015em}
 .ns-avatars button[aria-pressed=true] .neko-avatar {outline:2px solid var(--accent);outline-offset:2px}
+.ns-editor .ns-avatars button[aria-pressed=true] .neko-avatar {
+  outline:2px solid #fff4df;outline-offset:0;transform:rotate(-4deg);
+  box-shadow:0 0 0 3px #15131b,2px 3px 0 2px var(--accent)
+}
 .ns-avatars button[aria-pressed=true] .nv-name {color:var(--accent);font-weight:720}
 @container avatars (max-width:460px) {
   .ns-studio .ns-avatars {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
@@ -633,19 +677,16 @@
 .ns-id strong {font-size:17px}
 .ns-id .neko-avatar {transform:rotate(-4deg)}
 .ns-side .ns-switch .neko-avatar,.ns-face .neko-avatar {transition:transform .26s var(--ease)}
-.ns-side .ns-switch:hover .neko-avatar,.ns-face:is(:hover,:focus-visible) .neko-avatar {transform:rotate(-6deg) scale(1.07)}
+.ns-side .ns-switch:hover .neko-avatar {transform:rotate(-6deg) scale(1.07)}
 .ns-cover {margin-right:calc(-1 * var(--edge));background:linear-gradient(105deg,var(--fog),transparent 49%),#15141a}
 .ns-cover:after {content:none}
 .ns-cover:before {mask-image:linear-gradient(110deg,#000,transparent 26%,transparent 64%,#000)}
 .ns-cover .neko-avatar {flex:none}
 .ns-crest {position:absolute;right:0;top:0;bottom:0;width:37%;z-index:-1;overflow:hidden;
-  clip-path:polygon(25% 0,100% 0,100% 100%,0 100%);pointer-events:none;
-  background:linear-gradient(110deg,transparent 22%,var(--accent) 23%,var(--fog) 24%)}
-.ns-crest .neko-avatar {width:110%;height:auto;position:absolute;left:0;top:50%;transform:translateY(-52%) rotate(-12deg);opacity:.7;filter:grayscale(1) contrast(1.35)}
-.ns-crest:after {content:"";position:absolute;inset:0;background:
-  linear-gradient(103deg,#15141a,transparent 72%,#15141a5c),
-  radial-gradient(#15141ab0 1px,transparent 1.3px) 0 0/4px 4px,var(--fog)}
-.ns-cover>.neko-avatar {box-shadow:0 0 0 3px #fffaee,5px 7px 0 1px #0d0c12;border-radius:18%;transform:rotate(-4deg)}
+  clip-path:polygon(25% 0,100% 0,100% 100%,0 100%,11% 62%,8% 65%,19% 28%,16% 32%);pointer-events:none}
+.ns-crest .neko-avatar {width:93%;height:auto;position:absolute;right:-8%;top:50%;transform:translateY(-52%) rotate(-12deg);mix-blend-mode:multiply}
+.ns-crest:after {content:"";position:absolute;inset:0;background:linear-gradient(103deg,#15141a,transparent 57%),radial-gradient(#15141a44 1px,transparent 1.3px) 0 0/5px 5px}
+.ns-cover>.neko-avatar {transform:rotate(-4deg)}
 .ns-welcome {padding-right:20%;overflow-wrap:anywhere}
 .ns-welcome h2 {font-size:clamp(31px,3.35vw,51px);line-height:1.12}
 .ns-stat {gap:1px 7px;padding-left:14px;grid-template-columns:20px 1fr}
@@ -657,7 +698,7 @@
   content:"";position:absolute;right:0;top:0;width:50%;height:40%;pointer-events:none;z-index:-1;
   background:radial-gradient(color-mix(in srgb,var(--accent) 38%,transparent) 1px,transparent 1.2px) 0 0/5px 5px;
   mask-image:radial-gradient(ellipse at top right,#000,transparent 68%)}
-.ns-preview .neko-avatar {border-radius:18%;transform:rotate(-4deg);box-shadow:0 0 0 2px var(--paper),4px 6px 0 #121119}
+.ns-preview .neko-avatar {transform:rotate(-5deg)}
 .ns-editor .ns-name {border-radius:7px;background:#131217;caret-color:var(--accent)}
 .ns-editor .ns-name:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
 .ns-editor .ns-name[aria-invalid=true] {border-color:#ffad98;outline-color:#ffad98}

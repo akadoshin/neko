@@ -9,6 +9,7 @@ bundle="$tmp/Neko.app"
 mkdir -p "$bundle/Contents/"{MacOS,Resources}
 cp Info.plist "$bundle/Contents/"
 cp -R Resources/. "$bundle/Contents/Resources/"
+cp Web/assets/barlow.woff2 Web/assets/Barlow-LICENSE.txt "$bundle/Contents/Resources/"
 opts=(-O)
 localRelease=0
 if [[ ${NEKO_RELEASE_BUILD:-0} == 1 && ${NEKO_TEST:-0} != 1 ]]; then

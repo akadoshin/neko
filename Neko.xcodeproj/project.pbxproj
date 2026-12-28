@@ -81,6 +81,7 @@
 		76CCE64F28099B1B416E0173 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = 93F1B7468A1AA286907AF152 /* guard.js */; };
 		77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */; };
 		78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1003283954E570761910817D /* SecondOpinion.swift */; };
+		78ECD4D6071A47A893A5B150 /* barlow.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = E078A947FED087720615B6CB /* barlow.woff2 */; };
 		7A8AC9159778BE120496F140 /* social.css in Resources */ = {isa = PBXBuildFile; fileRef = 718A38D47A06503BC7AD3072 /* social.css */; };
 		7BE9F4D400D861907406B01F /* studioMobile.css in Resources */ = {isa = PBXBuildFile; fileRef = FDBB3C4206819AD33F7C1CAA /* studioMobile.css */; };
 		815C45CE7E5FF957067854DF /* plan.js in Resources */ = {isa = PBXBuildFile; fileRef = DA670800BBD50FE6BBC2AB1E /* plan.js */; };
@@ -108,6 +109,7 @@
 		9F9CB58116976407D1424C3F /* welcome.js in Resources */ = {isa = PBXBuildFile; fileRef = 9C0716B7428E2391F315F2D4 /* welcome.js */; };
 		A039ECDDED04B5387EA0F187 /* story-prior.js in Resources */ = {isa = PBXBuildFile; fileRef = 83AD7B2426FA2E17D32650FD /* story-prior.js */; };
 		A0F340D2B3655503199D0148 /* Rules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4386BF2C3A5526D90107375B /* Rules.swift */; };
+		A1B1082FE47CA977C74B77CB /* Barlow-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */; };
 		A6D4288D70C732F555602A38 /* facts.js in Resources */ = {isa = PBXBuildFile; fileRef = 4DD773599456487BB1967E1B /* facts.js */; };
 		A899D879AD1155A575E9FDDF /* identify.js in Resources */ = {isa = PBXBuildFile; fileRef = 2C8BC6B644FC1C48BB02DA32 /* identify.js */; };
 		A8E3E9305F9E2E08D4AAAC21 /* editorial.css in Resources */ = {isa = PBXBuildFile; fileRef = EB3377445773B28EF411078E /* editorial.css */; };
@@ -228,6 +230,7 @@
 		008407C07AC9301E35CB7DD0 /* Browser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
 		00ED3F11238E16C951147352 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		064FEAE51E56A1B1FD1AB76E /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
+		06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Barlow-LICENSE.txt"; sourceTree = "<group>"; };
 		06F968099943DDAAD92D5F5E /* starters.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = starters.js; sourceTree = "<group>"; };
 		092157016C90B1A6CB9F14DB /* scenes.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = scenes.js; sourceTree = "<group>"; };
 		0EA554B88ED99B64417901CA /* PhoneMika.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMika.swift; sourceTree = "<group>"; };
@@ -381,6 +384,7 @@
 		DC78C77989A90407ADB95909 /* PhoneTogether.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTogether.swift; sourceTree = "<group>"; };
 		DE6C1F7B52B972063B140596 /* Platforms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platforms.swift; sourceTree = "<group>"; };
 		DF006D360B5978D1923D0A32 /* Neko.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Neko.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E078A947FED087720615B6CB /* barlow.woff2 */ = {isa = PBXFileReference; path = barlow.woff2; sourceTree = "<group>"; };
 		E120E4FC91B06AFE0CE5986D /* advance.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = advance.js; sourceTree = "<group>"; };
 		E1347FE43BE43DB51704D327 /* Companion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companion.swift; sourceTree = "<group>"; };
 		E2DB6D8BE963CD285BC5F8C6 /* app.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = app.js; sourceTree = "<group>"; };
@@ -463,6 +467,14 @@
 				3D4A77688903DC8FC924539A /* PrivacyInfo.xcprivacy */,
 			);
 			path = iPhone;
+			sourceTree = "<group>";
+		};
+		1DEEAAF9AAFBAABB34415642 /* Web */ = {
+			isa = PBXGroup;
+			children = (
+				640E0FD992A017740FAD926F /* assets */,
+			);
+			path = Web;
 			sourceTree = "<group>";
 		};
 		2967D4AB5E6226096A85C8C8 /* Resources */ = {
@@ -603,6 +615,15 @@
 			path = Web;
 			sourceTree = "<group>";
 		};
+		640E0FD992A017740FAD926F /* assets */ = {
+			isa = PBXGroup;
+			children = (
+				06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */,
+				E078A947FED087720615B6CB /* barlow.woff2 */,
+			);
+			path = assets;
+			sourceTree = "<group>";
+		};
 		82003B18DFBB1FC38BC2F37F = {
 			isa = PBXGroup;
 			children = (
@@ -610,6 +631,7 @@
 				2967D4AB5E6226096A85C8C8 /* Resources */,
 				0540774D2EE74C3C5CEECC62 /* Service */,
 				CE3E912FE2F9DC1503985586 /* Sources */,
+				1DEEAAF9AAFBAABB34415642 /* Web */,
 				07EEDA2C55B0CDCD68117BDD /* Products */,
 			);
 			sourceTree = "<group>";
@@ -798,6 +820,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F4F863FD9702B8363B52FE13 /* Assets.xcassets in Resources */,
+				A1B1082FE47CA977C74B77CB /* Barlow-LICENSE.txt in Resources */,
 				ABC56194AD48CB78AF126C00 /* InfoPlist.strings in Resources */,
 				FE1C360E53D3CE15FBA59B20 /* Localizable.strings in Resources */,
 				5BD9024710FC54B585D76CAB /* NekoIndex.LICENSE in Resources */,
@@ -814,6 +837,7 @@
 				2507DEE9627C75CFDE1572C4 /* autocomplete.css in Resources */,
 				E0773758BCD3D3A1407FFABD /* autocomplete.js in Resources */,
 				06E242477CABBC5BC1C871DF /* avatars.js in Resources */,
+				78ECD4D6071A47A893A5B150 /* barlow.woff2 in Resources */,
 				BC146601D030FD07F3AC2B7A /* base.js in Resources */,
 				9CA8DCA072CF3BB9CA6EFE5B /* catalog.js in Resources */,
 				61F1DD5C67D378214BFE2E23 /* catalogMobile.css in Resources */,

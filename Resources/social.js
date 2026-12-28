@@ -127,11 +127,23 @@
     const press=(b,value)=>{b.setAttribute('aria-pressed',String(value));return b}
     const profileColor=()=>globalThis.profileBook?.profiles?.find(p=>p.id===api.profile())?.color
     const portrait=(p,size=42)=>globalThis.NekoAvatars?.draw(p?.avatar,p===data.me?profileColor():p?.color,size)||icon('user',size)
+    function illustration(person,reaction='duo',size=90){
+      const art=div('art',person&&portrait(person,size),reaction&&div('bubble',icon(reaction,person?46:78)))
+      art.setAttribute('aria-hidden','true')
+      if(reaction)art.append(node('i','spark'))
+      if(person){
+        const color=person===data.me?profileColor():person.color
+        const palette=globalThis.NekoAvatars
+        const tone=palette?.colors?.[color]||palette?.colors?.[palette.defaultColor(person.avatar)]
+        if(tone)art.style.setProperty('--print',tone)
+      }
+      return art
+    }
     const desc=value=>node('p','desc',value)
     const heading=value=>node('h3','section',value)
     const info=(title,sub)=>div('info',node('strong','',title),sub&&node('small','',sub))
     const strip=(...buttons)=>div('buttons',...buttons)
-    const empty=(glyph,title,sub)=>div('empty',icon(glyph,44),node('strong','',title),sub&&desc(sub))
+    const empty=(glyph,title,sub)=>div('empty',glyph.startsWith('duo')?illustration(null,glyph):icon(glyph,44),node('strong','',title),sub&&desc(sub))
     const avatarRow=(person,sub)=>div('line',portrait(person),info(person.name,sub))
     function cover(item){
       const box=div('poster',icon('mascot',26))
@@ -468,6 +480,8 @@
       root.classList.toggle('nsx-child',!top&&!!stack.length)
       root.classList.toggle('nsx-top',top)
       scroller=div('scroll')
+      scroller.classList.toggle('nsx-arrive',!keep&&root.dataset.page!==tab)
+      root.dataset.page=tab
       status=node('div','status')
       status.hidden=true
       status.setAttribute('role','status')
@@ -518,7 +532,7 @@
       return duplicate?person.name+' · '+person.id.slice(-4).toUpperCase():person.name
     }
     function linkedMessage(){
-      const card=div('intro',icon('duoHug',64),
+      const card=div('intro',illustration(null,'duoHug'),
         info(tr('Tu perfil, tus amigos','Your profile, your friends'),
           tr('Conecta tu perfil para obtener tu ID de amigo. Cada persona conserva su cuenta, su lista y su avance.','Connect your profile to get a friend ID. Each person keeps their own account, list and progress.')))
       scroller.append(card,strip(
@@ -640,7 +654,12 @@
       const launch=api.roomLink||(!linked&&api.quick)
       const options=div('roomTools')
       const action=(label,glyph,run)=>options.append(button(label,glyph,()=>{close();run()},'route'))
-      if(launch)options.append(button(tr('Crear sala privada','Create private room'),'signal',()=>startRoom(launch),'route'))
+      if(launch){
+        const start=button(tr('Crear sala privada','Create private room'),'',()=>startRoom(launch),'launch')
+        start.prepend(illustration(null,'duo'))
+        start.append(icon('right',22))
+        options.append(start)
+      }
       if(api.temporary)action(tr('Entrar con enlace o QR','Join by link or QR'),'code',api.temporary)
       if(live&&linked&&api.quick&&data.contacts.some(c=>c.household))action(tr('Invitar al hogar','Invite household'),'duo',api.quick)
       if(linked&&data.contacts.length>1)options.append(button(tr('Crear grupo','Create a group'),'user',
@@ -746,20 +765,26 @@
     function profileID(){
       const id=ownID(),me=data.me
       const own=button('','',()=>copyID(id),'myCode')
-      const text=div('codeText',node('span','',me.name+' · '+tr('Mi ID','My ID')),node('strong','',displayID(id)))
-      own.append(portrait(me,49),text,icon('copy',18))
+      const name=node('span','',me.name)
+      name.dir='auto'
+      const number=node('strong','',displayID(id))
+      number.append(icon('copy',17))
+      own.append(illustration(me,null,61),div('codeText',name,number))
       labelOnly(own,tr('Copiar mi ID de amigo','Copy my friend ID')+' · '+displayID(id))
       const show=mini(tr('Mi QR y enlace','My QR and link'),'code',()=>go({tab:'identity'}))
+      show.append(node('span','',tr('QR y enlace','QR & link')))
       return div('passport',own,show)
     }
     function identity(){
       const id=ownID()
       if(!id){scroller.append(desc(tr('Actualizando tu ID…','Refreshing your ID…')));return}
       const qr=div('qr')
-      const my=div('idSheet',avatarRow(data.me,tr('ID de amigo','Friend ID')),qr)
+      const name=node('strong','',data.me.name)
+      name.dir='auto'
       const tag=button(displayID(id),'copy',()=>copyID(id),'idValue')
       labelOnly(tag,tr('Copiar ID','Copy ID')+' · '+displayID(id))
-      my.append(tag,desc(previewNote))
+      const ticket=div('ticket',div('holder',illustration(data.me),name,tag),qr)
+      const my=div('idSheet',ticket,desc(previewNote))
       const share=(api.outputFriend||navigator.share)&&button(tr('Compartir','Share'),'share',e=>offerLink(e,id,'share'),'primary')
       my.append(strip(share,button(tr('Copiar enlace','Copy link'),'copy',e=>offerLink(e,id,'copy'),share?'action':'primary')))
       scroller.append(my,button(tr('Cambiar mi ID','Change my ID'),'refresh',()=>go({tab:'rotate',id}),'route'))
@@ -838,7 +863,7 @@
         edit.hidden=recipient.hidden=false
         const invitation=tr('Invitación de amistad','Friend invitation')
         if(!api.isLinked()){
-          recipient.replaceChildren(icon('duoHug',64),node('strong','',invitation))
+          recipient.replaceChildren(illustration(null,'duoHug'),node('strong','',invitation))
           hint.textContent=tr('Conecta tu perfil para revisar la invitación. Solo se enviará una solicitud si tú lo decides.',
             'Connect your profile to review the invitation. You decide whether to send a request.')
           return
@@ -854,7 +879,7 @@
         if(!person?.ok||!person.name){showEntry();return}
         const name=node('strong','',person.name)
         name.dir='auto'
-        recipient.replaceChildren(portrait(person,78),name,node('small','',invitation))
+        recipient.replaceChildren(illustration(person),name,node('small','',invitation))
       }
       const update=()=>{
         showEntry()

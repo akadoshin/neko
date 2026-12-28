@@ -1,3 +1,10 @@
+# Neko 10.16.0
+
+- **Friends** now shows your avatar and friend ID on a ticket. Tap the ID to copy it or open the QR to share your link. The invitation shows the sender before you decide.
+- **Watch together** previews all 12 reactions by pointer or keyboard. The first message makes room for the conversation. When sharing a screen, check the guest avatar before saving progress.
+- **Home and Profiles** bring the website’s lettering and illustrations into the app, with clearer text on night scenes, larger profile artwork and support for reduced motion.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.15.0
 
 - **Friend invitations** have their own page with a name, avatar and direct Open Neko button. The app keeps the invitation while it starts. You review the person before sending a request.

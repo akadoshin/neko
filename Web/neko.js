@@ -278,7 +278,7 @@
   const scenes=[
     ['home',
       ['Tu portada cambia contigo','Elige tus géneros favoritos para descubrir series en Inicio. Cada perfil tiene sus propias recomendaciones, lista e historial.'],
-      ['A home screen that grows with you','Pick your favorite genres to find shows on Home. Each profile has its own recommendations, list and watch history.']],
+      ['A home screen that grows with you','Pick your favorite genres to find shows on Home. Each profile has its own recommendations, list and watch history.'],'10.16.0'],
     ['explore',
       ['Afina la búsqueda','Combina géneros, formato, año y estado de emisión. También puedes buscar con palabras que describan la historia.'],
       ['Narrow your search','Combine genres, format, year and airing status. Or describe a story in your own words.']],
@@ -287,7 +287,7 @@
       ['What was that show called?','Tell Mika what you remember. A girl, the internet and a hint about the year led Mika to suggest Serial Experiments Lain.']],
     ['together',
       ['Dos pantallas, una misma pausa','Vuelvan a ver la escena que se perdieron. El chat, las reacciones y los controles de ambos están en la sala.'],
-      ['Two screens. One pause.','Rewind together to catch a scene you missed. Chat, reactions and shared playback controls are right in the room.']],
+      ['Two screens. One pause.','Rewind together to catch a scene you missed. Chat, reactions and shared playback controls are right in the room.'],'10.16.0'],
     ['downloads',
       ['Todo listo para el viaje','Guarda vídeos de fuentes compatibles o importa tus propios archivos. Cada perfil conserva sus copias y el punto donde paraste.'],
       ['Ready for the trip','Save videos from supported sources or import your own files. Each profile keeps its own copies and remembers where you stopped.']],
@@ -302,7 +302,7 @@
       ['What comes after the movie?','The saga guide puts movies and seasons in release order. Open an installment or mark how far you’ve watched.']],
     ['profiles',
       ['Una cuenta, hasta ocho perfiles','Elige quién ve anime en cada dispositivo. Puedes abrir Neko con el perfil principal o el último que usaste. Cada perfil conserva su lista y su progreso.'],
-      ['One account, up to eight profiles','Choose who’s watching on each device. Start Neko with the primary profile or the last one you used. Each profile keeps its own watchlist and progress.'],'10.13.6'],
+      ['One account, up to eight profiles','Choose who’s watching on each device. Start Neko with the primary profile or the last one you used. Each profile keeps its own watchlist and progress.'],'10.16.0'],
     ['settings',
       ['Ahorra datos sin perder el ritmo','Desactiva la precarga y conserva el avance automático. También puedes cambiar el idioma, las animaciones y la sincronización de tu perfil.'],
       ['Save data and keep watching','Turn off preloading while keeping autoplay on. You can also adjust language, motion and profile sync.']]

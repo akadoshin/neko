@@ -799,7 +799,10 @@ extension ExploreModel: CatalogPlanner {}
                 #if os(iOS)
                 shell = shell.replacingOccurrences(of:"width=device-width, initial-scale=1",with:"width=device-width, initial-scale=1, viewport-fit=cover")
                 #endif
-                let markup = try shell.replacingOccurrences(of:"{{css}}",with:css)
+                let typography = Bundle.main.url(forResource:"barlow",withExtension:"woff2")
+                    .flatMap { try? Data(contentsOf:$0) }
+                    .map { "@font-face{font-family:'Neko Display';src:url(data:font/woff2;base64,\($0.base64EncodedString())) format('woff2');font-style:italic;font-weight:900;font-display:swap}" } ?? ""
+                let markup = try shell.replacingOccurrences(of:"{{css}}",with:typography + "\n" + css)
                     .replacingOccurrences(of:"{{brand}}",with:Assets.read("lockup.svg"))
                     .replacingOccurrences(of:"{{frames}}",with:Source.frames)
                     .replacingOccurrences(of:"{{images}}",with:Source.images)

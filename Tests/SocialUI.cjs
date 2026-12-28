@@ -46,6 +46,9 @@ async function page(browser,who,en,width){
   await page.exposeFunction('socialRequest',body=>call(who,body))
   await page.setContent('<!doctype html><html lang="'+(en?'en':'es')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="home"></main></body></html>')
   for(const file of ['Resources/app.css','Resources/social.css','Resources/watch.css','Resources/together.css',...(width<500?['iPhone/Web/phone.css']:[])])await page.addStyleTag({content:read(file)})
+  const display=fs.readFileSync(path.resolve(__dirname,'../Web/assets/barlow.woff2')).toString('base64')
+  await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
+  assert.equal(await page.evaluate(async()=>(await document.fonts.load('italic 900 20px "Neko Display"')).length),1)
   await page.evaluate(en=>{globalThis.nekoLanguage=en?'en':'es'},en)
   for(const file of ['locale','icons','avatars','catalog','cinema','taste','platforms','shared-progress','social','watch','together'])await page.addScriptTag({content:read('Resources/'+file+'.js')})
   await page.evaluate(({name,en})=>{
@@ -114,6 +117,8 @@ async function run(){
     assert.equal(await mobile.locator('.nsx-entry .nsx-person').count(),0)
     await click(guest,'Watch together')
     await guest.locator('.nsx-resume').first().click()
+    assert(await guest.locator('.nt-confirm .neko-avatar').isVisible())
+    await screenshot(guest,'consent')
     await click(guest,'Just watch')
     await guest.waitForFunction(()=>together.active())
     assert.equal(await guest.evaluate(()=>launchAt),17)
@@ -145,6 +150,15 @@ async function run(){
       image=Buffer.from((await qr.getAttribute('src')).split(',')[1],'base64')
       assert.equal(nativeQR({image:image.toString('base64')}).value,'neko-pocket://friend/'+code)
       await screenshot(mac,'friend-qr')
+      const desktop=mac.viewportSize()
+      for(const [width,height] of [[320,568],[390,844],[844,390]]){
+        await mac.setViewportSize({width,height})
+        assert(await mac.evaluate(()=>[...document.querySelectorAll('.nsx-scroll,.nsx-social,.nsx-ticket,.nsx-holder')].every(n=>n.scrollWidth<=n.clientWidth+1)),'Friend pass overflow '+width)
+        const picture=await qr.screenshot()
+        assert.equal(nativeQR({image:picture.toString('base64')}).value,'neko-pocket://friend/'+code)
+        await screenshot(mac,'pass-'+width)
+      }
+      await mac.setViewportSize(desktop)
     }
     await mac.getByRole('button',{name:'Copiar enlace'}).evaluate(b=>b.click())
     assert.deepEqual(await mac.evaluate(()=>friendActions),[])

@@ -380,7 +380,7 @@
         if(held(next)||held(r)||next.revision!==r.revision||!s.runningSince)s.runningSince=performance.now()
         if(next.turn!==r.turn){
           saveProgress(s,next.previous,true)
-          s.room=next;s.pulse=null;s.seen.clear();s.ui.log.replaceChildren()
+          s.room=next;s.pulse=null;s.seen.clear();s.ui.log.replaceChildren(s.ui.greeting)
           if(!await prepare(s))return
         }else{
           s.room=next
@@ -538,20 +538,48 @@
         s.position={x:rect.left+delta[0],y:rect.top+delta[1]}
         position(s)
       }
-      const reactionBar=node('div','palette'),second=button('more',t('Más reacciones','More reactions'),()=>{
+      const pageSize=6
+      const reactionBar=node('div','palette'),second=button('right',t('Más reacciones','More reactions'),()=>{
         s.page=!s.page
         palette()
         second.focus({preventScroll:true})
       })
       reactionBar.setAttribute('role','group')
       reactionBar.setAttribute('aria-label',t('Reacciones','Reactions'))
+      second.className='njw-page'
+      const illustration=node('div','illustration'),cats=api.icon('duo',130)
+      illustration.setAttribute('aria-hidden','true')
+      illustration.append(cats)
+      function previewSticker(value){
+        if(!illustration.isConnected||illustration.dataset.preview===(value||''))return
+        illustration.dataset.preview=value||''
+        illustration.replaceChildren(value?sticker(value):cats)
+      }
+      function navigatePalette(e,index){
+        if(e.ctrlKey||e.metaKey||e.altKey)return
+        const target={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:types.length-1}[e.key]
+        if(!Number.isInteger(target))return
+        e.preventDefault()
+        const next=(target+types.length)%types.length
+        if(Boolean(s.page)!==(next>=pageSize)){
+          s.page=next>=pageSize
+          palette()
+        }
+        reactionBar.children[next%pageSize].focus({preventScroll:true})
+      }
       function palette(){
-        const first=s.page?6:0
+        previewSticker()
+        const first=s.page?pageSize:0
         second.setAttribute('aria-label',s.page?t('Reacciones anteriores','Previous reactions'):t('Más reacciones','More reactions'))
         second.title=second.getAttribute('aria-label')
-        second.replaceChildren(api.icon(s.page?'swing':'more',20))
-        const controls=types.slice(first,first+6).map((value,i)=>{
+        second.replaceChildren(api.icon(s.page?'left':'right',19))
+        const controls=types.slice(first,first+pageSize).map((value,i)=>{
           const b=button('',names[first+i],()=>post(s,'chat',{type:'reaction',text:value}))
+          b.onkeydown=e=>navigatePalette(e,first+i)
+          b.onpointerenter=e=>{if(e.pointerType==='mouse')previewSticker(value)}
+          b.onfocus=()=>{if(b.matches(':focus-visible'))previewSticker(value)}
+          b.onpointerleave=b.onblur=()=>previewSticker()
+          b.removeAttribute('title')
           b.replaceChildren(sticker(value))
           return b
         })
@@ -623,6 +651,9 @@
       }
       log.setAttribute('role','log')
       log.setAttribute('aria-label',t('Chat temporal','Temporary chat'))
+      const greeting=node('div','greeting'),hint=node('span','hint')
+      greeting.append(illustration,node('strong','headline',t('Prueba una reacción','Try a reaction')),hint)
+      log.append(greeting)
       const update=button('down',t('Mensajes nuevos','New messages'),()=>{
         log.scrollTop=log.scrollHeight;update.hidden=true
       },true)
@@ -643,7 +674,7 @@
       window.visualViewport?.addEventListener('resize',resize)
       window.visualViewport?.addEventListener('scroll',resize)
       field.onfocus=field.onblur=resize
-      const ui={panel,play,chat,move,grip,title,phase,timer,roster,body,reactionBar,log,vote,credit,update,field,
+      const ui={panel,play,chat,move,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,update,field,
         slider,total,preview,cleanup:()=>{
         window.removeEventListener('resize',resize)
         window.removeEventListener('neko-mini',resize)
@@ -707,6 +738,7 @@
         const mine=message.id===r.me
         if(!mine&&!s.companion&&message.at>(s.pulse?.seconds??0)+1.5)continue
         s.seen.add(message.key)
+        if(s.ui.greeting.parentNode)s.ui.greeting.remove()
         const tail=log.scrollTop+log.clientHeight>=log.scrollHeight-15
         const row=node('div','line'),tag=node('span','by',message.name)
         tag.append(node('time','',clock(message.at)))
@@ -715,7 +747,9 @@
         if(message.type==='reaction'&&types.includes(message.text)){
           const value=message.text,image=sticker(value)
           image.setAttribute('role','img');image.setAttribute('aria-label',names[types.indexOf(value)]);image.removeAttribute('aria-hidden')
-          row.append(image)
+          const stamp=node('span','stamp')
+          stamp.append(image)
+          row.append(stamp)
           if(!s.muted&&!s.companion&&r.seconds-message.at<4){
             api.react(value)
             if(s.lastReaction&&message.time-s.lastReaction.time<1100&&s.lastReaction.id!==message.id){
@@ -758,8 +792,9 @@
         edition:t('Los vídeos tienen distinta duración. Elijan la misma edición.','The videos have different lengths. Choose the same cut.'),
         loading:t('Seguimos cuando todos estén listos.','Playback resumes when everyone is ready.')
       }
-      u.log.dataset.empty=s.offline?t('Intentando recuperar la conexión…','Trying to reconnect…'):hints[r.holding]||
-        t('Envía una reacción o escribe el primer mensaje.','Send a reaction or start the conversation.')
+      const hint=s.offline?t('Intentando recuperar la conexión…','Trying to reconnect…'):hints[r.holding]||
+        t('Elige un gato de abajo o escribe al grupo.','Pick a cat below or message the room.')
+      if(u.greeting.parentNode&&u.hint.textContent!==hint)u.hint.textContent=hint
       u.panel.classList.toggle('njw-hold',!!(s.offline||r.holding))
       if(u.title.title!==compound(r.item)){
         u.title.title=compound(r.item)

@@ -72,6 +72,13 @@ private struct Failure:Error,CustomStringConvertible {
         }
         b.start()
         try await until("Actual application started with an isolated profile"){b.ready && controller.shelf != nil}
+        try await until("Load the bundled display face under the app's offline policy"){
+            try await script("""
+                const family = getComputedStyle(document.documentElement).getPropertyValue('--neko-display')
+                const faces = await document.fonts.load('italic 900 24px ' + family)
+                return faces.some(face => face.status === 'loaded' && face.family.includes('Neko Display'))
+                """) as? Bool == true
+        }
         try await player("Load the app and player without remote catalogs","typeof nekoOffline==='function' && typeof mountPlayer==='function' && !v")
         b.command("downloads")
         try await until("Open Downloads from menu"){controller.panel?.isVisible==true}
