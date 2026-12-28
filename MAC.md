@@ -1,4 +1,4 @@
-# Neko 10.11.0 for Mac
+# Neko 10.11.1 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 

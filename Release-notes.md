@@ -1,3 +1,10 @@
+# Neko 10.11.1
+
+- **Watch Together** waits for the first playable frame on iPhone and corrects drift without repeatedly seeking or changing your chosen speed.
+- **Buffering and seeks** keep the other screen close to the same scene while a slow transfer catches up. Updated group players wait for each other after a jump. A newer seek can replace one that is still loading.
+- **Profile history** preserves the furthest usable resume point for each viewer. Rewinding updates the shared bookmark. Skipped scenes do not count toward completion.
+- **Installation** Mac builds use a local signature and are not Apple-notarized. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.11.0
 
 - **Watch Together** now opens your people, private invitations and shared lists. Add a friend with a one-time code, QR image or link. Pin someone to resume together from Home. Keep account recovery keys private.
