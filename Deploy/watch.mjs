@@ -44,7 +44,16 @@ function connection(ctx){
 }
 const cacheKey=id=>'watch:'+id
 const bump=(ctx,r)=>r.members.forEach(m=>ctx.bump(m.id))
+// Room activity extends the connection deadline, never the original offer.
+// Mark the transition on the existing checkpoint so a restart cannot recount it.
+function expireInvites(ctx,r){
+  if(r.invitesClosed||ctx.now<r.created+ttl)return
+  r.invitesClosed=true
+  const open=r.members.filter(m=>!m.device).length
+  if(open)ctx.note?.('watchExpired',open)
+}
 function save(ctx,q,r){
+  expireInvites(ctx,r)
   r.saved=ctx.now
   const {messages,...data}=r
   q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),ctx.now+ttl)
@@ -64,15 +73,21 @@ function read(ctx,q,id){
 function destroy(ctx,q,id){
   for(const row of q('SELECT profile FROM watch_links WHERE room=?',id))ctx.bump(row.profile)
   q('DELETE FROM watch_links WHERE room=?',id)
-  q('DELETE FROM watch_rooms WHERE id=?',id)
+  const [prior]=q('DELETE FROM watch_rooms WHERE id=? RETURNING body',id)
+  if(prior)expireInvites(ctx,ctx.ephemeral.get(cacheKey(id))??JSON.parse(prior.body))
   ctx.ephemeral.delete(cacheKey(id))
 }
-function prune(ctx,q){
+function prune(ctx,q,force=false){
   const last=ctx.ephemeral.get('watch-cleanup')
-  if(last&&last+minute>ctx.now)return
+  if(!force&&last&&last+minute>ctx.now)return
   ctx.ephemeral.set('watch-cleanup',ctx.now)
   for(const row of q('SELECT id FROM watch_rooms WHERE expires<=? LIMIT 48',ctx.now))destroy(ctx,q,row.id)
   q('DELETE FROM watch_receipts WHERE id IN (SELECT id FROM watch_receipts WHERE expires<=? LIMIT 96)',ctx.now)
+}
+export function watchCleanup(ctx){
+  const q=connection(ctx)
+  prune(ctx,q,true)
+  return q('SELECT MIN(expires) deadline FROM watch_rooms')[0].deadline
 }
 const userRooms=(ctx,q,id)=>q('SELECT room FROM watch_links WHERE profile=? LIMIT 16',id)
   .map(row=>read(ctx,q,row.room)).filter(Boolean)
@@ -154,6 +169,7 @@ function response(ctx,r,m,p){
     progress:progress&&{startedAt:r.started,seconds:m.position,intervals:m.intervals}}})
 }
 function forget(ctx,q,r,m){
+  expireInvites(ctx,r)
   if(m.id===r.host){destroy(ctx,q,r.id);return}
   r.members=r.members.filter(v=>v!==m)
   r.messages=r.messages.filter(msg=>msg.id!==m.id)
@@ -241,6 +257,8 @@ function start(ctx,q,p){
     members:peers.map((key,i)=>member(key,i?null:p.device,i?0:ctx.now,!i&&p.consent===true,false))}
   for(const key of peers)q('INSERT INTO watch_links VALUES(?,?)',key,id)
   save(ctx,q,r);bump(ctx,r)
+  ctx.note?.(r.mode==='sofa'?'watchSofa':'watchGroup')
+  ctx.note?.('watchInvite',p.peers.length)
   return ok({state:view(ctx,r,r.members[0])})
 }
 export function watch(ctx,p){
@@ -256,6 +274,7 @@ export function watch(ctx,p){
   const host=m.id===r.host,companion=!host&&r.mode==='sofa'
   if(p.op==='watch.decline'&&!m.device){
     forget(ctx,q,r,m)
+    if(!r.invitesClosed)ctx.note?.('watchDecline')
     return ok({left:true})
   }
   if(p.op==='watch.join'){
@@ -263,6 +282,11 @@ export function watch(ctx,p){
     if(!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))return gone()
     if(userRooms(ctx,q,ctx.id).some(other=>other.id!==r.id&&
       other.members.some(peer=>peer.id===ctx.id&&peer.device&&peer.seen+timeout>=ctx.now)))return fail('already_live',409)
+    if(!m.device){
+      ctx.note?.('watchAccept')
+      if(!r.paired&&accepted(r).length===1)ctx.note?.('watchPaired')
+      r.paired=true
+    }
     if(m.device!==p.device)m.seq=0
     snapshots.delete(m)
     advance(r,ctx.now)
@@ -345,6 +369,7 @@ export function watch(ctx,p){
     if(!['reaction','chat','again','scene','away'].includes(type)||(['reaction','chat'].includes(type)&&!text))return fail()
     m.posted=ctx.now
     r.messages.push({id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,type,text})
+    if(type==='reaction')ctx.note?.('watchReaction')
     if(r.messages.length>48)r.messages.shift()
   }
   if(p.op==='watch.vote'){
@@ -369,6 +394,7 @@ export function watch(ctx,p){
       v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0;v.waiting=false;v.mismatch=false;v.seekRevision=0
     }
     dirty=true;bump(ctx,r)
+    ctx.note?.('watchNext')
   }
   if(before!==hold(r,ctx.now))dirty=true
   if(updateMarker)checkpoint(ctx,q,r)

@@ -2,17 +2,21 @@ import {execFileSync} from 'node:child_process'
 import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
 import {dirname,resolve,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {connectivity,validateOperations} from './operations.mjs'
 import {render} from './render.mjs'
 import {dateLabel,localDay,counters} from '../../Deploy/usage-wire.mjs'
 
 const deploy=fileURLToPath(new URL('../../Deploy/',import.meta.url))
-export function readSummary(){
+function readPrivate(key,binding,config){
   const raw=execFileSync(join(deploy,'node_modules/.bin/wrangler'),
-    ['kv','key','get','summary-v1','--binding','REPORTS','--config','stats.jsonc','--remote','--text'],
+    ['kv','key','get',key,'--binding',binding,'--config',config,'--remote','--text'],
     {encoding:'utf8',timeout:60000,cwd:deploy,stdio:['ignore','pipe','pipe'],
      env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_LOG:'log',NO_COLOR:'1'}})
   return JSON.parse(raw)
 }
+
+export const readSummary=()=>readPrivate('summary-v1','REPORTS','stats.jsonc')
+export const readOperations=()=>readPrivate('operations-v1','OPS_REPORTS','api.jsonc')
 
 export function assetCounts(releases){
   const result=[]
@@ -60,10 +64,16 @@ export function validate(summary,now=Date.now()){
 export async function build(target){
   const file=resolve(target)
   if(!file.endsWith('.html'))throw Error('Expected an HTML destination')
-  const summary=validate(readSummary())
-  let files=null
-  try{files=await downloads()}catch{console.error('GitHub download counts unavailable.')}
-  const html=render({...summary,downloads:files})
+  let summary,report
+  try{summary=validate(readSummary())}catch{console.error('Application snapshot unavailable.')}
+  try{report=validateOperations(readOperations())}catch{console.error('Operations snapshot unavailable.')}
+  if(!summary&&!report)throw Error('No current private snapshots')
+  const [files,live]=await Promise.all([
+    downloads().catch(()=>{console.error('GitHub download counts unavailable.');return null}),
+    connectivity(process.env.NEKO_INSIGHTS_SOURCES!=='0')
+  ])
+  const operations={...report,...live}
+  const html=render({...summary,unavailable:!summary,downloads:files,operations})
   mkdirSync(dirname(file),{recursive:true,mode:0o700})
   const tmp=file+'.'+process.pid+'.tmp'
   writeFileSync(tmp,html,{flag:'wx',mode:0o600})

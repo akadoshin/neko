@@ -1,5 +1,6 @@
 import {DurableObject} from 'cloudflare:workers'
 import {json,limit,method} from './wire.mjs'
+import {countEvent} from './ops-events.mjs'
 
 const waiting=600_000
 const lifetime=28_800_000
@@ -54,7 +55,9 @@ export class DuoRoom extends DurableObject{
       await this.ctx.storage.setAlarm(expires)
       if(host)host.send('paired')
       socket.send(host?'paired':'waiting')
-      return new Response(null,{status:101,webSocket:client,headers:{'Cache-Control':'private, no-store'}})
+      const response=new Response(null,{status:101,webSocket:client,headers:{'Cache-Control':'private, no-store'}})
+      countEvent(this.ctx,this.env,host?'duoPaired':'duoWaiting')
+      return response
     }catch{
       this.end(session,1011)
       return json({error:'unavailable'},503)
@@ -71,7 +74,10 @@ export class DuoRoom extends DurableObject{
     let next=Infinity
     for(const socket of this.ctx.getWebSockets()){
       const state=socket.deserializeAttachment()
-      if(!state||state.expires<=now)close(socket,1001)
+      if(!state||state.expires<=now){
+        if(state&&!state.paired&&socket.readyState===WebSocket.OPEN)countEvent(this.ctx,this.env,'duoExpired')
+        close(socket,1001)
+      }
       else next=Math.min(next,state.expires)
     }
     if(next<Infinity)await this.ctx.storage.setAlarm(next)

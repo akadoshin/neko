@@ -22,6 +22,7 @@
   },
   "durable_objects": {
     "bindings": [
+      { "name": "OPS", "class_name": "Operations" },
       { "name": "DEVICE_PAIRS", "class_name": "DevicePair" },
       { "name": "SOCIAL_DIRECTORY", "class_name": "SocialDirectory" },
       { "name": "SOCIAL_LISTS", "class_name": "SocialList" },
@@ -37,7 +38,8 @@
     { "tag": "neko-2", "new_sqlite_classes": ["MikaBudget", "MikaRoom"] },
     { "tag": "neko-3", "new_sqlite_classes": ["DuoRoom"] },
     { "tag": "neko-4", "new_sqlite_classes": ["SocialDirectory", "SocialList"] },
-    { "tag": "neko-5", "new_sqlite_classes": ["DevicePair"] }
+    { "tag": "neko-5", "new_sqlite_classes": ["DevicePair"] },
+    { "tag": "neko-6", "new_sqlite_classes": ["Operations"] }
   ],
   "ratelimits": [
     { "name": "PAIR_IP", "namespace_id": "10907", "simple": { "limit": 150, "period": 60 } },
@@ -55,6 +57,9 @@
     { "name": "CLIENT", "namespace_id": "10602", "simple": { "limit": 180, "period": 60 } },
     { "name": "WRITES", "namespace_id": "10603", "simple": { "limit": 25, "period": 60 } }
   ],
+  "kv_namespaces": [{ "binding": "OPS_REPORTS", "id": "06c28be2e3ce42eeb751e08e0ec06b95" }],
+  "services": [{ "binding": "STATS_HEALTH", "service": "neko-stats" }],
+  "triggers": { "crons": ["*/10 * * * *"] },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 0.1 },

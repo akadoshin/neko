@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {watch,watchInbox,watchRevoke} from '../watch.mjs'
+import {watch,watchCleanup,watchInbox,watchRevoke} from '../watch.mjs'
 
 const uuid=()=>crypto.randomUUID()
 const series={slug:'night',source:'jk',number:'3',title:'Night',next:'4'}
@@ -12,7 +12,9 @@ function fixture(t){
   const all=Array.from({length:5},()=>uuid()),[a,b,c,d,e]=all
   const devices=new Map(all.map(id=>[id,uuid()]))
   let now=Date.now(),seq=0,room,turn,ephemeral=new Map()
-  const context=id=>({id,storage,ephemeral,now,allowed:(x,y)=>x!==y&&![x,y].includes(e),
+  const counts={}
+  const note=(name,n=1)=>{counts[name]=(counts[name]||0)+n}
+  const context=id=>({id,storage,ephemeral,now,note,allowed:(x,y)=>x!==y&&![x,y].includes(e),
     user:key=>({name:'Viewer '+all.indexOf(key)}),blocked:()=>false,muted:()=>false,bump:()=>{}})
   const call=(id,op,values={})=>{
     const r=watch(context(id),{op:'watch.'+op,seq:++seq,device:devices.get(id),room,turn,...values})
@@ -28,9 +30,54 @@ function fixture(t){
   const join=(id,consent=true)=>request(id,'join',{consent})
   const poll=(id=a,more={})=>request(id,'poll',{duration:300,waiting:false,...more})
   const control=(action,more={})=>request(a,'control',{action,...more})
-  return {a,b,c,d,e,call,request,context,poll,control,start,join,hibernate:()=>{ephemeral=new Map()},
+  return {a,b,c,d,e,counts,call,request,context,poll,control,start,join,hibernate:()=>{ephemeral=new Map()},
     advance:ms=>{now+=ms},inbox:id=>watchInbox(context(id))}
 }
+test('Count one invitation per guest and one first pair, excluding replays, rejoining, and polls',t=>{
+  const {a,b,c,d,e,start,join,poll,request,call,counts,hibernate}=fixture(t)
+  start('group',[b,c,d])
+  assert.equal(call(e,'join').status,404)
+  join(b);join(b);poll()
+  request(c,'decline')
+  assert.equal(call(c,'decline').status,404)
+  request(b,'leave')
+  hibernate()
+  join(d)
+  const reaction={type:'reaction',text:'cool',seq:500}
+  request(d,'chat',reaction)
+  request(d,'chat',reaction)
+  request(a,'chat',{type:'chat',text:'Private text'})
+  assert.deepEqual(counts,{watchGroup:1,watchInvite:3,watchAccept:2,watchPaired:1,watchDecline:1,watchReaction:1})
+})
+test('Expire unanswered offers once after hibernation even when a room remains active',t=>{
+  const {a,b,c,d,start,join,poll,counts,advance,hibernate,context,call}=fixture(t)
+  start('sofa',[b,c,d])
+  join(b)
+  advance(590000);poll(a)
+  advance(11000)
+  assert.equal(call(c,'join').status,404)
+  poll(a,{duration:200})
+  advance(20000);poll()
+  assert.equal(counts.watchExpired,2)
+  hibernate()
+  advance(650000)
+  assert.equal(watchCleanup(context(a)),null)
+  watchCleanup(context(a))
+  assert.deepEqual(counts,{watchSofa:1,watchInvite:3,watchAccept:1,watchPaired:1,watchExpired:2})
+})
+test('Idle rooms expire on the directory alarm and early cancellation is not an expiry',t=>{
+  const {a,b,c,start,request,counts,advance,hibernate,context}=fixture(t)
+  start()
+  request(a,'leave')
+  start('group',[b,c])
+  const ctx=context(a)
+  assert.equal(watchCleanup(ctx),ctx.now+600000)
+  advance(600000)
+  hibernate()
+  assert.equal(watchCleanup(context(a)),null)
+  watchCleanup(context(a))
+  assert.deepEqual(counts,{watchSofa:1,watchGroup:1,watchInvite:3,watchExpired:2})
+})
 test('Watch rooms restrict recipients, identities, media, membership and per-device acceptance',t=>{
   const {a,b,c,d,e,call,start,join,inbox,context}=fixture(t)
   const data={peers:[b],item:series,seconds:0,mode:'group'}
@@ -206,7 +253,7 @@ test('A shorter cut ends independently without assigning unplayed time or pausin
   assert.deepEqual(poll(b,{duration:298,ended:true}).progress.intervals,[[297,298]])
 })
 test('Unanimous votes during a blocked seek advance once when the final decoder is ready',t=>{
-  const {a,b,start,join,poll,control,request}=fixture(t)
+  const {a,b,start,join,poll,control,request,counts}=fixture(t)
   start('group')
   join(b)
   poll(a,{syncSeek:true});poll(b,{syncSeek:true})
@@ -218,6 +265,7 @@ test('Unanimous votes during a blocked seek advance once when the final decoder 
   assert.equal(state.seconds,0)
   assert.equal(state.seekRevision,0)
   assert.equal(poll(a).turn,state.turn)
+  assert.equal(counts.watchNext,1)
 })
 test('Group messages remain ephemeral and episode changes require unanimous votes',t=>{
   const {a,b,c,advance,start,join,poll,control,request,call}=fixture(t)

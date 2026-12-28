@@ -4,6 +4,8 @@ import {json,method,readJSON} from './wire.mjs'
 import {infer,inputReserve,prepare} from './inference.mjs'
 import {Ledger} from './ledger.mjs'
 import {periods,routes,limits,model,difficult} from './costs.mjs'
+import {countEvent} from './ops-events.mjs'
+import {mikaEvents} from './mika-events.mjs'
 
 const now=()=>Math.floor(Date.now()/1000)
 const utf8=new TextEncoder()
@@ -46,6 +48,7 @@ export class MikaBudget extends DurableObject{
     }
   }
   usage(user){return this.book.usage(user,now())}
+  snapshot(){return {...this.book.snapshot(now()),enabled:enabled(this.env)}}
   reserve(user,choices,amount){
     return this.ctx.storage.transactionSync(()=>this.book.reserve(user,choices,amount,now(),crypto.randomUUID()))
   }
@@ -56,7 +59,7 @@ export class MikaBudget extends DurableObject{
 }
 
 const retryable=new Set(['denied','quota','unavailable'])
-async function requestModel(env,user,prepared){
+async function requestModel(ctx,env,user,prepared){
   const keys=credentials(env)
   const predictions=routes(prepared.task,difficult(prepared),keys).map(c=>({...c,provider:model(c.engine).provider}))
   const estimate=inputReserve(prepared)
@@ -66,6 +69,7 @@ async function requestModel(env,user,prepared){
   for(let attempt=0;grant&&attempt<2;attempt++){
     if(grant.error)return grant
     const {engine,maxTokens,provider}=grant.choice
+    if(attempt===1)countEvent(ctx,env,'aiFallback')
     let result,code,usage
     try{
       result=await infer(prepared,{provider,model:model(engine).model,maxTokens,apiKey:keys[provider]})
@@ -100,7 +104,7 @@ export class MikaRoom extends DurableObject{
       return data.error?data:{...data,cached:true}
     }
     if(this.jobs.size)return {error:'rate',retryAfter:3}
-    const job=requestModel(this.env,user,prepared)
+    const job=requestModel(this.ctx,this.env,user,prepared)
     this.jobs.set(hash,job)
     try{
       const result=await job
@@ -113,7 +117,7 @@ export class MikaRoom extends DurableObject{
   }
 }
 
-export async function mika(request,env,ip,readOnly){
+export async function mika(request,env,ip,readOnly,ctx){
   if(request.method!==(readOnly?'GET':'POST'))return method(readOnly?'GET':'POST')
   if(request.headers.has('Cookie'))return json({error:'invalid'},400)
   const auth=request.headers.get('Authorization')||''
@@ -142,9 +146,18 @@ export async function mika(request,env,ip,readOnly){
   let prepared
   try{prepared=prepare(await readJSON(request,16384))}
   catch(e){return json({error:'invalid'},e instanceof RangeError?413:400)}
-  const hash=await mac('mika:1',prepared)
-  const room=await mac('private',linked,who,scope)
-  const result=await env.MIKA_ROOMS.getByName(room).answer(user,hash,prepared)
-  const status=await meter(env).usage(user)
-  return response({...status,...result})
+  // Count one logical result per validated request, even when calls coalesce.
+  // Provider attempts and the quota endpoint have separate accounting.
+  try{
+    const hash=await mac('mika:1',prepared)
+    const room=await mac('private',linked,who,scope)
+    const result=await env.MIKA_ROOMS.getByName(room).answer(user,hash,prepared)
+    const status=await meter(env).usage(user)
+    const reply=response({...status,...result})
+    countEvent(ctx,env,mikaEvents(prepared.task,result))
+    return reply
+  }catch(e){
+    countEvent(ctx,env,mikaEvents(prepared.task))
+    throw e
+  }
 }

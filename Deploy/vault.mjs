@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers'
 import {json,limit,method,readJSON,validBox} from './wire.mjs'
 import {Invitations,invitationRequest} from './invites.mjs'
+import {countEvent} from './ops-events.mjs'
 
 const maximum=1_500_000
 const directoryMax=32_768
@@ -23,7 +24,7 @@ function valid(snapshot,maximum){
 export class ProfileVault extends DurableObject{
   constructor(ctx,env){
     super(ctx,env)
-    this.invites=new Invitations(ctx)
+    this.invites=new Invitations(ctx,env)
   }
   exists(){return this.ctx.storage.kv.get('revision')!==undefined}
   // A recreated account must never inherit its previous social identity.
@@ -57,6 +58,7 @@ export class ProfileVault extends DurableObject{
     if(action==='POST'&&!slot){
       if(root!==undefined)return {status:409}
       db.put('revision',0)
+      countEvent(this.ctx,this.env,'accountCreated')
       return {status:200,revision:0,box:null}
     }
     if(root===undefined)return {status:401}
@@ -76,6 +78,7 @@ export class ProfileVault extends DurableObject{
       }
       this.invites.revoke()
       await this.ctx.storage.deleteAll()
+      countEvent(this.ctx,this.env,'accountDeleted')
       return {status:200,deleted:true}
     }
     // Preserve the original root keys for existing installations. Every

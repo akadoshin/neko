@@ -1,5 +1,6 @@
 import {roomPattern} from './duo.mjs'
 import {json,limit,method,readJSON,validBox} from './wire.mjs'
+import {countEvent} from './ops-events.mjs'
 
 const seconds=()=>Math.floor(Date.now()/1000)
 const ttl=600
@@ -42,7 +43,7 @@ export async function invitationRequest(request,env,id){
 // Profiles on the same account receive the same ciphertext. Each client
 // decrypts and filters the invitation before presenting anything to a user.
 export class Invitations{
-  constructor(ctx){this.ctx=ctx}
+  constructor(ctx,env){this.ctx=ctx;this.env=env}
 
   current(){
     const record=this.ctx.storage.kv.get('invite')
@@ -73,10 +74,14 @@ export class Invitations{
       if(previous.box!==data.box)return {status:409,error:'conflict'}
       return {status:200,id:previous.id,expiresAt:previous.expiresAt}
     }
+    // A delayed alarm might not have removed the previous announcement yet.
+    const expired=!!this.ctx.storage.kv.get('invite')
     const invitation={id:data.id,box:data.box,expiresAt:seconds()+ttl}
     this.ctx.storage.kv.put('invite',invitation)
     this.broadcast(invitation)
     await this.ctx.storage.setAlarm(invitation.expiresAt*1000)
+    if(expired)countEvent(this.ctx,this.env,'householdExpired')
+    countEvent(this.ctx,this.env,'householdInvite')
     return {status:200,id:invitation.id,expiresAt:invitation.expiresAt}
   }
 
@@ -86,6 +91,7 @@ export class Invitations{
     if(record.expiresAt>seconds())return this.ctx.storage.setAlarm(record.expiresAt*1000)
     this.ctx.storage.kv.delete('invite')
     this.broadcast(empty)
+    countEvent(this.ctx,this.env,'householdExpired')
   }
 
   subscribe(){

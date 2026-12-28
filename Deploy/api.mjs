@@ -1,3 +1,5 @@
+import {observe,ops} from './ops-events.mjs'
+export {Operations} from './ops.mjs'
 import {mika} from './mika.mjs'
 export {MikaBudget,MikaRoom} from './mika.mjs'
 import {account,invite} from './vault.mjs'
@@ -28,7 +30,7 @@ async function route(request,env,ctx){
   if(url.pathname==='/v1/pair')return pair(request,env,ip)
   if(!(await env.CLIENT.limit({key:ip})).success)return limit()
   if(url.pathname==='/v1/mika'||url.pathname==='/v1/mika/usage')
-    return mika(request,env,ip,url.pathname.endsWith('/usage'))
+    return mika(request,env,ip,url.pathname.endsWith('/usage'),ctx)
   if(url.pathname==='/v1/duo')return duo(request,env,ip)
   if(url.pathname==='/v1/duo/invite')return invite(request,env)
   if(url.pathname==='/v1/account')return account(request,env,ip)
@@ -48,10 +50,15 @@ async function route(request,env,ctx){
 }
 export default {
   async fetch(request,env,ctx){
-    try{return await route(request,env,ctx)}
+    const finish=observe(request,env,ctx)
+    let response
+    try{response=await route(request,env,ctx)}
     catch{
       console.error(JSON.stringify({service:'neko',event:'unavailable'}))
-      return json({error:'unavailable'},503,{'Retry-After':'30'})
+      response=json({error:'unavailable'},503,{'Retry-After':'30'})
     }
-  }
+    finish?.(response)
+    return response
+  },
+  async scheduled(_event,env){await ops(env).refresh()}
 }

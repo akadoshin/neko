@@ -12,6 +12,8 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 
 Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. The separate [private report](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
 
+Online services separately count requests, failures, aggregate Mika budget use, invitation outcomes and device transfers. The [operations guide](Insights.md#read-the-operations-report) explains which totals are collected and how to interpret them.
+
 ## Opening the Mac download
 
 [Watch the Mac guide](https://neko.akadoshingames.co/en/#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/#video-mac)

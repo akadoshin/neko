@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers'
 import {address} from './vault.mjs'
 import {json,limit,method,readJSON} from './wire.mjs'
+import {countEvent} from './ops-events.mjs'
 
 const ttl=5*60_000
 const fields=new Map([['start','commit'],['join','commit'],['open','publicKey'],
@@ -63,6 +64,8 @@ export class DevicePair extends DurableObject{
       const expiresAt=now+ttl
       db.put('session',{expiresAt,device:{capability,commit:value}})
       await this.ctx.storage.setAlarm(expiresAt)
+      if(row?.device)countEvent(this.ctx,this.env,'pairExpired')
+      countEvent(this.ctx,this.env,'pairStarted')
       return ok('waiting',{expiresAt})
     }
     if(!row?.device||row.expiresAt<=now)return gone()
@@ -71,6 +74,7 @@ export class DevicePair extends DurableObject{
       if(row.owner||!owner||capability===row.device.capability||value===row.device.commit)return gone()
       row.owner={capability,account:owner,commit:value}
       db.put('session',row)
+      countEvent(this.ctx,this.env,'pairJoined')
       return ok('waiting',{expiresAt,commit:row.device.commit})
     }
     const side=owner?row.owner:row.device,other=owner?row.device:row.owner
@@ -92,11 +96,13 @@ export class DevicePair extends DurableObject{
       if(!owner||!side.publicKey||!other.publicKey||row.box)return gone()
       row.box=value
       db.put('session',row)
+      countEvent(this.ctx,this.env,'pairApproved')
       return ok('approved')
     }
     if(row.box){
       if(owner)return ok('approved')
       close()
+      countEvent(this.ctx,this.env,'pairDelivered')
       return ok('approved',{box:row.box})
     }
     if(!other?.publicKey)return ok('waiting',{expiresAt})
@@ -105,6 +111,9 @@ export class DevicePair extends DurableObject{
   async alarm(){
     const row=this.ctx.storage.kv.get('session')
     if(row&&row.expiresAt>Date.now())await this.ctx.storage.setAlarm(row.expiresAt)
-    else this.ctx.storage.kv.delete('session')
+    else if(row){
+      this.ctx.storage.kv.delete('session')
+      if(row.device)countEvent(this.ctx,this.env,'pairExpired')
+    }
   }
 }

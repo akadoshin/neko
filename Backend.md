@@ -87,6 +87,7 @@ The app works without an account and when the service is unavailable. It keeps p
 
 | Component | Responsibility |
 | --- | --- |
+| [Operational monitoring](Insights.md#read-the-operations-report) | Private service health, model budgets, HTTP counters and social outcomes. No public dashboard or identity joins. |
 | [API](https://neko-api.akadoshingames.co/v1/health) | A Cloudflare Worker runs independently of the website, with fixed routes and rate limits. |
 | Public catalog | Everyone uses the same compressible index. Edge caches store data by version. The device verifies the digest and revalidates with an ETag. |
 | Trends and calendar | GitHub Actions generates two public feeds. Two independent objects retain the latest updates. Edge caches refresh at least every five minutes. |

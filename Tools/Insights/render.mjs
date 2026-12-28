@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {n,num,iso,day,stamp,pct,list,section,icon,table,switcher,plots,duration,device,version,dots,back} from './parts.mjs'
+import {operations} from './ops-view.mjs'
 
 const read=(file,encoding='utf8')=>readFileSync(new URL(file,import.meta.url),encoding)
 const asset=(file,type='image/svg+xml')=>'data:'+type+';base64,'+read('../../Web/assets/'+file,'base64')
@@ -8,54 +10,18 @@ const script=read('report.js')
 const licenses=['Barlow','Inter'].map(name=>read('../../Web/assets/'+name+'-LICENSE.txt')).join('\n')
 const digest=text=>"'sha256-"+createHash('sha256').update(text).digest('base64')+"'"
 const policy="default-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; font-src data:; style-src "+digest(css)+"; script-src "+digest(script)
-const locale='es-CO'
-const nf=new Intl.NumberFormat(locale,{maximumFractionDigits:1})
-const small=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:'UTC'})
-const stamp=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Bogota'})
-const text=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
-const n=value=>Number.isFinite(value)&&value>=0?value:0
-const num=x=>nf.format(n(x))
-const iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&back(d,0)===d?d:null
-const day=d=>iso(d)?small.format(new Date(d)).replace('.',''):'—'
-const back=(date,count)=>new Date(Date.parse(date)-count*86400000).toISOString().slice(0,10)
-const pct=(a,b)=>!b?'—':a>0&&100*a/b<.1?'&lt;0,1 %':num(100*a/b)+' %'
-const version=v=>/^\d+(?:\.\d+){1,3}$/.test(v)?text(v):'Otra'
-const duration=value=>{
-  const s=Math.round(n(value))
-  if(s<60)return s+' s'
-  const m=Math.round(s/60)
-  if(m<60)return m+' min'
-  return num(Math.floor(m/60))+' h'+(m%60?' '+m%60+' min':'')
-}
-const device=p=>p==='mac'?'Mac':p==='iphone'?'iPhone':'Otros'
-const dots=([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`
-const list=rows=>'<dl class="rows">'+rows.map(dots).join('')+'</dl>'
-const section=(i,title,info='')=>`<h2>${i?'<i aria-hidden="true">'+i+'</i>':''}${title}</h2>${info?'<p class="dim">'+info+'</p>':''}`
-const icons={
-  mac:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/>',
-  phone:'<rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>',
-  arrow:'<path d="M3 12h18M14 4l8 8-8 8"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
-  print:'<path d="M6 8V3h12v5M6 17H2V8h20v9h-4m-12-3h12v7H6zM17 11h1"/>',
-  bolt:'<path d="M8 2 3 14h8l-4 8L22 9h-8l5-7Z" fill="currentColor" stroke="none"/>'
-}
-const icon=k=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`
-const switcher=(options,id,current)=>`<div class="switch" role="group" aria-label="${id==='period'?'Periodo de actividad':'Serie diaria'}" hidden>${options.map(([v,name])=>`<button type="button" data-choice="${v}" aria-pressed="${v===current}">${name}</button>`).join('')}</div>`
-const table=(label,heads,rows)=>`<div class="scroll" tabindex="0" role="region" aria-label="${label}"><table aria-label="${label}"><thead><tr>${heads.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead>
-<tbody>${rows.map(([first,...cols])=>`<tr><th scope="row">${first}</th>${cols.map(c=>'<td>'+c+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`
-
 function banner(report){
   const count=field=>report.downloads?.reduce((sum,d)=>sum+n(d[field]),0)
   return `<header><div class="wrap">
   <img src="${asset('lockup.svg')}" alt="Neko" width="110" height="34">
-  <nav aria-label="Secciones"><a href="#actividad">Actividad</a>${report.since?'<a href="#retencion">Retención</a><a href="#versiones">Versiones</a>':''}<a href="#descargas">Descargas</a></nav>
+  <nav aria-label="Secciones">${report.operations?'<a href="#mika">Mika</a><a href="#servicios">Servicios</a><a href="#social">Social</a>':''}<a href="#actividad">App</a><a href="#descargas">Descargas</a></nav>
   <button id="print" hidden type="button" aria-label="Imprimir informe">${icon('print')}<span>Imprimir</span></button>
   </div></header>
   <div class="hero" role="region" aria-label="Resumen"><div class="wrap">
     <div class="intro">
       <p class="label">${icon('lock')} Informe privado</p>
       <h1>Neko en cifras</h1>
-      <p>Generado el ${stamp.format(new Date(report.generatedAt))} · Bogotá</p>
+      <p>${report.unavailable?'Sin acceso al informe de la app':'Datos de la app · '+stamp.format(new Date(report.generatedAt))}</p>
     </div>
     <a class="totals" href="#descargas">
       <h2>Descargas de GitHub ${icon('arrow')}</h2>
@@ -119,26 +85,9 @@ function trend(report){
   const metrics=[['active','Activos'],['installs','Primeros informes'],['plays','Reproducciones'],['activeSeconds','Tiempo activo']]
   const value=(row,key)=>row.day<report.since?'—':key==='activeSeconds'?duration(row[key]):num(row[key])
   const data=report.daily
-  const plots=metrics.map(([key,title])=>{
-    const max=Math.max(1,...data.map(row=>n(row[key])))
-    const latest=data.at(-1)
-    return `<div data-view="${key}" class="plot" ${key==='active'?'':'hidden'}>
-      <div class="readout"><b>${title}</b><output>${day(latest.day)} · ${value(latest,key)}</output></div>
-      <div class="chart" role="group" aria-label="${title} por día">
-        ${data.map((row,i)=>{
-          const height=n(row[key])*100/max
-          const unknown=row.day<report.since
-          const label=day(row.day)+' · '+(unknown?'Sin informes':value(row,key))
-          const tick=i===data.length-1||(i%6===0&&i<data.length-2)
-          return `<button class="bar${unknown?' before':''}" type="button" tabindex="${i===data.length-1?0:-1}" aria-label="${label}">
-            <svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="${100-height}" width="20" height="${height}"/></svg>
-            ${tick?'<small>'+day(row.day)+'</small>':''}</button>`
-        }).join('')}
-      </div></div>`
-  }).join('')
   return `<div class="panel trend">
-    <div class="row"><h3>Últimos 30 días</h3>${switcher(metrics,'series','active')}</div>
-    ${plots}
+    <div class="row"><h3>Últimos 30 días</h3>${switcher(metrics,'Serie diaria','active')}</div>
+    ${plots(metrics,data,report.since,value)}
     ${data[0].day<report.since?'<p class="note">Las franjas marcan los días anteriores al primer informe.</p>':''}
     <details><summary>Datos por día</summary>
       ${table('Indicadores por día',['Día',...metrics.map(([,name])=>name),'Sesiones','Mika'],data.slice().reverse().map(row=>[day(row.day),...metrics.map(([k])=>value(row,k)),value(row,'sessions'),value(row,'mika')]))}
@@ -149,7 +98,8 @@ function trend(report){
 function activity(report){
   const lengths=[[1,'Hoy'],[7,'7 días'],[30,'30 días'],[90,'90 días']]
   return `<section class="activity" id="actividad">
-    <div class="row">${section('01','Uso de la app')}${switcher(lengths,'period',30)}</div>
+    <div class="row">${section('01','Uso de la app')}${switcher(lengths,'Periodo de actividad',30)}</div>
+    <div class="row jump"><div><a href="#retencion">Retención ${icon('arrow')}</a><a href="#versiones">Plataformas y versiones ${icon('arrow')}</a></div></div>
     <p class="dim">Solo incluye dispositivos con estadísticas activadas. Los perfiles de un mismo dispositivo se cuentan juntos.</p>
     <div class="windows">${lengths.map(([days])=>period(report,days)).join('')}</div>
     <details><summary>Cómo se mide el uso</summary>
@@ -213,21 +163,24 @@ function empty(){
 
 // Only the aggregate fields used in the report become part of the offline document.
 export function render(report){
-  if(!iso(report.today)||!Number.isFinite(Date.parse(report.generatedAt))||
-    (report.since!==null&&!iso(report.since)))throw new Error('Invalid report dates')
+  const today=iso(report.unavailable?report.operations?.today:report.today)
+  if(!today||(!report.unavailable&&(!Number.isFinite(Date.parse(report.generatedAt))||
+    (report.since!==null&&!iso(report.since)))))throw new Error('Invalid report dates')
   return `<!doctype html>
 <html lang="es-CO"><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Estadísticas de Neko · ${report.today}</title>
+<title>Estadísticas de Neko · ${today}</title>
 <link rel="icon" href="${asset('mark.svg')}">
 <style>${css}</style>
 </head><body>
 ${banner(report)}
 <main class="wrap">
-  ${report.since?activity(report)+retention(report)+platforms(report):empty()}
+  ${operations(report.operations,asset)}
+  ${report.unavailable?'<section id="actividad"><h2>Uso de la app</h2><p class="warn">Datos de actividad de la app no disponibles. Vuelve a generar el informe.</p></section>':
+    report.since?activity(report)+retention(report)+platforms(report):empty()}
   ${distributions(report.downloads,report.since)}
 </main>
 <footer class="wrap">${icon('lock')} Copia privada · Horario de Colombia · Los datos pueden llegar con retraso. Vuelve a generar el informe para actualizarlos.</footer>

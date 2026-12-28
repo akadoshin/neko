@@ -2,7 +2,7 @@
 
 ## Open the private dashboard
 
-Use **Tools/Insights.command** on a Mac signed in to the operator's Cloudflare account. The launcher reads the latest private snapshot, fetches public release counts from GitHub and opens a self-contained HTML report in your default browser. The Spanish interface has a time selector, a keyboard-friendly activity chart, playback metrics and a printable report. Run the launcher again to refresh. The exported HTML is a static copy. Keep it private, especially with small cohorts.
+Use **Tools/Insights.command** on a Mac signed in to the operator's Cloudflare account. The launcher reads both private snapshots, fetches public release counts from GitHub and opens a self-contained HTML report in your default browser. The Spanish interface has a time selector, a keyboard-friendly activity chart, playback metrics and a printable report. Run the launcher again to refresh. The exported HTML is a static copy. Keep it private, especially with small cohorts.
 
 From a checkout with Node 22 or newer:
 
@@ -12,9 +12,9 @@ npm ci --prefix Deploy
 node Tools/Insights/report.mjs
 ```
 
-The command writes `dist/private/Neko.html` with owner-only permissions. Pass another HTML file path to choose its destination. Cloudflare access to the configured KV namespace is required. A report older than three hours or from a previous Bogotá day is rejected. The previous file stays intact. If GitHub is unavailable, download counts show as unavailable. The report contains no credentials and makes no network requests once open. It is never included in the landing page or app packages.
+The command writes `dist/private/Neko.html` with owner-only permissions. Pass another HTML file path to choose its destination. Cloudflare access to the two configured KV namespaces is required for the complete report. The app snapshot expires after three hours, the operations snapshot after 35 minutes. Both must belong to the current Bogotá day. If one source is unavailable, the other remains visible with an explicit warning. If both are unavailable, the previous file stays intact. If GitHub is unavailable, download counts show as unavailable. The report contains no credentials and makes no network requests once open. It is never included in the landing page or app packages.
 
-## What the numbers mean
+## App and distribution metrics
 
 | Metric | Definition |
 | --- | --- |
@@ -39,7 +39,52 @@ The population is self-selected. There is no historical reconstruction of activi
 - Turning sharing off or resetting the device stops collection immediately. A pending deletion is retried when the app is running online. Keep or reopen Neko until the deletion finishes. Uninstalling before a request is delivered can prevent deletion from reaching the service. There is no uninstall beacon.
 - The SQLite ledger keeps up to 90 calendar days of daily rows. A one-way identifier persists across active days for deduplication, then expires with inactivity. The first-day date is discarded when it leaves the window. Deletion removes associated counters and retains a deletion marker for eight days to block late retries. The private aggregate refreshes hourly and can refresh earlier. KV holds only the latest summary with a one-day fallback expiry. Saved reports are independent point-in-time aggregates.
 
-## Operate the service
+## Read the operations report
+
+The dashboard separates three populations. Participating app installations send optional playback and activity counters. Online services keep anonymous totals for the requests they handle, regardless of the app analytics setting. The existing service ledgers supply budget and directory totals. These datasets have no common identifier. A visit to a public endpoint can be a bot, an operator check or a retry. Never use HTTP requests or account totals as a count of active viewers.
+
+### Mika
+
+- The budget comes from the same atomic ledger that decides whether to allow calls. The current month, previous month, today, the last 30 daily buckets and this month's model totals use Bogotá time. Figures are in USD. The chart starts with provider attempts. Switch to consumption or failures to see days with unusually high usage.
+- Each provider attempt reserves money. A retry on another provider can increase this count twice for one question. Unverified usage retains its reservation. The estimate includes the existing safety margin, pending reservations and any test allowance that was reserved outside model buckets. Tokens are counted only when the provider reports usable numbers. Compare against provider billing before drawing financial conclusions.
+- Validated requests, outcomes and cache reuse start when operational monitoring starts. Coalesced answers count as reused. Authentication and rate rejections before validation appear in API traffic. A successful response measures technical delivery. No quality judgement is inferred. Calls made on-device stay outside the server ledger.
+- For quota issues, compare today's and this month's capacity, the per-account allowance, HTTP 429 responses and provider pauses. Monitoring never issues a paid model request. A configured provider can still reject the next real call.
+
+### Health and performance
+
+- Every ten minutes Cloudflare checks API health, the deployed catalog manifest, the two feed actors, the website, update metadata and the write-only statistics service. An early check can follow traffic. The report uses the latest result in each ten-minute interval of the last 24 hours. Missing intervals do not increase the denominator. This is a sample of responses, not a continuous uptime guarantee.
+- The two public feeds retain their original timestamps. A valid response can carry an old bulletin. When either feed is delayed, inspect the [refresh workflow](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml), dispatch it if needed and verify that the next check shows fresh data. The 405 result for statistics confirms that a read is refused. The application snapshot has a separate age check.
+- The launcher also checks four public Neko endpoints from the operator's Mac. It issues fixed HTTPS HEAD requests to catalog, metadata and video-host homepages, including adult catalog domains. Each destination can see the operator's network address. No cookies, media identifiers, member credentials or referral URLs are attached. Redirects are disabled. Set `NEKO_INSIGHTS_SOURCES=0` to skip those external requests. Access limits and regional routing can change these results. Test actual playback with app metrics.
+- HTTP duration measures time to the API response, including waiting for dependencies. It excludes the client's round trip, body transfer and WebSocket lifetime. Slow requests exceed two seconds or ten seconds for Mika. Cache percentages use explicit hits and misses. A limit (429), other client errors and server failures are separate. Scheduled probes stay out of normal service counters. Manual calls to the public routes can affect them.
+
+### Community
+
+- The directory projects only counts of social accounts, profiles, connections across accounts, pending friendship requests and pending direct invitations. Profiles in a single household are linked automatically and excluded from cross-account friendship totals. These totals can include inactive profiles and exclude accounts that never opened social features.
+- Activity windows count transitions on the day they occurred. A group invitation counts once per recipient. The first accepted guest marks the room as paired. A reconnect does not create an extra invitation or paired room. Remote rooms, couch sessions, household announcements, direct invitations and relay connections measure different actions.
+- An acceptance today can answer a request sent earlier. The dashboard avoids dividing unrelated cohorts. Expiration is recorded when the service processes a deadline. Early cancellation, blocking, account removal and deletion can remove outstanding invitations. These events are not interpreted as explicit rejection.
+- Shared lists count additions and transitions to mutual interest. Device transfers count initiation, the second participant, approval, delivery of the sealed data and expiration. Delivery does not confirm that importing a profile succeeded.
+
+## Operations deployment and checks
+
+`Deploy/api.jsonc` defines a separate SQLite-backed Operations actor and private OPS_REPORTS namespace. The app telemetry namespace is never shared. The STATS_HEALTH service binding can test the stats Worker through its normal write-only interface. No public route fetches operational reports. Do not include exported dashboards in releases, logs, or public assets.
+
+The API normalizes paths to a fixed service name. After a response, background work sends only numbers, a bounded event vocabulary and status categories to the actor. Daily rows expire after 30 calendar days. Probe rows cover the most recent 144 intervals. The latest KV copy expires after one day. The underlying social and billing services keep their original storage policies. Background delivery is best effort. A failed observation cannot reject the operation it measures.
+
+Deploy the statistics Worker first. For a fork, provision a second private KV namespace for operations, update the service binding, fixed targets, workflow URL and repository settings, and inspect both Worker configurations. Confirm the account supports the additional durable object, cron and KV usage. Reassess request volume, write usage and aggregate query cost as the service grows.
+
+For local integration, start both Workers together. The local tests use disposable accounts and no provider credentials. Scheduled checks contact the public health, website and update URLs but persist only locally.
+
+```sh
+cd Deploy
+node_modules/.bin/wrangler dev --local -c api.jsonc -c stats.jsonc --test-scheduled --port 8840 --inspector-port 9440
+# From a second terminal in Deploy
+NEKO_TEST_API=http://127.0.0.1:8840 npm run api:test
+curl -fsS http://127.0.0.1:8840/__scheduled
+node_modules/.bin/wrangler kv key get operations-v1 --binding OPS_REPORTS --config api.jsonc --local --text
+node --test ../Tools/Insights/*.test.mjs
+```
+
+## Operate the app telemetry service
 
 `Deploy/stats.jsonc` defines an isolated Worker on the exact API path `/v1/usage`. It has a SQLite-backed Durable Object, two edge rate limiters, a private Workers KV namespace and an hourly cron. Only POST is accepted. No public reporting or administration route exists. The app, the public website and the main catalog Worker cannot read the namespace. Use a scoped Cloudflare login to generate reports.
 

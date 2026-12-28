@@ -38,3 +38,17 @@ for(const chart of document.querySelectorAll('.chart')){
     }
   }
 }
+
+const links=[...document.querySelectorAll('nav a')]
+const sections=links.map(link=>document.querySelector(link.hash))
+function markSection(){
+  const edge=document.querySelector('header').offsetHeight+32
+  const index=sections.findLastIndex(s=>s.getBoundingClientRect().top<=edge)
+  for(const [i,link] of links.entries()){
+    if(i===index)link.setAttribute('aria-current','location')
+    else link.removeAttribute('aria-current')
+  }
+}
+markSection()
+window.addEventListener('scroll',markSection,{passive:true})
+window.addEventListener('resize',markSection)

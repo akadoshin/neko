@@ -1,4 +1,4 @@
-import {periods,charge} from './costs.mjs'
+import {periods,charge,model} from './costs.mjs'
 
 // A single SQLite-backed object serializes only short, synchronous bookkeeping
 // operations. A provider call never holds this lock. No questions or API keys.
@@ -21,6 +21,33 @@ export class Ledger {
   }
   one(sql,...args){return this.db.exec(sql,...args).toArray()[0]}
   bucket(id){return this.one('SELECT requests,deep,micros FROM usage WHERE bucket=?',id)||{requests:0,deep:0,micros:0}}
+  // Read only aggregate buckets. Keep identity-scoped rows, tickets and network
+  // quotas out of the projection, even temporarily. No collection or cleanup here.
+  snapshot(now){
+    const {day,month}=periods(now)
+    const previousMonth=new Date(Date.parse(month+'-01T00:00:00Z')-1).toISOString().slice(0,7)
+    const dates=Array.from({length:30},(_,i)=>periods(now-(29-i)*86400).day)
+    const rows=this.db.exec(`SELECT bucket,requests,deep,micros,failures,input,output FROM usage
+      WHERE bucket BETWEEN ? AND ? OR bucket IN (?,?) OR bucket GLOB ?`,
+      'day:'+dates[0],'day:'+day,'month:'+month,'month:'+previousMonth,'model:'+month+':*').toArray()
+    const sums=new Map(),models=[]
+    for(const {bucket,...stats} of rows){
+      if(!bucket.startsWith('model:')){sums.set(bucket,stats);continue}
+      const engine=bucket.split(':')[2],info=model(engine)
+      if(info?.model)models.push({engine,provider:info.provider,model:info.model,...stats})
+    }
+    models.sort((a,b)=>b.micros-a.micros||a.engine.localeCompare(b.engine))
+    const get=key=>sums.get(key)??{requests:0,deep:0,micros:0,failures:0,input:0,output:0}
+    const daily=dates.map(day=>({day,...get('day:'+day)}))
+    const inFlight=this.one('SELECT count(*) AS n FROM reservations WHERE until>?',now).n
+    const cooldowns=this.db.exec(`SELECT provider,until FROM cooldown
+      WHERE until>? AND provider IN ('openai','anthropic') ORDER BY provider`,now).toArray()
+      .map(({provider,until})=>({provider,until}))
+    const {day:dailyLimit,month:monthlyLimit,linked,guest}=this.limits
+    return {day,month,previousMonth,limits:{day:dailyLimit,month:monthlyLimit,linked,guest},
+      today:get('day:'+day),current:get('month:'+month),previous:get('month:'+previousMonth),
+      daily,models,inFlight,cooldowns}
+  }
   cleanup(now){
     // An expired ticket releases concurrency only. Its full reservation stays charged.
     this.db.exec('DELETE FROM reservations WHERE until<=?',now)

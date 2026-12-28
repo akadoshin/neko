@@ -1,7 +1,8 @@
 import {DurableObject} from 'cloudflare:workers'
 import {address} from './vault.mjs'
 import {json,limit,method,readJSON,validBox} from './wire.mjs'
-import {watch,watchInbox,watchRevoke} from './watch.mjs'
+import {watch,watchCleanup,watchInbox,watchRevoke} from './watch.mjs'
+import {countEvent} from './ops-events.mjs'
 
 const maxContacts=48,maxPinned=6,maxItems=100,maxMessages=24
 const minute=60_000,day=1440*minute
@@ -125,6 +126,7 @@ export class SocialList extends DurableObject{
     if(db.get('closed')||![left,right].includes(id))return denied()
     const list=db.get('list')??{items:[],revision:0}
     const entries=list.items
+    let matched=false
     const changed=()=>{list.revision++;db.put('list',list)}
     if(op.op!=='list'&&op.revision!=null&&op.revision!==list.revision)return conflict()
     if(op.op==='add'){
@@ -134,6 +136,7 @@ export class SocialList extends DurableObject{
         if(entries.length>=maxItems)return full()
         entries.push({key:uuid(),item,by:id,reserved:false,archived:false,votes:[]})
         changed()
+        countEvent(this.ctx,this.env,'sharedAdd')
       }
     }else if(op.op!=='list'){
       const index=entries.findIndex(row=>row.key===op.key)
@@ -149,6 +152,7 @@ export class SocialList extends DurableObject{
       }else{
         if(typeof op.value!=='boolean')return fail()
         if(op.op==='vote'){
+          matched=op.value&&entry.votes.length===1&&!entry.votes.includes(id)
           entry.votes=entry.votes.filter(user=>user!==id)
           if(op.value)entry.votes.push(id)
         }else if(op.op==='reserve')entry.reserved=op.value
@@ -156,6 +160,7 @@ export class SocialList extends DurableObject{
         else return fail()
       }
       changed()
+      if(matched)countEvent(this.ctx,this.env,'sharedMatch')
     }
     const visible=entries.map(row=>({...row.item,key:row.key,by:row.by,reserved:row.reserved,
       archived:row.archived,match:row.votes.length===2,revision:list.revision}))
@@ -192,6 +197,7 @@ const tables=[
 const blockedPair='SELECT 1 FROM prefs WHERE blocked=1 AND ((owner=? AND peer=?) OR (owner=? AND peer=?))'
 
 export class SocialDirectory extends DurableObject{
+  #pending
   constructor(ctx,env){
     super(ctx,env)
     this.ephemeral=new Map()
@@ -200,6 +206,38 @@ export class SocialDirectory extends DurableObject{
     this.rows=(sql,...args)=>this.run(sql,...args).toArray()
     this.one=(sql,...args)=>this.rows(sql,...args)[0]
     this.st.transactionSync(()=>{for(const sql of tables)this.run(sql)})
+  }
+  // Only cardinalities leave this actor. Exclude the automatic relationships
+  // between profiles of the same account from external friendships.
+  population(){
+    const now=Date.now()
+    return this.one(`SELECT
+      (SELECT count(DISTINCT house) FROM people) households,
+      (SELECT count(*) FROM people) profiles,
+      (SELECT count(*) FROM ties t JOIN people x ON x.id=t.a JOIN people y ON y.id=t.b
+        WHERE x.house<>y.house) friends,
+      (SELECT count(*) FROM requests WHERE expires>?) pending,
+      (SELECT count(*) FROM letters WHERE kind='invite' AND expires>?) invitations`,now,now)
+  }
+  // Collect transitions during the synchronous turn. A rollback drops the
+  // batch, and a sweep of many expired requests needs just one RPC per kind.
+  #commit(change){
+    let result,events
+    try{result=this.st.transactionSync(change);events=this.#pending}
+    finally{this.#pending=undefined}
+    if(!events)return result
+    const singles=[]
+    for(const [name,n] of events){
+      if(n===1)singles.push(name)
+      else countEvent(this.ctx,this.env,name,n)
+    }
+    if(singles.length)countEvent(this.ctx,this.env,singles)
+    return result
+  }
+  #note(name,n=1){
+    if(!n)return
+    const events=this.#pending??=new Map()
+    events.set(name,(events.get(name)??0)+n)
   }
   bump(...ids){
     for(const id of ids)this.run('UPDATE people SET version=version+1 WHERE id=?',id)
@@ -215,7 +253,7 @@ export class SocialDirectory extends DurableObject{
     return {id:person.id,name:person.name,storage:this.st,ephemeral:this.ephemeral,now:Date.now(),
       allowed:(id,peer)=>this.allowed(id,peer),muted:(id,peer)=>this.muted(id,peer),
       blocked:(id,peer)=>this.blocked(id,peer),user:id=>{const p=this.person(id);return p&&project(p)},
-      bump:id=>this.bump(id)}
+      bump:id=>this.bump(id),note:(name,n)=>this.#note(name,n)}
   }
   register(house,scope,{name,avatar,publicKey}){
     const existing=this.one('SELECT * FROM people WHERE house=? AND scope=?',house,scope)
@@ -264,7 +302,7 @@ export class SocialDirectory extends DurableObject{
     return chunk.length
   }
   async forget(house){
-    this.st.transactionSync(()=>{
+    this.#commit(()=>{
       this.run('INSERT OR REPLACE INTO removed VALUES (?,?)',house,Date.now()+day)
       for(const person of this.rows('SELECT * FROM people WHERE house=?',house)){
         const {id}=person
@@ -290,16 +328,23 @@ export class SocialDirectory extends DurableObject{
   }
   sweep(now){
     for(const table of ['requests','letters']){
-      const gone=this.rows('DELETE FROM '+table+' WHERE expires<=? RETURNING sender,target',now)
+      const extra=table==='letters'?',kind':''
+      const gone=this.rows('DELETE FROM '+table+' WHERE expires<=? RETURNING sender,target'+extra,now)
       for(const row of gone)this.bump(row.sender,row.target)
+      if(table==='requests')this.#note('friendExpired',gone.length)
+      else this.#note('directExpired',gone.filter(row=>row.kind==='invite').length)
     }
     this.run('DELETE FROM codes WHERE expires<=?',now)
     this.run('DELETE FROM removed WHERE expires<=?',now)
   }
   async alarm(){
-    this.st.transactionSync(()=>this.sweep(Date.now()))
-    const next=this.one('SELECT MIN(t) AS next FROM (SELECT MIN(expires) t FROM requests UNION ALL SELECT MIN(expires) FROM letters UNION ALL SELECT MIN(expires) FROM codes UNION ALL SELECT MIN(expires) FROM removed)').next
-    if(next)await this.st.setAlarm(Math.max(Date.now()+1000,next))
+    const roomExpiry=this.#commit(()=>{
+      this.sweep(Date.now())
+      return watchCleanup(this.context({}))
+    })
+    const expiry=this.one('SELECT MIN(t) AS next FROM (SELECT MIN(expires) t FROM requests UNION ALL SELECT MIN(expires) FROM letters UNION ALL SELECT MIN(expires) FROM codes UNION ALL SELECT MIN(expires) FROM removed)').next
+    const next=Math.min(expiry??Infinity,roomExpiry??Infinity)
+    if(Number.isFinite(next))await this.st.setAlarm(Math.max(Date.now()+1000,next))
     if(await this.retire())await this.scheduleCleanup()
   }
 
@@ -330,9 +375,11 @@ export class SocialDirectory extends DurableObject{
   publishLink({id,name,avatar},color){
     // Re-sharing explicitly refreshes the preview. Subsequent private profile
     // edits must not silently change the information behind a shared URL.
-    const handle=this.one('SELECT handle FROM friend_links WHERE owner=?',id)?.handle??this.newHandle()
+    const prior=this.one('SELECT handle FROM friend_links WHERE owner=?',id)?.handle
+    const handle=prior??this.newHandle()
     this.run('INSERT INTO friend_links VALUES (?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET name=excluded.name,avatar=excluded.avatar,color=excluded.color',
       id,handle,name,avatar,color)
+    if(!prior)this.#note('friendLink')
     return ok({handle})
   }
   state(person,version){
@@ -390,6 +437,7 @@ export class SocialDirectory extends DurableObject{
     if([id,peer].some(user=>this.one('SELECT count(*) n FROM requests WHERE sender=? OR target=?',user,user).n>=maxMessages))return full()
     if(row.single_use)this.run('DELETE FROM codes WHERE owner=?',peer)
     this.run('INSERT INTO requests VALUES (?,?,?)',id,peer,now+7*day)
+    this.#note('friendRequest')
     this.bump(id,peer)
     return this.state(person)
   }
@@ -399,6 +447,7 @@ export class SocialDirectory extends DurableObject{
     if(!row||row.target!==person.id&&row.sender!==person.id)return fail('expired',404)
     if(op==='accept'&&(row.target!==person.id||row.kind!=='invite'||!this.allowed(row.sender,row.target)))return denied()
     this.run('DELETE FROM letters WHERE id=?',letter)
+    if(row.kind==='invite'&&row.target===person.id)this.#note(op==='accept'?'directAccept':'directDecline')
     this.bump(row.sender,row.target)
     if(op==='dismiss')return this.state(person)
     this.run('UPDATE ties SET until=? WHERE a=? AND b=?',Date.now()+8*60*minute,...pair(row.sender,row.target))
@@ -427,6 +476,7 @@ export class SocialDirectory extends DurableObject{
        this.one('SELECT count(*) n FROM letters WHERE sender=?',id).n>=maxMessages)return full()
     const nonce=uuid()
     this.run('INSERT INTO letters VALUES (?,?,?,?,?,?)',nonce,id,peer,op,expires,content)
+    this.#note(op==='invite'?'directInvite':op==='share'?'sharedSend':'sharedPlan')
     this.bump(id,peer)
     return {...this.state(person),id:nonce}
   }
@@ -456,6 +506,7 @@ export class SocialDirectory extends DurableObject{
         this.connect(id,peer)
       }
       this.run('DELETE FROM requests WHERE (sender=? AND target=?) OR (sender=? AND target=?)',a,b,b,a)
+      this.#note(op==='approve'?'friendApprove':incoming?'friendDecline':'friendWithdraw')
       this.bump(id,peer)
       return this.state(person)
     }
@@ -506,7 +557,7 @@ export class SocialDirectory extends DurableObject{
   }
 
   async dispatch(house,scope,data){
-    const result=this.st.transactionSync(()=>{
+    const result=this.#commit(()=>{
       const now=Date.now()
       if(this.one('SELECT 1 FROM removed WHERE house=?',house))return denied()
       if(!data.op.startsWith('watch.'))this.sweep(now)
@@ -529,7 +580,7 @@ export class SocialDirectory extends DurableObject{
       })
     }
     if(result.status===200){
-      if(['code','request','invite','schedule','share','remove','block'].includes(data.op))await this.scheduleCleanup()
+      if(['code','request','invite','schedule','share','remove','block','watch.start'].includes(data.op))await this.scheduleCleanup()
       if(data.op==='remove'||data.op==='block')await this.retire()
     }
     return result

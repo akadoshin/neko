@@ -49,12 +49,16 @@ export class PublicFeed extends DurableObject{
 export async function feed(kind,request,env,ctx){
   const key=new Request(new URL('/v1/'+kind,request.url))
   const cached=await caches.default.match(key)
-  if(cached)return cached
+  if(cached){
+    const response=new Response(cached.body,cached)
+    response.headers.set('X-Neko-Cache','HIT')
+    return response
+  }
   const bulletin=await env.FEEDS.getByName('bulletin:1:'+kind).getBulletin(kind)
   if(!bulletin.value)return json({error:'feed_unavailable',reason:bulletin.reason},503,{'Retry-After':String(Math.max(1,bulletin.until-now()))})
   // The next publisher may be seconds away. Recheck delayed views promptly.
   const ttl=Math.max(0,Math.min(bulletin.value.stale?30:300,bulletin.until-now()))
-  const response=json(bulletin.value,200,{'Cache-Control':ttl?'public, max-age='+ttl:'no-store'})
+  const response=json(bulletin.value,200,{'X-Neko-Cache':'MISS','Cache-Control':ttl?'public, max-age='+ttl:'no-store'})
   if(ttl)ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}))
   return response
 }
