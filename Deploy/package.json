@@ -14,6 +14,7 @@
     "api:live": "node verify-mika.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.1",
     "parse5": "8.1.1",
     "sharp": "0.35.4",
     "wrangler": "4.131.2",

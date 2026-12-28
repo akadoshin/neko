@@ -93,10 +93,27 @@ test('check slots are idempotent, bound to 24 hours and reject stale or malforme
   assert.equal(s.checks[0].samples,2)
   assert.equal(s.checks[0].passed,1)
   assert.equal(s.checks[1].samples,1)
+  db.sample([{name:'trends',ok:true,stale:true,status:200,ms:12,ageSeconds:13920}],now)
+  const delayed=db.report(now).checks.find(row=>row.name==='trends')
+  assert.equal(delayed.healthy,delayed.passed-1)
   validateOperations(s,now)
   assert.throws(()=>validateOperations(s,now+36*60000))
   s.periods[7].events['secret']=1
   assert.throws(()=>validateOperations(s,now))
+})
+test('a manual recovery in the same slot retains one incident and closes it for 24 hours',()=>{
+  const db=store()
+  const failure={name:'calendar',ok:true,status:200,stale:true,ms:15,ageSeconds:13920}
+  db.sample([failure],now)
+  db.sample([failure],now+1000)
+  assert.equal(db.report(now+1000).incidents.length,1)
+  db.sample(samples,now+2000)
+  const state=db.report(now+2000)
+  assert.equal(state.incidents[0].recovered,true)
+  assert.equal(state.incidents[0].spanSeconds,2)
+  assert.equal(state.incidents[0].stale,true)
+  assert.equal(state.checks.find(r=>r.name==='calendar').healthy,1)
+  assert.deepEqual(db.report(now+2000+day).incidents,[])
 })
 test('probes recognize restricted reads, invalid bodies, expired feeds and network errors',async()=>{
   const send=(name,response)=>probe(name,async()=>response,()=>now)

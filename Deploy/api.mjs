@@ -1,3 +1,4 @@
+import {WorkerEntrypoint} from 'cloudflare:workers'
 import {observe,ops} from './ops-events.mjs'
 export {Operations} from './ops.mjs'
 import {mika} from './mika.mjs'
@@ -9,7 +10,7 @@ export {DevicePair} from './pair.mjs'
 export {SocialDirectory,SocialList} from './social.mjs'
 import {duo} from './duo.mjs'
 export {DuoRoom} from './duo.mjs'
-import {feed,publish} from './feed.mjs'
+import {feed,publish,recoverFeeds} from './feed.mjs'
 import {catalog} from './catalog.mjs'
 import {json,limit,method} from './wire.mjs'
 export {ProfileVault} from './vault.mjs'
@@ -60,5 +61,22 @@ export default {
     finish?.(response)
     return response
   },
-  async scheduled(_event,env){await ops(env).refresh()}
+  async scheduled(_event,env){
+    const {results}=await recoverFeeds(env,'both',true)
+    if(results.some(item=>item.after>item.before))await ops(env).recheck()
+    else await ops(env).refresh()
+  }
+}
+
+// Named binding only. The public fetch entrypoint never dispatches admin calls.
+export class InsightsAPI extends WorkerEntrypoint {
+  current(){return ops(this.env).current()}
+  verify(){return ops(this.env).recheck()}
+  reviewInvitations(){return this.env.SOCIAL_DIRECTORY.getByName('relationships:v1').reviewInvitations()}
+  configure(settings){return this.env.MIKA_METER.getByName('neko-global').configure(settings)}
+  async repair(selection,bulletins){
+    const {results}=await recoverFeeds(this.env,selection,false,bulletins)
+    const checks=await ops(this.env).recheck().catch(()=>[])
+    return {results,checks}
+  }
 }

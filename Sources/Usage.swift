@@ -42,6 +42,7 @@ import Foundation
     }
 
     private static let choiceKey = "usage.v1.permission"
+    private static let liveKey = "usage.v1.live"
     private static let kindKey = "usage.v1.origin"
     private static let sessionGap: TimeInterval = 30 * 60
     private static let timeZone = TimeZone(identifier:"America/Bogota")!
@@ -72,6 +73,7 @@ import Foundation
     private let version: String
     private let now: () -> Date
     private let upload: ((Data) async -> Int)?
+    private let live: UsagePresence
     private var state: State?
     private var started = false
     private var visible = true
@@ -79,6 +81,7 @@ import Foundation
     private var wake: Task<Void,Never>?
     private var deadline: Date?
     private(set) var choice: Choice
+    private(set) var liveEnabled: Bool
     private var kind: Kind
     var changed: ((String) -> Void)?
 
@@ -98,18 +101,20 @@ import Foundation
         #endif
         if supported && !automated { send = { await UsageTransport.post($0) } }
         #endif
-        return UsageMeter(defaults:defaults,file:file,version:version,upload:send)
+        return UsageMeter(defaults:defaults,file:file,version:version,upload:send,
+                          presence:send == nil ? nil : UsageTransport.presence)
     }
 
     // Construct before ProfileStore seeds its directory. Only the three-way
     // classification is frozen here. Consent is required even to generate a key.
     init(defaults: UserDefaults, file: URL, version: String, now: @escaping () -> Date = Date.init,
-         upload: ((Data) async -> Int)?) {
+         upload: ((Data) async -> Int)?, presence: ((Data) async -> TimeInterval)? = nil) {
         self.defaults = defaults
         self.file = file
         self.version = version
         self.now = now
         self.upload = upload
+        live = UsagePresence(now:now,send:presence,makeToken:Self.freshToken)
         if let frozen = defaults.string(forKey:Self.kindKey) {
             kind = Kind(rawValue:frozen) ?? .unknown
         } else {
@@ -118,6 +123,7 @@ import Foundation
             defaults.set(kind.rawValue,forKey:Self.kindKey)
         }
         choice = Choice(rawValue:defaults.string(forKey:Self.choiceKey) ?? "") ?? .ask
+        liveEnabled = choice == .on && defaults.bool(forKey:Self.liveKey)
         recover()
     }
 
@@ -154,9 +160,24 @@ import Foundation
 
     private func setChoice(_ value: Choice) {
         guard value != choice else { return }
+        if value != .on { setLive(false,notify:false) }
         defaults.set(value.rawValue,forKey:Self.choiceKey)
         choice = value
         changed?(value.rawValue)
+    }
+
+    private func setLive(_ enabled: Bool, notify: Bool = true) {
+        guard liveEnabled != enabled else { return }
+        liveEnabled = enabled
+        defaults.set(enabled,forKey:Self.liveKey)
+        if !enabled { live.end() }
+        if notify { changed?(choice.rawValue) }
+    }
+
+    func leave() { live.observe(.away) }
+    func terminate() {
+        started = false
+        live.end()
     }
 
     private func clear() {
@@ -194,6 +215,7 @@ import Foundation
 
     func foreground(_ visible: Bool) {
         self.visible = visible
+        if !visible { leave() }
         guard started else { return }
         recover()
         if visible && choice == .on { record([:]) }
@@ -206,12 +228,20 @@ import Foundation
         if let command = input as? String {
             switch command {
             case "state": break
-            case "on":
+            case "on","onLive":
                 guard choice == .off || choice == .ask else { break }
                 state = State(token:Self.freshToken())
                 guard persist() else { state = nil; return nil }
+                setLive(command == "onLive",notify:false)
                 setChoice(.on)
                 record([.launches:1])
+            case "liveOn","liveOff":
+                guard choice == .on else { break }
+                setLive(command == "liveOn")
+            case "active","playing","away":
+                guard started, choice == .on, liveEnabled, state != nil,
+                      let value = UsagePresence.Status(rawValue:command) else { break }
+                if value != .active || visible { live.observe(value) }
             case "off": withdraw()
             case "retry":
                 if choice == .deleting { recover(); flush(manual:true) }
@@ -349,6 +379,77 @@ import Foundation
     }
 }
 
+// These short-lived observations have no access to the daily ledger. A stalled
+// or suspended WebView cannot keep a device present with an autonomous timer.
+@MainActor private final class UsagePresence {
+    enum Status: String { case active, playing, away }
+    private let now: () -> Date
+    private let send: ((Data) async -> TimeInterval)?
+    private let makeToken: () -> String
+    private var token: String?
+    private var seq = 0
+    private var last = Status.away
+    private var sentAt = Date.distantPast
+    private var limitedUntil = Date.distantPast
+    private var pending: Task<Void,Never>?
+    private var sending: Task<Void,Never>?
+
+    init(now: @escaping () -> Date, send: ((Data) async -> TimeInterval)?, makeToken: @escaping () -> String) {
+        self.now = now
+        self.send = send
+        self.makeToken = makeToken
+    }
+
+    func observe(_ value: Status) {
+        pending?.cancel()
+        pending = nil
+        guard send != nil else { return }
+        let date = now()
+        let elapsed = date.timeIntervalSince(sentAt)
+        if value == last && (value == .away || (0..<35).contains(elapsed)) { return }
+        if value != .away {
+            guard date >= limitedUntil || limitedUntil.timeIntervalSince(date) > 3600 else { return }
+            if (0..<3).contains(elapsed) {
+                pending = Task { [weak self] in
+                    do { try await Task.sleep(for:.seconds(3-elapsed)) } catch { return }
+                    self?.observe(value)
+                }
+                return
+            }
+        }
+        publish(value,date)
+    }
+
+    func end() {
+        observe(.away)
+        sending = nil
+        token = nil
+        seq = 0
+        sentAt = .distantPast
+    }
+
+    private func publish(_ value: Status, _ date: Date) {
+        guard let send else { return }
+        if token == nil || seq == Int32.max {
+            token = makeToken()
+            seq = 0
+        }
+        guard let token else { return }
+        seq += 1
+        let body: [String:Any] = ["v":1,"action":"presence","token":token,"seq":seq,"state":value.rawValue]
+        guard let data = try? JSONSerialization.data(withJSONObject:body) else { return }
+        last = value
+        sentAt = date
+        sending?.cancel()
+        sending = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let wait = await send(data)
+            guard !Task.isCancelled, let self, self.token == token, wait > 0 else { return }
+            self.limitedUntil = self.now().addingTimeInterval(min(wait,3600))
+        }
+    }
+}
+
 final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -363,6 +464,16 @@ final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     }()
 
     static func post(_ body: Data) async -> Int {
+        await send(body)?.statusCode ?? 0
+    }
+
+    static func presence(_ body: Data) async -> TimeInterval {
+        guard let response = await send(body) else { return 30 }
+        if response.statusCode == 204 { return 0 }
+        return max(30,TimeInterval(response.value(forHTTPHeaderField:"Retry-After") ?? "") ?? 60)
+    }
+
+    private static func send(_ body: Data) async -> HTTPURLResponse? {
         #if USAGE_CHECKS
         var request = URLRequest(url:URL(string:"http://127.0.0.1:8798/v1/usage")!)
         #else
@@ -373,8 +484,8 @@ final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.setValue("Neko",forHTTPHeaderField:"User-Agent")
         request.setValue("*",forHTTPHeaderField:"Accept-Language")
-        guard let (_,response) = try? await session.data(for:request) else { return 0 }
-        return (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard let (_,response) = try? await session.data(for:request) else { return nil }
+        return response as? HTTPURLResponse
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask,

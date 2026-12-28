@@ -9,7 +9,7 @@ const sources=[
   ['MyAnimeList','myanimelist.net/'],['MP4Upload','www.mp4upload.com/'],
   ['YourUpload','www.yourupload.com/'],['OK.ru','ok.ru/']
 ]
-// These checks run only in the operator's launcher. Never forward any caller
+// These checks run only at the operator’s request. Never forward any caller
 // headers, follow redirects, issue searches or retrieve actual media.
 async function head([name,path],send){
   const start=Date.now(),at=new Date(start).toISOString()
@@ -53,7 +53,8 @@ export function validateOperations(data,now=Date.now()){
   if(data.schema!==1||!Number.isFinite(age)||age< -300000||age>35*60000||
     data.today!==dateLabel(localDay(now))||!(Date.parse(data.since)<=Date.parse(data.generatedAt))||
     !single(data.checks,new Set(checks),r=>typeof r.ok==='boolean'&&fields(r,['status','ms','passed','samples'])&&
-      r.passed<=r.samples&&r.samples<=144&&r.status<=599&&r.at===data.generatedAt)||
+      (r.healthy===undefined||uint(r.healthy)&&r.healthy<=r.passed)&&r.passed<=r.samples&&r.samples<=144&&
+      r.status<=599&&Number.isFinite(Date.parse(r.at))&&Date.parse(r.at)<=Date.parse(data.generatedAt))||
     data.checks.length!==checks.length)throw Error('Invalid or stale service report')
   for(const window of [1,7,30]){
     const {events,services}=data.periods[window]

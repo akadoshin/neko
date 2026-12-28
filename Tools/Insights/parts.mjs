@@ -22,6 +22,17 @@ const dots=([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`
 const list=rows=>'<dl class="rows">'+rows.map(dots).join('')+'</dl>'
 const section=(i,title,info='')=>`<h2>${i?'<i aria-hidden="true">'+i+'</i>':''}${title}</h2>${info?'<p class="dim">'+info+'</p>':''}`
 const icons={
+  sync:'<path d="M3.5 11A8.5 8.5 0 0 1 18 6l2.5 3m0-5v5h-5M20.5 13A8.5 8.5 0 0 1 6 18l-2.5-3m0 5v-5h5"/>',
+  logout:'<path d="M11 3H4l-1 18h8M9 12h12m-5-5 5 5-5 5"/>',
+  history:'<path d="M3 4v5h5M4 8a9 9 0 1 1-.5 7M12 7v5l4 2"/>',
+  bell:'<path d="m4 7 3 1 1-4 4 2 5-2 1 5q0 5 3 8L3 18q3-4 3-8ZM10 21h4"/><path d="M2 3 1 6M21 2l2 3"/>',
+  file:'<path d="m4 4 4-1v10h8V3l4 1 1 17H3zM12 2v8m-3-3 3 3 3-3M8 17h8"/>',
+  radar:'<path d="M4 7a9 9 0 1 1-1 8M2 11h4l2-5 4 11 3-9 2 4h4"/>',
+  sliders:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
+  cancel:'<path d="m5 5 14 14m-14 0L19 5"/>',
+  check:'<path d="m4 12 5 5L20 5"/>',
+  pause:'<path d="M5 4h5l-1 16H4zm10 0h5l-1 16h-5z" fill="currentColor" stroke="none"/>',
+
   mac:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/>',
   phone:'<rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>',
   arrow:'<path d="M3 12h18M14 4l8 8-8 8"/>',

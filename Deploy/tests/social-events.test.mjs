@@ -67,6 +67,13 @@ test('Friend and invitation counters follow committed transitions, deduplicate r
   const ask=()=>b.call('request',{code:a.friendCode})
   assert.equal((await ask()).status,200)
   assert.equal((await ask()).status,409)
+  const times=[]
+  ctx.storage.setAlarm=async at=>times.push(at)
+  assert.deepEqual(await dir.reviewInvitations(),{pending:1,invitations:0,roomInvites:0,rescheduled:true})
+  assert.equal(times.length,1)
+  ctx.storage.getAlarm=async()=>times[0]
+  assert.equal((await dir.reviewInvitations()).rescheduled,false)
+  assert.equal((await ask()).status,409)
   await b.call('decline',{peer:a.id})
   await ask()
   await a.call('decline',{peer:b.id})
@@ -82,7 +89,8 @@ test('Friend and invitation counters follow committed transitions, deduplicate r
   await invite()
   await c.call('request',{code:a.friendCode})
   await c.call('request',{code:b.friendCode})
-  assert.deepEqual({...dir.population()},{households:3,profiles:3,friends:1,pending:2,invitations:1})
+  assert.deepEqual({...dir.population()},{households:3,profiles:3,friends:1,pending:2,invitations:1,
+    liveRooms:0,liveMembers:0,roomInvites:0})
   db.exec('UPDATE requests SET expires=0; UPDATE letters SET expires=0')
   await dir.alarm()
   await dir.alarm()
@@ -159,10 +167,16 @@ test('A device handoff counts only the first envelope retrieval, never polls or 
   await check({pairStarted:3,pairJoined:1,pairApproved:1,pairDelivered:1,pairExpired:1})
 })
 
-test('Community stock excludes same-account links and never exposes profile data',async t=>{
+test('Community stock counts connected household members without exposing identities or playback',async t=>{
   const {ctx,env}=fixture(t)
   const dir=new SocialDirectory(ctx,env)
   dir.register('home','one',{name:'private A',avatar:0})
-  dir.register('home','two',{name:'private B',avatar:0})
-  assert.deepEqual({...dir.population()},{households:1,profiles:2,friends:0,pending:0,invitations:0})
+  const peer=dir.register('home','two',{name:'private B',avatar:0})
+  const counts={households:1,profiles:2,friends:0,pending:0,invitations:0}
+  assert.deepEqual(dir.population(),{...counts,liveRooms:0,liveMembers:0,roomInvites:0})
+  const {state}=await dir.dispatch('home','one',{name:'private A',avatar:0,op:'watch.start',device:crypto.randomUUID(),
+    peers:[peer.id],mode:'sofa',seconds:5,item:{slug:'night',source:'jk',number:'3',title:'Night'}})
+  assert.deepEqual(dir.population(),{...counts,liveRooms:0,liveMembers:0,roomInvites:1})
+  await dir.dispatch('home','two',{name:'private B',avatar:0,op:'watch.join',device:crypto.randomUUID(),room:state.room})
+  assert.deepEqual(dir.population(),{...counts,liveRooms:1,liveMembers:2,roomInvites:0})
 })

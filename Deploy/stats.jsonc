@@ -7,8 +7,14 @@
   "preview_urls": false,
   "dev": {"host":"127.0.0.1","ip":"127.0.0.1","port":8798},
   "routes": [{ "pattern": "neko-api.akadoshingames.co/v1/usage", "zone_name": "akadoshingames.co" }],
-  "durable_objects": { "bindings": [{ "name": "USAGE", "class_name": "UsageLedger" }] },
-  "migrations": [{ "tag": "usage-1", "new_sqlite_classes": ["UsageLedger"] }],
+  "durable_objects": { "bindings": [
+    { "name": "USAGE", "class_name": "UsageLedger" },
+    { "name": "PRESENCE", "class_name": "PresenceLedger" }
+  ] },
+  "migrations": [
+    { "tag": "usage-1", "new_sqlite_classes": ["UsageLedger"] },
+    { "tag": "usage-2", "new_sqlite_classes": ["PresenceLedger"] }
+  ],
   "kv_namespaces": [{ "binding": "REPORTS", "id": "b4bb59d6f4f540549aada75d6d0eba4f" }],
   "ratelimits": [
     { "name": "INGEST", "namespace_id": "10915", "simple": { "limit": 90, "period": 60 } },

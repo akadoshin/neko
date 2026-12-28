@@ -269,7 +269,13 @@ extension ExploreModel: CatalogPlanner {}
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {
-        didSet {if ready != oldValue {onHouseholdChange?()}}
+        didSet {
+            guard ready != oldValue else { return }
+            #if !CHECKS
+            if !ready { usage.leave() }
+            #endif
+            onHouseholdChange?()
+        }
     }
     @Published private(set) var watching = false
     @Published private(set) var mini = false
@@ -469,22 +475,29 @@ extension ExploreModel: CatalogPlanner {}
     }
     private func observeUsage() {
         usage.changed = { [weak self] _ in self?.syncUsage() }
+        usage.foreground(usageForeground)
         #if os(macOS)
         let on = NSApplication.didBecomeActiveNotification, off = NSApplication.willResignActiveNotification
+        let quit = NSApplication.willTerminateNotification
         #else
         let on = UIApplication.didBecomeActiveNotification, off = UIApplication.willResignActiveNotification
+        let quit = UIApplication.willTerminateNotification
         #endif
         NotificationCenter.default.addObserver(self,selector:#selector(usageActive),name:on,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(usageInactive),name:off,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(usageQuit),name:quit,object:nil)
     }
     @objc private func usageActive() { usage.foreground(true); syncUsage(visible:true) }
     @objc private func usageInactive() { usage.foreground(false); syncUsage(visible:false) }
+    @objc private func usageQuit() { usage.terminate() }
 
     private func syncUsage(visible: Bool? = nil) {
         guard ready else { return }
         view.callAsyncJavaScript("""
             if(globalThis.nekoSession !== stamp)return;
-            if(globalThis.nekoAnalyticsChoice !== choice) {
+            const changed = globalThis.nekoUsageLive !== live;
+            globalThis.nekoUsageLive=live;
+            if(globalThis.nekoAnalyticsChoice !== choice || changed) {
                 globalThis.nekoAnalyticsChoice=choice;
                 window.dispatchEvent(new CustomEvent('neko-usage-choice',{detail:choice}));
             }
@@ -492,7 +505,7 @@ extension ExploreModel: CatalogPlanner {}
                 globalThis.nekoUsageForeground=active;
                 window.dispatchEvent(new CustomEvent('neko-usage-foreground',{detail:active}));
             }
-            """,arguments:["stamp":session,"choice":usage.choice.rawValue,"active":visible ?? usageForeground],
+            """,arguments:["stamp":session,"choice":usage.choice.rawValue,"active":visible ?? usageForeground,"live":usage.liveEnabled],
             in:nil,in:world,completionHandler:nil)
     }
     #endif
@@ -827,7 +840,7 @@ extension ExploreModel: CatalogPlanner {}
                 #if CHECKS
                 script = "globalThis.testing = true;\n" + script
                 #else
-                script = "globalThis.nekoAnalyticsChoice='\(usage.choice.rawValue)';globalThis.nekoUsageForeground=\(usageForeground);\n" + script
+                script = "globalThis.nekoAnalyticsChoice='\(usage.choice.rawValue)';globalThis.nekoUsageForeground=\(usageForeground);globalThis.nekoUsageLive=\(usage.liveEnabled);\n" + script
                 #endif
                 @MainActor func seed(_ key: String) throws -> String {
                     String(decoding:try JSONEncoder().encode(profiles.startingData(key)), as:UTF8.self)

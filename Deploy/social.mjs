@@ -1,7 +1,7 @@
 import {DurableObject} from 'cloudflare:workers'
 import {address} from './vault.mjs'
 import {json,limit,method,readJSON,validBox} from './wire.mjs'
-import {watch,watchCleanup,watchInbox,watchRevoke} from './watch.mjs'
+import {watch,watchCleanup,watchInbox,watchPopulation,watchRevoke} from './watch.mjs'
 import {countEvent} from './ops-events.mjs'
 
 const maxContacts=48,maxPinned=6,maxItems=100,maxMessages=24
@@ -210,14 +210,29 @@ export class SocialDirectory extends DurableObject{
   // Only cardinalities leave this actor. Exclude the automatic relationships
   // between profiles of the same account from external friendships.
   population(){
-    const now=Date.now()
-    return this.one(`SELECT
+    const ctx=this.context({})
+    const counts=this.one(`SELECT
       (SELECT count(DISTINCT house) FROM people) households,
       (SELECT count(*) FROM people) profiles,
       (SELECT count(*) FROM ties t JOIN people x ON x.id=t.a JOIN people y ON y.id=t.b
         WHERE x.house<>y.house) friends,
       (SELECT count(*) FROM requests WHERE expires>?) pending,
-      (SELECT count(*) FROM letters WHERE kind='invite' AND expires>?) invitations`,now,now)
+      (SELECT count(*) FROM letters WHERE kind='invite' AND expires>?) invitations`,ctx.now,ctx.now)
+    return {...counts,...watchPopulation(ctx)}
+  }
+  async reviewInvitations(){
+    // Repair a missed alarm using normal expiry processing. Never shorten an
+    // invitation or revoke a live room in response to an operator command.
+    const now=Date.now()
+    const expired=this.one(`SELECT
+      (SELECT count(*) FROM requests WHERE expires<=?)+
+      (SELECT count(*) FROM letters WHERE kind='invite' AND expires<=?) AS n`,now,now).n
+    const alarm=await this.st.getAlarm()
+    const {pending,invitations,roomInvites}=this.population()
+    const waiting=pending+invitations+(roomInvites??0)
+    const rescheduled=expired>0||(waiting>0&&!alarm)||Boolean(alarm&&alarm<=now)
+    if(rescheduled)await this.st.setAlarm(Date.now()+1000)
+    return {pending,invitations,roomInvites,rescheduled}
   }
   // Collect transitions during the synchronous turn. A rollback drops the
   // batch, and a sweep of many expired requests needs just one RPC per kind.

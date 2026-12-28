@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {watch,watchCleanup,watchInbox,watchRevoke} from '../watch.mjs'
+import {watch,watchCleanup,watchInbox,watchPopulation,watchRevoke} from '../watch.mjs'
 
 const uuid=()=>crypto.randomUUID()
 const series={slug:'night',source:'jk',number:'3',title:'Night',next:'4'}
@@ -33,6 +33,62 @@ function fixture(t){
   return {a,b,c,d,e,counts,call,request,context,poll,control,start,join,hibernate:()=>{ephemeral=new Map()},
     advance:ms=>{now+=ms},inbox:id=>watchInbox(context(id))}
 }
+test('Live groups require two recent joined profiles, including sofa companions',t=>{
+  const {a,b,c,d,start,join,poll,advance,request,context}=fixture(t)
+  const check=(liveRooms,liveMembers,roomInvites)=>assert.deepEqual(watchPopulation(context(a)),{liveRooms,liveMembers,roomInvites})
+  check(0,0,0)
+  start('sofa',[b,c,d])
+  check(0,0,3)
+  join(b)
+  check(1,2,2)
+  advance(5000);poll(a);join(c)
+  check(1,3,1)
+  advance(3000)
+  check(1,3,1)
+  advance(1)
+  check(1,2,1)
+  assert.deepEqual(watchPopulation({...context(a),muted:id=>id===d}),{liveRooms:1,liveMembers:2,roomInvites:0})
+  request(c,'leave')
+  check(0,0,1)
+  poll(b)
+  check(1,2,1)
+  request(d,'decline')
+  check(1,2,0)
+  advance(600000)
+  check(0,0,0)
+})
+test('Cold snapshots neither count stale devices nor alter pending offers or the room lifetime',t=>{
+  const {a,b,c,start,join,poll,advance,hibernate,context,counts}=fixture(t)
+  const check=(liveRooms,liveMembers,roomInvites)=>assert.deepEqual(watchPopulation(context(a)),{liveRooms,liveMembers,roomInvites})
+  start('group',[b,c]);join(b)
+  check(1,2,1)
+  hibernate()
+  check(0,0,1)
+  assert.equal(context(a).ephemeral.size,0)
+  poll(a)
+  check(0,0,1)
+  poll(b)
+  check(1,2,1)
+  advance(595000);poll(a);poll(b)
+  check(1,2,1)
+  advance(5000)
+  check(1,2,0)
+  assert.equal(counts.watchExpired,undefined)
+  advance(595000)
+  check(0,0,0)
+  assert.equal(counts.watchExpired,undefined)
+})
+test('Bounded watch totals exclude expired rooms and never return a partial count',t=>{
+  const {a,start,context}=fixture(t)
+  start()
+  const ctx=context(a)
+  const add=(id,expires)=>ctx.storage.sql.exec('INSERT INTO watch_rooms VALUES(?,?,?)',id,'{"members":[]}',expires)
+  for(let i=0;i<128;i++)add(String(i),ctx.now+1)
+  add('expired',ctx.now)
+  assert.deepEqual(watchPopulation(ctx),{liveRooms:null,liveMembers:null,roomInvites:null})
+  ctx.storage.sql.exec('DELETE FROM watch_rooms WHERE id=?','0')
+  assert.deepEqual(watchPopulation(ctx),{liveRooms:0,liveMembers:0,roomInvites:1})
+})
 test('Count one invitation per guest and one first pair, excluding replays, rejoining, and polls',t=>{
   const {a,b,c,d,e,start,join,poll,request,call,counts,hibernate}=fixture(t)
   start('group',[b,c,d])

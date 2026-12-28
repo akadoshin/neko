@@ -45,15 +45,26 @@ export class Operations extends DurableObject {
     if(!this.job)this.job=this.snapshot().finally(()=>{this.job=null})
     await this.job
   }
-  async snapshot(){
-    const [results,mika,community]=await Promise.all([
-      Promise.all(checks.map(name=>check(name,this.env,this.ctx))),
+  async current(){
+    const [mika,community]=await Promise.all([
       this.env.MIKA_METER.getByName('neko-global').snapshot().catch(()=>null),
       this.env.SOCIAL_DIRECTORY.getByName('relationships:v1').population().catch(()=>null)
     ])
+    return {...this.store.report(Date.now()),mika,community}
+  }
+  async recheck(){
+    // Only the operator service can force a measurement. A previous read
+    // could have started just before a repair, so let it finish first.
+    if(this.job)await this.job
+    this.job=this.snapshot().finally(()=>{this.job=null})
+    await this.job
+    return this.store.report(Date.now()).checks
+  }
+  async snapshot(){
+    const results=await Promise.all(checks.map(name=>check(name,this.env,this.ctx)))
     const now=Date.now()
     this.ctx.storage.transactionSync(()=>this.store.sample(results,now))
-    const summary={...this.store.report(now),mika,community}
+    const summary=await this.current()
     await this.env.OPS_REPORTS.put('operations-v1',JSON.stringify(summary),{expirationTtl:86400})
     this.ctx.storage.kv.put('published',now)
     this.published=now

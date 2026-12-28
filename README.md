@@ -10,9 +10,9 @@ Choose **English**, **Español** or **System default** on the welcome screen or 
 
 ## Optional app analytics
 
-Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. The separate [private report](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
+Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. A second choice enables live activity and playback counts using a temporary session code. Existing daily consent never enables live reporting. The [private dashboard](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
 
-Online services separately count requests, failures, aggregate Mika budget use, invitation outcomes and device transfers. The [operations guide](Insights.md#read-the-operations-report) explains which totals are collected and how to interpret them.
+Online services separately count requests, failures, aggregate Mika budget use, invitation outcomes and device transfers. The [operations guide](Insights.md#read-the-operations-report) explains these totals and the limits of live room counts. Operators can [open the private panel](Insights.md#open-the-private-dashboard) to check services, recover delayed feeds and adjust Mika's limits.
 
 ## Opening the Mac download
 

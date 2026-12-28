@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs')
 const vm=require('node:vm')
 const script=readFileSync(require.resolve('../Resources/usage.js'),'utf8')
-function setup(choice='on',foreground=true){
+function setup(choice='on',foreground=true,live=false){
   let now=0,timer=0
   const listeners=new Map(),timers=new Map(),calls=[]
   const bindings={
@@ -16,7 +16,7 @@ function setup(choice='on',foreground=true){
     setInterval(fn,ms){timers.set(++timer,{fn,ms});return timer},
     clearInterval:id=>timers.delete(id),
     performance:{now:()=>now},
-    profileBook:{active:'a-profile'},nekoSession:'webview',nekoAnalyticsChoice:choice,nekoUsageForeground:foreground,
+    profileBook:{active:'a-profile'},nekoSession:'webview',nekoAnalyticsChoice:choice,nekoUsageForeground:foreground,nekoUsageLive:live,
     webkit:{messageHandlers:{nekoUsage:{postMessage:async packet=>{
       assert.equal(packet.session,'webview')
       assert.equal(packet.profileID,'a-profile')
@@ -40,9 +40,74 @@ function setup(choice='on',foreground=true){
     }
     return result
   }
-  return {usage,target,calls,listeners,timers,advance,emit,frame,totals}
+  const states=()=>calls.filter(v=>typeof v==='string')
+  const tick=()=>{advance(20000);[...timers.values()].find(v=>v.ms===20000)?.fn()}
+  return {usage,target,calls,listeners,timers,advance,emit,frame,totals,states,tick}
 }
 
+test('Live counts require both permissions and never reuse a daily-only opt-in',()=>{
+  for(const [choice,allowed] of [['on',false],['ask',true],['off',true],['deleting',true],['on',1]]){
+    const t=setup(choice,true,allowed)
+    t.usage.start();t.frame(0);t.advance();t.frame(1);t.tick();t.tick()
+    assert.deepEqual(t.states(),[])
+  }
+  const t=setup()
+  t.usage.hit('searches')
+  t.target.nekoUsageLive=true
+  t.emit('neko-usage-choice','on')
+  t.usage.start();t.frame(0);t.advance();t.frame(1)
+  t.target.nekoUsageLive=false
+  t.emit('neko-usage-choice','on')
+  t.frame(2,{paused:true});t.tick();t.tick()
+  assert.deepEqual(t.states(),['active','playing'])
+  assert.equal(t.totals().searches,1)
+})
+test('A heartbeat follows only active windows and trusted gestures, including after sleep',()=>{
+  const t=setup('on',true,true)
+  t.tick()
+  assert.deepEqual(t.states(),['active'])
+  t.tick();t.tick();t.tick()
+  assert.deepEqual(t.states(),['active','active','away'])
+  t.listeners.get('pointerdown')({isTrusted:false})
+  assert.equal(t.states().length,3)
+  t.emit('keydown')
+  t.advance(120000);t.tick()
+  assert.deepEqual(t.states().slice(-2),['active','away'])
+  t.emit('neko-usage-foreground',true)
+  t.emit('pagehide')
+  assert.deepEqual(t.states().slice(-2),['active','away'])
+})
+test('Only advancing playback counts as a stream, never a recovery, seek or paused frame',()=>{
+  const t=setup('on',true,true)
+  t.usage.start()
+  t.frame(0);t.advance();t.frame(99,{title:'private',slug:'private',source:'local'})
+  t.advance();t.frame(100,{seeking:true});t.advance();t.frame(101,{waiting:true})
+  assert.deepEqual(t.states(),['active'])
+  t.frame(102);t.advance();t.frame(103)
+  for(let i=1;i<=40;i++){t.advance();t.frame(103+i)}
+  assert.deepEqual(t.states(),['active','playing','playing'])
+  t.frame(143,{waiting:true})
+  t.frame(143);t.advance();t.frame(144)
+  t.usage.close(true)
+  assert.deepEqual(t.states().slice(-3),['active','playing','active'])
+  t.usage.start(true);t.frame(144);t.advance();t.frame(145)
+  t.tick()
+  assert.deepEqual(t.states().slice(-2),['playing','active'])
+  assert(!JSON.stringify(t.calls).includes('private'))
+})
+test('Mini player heartbeats require new movement and leave daily foreground time alone',()=>{
+  const t=setup('on',true,true)
+  t.usage.start()
+  t.emit('neko-usage-foreground',false)
+  t.frame(0)
+  for(let i=1;i<=41;i++){t.advance();t.frame(i)}
+  t.frame(41,{paused:true})
+  assert.deepEqual(t.states(),['active','away','playing','playing','away'])
+  assert.deepEqual(t.totals(),{})
+  t.emit('neko-usage-choice','off')
+  t.frame(41);t.advance();t.frame(42)
+  assert.equal(t.states().length,5)
+})
 test('No sampling before a decision or after disabling, even on player callbacks',()=>{
   for(const choice of ['ask','off','deleting','bad']){
     const t=setup(choice)

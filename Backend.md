@@ -87,10 +87,10 @@ The app works without an account and when the service is unavailable. It keeps p
 
 | Component | Responsibility |
 | --- | --- |
-| [Operational monitoring](Insights.md#read-the-operations-report) | Private service health, model budgets, HTTP counters and social outcomes. No public dashboard or identity joins. |
+| [Private operations panel](Insights.md#open-the-private-dashboard) | Service checks, HTTP counters, connected rooms and invitation outcomes. Operators can recover delayed feeds and adjust Mika's limits. |
 | [API](https://neko-api.akadoshingames.co/v1/health) | A Cloudflare Worker runs independently of the website, with fixed routes and rate limits. |
 | Public catalog | Everyone uses the same compressible index. Edge caches store data by version. The device verifies the digest and revalidates with an ETag. |
-| Trends and calendar | GitHub Actions generates two public feeds. Two independent objects retain the latest updates. Edge caches refresh at least every five minutes. |
+| Trends and calendar | GitHub Actions publishes two public feeds. Independent objects retain the latest valid updates. Edge copies last at most 60 seconds, or ten seconds for delayed data. |
 | Private account | One SQLite-backed Durable Object per account stores independently versioned libraries, a profile directory and a temporary invitation. The device encrypts each payload. Private responses disable HTTP caching. |
 | Device pairing | A temporary DevicePair object coordinates approval between a new device and a connected device. |
 | Friends and lists | SocialDirectory holds profile relationships and invitations. SocialList keeps each pair’s list and votes. |
@@ -106,7 +106,9 @@ With AI and online data enabled, the device can download the full graph. Autocom
 
 The index is rebuilt when the source resources change and the API is deployed. The [Refresh schedule and trends](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml) workflow updates the feeds separately. It runs on a twice-hourly schedule, though runs may start late. It requests only two fixed public views from AniList, extracts a bounded set of fields and discards responses ineligible for storage. This refresh leaves the vectors and directory coverage unchanged.
 
-After two hours without a publication, the service marks the last valid bulletin as delayed and preserves its original timestamp. It removes past events and expires the response at the next showing or sooner. The client checks the source directly when allowed. If that fails, it can display a labeled saved schedule and use earlier metadata to enrich matches. Only trends less than an hour old can be ranked as live. Both platforms reject data at 24 hours and respect storage restrictions. A missing or expired publication returns HTTP 503 with a retry interval. Run the workflow manually if both public feeds keep reporting a delay.
+Every ten minutes, the API checks for missing or unusable publications and delays of two hours or more. It attempts an independent refresh of each affected feed, subject to a cooldown. A failed attempt preserves the original bulletin and timestamp. An HTTP 200 can still indicate delayed content. See [feed recovery](Insights.md#recover-delayed-feeds) for manual controls and verification.
+
+The service removes past events and expires the response at the next showing or sooner. The client checks the source directly when allowed. If that fails, it can display a labeled saved schedule and use earlier metadata to enrich matches. Only trends less than an hour old can be ranked as live. Both platforms reject data at 24 hours and respect storage restrictions. A missing or expired publication returns HTTP 503 with a retry interval.
 
 ### Sync and privacy
 
@@ -178,7 +180,8 @@ The Swift and shell checks require macOS and the Xcode tools. The household test
 
 ### Self-hosting
 
-- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Together.swift`, `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Preserve object migrations when updating an existing service. Keep the `neko-3` room migration, `neko-4` social objects and `neko-5` device pairing object in order. Deploy the API before releasing clients. Update the friend link origin in `Resources/social.js` and the corresponding website handler if you host the landing page separately.
+- Update the domain, Worker name and rate limit namespaces in `Deploy/api.jsonc`. Change the API endpoints in `Sources/Together.swift`, `Sources/Account.swift`, `Sources/DuoRoom.swift`, `Sources/Atlas.swift`, `Sources/Editorial.swift`, `Deploy/refresh.mjs` and the relevant tests. Update the friend link origin in `Resources/social.js` and the corresponding website handler if you host the landing page separately.
+- Preserve object migrations in order through `neko-6` for Operations. Follow the [monitoring setup](Insights.md#configure-a-fork) for private namespaces and named service bindings. Deploy statistics before the API, then the operator console. Deploy the API before releasing clients.
 - Update the allowed repository in `.github/workflows/bulletins.yml` and enable Actions. Generate a random 32-byte publisher credential encoded as unpadded base64url. Store it as the `NEKO_BULLETIN` secret in both the repository and the Worker. Keep it out of source code, the app, process arguments and distributed files.
 - In `Deploy`, review the output of `npm run api:check` and deploy to your Cloudflare account with `npm run api:deploy`. Use the interactive prompt in `npx wrangler secret put NEKO_BULLETIN -c api.jsonc` to set the Worker secret. Run the feed workflow manually and check both views. The publisher credential grants access only to those two feeds.
 - Monitor [Durable Objects quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and scheduled workflow failures. [Per-location rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) help absorb spikes. They do not enforce a global quota. The service has had no large-scale capacity test and offers no availability guarantee.

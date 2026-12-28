@@ -1,4 +1,5 @@
 import {readJSON} from './wire.mjs'
+import {parsePresence} from './presence.mjs'
 
 export const counters=Object.freeze([
   'launches','sessions','activeSeconds','playSeconds','plays','completions','earlyExits',
@@ -46,10 +47,10 @@ export async function accept(request,env,submit,now=Date.now()){
   if(!(await env.INGEST.limit({key})).success)return reply(429)
   let input
   try{input=await readJSON(request,1536)}catch(e){return reply(e instanceof RangeError?413:400)}
-  const parsed=parseUsage(input,localDay(now))
+  const parsed=input?.action==='presence'?parsePresence(input):parseUsage(input,localDay(now))
   if(!parsed)return reply(400)
   if(parsed.erase&&!(await env.ERASE.limit({key})).success)return reply(429)
-  const bytes=new TextEncoder().encode('neko-usage-v1/'+input.token)
+  const bytes=new TextEncoder().encode((parsed.presence?'neko-presence-v1/':'neko-usage-v1/')+input.token)
   const digest=await crypto.subtle.digest('SHA-256',bytes)
   const id=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
   return reply(await submit(id,parsed))

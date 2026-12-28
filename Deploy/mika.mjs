@@ -48,7 +48,20 @@ export class MikaBudget extends DurableObject{
     }
   }
   usage(user){return this.book.usage(user,now())}
-  snapshot(){return {...this.book.snapshot(now()),enabled:enabled(this.env)}}
+  snapshot(){
+    const summary=this.book.snapshot(now())
+    const {day,month,linked,guest,pauseUntil}=summary.controls
+    return {...summary,enabled:enabled(this.env)&&!pauseUntil&&day>0&&month>0&&(linked>0||guest>0)}
+  }
+  configure(change){
+    return this.ctx.storage.transactionSync(()=>this.book.configure(change,now()))
+  }
+  reuse(linked){
+    const time=now(),policy=this.book.policy(time)
+    if(policy.pauseUntil)return {error:'unavailable',retryAfter:policy.pauseUntil-time}
+    if(!policy.day||!policy.month||!(linked?policy.linked:policy.guest))return {error:'quota',retryAfter:60}
+    return null
+  }
   reserve(user,choices,amount){
     return this.ctx.storage.transactionSync(()=>this.book.reserve(user,choices,amount,now(),crypto.randomUUID()))
   }
@@ -97,10 +110,13 @@ export class MikaRoom extends DurableObject{
   async answer(user,hash,prepared){
     for(const [key,entry] of this.recent)if(entry.until<=now())this.recent.delete(key)
     const hit=this.recent.get(hash)
-    if(hit)return {...hit.value,cached:true}
     const running=this.jobs.get(hash)
-    if(running){
-      const data=await running
+    // Cache hits and duplicate callers skip reserve. Explicit pauses and zero
+    // limits still apply, without consuming a second allowance for a hit.
+    if(hit||running){
+      const denied=await meter(this.env).reuse(user.linked)
+      if(denied)return denied
+      const data=hit?hit.value:await running
       return data.error?data:{...data,cached:true}
     }
     if(this.jobs.size)return {error:'rate',retryAfter:3}

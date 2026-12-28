@@ -1,4 +1,5 @@
-import {n,num,pct,iso,day,back,duration,stamp,text,list,plots,table,switcher} from './parts.mjs'
+import {action,mikaControl} from './console-view.mjs'
+import {icon,n,num,pct,iso,day,back,duration,stamp,text,list,plots,table,switcher} from './parts.mjs'
 
 const moneyFormatter=new Intl.NumberFormat('es-CO',{minimumFractionDigits:2,maximumFractionDigits:6})
 const usd=micros=>'US$ '+moneyFormatter.format(n(micros)/1e6)
@@ -40,8 +41,8 @@ function allocation(label,amount,limit){
   </div>`
 }
 
-function billing(m){
-  if(!m)return '<p class="notice">Presupuesto y consumo de IA no disponibles. Vuelve a generar el informe.</p>'
+function billing(m,live){
+  if(!m)return '<p class="notice">Presupuesto y consumo de IA no disponibles. '+(live?'Intenta actualizar las cifras.':'Vuelve a generar el informe.')+'</p>'
   const {today,current,limits,previous,daily,models}=m
   const modelTotal=sum(models,'micros')
   const reserve=n(current.micros-modelTotal)
@@ -49,6 +50,7 @@ function billing(m){
   const series=[['requests','Intentos'],['micros','Consumo'],['failures','Fallos']]
   const providers={anthropic:'Anthropic',openai:'OpenAI'}
   const cash=m.current.micros>=m.limits.month?'Tope mensual alcanzado':today.micros>=limits.day?'Tope diario alcanzado':null
+  const hold=n(m.controls?.pauseUntil)*1000>Date.now()
   const provider=v=>Object.hasOwn(providers,v)?providers[v]:'Otro'
   const modelName=m=>typeof m==='string'&&/^[\w.:-]{1,70}$/.test(m)?text(m):'Otro'
   const days=daily.filter(r=>iso(r.day))
@@ -59,10 +61,11 @@ function billing(m){
   return `
     <div class="billing">
       <div>
-        <div class="row"><h3>Presupuesto de IA</h3>${marker(m.enabled&&!cash,m.enabled?cash||'Habilitada':'Desactivada')}</div>
+        <div class="row"><h3>Presupuesto de IA</h3>${marker(!hold&&m.enabled&&!cash,hold?'En pausa':m.enabled?cash||'Habilitada':'Desactivada')}</div>
         ${allocation('Mes en curso',current.micros,limits.month)}
         ${allocation('Hoy',today.micros,limits.day)}
         <p class="note">Quedan <strong>${shortUSD(limits.month-current.micros)}</strong> este mes. El cálculo incluye un margen del 15 % y las reservas pendientes. La factura del proveedor puede variar.</p>
+        ${live?mikaControl(m):''}
         ${pause.length?'<p class="warn">'+pause.join(' ')+'</p>':''}
       </div>
       <div class="panel history">
@@ -116,22 +119,35 @@ const result=r=>r.status===0?'Sin respuesta':r.ok?r.stale?'Datos antiguos':'Disp
   r.status>=300&&r.status<400?'Redirección':[403,429].includes(r.status)?'Acceso limitado':'Revisar'
 const indicator=r=>marker(r.ok&&!r.stale,result(r))
 const code=r=>r.status?'HTTP '+num(r.status):'—'
-function mobileReadings(rows,external,stat=()=>[]){
+function mobileReadings(rows,external,stat=()=>[],extra=()=>''){
   return `<ul class="readings">${rows.map(r=>`<li>
     <div class="row"><b>${external?source(r.name):label(r.name)}</b>${indicator(r)}</div>
-    <p>${[code(r),time(r.ms),...stat(r)].filter(part=>part&&part!=='—').join(' · ')}</p>
+    <p>${[code(r),time(r.ms),...stat(r)].filter(part=>part&&part!=='—').join(' · ')}</p>${extra(r)}
   </li>`).join('')}</ul>`
 }
-function observedChecks(checks){
+function observedChecks(checks,live){
+  const update=r=>live&&['calendar','trends'].includes(r.name)?
+    `<button class="inline-check" data-task="${r.name}" aria-label="Actualizar ${label(r.name)}" title="Actualizar ${label(r.name)}">${icon('sync')}</button>`:''
   if(!checks?.length)return '<p class="quiet">Sin comprobaciones automáticas disponibles.</p>'
   const observations=r=>r.editions?num(r.editions)+' ediciones':Number.isFinite(r.ageSeconds)?'Hace '+duration(r.ageSeconds):'—'
-  return `${table('Estado del servidor',['Servicio','Última prueba','Respuesta','Demora','Respuestas válidas · 24 h','Contenido'],
+  const healthy=r=>r.healthy??(r.stale?null:r.passed)
+  return `${table('Estado del servidor',['Servicio','Última prueba','Respuesta','Demora','Pruebas correctas · 24 h','Contenido'],
     checks.map(r=>[label(r.name),indicator(r),code(r),time(r.ms),
-      r.samples?num(r.passed)+' de '+num(r.samples)+' · '+pct(r.passed,r.samples):'—',observations(r)]))}
-    ${mobileReadings(checks,false,r=>[r.samples?num(r.passed)+' de '+num(r.samples)+' en 24 h':'',observations(r)])}
-    <p class="note">Última prueba del ${when(checks[0].at)} · Se toma la última prueba de cada intervalo de 10 minutos. En Estadísticas, HTTP 405 es la respuesta prevista a una lectura. El catálogo muestra el número de ediciones. Una respuesta válida puede contener datos antiguos.</p>
+      r.samples&&healthy(r)!=null?num(healthy(r))+' de '+num(r.samples)+' · '+pct(healthy(r),r.samples):'—',observations(r)+update(r)]))}
+    ${mobileReadings(checks,false,r=>[r.samples&&healthy(r)!=null?num(healthy(r))+' de '+num(r.samples)+' en 24 h':'',!update(r)&&observations(r)],
+      r=>update(r)?`<div class="reading-action">${observations(r)}${update(r)}</div>`:'')}
+    <p class="note">Última prueba del ${when(checks[0].at)} · Cuenta la última prueba de cada intervalo de 10 minutos. Una respuesta HTTP 200 con datos de dos horas o más cuenta como fallo. En Estadísticas se espera HTTP 405 porque solo admite envíos.</p>
     ${checks.some(r=>['trends','calendar'].includes(r.name)&&(r.stale||!r.ok))?
       '<p class="note">Si pasan dos horas sin datos nuevos, revisa <a target="_blank" rel="noopener noreferrer" href="https://github.com/akadoshin/neko/actions/workflows/bulletins.yml">las actualizaciones del calendario y las tendencias en GitHub</a>.</p>':''}`
+}
+
+function incidents(rows){
+  if(!rows?.length)return ''
+  return details('Incidencias recientes · '+num(rows.length),table('Incidencias de las últimas 24 horas',
+    ['Servicio','Detección','Motivo','Última lectura','Estado'],rows.slice(0,60).map(row=>[
+      label(row.name),when(row.at),row.stale?'Datos antiguos':code(row),when(row.last),
+      marker(row.recovered,row.recovered?'Resuelta':'En curso')]))+
+    '<p class="note">Hasta 60 incidencias abiertas o resueltas en las últimas 24 h. Las horas corresponden a las comprobaciones de Neko.</p>')
 }
 
 function testGroup(rows,external){
@@ -145,14 +161,14 @@ function testGroup(rows,external){
     <p class="note">${num(good)} de ${num(rows.length)} con respuesta prevista · ${when(rows[0].at)}</p>
   </div>`
 }
-function localChecks(ops){
+function localChecks(ops,live){
   const probes=[...ops.live||[],...ops.sources||[]]
   if(!probes.length)return ''
   const failures=probes.filter(r=>!r.ok)
   const note=failures.length?marker(false,num(failures.length)+' por revisar'):marker(true,'Sin alertas')
   return `<details${failures.length?' open':''}>
-    <summary>Pruebas desde este Mac ${note}</summary>
-    <p class="dim">Se verificó cada destino al generar esta copia, sin seguir redirecciones. Un bloqueo o un límite de solicitudes puede afectar solo a este Mac. Una respuesta correcta no garantiza la reproducción de un episodio.</p>
+    <summary>${live?'Pruebas desde el servidor':'Pruebas desde este Mac'} ${note}</summary>
+    <p class="dim">${live?'Las pruebas indican el tiempo de respuesta de cada dominio desde el servidor.':'Se verificó cada destino al generar esta copia, sin seguir redirecciones.'} Un bloqueo o un límite de solicitudes puede afectar solo al origen de la prueba. Una respuesta correcta no garantiza la reproducción de un episodio.</p>
     <div class="probes">${testGroup(ops.live,false)}${testGroup(ops.sources,true)}</div>
   </details>`
 }
@@ -196,25 +212,31 @@ function social({events:e}){
 
 function population(c){
   if(!c)return ''
-  return metrics([['Cuentas con perfil social',num(c.households)],['Perfiles sociales',num(c.profiles)],
+  const count=value=>Number.isSafeInteger(value)?num(value):'—'
+  const live='liveRooms' in c?`<h3>Ver juntos · última lectura</h3>
+    ${metrics([['Salas conectadas',count(c.liveRooms)],['Perfiles en sala',count(c.liveMembers)],
+      ['Invitaciones a sala pendientes',count(c.roomInvites)],['Invitaciones directas pendientes',count(c.invitations)]])}
+    <p class="note">Se cuentan las salas con al menos dos perfiles conectados en los últimos 8 s, incluidos los acompañantes en el sofá. Una conexión no confirma que el vídeo se esté reproduciendo. Las invitaciones a salas caducan a los 10 min.</p>
+    <h3>Directorio social</h3>`:''
+  return live+metrics([['Cuentas con perfil social',num(c.households)],['Perfiles sociales',num(c.profiles)],
     ['Amistades entre cuentas',num(c.friends)],['Solicitudes pendientes',num(c.pending)]])+
-    '<p class="note">Invitaciones directas pendientes · '+num(c.invitations)+
-    '. Estos totales corresponden al último informe del directorio social. Pueden incluir perfiles inactivos.</p>'
+    '<p class="note">'+(live?'':'Invitaciones directas pendientes · '+num(c.invitations)+'. ')+
+    'Estos totales corresponden al último informe del directorio social. Pueden incluir perfiles inactivos.</p>'
 }
 
-export function operations(ops,asset){
+export function operations(ops,asset,live=false){
   if(!ops)return ''
   const available=!!ops.periods&&iso(ops.today)
   const windows=(key,name,format)=>available?windowPicker(ops,key,name,format):''
   const failed=(ops.checks||[]).filter(r=>!r.ok||r.stale)
   const failedNames=failed.map(r=>label(r.name)).join(', ')
-  const stale='<p class="notice">Monitor histórico no disponible. Vuelve a generar el informe.</p>'
+  const stale='<p class="notice">Monitor histórico no disponible. '+(live?'Intenta actualizar las cifras.':'Vuelve a generar el informe.')+'</p>'
   return `<section class="ops" id="mika" aria-labelledby="mika-title">
     <div class="row">${title('mika','Mika y la IA',asset('project-mika.svg'))}
       ${available?'<span class="range">Datos del servidor · '+when(ops.generatedAt)+'</span>':''}
     </div>
-    ${failed.length?'<a class="alert" href="#servicios">'+marker(false,'Revisar')+' '+failedNames+' →</a>':''}
-    ${available?billing(ops.mika):stale}
+    ${failed.length&&!live?'<a class="alert" href="#servicios">'+marker(false,'Revisar')+' '+failedNames+' →</a>':''}
+    ${available?billing(ops.mika,live):stale}
     ${windows('ia','Consultas al servidor',mika)}
   </section>
   <section class="ops" id="servicios" aria-labelledby="servicios-title">
@@ -222,12 +244,20 @@ export function operations(ops,asset){
       ${title('servicios','Servicios',asset('project-mochi.svg'))}
       ${ops.checks?.length?marker(!failed.length,failed.length?num(failed.length)+' por revisar':'Pruebas correctas'):''}
     </div>
-    ${observedChecks(ops.checks)}
-    ${localChecks(ops)}
+    ${live?`<div class="tools checks">
+      ${action('checks','Comprobar servicios','radar')}
+      ${action('both','Renovar calendario y tendencias','sync')}
+      ${action('sources','Probar fuentes externas','bolt')}
+    </div>`:''}
+    ${observedChecks(ops.checks,live)}
+    ${incidents(ops.incidents)}
+    ${localChecks(ops,live)}
     ${windows('api','Tráfico de la API',traffic)}
   </section>
   <section class="ops" id="social" aria-labelledby="social-title">
     ${title('social','Comunidad',asset('duo-hug.svg'))}
+    ${live?`<div class="tools checks">${action('community','Revisar invitaciones','sync')}</div>
+    <p class="note">Comprueba las solicitudes y reactiva la limpieza de las vencidas si hace falta. Las invitaciones vigentes se mantienen.</p>`:''}
     ${available?population(ops.community):''}
     ${available?windows('social','Invitaciones y actividad',social):'<p class="quiet">Datos históricos de invitaciones no disponibles.</p>'}
   </section>`

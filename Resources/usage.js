@@ -9,11 +9,33 @@
     session:globalThis.nekoSession,profileID:globalThis.profileBook?.active,value
   })
 
-  // Only numeric deltas cross the native boundary. Profile and session fields
-  // authenticate this WebView locally and are never part of those counters.
+  // The bridge accepts daily deltas and a separate, optional activity state.
+  // Profile and session fields only authenticate this WebView locally.
   let choice='ask',foreground=false,ready=false,pending=false,revision=0
   let batch={},sample=0,idleAt=0,movie=null,clock,poll,notify
   const active=()=>choice==='on'&&!document.hidden&&foreground
+  let live=false,last='away',sentAt=0,movingUntil=0,previousLive=null
+  function signal(now){
+    if(!live)return
+    const value=now<movingUntil?'playing':active()&&idleAt>now?'active':'away'
+    if(value===last&&(value==='away'||now-sentAt<40000))return
+    last=value
+    sentAt=now
+    post(value).catch(()=>{})
+  }
+  function stopSignal(){
+    previousLive=null
+    movingUntil=0
+    signal(performance.now())
+  }
+  function movement(previous,seconds,now,speed){
+    if(!previous)return 0
+    const wall=(now-previous.at)/1000
+    const moved=seconds-previous.seconds
+    const rate=Math.max(.25,Math.min(3,speed||1))
+    if(wall<=0||wall>5||moved<=0||moved>wall*rate+1)return 0
+    return Math.min(wall,moved/rate)
+  }
   const add=(name,n=1)=>{if(n>0)batch[name]=(batch[name]||0)+n}
   const hit=name=>{if(active()&&actions.has(name))add(name)}
   function flush(){
@@ -43,6 +65,13 @@
   }
   function checkpoint(){
     if(active())update(performance.now())
+    signal(performance.now())
+    flush()
+  }
+  function leave(){
+    if(active())update(performance.now())
+    idleAt=0
+    stopSignal()
     flush()
   }
   function interaction(event){
@@ -50,6 +79,7 @@
     const now=performance.now()
     update(now)
     idleAt=now+60000
+    signal(now)
   }
   function visibility(){
     if(choice!=='on')return
@@ -64,6 +94,7 @@
       sample=now
       idleAt=now+60000
     }
+    stopSignal()
   }
   function windowState(e){
     foreground=e.detail===true
@@ -77,7 +108,7 @@
       window[bind](type,interaction,{passive:true,capture:true})
     window[bind]('neko-usage-foreground',windowState)
     document[bind]('visibilitychange',visibility)
-    window[bind]('pagehide',checkpoint)
+    window[bind]('pagehide',leave)
     if(on){
       foreground=globalThis.nekoUsageForeground===true
       sample=performance.now()
@@ -96,6 +127,7 @@
   }
   function close(recovering=false){
     if(!movie)return
+    stopSignal()
     if(active())update(performance.now())
     if(recovering){resetFrame();return}
     if(movie.started&&!movie.ended&&!movie.failed&&movie.watched<60)add('earlyExits')
@@ -108,8 +140,20 @@
     if(!movie)movie={at:performance.now(),watched:0,measure:active()&&!held}
   }
   function pulse({mode,seconds,waiting,seeking,paused,speed,readyState},paired=false){
-    if(!movie||!active())return
+    if(!movie)return
     const now=performance.now()
+    // A mini player may keep advancing after the app loses focus. Presence
+    // only needs the transition, and daily time stays foreground-only.
+    if(live){
+      if(mode!=='media'||paused||waiting||seeking||readyState<2||!Number.isFinite(seconds))stopSignal()
+      else{
+        if(movement(previousLive,seconds,now,speed)>0)movingUntil=now+6000
+        else if(previousLive&&seconds!==previousLive.seconds)movingUntil=0
+        previousLive={seconds,at:now}
+        signal(now)
+      }
+    }
+    if(!active())return
     update(now)
     if(mode==='ended'&&movie.started&&!movie.ended){add('completions');movie.ended=true}
     if(mode==='error'&&!movie.failed){add('errors');movie.failed=true}
@@ -127,12 +171,8 @@
     resetFrame()
     if(readyState<2)return
     movie.previous={seconds,at:now}
-    if(!previous)return
-    const wall=(now-previous.at)/1000
-    const movement=seconds-previous.seconds
-    const rate=Math.max(.25,Math.min(3,speed||1))
-    if(wall<=0||wall>5||movement<=0||movement>wall*rate+1)return
-    const elapsed=Math.min(wall,movement/rate)
+    const elapsed=movement(previous,seconds,now,speed)
+    if(!elapsed)return
     if(!movie.started){
       movie.started=true
       add('plays')
@@ -151,11 +191,19 @@
   }
 
   function change(value){
-    if(!choices.has(value)||choice===value)return
+    if(!choices.has(value))return
+    const enabled=value==='on'&&globalThis.nekoUsageLive===true
+    if(choice===value&&enabled===live)return
+    const changed=choice!==value
     choice=value
-    clearInterval(poll)
-    listen(choice==='on')
-    if(choice==='deleting')poll=setInterval(refresh,30000)
+    live=enabled
+    if(changed){
+      clearInterval(poll)
+      listen(choice==='on')
+      if(choice==='deleting')poll=setInterval(refresh,30000)
+    }
+    last='away'
+    stopSignal()
     render()
   }
   async function refresh(){
@@ -172,7 +220,7 @@
     const keyboard=source.contains(document.activeElement)
     pending=true
     const id=++revision
-    for(const node of document.querySelectorAll('.nu-usage button'))node.disabled=true
+    for(const node of document.querySelectorAll('.nu-usage button,.nu-usage input'))node.disabled=true
     try{
       const next=await post(value)
       if(!choices.has(next))throw Error()
@@ -185,7 +233,7 @@
     }finally{
       pending=false
       render()
-      if(keyboard)(source.isConnected?source.querySelector('button'):nextFocus)?.focus({preventScroll:true})
+      if(keyboard)(source.isConnected?source.querySelector(value==='liveOn'||value==='liveOff'?'input':'button'):nextFocus)?.focus({preventScroll:true})
     }
   }
   function render(){
@@ -214,15 +262,30 @@
         'Neko receives daily counts of sessions, active and playback time, errors and actions like searching, saving, downloading or using Mika. It also receives the platform, app version, whether the installation is new and a random ID for this installation.')),
       el('p','',copy(
         'Se conservan hasta 90 días. Puedes desactivar el envío y borrar estos datos en Preferencias → Privacidad. Esta opción no cambia el análisis en línea de Mika.',
-        'These statistics are kept for up to 90 days. Turn them off and delete the data in Preferences → Privacy. This choice does not affect Mika’s online analysis.')))
+        'These statistics are kept for up to 90 days. Turn them off and delete the data in Preferences → Privacy. This choice does not affect Mika’s online analysis.')),
+      el('p','',copy(
+        'El recuento en vivo usa un código temporal distinto al de instalación. Comparte el estado de uso o reproducción al cambiar y cada 40 segundos, incluso en la ventana miniatura. A los 90 segundos sin señales dejas de contar. Neko guarda los máximos del grupo durante 24 horas.',
+        'The live count uses a temporary code separate from your installation ID. It shares activity or playback status on changes and every 40 seconds, including mini player playback. You drop out after 90 seconds without updates. Neko keeps aggregate peaks for 24 hours.')))
+    const option=el('label','nu-live')
+    const check=el('input')
+    check.type='checkbox'
+    const caption=el('span','',copy('Incluir este dispositivo en el recuento en vivo','Include this device in the live count'))
+    caption.append(el('small','',copy('Opcional · Actividad y reproducción, sin títulos','Optional · Activity and playback, without titles')))
+    option.append(check,caption)
+    check.onchange=()=>{
+      if(choice==='on')choose(check.checked?'liveOn':'liveOff',node)
+    }
     const buttons=el('div','nu-buttons')
     const status=el('span','nu-status')
     status.setAttribute('role','status')
     header.append(status)
-    body.append(header,summary,detail)
+    body.append(header,summary,option,detail)
     node.append(body,buttons)
     node.update=()=>{
       const deleting=choice==='deleting'
+      option.hidden=deleting
+      check.disabled=pending||deleting
+      check.checked=live
       status.textContent=deleting?copy('Borrado pendiente','Deletion pending'):
         choice==='on'?copy('Activas','On'):choice==='off'?copy('Desactivadas','Off'):''
       node.dataset.choice=choice
@@ -232,7 +295,7 @@
         'Datos de uso y rendimiento de todos los perfiles de este dispositivo. Sin títulos, textos de búsqueda ni mensajes.',
         'Usage and performance data for all profiles on this device. No titles, search text or messages.')
       const action=(value,text,glyph)=>{
-        const button=btn('',text,()=>choose(value,node),glyph,17)
+        const button=btn('',text,()=>choose(value==='on'&&check.checked?'onLive':value,node),glyph,17)
         button.dataset.usage=value
         button.disabled=pending
         return button

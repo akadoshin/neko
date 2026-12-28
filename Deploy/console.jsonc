@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "neko-insights",
+  "main": "./console/index.mjs",
+  "compatibility_date": "2026-09-18",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "neko-insights.akadoshingames.co", "custom_domain": true }],
+  "vars": {"SITE": "https://neko-insights.akadoshingames.co", "OWNER": "23127169"},
+  "dev": {"ip":"127.0.0.1","port":8873},
+  "build": { "command": "node console/build.mjs", "watch_dir":"../Tools/Insights" },
+  "durable_objects": { "bindings": [{ "name":"CONSOLE", "class_name":"OperatorConsole" }] },
+  "migrations": [{ "tag":"console-1", "new_sqlite_classes":["OperatorConsole"] }],
+  "services": [
+    {"binding":"API","service":"neko-api","entrypoint":"InsightsAPI"},
+    {"binding":"ACTIVITY","service":"neko-stats","entrypoint":"InsightsStats"}
+  ],
+  "kv_namespaces":[{"binding":"GRANTS","id":"0efc903f3ede49479a43111b88f67c3b"}],
+  "ratelimits":[
+    {"name":"AUTH_LIMIT","namespace_id":"10919","simple":{"limit":12,"period":60}},
+    {"name":"READ_LIMIT","namespace_id":"10920","simple":{"limit":100,"period":60}}
+  ],
+  "observability":{"enabled":false}
+}

@@ -89,6 +89,30 @@ export function watchCleanup(ctx){
   prune(ctx,q,true)
   return q('SELECT MIN(expires) deadline FROM watch_rooms')[0].deadline
 }
+// Observe connectivity only. A checkpoint can confirm an outstanding offer,
+// never a heartbeat after hibernation. Do not wake, prune or refresh a room.
+export function watchPopulation(ctx){
+  const totals={liveRooms:0,liveMembers:0,roomInvites:0}
+  const unavailable={liveRooms:null,liveMembers:null,roomInvites:null}
+  const sql=ctx.storage.sql,maxRooms=128
+  try{
+    if(!rooms.has(sql)&&!Array.from(sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='watch_rooms'")).length)return totals
+    const active=Array.from(sql.exec('SELECT id FROM watch_rooms WHERE expires>? ORDER BY expires LIMIT ?',ctx.now,maxRooms+1))
+    if(active.length>maxRooms)return unavailable
+    for(const {id} of active){
+      const live=ctx.ephemeral.get(cacheKey(id))
+      const room=live??JSON.parse(Array.from(sql.exec('SELECT body FROM watch_rooms WHERE id=?',id))[0].body)
+      let joined=0
+      for(const m of room.members){
+        if(m.device){
+          if(live&&m.seen>0&&m.seen<=ctx.now&&m.seen+timeout>=ctx.now)joined++
+        }else if(!room.invitesClosed&&room.created+ttl>ctx.now&&!ctx.muted(m.id,room.host))totals.roomInvites++
+      }
+      if(joined>=2){totals.liveRooms++;totals.liveMembers+=joined}
+    }
+    return totals
+  }catch{return unavailable}
+}
 const userRooms=(ctx,q,id)=>q('SELECT room FROM watch_links WHERE profile=? LIMIT 16',id)
   .map(row=>read(ctx,q,row.room)).filter(Boolean)
 const authorized=(ctx,r)=>r.members.every((m,i)=>!i||ctx.allowed(r.host,m.id)&&

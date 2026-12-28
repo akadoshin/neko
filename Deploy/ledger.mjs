@@ -1,5 +1,9 @@
 import {periods,charge,model} from './costs.mjs'
 
+const cent=10000
+const cents=({day,month,linked,guest})=>({day:Math.floor(day/cent),month:Math.floor(month/cent),linked,guest})
+const controls=['revision','day','month','linked','guest','pauseMinutes']
+
 // A single SQLite-backed object serializes only short, synchronous bookkeeping
 // operations. A provider call never holds this lock. No questions or API keys.
 export class Ledger {
@@ -17,10 +21,44 @@ export class Ledger {
         ticket TEXT PRIMARY KEY, actor TEXT UNIQUE NOT NULL, until INTEGER NOT NULL,
         day TEXT NOT NULL, month TEXT NOT NULL, engine TEXT NOT NULL, micros INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS cooldown (provider TEXT PRIMARY KEY, until INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS operator_policy (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        revision INTEGER NOT NULL, day INTEGER NOT NULL, month INTEGER NOT NULL,
+        linked INTEGER NOT NULL, guest INTEGER NOT NULL, pauseUntil INTEGER NOT NULL);
     `)
   }
   one(sql,...args){return this.db.exec(sql,...args).toArray()[0]}
   bucket(id){return this.one('SELECT requests,deep,micros FROM usage WHERE bucket=?',id)||{requests:0,deep:0,micros:0}}
+  // The deployment ceilings always take precedence, including after a restart
+  // with lower caps. A pause expires by the server clock even with no traffic.
+  policy(now){
+    const row=this.one('SELECT * FROM operator_policy WHERE singleton=1')
+    const {day,month,linked,guest}=this.limits
+    if(!row)return {revision:0,day,month,linked,guest,pauseUntil:0}
+    return {revision:row.revision,day:Math.min(day,row.day),month:Math.min(month,row.month),
+      linked:Math.min(linked,row.linked),guest:Math.min(guest,row.guest),
+      pauseUntil:row.pauseUntil>now?row.pauseUntil:0}
+  }
+  controls(policy){
+    return {revision:policy.revision,...cents(policy),pauseUntil:policy.pauseUntil,caps:cents(this.limits)}
+  }
+  // Called inside the same serialized actor as reserve and settle. Updating
+  // policy must never create, refund or reset any of the spending buckets.
+  configure(change,now){
+    const current=this.controls(this.policy(now))
+    const reject=error=>({ok:false,error,controls:current})
+    if(!change||Object.getPrototypeOf(change)!==Object.prototype||
+      Object.keys(change).length!==controls.length||
+      !controls.every(k=>Object.hasOwn(change,k)&&Number.isSafeInteger(change[k])&&change[k]>=0)||
+      ![0,15,60,240].includes(change.pauseMinutes)||
+      Object.entries(current.caps).some(([k,cap])=>change[k]>cap))return reject('invalid')
+    if(change.revision!==current.revision)return reject('conflict')
+    const {revision,day,month,linked,guest,pauseMinutes}=change
+    const until=pauseMinutes?now+60*pauseMinutes:0
+    this.db.exec('INSERT OR REPLACE INTO operator_policy VALUES(1,?,?,?,?,?,?)',
+      revision+1,day*cent,month*cent,linked,guest,until)
+    return {ok:true,controls:this.controls(this.policy(now))}
+  }
   // Read only aggregate buckets. Keep identity-scoped rows, tickets and network
   // quotas out of the projection, even temporarily. No collection or cleanup here.
   snapshot(now){
@@ -43,8 +81,9 @@ export class Ledger {
     const cooldowns=this.db.exec(`SELECT provider,until FROM cooldown
       WHERE until>? AND provider IN ('openai','anthropic') ORDER BY provider`,now).toArray()
       .map(({provider,until})=>({provider,until}))
-    const {day:dailyLimit,month:monthlyLimit,linked,guest}=this.limits
-    return {day,month,previousMonth,limits:{day:dailyLimit,month:monthlyLimit,linked,guest},
+    const policy=this.policy(now)
+    const {day:dailyLimit,month:monthlyLimit,linked,guest}=policy
+    return {day,month,previousMonth,limits:{day:dailyLimit,month:monthlyLimit,linked,guest},controls:this.controls(policy),
       today:get('day:'+day),current:get('month:'+month),previous:get('month:'+previousMonth),
       daily,models,inFlight,cooldowns}
   }
@@ -53,9 +92,12 @@ export class Ledger {
     this.db.exec('DELETE FROM reservations WHERE until<=?',now)
     this.db.exec('DELETE FROM usage WHERE bucket IN (SELECT bucket FROM usage WHERE expiry<=? LIMIT 100)',now)
   }
-  usage({actor,linked,network},now,continuation=false){
-    const p=periods(now),l=this.limits
+  usage({actor,linked,network},now,continuation=false,l=this.policy(now)){
+    const p=periods(now)
     const limit=linked?l.linked:l.guest
+    if(l.pauseUntil||!limit||!l.day||!l.month){
+      return {limit,remaining:0,linked,available:false,resetAt:l.pauseUntil||(!l.month?p.monthReset:p.resetAt)}
+    }
     const actorUse=this.bucket(p.day+':u:'+actor)
     const day=this.bucket('day:'+p.day),month=this.bucket('month:'+p.month)
     const net=this.bucket(p.day+':n:'+network)
@@ -69,9 +111,10 @@ export class Ledger {
   }
   reserve(ctx,choices,input,now,ticket,continuation=false){
     this.cleanup(now)
-    const p=periods(now),l=this.limits
-    const status=this.usage(ctx,now,continuation)
+    const p=periods(now),l=this.policy(now)
+    const status=this.usage(ctx,now,continuation,l)
     const reject=(error,retryAfter)=>({...status,available:false,error,retryAfter,resetAt:error==='quota'?now+retryAfter:status.resetAt})
+    if(l.pauseUntil)return reject('unavailable',l.pauseUntil-now)
     if(!status.available)return reject('quota',status.resetAt-now)
     if(this.one('SELECT 1 FROM reservations WHERE actor=?',ctx.actor)||
       this.one('SELECT count(*) AS n FROM reservations').n>=12)return reject('rate',5)

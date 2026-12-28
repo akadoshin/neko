@@ -2,14 +2,68 @@
 
 ## Open the private dashboard
 
-Use **Tools/Insights.command** on a Mac signed in to the operator's Cloudflare account. The launcher reads both private snapshots, fetches public release counts from GitHub and opens a self-contained HTML report in your default browser. The Spanish interface has a time selector, a keyboard-friendly activity chart, playback metrics and a printable report. Run the launcher again to refresh. The exported HTML is a static copy. Keep it private, especially with small cohorts.
+Open **[Tools/Panel.command](Tools/Panel.command)** on the operator's Mac for live readings and controls. Use **[Tools/Insights.command](Tools/Insights.command)** for a [read-only HTML copy](#save-an-offline-report). Both interfaces use Spanish labels and Bogotá time. Neither requires a Neko household account.
 
-From a checkout with Node 22 or newer:
+The live launcher requires Node 22 or newer, GitHub CLI signed in as the configured owner and Wrangler access to the deployed console's private grant namespace. From a trusted checkout, verify both sessions and open the panel.
 
 ```sh
 npm ci --prefix Deploy
+gh auth status --hostname github.com
 (cd Deploy && node_modules/.bin/wrangler whoami)
-node Tools/Insights/report.mjs
+./Tools/Panel.command
+```
+
+The launcher checks the numeric GitHub ID locally. It creates a one-use ticket valid for three minutes and opens the browser. The sign-in page removes the ticket from the URL fragment before exchanging it over HTTPS for a four-hour session. Never copy or forward the sign-in link. A bookmark works only with a valid session. If sign-in fails, verify both CLI sessions and the Mac clock, then relaunch. Use **Cerrar sesión** to revoke the current session, especially on a shared Mac. Closing a tab leaves the session active.
+
+**Who can make changes?** The server trusts a grant written to Cloudflare KV. The GitHub CLI check runs on the Mac and provides no independent server-side proof of identity. Treat grant write access, control of the Worker deployment and a signed-in browser as administrator privileges. All sessions share one operator role. There is no per-person attribution.
+
+### How current are the numbers?
+
+**En vivo** requests a new reading every 20 seconds while the tab is visible. Polling waits during dialogs and actions. Select **En vivo** to pause or resume. **Sin conexión** leaves the previous reading on screen. Check each section's timestamp before acting.
+
+| Reading | What changes on refresh |
+| --- | --- |
+| API, Mika and Social | The panel reads the service ledgers directly. Events arrive in the background and may be incomplete. [Connected rooms](#community) are sampled at the time of the read. |
+| Live sessions | Devices with separate consent report changes and refresh about every 40 seconds. The service drops a session after 90 seconds of silence. Playback requires advancing media. A room can be connected without reporting playback. |
+| App | Only batches already delivered by participating devices count. The server reuses an aggregate for up to 15 seconds. Refreshing cannot make a device report sooner. |
+| Services | The table shows the latest probe, including content age **at that probe**. Automatic checks run every ten minutes. External sources retain the last manual result. |
+| Downloads | GitHub release totals normally refresh after 15 minutes. If a read fails, the previous count can remain on screen. Check **Último recuento** or request a new count with **Actualizar** or **Consultar GitHub**. |
+
+### Run an action
+
+| Control | Effect | Minimum interval |
+| --- | --- | --- |
+| **Actualizar** or **Consultar GitHub** | Read both services and refresh release counts. Feed publication and health checks run separately. | 20 s |
+| **Comprobar servicios** | Run a new set of [health checks](#health-and-performance) and update the report. | 30 s |
+| **Buscar datos nuevos**, **Renovar calendario y tendencias** or a feed row's refresh button | Repair the flagged feeds, both feeds or one selected feed, then verify the result. See [delayed feeds](#recover-delayed-feeds). | 20 s across all selections, plus provider cooldowns |
+| **Probar fuentes externas** | Check the fixed list of external domains from the server, including adult catalog domains. No video plays. | 60 s |
+| **Revisar invitaciones** | Count pending invitations and friendship requests. Restore the existing expiry alarm if needed. Valid invitations, relationships and playing sessions keep their original lifetimes. | 30 s |
+| **Ajustar límites**, **Pausar IA** or **Reanudar IA** | Review and confirm [global changes to Mika](#mika). | 2 s |
+
+The console runs one action at a time. Before repeating an interrupted action, check the latest values and **Historial**. It shows up to 60 action outcomes from the last 30 days. It omits automatic repairs, background count updates, reads and requests rejected before execution.
+
+**Exportar CSV** downloads numeric aggregates for all included windows on a new read, regardless of the visible filters. Protect exported and printed copies, especially with small cohorts. The panel provides no access to individual histories, prompts or chat, and cannot remove users or terminate rooms.
+
+### Incident reporting
+
+An incident opens when a monitored check fails or returns outdated content. The next successful probe closes it, even in the same ten-minute interval. The dashboard shows up to 60 open or recently resolved incidents. Closed incidents expire after 24 hours. Detection and recovery times refer to probes. External source checks stay separate.
+
+**Avisos** enables optional notifications for the current tab with the browser's permission. Notifications contain general labels. They do not include amounts, usernames or usage totals. The tab needs to stay open and running with live updates enabled. While hidden, the tab attempts to refresh about once per minute if alerts are on. Browsers can suspend background tabs. No messages are delivered when the browser is closed or the session expires.
+
+The dashboard distinguishes a delayed monitor from an underlying service failure. The daily API error alert needs at least 20 requests, five server errors and a failure rate of at least 5%. Budget alerts distinguish 90% usage from exhaustion. A forecast requires at least five full days this month, uses the lower median of up to seven complete days capped at the current daily ceiling and omits marginal overruns. The forecast cannot authorize spending.
+
+### Browser requests and operator trust
+
+GitHub and AniList can restrict requests from the Worker network. The signed-in browser can query the public GitHub releases API for download totals, including automatically when totals are missing or old. Automatic browser attempts wait five minutes between retries. An explicit feed repair first requests the selected public AniList views from the browser. The Worker tries missing views independently, subject to its cooldown. These [fixed browser requests](Tools/Insights/public-sources.mjs) omit credentials and referrers, send no private counters and discard responses marked `no-store`. The destination sees the browser's network address and may refuse the request.
+
+An authorized browser can submit release counts and projected feed data. The server checks fields and sizes, filters past showtimes and preserves newer publications. Browser bulletins must be at most two minutes old and no more than 15 seconds ahead of the server clock. These checks cannot establish the origin of data supplied by an operator. Secure the browser as a publishing tool. Keep provider keys, GitHub tokens and the publisher secret out of it.
+
+### Save an offline report
+
+**Tools/Insights.command** reads both private KV snapshots through Wrangler, fetches public GitHub release counts, runs [connectivity checks](#health-and-performance) from the Mac and opens a self-contained HTML file. Run it again to refresh. To generate the report without opening the browser or contacting external catalog and video domains, run the following after installing the dependencies above.
+
+```sh
+NEKO_INSIGHTS_SOURCES=0 node Tools/Insights/report.mjs
 ```
 
 The command writes `dist/private/Neko.html` with owner-only permissions. Pass another HTML file path to choose its destination. Cloudflare access to the two configured KV namespaces is required for the complete report. The app snapshot expires after three hours, the operations snapshot after 35 minutes. Both must belong to the current Bogotá day. If one source is unavailable, the other remains visible with an explicit warning. If both are unavailable, the previous file stays intact. If GitHub is unavailable, download counts show as unavailable. The report contains no credentials and makes no network requests once open. It is never included in the landing page or app packages.
@@ -33,6 +87,8 @@ The population is self-selected. There is no historical reconstruction of activi
 
 ## Collection and deletion
 
+From version 10.19.0, live reporting needs its own opt-in in addition to daily analytics. The live signal contains only a temporary random session code, a sequence number, protocol identifiers and one state (active, playing or away). It uses a separate namespace and has no installation or account key. The backend expires per-session records after 90 seconds, including short replay guards. Two independent peaks per ten-minute interval remain for up to 24 hours. Unobserved intervals are gaps. Overload or an unavailable live ledger yields unavailable counts. The 4,096-entry bound includes replay guards.
+
 - **Home** offers a nonblocking choice. **Preferences → Privacy → App analytics** changes it. One choice applies to all profiles using this local installation. Denying permission creates no analytics key. The device setting does not sync.
 - After acceptance, native code generates an independent random capability and stores it outside profile data. The app sends cumulative day totals, app version, platform and installation type. The endpoint rejects unknown keys, labels, media identifiers and browser credentials. The Swift bridge checks the current app session and profile locally. The endpoint receives neither identifier. Network addresses are used at the edge for rate limiting and are excluded from the database. There is no analytics SDK or external AI call for this path.
 - Daily snapshots are batched, with up to ten successful sends on the current day, one possible final correction and a seven-day offline window. The collector can lose recent seconds on abrupt termination. Replays use per-counter maxima. Bogotá is UTC−05 year-round.
@@ -50,15 +106,28 @@ The dashboard separates three populations. Participating app installations send 
 - Validated requests, outcomes and cache reuse start when operational monitoring starts. Coalesced answers count as reused. Authentication and rate rejections before validation appear in API traffic. A successful response measures technical delivery. No quality judgement is inferred. Calls made on-device stay outside the server ledger.
 - For quota issues, compare today's and this month's capacity, the per-account allowance, HTTP 429 responses and provider pauses. Monitoring never issues a paid model request. A configured provider can still reject the next real call.
 
+**Ajustar límites** changes the effective online limits for all of Neko. The [deployment configuration](Deploy/api.jsonc) allows up to US$30 monthly, US$1.25 daily, 40 daily queries per linked account and 8 per guest. A household shares its account allowance. Other [service limits](Deploy/Mika.md) still apply. **Restablecer máximos** fills in these ceilings. Choose **Revisar cambios** and **Aplicar cambios** to save. If another session changed the policy, reload and review again. Saving limits never resets spend or credits back prior use.
+
+**Pausar IA** stops new online queries for 15 minutes, one hour or four hours. **Reanudar IA** ends a pause early. A zero budget disables all online queries until changed. A zero allowance disables only its group. Both pauses and zero limits also block cached online replies. Already running provider calls may finish, and local processing continues.
+
 ### Health and performance
 
-- Every ten minutes Cloudflare checks API health, the deployed catalog manifest, the two feed actors, the website, update metadata and the write-only statistics service. An early check can follow traffic. The report uses the latest result in each ten-minute interval of the last 24 hours. Missing intervals do not increase the denominator. This is a sample of responses, not a continuous uptime guarantee.
-- The two public feeds retain their original timestamps. A valid response can carry an old bulletin. When either feed is delayed, inspect the [refresh workflow](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml), dispatch it if needed and verify that the next check shows fresh data. The 405 result for statistics confirms that a read is refused. The application snapshot has a separate age check.
-- The launcher also checks four public Neko endpoints from the operator's Mac. It issues fixed HTTPS HEAD requests to catalog, metadata and video-host homepages, including adult catalog domains. Each destination can see the operator's network address. No cookies, media identifiers, member credentials or referral URLs are attached. Redirects are disabled. Set `NEKO_INSIGHTS_SOURCES=0` to skip those external requests. Access limits and regional routing can change these results. Test actual playback with app metrics.
+- Every ten minutes Cloudflare checks API health, the deployed catalog manifest, the two feed actors, the website, iPhone update metadata and the write-only statistics service. Traffic can trigger an earlier check after two minutes. The 405 result for statistics confirms that the public endpoint refuses reads. The application snapshot has a separate age check.
+- **Pruebas correctas · 24 h** counts the latest result in each ten-minute interval with a sample. Missing intervals stay outside the denominator. An HTTP 200 with delayed content shows **Datos antiguos** and counts as a failed check. The CSV separates valid responses (`passed`) from successful checks with current content (`healthy`). A single successful check means one observed response. It cannot establish continuous uptime.
+- The live console tests external sources only on request from the server. The offline launcher tests four public Neko endpoints from the Mac and, by default, sends HTTPS HEAD requests to the same fixed catalog, metadata and video-host domains, including adult catalog domains. Each target sees the requesting network address. Tests send no cookies, media identifiers, member credentials or referral URLs and follow no redirects. Set `NEKO_INSIGHTS_SOURCES=0` for the offline launcher to skip external sources. Access limits, challenges and regional routing can change the results. Use app playback metrics to investigate actual streams.
 - HTTP duration measures time to the API response, including waiting for dependencies. It excludes the client's round trip, body transfer and WebSocket lifetime. Slow requests exceed two seconds or ten seconds for Mika. Cache percentages use explicit hits and misses. A limit (429), other client errors and server failures are separate. Scheduled probes stay out of normal service counters. Manual calls to the public routes can affect them.
+
+### Recover delayed feeds
+
+1. Check the latest publication age in **Servicios**. A delay of two hours or more means the last successful update is old even if the API answered quickly. The primary [GitHub workflow](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml) runs at minutes 13 and 43 each hour. A scheduled run may start late.
+2. Every ten minutes the API independently checks both publications. For a missing, unusable or delayed feed, it requests the fixed AniList view, validates it and publishes only eligible data. **Buscar datos nuevos** targets just the affected feeds. A usable publication less than a minute old stays in place. Concurrent Worker fetches share a request and a newer publication takes precedence.
+3. If a repair fails, read the reason and retry time. The service keeps the last valid data and original timestamp. Direct Worker queries wait at least one minute per feed, ten minutes for a storage restriction and one hour for an access denial. Numeric provider retry delays can extend the wait up to one hour. The next eligible cron run can retry automatically. A successful [browser-assisted](#browser-requests-and-operator-trust) or workflow publication clears the wait.
+4. If the provider blocks requests from the Worker or the delay persists, check the workflow logs, use **Run workflow** on the default branch and then **Comprobar servicios**. The panel verifies the feed objects directly. Public edge copies may lag by up to 60 seconds for fresh data or ten seconds for delayed data. Elapsed showtimes drop out. When no valid items remain or data reaches 24 hours, the public route returns HTTP 503 with a retry interval.
 
 ### Community
 
+- **Ver juntos · última lectura** counts managed group and couch rooms with at least two profiles reporting within the previous eight seconds. It includes connected companions, even on a single screen. These counts exclude the separate two-person relay. They measure contact with the server, so a paused room can count and a room between polls can be missed. Saved checkpoints alone cannot prove presence after hibernation. If more than 128 unexpired rooms would need scanning or the read fails, a dash indicates unavailable data.
+- Room invitations count outstanding offers to unjoined, unmuted participants while invitations are open, for up to ten minutes. Direct invitations have a separate count.
 - The directory projects only counts of social accounts, profiles, connections across accounts, pending friendship requests and pending direct invitations. Profiles in a single household are linked automatically and excluded from cross-account friendship totals. These totals can include inactive profiles and exclude accounts that never opened social features.
 - Activity windows count transitions on the day they occurred. A group invitation counts once per recipient. The first accepted guest marks the room as paired. A reconnect does not create an extra invitation or paired room. Remote rooms, couch sessions, household announcements, direct invitations and relay connections measure different actions.
 - An acceptance today can answer a request sent earlier. The dashboard avoids dividing unrelated cohorts. Expiration is recorded when the service processes a deadline. Early cancellation, blocking, account removal and deletion can remove outstanding invitations. These events are not interpreted as explicit rejection.
@@ -66,29 +135,42 @@ The dashboard separates three populations. Participating app installations send 
 
 ## Operations deployment and checks
 
-`Deploy/api.jsonc` defines a separate SQLite-backed Operations actor and private OPS_REPORTS namespace. The app telemetry namespace is never shared. The STATS_HEALTH service binding can test the stats Worker through its normal write-only interface. No public route fetches operational reports. Do not include exported dashboards in releases, logs, or public assets.
+The [statistics Worker](Deploy/stats.jsonc) stores private telemetry summaries in `REPORTS`. The [API Worker](Deploy/api.jsonc) has a separate SQLite-backed Operations actor and private `OPS_REPORTS` namespace. Its `STATS_HEALTH` binding checks the write-only interface. The [console Worker](Deploy/console.jsonc) reads aggregates via the named service bindings `InsightsStats` and `InsightsAPI`. Only the latter exposes operational controls. The console has its own SQLite-backed session and action store and a third KV namespace, `GRANTS`. Keep exported dashboards out of releases, logs and public assets.
+
+The console's sign-in page and graphics are public. Reports, exports and actions require a session. The launcher writes only a ticket hash and owner/expiry metadata to KV. The browser receives a host-only, secure, HTTP-only cookie with `SameSite=Strict`. The server stores a hash of the session key. Writes require a matching origin, JSON, the console header and a recognized command shape. The edge allows 12 session exchanges and 100 cookie-bearing requests per minute per IP per location. These apply in addition to [action intervals](#run-an-action).
 
 The API normalizes paths to a fixed service name. After a response, background work sends only numbers, a bounded event vocabulary and status categories to the actor. Daily rows expire after 30 calendar days. Probe rows cover the most recent 144 intervals. The latest KV copy expires after one day. The underlying social and billing services keep their original storage policies. Background delivery is best effort. A failed observation cannot reject the operation it measures.
 
-Deploy the statistics Worker first. For a fork, provision a second private KV namespace for operations, update the service binding, fixed targets, workflow URL and repository settings, and inspect both Worker configurations. Confirm the account supports the additional durable object, cron and KV usage. Reassess request volume, write usage and aggregate query cost as the service grows.
+### Configure a fork
 
-For local integration, start both Workers together. The local tests use disposable accounts and no provider credentials. Scheduled checks contact the public health, website and update URLs but persist only locally.
+1. Create distinct private KV namespaces for `REPORTS`, `OPS_REPORTS` and `GRANTS`. Replace their IDs, Worker names, domains, bindings and rate limit namespaces in the three configurations. Restrict writers to `GRANTS` as carefully as deployment access.
+2. Set the console's `SITE` to the exact HTTPS origin without a trailing slash and `OWNER` to the numeric output of `gh api user --jq .id` as a string. Keep the configuration valid JSON because the launcher uses `JSON.parse`. Keep preview URLs and workers.dev disabled.
+3. Update the fixed targets in [ops-probes.mjs](Deploy/ops-probes.mjs), the GitHub release repository in [data.mjs](Tools/Insights/data.mjs) and the workflow link in [ops-view.mjs](Tools/Insights/ops-view.mjs). Review the [source list](Tools/Insights/operations.mjs). Complete [backend setup](Backend.md#self-hosting), including the feed publisher, and the [telemetry configuration](#operate-the-app-telemetry-service).
+4. Keep migrations in order. Deploy statistics first, then API, then console so that named entrypoints exist before binding them. Monitor KV writes, Durable Object reads, cron use and the additional cost of repeated live queries.
+
+### Check the deployment
+
+For local integration, start API and statistics together after installing dependencies and the [catalog build prerequisites](Backend.md#run-and-operate-the-service). The tests use disposable accounts and no provider credentials. Scheduled checks can contact the public health, website, update and AniList endpoints but persist only locally.
 
 ```sh
 cd Deploy
+npm run api:build
 node_modules/.bin/wrangler dev --local -c api.jsonc -c stats.jsonc --test-scheduled --port 8840 --inspector-port 9440
 # From a second terminal in Deploy
 NEKO_TEST_API=http://127.0.0.1:8840 npm run api:test
 curl -fsS http://127.0.0.1:8840/__scheduled
 node_modules/.bin/wrangler kv key get operations-v1 --binding OPS_REPORTS --config api.jsonc --local --text
 node --test ../Tools/Insights/*.test.mjs
+node_modules/.bin/wrangler deploy --config console.jsonc --dry-run
 ```
+
+The console build generates `dist/operator/resources.json` from the dashboard code. After testing and deploying both dependencies, run `node_modules/.bin/wrangler deploy --config console.jsonc` from `Deploy`. In a signed-out browser, verify that the root only shows sign-in and `/partial` and `/export.csv` return HTTP 401. Launch **Panel.command**, check both data sources, run **Comprobar servicios**, verify **Historial** and sign out. Verify that a fresh request for the export again returns 401. Exercise policy changes on a separate test deployment.
 
 ## Operate the app telemetry service
 
-`Deploy/stats.jsonc` defines an isolated Worker on the exact API path `/v1/usage`. It has a SQLite-backed Durable Object, two edge rate limiters, a private Workers KV namespace and an hourly cron. Only POST is accepted. No public reporting or administration route exists. The app, the public website and the main catalog Worker cannot read the namespace. Use a scoped Cloudflare login to generate reports.
+`Deploy/stats.jsonc` defines an isolated Worker on the exact API path `/v1/usage`. It has separate SQLite-backed Durable Objects for daily activity and temporary presence, two edge rate limiters, a private Workers KV namespace and an hourly cron. Only POST is accepted. No public reporting or administration route exists. The app, the public website and the main catalog Worker cannot read the namespace. Use a scoped Cloudflare login to generate reports.
 
-For a fork, create your own KV namespace with `wrangler kv namespace create`, set its binding in the stats configuration, replace the hostname in the configuration and in `Sources/Usage.swift`, and select your own GitHub repository in `Tools/Insights/report.mjs`. Deploy the isolated service first. Watch the Workers and Durable Objects dashboards for request limits and SQLite rows read as adoption grows. The aggregate scans a bounded rolling window. Reassess incremental aggregation before high-volume use.
+For a fork, create your own KV namespace with `wrangler kv namespace create`, set its binding in the stats configuration and replace the hostname in the configuration and in `Sources/Usage.swift`. Deploy the isolated service first. Watch the Workers and Durable Objects dashboards for request limits and SQLite rows read as adoption grows. The aggregate scans a bounded rolling window. Reassess incremental aggregation before high-volume use.
 
 ```sh
 node --test Deploy/tests/usage.test.mjs Tests/UsageClient.test.cjs Tools/Insights/render.test.mjs
