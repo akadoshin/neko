@@ -1,3 +1,10 @@
+# Neko 10.12.0
+
+- **My account & devices** connects your own Mac or iPhone with a five-minute QR or code. Compare both screens before approving. Bring over just your profile or add others to a shared device.
+- **Friends** gives each linked profile a renewable friend ID, QR and shareable web link. Review requests, pin your favorite people and build shared lists while keeping separate accounts.
+- **Watch Together** opens private invitations for review, keeps group chat clear of the mini player and lets a companion control the timeline from a phone.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.11.2
 
 - **Watch Together** keeps your most recent instruction when you pause or resume and immediately jump to another scene. Older replies no longer restart a paused episode or stop one you just resumed.
