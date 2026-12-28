@@ -16,7 +16,7 @@
   "devDependencies": {
     "esbuild": "0.28.1",
     "parse5": "8.1.1",
-    "sharp": "0.35.4",
+    "sharp": "0.35.5",
     "wrangler": "4.131.2",
     "ws": "8.23.1"
   }
