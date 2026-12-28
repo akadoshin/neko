@@ -1,12 +1,46 @@
 import SwiftUI
+import Combine
+
+@MainActor final class PhoneRoomChat:ObservableObject {
+    @Published var message=""
+    @Published var unread=false
+    @Published var bottom=false
+}
 
 @MainActor final class PhoneRooms:ObservableObject {
     @Published var showing=false
+    @Published private(set) var docked=false
+    @Published private(set) var chat=PhoneRoomChat()
     let room = DuoRoom()
+    private var phase:AnyCancellable?
+
+    init() {
+        phase=room.$phase.removeDuplicates().sink { [weak self] next in
+            guard let self,next == .idle else {return}
+            self.hideDock()
+            // A dismissed sheet may still hold a binding during its exit animation.
+            self.chat.message=""
+            self.chat=PhoneRoomChat()
+        }
+    }
+
+    func expand() {
+        chat.unread=false
+        room.display?(["kind":"read"])
+        showing=true
+    }
+    func minimize() {
+        docked=room.phase == .paired
+        showing=false
+    }
+    func hideDock() {docked=false}
+
     func attach(_ browser:Browser) {
         room.display = { [weak browser] in browser?.duoEvent($0) }
         room.notify = { [weak self, weak browser] in
-            if self?.showing == false {browser?.duoEvent(["kind":"unread"])}
+            guard let self,!self.showing else {return}
+            self.chat.unread=self.room.phase == .paired
+            browser?.duoEvent(["kind":"unread"])
         }
         browser.onDuo = { [weak self, weak browser] action,value in
             guard let self else {return}
@@ -14,8 +48,9 @@ import SwiftUI
                 if action == "duoQuick" {self.room.startTogether()}
                 if action == "duoAccept" {self.room.acceptHousehold()}
                 if self.room.phase == .idle {self.room.refreshHousehold?()}
-                self.showing=true
-                browser?.duoEvent(["kind":"read"])
+                if self.room.phase == .paired && browser?.watching == true && !self.docked {
+                    self.minimize()
+                } else {self.expand()}
             } else {
                 if action == "reset" {self.showing=false}
                 self.room.input(action,value)
@@ -24,8 +59,85 @@ import SwiftUI
     }
 }
 
+struct PhoneRoomDock:View {
+    @ObservedObject var room:DuoRoom
+    @ObservedObject var chat:PhoneRoomChat
+    let open:()->Void
+    let hide:()->Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @GestureState private var drag:CGFloat=0
+    private var moveLabel:String {
+        if chat.bottom {return NekoLanguage.isEnglish ? "Move to the top" : "Mover arriba"}
+        return NekoLanguage.isEnglish ? "Move to the bottom" : "Mover abajo"
+    }
+    var body:some View {
+        GeometryReader { geometry in
+            let wide=geometry.size.width >= 496
+            let layout=wide ? AnyLayout(HStackLayout(spacing:4)) : AnyLayout(VStackLayout(spacing:0))
+            // Leave the player header and both layouts of the transport controls accessible.
+            let inset:CGFloat=60
+            let transport:CGFloat=geometry.size.width>700 ? 110:154
+            let travel=max(0,geometry.size.height-inset-transport-(wide ? 56:100))
+            let offset=min(travel,max(0,(chat.bottom ? travel:0)+drag))
+            layout {
+                HStack(spacing:0) {
+                    Image(systemName:chat.bottom ? "chevron.up.2":"chevron.down.2")
+                        .frame(width:44,height:44).contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance:0,coordinateSpace:.global)
+                            .updating($drag) { value,state,_ in state=value.translation.height }
+                            .onEnded { value in
+                                let y=value.translation.height
+                                if abs(y)<10 {chat.bottom.toggle()}
+                                else {chat.bottom=y>0}
+                            })
+                        .accessibilityElement(children:.ignore)
+                        .accessibilityLabel(moveLabel)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction {chat.bottom.toggle()}
+                        .accessibilityIdentifier("neko.room.move")
+                    Button(action:open) {
+                        HStack(spacing:6) {
+                            Image(systemName:"bubble.left.and.bubble.right.fill")
+                                .overlay(alignment:.topTrailing) {
+                                    if chat.unread {Circle().fill(.white).frame(width:7,height:7).offset(x:4,y:-4)}
+                                }
+                            if !wide {Text("Chat").lineLimit(1).minimumScaleFactor(0.7)}
+                        }
+                        .frame(minWidth:44,maxWidth:wide ? 44:.infinity,minHeight:44)
+                        .foregroundStyle(chat.unread ? Color.neko:Color.white)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(chat.unread
+                        ? (NekoLanguage.isEnglish ? "Open chat, unread activity":"Abrir chat, actividad sin leer")
+                        : (NekoLanguage.isEnglish ? "Open chat and controls":"Abrir chat y controles"))
+                    .accessibilityIdentifier("neko.room.chat")
+                    Button(action:hide) {
+                        Image(systemName:"xmark").frame(width:44,height:44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(NekoLanguage.text("Hide panel and stay in the room"))
+                    .accessibilityIdentifier("neko.room.hide")
+                }
+                DuoStickerPalette(room:room)
+            }
+            .font(.callout.bold())
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .buttonStyle(.plain)
+            .padding(6)
+            .frame(maxWidth:wide ? 480:352)
+            .background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:18))
+            .padding(.horizontal,6)
+            .frame(maxWidth:.infinity)
+            .offset(y:inset+offset)
+            .animation(reduce ? nil:.snappy(duration:0.25),value:chat.bottom)
+        }
+    }
+}
+
 struct PhoneTogether:View {
     @ObservedObject var room:DuoRoom
+    @ObservedObject var chat:PhoneRoomChat
+    let watching:Bool
+    let minimize:()->Void
     @Environment(\.dismiss) private var dismiss
     @State private var join=false
     @State private var advanced=false
@@ -34,8 +146,9 @@ struct PhoneTogether:View {
     @State private var code=""
     @State private var address=""
     @State private var copied=false
-    @State private var message=""
     @State private var confirmExit=false
+    @State private var atEnd=true
+    @State private var newMessages=false
     private enum Field {case invitation,server,message}
     @FocusState private var focused:Field?
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -52,17 +165,47 @@ struct PhoneTogether:View {
                         case .paired: session
                         }
                     }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
+                    .onGeometryChange(for:Bool.self) { proxy in
+                        guard let viewport=proxy.bounds(of:.scrollView) else {return true}
+                        return proxy.size.height <= viewport.maxY+44
+                    } action: { visible in
+                        atEnd=visible
+                        if visible {newMessages=false}
+                    }
                 }.scrollDismissesKeyboard(.interactively)
                 .animation(reduce ? nil:.easeInOut(duration:0.18),value:room.phase)
                 .sensoryFeedback(.success,trigger:room.phase == .paired){_,paired in paired}
-                .onChange(of:room.messages.last?.id) { _, id in if let id {reader.scrollTo(id,anchor:.bottom)} }
+                .onChange(of:room.messages.last?.id,initial:true) { previous,id in
+                    guard let id else {newMessages=false;return}
+                    if atEnd || room.messages.last?.mine == true || (previous == id && room.active) {
+                        reader.scrollTo(id,anchor:.bottom)
+                    } else {newMessages=true}
+                }
                 .safeAreaInset(edge:.bottom,spacing:0) {
-                    if room.phase == .paired {conversation}
+                    if room.phase == .paired {
+                        VStack(spacing:0) {
+                            if newMessages,let id=room.messages.last?.id {
+                                Button {
+                                    reader.scrollTo(id,anchor:.bottom)
+                                } label:{
+                                    Label(NekoLanguage.isEnglish ? "New messages" : "Mensajes nuevos",systemImage:"arrow.down")
+                                        .font(.callout.bold()).frame(minHeight:44)
+                                }
+                            }
+                            conversation
+                        }.background(.ultraThinMaterial)
+                    }
                 }
             }.background(Color("Ink"))
             .navigationTitle(NekoLanguage.text("Watch Together")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement:.confirmationAction) {Button(NekoLanguage.text("Done")){dismiss()}}
+                ToolbarItem(placement:.confirmationAction) {
+                    if room.phase == .paired && watching {
+                        Button(action:minimize) {Image(systemName:"chevron.down")}
+                            .accessibilityLabel(NekoLanguage.isEnglish ? "Minimize chat":"Minimizar chat")
+                            .accessibilityIdentifier("neko.room.minimize")
+                    } else {Button(NekoLanguage.text("Done")){dismiss()}}
+                }
                 if room.phase == .paired {
                     ToolbarItem(placement:.cancellationAction) {
                         Button(NekoLanguage.text("Leave"),role:.destructive){confirmExit=true}
@@ -75,10 +218,10 @@ struct PhoneTogether:View {
             .onChange(of:room.phase) {_,next in
                 copied=false
                 if next != .idle {code="";address=""}
-                if next == .idle {message="";advanced=false;join=false;remote=false}
+                if next == .idle {advanced=false;join=false;remote=false}
             }
             .onChange(of:room.active) {_,active in
-                if active && room.autoPrepared && message.isEmpty && !confirmExit {dismiss()}
+                if active && watching && chat.message.isEmpty && focused != .message && !confirmExit {minimize()}
             }
             .onChange(of:room.hasHouseholdInvite) {_,pending in
                 if pending && code.isEmpty && address.isEmpty {join=false;advanced=false}
@@ -140,6 +283,7 @@ struct PhoneTogether:View {
                     Label(NekoLanguage.isEnglish ? "Other connections" : "Otras conexiones",systemImage:"network")
                         .font(.callout.weight(.medium)).frame(minHeight:46)
                 }
+                .accessibilityIdentifier("neko.room.connections")
             }
         }
     }
@@ -160,6 +304,7 @@ struct PhoneTogether:View {
                 }
             }
             action(NekoLanguage.text("Create invitation"),"ticket.fill"){room.create(address:remote ? address:"")}.disabled(remote && !DuoRelay.valid(address))
+                .accessibilityIdentifier("neko.room.invite")
         }
     }
     private func prompt(_ value:String) -> Text {Text(verbatim:value).foregroundStyle(.white.opacity(0.68))}
@@ -208,6 +353,7 @@ struct PhoneTogether:View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(joining ? "neko.room.join":"neko.room.create")
         .accessibilityAddTraits(selected ? .isSelected:[])
     }
     private func connection(_ title:String,icon:String,remote choice:Bool) -> some View {
@@ -230,6 +376,7 @@ struct PhoneTogether:View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityIdentifier(choice ? "neko.room.relay":"neko.room.local")
         .accessibilityAddTraits(selected ? .isSelected:[])
     }
     private var invitationTitle:some View {
@@ -342,22 +489,23 @@ struct PhoneTogether:View {
     }
     private var conversation:some View {
         VStack(spacing:4) {
-            HStack(spacing:0) {
-                ForEach(DuoReaction.allCases,id:\.rawValue) { value in
-                    DuoStickerButton(room:room,reaction:value)
-                }
-            }
+            DuoStickerPalette(room:room)
             HStack {
                 field(.message,icon:"bubble.left") {
-                    TextField(NekoLanguage.text("Message"),text:$message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
-                        .onChange(of:message) {_,text in if text.count>240 {message=String(text.prefix(240))}}
+                    TextField(NekoLanguage.text("Message"),text:$chat.message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
+                        .onChange(of:chat.message) {_,text in if text.count>240 {chat.message=String(text.prefix(240))}}
+                        .accessibilityIdentifier("neko.room.message")
                 }
                 Button(action:send) {Image(systemName:"paperplane.fill").frame(width:44,height:44)}
-                    .disabled(message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityLabel(NekoLanguage.text("Send"))
+                    .disabled(chat.message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityLabel(NekoLanguage.text("Send"))
             }
-        }.padding(.horizontal,16).padding(.bottom,6).background(.ultraThinMaterial)
+        }.padding(.horizontal,16).padding(.bottom,6)
     }
-    private func send(){room.chat(message);message=""}
+    private func send(){
+        guard room.phase == .paired else {return}
+        room.chat(chat.message)
+        chat.message=""
+    }
     private func action(_ title:String,_ symbol:String,_ perform:@escaping ()->Void) -> some View {
         Button(action:perform){
             HStack {

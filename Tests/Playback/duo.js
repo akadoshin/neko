@@ -179,14 +179,14 @@ async function testDuo(){
         await ready('A')
         const rack=q('.np-reactions')
         const active=document.activeElement
-        for(const type of ['heart','laugh','wow','cry','hug','fire']){
+        for(const type of ['heart','laugh','wow','cry','hug','fire','kiss','blush','sleepy','nervous','cool','dizzy']){
             react(type)
             const sticker=rack.lastElementChild
             assert(sticker?.dataset.reaction===type&&sticker.getAttribute('aria-label')&&!q('.glyph-info',sticker),'Reaction without icon or name')
             assert(getComputedStyle(sticker).animationName==='none','Motion preference ignored')
         }
         for(const bad of ['<script>','__proto__',{},[],null,42,'unknown'])react(bad)
-        assert(rack.childElementCount===3&&rack.firstElementChild.dataset.reaction==='cry','Accepted duplicates or arbitrary text')
+        assert(rack.childElementCount===3&&rack.firstElementChild.dataset.reaction==='nervous','Accepted duplicates or arbitrary text')
         assert(document.activeElement===active&&!actions.length,'The reaction took focus or affected controls')
         await ensure(()=>rack.childElementCount===0,'Reduced-motion reaction remained on screen',3000)
     })

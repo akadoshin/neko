@@ -711,6 +711,12 @@ body:not(.neko-duo) .np-reactions {display:none}
 .np-reaction[data-reaction=cry] {--sticker:#69baff}
 .np-reaction[data-reaction=hug] {--sticker:#72edc6}
 .np-reaction[data-reaction=fire] {--sticker:#ff784e}
+.np-reaction[data-reaction=kiss] {--sticker:#ff8966}
+.np-reaction[data-reaction=blush] {--sticker:#ffbbd3}
+.np-reaction[data-reaction=sleepy] {--sticker:#bab9ff}
+.np-reaction[data-reaction=nervous] {--sticker:#89edfa}
+.np-reaction[data-reaction=cool] {--sticker:#ffe16e}
+.np-reaction[data-reaction=dizzy] {--sticker:#c8e28e}
 @keyframes np-sticker {
   0% {opacity:0;transform:translate(-30%,36%) rotate(-20deg) scale(.32)}
   9% {opacity:1;transform:translate(6%,-5%) rotate(7deg) scale(1.14)}

@@ -4392,7 +4392,7 @@
       const {seconds,paused,speed,force}=event
       window.dispatchEvent(new CustomEvent('neko-sync',{detail:{seconds,paused,speed,force}}))
     }
-    if(kind==='reaction'&&playing&&['heart','laugh','wow','cry','hug','fire'].includes(event.value))
+    if(kind==='reaction'&&playing&&duoIdentity&&duoIdentity===event.identity&&ticket&&ticket===duoTicket&&nekoIsSticker(event.value))
       window.dispatchEvent(new CustomEvent('neko-duo-reaction',{detail:event.value}))
     if(!['open','advance'].includes(kind)||!ticket||duoTicket!==ticket)return
     const {source,slug,number}=event

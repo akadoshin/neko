@@ -10,7 +10,7 @@ final class PhoneNavigationTests: XCTestCase {
         device.orientation = .portrait
         defer {device.orientation = .portrait}
         let app=XCUIApplication()
-        app.launchArguments = ["-NekoUpdates.disabled", "YES"]
+        app.launchArguments = ["-NekoUpdates.disabled", "YES", "-NekoLanguage", "es"]
         app.launch()
         let web=app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout:20))
@@ -43,21 +43,27 @@ final class PhoneNavigationTests: XCTestCase {
         }
         tap("Ver juntos")
         XCTAssertTrue(app.navigationBars["Ver juntos"].waitForExistence(timeout:6))
-        let local=app.buttons["Misma red Wi-Fi"].firstMatch
-        let away=app.buttons["A distancia"].firstMatch
+        let connections=app.descendants(matching:.any)["neko.room.connections"].firstMatch
+        XCTAssertTrue(connections.wait(for:\.isHittable,toEqual:true,timeout:5))
+        connections.tap()
+        let local=app.buttons["neko.room.local"].firstMatch
+        let away=app.buttons["neko.room.relay"].firstMatch
+        let invite=app.buttons["neko.room.invite"].firstMatch
         XCTAssertTrue(local.waitForExistence(timeout:5))
         XCTAssertTrue(local.isSelected)
-        XCTAssertTrue(app.buttons["Crear invitación"].firstMatch.isHittable)
+        XCTAssertTrue(invite.wait(for:\.isHittable,toEqual:true,timeout:5))
         capture("Sala local")
         away.tap()
-        XCTAssertTrue(away.isSelected)
+        XCTAssertTrue(away.wait(for:\.isSelected,toEqual:true,timeout:5))
+        XCTAssertEqual(away.label,"Servidor propio")
         let relay=app.textFields.firstMatch
         XCTAssertTrue(relay.waitForExistence(timeout:5))
         XCTAssertTrue(relay.isHittable)
-        XCTAssertFalse(app.buttons["Crear invitación"].firstMatch.isEnabled)
+        XCTAssertFalse(invite.isEnabled)
         capture("Sala a distancia")
-        app.buttons["Unirme"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Unirme"].firstMatch.isSelected)
+        let join=app.buttons["neko.room.join"].firstMatch
+        join.tap()
+        XCTAssertTrue(join.wait(for:\.isSelected,toEqual:true,timeout:5))
         let invitation=app.secureTextFields.firstMatch
         XCTAssertTrue(invitation.waitForExistence(timeout:5))
         XCTAssertTrue(invitation.isHittable)
@@ -107,6 +113,50 @@ final class PhoneNavigationTests: XCTestCase {
 }
 
 extension PhoneNavigationTests {
+    @MainActor func testRoomInvitationIsNotReusedAfterDismissal() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Use a dedicated simulator profile for navigation tests.")
+        #else
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        app.launchArguments=["-NekoUpdates.disabled","YES","-NekoLanguage","en"]
+        app.launch()
+        let web=app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout:20))
+        let skip=web.buttons["Skip"].firstMatch
+        if skip.waitForExistence(timeout:5) {
+            XCTAssertTrue(skip.wait(for:\.isHittable,toEqual:true,timeout:5))
+            skip.tap()
+            XCTAssertTrue(skip.waitForNonExistence(timeout:5))
+        }
+        let open=web.buttons["Watch Together"].firstMatch
+        let join=app.buttons["neko.room.join"].firstMatch
+        let code=app.secureTextFields.firstMatch
+        let submit=app.buttons["Join room"].firstMatch
+        for attempt in 0...1 {
+            XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:8))
+            open.tap()
+            XCTAssertTrue(app.buttons["neko.room.create"].firstMatch.wait(for:\.isSelected,toEqual:true,timeout:5))
+            join.tap()
+            XCTAssertTrue(code.wait(for:\.isHittable,toEqual:true,timeout:5))
+            XCTAssertTrue(submit.waitForExistence(timeout:5))
+            XCTAssertFalse(submit.isEnabled)
+            if attempt==0 {
+                code.tap()
+                code.typeText("invalid-invitation")
+                let warning=app.staticTexts["Check the code. It may be incomplete or expired."].firstMatch
+                XCTAssertTrue(warning.waitForExistence(timeout:5))
+                XCTAssertFalse(submit.isEnabled)
+            } else {
+                let hint=app.staticTexts["Paste the private room code. The invitation lasts ten minutes."].firstMatch
+                XCTAssertTrue(hint.waitForExistence(timeout:5))
+            }
+            app.navigationBars["Watch Together"].buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(join.waitForNonExistence(timeout:5))
+        }
+        #endif
+    }
+
     @MainActor func testWidgetLinks() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Los enlaces se prueban en el simulador.")

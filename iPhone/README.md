@@ -30,6 +30,8 @@ Keep Neko open on both devices. In the player, tap **Watch Together**. Someone o
 
 For another account, share the invitation privately. The second viewer can open **Watch Together → Join** and paste it within ten minutes. **Other connections** offers direct pairing over the same Wi-Fi network or a [custom relay](../Relay/README.md).
 
+During playback, minimize the room to keep the video visible. Tap or drag the double chevron to move the controls between the top and bottom positions. The ellipsis opens six more reactions. Both devices need an updated app to display all twelve. Tap the chat button to read or write a message. Minimizing preserves your draft. The close button on the compact controls hides them without leaving the room. Leaving the room clears the draft.
+
 ## Build and install
 
 ### Personal signing with AltStore Classic

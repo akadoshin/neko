@@ -119,7 +119,7 @@ import SwiftUI
                     .keyboardShortcut("j",modifiers:[.command,.shift])
                 Button(NekoLanguage.text("Sync again", language:language)){duo.resync()}.disabled(!duo.active)
                 Divider()
-                ForEach(Array(DuoReaction.allCases.enumerated()),id:\.offset){i,r in
+                ForEach(Array(DuoReaction.allCases.prefix(6).enumerated()),id:\.offset){i,r in
                     Button{duo.react(r)}label:{Label {Text(r.label)} icon:{DuoArt(reaction:r).frame(width:19,height:19)}}
                         .keyboardShortcut(KeyEquivalent(Character(String(i+1))),modifiers:[.option,.command])
                         .disabled(duo.phase != .paired)

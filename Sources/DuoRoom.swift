@@ -84,7 +84,7 @@ struct DuoClock:Codable {
 }
 
 enum DuoReaction:String,CaseIterable {
-    case heart,laugh,wow,cry,hug,fire
+    case heart,laugh,wow,cry,hug,fire,kiss,blush,sleepy,nervous,cool,dizzy
     var label:String {
         switch self {
         case .heart:return NekoLanguage.text("Love it")
@@ -93,6 +93,12 @@ enum DuoReaction:String,CaseIterable {
         case .cry:return NekoLanguage.text("That made me cry")
         case .hug:return NekoLanguage.text("A hug")
         case .fire:return NekoLanguage.text("Epic!")
+        case .kiss:return NekoLanguage.text("A kiss")
+        case .blush:return NekoLanguage.text("Blushing")
+        case .sleepy:return NekoLanguage.text("Sleepy")
+        case .nervous:return NekoLanguage.text("So nervous")
+        case .cool:return NekoLanguage.text("So cool")
+        case .dizzy:return NekoLanguage.text("Dizzy")
         }
     }
 }
@@ -175,11 +181,17 @@ private struct DuoPacket:Codable {
     var notify:(()->Void)?
     private var link:DuoLink?
     private var sample:DuoSample?
-    private var ticket:UUID?
+    private var ticket:UUID? {
+        didSet {
+            lastReaction = 0
+            lastPeerAnimation = 0
+        }
+    }
     @Published private(set) var joining=false
     private var timer:Task<Void,Never>?
     private var recovery:Task<Void,Never>?
-    private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0
+    private static let reactionInterval = 0.32
+    private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0,lastPeerAnimation=0.0
     private var clockTime=0.0
     private var target=DuoClock(seconds:0,speed:1,paused:true)
     private var now:Double {ProcessInfo.processInfo.systemUptime}
@@ -734,23 +746,29 @@ private struct DuoPacket:Codable {
         let value=duoText(text,limit:240)
         guard phase == .paired,!value.isEmpty else{return}
         let stamp=active ? sample?.position:nil
-        append(true,value,nil,stamp)
+        append(true,value,nil,stamp,proposal:ticket)
         send(.init(.chat,ticket:ticket,seconds:stamp,text:value))
     }
     func react(_ reaction:DuoReaction){
-        guard phase == .paired,now-lastReaction>=0.32 else{return}
+        guard phase == .paired,now-lastReaction>=Self.reactionInterval else{return}
         lastReaction=now
         let stamp=active ? sample?.position:nil
-        append(true,reaction.label,reaction,stamp)
+        append(true,reaction.label,reaction,stamp,proposal:ticket)
         send(.init(.reaction,ticket:ticket,seconds:stamp,text:reaction.rawValue))
     }
-    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?){
+    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?,proposal:UUID?){
         guard !text.isEmpty else{return}
-        let at=time.flatMap { (0...(offer?.duration ?? 0)).contains($0) ? Int($0):nil }
+        // Chat spans the room. Scene links and animations belong to a single proposal.
+        let sameProposal=proposal != nil && proposal==ticket
+        let at=(sameProposal ? time:nil).flatMap { (0...(offer?.duration ?? 0)).contains($0) ? Int($0):nil }
         let note=DuoNote(mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket)
         if messages.count>=48 {messages.removeFirst()}
         messages.append(note)
-        if let reaction,!muted,matches {display?(["kind":"reaction","value":reaction.rawValue])}
+        if let reaction,let ticket,let sample,sameProposal,!muted,matches,
+           mine || now-lastPeerAnimation>=Self.reactionInterval {
+            if !mine {lastPeerAnimation=now}
+            display?(["kind":"reaction","value":reaction.rawValue,"identity":sample.identity,"ticket":ticket.uuidString])
+        }
         if !mine {notify?()}
     }
     private func receive(_ bytes:Data){
@@ -761,9 +779,9 @@ private struct DuoPacket:Codable {
         case .pong:
             if let t=p.seconds,t==lastPing,(0...16).contains(now-t) {latency=Int((now-t)*1000)}
         case .chat:
-            if let text=p.text {append(false,duoText(text,limit:240),nil,p.ticket==ticket ? p.seconds:nil)}
+            if let text=p.text {append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket)}
         case .reaction:
-            if let reaction=DuoReaction(rawValue:p.text ?? "") {append(false,reaction.label,reaction,p.ticket==ticket ? p.seconds:nil)}
+            if let reaction=DuoReaction(rawValue:p.text ?? "") {append(false,reaction.label,reaction,p.seconds,proposal:p.ticket)}
         case .turn:
             guard !host,offer==nil else{return}
             stopLaunch()

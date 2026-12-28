@@ -170,11 +170,71 @@ import Foundation
         print("Quick start · \(passed) checks passed")
     }
 
+    static func reactionScope() async throws {
+        let screen = Screen(), host = screen.room
+        host.create()
+        defer { host.leave() }
+        try await until("Reaction test room opens") {host.phase == .waiting}
+        let peer = DuoLink(host:false, invitation:DuoInvitation.parse(host.invitation)!)
+        defer { peer.close() }
+        peer.start()
+        try await until("Reaction test peer connects") {peer.paired && host.phase == .paired}
+        func send(_ kind:String, _ value:String, ticket:String? = nil) throws {
+            var packet:[String:Any] = ["kind":kind,"text":value,"seconds":19]
+            packet["ticket"] = ticket
+            peer.send(try JSONSerialization.data(withJSONObject:packet))
+        }
+        func propose(_ number:String) -> String {
+            screen.pulse(episode:number)
+            host.propose()
+            return screen.events("room").last!["ticket"] as! String
+        }
+        try send("reaction","heart")
+        try await until("Room reactions before a proposal remain in chat") {
+            host.messages.last?.reaction == .heart && screen.events("reaction").isEmpty
+        }
+        let old = propose("7"), current = propose("8")
+        try send("reaction","cry",ticket:old)
+        try send("reaction","hug")
+        try send("chat","Previous episode",ticket:old)
+        try await until("Late chat is delivered") {host.messages.last?.text == "Previous episode"}
+        check(screen.events("reaction").isEmpty && host.messages.count == 4 &&
+              host.messages.allSatisfy { $0.ticket == nil && $0.at == nil },
+              "Stale and unscoped notes never animate or link into the new episode")
+        let burst = DuoReaction.allCases
+        for reaction in burst {try send("reaction",reaction.rawValue,ticket:current)}
+        try send("chat","New episode",ticket:current)
+        try await until("Chat arrives during a burst") {host.messages.last?.text == "New episode"}
+        let recent = host.messages.dropFirst(4)
+        check(recent.compactMap(\.reaction) == burst && recent.allSatisfy { $0.at == 19 },
+              "All supported reactions and chat keep their scene links")
+        let stickers = screen.events("reaction")
+        check(stickers.count == 1 && stickers.first?["value"] as? String == burst.first?.rawValue &&
+              stickers.first?["ticket"] as? String == current && stickers.first?["identity"] as? String == "jk/orbita/8",
+              "Only the first sticker in a burst animates, scoped to the displayed episode")
+        host.react(.kiss)
+        check(screen.events("reaction").count == 2 && screen.events("reaction").last?["value"] as? String == "kiss",
+              "An incoming burst does not block local reactions")
+        let next = propose("9")
+        try send("reaction","wow",ticket:next)
+        try await until("New proposal accepts a reaction immediately") {
+            let latest = screen.events("reaction").last
+            return latest?["value"] as? String == "wow" && latest?["ticket"] as? String == next &&
+                latest?["identity"] as? String == "jk/orbita/9"
+        }
+        try await Task.sleep(for:.milliseconds(360))
+        try send("reaction","hug",ticket:next)
+        try await until("Animation budget recovers on the same episode") {
+            screen.events("reaction").last?["value"] as? String == "hug"
+        }
+    }
+
     static func main() async throws {
         if let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"] {
             try await quickStart(relay)
             return
         }
+        try await reactionScope()
         let a = Screen(), b = Screen()
         let host = a.room, guest = b.room
         defer { host.leave(); guest.leave() }

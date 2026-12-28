@@ -8,24 +8,58 @@ import SwiftUI
         print("OK",label)
     }
     static func settle(_ ms:Int=230) async throws {try await Task.sleep(for:.milliseconds(ms))}
+    static func descendants(_ view:NSView)->[NSView] {
+        [view]+view.subviews.flatMap{descendants($0)}
+    }
+    static func positions(){
+        let external=NSRect(x:-1920,y:105,width:1920,height:980)
+        let small=NSRect(x:0,y:58,width:1024,height:505)
+        let compact=NSSize(width:378,height:104),expanded=NSSize(width:378,height:570)
+        for anchor in [DuoPosition.topLeft,.topRight,.bottomLeft,.bottomRight]{
+            let folded=anchor.frame(for:compact,in:external)
+            let open=anchor.frame(for:expanded,in:external)
+            check(external.contains(open) && open.contains(folded) && DuoPosition(frame:folded,in:external)==anchor,
+                  "Expanding keeps the selected corner")
+            check(small.contains(anchor.frame(for:expanded,in:small)),"Moving to a short display keeps panel in bounds")
+        }
+        let dragged=NSRect(x:-1602,y:563,width:378,height:104)
+        let saved=DuoPosition(frame:dragged,in:external).saved
+        check(DuoPosition(saved:saved).frame(for:compact,in:external)==dragged,"Restore a dragged panel")
+        check(small.contains(DuoPosition(saved:saved).frame(for:compact,in:small)),"Restore after unplugging a display")
+        check(DuoPosition(saved:[.nan,0]) == .topRight,"Recover from invalid position")
+    }
     static func run() async throws {
-        let a=DuoRoom(),b=DuoRoom(),w=DuoWindow(),other=DuoWindow()
+        if let language=ProcessInfo.processInfo.environment["NEKO_DUOTEST_LANGUAGE"] {
+            UserDefaults.standard.register(defaults:[NekoLanguage.key:language])
+        }
+        positions()
+        let suite="duo-panel-tests-"+UUID().uuidString
+        let defaults=UserDefaults(suiteName:suite)!
+        defer {defaults.removePersistentDomain(forName:suite)}
+        let a=DuoRoom(),b=DuoRoom(),w=DuoWindow(defaults:defaults),other=DuoWindow(defaults:defaults)
         var refreshes=0
         a.refreshHousehold={refreshes+=1}
         w.show(a)
-        func capture(_ name:String,_ window:DuoWindow) async throws {
+        func capture(_ name:String,_ window:DuoWindow,compact:Bool=false) async throws {
             try await settle(350)
             guard let panel=window.panel,let view=panel.contentView else{throw URLError(.cannotCreateFile)}
+            if let handle=descendants(view).first(where:{$0.identifier?.rawValue=="DuoDragHandle"}) {
+                let center=handle.convert(NSPoint(x:handle.bounds.midX,y:handle.bounds.midY),to:view.superview)
+                check(handle.bounds.width>160 && handle.bounds.height>=32 && view.hitTest(center) === handle,"Title receives drag events "+name)
+            } else {check(false,"Drag handle missing")}
             print(name,view.bounds.size,view.fittingSize)
             if let folder=ProcessInfo.processInfo.environment["NEKO_CAPTURE"],
                let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds) {
                 view.cacheDisplay(in:view.bounds,to:rep)
                 try rep.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:folder).appendingPathComponent(name+".png"))
             }
-            check(view.bounds.width==378 && (320...635).contains(view.bounds.height) && abs(view.bounds.height-view.fittingSize.height)<2 && view.fittingSize.width<=379,"Fitted size "+name)
+            let heights:ClosedRange<CGFloat>=compact ? 92...125:320...635
+            check(view.bounds.width==378 && heights.contains(view.bounds.height) && abs(view.bounds.height-view.fittingSize.height)<2 && view.fittingSize.width<=379,"Fitted size "+name)
         }
         try await capture("crear",w)
         check(refreshes==1,"Opening the panel refreshes the household inbox")
+        w.state.place?(.bottomLeft)
+        check(w.position == .bottomLeft && DuoWindow(defaults:defaults).position == .bottomLeft,"Panel position persists")
         let code=DuoInvitation.make(address:DuoRoom.managedAddress,remote:true).text
         a.householdInvite(code,from:"Nova")
         try await capture("household",w)
@@ -33,12 +67,12 @@ import SwiftUI
         a.householdInvite(nil)
         a.acceptHousehold()
         check(a.phase == .idle,"Accepting an expired notice never starts another room")
-        check(DuoReaction.allCases.allSatisfy{ r in
+        check(DuoReaction.allCases.count==12 && DuoReaction.allCases.allSatisfy{ r in
             let layers=DuoInk.sticker(r)
             return layers.count>=4 && layers.allSatisfy{!$0.path.isEmpty && $0.path.boundingRect.width>3}
-        },"Render all layers of six reaction cats")
+        },"Render both pages of reaction cats")
         check(DuoInk.duo.count>=10 && DuoInk.duo.allSatisfy{!$0.path.isEmpty},"Full room logo")
-        for sym in ["eye.slash","person.2.fill","ticket.fill","playpause.fill","arrow.uturn.backward","cup.and.saucer.fill"] {
+        for sym in ["arrow.down.right.and.arrow.up.left","arrow.up.and.down.and.arrow.left.and.right","bubble.left.and.bubble.right.fill","person.2.fill","ticket.fill","playpause.fill","arrow.uturn.backward","cup.and.saucer.fill"] {
             check(NSImage(systemSymbolName:sym,accessibilityDescription:nil) != nil,"Symbol "+sym)
         }
         a.create()
@@ -65,6 +99,8 @@ import SwiftUI
         // The host starts its clock before the other window receives the message.
         for _ in 0..<65 where !a.active || !b.active {try await settle(70)}
         check(a.active && b.active,"Shared start")
+        try await capture("compact",w,compact:true)
+        check(w.state.compact && other.state.compact,"Starting playback folds the console")
         a.chat("¿Viste la luz en la ventana?")
         for _ in 0..<50 where b.messages.last?.text != "¿Viste la luz en la ventana?" {try await settle(20)}
         check(b.messages.last?.text=="¿Viste la luz en la ventana?","Message from host received")
@@ -72,15 +108,58 @@ import SwiftUI
         for _ in 0..<50 where a.messages.last?.text != "Sí, ¡retrocedamos un poco!" {try await settle(20)}
         check(a.messages.last?.text=="Sí, ¡retrocedamos un poco!","Message from the guest received")
         b.react(.heart)
+        try await settle()
+        check(w.state.hasActivity,"New activity visible while compact")
+        w.state.compact=false
+        other.state.compact=false
+        try await capture("chat",w)
+        check((w.panel?.frame.height ?? 999)<410,"Chat fits without the full console")
+        w.state.controlsExpanded=true
         try await capture("juntos",w)
+        check(!w.state.hasActivity,"Opening chat clears the unread dot")
+        w.state.draft="I noticed something…"
+        w.state.compact=true
+        try await settle()
+        w.panel?.orderOut(nil)
+        w.show(a)
+        w.state.compact=false
+        try await settle()
+        check(w.state.draft=="I noticed something…" && w.position == .bottomLeft && a.active,"Draft and position survive folding and reopening")
+        let fullHeight=w.state.maxHeight
+        w.state.maxHeight=455
+        try await capture("short",w)
+        check((w.panel?.frame.height ?? 999)<=455,"Room scrolls on short screens")
+        w.state.maxHeight=fullHeight
+        w.state.controlsExpanded=false
         a.takeBreak()
         try await capture("pausa",other)
         check(a.paused && b.paused && b.messages.last?.text==NekoLanguage.text("Let's take a break. Be right back."),"Pause and warning received in the other window")
+        for i in 1...8 {a.chat("Message \(i)")}
+        try await settle(450)
+        guard let view=w.panel?.contentView,
+              let scroll=descendants(view).compactMap({$0 as? NSScrollView}).first(where:{abs($0.bounds.height-132)<1}),
+              let document=scroll.documentView else {
+            check(false,"Missing native chat scroll view")
+            return
+        }
+        let clip=scroll.contentView
+        b.chat("Still following")
+        for _ in 0..<50 where a.messages.last?.text != "Still following" {try await settle(20)}
+        try await settle()
+        check(a.messages.last?.text=="Still following" && clip.bounds.minY>20 && abs(clip.bounds.maxY-document.bounds.maxY)<2,"Chat follows incoming messages at the end")
+        clip.scroll(to:NSPoint(x:0,y:0))
+        scroll.reflectScrolledClipView(clip)
+        try await settle()
+        b.chat("A new message")
+        for _ in 0..<50 where a.messages.last?.text != "A new message" {try await settle(20)}
+        try await settle()
+        check(a.messages.last?.text=="A new message" && document.bounds.height>132 && clip.bounds.minY<20,"Reading earlier messages keeps the scroll position")
         a.input("screen")
         a.input("pulse",info.merging(["title":String(repeating:"Una serie cuyo nombre es muy largo ",count:5)]){_,new in new})
         try await capture("largo",w)
         a.leave()
         try await capture("fin",other)
+        check(w.state.draft.isEmpty,"Leaving the room discards private drafts")
         w.reset();other.reset()
         check(w.panel==nil && other.panel==nil,"Both panels released")
         print("Duo panel tests passed",total)

@@ -27,8 +27,35 @@ private struct DuoTap:ButtonStyle {
     }
 }
 
-struct DuoView:View {
+// Only the title area should move the panel. In particular a drag on a message
+// must still select text, and buttons must never start a window drag.
+private struct DuoDragHandle:NSViewRepresentable {
+    final class Handle:NSView {
+        override var mouseDownCanMoveWindow:Bool {false}
+        override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
+        override func resetCursorRects(){addCursorRect(bounds,cursor:.openHand)}
+        override func mouseDown(with event:NSEvent){window?.performDrag(with:event)}
+    }
+    func makeNSView(context:Context)->Handle {
+        let handle=Handle()
+        handle.identifier=NSUserInterfaceItemIdentifier("DuoDragHandle")
+        return handle
+    }
+    func updateNSView(_ view:Handle,context:Context){}
+}
+
+@MainActor final class DuoPanelState:ObservableObject {
+    @Published var compact=false
+    @Published var controlsExpanded=false
+    @Published var maxHeight:CGFloat=900
+    @Published var hasActivity=false
+    var place:((DuoPosition)->Void)?
+    @Published var draft=""
+}
+
+private struct DuoView:View {
     @ObservedObject var room:DuoRoom
+    @ObservedObject var panel:DuoPanelState
     let hide:()->Void
     @Namespace private var modes
     @State private var join=false
@@ -37,10 +64,15 @@ struct DuoView:View {
     @State private var address=""
     @State private var code=""
     @State private var copied=false
-    @State private var draft=""
+    @State private var atLatest=true
+    @State private var chatBounds=CGRect.zero
+    @State private var newMessages=false
     @State private var confirmExit=false
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var paired:Bool {room.phase == .paired}
+    private var canCompact:Bool {paired && room.active && !room.ended && !room.advancing && room.status.isEmpty}
+    private var compact:Bool {canCompact && panel.compact}
+    private var quickControls:Bool {compact || (canCompact && !panel.controlsExpanded)}
     private var preview:DuoInvitation? {DuoInvitation.parse(code)}
     private var caption:String {
         if paired {return room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")}
@@ -48,9 +80,8 @@ struct DuoView:View {
         if room.phase == .connecting {return NekoLanguage.text("Connecting…")}
         return NekoLanguage.text("Private room for two")
     }
-    var body:some View {
+    private var roomBody:some View {
         VStack(spacing:0){
-            header.padding(.bottom,14)
             if !room.status.isEmpty {
                 Label(room.status,systemImage:"info.circle").foregroundStyle(sakura)
                     .font(.callout).fixedSize(horizontal:false,vertical:true).padding(.bottom,10)
@@ -59,13 +90,41 @@ struct DuoView:View {
             case .idle:landing
             case .connecting,.waiting:waiting
             case .paired:
-                session
+                if canCompact {
+                    Button {
+                        panel.controlsExpanded.toggle()
+                    } label:{
+                        HStack(spacing:8) {
+                            Image(systemName:"slider.horizontal.3").foregroundStyle(jade)
+                            Text(NekoLanguage.text("Room controls")).fontWeight(.semibold)
+                            Spacer(minLength:0)
+                            if !panel.controlsExpanded,let part=room.offer?.part {
+                                Text(part).lineLimit(1).foregroundStyle(dim)
+                            }
+                            Image(systemName:panel.controlsExpanded ? "chevron.up":"chevron.down")
+                        }.frame(minHeight:26).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityValue(panel.controlsExpanded ? NekoLanguage.text("Expanded"):NekoLanguage.text("Collapsed"))
+                    if panel.controlsExpanded {session.padding(.top,5)}
+                } else {session}
                 chat
             }
         }
-        .padding(18)
+    }
+    var body:some View {
+        VStack(spacing:compact ? 6:14){
+            header
+            if compact {DuoStickerPalette(room:room)}
+            else {
+                ViewThatFits(in:.vertical) {
+                    roomBody.fixedSize(horizontal:false,vertical:true)
+                    ScrollView {roomBody}.frame(height:max(100,panel.maxHeight-118))
+                }
+                .frame(maxHeight:max(100,panel.maxHeight-118))
+            }
+        }
+        .padding(.horizontal,18).padding(.vertical,compact ? 10:18)
         .frame(width:378)
-        .frame(minHeight:paired ? 488:330)
+        .frame(minHeight:canCompact ? 0:min(panel.maxHeight,paired ? 488:330))
         .background {
             ZStack(alignment:.topTrailing){
                 ink
@@ -86,11 +145,21 @@ struct DuoView:View {
         .buttonStyle(DuoTap()).font(.system(size:13))
         .animation(reduce ? nil:.easeOut(duration:0.18),value:room.countdown)
         .onChange(of:room.phase){_,phase in
-            code="";copied=false;draft=""
+            code="";copied=false;panel.draft="";panel.compact=false;panel.controlsExpanded=false;panel.hasActivity=false
+            atLatest=true;newMessages=false
             if phase == .idle {address="";remote=false;join=false;advanced=false}
         }
         .onChange(of:room.active){_,active in
-            if active && room.autoPrepared && draft.isEmpty && !confirmExit {hide()}
+            if active && panel.draft.isEmpty && !confirmExit {
+                panel.compact=true
+                if room.autoPrepared {hide()}
+            }
+        }
+        .onChange(of:compact){_,small in
+            if !small {panel.hasActivity=false}
+        }
+        .onChange(of:room.messages.last?.id){_,_ in
+            if compact && room.messages.last?.mine==false {panel.hasActivity=true}
         }
         .onChange(of:room.hasHouseholdInvite){_,pending in
             if pending && code.isEmpty && address.isEmpty {join=false;advanced=false}
@@ -102,22 +171,78 @@ struct DuoView:View {
         .onExitCommand(perform:hide)
     }
     private var header:some View {
-        HStack(spacing:10){
-            DuoBadge().frame(width:paired ? 67:91,height:paired ? 46:63)
-            VStack(alignment:.leading,spacing:2) {
-                Text(NekoLanguage.text("Watch Together")).font(.system(size:22,weight:.heavy)).tracking(-0.65)
-                HStack(spacing:5){
-                    if paired {Circle().fill(jade).frame(width:7,height:7)}
-                    Text(caption)
-                    if paired,let ms=room.latency {Text("· \(ms) ms").monospacedDigit().help(NekoLanguage.text("Round-trip time between devices"))}
-                }.font(.system(size:12,weight:.medium)).foregroundStyle(paired ? jade:dim)
+        HStack(spacing:6){
+            HStack(spacing:7){
+                Canvas {context,_ in
+                    for x in [0.0,5.0] {for y in [0.0,5.0,10.0] {
+                        context.fill(Path(ellipseIn:CGRect(x:x,y:y,width:2.5,height:2.5)),with:.color(dim))
+                    }}
+                }.frame(width:8,height:13)
+                DuoBadge().frame(width:quickControls ? 42:paired ? 60:80,height:quickControls ? 32:paired ? 43:56)
+                VStack(alignment:.leading,spacing:2) {
+                    Text(NekoLanguage.text("Watch Together"))
+                        .font(.system(size:quickControls ? 14:paired ? 19:21,weight:.heavy)).tracking(-0.55)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                    HStack(spacing:4){
+                        if paired {Circle().fill(room.peerWaiting || room.stalled ? orange:jade).frame(width:6,height:6)}
+                        Text(quickControls ? shortStatus:caption)
+                        if paired && !quickControls,let ms=room.latency {Text("· \(ms) ms").monospacedDigit()}
+                    }.font(.system(size:quickControls ? 11:12,weight:.medium))
+                        .foregroundStyle(paired ? jade:dim).lineLimit(1).minimumScaleFactor(0.85)
+                }
+                Spacer(minLength:0)
             }
-            Spacer(minLength:0)
-            if paired {
-                icon(room.muted ? "eye.slash":"sparkles",room.muted ? NekoLanguage.text("Show reactions on screen"):NekoLanguage.text("Hide reactions on screen")){room.muted.toggle()}
+            .overlay {DuoDragHandle().accessibilityHidden(true)}
+            .help(NekoLanguage.text("Drag to move the room"))
+            if quickControls {
+                icon(room.paused ? "play.fill":"pause.fill",
+                     room.paused ? NekoLanguage.text("Resume together"):NekoLanguage.text("Pause for both")){
+                    room.togglePlayback()
+                }
             }
+            if compact {
+                icon("bubble.left.and.bubble.right.fill",panel.hasActivity
+                     ? NekoLanguage.text("Open room · New activity")
+                     : NekoLanguage.text("Open chat and controls")){
+                    panel.compact=false
+                }.overlay(alignment:.topTrailing){
+                    if panel.hasActivity {Circle().fill(sakura).frame(width:8,height:8).allowsHitTesting(false)}
+                }
+            } else if canCompact {
+                icon("arrow.down.right.and.arrow.up.left",NekoLanguage.text("Compact view")){
+                    panel.compact=true
+                }
+            }
+            panelMenu
             icon("chevron.down",NekoLanguage.text("Hide panel and stay in the room"),hide)
         }
+    }
+    private var shortStatus:String {
+        if room.stalled {return NekoLanguage.text("Buffering…")}
+        if room.peerWaiting {return NekoLanguage.text("Waiting for partner")}
+        return room.paused ? NekoLanguage.text("Paused together"):NekoLanguage.text("In sync")
+    }
+    private var panelMenu:some View {
+        let label=NekoLanguage.text("Move panel and options")
+        return Menu {
+            Section(NekoLanguage.text("Move panel")){
+                Button {panel.place?(.topLeft)} label:{Label(NekoLanguage.text("Top left"),systemImage:"arrow.up.left")}
+                Button {panel.place?(.topRight)} label:{Label(NekoLanguage.text("Top right"),systemImage:"arrow.up.right")}
+                Button {panel.place?(.bottomLeft)} label:{Label(NekoLanguage.text("Bottom left"),systemImage:"arrow.down.left")}
+                Button {panel.place?(.bottomRight)} label:{Label(NekoLanguage.text("Bottom right"),systemImage:"arrow.down.right")}
+            }
+            if paired {
+                Divider()
+                Toggle(NekoLanguage.text("Show reactions on screen"),isOn:Binding(get:{!room.muted},set:{room.muted = !$0}))
+            }
+        } label:{
+            Image(systemName:"arrow.up.and.down.and.arrow.left.and.right")
+                .frame(width:34,height:34).contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
+        .frame(width:34,height:34)
+        .background(.white.opacity(0.065),in:RoundedRectangle(cornerRadius:11))
+        .help(label).accessibilityLabel(label)
     }
     private func icon(_ symbol:String,_ hint:String,_ action:@escaping ()->Void)->some View {
         Button(action:action){Image(systemName:symbol)}.help(hint).accessibilityLabel(hint)
@@ -329,15 +454,12 @@ struct DuoView:View {
         }.padding(13).background(jade.opacity(0.07),in:RoundedRectangle(cornerRadius:15))
     }
     private var chat:some View {
-        VStack(spacing:10){
-            HStack(spacing:6){
-                ForEach(DuoReaction.allCases,id:\.self){reaction in
-                    DuoStickerButton(room:room,reaction:reaction)
-                }
-            }
+        let viewport:CGFloat=132
+        return VStack(spacing:10){
+            DuoStickerPalette(room:room)
             ScrollViewReader {reader in
                 ScrollView {
-                    LazyVStack(spacing:6){
+                    VStack(spacing:6){
                         ForEach(room.messages){note in
                             HStack {
                                 if note.mine {Spacer(minLength:35)}
@@ -361,18 +483,44 @@ struct DuoView:View {
                             }.id(note.id)
                         }
                     }
-                }.frame(height:132)
+                    .onGeometryChange(for:CGRect.self) { proxy in
+                        proxy.frame(in:.scrollView)
+                    } action:{bounds in
+                        // Appending an item increases the height before the reader can scroll.
+                        // Only change the follow mode when the viewport itself has moved.
+                        if bounds.maxY<=viewport+12 {
+                            atLatest=true
+                            newMessages=false
+                        } else if bounds.minY != chatBounds.minY && bounds.height==chatBounds.height {
+                            atLatest=false
+                        }
+                        chatBounds=bounds
+                    }
+                }.frame(height:viewport)
                 .overlay {
                     if room.messages.isEmpty {Label(NekoLanguage.text("Only the two of you can read the chat"),systemImage:"lock.fill").font(.callout).foregroundStyle(dim)}
                 }
-                .onChange(of:room.messages.last?.id,initial:true){_,id in
-                    if let id {reader.scrollTo(id,anchor:.bottom)}
+                .overlay(alignment:.bottomTrailing){
+                    if newMessages,let last=room.messages.last {
+                        Button {
+                            reader.scrollTo(last.id,anchor:.bottom)
+                        } label:{
+                            Label(NekoLanguage.text("New messages"),systemImage:"arrow.down")
+                                .font(.caption.weight(.bold)).padding(7)
+                                .foregroundStyle(ink).background(jade,in:RoundedRectangle(cornerRadius:9))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                .onChange(of:room.messages.last?.id,initial:true){old,id in
+                    guard let id else{return}
+                    if old==id || atLatest || room.messages.last?.mine==true {reader.scrollTo(id,anchor:.bottom)}
+                    else {newMessages=true}
                 }
             }
             HStack {
-                TextField(NekoLanguage.text("Write to your partner"),text:$draft).modifier(PanelInput(icon:"bubble.left",tint:jade)).onSubmit(sendMessage)
-                    .onChange(of:draft){_,s in if s.unicodeScalars.count>240 {draft=String(s.unicodeScalars.prefix(240))}}
-                icon("paperplane.fill",NekoLanguage.text("Send message"),sendMessage).disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                TextField(NekoLanguage.text("Write to your partner"),text:$panel.draft).modifier(PanelInput(icon:"bubble.left",tint:jade)).onSubmit(sendMessage)
+                    .onChange(of:panel.draft){_,s in if s.unicodeScalars.count>240 {panel.draft=String(s.unicodeScalars.prefix(240))}}
+                icon("paperplane.fill",NekoLanguage.text("Send message"),sendMessage).disabled(panel.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
             HStack {
                 if room.active && !room.ended {
@@ -383,7 +531,39 @@ struct DuoView:View {
             }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).padding(.top,3)
         }.padding(.top,13)
     }
-    private func sendMessage(){room.chat(draft);draft=""}
+    private func sendMessage(){room.chat(panel.draft);panel.draft=""}
+}
+
+// Relative travel keeps the selected edge fixed as the chat expands or folds.
+// Saving absolute screen coordinates would strand the panel on a removed display.
+struct DuoPosition:Equatable {
+    static let topLeft=DuoPosition(0,1),topRight=DuoPosition(1,1)
+    static let bottomLeft=DuoPosition(0,0),bottomRight=DuoPosition(1,0)
+    private let x:CGFloat,y:CGFloat
+    private init(_ x:CGFloat,_ y:CGFloat){
+        self.x=min(1,max(0,x));self.y=min(1,max(0,y))
+    }
+    init(saved:[Double]?){
+        guard let saved,saved.count==2,saved.allSatisfy(\.isFinite) else {self = .topRight;return}
+        self.init(saved[0],saved[1])
+    }
+    var saved:[Double] {[x,y]}
+    init(frame:NSRect,in area:NSRect) {
+        let travel=Self.travel(frame.size,in:area)
+        self.init((frame.minX-travel.minX)/max(1,travel.width),
+                  (frame.minY-travel.minY)/max(1,travel.height))
+    }
+    private static func travel(_ size:NSSize,in area:NSRect)->NSRect {
+        let w=max(0,area.width-size.width),h=max(0,area.height-size.height)
+        let dx=min(14,w/2),dy=min(14,h/2)
+        return NSRect(x:area.minX+dx,y:area.minY+dy,width:w-2*dx,height:h-2*dy)
+    }
+    func frame(for size:NSSize,in area:NSRect)->NSRect {
+        let size=NSSize(width:min(size.width,area.width),height:min(size.height,area.height))
+        let travel=Self.travel(size,in:area)
+        return NSRect(x:(travel.minX+travel.width*x).rounded(),y:(travel.minY+travel.height*y).rounded(),
+                      width:size.width,height:size.height)
+    }
 }
 
 private final class DuoFloatingPanel:NSPanel {
@@ -391,21 +571,42 @@ private final class DuoFloatingPanel:NSPanel {
     override var canBecomeMain:Bool {false}
     override func cancelOperation(_ sender:Any?) {orderOut(nil)}
 }
-@MainActor final class DuoWindow:ObservableObject {
+@MainActor final class DuoWindow:NSObject,ObservableObject,NSWindowDelegate {
+    private static let positionKey="DuoWindow.position"
+    private let defaults:UserDefaults
+    private(set) var position:DuoPosition
+    private(set) var state=DuoPanelState()
+    private var lastControlScreen:NSScreen?
+    private var placedFrame:NSRect?
     private(set) var panel:NSPanel?
     @Published private(set) var unread=false
+    init(defaults:UserDefaults = .standard){
+        self.defaults=defaults
+        position=DuoPosition(saved:defaults.array(forKey:Self.positionKey) as? [Double])
+        super.init()
+        NotificationCenter.default.addObserver(self,selector:#selector(screensChanged),
+            name:NSApplication.didChangeScreenParametersNotification,object:nil)
+    }
     func alert(){
         if panel?.isVisible != true {unread=true}
     }
     func reset(){
         unread=false
+        panel?.delegate=nil
         panel?.orderOut(nil)
         panel?.contentView=nil
         panel=nil
+        state=DuoPanelState()
+        lastControlScreen=nil
+        placedFrame=nil
     }
     func show(_ room:DuoRoom,on screen:NSScreen?=nil) {
         if room.phase == .idle {room.refreshHousehold?()}
         unread=false
+        let target = screen == lastControlScreen ? panel?.screen ?? screen : screen
+        lastControlScreen=screen
+        let area=visibleArea(target)
+        state.maxHeight=area.height-28
         if panel==nil {
             let p=DuoFloatingPanel(contentRect:NSRect(x:0,y:0,width:378,height:390),
                                    styleMask:[.borderless],backing:.buffered,defer:false)
@@ -413,45 +614,71 @@ private final class DuoFloatingPanel:NSPanel {
             p.title=NekoLanguage.text("Watch Together")
             p.backgroundColor = .clear
             p.isOpaque=false;p.isReleasedWhenClosed=false;p.hasShadow=true
-            p.isMovableByWindowBackground=true
+            p.isMovableByWindowBackground=false
             p.level = .floating
             p.hidesOnDeactivate=true
             p.isRestorable=false
             p.sharingType = .none
             p.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary,.ignoresCycle]
-            let root=DuoView(room:room,hide:{[weak p] in p?.orderOut(nil)})
+            state.place={ [weak self] position in self?.place(position) }
+            let root=DuoView(room:room,panel:state,hide:{[weak p] in p?.orderOut(nil)})
                 .fixedSize()
-                .background(GeometryReader{g in
-                    Color.clear.onChange(of:g.size,initial:true){[weak self] _,size in
-                        DispatchQueue.main.async {self?.fit(size)}
+                .background(GeometryReader{[weak self,weak p] g in
+                    Color.clear.onChange(of:g.size,initial:true){ _,size in
+                        DispatchQueue.main.async {
+                            guard let self,let p,self.panel === p else{return}
+                            self.fit(size,in:self.visibleArea(p.screen))
+                        }
                     }
                 })
             let hosted=NSHostingView(rootView:root)
             hosted.sizingOptions=[.intrinsicContentSize,.preferredContentSize]
             p.contentView=hosted
-            let area=(screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x:0,y:0,width:1000,height:700)
-            p.setFrameTopLeftPoint(NSPoint(x:area.maxX-402,y:area.maxY-50))
-            fit(hosted.fittingSize)
+            p.delegate=self
         }
-        #if CHECKS
-        panel?.setFrameOrigin(NSPoint(x:-11000,y:-11000))
-        #else
+        if let view=panel?.contentView {fit(view.fittingSize,in:area)}
+        #if !CHECKS
         NSApp.activate(ignoringOtherApps:true)
         #endif
         panel?.makeKeyAndOrderFront(nil)
     }
-    private func fit(_ size:CGSize){
+    private func visibleArea(_ screen:NSScreen?)->NSRect {
+        (screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x:0,y:0,width:1000,height:700)
+    }
+    private func remember(_ position:DuoPosition) {
+        guard self.position != position else{return}
+        self.position=position
+        defaults.set(position.saved,forKey:Self.positionKey)
+    }
+    private func place(_ position:DuoPosition) {
+        guard let p=panel else{return}
+        remember(position)
+        fit(p.frame.size,in:visibleArea(p.screen))
+    }
+    func windowDidMove(_ notification:Notification) {
+        guard let p=panel,p.isVisible,p.frame != placedFrame,let screen=p.screen,
+              notification.object as? NSPanel === p else{return}
+        placedFrame=nil
+        remember(DuoPosition(frame:p.frame,in:screen.visibleFrame))
+    }
+    func windowDidChangeScreen(_ notification:Notification){
+        guard let screen=panel?.screen else{return}
+        let limit=screen.visibleFrame.height-28
+        if limit != state.maxHeight {state.maxHeight=limit}
+    }
+    @objc private func screensChanged() {
+        guard let p=panel else{return}
+        let area=visibleArea(p.screen)
+        state.maxHeight=area.height-28
+        fit(p.frame.size,in:area)
+    }
+    private func fit(_ size:CGSize,in area:NSRect){
         guard let p=panel,size.height>0,size.width>0 else{return}
-        var frame=p.frame
-        let height=ceil(size.height)
-        frame.origin.y=frame.maxY-height
-        frame.size=NSSize(width:378,height:height)
-        #if !CHECKS
-        if let area=p.screen?.visibleFrame {
-            frame.origin.y=max(area.minY,min(frame.minY,area.maxY-height))
-            frame.origin.x=max(area.minX,min(frame.minX,area.maxX-frame.width))
-        }
+        var frame=position.frame(for:NSSize(width:378,height:ceil(size.height)),in:area)
+        #if CHECKS
+        frame.origin=NSPoint(x:-11000,y:-11000)
         #endif
+        placedFrame=frame
         if p.frame != frame {p.setFrame(frame,display:true)}
     }
 }

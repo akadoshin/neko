@@ -64,7 +64,10 @@
   const reactions = new Map([
     ['heart', ['duoHeart', uiText('Corazón')]], ['laugh', ['duoLaugh', uiText('Risa')]],
     ['wow', ['duoWow', uiText('Asombro')]], ['cry', ['duoCry', uiText('Llanto')]],
-    ['hug', ['duoHug', uiText('Abrazo')]], ['fire', ['duoFire', uiText('Fuego')]]
+    ['hug', ['duoHug', uiText('Abrazo')]], ['fire', ['duoFire', uiText('Fuego')]],
+    ['kiss', ['duoKiss', uiText('Un beso')]], ['blush', ['duoBlush', uiText('Me sonrojé')]],
+    ['sleepy', ['duoSleepy', uiText('Tengo sueño')]], ['nervous', ['duoNervous', uiText('¡Qué nervios!')]],
+    ['cool', ['duoCool', uiText('¡Qué estilo!')]], ['dizzy', ['duoDizzy', uiText('Me mareé')]]
   ]);
   let jkLanguage='';
   // Localize track labels for display only. Native option values and detection stay unchanged.

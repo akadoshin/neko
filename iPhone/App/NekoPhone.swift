@@ -88,6 +88,9 @@ private struct PhoneScreen: View {
             ZStack {
                 Color("Ink").ignoresSafeArea()
                 PhoneWeb(web:browser.view).ignoresSafeArea()
+                if browser.ready && browser.watching && duo.docked && !duo.showing {
+                    PhoneRoomDock(room:duo.room,chat:duo.chat,open:duo.expand,hide:duo.hideDock)
+                }
                 if canShowNotice, let notice {
                     PhoneUpdateNotice(kind: notice, show: { updateEntry.showing = true }) {
                         switch notice {
@@ -147,7 +150,11 @@ private struct PhoneScreen: View {
             route()
         }
         .onChange(of:browser.watching) { _,watching in
-            if !watching {UIApplication.shared.isIdleTimerDisabled = false;self.watching.finish()}
+            if !watching {
+                duo.hideDock()
+                UIApplication.shared.isIdleTimerDisabled = false
+                self.watching.finish()
+            }
             if watching {
                 updateEntry.showing = false
                 try? AVAudioSession.sharedInstance().setCategory(.playback,mode:.moviePlayback,options:[])
@@ -182,7 +189,7 @@ private struct PhoneScreen: View {
             }
         }
         .sheet(isPresented:$duo.showing,onDismiss:{roomHeight = .large}) {
-            PhoneTogether(room:duo.room)
+            PhoneTogether(room:duo.room,chat:duo.chat,watching:browser.watching,minimize:duo.minimize)
                 .presentationDetents([.medium,.large],selection:$roomHeight)
                 .presentationDragIndicator(.visible)
         }

@@ -165,7 +165,7 @@ async function checkDuoPlayer(control){
   const onSync=e=>synced.push(e.detail),onReaction=e=>reactions.push(e.detail)
   const room={kind:'room',paired:true,holding:true,ticket:'abc'}
   const sync={kind:'sync',identity:'jk/tercera/3',seconds:91.5,speed:1.25,paused:false,force:true}
-  const reaction={kind:'reaction',value:'heart'}
+  const reaction={kind:'reaction',value:'heart',identity:sync.identity,ticket:room.ticket}
   const action={type:'seek',seconds:126,speed:1.25,paused:true}
   window.addEventListener('neko-sync',onSync)
   window.addEventListener('neko-duo-reaction',onReaction)
@@ -199,9 +199,13 @@ async function checkDuoPlayer(control){
     await nekoDuo(sync)
     check('Only the current episode receives all four synchronization fields',
       synced.map(({seconds,speed,paused,force})=>[seconds,speed,paused,force]),[[91.5,1.25,false,true]])
-    await nekoDuo({kind:'reaction',value:'desconocida'})
+    for(const overrides of [{value:'unknown'},{ticket:'previous'},{ticket:''},{identity:'jk/tercera/2'},{identity:null}]){
+      await nekoDuo({...reaction,...overrides})
+    }
+    check('Unknown, unbound and stale reactions stay off the video',reactions,[])
     await nekoDuo(reaction)
-    check('Allowed reactions appear once',reactions,['heart'])
+    await nekoDuo({...reaction,value:'kiss'})
+    check('Allowed reactions from both pages appear once',reactions,['heart','kiss'])
     await nekoDuo({...room,holding:false})
     await nekoDuo(sync)
     check('Unsynced rooms have no control over advancement or position',[control.autoplay(),synced.length],[true,1])
@@ -209,7 +213,7 @@ async function checkDuoPlayer(control){
     await nekoDuo(sync)
     await nekoDuo(reaction)
     check('Leaving disables rooms and discards pending reactions and adjustments',
-      [document.body.classList.contains('neko-duo'),control.autoplay(),synced.length,reactions.length],[false,true,1,1])
+      [document.body.classList.contains('neko-duo'),control.autoplay(),synced.length,reactions.length],[false,true,1,2])
   }finally{
     window.removeEventListener('neko-sync',onSync)
     window.removeEventListener('neko-duo-reaction',onReaction)

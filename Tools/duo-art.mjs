@@ -47,9 +47,37 @@ const reactions={
     eyePair('M32 68 L63 81 Q47 95 32 68 Z',paper),
     [ink,'M62 99 L82 108 L99 98 Q85 142 62 99 Z'],
     [ink,'M63 46 Q46 32 64 12 L70 24 Q81 16 81 2 Q99 11 98 28 L108 19 Q116 36 98 47 Z'],
-    ['FFDA52','M67 42 Q58 32 64 24 L70 33 Q83 21 85 15 Q95 25 91 39 L103 31 L96 42 Z']]
+    ['FFDA52','M67 42 Q58 32 64 24 L70 33 Q83 21 85 15 Q95 25 91 39 L103 31 L96 42 Z']],
+  kiss:[...cat('FFB485'),[ink,arched+' '+wink],
+    [ink,'M68 91 Q91 85 91 99 Q91 104 86 106 Q98 118 72 125 L68 117 Q86 111 69 108 L69 103 Q88 96 67 99 Z'],
+    [ink,point(heart,125,113,.94,-16)],[pink,point(heart,125,113,.7,-16)]],
+  blush:[...cat('FFC6CE'),eyePair('M32 64 Q46 83 63 66 L67 74 Q47 98 26 72 Z'),
+    ['EA4877',both('M20 94 L28 91 L24 108 L16 110 Z M34 91 L42 88 L37 107 L29 110 Z M47 88 L55 87 L51 104 L43 107 Z')],
+    [ink,'M60 103 Q80 120 100 103 L104 110 Q80 135 56 111 Z']],
+  sleepy:[...cat('B8BCFF'),eyePair('M25 72 Q46 94 69 73 L68 84 Q47 104 22 81 Z'),
+    [ink,'M71 113 C71 95 89 95 89 113 C89 131 71 131 71 113 Z'],
+    [ink,'M79 10 L119 5 L120 14 L101 35 L122 33 L123 43 L82 48 L81 39 L100 18 L80 21 Z'],
+    [paper,'M69 5 L109 1 L110 10 L91 31 L112 29 L113 39 L72 44 L71 35 L90 14 L70 16 Z']],
+  nervous:[...cat('93E6EF'),eyePair('M33 54 L65 63 L62 71 L30 62 Z M43 83 C43 70 58 70 58 83 C58 96 43 96 43 83 Z'),
+    [ink,'M47 114 L60 98 L75 108 L89 98 L104 108 L110 103 L116 110 L105 121 L90 110 L76 121 L62 110 L54 120 Z'],
+    [ink,'M129 25 C125 43 108 53 108 67 C108 92 149 94 149 67 C149 54 136 43 129 25 Z'],
+    [paper,'M129 43 C126 51 115 60 115 67 C115 84 142 84 142 67 C142 60 134 53 129 43 Z']],
+  cool:[...cat('FBD263'),[ink,'M13 60 L147 60 L146 72 L138 74 C136 110 92 106 88 75 L72 75 C66 107 23 109 22 74 L14 72 Z'],
+    [paper,'M40 68 L51 68 L36 87 L31 80 Z M105 68 L116 68 L100 87 L95 80 Z'],
+    [ink,'M60 109 Q91 116 108 99 Q99 130 62 118 Z'],[paper,point(eye,138,62,.62)]],
+  dizzy:[...cat('C8E28E'),eyePair('M69 90 C54 115 17 101 22 73 C25 48 66 46 69 73 C72 93 39 100 39 78 L48 78 C48 86 62 83 60 74 C58 59 34 60 32 75 C29 93 52 103 63 85 Z'),
+    [ink,'M63 118 Q81 90 98 118 L94 124 Q80 112 66 124 Z']]
 }
 const shapes={duo:emblem,...Object.fromEntries(Object.entries(reactions).map(([k,d])=>['duo-'+k,d]))}
+const keys=Object.keys(reactions)
+const native=fs.readFileSync('Sources/DuoRoom.swift','utf8').match(/enum DuoReaction:[^{]+\{\s*case ([\w, ]+)/)
+if(native?.[1].replaceAll(' ','')!==keys.join(','))throw Error('Duo reaction order differs from the native catalog')
+const player=fs.readFileSync('Resources/player.js','utf8')
+const playerKeys=Array.from(player.slice(player.indexOf('const reactions = new Map(')).split(']);')[0].matchAll(/\['(\w+)', \['duo(\w+)'/g),([,key,glyph])=>{
+  if(glyph!==key[0].toUpperCase()+key.slice(1))throw Error('Wrong glyph for '+key)
+  return key
+})
+if(playerKeys.join(',')!==keys.join(','))throw Error('Duo reaction order differs from the player catalog')
 const paths=(parts,width,height=width)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">\n'+parts.map(([c,d])=>'  <path fill="#'+c+'" d="'+d+'"/>').join('\n')+'\n</svg>\n'
 const save=(file,content)=>{
   if(process.argv.includes('--check')){
