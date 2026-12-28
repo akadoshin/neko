@@ -37,7 +37,12 @@ test('A conflicting planner suggestion cannot turn an explicit recommendation in
   const previous=globalThis.companionStatus
   t.after(()=>{globalThis.companionStatus=previous})
   globalThis.companionStatus='available'
-  for(const intent of ['identify','analysis','facts','ratings']){
+  for(const [intent,question] of [
+    ['identify','What can I watch about soccer?'],
+    ['analysis','What should we watch about volleyball?'],
+    ['facts','¿Qué anime podría ver sobre béisbol?'],
+    ['ratings','¿Qué podemos ver de ciencia ficción?']
+  ]){
     const proposals=[],requests=[]
     let live=true
     const brain=NekoCurator.create({state:{...profile,assistantCloud:false},data:()=>({}),pack:item=>item,
@@ -48,7 +53,7 @@ test('A conflicting planner suggestion cannot turn an explicit recommendation in
       },
       direct:async request=>{requests.push(request);live=false}
     })
-    await brain.ask('What can I watch about soccer?',[],()=>live,()=>{})
+    await brain.ask(question,[],()=>live,()=>{})
     assert.deepEqual(proposals.map(r=>r.hint),['recommend'])
     assert.equal(requests.length,1)
     const route=requests[0]
@@ -59,6 +64,14 @@ test('A conflicting planner suggestion cannot turn an explicit recommendation in
     assert.equal(route.ratingMode,undefined)
     assert.equal(route.factMode,undefined)
   }
+})
+test('A precise metric still takes precedence over a request for viewing options',async()=>{
+  let route
+  const brain=NekoCurator.create({state:{...profile,assistantAI:false},data:()=>({}),pack:item=>item,
+    direct:async request=>{route=request}
+  })
+  await brain.ask('¿Qué anime puedo ver con más episodios?',[],()=>!route,()=>{})
+  assert.equal(route.factMode,'rank')
 })
 test('Public cards exclude personal state, markers, IDs and channels',()=>{
   const item={...items[0],summary:'Una sinopsis de prueba\ncon un salto de línea.',seenAt:42,number:'8',completed:true}

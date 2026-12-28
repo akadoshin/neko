@@ -374,6 +374,8 @@
       const clues=planner?.clues(message,local,rows)||{}
       let ratingRequest=!reference&&!identifying&&globalThis.NekoScoreboard?.parse(message,previous)
       let factRequest=!identifying&&!ratingRequest&&!reference&&!clues.personal&&!clues.explain&&globalThis.NekoFacts?.parse(message,previous)
+      // An open-ended question about what to watch is not by itself a request to measure a title.
+      if(clues.choosing&&factRequest?.mode==='interpret'&&!factRequest.metric)factRequest=null
       // A recognized operation may need the model to interpret the unit of
       // measurement. That alone does not make the question a plot clue.
       const measurement=factRequest&&factRequest.mode!=='interpret'
