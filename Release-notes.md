@@ -1,3 +1,10 @@
+# Neko 10.13.3
+
+- **Mika** keeps your viewing preferences and sports filters when you ask what to watch. Questions about the story of an unknown title still use plot identification.
+- **Calendar** tries to refresh a delayed schedule and labels saved times when it cannot reach the source. Past broadcasts drop out as time passes.
+- **Trends** preserve the original update time. A slow trends request no longer blocks the shared calendar. Saved data expires after 24 hours.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.2
 
 - **Loading** uses the Neko mascot in your profile color. It gives a little hop and a wink when you open an episode, browse titles or wait for a room. Smaller controls use a simpler mark, and downloads keep their progress bars when the total is known.
