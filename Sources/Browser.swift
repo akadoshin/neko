@@ -243,6 +243,7 @@ extension ExploreModel: CatalogPlanner {}
     let view: WKWebView
     let offline=OfflineScheme()
     var onOffline:((String,Any?)->Void)?
+    var prepareDownloadsRemoval: (([String],Bool) throws -> Void)?
     var libraryProfile:String {profiles.id}
     var libraryName:String {profiles.activeName}
     @Published private(set) var error: String?
@@ -536,13 +537,6 @@ extension ExploreModel: CatalogPlanner {}
         }
         let previous = profiles.id
         let result = try profiles.change(input)
-        if let request=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
-           request["action"] as? String=="delete",let removed=request["id"] as? String {
-            onOffline?("deleted",removed)
-            #if os(iOS)
-            PhoneCredentials.remove(removed)
-            #endif
-        }
         loadingAppearance.colorIndex = profiles.activeIdentity["color"] as? Int ?? 0
         if profiles.id != previous {
             loadingAppearance.motion = false
@@ -579,7 +573,6 @@ extension ExploreModel: CatalogPlanner {}
         profiles = ProfileStore(settings)
         #if !CHECKS || ACCOUNT_CHECKS
         account = NekoAccount(defaults:settings)
-        profiles.beforeRemoving = account.forget
         #endif
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(offline,forURLScheme:OfflineScheme.scheme)
@@ -595,6 +588,31 @@ extension ExploreModel: CatalogPlanner {}
         config.suppressesIncrementalRendering = false
         view = WKWebView(frame:.zero, configuration:config)
         super.init()
+        profiles.beforeRemoving = { [weak self] ids, all in
+            guard let self else { throw CancellationError() }
+            try self.prepareDownloadsRemoval?(ids,all)
+            #if !CHECKS || ACCOUNT_CHECKS
+            try self.account.prepareLocalRemoval(ids,wholeDevice:all)
+            #endif
+        }
+        profiles.afterRemoving = { [weak self] ids, all in
+            guard let self else { return }
+            for id in ids {
+                self.onOffline?("deleted",id)
+                #if os(iOS)
+                PhoneCredentials.remove(id)
+                #endif
+            }
+            if all {
+                self.onOffline?("resetDevice",self.profiles.id)
+                #if os(macOS) && !CHECKS && !OPINION_TESTS
+                if MikaCredentials.hasLegacy { MikaCredentials.forget() }
+                #endif
+            }
+            #if !CHECKS || ACCOUNT_CHECKS
+            self.account.cleanDetachedKeys()
+            #endif
+        }
         #if !CHECKS || ACCOUNT_CHECKS
         account.onAccessExpired = { [weak self] in self?.onHouseholdChange?() }
         #endif

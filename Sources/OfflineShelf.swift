@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import CryptoKit
+import Darwin
 
 private func cleanClip(_ value:String,_ limit:Int)->String {
     let valid=value.unicodeScalars.filter{!CharacterSet.controlCharacters.contains($0) && !(0x202a...0x202e).contains($0.value) && !(0x2066...0x2069).contains($0.value)}
@@ -124,6 +125,60 @@ struct OfflineJob:Identifiable {
         init(_ text:String){errorDescription=text}
     }
     static func validProfile(_ id:String)->Bool {id=="main" || (id.count==36 && UUID(uuidString:id) != nil)}
+    // Check every folder before changing the profile directory. Repeat the checks
+    // after commit and unlink only Neko files relative to a verified directory.
+    // An imported original or an unrelated file in Finder is never a target.
+    static func removeData(root:URL,profiles:[String],all:Bool=false,keeping:String?=nil,checkOnly:Bool=false) throws {
+        let failure=Problem(NekoLanguage.isEnglish
+            ? "Check permissions for the Neko downloads folder and try again."
+            : "Revisa los permisos de la carpeta de descargas de Neko e inténtalo de nuevo.")
+        guard root.isFileURL,profiles.allSatisfy(validProfile) else{throw failure}
+        let flags=O_RDONLY|O_CLOEXEC|O_DIRECTORY|O_NOFOLLOW
+        let parent=open(root.deletingLastPathComponent().path,flags)
+        guard parent>=0 else{if errno==ENOENT{return};throw failure}
+        defer{close(parent)}
+        let base=openat(parent,root.lastPathComponent,flags)
+        guard base>=0 else{if errno==ENOENT{return};throw failure}
+        defer{close(base)}
+        var rootInfo=stat()
+        guard fstat(base,&rootInfo)==0,rootInfo.st_uid==geteuid() else{throw failure}
+
+        let fm=FileManager.default
+        var targets=Set(profiles)
+        if all {
+            // Include unreferenced folders from interrupted profile deletions.
+            let names=try fm.contentsOfDirectory(atPath:root.path)
+            targets.formUnion(names.filter{validProfile($0) && $0==$0.lowercased()})
+        }
+        for id in targets where id != keeping {
+            let directory=openat(base,id,flags)
+            guard directory>=0 else{if errno==ENOENT{continue};throw failure}
+            defer{close(directory)}
+            var info=stat()
+            guard fstat(directory,&info)==0,info.st_uid==geteuid(),info.st_dev==rootInfo.st_dev,
+                  faccessat(directory,".",W_OK|X_OK,0)==0 else{throw failure}
+            let path=root.appendingPathComponent(id,isDirectory:true).path
+            for name in try fm.contentsOfDirectory(atPath:path) {
+                if name != "index.json" {
+                    let file=name as NSString
+                    guard ["mp4","m4v","mov"].contains(file.pathExtension) else{continue}
+                    var stem=file.deletingPathExtension
+                    if stem.hasPrefix(".neko-") {stem.removeFirst(6)}
+                    guard UUID(uuidString:stem) != nil else{continue}
+                }
+                var file=stat()
+                guard fstatat(directory,name,&file,AT_SYMLINK_NOFOLLOW)==0 else{
+                    if errno==ENOENT {continue}
+                    throw failure
+                }
+                guard file.st_mode & S_IFMT == S_IFREG,file.st_uid==geteuid() else{continue}
+                guard file.st_flags & UInt32(UF_IMMUTABLE|SF_IMMUTABLE)==0 else{throw failure}
+                if !checkOnly,unlinkat(directory,name,0) != 0,errno != ENOENT {throw failure}
+            }
+            if !checkOnly,unlinkat(base,id,AT_REMOVEDIR) != 0,errno != ENOENT,errno != ENOTEMPTY {throw failure}
+        }
+    }
+
     init(root:URL,profile:String) throws {
         guard root.isFileURL,Self.validProfile(profile) else{throw Problem(NekoLanguage.text("This profile isn't available."))}
         self.profile=profile
@@ -172,6 +227,7 @@ struct OfflineJob:Identifiable {
     }
     @discardableResult private func flush()->Bool {
         pendingSave?.cancel();pendingSave=nil
+        guard !suspended else{return false}
         do {
             let data=try JSONEncoder().encode(Manifest(clips:clips,preferLocal:preferLocal))
             try data.write(to:index,options:.atomic)
@@ -232,6 +288,7 @@ struct OfflineJob:Identifiable {
         if !value {advance()}
     }
     func enqueue(_ clip:OfflineClip,url:URL,automatic:Bool=false){
+        guard !suspended else{return}
         guard clip.valid,clip.bytes==0,clip.duration==0,clip.seconds==0,jobs.count<25 else{
             notice=NekoLanguage.text("You can queue up to 25 files at once.");return
         }
@@ -369,9 +426,15 @@ struct OfflineJob:Identifiable {
         }
         onChange?()
     }
-    func shutdown(){
+    func shutdown(discarding:Bool=false){
+        if discarding {
+            pendingSave?.cancel();pendingSave=nil
+            current=nil
+            clips.removeAll()
+            preferLocal=false
+            notice=""
+        } else {stopPlaying()}
         suspended=true
-        stopPlaying()
         for job in jobs {cancel(job.id)}
         onChange=nil
     }

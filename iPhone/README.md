@@ -14,6 +14,10 @@ Install this first update using the [iPhone instructions](https://neko.akadoshin
 
 For maintainers, the project setting `NEKO_PHONE_CHANNEL` defaults to `local` for Xcode, Simulator and registered devices. Only set `appstore` or `testflight` for a corresponding distribution. Publish the matching `appStoreID` or `testFlightCode` in the feed once the build is available there. Neko constructs the Apple link from that identifier and suppresses notices if it is missing.
 
+## Choose a primary profile
+
+In **Profiles**, choose **Change primary** and tap an avatar. **When Neko opens** lets you start with that profile or the last viewer. Each device remembers its own choice. **Edit profiles** includes reset and deletion for individual profiles. **Reset Neko on this device** clears all local profiles and downloads and returns to onboarding. Save a recovery key or check access on another device first.
+
 ## Continue on another device
 
 Tap **Profiles → My account & devices** or **Preferences → General → Account and sync**. If your library has never synced, choose **Create my account → Create and sync** on the device that holds it. On an older account, choose **Enable shared profiles** if offered.

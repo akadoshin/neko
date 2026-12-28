@@ -111,3 +111,24 @@ test('The guide links to quota and privacy controls in the profile',()=>{
     assert.match(NekoGuide.evidence(guide,{assistantCloud:false}).join(' '),/Desactivado/)
   }
 })
+
+test('Profile help distinguishes local startup, single-profile resets and device-wide resets',()=>{
+  for(const [prompt,id] of [
+    ['¿Puedo cambiar el perfil principal a otro?', 'primaryProfile'],
+    ['¿Cómo elijo el perfil al iniciar Neko?', 'startupProfile'],
+    ['¿Cómo elimino mi perfil principal?', 'deleteProfile'],
+    ['¿Cómo borro un perfil de Neko?', 'deleteProfile'],
+    ['How do I reset a profile in Neko?', 'resetProfile'],
+    ['¿Cómo restablezco mi perfil?', 'resetProfile'],
+    ['Quiero borrar y reiniciar todo', 'resetDevice'],
+    ['How do I choose a default profile?', 'primaryProfile'],
+    ['How do I use the last profile when Neko starts?', 'startupProfile'],
+    ['Can I delete my primary profile?', 'deleteProfile'],
+    ['How can I reset my profile?', 'resetProfile'],
+    ['How can I reset Neko?', 'resetDevice']
+  ]){
+    const guide=NekoGuide.resolve(prompt)
+    assert.equal(guide?.id,id,prompt)
+    assert.equal(guide.destination,'manage')
+  }
+})

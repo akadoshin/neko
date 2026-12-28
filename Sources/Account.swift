@@ -354,6 +354,18 @@ private struct Household {
         }
     }
 
+    // A confirmed local reset has already detached this slot. A locked item
+    // must not keep the old synchronization baseline or a session grant alive.
+    func retire(_ id: UUID, interactive: Bool) throws {
+        if grant?.id == id { reset() }
+        blocked.remove(id)
+        let url = file(id)
+        if FileManager.default.fileExists(atPath:url.path) {
+            try FileManager.default.removeItem(at:url)
+        }
+        try forget(id, silent:!interactive)
+    }
+
     struct Copy: Codable {
         let revision: Int
         let data: Data
@@ -773,6 +785,45 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
 
     private func reference(_ profile: String) -> String { "profile."+profile+".account.v1" }
 
+    // Keep only the random identifiers needed to clean up disconnected keys.
+    // Stage these before committing the directory so a failed deletion never
+    // leaves half a household linked. No server mutation belongs in this path.
+    private let retiredSlots = "account.retiredSlots.v1"
+    private var retired: Set<UUID> {
+        get { Set((defaults.stringArray(forKey:retiredSlots) ?? []).compactMap(UUID.init(uuidString:))) }
+        set {
+            if newValue.isEmpty { defaults.removeObject(forKey:retiredSlots) }
+            else { defaults.set(newValue.map(\.uuidString).sorted(), forKey:retiredSlots) }
+        }
+    }
+
+    func prepareLocalRemoval(_ ids: [String], wholeDevice: Bool) throws {
+        guard operation == nil else { throw AccountFailure.busy }
+        var slots = Set(links.compactMap { wholeDevice || ids.contains($0.profile) ? $0.link.slot : nil })
+        if let guestSlot { slots.remove(guestSlot) }
+        if !slots.isEmpty { retired.formUnion(slots) }
+        if let pairing, wholeDevice || ids.contains(pairing.profile) { _ = discardPair() }
+        if let pending, slots.contains(pending.slot) { self.pending = nil }
+    }
+
+    func cleanDetachedKeys(interactive: Bool = false) {
+        var slots = retired
+        guard !slots.isEmpty else { return }
+        // Re-check every live binding, including other profiles sharing a slot,
+        // before touching a Keychain item after a partial write or restart.
+        slots.subtract(links.map { $0.link.slot })
+        if let guestSlot { slots.remove(guestSlot) }
+        for slot in slots.sorted(by: { $0.uuidString < $1.uuidString }) {
+            do {
+                try vault.retire(slot,interactive:interactive)
+                slots.remove(slot)
+            } catch {
+                if interactive { break }
+            }
+        }
+        retired = slots
+    }
+
     // Each local profile has its own Keychain reference and sync base, even
     // when it belongs to the same account. Preserve old UUID-only references.
     private struct Link: Equatable {
@@ -906,6 +957,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             }
         var result: [String:Any] = ["ok":true, "linked":link != nil, "locked":locked(profile:profile), "revision":copy?.revision ?? 0,
             "updated":copy?.updated ?? 0,"household":link?.family != nil,"sources":sources]
+        if !retired.isEmpty { result["cleanupPending"] = true }
         if let link { result["memberID"] = link.memberID }
         return result
     }
@@ -1182,6 +1234,11 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
             guard let action = object["action"] as? String else { throw AccountFailure.invalid }
             let http = AccountTransport.shared
             if action == "status" { return status(profile) }
+            if action == "cleanupKeys" {
+                guard object["confirm"] as? Bool == true else { throw AccountFailure.invalid }
+                cleanDetachedKeys(interactive:true)
+                return status(profile)
+            }
             if action == "unlock" {
                 if let link = start {
                     try await vault.unlock(link.slot, family:link.family, check:check)

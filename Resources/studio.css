@@ -267,7 +267,7 @@
 .ns-house-actions .ns-edit-mode {border:1px solid #ffffff42;padding:8px 14px;border-radius:7px}
 .ns-house-actions .ns-edit-mode[aria-pressed=true] {color:#19171d;background:var(--paper)}
 .ns-house-actions .ns-house-sync .glyph {color:var(--nf-light)}
-.ns-chooser .ns-muted {margin-top:19px;max-width:50ch}
+.ns-chooser .ns-muted {margin-top:19px;max-width:min(50ch,100%);overflow-wrap:anywhere}
 .ns-studio .ns-face:focus-visible,.ns-studio .ns-create:focus-visible {outline-offset:3px}
 .ns-people :is(.ns-face,.ns-create):focus-visible .ns-portrait:after {opacity:1}
 @media(hover:hover){
@@ -302,8 +302,57 @@
 .ns-primary:hover {filter:brightness(1.1)}
 .ns-danger {color:#ff9789}
 .ns-danger:hover {background:#ff766612}
-.ns-removal {margin-top:20px;padding-top:13px;border-top:1px solid var(--line);font-size:14px}
-.ns-removal button {display:inline-flex!important}
+.ns-face small {display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.ns-face[data-primary] small .glyph {flex:none}
+.ns-chooser [hidden] {display:none!important}
+.ns-house-actions :is(.ns-set-main,.ns-edit-mode) .glyph,.ns-make-primary .glyph {color:var(--accent)}
+.ns-house-actions .ns-edit-mode[aria-pressed=true] .glyph {color:currentColor}
+.ns-house-actions .ns-set-main[aria-pressed=true] {color:var(--accent)}
+.ns-startup {
+  display:flex;align-items:center;justify-content:center;gap:6px 18px;flex-wrap:wrap;
+  border-top:1px solid var(--line);padding-top:9px;margin-top:20px;width:min(100%,490px);font-size:13px
+}
+.ns-startup strong {font-weight:550;color:var(--dim)}
+.ns-studio .ns-startup button {
+  min-height:44px;gap:6px;font-size:inherit;color:var(--dim);position:relative
+}
+.ns-startup button[aria-pressed=true],.ns-startup button:hover {color:var(--paper)}
+.ns-startup [aria-pressed=true] .glyph,.ns-chooser .ns-reset-device:hover .glyph {color:var(--accent)}
+.ns-startup button[aria-pressed=true]::after {
+  content:'';position:absolute;inset:auto 0 5px;height:4px;
+  background:var(--accent);clip-path:var(--ink-line);transform:rotate(-1.5deg)
+}
+.ns-studio .ns-reset-device {font-size:13px;color:var(--dim);min-height:44px}
+.ns-chooser .ns-reset-device:hover,.ns-local-tools button:hover {color:var(--paper)}
+.ns-local-tools {margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+.ns-local-actions {display:flex;align-items:center;gap:2px 22px;flex-wrap:wrap}
+.ns-local-actions button,.ns-local-actions .ns-current-primary {min-height:44px;font-size:14px}
+.ns-local-tools .ns-muted {margin-top:3px}
+.ns-local-actions .ns-current-primary {display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:660}
+.ns-local-actions .ns-delete-profile {color:#ffad98}
+.ns-removal {max-width:540px;margin:auto;overflow-wrap:anywhere;font-size:15px;line-height:1.55}
+.ns-removal h2 {font-size:clamp(28px,3vw,36px)}
+.ns-reset-subject {display:flex;align-items:center;gap:14px;margin:24px 0 16px;font-size:16px}
+.ns-reset-faces {display:flex;padding-left:9px}
+.ns-reset-faces .neko-avatar {margin-left:-9px;box-shadow:0 0 0 2px #16161b}
+.ns-reset-warning {display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);margin-top:22px;padding-top:18px;color:#d7d3df;font-size:14px}
+.ns-reset-warning .glyph {flex:none;margin-top:1px;color:var(--accent)}
+.ns-reset-label {display:block;margin-top:22px;font-size:14px;font-weight:620}
+.ns-removal .ns-muted {margin-top:18px}
+.ns-removal .ns-actions {flex-wrap:wrap;margin-top:21px}
+.ns-removal .ns-actions button {min-height:44px;font-size:14px}
+.ns-removal .ns-confirm-reset {color:#241613;background:#ffab99;clip-path:var(--cut)}
+.ns-removal .ns-confirm-reset:disabled {opacity:.45;cursor:not-allowed}
+.ns-removal .ns-confirm-reset:enabled:hover {background:#ffc6b9}
+.ns-removal .ns-confirm-reset:focus-visible {outline:2px solid #171421;outline-offset:-5px}
+.ns-studio[data-review=resetDevice] .ns-pane {padding-right:var(--edge)}
+.ns-studio[data-review] .ns-removal:focus {outline:none}
+@media (max-width:700px){
+  .ns-removal .ns-reset-subject {flex-wrap:wrap;gap:10px;margin-top:18px}
+  .ns-local-actions {gap:0 16px}
+  .ns-chooser .ns-startup {margin-top:15px;gap:0 14px}
+  .ns-chooser .ns-startup strong {width:100%;margin-top:5px}
+}
 .ns-studio[data-page=chat] .ns-pane {display:flex;flex-direction:column;overflow:hidden;padding:0}
 .ns-chat-head {min-height:79px;gap:12px;padding:13px 64px 13px 24px;border-bottom:1px solid var(--line)}
 .ns-chat-head h2 {font-size:21px;margin-bottom:3px}

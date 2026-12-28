@@ -15,6 +15,8 @@ private struct Directory: Decodable, Equatable {
         let created: String
     }
     let active: String
+    let primary: String
+    let openPrimary: Bool
     let profiles: [Row]
 }
 
@@ -78,7 +80,7 @@ private struct Directory: Decodable, Equatable {
               "The original library remains in the 6.8 keys")
         let json = try JSONSerialization.jsonObject(with:Data(store.snapshot().utf8)) as! [String:Any]
         let firstJSON = (json["profiles"] as! [[String:Any]])[0]
-        check(Set(json.keys) == ["profiles","active"] && Set(firstJSON.keys) == ["id","name","avatar","color","created"],
+        check(Set(json.keys) == ["profiles","active","primary","openPrimary"] && Set(firstJSON.keys) == ["id","name","avatar","color","created"],
               "Only public information about the selector")
         let edit = try change("edit",["id":"main","name":"  Léa   Ruiz  ","avatar":7,"color":5])
         check(edit.profiles[0].name == "Léa Ruiz" && edit.profiles[0].created == first.created &&
@@ -125,8 +127,8 @@ private struct Directory: Decodable, Equatable {
         check(update.active == b && update.profiles[1].avatar == 3 && update.profiles[1].color == 6 &&
               update.profiles[1].name == "日向","Partial editing of an inactive profile")
         refused(try request("edit",["id":a,"name":"léa ruiz"]),"Do not rename with the same name as another profile")
-        refused(try request("delete",["id":b]),"Do not delete the profile in use")
-        refused(try request("delete",["id":"main"]),"Do not delete the main profile even if it is inactive")
+        refused(try request("delete",["id":b]),"Do not delete the profile in use without confirmation")
+        refused(try request("delete",["id":"main","confirm":true]),"Do not delete the primary profile even if it is inactive")
         store = ProfileStore(defaults)
         let restored = try decoded(store.snapshot())
         check(restored == update && store.id == b && store.key("shelfUnified") == remaining,
@@ -136,7 +138,7 @@ private struct Directory: Decodable, Equatable {
               scoped.allSatisfy { defaults.data(forKey:$0) == Data("privado.perfil.2".utf8) },
               "Switching loads only the selected profile")
         try change("switch",["id":"main"])
-        let after = try change("delete",["id":a])
+        let after = try change("delete",["id":a,"confirm":true])
         check(after.profiles.map(\.id) == ["main",b] && scoped.allSatisfy { defaults.object(forKey:$0) == nil },
               "Profile deletion removes settings and chats")
         check(defaults.data(forKey:remaining) == Data("privado.perfil.3".utf8) &&
@@ -162,6 +164,77 @@ private struct Directory: Decodable, Equatable {
         store = ProfileStore(defaults)
         check(store.main && defaults.data(forKey:"shelfUnified") == original && defaults.object(forKey:remaining) != nil,
               "A malformed identity never determines which keys are removed")
+        var legacy = try JSONSerialization.jsonObject(with:Data(before.utf8)) as! [String:Any]
+        legacy.removeValue(forKey:"primary")
+        legacy.removeValue(forKey:"openPrimary")
+        defaults.set(try JSONSerialization.data(withJSONObject:legacy),forKey:"profiles.v1")
+        store = ProfileStore(defaults)
+        let upgraded = try decoded(store.snapshot())
+        check(upgraded.active == later.active && upgraded.primary == "main" && !upgraded.openPrimary,
+              "Legacy profiles retain their last-used launch choice")
+        refused(try request("primary",["id":"invalid"]),"Refuse missing primary")
+        refused(try request("startup",["openPrimary":1]),"Require an explicit startup boolean")
+        try change("switch",["id":"main"])
+        let promoted = try change("primary",["id":b])
+        check(promoted.primary == b && promoted.active == "main" && promoted.openPrimary && !store.main,
+              "Selecting a primary keeps the current viewer")
+        check(store.key("shelfUnified") == "shelfUnified" && defaults.data(forKey:store.key("shelfUnified")) == original,
+              "A promotion does not rename the original library")
+        store = ProfileStore(defaults)
+        check(store.id == b && store.main && store.key("shelfUnified") == remaining && store.archiveForImport() == "{}",
+              "Launch into the preferred namespace without importing another profile")
+        try change("startup",["openPrimary":false])
+        try change("switch",["id":"main"])
+        store = ProfileStore(defaults)
+        check(store.id == "main" && !store.main,"Last used can differ from primary")
+        refused(try request("delete",["id":b,"confirm":true]),"Protect newly selected primary")
+        refused(try request("reset",["id":"main"]),"Reset needs explicit confirmation")
+        defaults.set("reference",forKey:"profile.main.account.v1")
+        var removed = [String]()
+        store.beforeRemoving = { _,_ in throw NSError(domain:"preflight",code:1) }
+        do {
+            try change("delete",["id":"main","confirm":true])
+            check(false,"Preflight failure must stop removal")
+        } catch {
+            check(store.id == "main" && defaults.data(forKey:"shelfUnified") == original &&
+                  defaults.string(forKey:"profile.main.account.v1") == "reference","Preflight failure preserves the library and account")
+        }
+        store.beforeRemoving = nil
+        store.afterRemoving = { ids,_ in removed += ids }
+        let deleted = try change("delete",["id":"main","confirm":true])
+        check(deleted.active == b && removed == ["main"] && !deleted.profiles.contains(where:{$0.id=="main"}),
+              "Removing the active original profile selects the new primary")
+        check((keys + ["profile.main.account.v1"]).allSatisfy{defaults.object(forKey:$0)==nil} &&
+              defaults.data(forKey:remaining) != nil,"Removal clears only original profile keys")
+        store = ProfileStore(defaults)
+        check(store.id == b && store.key("shelfUnified") == remaining,"Launch without a legacy main row")
+        let otherID = deleted.profiles.last!.id
+        defaults.set("keep",forKey:"profile."+otherID+".assistant")
+        let fresh = try change("reset",["id":b,"confirm":true])
+        check(fresh.active != b && fresh.active == fresh.primary && fresh.profiles.first?.name == deleted.profiles.first?.name &&
+              defaults.object(forKey:remaining) == nil && defaults.string(forKey:"profile."+otherID+".assistant")=="keep",
+              "Reset renews the primary identity and preserves other viewers")
+        let staleIDs = fresh.profiles.map(\.id)
+        let single = try change("reset",["id":otherID,"confirm":true])
+        check(single.active == fresh.active && single.profiles.last?.id != otherID &&
+              defaults.object(forKey:"profile."+otherID+".assistant")==nil,"Resetting an inactive viewer leaves the current session intact")
+        let ids = single.profiles.map(\.id)
+        refused(try request("resetDevice",["ids":ids,"confirm":true]),"All-device reset needs a second confirmation")
+        refused(try request("resetDevice",["ids":staleIDs,"confirm":true,"confirmation":"RESET"]),"Reject a stale device roster")
+        defaults.set(false,forKey:"showNekoMenu")
+        defaults.set("keep-installation",forKey:"mika.installation.v1")
+        defaults.set("keep-update",forKey:"SUFeedURL")
+        defaults.set("old",forKey:"profile."+single.active+".shelfUnified")
+        let clean = try change("resetDevice",["ids":ids,"confirm":true,"confirmation":"RESET"])
+        check(clean.profiles.count == 1 && clean.primary == clean.active && !ids.contains(clean.active) &&
+              !clean.openPrimary && store.startingData("shelfUnified") == "{}","Start over with one clean local profile")
+        check(defaults.object(forKey:"showNekoMenu")==nil && defaults.string(forKey:"mika.installation.v1")=="keep-installation" &&
+              defaults.string(forKey:"SUFeedURL")=="keep-update" && defaults.string(forKey:"other.key")=="sin cambios",
+              "Reset clears device preferences while preserving update integrity, quota and unrelated keys")
+        check(defaults.data(forKey:"profiles.v1") == defaults.data(forKey:"profiles.v1.backup") &&
+              ProfileStore(defaults).snapshot() == store.snapshot(),"Both restored indexes agree after reset")
+        store.adoptIfAutomatic(identity:["name":"New arrival","avatar":1,"color":2])
+        check(store.activeName=="New arrival","Fresh UUID profile supports automatic identity adoption")
         print("Profile tests passed",total)
     }
 }

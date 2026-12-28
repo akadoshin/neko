@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 // This suite only targets the local development Worker. Two independent app
 // installations share a one-time account and use real, temporary Keychain items.
@@ -201,6 +202,84 @@ import Foundation
         try expect(try await call(mac,"pull",profile:partner)["remote"] as? [String:String] == newer,
                    "Updates follow stable member regardless of local ID")
         try expect(try await call(mac,"pull")["remote"] as? [String:String] == snapshot,"Member updates stay separate")
+
+        // Use a third, disposable installation. Only its private namespace is
+        // reset. The two existing devices must keep both members and libraries.
+        func checkDeviceReset() async throws {
+            let namespace = run + ".reset"
+            let suite = UserDefaults(suiteName:namespace)!
+            let directory = root.appendingPathComponent("reset",isDirectory:true)
+            let device = NekoAccount(defaults:suite,url:endpoint,directory:directory,service:namespace)
+            var slots = [String]()
+            func item(_ slot: String) -> CFDictionary {
+                [kSecClass as String:kSecClassGenericPassword, kSecAttrService as String:namespace,
+                 kSecAttrAccount as String:slot, kSecAttrSynchronizable as String:false] as CFDictionary
+            }
+            defer {
+                for id in slots { _ = SecItemDelete(item(id)) }
+                suite.removePersistentDomain(forName:namespace)
+                try? FileManager.default.removeItem(at:directory)
+            }
+            let book = ProfileStore(suite)
+            let linked = try await call(device,"selectMember",["key":householdKey,"memberID":"main"])
+            book.adoptIfAutomatic(identity:linked["member"] as! [String:Any])
+            let imported = try await device.importMembers(profiles:book,current:{true})
+            guard imported["added"] as? Int == 1,
+                  let members = try await call(device,"members")["members"] as? [[String:Any]],
+                  let second = members.last?["localProfileID"] as? String else { throw Failure("Missing linked member") }
+            let ids = ["main",second]
+            for (local,remote,revision) in [("main",snapshot,1),(second,newer,2)] {
+                let ref = "profile."+local+".account.v1"
+                guard let slot = suite.dictionary(forKey:ref)?["slot"] as? String else { throw Failure("Missing slot") }
+                slots.append(slot)
+                try expect(SecItemCopyMatching(item(slot),nil) == errSecSuccess,"Temporary key exists before reset")
+                try expect(try await call(device,"pull",profile:local)["remote"] as? [String:String] == remote,
+                           "Each local profile starts with the correct remote library")
+                try await call(device,"accept",["revision":revision],profile:local)
+                try expect(FileManager.default.fileExists(atPath:directory.appendingPathComponent(slot+".base").path),
+                           "Each linked member has an encrypted sync baseline")
+                suite.set(try JSONSerialization.data(withJSONObject:remote),
+                          forKey:local == "main" ? "shelfUnified" : "profile."+local+".shelfUnified")
+            }
+            try book.change(#"{"action":"primary","id":"\#(second)","active":"main"}"#)
+            try expect(book.id == "main" && !book.main,"Choosing a primary profile leaves the current viewer in place")
+            let relaunched = ProfileStore(suite)
+            try expect(relaunched.id == second && relaunched.main,"Next launch honors the local primary")
+            let ownerStatus = try await call(device,"status")
+            let otherStatus = try await call(device,"status",profile:second)
+            try expect(ownerStatus["memberID"] as? String == "main" && otherStatus["memberID"] as? String == partnerID,
+                       "Promotion preserves cloud membership")
+            relaunched.beforeRemoving = { try device.prepareLocalRemoval($0, wholeDevice:$1) }
+            relaunched.afterRemoving = { _,_ in device.cleanDetachedKeys() }
+            let reset: [String:Any] = ["action":"resetDevice","active":second,"ids":ids,"confirm":true,"confirmation":"RESET"]
+            try relaunched.change(String(decoding:JSONSerialization.data(withJSONObject:reset),as:UTF8.self))
+            device.reset()
+            let fresh = ProfileStore(suite)
+            try expect(fresh.main && !ids.contains(fresh.id) && fresh.id == relaunched.id,
+                       "Reset opens a new local identity that survives relaunch")
+            try expect(fresh.startingData("shelfUnified") == "{}" && suite.data(forKey:"shelfUnified") == nil &&
+                       suite.data(forKey:"profile."+second+".shelfUnified") == nil,"No old local library survives")
+            for id in ids + [fresh.id] {
+                let status = try await call(device,"status",profile:id)
+                try expect(status["linked"] as? Bool == false && status["cleanupPending"] == nil &&
+                           status["sources"] as? [String] == [],"Reset removes all local bindings and sign-in shortcuts")
+                try await call(device,"pull",profile:id,error:"missing")
+            }
+            for slot in slots {
+                try expect(SecItemCopyMatching(item(slot),nil) == errSecItemNotFound,"Retired temporary key was deleted")
+                try expect(!FileManager.default.fileExists(atPath:directory.appendingPathComponent(slot+".base").path),
+                           "Retired encrypted baseline was deleted")
+            }
+            let remoteMembers = try await call(phone,"members")
+            let remoteIDs = (remoteMembers["members"] as? [[String:Any]])?.compactMap { $0["id"] as? String }
+            try expect(remoteIDs == ["main",partnerID] && remoteMembers["rosterRevision"] as? Int == 3,
+                       "A local reset never changes the cloud roster")
+            try expect(try await call(mac,"pull")["remote"] as? [String:String] == snapshot,
+                       "Original member's library remains on the other Mac")
+            try expect(try await call(phone,"pull")["remote"] as? [String:String] == newer,
+                       "Promoted member's library remains on the phone")
+        }
+        try await checkDeviceReset()
 
         guard let left = try mac.duoCredentials(profile:"main"), let right = try phone.duoCredentials(profile:"main"),
               let same = try mac.duoCredentials(profile:partner) else { throw Failure("Authenticated Duo credentials") }

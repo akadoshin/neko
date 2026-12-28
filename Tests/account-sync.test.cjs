@@ -190,6 +190,21 @@ test('Guest unlock is explicit and does not establish a sync link or schedule a 
   assert.deepEqual(d.calls,['status','unlock','unlock'])
   assert.equal(d.account.status.linked,false)
 })
+test('Retired keys require an explicit cleanup request, independent of the active profile',async()=>{
+  let blocked=true
+  const d=await device(local(),{rev:0,value:null},{linked:false,before:m=>{
+    if(m.action==='cleanupKeys')assert.equal(m.confirm,true)
+    return {ok:true,linked:false,cleanupPending:blocked}
+  }})
+  assert.equal(d.account.status.cleanupPending,true)
+  assert.deepEqual(d.calls,['status'])
+  assert.equal(await d.account.run('cleanupKeys',{confirm:true}),false)
+  assert.equal(d.account.status.locked,false)
+  blocked=false
+  assert.equal(await d.account.run('cleanupKeys',{confirm:true}),true)
+  assert.equal(d.account.status.cleanupPending,false)
+  assert.deepEqual(d.calls,['status','cleanupKeys','cleanupKeys'])
+})
 test('Two devices create, merge, delete and converge without writes on reads',async()=>{
   const remote={rev:0,value:null}
   const first=local({saved:[show('uno')],history:[ep(80,10)]}),second=local({saved:[show('dos')]})

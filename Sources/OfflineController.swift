@@ -24,6 +24,7 @@ private final class DownloadsPanel:NSPanel {
         for store in shelves.values {store.prioritizePlayback(playbackBusy || limitedNetwork)}
     }
     private weak var browser:Browser?
+    private var cleanupWarning=false
 #if os(macOS)
     private(set) var panel:NSPanel?
 #else
@@ -47,17 +48,24 @@ private final class DownloadsPanel:NSPanel {
     }
     func attach(_ b:Browser){
         browser=b
+        b.prepareDownloadsRemoval={ [root] ids,all in
+            try OfflineShelf.removeData(root:root,profiles:ids,all:all,checkOnly:true)
+        }
         b.onOffline={ [weak self] event,data in self?.receive(event,data) }
         if b.ready {receive("sync",nil)}
     }
-    private func select(_ id:String){
-        if shelf?.profile==id {return}
+    private func deselect(){
         hide()
         #if os(macOS)
         panel?.contentView=nil;panel=nil
         #endif
         shelf?.stopPlaying()
-        shelf=nil;lease="";proposal=nil;error=""
+        browser?.offline.revoke()
+        shelf=nil;lease="";proposal=nil;error="";name=""
+    }
+    private func select(_ id:String){
+        if shelf?.profile==id {return}
+        deselect()
         do {
             let store=try shelves[id] ?? OfflineShelf(root:root,profile:id)
             store.onChange={ [weak self,weak store] in
@@ -70,20 +78,34 @@ private final class DownloadsPanel:NSPanel {
             self.error=NekoLanguage.text("Couldn't open Downloads. Check the folder and free space.")
         }
     }
+    private func reportCleanup(){
+        guard cleanupWarning,let browser,browser.ready else{return}
+        cleanupWarning=false
+        browser.offlineEvent(["kind":"cleanupWarning"])
+    }
     private func sync(){
+        reportCleanup()
         guard let b=browser,let shelf,b.libraryProfile==shelf.profile else{return}
         name=b.libraryName
         b.offlineEvent(["kind":"index","items":shelf.clips.map(\.index),"prefer":shelf.preferLocal,"hasProgress":shelf.clips.contains{$0.seconds>0}])
     }
     private func receive(_ event:String,_ data:Any?){
         guard let b=browser else{return}
-        if event=="deleted" {
-            guard let id=data as? String,id != b.libraryProfile,id != "main",OfflineShelf.validProfile(id) else{return}
-            shelves.removeValue(forKey:id)?.shutdown()
-            let folder=root.appendingPathComponent(id,isDirectory:true)
-            if FileManager.default.fileExists(atPath:folder.path) {
-                do {try FileManager.default.trashItem(at:folder,resultingItemURL:nil)}
-                catch {shelf?.notice=NekoLanguage.text("Couldn't move the deleted profile's downloads to the Trash.")}
+        if event=="deleted" || event=="resetDevice" {
+            let all=event=="resetDevice"
+            guard let id=data as? String,OfflineShelf.validProfile(id),(id==b.libraryProfile)==all else{return}
+            let targets=all ? shelves.keys.filter{$0 != id} : [id]
+            for target in targets {
+                shelves.removeValue(forKey:target)?.shutdown(discarding:true)
+                if shelf?.profile==target {deselect()}
+            }
+            do {
+                try OfflineShelf.removeData(root:root,profiles:targets,all:all,keeping:b.libraryProfile)
+            } catch {
+                cleanupWarning=true
+                // A profile switch replaces the current web view. Report the
+                // failure after its successor boots, or on this view if idle.
+                Task { @MainActor [weak self] in self?.reportCleanup() }
             }
             return
         }

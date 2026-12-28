@@ -472,6 +472,11 @@
           row(accountState.linked?command(copy('Sync and recovery','Sincronización y recuperación'),()=>render('manage'),'shield','nj-quiet'):
             command(copy('Use a recovery key','Usar clave de recuperación'),()=>render('link'),'shield','nj-quiet'))
         }
+        if(!page&&accountState.cleanupPending){
+          body.append(hint(copy('Your local profiles were disconnected. Some unused keys are still in Keychain. Removing them may require system approval.',
+            'Los perfiles se desvincularon de este dispositivo. Quedan claves sin uso en el llavero. El sistema puede pedir permiso para eliminarlas.')))
+          row(command(copy('Remove unused keys','Eliminar claves sin uso'),()=>account.run('cleanupKeys',{confirm:true}),'clear','nj-quiet'))
+        }
         if(focus){
           const prompt=body.querySelector('strong')
           if(prompt)prompt.tabIndex=-1
@@ -480,7 +485,7 @@
         }
       }
       const update=info=>{
-        const position=[info.ready,info.linked,info.locked,info.household,info.memberID,info.sources,!info.ready&&!!info.code].join('-')
+        const position=[info.ready,info.linked,info.locked,info.household,info.memberID,info.sources,!!info.cleanupPending,!info.ready&&!!info.code].join('-')
         const last=info.updated?new Date(info.updated).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''
         section.dataset.linked=String(info.linked)
         label.textContent=profile()?.name||'Neko'

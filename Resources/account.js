@@ -317,8 +317,15 @@
             if(!checked||pendingSave||dirty)next=2800
             return result
           }
-          notify({linked:result.linked===true,locked:result.locked===true,household:result.household===true,
+          notify({linked:result.linked===true,locked:result.locked===true,household:result.household===true,cleanupPending:result.cleanupPending===true,
             sources:result.sources||[],memberID:result.memberID,updated:result.updated||0,ready:true})
+          if(action==='cleanupKeys'){
+            notify({message:info.cleanupPending?
+              (globalThis.NekoLocale?.english?'Some old keys are still locked. You can try again.':'Quedan claves bloqueadas. Puedes volver a intentarlo.'):
+              (globalThis.NekoLocale?.english?'Old keys removed.':'Claves anteriores eliminadas.')})
+            next=1500
+            return !info.cleanupPending
+          }
           if(info.locked&&(info.linked||action==='unlock'))return false
           if(action==='unlock'){
             failures=0

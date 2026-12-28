@@ -203,6 +203,51 @@ import Foundation
         check(missing.clips.count==2 && !missing.notice.isEmpty,"Ignore files deleted outside Neko")
         try Data("índice ilegible".utf8).write(to:index,options:.atomic)
         check((try? OfflineShelf(root:root,profile:"main"))==nil && fm.fileExists(atPath:missing.file(second).path),"Keep videos if the index is no longer readable")
+        let retired=missing
+        let transferred=proposal("46")
+        retired.enqueue(transferred,url:slow)
+        try await until("Begin receiving a transfer before reset"){(retired.jobs.first?.bytes ?? 0)>0}
+        retired.current=second.id
+        retired.remember(second.id,seconds:11)
+        peer.setPreference(true)
+        let peerManifest=peer.directory.appendingPathComponent("index.json")
+        let otherBefore=try Data(contentsOf:peerManifest)
+        try OfflineShelf.removeData(root:root,profiles:["main"],checkOnly:true)
+        check(fm.fileExists(atPath:index.path) && !retired.jobs.isEmpty,"Preflight never cancels or changes files")
+        retired.shutdown(discarding:true)
+        try OfflineShelf.removeData(root:root,profiles:["main"])
+        retired.enqueue(transferred,url:slow)
+        try await Task.sleep(for:.milliseconds(140))
+        check(retired.current==nil && retired.clips.isEmpty && retired.jobs.isEmpty &&
+              !fm.fileExists(atPath:retired.directory.path),"Reset stops transfers and invalidates the original shelf")
+        check((try? Data(contentsOf:peerManifest))==otherBefore && fm.fileExists(atPath:source.path),
+              "Removing the original main slot preserves another profile and imported originals")
+
+        let linkID=UUID().uuidString.lowercased()
+        let alias=root.appendingPathComponent(linkID)
+        try fm.createSymbolicLink(at:alias,withDestinationURL:peer.directory)
+        check((try? OfflineShelf.removeData(root:root,profiles:[linkID],checkOnly:true))==nil,
+              "Refuse a profile folder symlink during preflight")
+        check((try? OfflineShelf.removeData(root:root,profiles:[linkID]))==nil &&
+              (try? Data(contentsOf:peerManifest))==otherBefore,"Refuse to unlink files through a replaced profile folder")
+        try fm.removeItem(at:alias)
+        check((try? OfflineShelf.removeData(root:root,profiles:["../main"]))==nil,"Reject invalid profile IDs for cleanup")
+        let unowned=peer.directory.appendingPathComponent("recording.mp4")
+        let pointer=peer.directory.appendingPathComponent(UUID().uuidString+".mp4")
+        let temporary=peer.directory.appendingPathComponent(".neko-"+UUID().uuidString+".mp4")
+        try Data([2,3,4]).write(to:unowned)
+        try fm.createSymbolicLink(at:pointer,withDestinationURL:source)
+        try Data([5,6,7]).write(to:temporary)
+        let replacement=try OfflineShelf(root:root,profile:UUID().uuidString.lowercased())
+        replacement.setPreference(true)
+        peer.shutdown(discarding:true)
+        try OfflineShelf.removeData(root:root,profiles:[],all:true,keeping:replacement.profile)
+        check(!fm.fileExists(atPath:peerManifest.path) && !fm.fileExists(atPath:temporary.path),
+              "Device cleanup removes abandoned manifests and partial downloads")
+        check(fm.fileExists(atPath:replacement.directory.appendingPathComponent("index.json").path) &&
+              fm.fileExists(atPath:unowned.path) && fm.fileExists(atPath:pointer.path) && fm.fileExists(atPath:source.path),
+              "Device cleanup leaves fresh profiles, unrelated files, symlinks and originals intact")
+        replacement.shutdown()
         print("OfflineShelf · \(passed) checks passed")
     }
 }

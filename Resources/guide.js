@@ -37,12 +37,28 @@
     [uiText('Movimiento y transiciones de la interfaz del perfil activo')],'motion')
   guide('ratingsOnline',/\b(?:notas de internet|valoraciones|resenas (?:en linea|en internet)|consultas a imdb)\b/,'settings',
     [uiText('Valoraciones en internet')],[uiText('Consulta de notas y reseñas externas'),uiText('IMDb · primera consulta de unos 15 MB')],'ratingsOnline')
+  guide('resetDevice',/\b(?:restable[cz]\w*|reinici\w*|resete\w*) (?:mi |la app de )?neko\b|\b(?:restable[cz]\w*|reinici\w*|borr\w*|resete\w*|elimin\w*) (?:todos (?:los|mis) perfiles|todo(?: en neko)?$|todos los datos de neko)\b|\bempezar de cero (?:con|en) neko\b/,'manage',
+    [en?'Reset Neko on this device':'Restablecer Neko en este dispositivo'],
+    [en?'This removes all local profiles, downloads and settings after you type RESET and confirm':'Se borran todos los perfiles, descargas y ajustes locales al escribir BORRAR y confirmar',
+      en?'Cloud accounts remain available if you keep the recovery keys or access on another device':'Para volver a las cuentas en la nube, guarda las claves de recuperación o conserva el acceso en otro dispositivo'])
+  guide('resetProfile',/\b(?:restable[cz]\w*|reinici\w*|resete\w*|empezar de cero)\b.*\bperfil\b/,'manage',
+    [en?'Edit profiles':'Editar perfiles',en?'Reset profile':'Restablecer perfil'],
+    [en?'Choose the profile to start over with its current name, avatar and color':'Elige el perfil para empezar de cero con el mismo nombre, avatar y color',
+      en?'Confirming removes its local data and downloads and disconnects its cloud account':'Al confirmar se borran sus datos y descargas locales y se desconecta su cuenta en la nube'])
+  guide('deleteProfile',/\b(?:borr\w*|elimin\w*)\b.*\bperfil\b/,'manage',[en?'Edit profiles':'Editar perfiles',uiText('Eliminar perfil')],
+    [en?'To delete the primary profile, first choose another with Change primary':'Para eliminar el perfil principal, primero elige otro con Cambiar principal',
+      en?'Deletion is permanent on this device. Keep the recovery key for any linked account':'El borrado local es irreversible. Guarda la clave de recuperación de la cuenta vinculada'])
+  guide('startupProfile',/\b(?:perfil\w*.*(?:al |cuando )(?:abri\w*|inici\w*)|(?:al abrir|al iniciar).*perfil|ultimo perfil|ultimo usado)\b/,'manage',
+    [en?'When Neko opens':'Al abrir Neko'],
+    [en?'With two or more profiles, choose Primary or Last used on this device':'Con dos o más perfiles, elige Principal o Último usado en este dispositivo'])
+  guide('primaryProfile',/\bperfil (?:principal|predeterminado|por defecto)|\b(?:poner|hacer|elegir) (?:\w+ )*como principal\b/,'manage',
+    [en?'Change primary':'Cambiar principal'],
+    [en?'With two or more profiles, choose the avatar you want to open on this device':'Si tienes dos o más perfiles, elige el avatar que quieres abrir al iniciar Neko en este dispositivo',
+      en?'Your current session, account and libraries stay separate':'El perfil en uso no cambia y cada biblioteca conserva sus datos'])
   guide('createProfile',/\b(?:crear|creo|agregar|agrego|anad\w*|anado|nuevo)\b.*\bperfil\b/,'manage',[uiText('Crear perfil')],
     [uiText('Nuevo perfil con nombre, avatar y color'),uiText('Hasta ocho perfiles en este Mac')])
   guide('editProfile',/\b(?:avatar|color de neko|color de mi perfil|nombre (?:de|del) (?:mi )?perfil|editar mi perfil)\b/,'profile',
     [uiText('Editar perfil')],[uiText('Edición de nombre, avatar y color del perfil activo'),uiText('Guardar cambios al terminar')])
-  guide('deleteProfile',/\b(?:borr\w*|elimin\w*)\b.*\bperfil\b/,'manage',[uiText('Editar perfil'),uiText('Eliminar perfil')],
-    [uiText('Eliminación de un perfil secundario desde otro perfil'),uiText('El perfil principal se conserva. El borrado de lista, progreso, ajustes y chat es irreversible')])
   guide('switchProfile',/\b(?:otro perfil|perfiles|cambi\w* (?:de |el |mi )?perfil)\b/,'manage',[uiText('Cambiar perfil')],
     [uiText('Selección del avatar para cambiar de perfil'),uiText('Listas, progreso, ajustes y conversaciones independientes')])
   guide('avoid',/\b(?:evitar|excluir|bloquear|ocultar|no me recomiende\w*|dejar de (?:ver|recibir))\b.*\b(?:generos?|recomendaciones|terror|drama|romance)\b/,'profile',
@@ -103,9 +119,13 @@
     rotate:/\b(?:featured (?:titles|shows|banner)|home (?:banner|carousel)|rotating banners?)\b/,
     motion:/\b(?:animations?|transitions?|reduce motion|motion settings)\b/,
     ratingsOnline:/\b(?:online (?:reviews?|ratings?|scores?)|external ratings?|imdb (?:scores?|reviews?|ratings?)|ratings? from imdb)\b/,
+    resetDevice:/\b(?:reset|wipe) neko\b|\b(?:reset|wipe|erase|remove|delete) (?:everything|all (?:my |local )?profiles|all (?:local )?data)\b|\bstart (?:fresh|over) (?:in|with) neko\b/,
+    resetProfile:/\b(?:reset|start over|start fresh)\b.*\bprofile\b/,
+    deleteProfile:/\b(?:delete|remove|erase)\b.*\bprofiles?\b/,
+    startupProfile:/\b(?:last (?:used )?profile|profile.*(?:at (?:launch|startup)|when (?:i open|neko starts|neko opens))|(?:start|open) neko with)\b/,
+    primaryProfile:/\b(?:(?:main|primary|default) profile|profile (?:the )?(?:main|primary|default))\b/,
     createProfile:/\b(?:make|add|create|set up|new)\b.*\bprofiles?\b/,
     editProfile:/\b(?:avatar|profile (?:name|colou?r|picture|icon)|(?:rename|edit) (?:my |a |the )?profile|(?:name|colou?r) of my profile)\b/,
-    deleteProfile:/\b(?:delete|remove|erase)\b.*\bprofiles?\b/,
     switchProfile:/\b(?:switch|change|select|use|choose) (?:to |an? |my )?(?:another |different )?profiles?\b/,
     avoid:/\b(?:avoid|hide|block|exclude|stop (?:seeing|recommending))\b.*\b(?:genres?|horror|romance|drama|recommendations?)\b/,
     prefer:/\b(?:my genres?|favou?rite genres?|genre preferences|anime preferences|my tastes?|preferred genres?)\b/,
@@ -141,7 +161,7 @@
 
   const helpRequest=/\b(?:como|donde|cuando|puedo|se puede|por que|quiero|necesito|que formatos|que atajo|me ayudas|es posible|no encuentro|no consigo|no me deja|no funciona)\b/
   const purpose=/\b(?:como (?:puedo |hago (?:para |que )?|le hago para )?|donde (?:se |puedo |esta |estan )?|quiero |necesito |me ayudas a |puedo |es posible |para que sirven? )/
-  const operation=/\b(?:activ\w*|desactiv\w*|encend\w*|apag\w*|configur\w*|cambi\w*|ajust\w*|pon\w*|pongo|edit\w*|redu\w*|ahorr\w*|quit\w*|elimin\w*|borr\w*|cre[ao]\w*|agreg\w*|anad\w*|guard\w*|record\w*|eleg\w*|evit\w*|bloque\w*|exclu\w*|ocult\w*|prioriz\w*|personaliz\w*|precarg\w*|dej\w* de|automati\w*|menos datos|no me recomiende\w*|consumo de datos|servir|sirven?)\b/
+  const operation=/\b(?:restable[cz]\w*|reinici\w*|resete\w*|empezar de cero|hacer|abrir|usar|iniciar|activ\w*|desactiv\w*|encend\w*|apag\w*|configur\w*|cambi\w*|ajust\w*|pon\w*|pongo|edit\w*|redu\w*|ahorr\w*|quit\w*|elimin\w*|borr\w*|cre[ao]\w*|agreg\w*|anad\w*|guard\w*|record\w*|eleg\w*|evit\w*|bloque\w*|exclu\w*|ocult\w*|prioriz\w*|personaliz\w*|precarg\w*|dej\w* de|automati\w*|menos datos|no me recomiende\w*|consumo de datos|servir|sirven?)\b/
   function resolve(message){
     if(typeof message!=='string'||/[«»“”"]/.test(message))return
     const q=message.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[¿?¡!,.]/g,' ').replace(/\s+/g,' ').trim()

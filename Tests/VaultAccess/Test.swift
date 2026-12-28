@@ -223,6 +223,41 @@ struct VaultAccessChecks {
         try expect(Vault.items[created]?.count == 32 && !account.locked(profile: "other"),
                    "Explicit guest approval creates an installation credential")
         try await expectMika("other", .invalid)
+
+        let firstID = UUID().uuidString, secondID = UUID().uuidString
+        defaults.set(firstID, forKey:ref)
+        defaults.set(secondID, forKey:"profile.other.account.v1")
+        Vault.items[firstID] = Data(repeating: 1,count:32)
+        Vault.items[secondID] = Data(repeating: 2,count:32)
+        let base = directory.appendingPathComponent(firstID + ".base")
+        try Data([1,2,3]).write(to:base)
+        try account.prepareLocalRemoval(["main"],wholeDevice:false)
+        account.cleanDetachedKeys()
+        try expect(Vault.items[firstID] != nil && FileManager.default.fileExists(atPath:base.path),
+                   "A staged removal cannot clean a still-linked account")
+        try account.prepareLocalRemoval(["main"],wholeDevice:false)
+        defaults.removeObject(forKey:ref)
+        Vault.errors["discard"] = errSecInteractionNotAllowed
+        Vault.calls.removeAll()
+        account.cleanDetachedKeys()
+        try expect(Vault.calls.map(\.operation)==["discard"] && !FileManager.default.fileExists(atPath:base.path),
+                   "Local reset removes the old baseline without an interactive Keychain lookup")
+        let paused = try await call("status")
+        try expect(paused["cleanupPending"] as? Bool == true && paused["linked"] as? Bool == false,
+                   "A locked orphan leaves an actionable cleanup notice and no account link")
+        try await call("cleanupKeys",error:"invalid")
+        Vault.errors["forget"] = errSecUserCanceled
+        func retry() async -> [String:Any] {
+            await account.handle(["action":"cleanupKeys","confirm":true], profile:"main") { true }
+        }
+        let denied = await retry()
+        try expect(denied["cleanupPending"] as? Bool == true && Vault.items[firstID] != nil,
+                   "Cancellation keeps cleanup available")
+        Vault.errors.removeAll()
+        let result = await retry()
+        try expect(result["cleanupPending"] == nil && Vault.items[firstID] == nil &&
+                   Vault.items[secondID] != nil && Vault.items[created] != nil,
+                   "Explicit retry removes only the disconnected credential")
     }
 
     static func main() async {

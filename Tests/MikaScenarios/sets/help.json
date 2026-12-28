@@ -31,7 +31,7 @@
 {"id":"g030","topic":"Perfiles e identidad","q":"¿Dónde se edita el nombre de mi perfil?","view":"guide","route":"guide","has":["editar perfil","abrir"],"max":0},
 {"id":"g031","topic":"Perfiles e identidad","q":"Quiero cambiar el color de Neko","view":"guide","route":"guide","has":["editar perfil","abrir"],"max":0},
 {"id":"g032","topic":"Perfiles e identidad","q":"¿Cómo elimino un perfil que ya no uso?","view":"guide","route":"guide","has":["eliminar perfil","abrir"],"max":0},
-{"id":"g033","topic":"Perfiles e identidad","q":"¿Cómo puedo borrar el perfil principal?","view":"guide","route":"guide","has":["principal se conserva","abrir"],"max":0},
+{"id":"g033","topic":"Perfiles e identidad","q":"¿Cómo puedo borrar el perfil principal?","view":"guide","route":"guide","has":["cambiar principal","abrir"],"max":0},
 {"id":"g034","topic":"Privacidad y preferencias","q":"¿Cómo configuro mis géneros favoritos?","view":"guide","route":"guide","has":["priorizar","abrir"],"max":0,"shot":true},
 {"id":"g035","topic":"Privacidad y preferencias","q":"¿Dónde puedo editar mis gustos?","view":"guide","route":"guide","has":["editar generos","abrir"],"max":0},
 {"id":"g036","topic":"Privacidad y preferencias","q":"¿Cómo hago para evitar el terror en las recomendaciones?","view":"guide","route":"guide","has":["evitar","abrir"],"max":0},

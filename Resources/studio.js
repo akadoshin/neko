@@ -6,6 +6,8 @@
   function create(api){
     const {el,btn,icon,state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,quick}=api
     let book=globalThis.profileBook||defaultBook
+    const copy=(es,en)=>globalThis.NekoLocale?.english?en:es
+    const primaryID=()=>book.primary||'main'
     const profile=()=>book.profiles.find(row=>row.id===book.active)||book.profiles[0]
     const call=(key,value)=>Promise.resolve().then(()=>window.webkit.messageHandlers[key].postMessage({
       profileID:book.active,session:globalThis.nekoSession,value
@@ -194,6 +196,7 @@
       cancel()
       editFromList=to==='edit'&&tab==='manage'
       tab=to;editing=person
+      delete dialog.dataset.review
       dialog.dataset.page=to
       dialog.setAttribute('aria-label',({profile:uiText('Mi perfil'),chat:uiText('Mika · Asistente'),manage:uiText('Administrar perfiles'),edit:person?uiText('Editar perfil'):uiText('Crear perfil')})[to])
       side()
@@ -227,12 +230,13 @@
     function back(){
       if(!layer||locked)return
       if(dialog.classList.contains('thinking')){stop();return}
+      if(dialog.dataset.review){pane.querySelector('.ns-removal .ns-quiet')?.click();return}
       if(tab==='edit')go(!editFromList&&editing?.id===book.active?'profile':'manage')
       else if(tab==='profile'&&pane.querySelector('.ns-edit-genres[aria-expanded=true]'))pane.querySelector('.ns-edit-genres').click()
-      else if(tab==='manage'&&pane.querySelector('.ns-edit-mode[aria-pressed=true]'))pane.querySelector('.ns-edit-mode').click()
+      else if(tab==='manage'&&pane.querySelector('.ns-house-actions [aria-pressed=true]'))pane.querySelector('.ns-house-actions [aria-pressed=true]').click()
       else close()
     }
-    async function change(data){
+    async function change(data,after){
       if(locked||!layer)return
       locked=true
       dialog.inert=true
@@ -249,7 +253,19 @@
         brand()
         dirty=true
         dialog.inert=false
-        go(!editFromList&&data.id===book.active?'profile':'manage')
+        if(['reset','delete'].includes(data.action))window.dispatchEvent(new Event('nekoProfilesRemoved'))
+        if(after)after()
+        else if(['startup','primary'].includes(data.action)){
+          go('manage')
+          const target=data.action==='primary'?'.ns-set-main':'.ns-startup [aria-pressed=true]'
+          pane.querySelector(target)?.focus()
+        }else go(!editFromList&&data.id===book.active?'profile':'manage')
+        const tip=pane.querySelector('.ns-chooser [role=status]')
+        if(tip){
+          if(data.action==='primary')tip.textContent=copy('Al abrir Neko en este dispositivo se iniciará el perfil de ','When Neko starts on this device, it will open the profile of ')+book.profiles.find(row=>row.id===primaryID()).name+'.'
+          if(data.action==='reset')tip.textContent=copy('Perfil restablecido. Podrás configurarlo al entrar.','Profile reset. Set it up the next time you use it.')
+          if(data.action==='delete')tip.textContent=copy('Perfil eliminado de este dispositivo.','Profile deleted from this device.')
+        }
       }catch(error){
         locked=false
         const msg=pane.querySelector('.ns-error')||el('div','ns-error')
@@ -257,14 +273,13 @@
         msg.textContent=String(error?.message||error||uiText('No se pudo guardar el perfil.')).replace(/^Error:\s*/,'')
         if(!msg.parentNode)pane.prepend(msg)
         dialog.inert=false
-        pane.querySelector('.ns-name,.ns-switch,.ns-face')?.focus({preventScroll:true})
+        pane.querySelector('.ns-removal .ns-quiet,.ns-name,.ns-switch,.ns-face')?.focus({preventScroll:true})
         msg.scrollIntoView({block:'nearest'})
       }finally{
         if(dialog&&!locked){dialog.inert=false;dialog.removeAttribute('aria-busy')}
       }
     }
     function manage(){
-      const copy=(es,en)=>globalThis.NekoLocale?.english?en:es
       const wrap=el('div','ns-chooser')
       const heading=el('h2','')
       heading.id='ns-who'
@@ -272,17 +287,22 @@
       grid.setAttribute('role','group')
       grid.setAttribute('aria-labelledby',heading.id)
       const actions=el('div','ns-house-actions')
-      let modifying=false
-      const mode=btn('ns-edit-mode','',event=>{
-        modifying=!modifying
+      let mode='view'
+      function selectMode(next,event){
+        mode=next===mode?'view':next
         paint()
-        if(modifying&&!event.detail)grid.querySelector('.ns-face')?.focus()
-      })
-      actions.append(mode)
+        if(mode!=='view'&&!event.detail)grid.querySelector('.ns-face')?.focus()
+      }
+      const edit=btn('ns-edit-mode','',event=>selectMode('edit',event))
+      const select=btn('ns-set-main','',event=>selectMode('primary',event))
+      actions.append(edit)
+      if(book.profiles.length>1)actions.append(select)
+      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Mi cuenta y dispositivos','My account & devices'),()=>{close();api.openAccount()},'platforms',18))
       const choices=book.profiles.map(row=>{
         const own=row.id===book.active
         const pick=btn('ns-face',row.name,()=>{
-          if(modifying)go('edit',row)
+          if(mode==='edit')go('edit',row)
+          else if(mode==='primary')change({action:'primary',id:row.id})
           else if(own)go('profile')
           else change({action:'switch',id:row.id})
         })
@@ -305,27 +325,122 @@
         add.prepend(ink)
         grid.append(add)
       }
-      if(api.openAccount)actions.append(btn('ns-house-sync',copy('Mi cuenta y dispositivos','My account & devices'),()=>{close();api.openAccount()},'platforms',18))
+      const tip=el('p','ns-muted')
+      tip.setAttribute('role','status')
+      const options=el('div','ns-startup')
+      const launch=copy('Al abrir Neko','When Neko opens')
+      options.setAttribute('role','group')
+      options.setAttribute('aria-label',launch)
+      options.append(el('strong','',launch))
+      for(const pinned of [true,false]){
+        const choice=btn(pinned?'ns-start-main':'ns-start-last',pinned?copy('Principal','Primary'):copy('Último usado','Last used'),()=>{
+          if(pinned!==!!book.openPrimary)change({action:'startup',openPrimary:pinned})
+        },pinned?'fullStar':'recent',15)
+        up(choice,pinned===!!book.openPrimary)
+        options.append(choice)
+      }
+      const reset=btn('ns-reset-device',copy('Restablecer Neko en este dispositivo','Reset Neko on this device'),()=>review('resetDevice',null,reset),'refresh',16)
       function paint(){
+        const choosing=mode==='primary',modifying=mode==='edit'
         grid.classList.toggle('ns-modifying',modifying)
-        heading.textContent=modifying?copy('¿A quién quieres editar?','Which profile do you want to edit?'):copy('¿Quién va a ver anime?','Who’s watching?')
-        const label=modifying?copy('Listo','Done'):copy('Editar perfiles','Edit profiles')
-        mode.setAttribute('aria-label',label)
-        up(mode,modifying)
-        mode.replaceChildren(icon(modifying?'check':'nib',18),el('span','',label))
+        const add=grid.querySelector('.ns-create')
+        if(add)add.hidden=choosing
+        edit.hidden=choosing
+        select.hidden=modifying
+        const account=actions.querySelector('.ns-house-sync')
+        if(account)account.hidden=mode!=='view'
+        options.hidden=mode!=='view'||choices.length<2
+        reset.hidden=mode!=='view'
+        heading.textContent=choosing?copy('¿Cuál será el principal?','Which profile should be primary?'):modifying?copy('¿A quién quieres editar?','Which profile do you want to edit?'):copy('¿Quién va a ver anime?','Who’s watching?')
+        tip.textContent=choosing?copy('Elige un perfil para abrirlo al iniciar Neko en este dispositivo. Seguirás usando tu perfil actual.','Choose a profile to open when Neko starts on this device. You’ll stay in your current profile for now.'):
+          modifying?copy('Elige un perfil para editarlo, restablecerlo o eliminarlo.','Choose a profile to edit, reset or delete.'):
+          copy('Cada perfil guarda su lista, su progreso y sus gustos. Cualquiera que use Neko en este dispositivo puede cambiar de perfil.','Each profile has its own list, progress and preferences. Anyone using Neko on this device can switch profiles.')
+        for(const [button,active,title,glyph] of [[edit,modifying,copy('Editar perfiles','Edit profiles'),'nib'],[select,choosing,copy('Cambiar principal','Change primary'),'fullStar']]){
+          const label=active?(choosing?uiText('Cancelar'):copy('Listo','Done')):title
+          button.setAttribute('aria-label',label)
+          up(button,active)
+          button.replaceChildren(icon(active?(choosing?'close':'check'):glyph,17),el('span','',label))
+        }
         for(const {pick,badge,caption,row,own} of choices){
-          const action=modifying?uiText('Editar perfil'):own?uiText('Mi perfil'):uiText('Cambiar perfil')
-          pick.title=action+' · '+row.name
+          const main=row.id===primaryID()
+          const action=choosing?copy('Hacer principal','Make primary'):modifying?uiText('Editar perfil'):own?uiText('Mi perfil'):uiText('Cambiar perfil')
+          const note=[main&&copy('Principal','Primary'),own&&uiText('En uso')].filter(Boolean).join(' · ')
+          pick.title=[action,row.name,note].filter(Boolean).join(' · ')
           pick.setAttribute('aria-label',pick.title)
           if(own)pick.setAttribute('aria-current','true')
+          pick.toggleAttribute('data-primary',main)
           badge.hidden=!modifying&&!own
           badge.replaceChildren(icon(modifying?'nib':'check',18))
-          caption.textContent=own?uiText('En uso'):''
+          caption.replaceChildren(...(main?[icon('fullStar',13),copy('Principal','Primary')]:[note]))
         }
       }
       paint()
-      wrap.append(heading,grid,actions,el('p','ns-muted',copy('Cada perfil guarda su lista, su progreso y sus gustos. Cualquiera que use Neko en este dispositivo puede cambiar de perfil.','Each profile has its own list, progress and preferences. Anyone using Neko on this device can switch profiles.')))
+      wrap.append(heading,grid,actions,tip,options,reset)
       pane.append(wrap)
+    }
+
+    // Present the exact scope before constructing a destructive bridge request.
+    // Keep an in-progress edit intact if the user returns to it.
+    function review(action,person,trigger){
+      const all=action==='resetDevice',remove=action==='delete'
+      const view=el('section','ns-removal')
+      const title=all?copy('¿Restablecer Neko?','Reset Neko?'):
+        remove?copy('¿Eliminar este perfil?','Delete this profile?'):copy('¿Restablecer este perfil?','Reset this profile?')
+      const previous=dialog.getAttribute('aria-label')
+      const offset=pane.scrollTop
+      const content=[...pane.childNodes]
+      const cancel=btn('ns-quiet',uiText('Cancelar'),()=>{
+        pane.replaceChildren(...content)
+        pane.scrollTop=offset
+        dialog.setAttribute('aria-label',previous)
+        delete dialog.dataset.review
+        trigger.focus({preventScroll:true})
+      })
+      dialog.dataset.review=action
+      dialog.setAttribute('aria-label',title)
+      const subject=el('div','ns-reset-subject')
+      if(all){
+        const group=el('div','ns-reset-faces')
+        for(const row of book.profiles)group.append(avatar(row,35))
+        subject.append(group,el('strong','',book.profiles.map(row=>row.name).join(' · ')))
+      }else subject.append(avatar(person,40),el('strong','',person.name))
+      profileTitle(view,copy('Solo en este dispositivo','Only on this device'),title)
+      view.append(subject)
+      const losses=all?copy('Se borrarán todos los perfiles, sus listas, historial, gustos, chats, descargas y ajustes locales. Neko volverá a la configuración inicial.','All profiles, lists, history, preferences, chats, downloads and local settings will be removed. Neko will return to initial setup.'):
+        copy('Se borrarán la lista, el historial, los gustos, el chat, las descargas y los ajustes locales de este perfil.','This profile’s list, history, preferences, chat, downloads and local settings will be removed.')
+      const statement=el('p','',losses)
+      if(!all&&!remove)statement.append(' '+copy('Conservarás su nombre, avatar y color.','Its name, avatar and color will stay the same.'))
+      if(remove&&person.id===book.active)statement.append(' '+copy('Pasarás al perfil principal.','You’ll switch to the primary profile.'))
+      const notice=el('div','ns-reset-warning')
+      notice.append(icon('shield',20),el('p','',copy('Las cuentas en la nube se conservan. Se desconectarán los perfiles afectados. Antes de continuar, guarda sus claves de recuperación o comprueba que tienes acceso en otro dispositivo.','Cloud accounts are preserved. Affected profiles will be disconnected. Before continuing, save their recovery keys or make sure you have access on another device.')))
+      view.append(statement,notice)
+      const message=el('div','ns-error')
+      message.setAttribute('role','alert')
+      const controls=el('div','ns-actions')
+      const keyword=copy('BORRAR','RESET')
+      const field=el('input','ns-name')
+      const confirm=btn('ns-danger ns-confirm-reset',all?copy('Borrar y reiniciar','Erase and restart'):remove?uiText('Eliminar perfil'):copy('Restablecer perfil','Reset profile'),()=>{
+        if(all&&field.value.trim()!==keyword)return
+        change(all?{action,ids:book.profiles.map(row=>row.id),confirm:true,confirmation:'RESET'}:{action,id:person.id,confirm:true})
+      },all||remove?'clear':'refresh',17)
+      if(all){
+        const label=el('label','ns-reset-label',copy('Escribe BORRAR para confirmar. Esta acción es irreversible.','Type RESET to confirm. This action cannot be undone.'))
+        field.id=label.htmlFor='ns-reset-word'
+        field.autocomplete='off'
+        field.autocapitalize='characters'
+        field.spellcheck=false
+        field.setAttribute('enterkeyhint','done')
+        field.setAttribute('autocorrect','off')
+        confirm.disabled=true
+        field.oninput=()=>{confirm.disabled=field.value.trim()!==keyword}
+        view.append(label,field)
+      }else view.append(el('p','ns-muted',copy('Esta acción es irreversible. Los otros perfiles se conservarán.','This action cannot be undone. Other profiles will be preserved.')))
+      controls.append(cancel,confirm)
+      view.append(message,controls)
+      pane.replaceChildren(view)
+      pane.scrollTop=0
+      view.tabIndex=-1
+      view.focus({preventScroll:true})
     }
     function editor(person){
       const owner=person?.id===book.active
@@ -393,17 +508,34 @@
         change({action:person?'edit':'create',id:person?.id,name,avatar:avatarIndex,color})
       }
       form.append(line,el('h3','',uiText('Elige tu avatar')),avatars,el('h3','',uiText('Color de Neko')),colors,actions)
-      if(person&&!owner&&person.id!=='main'){
-        const removal=el('div','ns-removal')
-        const ask=btn('ns-danger',uiText('Eliminar perfil'),()=>{
-          removal.replaceChildren(el('p','',uiText('Se borrarán los datos locales de ')+person.name+uiText(', incluidas las descargas y el chat. Si vinculaste una cuenta, guarda su clave antes. Al borrar el perfil perderás el acceso local, pero la copia en la nube seguirá disponible.')),
-            btn('ns-quiet',uiText('Conservar'),()=>{removal.replaceChildren(ask);ask.focus()}),btn('ns-danger',uiText('Eliminar definitivamente'),()=>change({action:'delete',id:person.id}),'clear',18))
-          removal.querySelector('.ns-quiet').focus({preventScroll:true})
-          removal.scrollIntoView({block:'nearest'})
-        },'clear',17)
-        removal.append(ask);form.append(removal)
-      }else if(person)form.append(el('p','ns-muted',person.id==='main'?uiText('Este es el perfil principal.'):uiText('Para eliminar este perfil, cambia primero a otro.')))
       pane.append(form)
+      if(!person)return
+      const tools=el('section','ns-local-tools')
+      function drawTools(){
+        const main=person.id===primaryID()
+        const row=el('div','ns-local-actions')
+        const note=el('p','ns-muted')
+        const reset=btn('ns-reset-profile',copy('Restablecer perfil','Reset profile'),()=>review('reset',person,reset),'refresh',16)
+        if(!main){
+          const make=btn('ns-make-primary',copy('Hacer principal','Make primary'),()=>change({action:'primary',id:person.id},()=>{
+            drawTools()
+            tools.querySelector('.ns-current-primary').focus({preventScroll:true})
+          }),'fullStar',16)
+          const remove=btn('ns-delete-profile',uiText('Eliminar perfil'),()=>review('delete',person,remove),'clear',16)
+          row.append(make,reset,remove)
+          note.textContent=copy('Si eliges este perfil como principal, se abrirá al iniciar Neko en este dispositivo.','Making this profile primary opens it when Neko starts on this device.')
+        }else{
+          const current=el('span','ns-current-primary')
+          current.tabIndex=-1
+          current.append(icon('fullStar',16),copy('Perfil principal','Primary profile'))
+          row.append(current,reset)
+          note.textContent=book.profiles.length>1?copy('Para eliminarlo, ve a Perfiles y elige otro en «Cambiar principal».','To delete it, go to Profiles and choose another under “Change primary”.'):
+            copy('Puedes empezar de cero con este perfil o crear otro en Perfiles.','Start fresh with this profile or create another in Profiles.')
+        }
+        tools.replaceChildren(row,note)
+      }
+      drawTools()
+      pane.append(tools)
     }
     function flush(){
       if(!dirty)return

@@ -214,6 +214,51 @@ private struct Failure: Error,CustomStringConvertible {
             fm.contentsEqual(atPath:video.path,andPath:shelf.file(savedCopy).path),"Identical automatic copy without opening the panel")
         try await send("automaticDownload",automatic)
         try check(try serverLog()=="GET\nGET\nGET\n" && shelf.clips.count==4,"Just one request for three attempts of the same episode")
+        try await send("screen","home")
+        func change(_ action:String,_ fields:[String:Any]) throws {
+            let request=fields.merging(["active":b.libraryProfile,"action":action]){_,v in v}
+            let data=try JSONSerialization.data(withJSONObject:request)
+            _=try b.changeProfile(String(decoding:data,as:UTF8.self))
+        }
+        try change("primary",["id":peer])
+        try check(b.libraryProfile=="main" && downloads.shelf===shelf && shelf.clips.count==4,
+                  "Changing the preferred profile keeps the active library intact")
+        let hold=root.appendingPathComponent("held")
+        try fm.moveItem(at:shelf.directory,to:hold)
+        try fm.createSymbolicLink(at:shelf.directory,withDestinationURL:hold)
+        let rejected=(try? change("delete",["id":"main","confirm":true]))==nil
+        try fm.removeItem(at:shelf.directory)
+        try fm.moveItem(at:hold,to:shelf.directory)
+        try check(rejected && b.libraryProfile=="main" && shelf.clips.count==4,
+                  "Unsafe storage fails before profile state changes")
+        try change("delete",["id":"main","confirm":true])
+        try await wait("Removing the active original profile opens the chosen primary"){
+            b.ready && b.libraryProfile==peer && downloads.shelf?.profile==peer
+        }
+        try check(!fm.fileExists(atPath:shelf.directory.path) && shelf.clips.isEmpty &&
+                  fm.fileExists(atPath:dest.path) && fm.fileExists(atPath:video.path),
+                  "Deletion removes internal copies but preserves imports and exports")
+        guard let second=downloads.shelf else{throw Failure("Missing second profile")}
+        second.setPreference(true)
+        try change("reset",["id":peer,"confirm":true])
+        try await wait("Reset opens a fresh shelf for the same display identity"){
+            b.ready && b.libraryProfile != peer && downloads.shelf?.profile==b.libraryProfile &&
+            downloads.shelf?.preferLocal==false && downloads.name=="Segundo perfil"
+        }
+        try check(!fm.fileExists(atPath:second.directory.path),"A reset removes the previous preference and index")
+        let resetID=b.libraryProfile
+        downloads.shelf?.setPreference(true)
+        try change("create",["name":"Otro perfil"])
+        try await wait("Create another profile before wiping the isolated device"){b.ready && b.libraryProfile != resetID}
+        let lastID=b.libraryProfile
+        downloads.shelf?.setPreference(true)
+        try change("resetDevice",["ids":[resetID,lastID],"confirm":true,"confirmation":"RESET"])
+        try await wait("Full reset opens an empty library for the fresh device profile"){
+            b.ready && ![resetID,lastID].contains(b.libraryProfile) && downloads.shelf?.profile==b.libraryProfile &&
+            downloads.shelf?.preferLocal==false
+        }
+        let retained=try fm.contentsOfDirectory(atPath:root.path)
+        try check(retained==[b.libraryProfile],"Full reset removes every old managed folder, including inactive shelves")
         print("OfflineUI · \(passed) checks passed")
     }
 

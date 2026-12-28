@@ -27,6 +27,16 @@ Only the chosen profile appears on the new device at first. **An approved device
 - To connect an existing local profile on a shared device, switch to it and choose **Use [name]’s account**. Select the matching profile or choose **Add my own profile** for a separate library.
 - **Sync and recovery → Sync now** sends pending changes. Exit the player and keep Neko in the foreground until sync finishes.
 
+### Primary profile and local reset
+
+Open **Profiles → Change primary** and select a viewer. The star marks this device’s primary profile. The checkmark marks the current viewer. The choice takes effect on the next launch and leaves each account, member ID and library in place. **When Neko opens → Last used** keeps the most recent viewer instead. Other devices can use different defaults.
+
+- **Edit profiles → Reset profile** keeps the display name and appearance, disconnects the local account link and restarts onboarding with an empty library. You can reset the only profile on the device.
+- **Edit profiles → Delete profile** removes the local viewer. Select a different primary before removing the current primary. Removing the active viewer switches to the primary.
+- **Reset Neko on this device** shows all affected profiles and asks you to type **RESET** in English or **BORRAR** in Spanish. It clears local profiles, preferences, chats, saved lists, progress and Neko-managed downloads. It creates one empty profile. Public catalog caches, update settings and the installation quota identifier remain in place.
+
+Before disconnecting, save a recovery key or verify access on another device. Local reset leaves the cloud account and other installations intact. Signing back in can restore synchronized items. If Keychain blocks cleanup, **My account & devices → Remove unused keys** retries deletion of disconnected items only.
+
 ### Paused Keychain access
 
 On Mac, a previous version may have stored the account key under an older application signature. If macOS requires approval, **My profile → Sync paused → Unlock and sync** lets you request access. Local viewing remains available if you decline. The next sync reconciles pending changes. A guest who uses online analysis can choose **Check** under Mika’s quota and then **Unlock**. The installation key and each linked profile use separate Keychain items.

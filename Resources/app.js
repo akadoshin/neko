@@ -111,6 +111,9 @@
   const localNeighbor=(item,n)=>copyOf(item,n)?.number||''
   const copyTitle=()=>copies.length?uiText('Descargas · ')+copies.length:uiText('Descargas')
   globalThis.nekoOffline=packet=>{
+    if(packet?.kind==='cleanupWarning')return alertUser(globalThis.NekoLocale?.english?
+      'Some downloads could not be removed. Check storage permissions and try again.':
+      'Quedaron descargas sin borrar. Revisa los permisos de almacenamiento e inténtalo de nuevo.')
     if(packet?.kind==='index'&&Array.isArray(packet.items)){
       copies=packet.items.filter(i=>i?.id&&pathOK(i)&&typeof i.number==='string')
       preferLocal=packet.prefer===true
@@ -4919,6 +4922,19 @@
       if(route==='saved')library()
       else if(route==='home')refreshPersonal()
     }
+  })
+  let notifiedCleanup=false
+  account?.subscribe?.(info=>{
+    if(info.cleanupPending&&!notifiedCleanup)alertUser(globalThis.NekoLocale?.english?
+      'Old keys are locked. Review My account & devices.':'Hay claves bloqueadas. Revisa Mi cuenta y dispositivos.')
+    notifiedCleanup=!!info.cleanupPending
+  })
+  window.addEventListener('nekoProfilesRemoved',()=>{
+    if(state.sharedBookmarks?.length){
+      const ids=new Set(globalThis.profileBook.profiles.map(p=>p.id))
+      state.sharedBookmarks=state.sharedBookmarks.filter(mark=>ids.has(mark.profile))
+    }
+    account?.run('status')
   })
   if(globalThis.NekoTogether){
     const allowed=item=>!!(item&&pathOK(item)&&item.slug.length<=180&&item.title&&

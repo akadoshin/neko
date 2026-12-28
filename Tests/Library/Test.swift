@@ -30,6 +30,9 @@ private final class OffscreenWindow:NSWindow {
                 case "home":
                     fixtures = ["mock.js","mock-home.js"]
                     cases = ["access.js","home.js"]
+                case "profiles", "profiles-en":
+                    fixtures = ["mock.js","mock-profiles.js",path+"locale.js"]
+                    cases = ["profiles.js"]
                 case "account":
                     fixtures = ["mock.js","mock-account.js",path+"locale.js",path+"account.js",path+"devices.js"]
                     cases = ["account.js"]
@@ -38,7 +41,8 @@ private final class OffscreenWindow:NSWindow {
                     cases = ["rails.js","news.js"]
                 }
                 let bundle=["catalog","routing","plan","icons","platforms","crunchy","grid","cinema","ratings","standby","taste","signals","starters","shortlist","avatars","scenes","knowledge","radar","guide","mika","curator","library","studio","welcome","tuning","home","explore-index","explore","typeahead","autocomplete","journal","shared-progress","watch","social","together","app"].map{path+$0+".js"}
-                let js=try (fixtures+bundle+cases).map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
+                let language=rails=="profiles-en" ? "globalThis.nekoLanguage='en';" : ""
+                let js=try language+(fixtures+bundle+cases).map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                 let cfg=WKWebViewConfiguration()
                 cfg.websiteDataStore = .nonPersistent()
                 let frame = rails=="desktop" ? NSRect(x:0,y:0,width:1440,height:950) : NSRect(x:0,y:0,width:860,height:550)

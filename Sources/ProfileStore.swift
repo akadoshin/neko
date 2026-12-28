@@ -12,16 +12,37 @@ import Foundation
     private struct Directory: Codable {
         var active: String
         var profiles: [Profile]
+        var primary: String
+        var openPrimary: Bool
+
+        init(first: Profile) {
+            active = first.id
+            primary = first.id
+            profiles = [first]
+            openPrimary = false
+        }
+
+        init(from decoder: Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            active = try box.decode(String.self, forKey:.active)
+            profiles = try box.decode([Profile].self, forKey:.profiles)
+            primary = try box.decodeIfPresent(String.self, forKey:.primary) ?? "main"
+            openPrimary = try box.decodeIfPresent(Bool.self, forKey:.openPrimary) ?? false
+        }
     }
 
     private struct Request: Decodable {
-        enum Action: String, Decodable { case create, edit, `switch`, delete }
+        enum Action: String, Decodable { case create, edit, `switch`, primary, startup, delete, reset, resetDevice }
         let action: Action
         let active: String
         let id: String?
         let name: String?
         let avatar: Int?
         let color: Int?
+        let openPrimary: Bool?
+        let confirm: Bool?
+        let confirmation: String?
+        let ids: [String]?
     }
 
     private struct Failure: LocalizedError {
@@ -44,10 +65,11 @@ import Foundation
 
     private let defaults: UserDefaults
     private var directory: Directory
-    var beforeRemoving: ((String) throws -> Void)?
+    var beforeRemoving: (([String], Bool) throws -> Void)?
+    var afterRemoving: (([String], Bool) -> Void)?
     var id: String { directory.active }
     var activeName:String { directory.profiles.first{$0.id==id}?.name ?? NekoLanguage.text("My profile") }
-    var main: Bool { id == "main" }
+    var main: Bool { id == directory.primary }
 
     var activeIdentity:[String:Any] {
         guard let row=directory.profiles.first(where:{$0.id==id}) else{return [:]}
@@ -57,7 +79,7 @@ import Foundation
     // Only replace the generated name on a fresh installation. Editing a
     // profile locally, including changing just the avatar, ends this behavior.
     func adoptIfAutomatic(identity:[String:Any]) {
-        guard main, let first=directory.profiles.first,
+        guard let first=directory.profiles.first, first.id == id,
               defaults.string(forKey:Self.automaticName)==first.name,
               defaults.data(forKey:Self.index)==encoded(), first.avatar==0, first.color==0,
               let raw=identity["name"] as? String, let name=Self.displayName(raw),
@@ -120,9 +142,14 @@ import Foundation
             if let backup = Self.read(defaults.data(forKey:Self.backup)) {
                 directory = backup
             } else {
-                directory = Directory(active:first.id,profiles:[first])
+                directory = Directory(first:first)
                 defaults.set(first.name,forKey:Self.automaticName)
             }
+        }
+        // Apply the launch choice only when opening the store, never when
+        // refreshing the WebView or returning from the player.
+        if directory.openPrimary { directory.active = directory.primary }
+        if defaults.data(forKey:Self.index) != encoded() || defaults.data(forKey:Self.backup) != encoded() {
             save()
         }
         refreshDefaultName()
@@ -132,7 +159,7 @@ import Foundation
     // Treat existing unmarked directories and any user edit as authoritative.
     func refreshDefaultName() {
         let label=NekoLanguage.text("My profile")
-        guard let first=directory.profiles.first, first.id=="main", first.name != label,
+        guard let first=directory.profiles.first, first.name != label,
               defaults.string(forKey:Self.automaticName)==first.name,
               defaults.data(forKey:Self.index)==encoded(),
               !directory.profiles.dropFirst().contains(where:{ Self.identity($0.name)==Self.identity(label) }) else {return}
@@ -141,9 +168,10 @@ import Foundation
         defaults.set(label,forKey:Self.automaticName)
     }
 
-    // Keep the library from earlier versions on the primary profile.
+    // "main" owns the original unprefixed library for its entire lifetime.
+    // A device preference never moves keys, downloads or remote member IDs.
     private static func prefix(_ id: String) -> String { "profile.\(id)." }
-    func key(_ name: String) -> String { main ? name : Self.prefix(id) + name }
+    func key(_ name: String) -> String { id == "main" ? name : Self.prefix(id) + name }
 
     private static func displayName(_ raw: String) -> String? {
         guard raw.utf8.count <= 1024, !raw.unicodeScalars.contains(where:{
@@ -164,7 +192,8 @@ import Foundation
 
     private static func read(_ data: Data?) -> Directory? {
         guard let data, data.count <= 32_768, let value = try? JSONDecoder().decode(Directory.self,from:data),
-              value.profiles.first?.id == "main", value.profiles.count <= limit else { return nil }
+              !value.profiles.isEmpty, value.profiles.count <= limit,
+              !value.profiles.dropFirst().contains(where: { $0.id == "main" }) else { return nil }
         var ids = Set<String>(), names = Set<String>()
         for p in value.profiles {
             guard p.id == "main" || UUID(uuidString:p.id)?.uuidString.lowercased() == p.id,
@@ -172,7 +201,7 @@ import Foundation
                   names.insert(identity(p.name)).inserted, (0...7).contains(p.avatar), (0...7).contains(p.color),
                   let date = dateFormat.date(from:p.created), dateFormat.string(from:date) == p.created else { return nil }
         }
-        return ids.contains(value.active) ? value : nil
+        return ids.contains(value.active) && ids.contains(value.primary) ? value : nil
     }
 
     private func encoded() -> Data {
@@ -241,7 +270,8 @@ import Foundation
             throw Failure(NekoLanguage.text("The profile changed. Reopen the profile picker."))
         }
         let index = directory.profiles.firstIndex { $0.id == request.id }
-        var removed: String?
+        var removed = [String]()
+        let wholeDevice = request.action == .resetDevice
         switch request.action {
         case .create, .edit:
             let existing: Profile?
@@ -266,7 +296,7 @@ import Foundation
             let profile = Profile(id:existing?.id ?? UUID().uuidString.lowercased(), name:name, avatar:avatar, color:color,
                                   created:existing?.created ?? Self.dateFormat.string(from:Date()))
             if request.action == .edit, let index {
-                if existing?.id=="main" {defaults.removeObject(forKey:Self.automaticName)}
+                if index == 0 {defaults.removeObject(forKey:Self.automaticName)}
                 directory.profiles[index] = profile
             } else {
                 directory.profiles.append(profile)
@@ -275,22 +305,72 @@ import Foundation
         case .switch:
             guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
             directory.active = directory.profiles[index].id
-        case .delete:
+        case .primary:
             guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
-            let target = directory.profiles[index].id
-            guard target != "main" else { throw Failure(NekoLanguage.text("The primary profile can't be deleted.")) }
-            guard target != id else { throw Failure(NekoLanguage.text("Switch profiles before deleting this one.")) }
-            try beforeRemoving?(target)
-            removed = directory.profiles.remove(at:index).id
+            directory.primary = directory.profiles[index].id
+            directory.openPrimary = true
+        case .startup:
+            guard let launch = request.openPrimary else { throw Failure(NekoLanguage.text("Couldn't read the profile request.")) }
+            directory.openPrimary = launch
+        case .delete, .reset, .resetDevice:
+            guard request.confirm == true else { throw Failure(NekoLanguage.text("Confirm the removal on this device.")) }
+            var draft = directory
+            if wholeDevice {
+                removed = directory.profiles.map(\.id)
+                guard request.id == nil, request.confirmation == "RESET", request.ids == removed else {
+                    throw Failure(NekoLanguage.text("The profile changed. Reopen the profile picker."))
+                }
+                let first = Profile(id:UUID().uuidString.lowercased(),name:NekoLanguage.text("My profile"),
+                                    avatar:0,color:0,created:Self.dateFormat.string(from:Date()))
+                draft = Directory(first:first)
+            } else {
+                guard let index else { throw Failure(NekoLanguage.text("This profile no longer exists.")) }
+                let target = directory.profiles[index]
+                removed = [target.id]
+                if request.action == .delete {
+                    guard target.id != directory.primary else {
+                        throw Failure(NekoLanguage.text("Choose another primary profile before deleting this one."))
+                    }
+                    draft.profiles.remove(at:index)
+                    if id == target.id { draft.active = draft.primary }
+                } else {
+                    let fresh = UUID().uuidString.lowercased()
+                    draft.profiles[index] = Profile(id:fresh,name:target.name,avatar:target.avatar,color:target.color,
+                                                    created:Self.dateFormat.string(from:Date()))
+                    if id == target.id { draft.active = fresh }
+                    if draft.primary == target.id { draft.primary = fresh }
+                }
+            }
+            try beforeRemoving?(removed,wholeDevice)
+            if removed.contains(directory.profiles[0].id) { defaults.removeObject(forKey:Self.automaticName) }
+            clearLocalData(removed, wholeDevice:wholeDevice)
+            if wholeDevice { defaults.set(draft.profiles[0].name,forKey:Self.automaticName) }
+            directory = draft
         }
         save()
-        if let removed {
-            let prefix = Self.prefix(removed)
-            for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+        if wholeDevice { refreshDefaultName() }
+        if !removed.isEmpty { afterRemoving?(removed,wholeDevice) }
+        return snapshot()
+    }
+
+    private func clearLocalData(_ removed:[String], wholeDevice:Bool) {
+        let prefixes = removed.map(Self.prefix)
+        for key in defaults.dictionaryRepresentation().keys {
+            if (wholeDevice && key.hasPrefix("profile.")) || prefixes.contains(where:key.hasPrefix) {
                 defaults.removeObject(forKey:key)
             }
         }
-        return snapshot()
+        if wholeDevice || removed.contains("main") {
+            for key in ["saved","shelf2","shelfHL","shelfUnified","sofa.receipts","serverStats","compatibility","assistant"] {
+                defaults.removeObject(forKey:key)
+            }
+        }
+        if wholeDevice {
+            for key in [NekoLanguage.key,"showNekoDesk","showNekoTitles","showNekoMenu","pinNekoDesk",
+                        "miniWindowFrame","DuoWindow.position"] {
+                defaults.removeObject(forKey:key)
+            }
+        }
     }
 }
 
@@ -304,7 +384,7 @@ extension ProfileStore {
     func startingData(_ name: String) -> String {
         if let data = defaults.data(forKey:key(name)), let json = String(data:data,encoding:.utf8),
            (try? JSONSerialization.jsonObject(with:data)) is [String:Any] { return json }
-        guard main, name == "shelf2" else { return "{}" }
+        guard id == "main", name == "shelf2" else { return "{}" }
         var old = [[String: String]]()
         if let data = defaults.data(forKey:"saved"), let items = try? JSONDecoder().decode([ArchivedLink].self, from:data) {
             for item in items {
@@ -320,7 +400,7 @@ extension ProfileStore {
     }
 
     func clearArchivedProgress() {
-        guard main else { return }
+        guard id == "main" else { return }
         for key in ["shelf2", "shelfHL"] {
             guard let data = defaults.data(forKey:key),
                   var original = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any],
@@ -333,7 +413,7 @@ extension ProfileStore {
     }
 
     func archiveForImport() -> String {
-        guard main else {return "{}"}
+        guard id == "main" else {return "{}"}
         let shelf=defaults.data(forKey:key("shelfUnified")).flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
         let migrated=shelf?["history"] is [Any] && shelf?["saved"] is [Any]
         var archive=[String:Any]()
