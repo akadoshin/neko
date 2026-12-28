@@ -56,6 +56,64 @@
     return 0
   }
   const routeKey=name=>typeof name==='string'&&/^(jk|hl|av|tio|ht)\/[\w.-]{1,45}\/[\w.-]{1,45}$/.test(name)
+  let network=0
+  const invalidate=()=>{network++}
+  for(const name of ['offline','pagehide','neko-network-policy'])globalThis.addEventListener?.(name,invalidate)
+  globalThis.navigator?.connection?.addEventListener?.('change',invalidate)
+  // Measure playable seconds delivered per wall-clock second at the selected
+  // speed. A ping or a file's advertised resolution cannot tell us this.
+  // Keep the last reading briefly through a stall, never the partial window.
+  function supply(now,routes){
+    const unknown={level:'unknown',rate:null,seconds:0}
+    const samples=[]
+    let reading=unknown,stamp=-Infinity,wall=0,path=network,rate=0,last=null
+    const reset=()=>{samples.length=0;last=null}
+    const read=()=>path===network&&now()-stamp<15000&&Date.now()-wall<15000?reading:unknown
+    function observe(media,speed=1,name){
+      const time=now(),position=media?.currentTime
+      if(path!==network||rate!==speed){
+        path=network;rate=speed;reading=unknown;reset()
+      }
+      if(!media||media.paused||media.ended||media.seeking||globalThis.document?.hidden||
+        !finite(position,86400)||!finite(speed,8)||!speed){
+        reset();return read()
+      }
+      const buffered=ahead(media),end=position+buffered,room=buffered/speed
+      // Fully loaded endings and WebKit's high-water pause are not outages.
+      if(!buffered||end+.05>=media.duration){
+        reset();return read()
+      }
+      if(last){
+        const elapsed=(time-last.time)/1000
+        const moved=(position-last.position)/speed
+        if(elapsed<0||elapsed>3||moved<-.05||Math.abs(moved-elapsed)>.65||
+          end<last.end-.1||last.media!==media||last.name!==name)reset()
+        else if(elapsed<.25)return read()
+      }
+      last={time,position,end,media,name}
+      while(samples.length&&time-samples[0].time>11000)samples.shift()
+      samples.push(last)
+      const first=samples[0],seconds=(time-first.time)/1000
+      if(seconds<4)return read()
+      const delivered=Math.max(0,(end-first.end)/speed)
+      const ratio=delivered/seconds
+      // Do not infer a fast connection from one cached segment or a slow
+      // connection from the gap between two ordinary segment downloads.
+      let arrivals=0
+      for(let i=1;i<samples.length;i++)if(samples[i].end>samples[i-1].end+.02)arrivals++
+      let level='steady'
+      if(ratio<.85){
+        if(room>10||seconds<7&&(room>1.5||arrivals<3))return read()
+        level='slow'
+      }else if(ratio>=1.65&&arrivals>=3)level='fast'
+      else if(seconds<6||arrivals<2)return read()
+      stamp=time;wall=Date.now()
+      reading={level,rate:Math.min(50,ratio),seconds}
+      routes?.noteDelivery?.(name,reading,heightOf(media))
+      return reading
+    }
+    return {read,observe,reset}
+  }
   const valid=v=>v&&finite(v.at,Date.now()+60000)&&Date.now()-v.at<ttl&&finite(v.height,8640)&&
     finite(v.load,180)&&finite(v.play,86400)&&finite(v.wait,86400)&&typeof v.fail==='boolean'&&
     (v.loss===undefined||finite(v.loss,1))&&(v.prepared===undefined||typeof v.prepared==='boolean')&&
@@ -87,6 +145,19 @@
     }
     const stats=new Map()
     const observed=new Map()
+    // Short-lived evidence is local to this profile and connection. It can
+    // inform autoplay before the current episode writes its final sample.
+    const live=new Map()
+    function noteDelivery(name,reading,height){
+      if(!routeKey(name)||!height||!finite(height,8640)||!['slow','steady','fast'].includes(reading?.level))return
+      live.delete(name)
+      live.set(name,{level:reading.level,height,at:Date.now(),network})
+      if(live.size>16)live.delete(live.keys().next().value)
+    }
+    function delivery(name){
+      const last=live.get(name)
+      return last&&last.network===network&&Date.now()-last.at<90000?last:null
+    }
     // The wrong video invalidates that resource alone. Quarantine
     // stays in memory and never transfers titles across profiles.
     const blocked=new Map()
@@ -192,12 +263,14 @@
         starts:starts.length,slow:starts.filter(row=>row.load>=8).length}
     }
     function score(name,series,prior=0){
-      const row=read(name)
-      if(!row)return prior
+      const row=read(name),fresh=delivery(name)
+      if(!row&&!fresh)return prior
       const smooth=priority==='smooth'
       const local=series&&observed.get(name+'/'+series)
-      const height=local&&Date.now()-local.at<ttl?local.height:row.mean
+      const height=fresh?.height||(local&&Date.now()-local.at<ttl?local.height:row.mean)
       const quality=height?Math.min(2,Math.max(-1,(height-540)/540)):0
+      const pressure=fresh?.level==='slow'?(smooth?32:priority==='auto'?30:12):0
+      if(!row)return 8+quality*(smooth?10:24)-pressure
       const dropped=Math.min(.15,Math.max(0,row.loss-.01))*(smooth?320:210)
       const interruptions=Math.min(36,row.repeats*(smooth?14:priority==='auto'?11:7))
       // A buffered seek should barely affect the decision. Measure seek
@@ -207,21 +280,22 @@
       if(priority==='auto'){
         const clarity=Math.min(1,quality)*36+Math.max(0,quality-1)*14
         const startup=row.load===null?prior:22-Math.min(36,row.load*1.65)
-        const stalls=Math.min(90,row.stall*310)
-        return (startup+clarity-stalls-interruptions-dropped-seeking-slowStart)*row.confidence-row.failure*82-(row.cooling?150:0)
+        const stalls=Math.max(pressure,Math.min(90,row.stall*310)+interruptions)
+        return (startup+clarity-stalls-dropped-seeking-slowStart)*row.confidence-row.failure*82-(row.cooling?150:0)
       }
       const startup=row.load===null?prior:18-Math.min(row.load,30)*(smooth?2.3:1.15)
+      const stalls=Math.max(pressure,row.stall*(smooth?340:240)+interruptions)
       return startup+quality*(smooth?12:36)
-        -row.stall*(smooth?340:240)-interruptions-dropped-seeking-slowStart-row.failure*85-(row.cooling?140:0)
+        -stalls-dropped-seeking-slowStart-row.failure*85-(row.cooling?140:0)
     }
     const order=rows=>rows.map((row,i)=>({row,i,score:score(row.key,row.series)}))
       .sort((a,b)=>b.score-a.score||a.i-b.i).map(v=>v.row)
     function automatic(rows,item){
       const ranked=order(rows.filter(row=>row.native&&!rejected(row.key,item)))
       if(priority==='smooth'||ranked.length<2)return ranked
-      const candidate=ranked.find(row=>row.key==='jk/1/desu'&&!read(row.key))
+      const candidate=ranked.find(row=>row.key==='jk/1/desu'&&!read(row.key)&&!delivery(row.key))
       const first=ranked[0]
-      if(candidate&&candidate!==first){
+      if(candidate&&candidate!==first&&!delivery(first.key)){
         const history=read(first.key)
         if(!history||first.key==='jk/1/tengu'&&history.mean<=720&&!observed.has(first.key+'/'+first.series)){
           return [candidate,...ranked.filter(row=>row!==candidate)]
@@ -234,10 +308,21 @@
         if(row.active||visited.has(row.key))return false
         if(!provenOnly)return true
         const history=read(row.key)
-        return history?.proven&&!history.cooling&&history.failure<.3&&history.stall<.08&&history.repeats<1&&
+        return history?.proven&&!history.cooling&&delivery(row.key)?.level!=='slow'&&history.failure<.3&&history.stall<.08&&history.repeats<1&&
           history.loss<.08&&history.load>0&&history.load<12&&(history.seek===null||history.seek<3.5)&&
           history.mean>=minHeight&&history.load+(history.seek??0)<=budget
       })
+    }
+    // Skip most of the catalog grace period only for a verified route
+    // included in the new episode. A title alone proves no host is available.
+    function fastStart(item,lang){
+      if(priority!=='auto'||!item?.embeds?.[lang])return false
+      const rows=entries(item.source,lang,item.embeds[lang]).map(link=>({...link,series:item.slug,native:true}))
+      const best=automatic(rows,item)[0]
+      if(!best)return false
+      const recent=delivery(best.key),past=read(best.key)
+      return recent?.level==='fast'&&recent.height>=1080&&
+        (!past||!past.cooling&&past.failure<.2&&past.stall<.05&&past.loss<.05)
     }
     function editions(rows,lang='SUB',format='series'){
       const ranked=[]
@@ -255,7 +340,7 @@
           value=score(first.key,row.slug,preferredHost(first.host)?untested:0)
         }else{
           const prefix=source+'/'+(source==='jk'?'1':clean(lang))+'/'
-          const known=[...stats.keys()].filter(name=>name.startsWith(prefix)&&read(name))
+          const known=[...new Set([...stats.keys(),...live.keys()])].filter(name=>name.startsWith(prefix)&&(read(name)||delivery(name)))
           const eligible=known.filter(name=>!rejected(name,row))
           if(eligible.length)value=Math.max(...eligible.map(name=>score(name,row.slug)))
           else{
@@ -270,11 +355,11 @@
       }
       return ranked.sort((a,b)=>b.value-a.value).map(v=>v.row)
     }
-    return {record,read,reject,rejected,recentPlayback,order,automatic,replacement,editions,trackFor,setTrack,get priority(){return priority},
+    return {record,read,noteDelivery,fastStart,reject,rejected,recentPlayback,order,automatic,replacement,editions,trackFor,setTrack,get priority(){return priority},
       get language(){return language},
       set language(v){setTrack('jk',v)},
       set priority(v){priority=preferences.includes(v)?v:'auto';save()},
-      clear(){stats.clear();observed.clear();blocked.clear();save()}}
+      clear(){stats.clear();observed.clear();live.clear();blocked.clear();save()}}
   }
   const canPrefetch=()=>!globalThis.document?.hidden&&navigator.onLine!==false&&
     !navigator.connection?.saveData&&!['slow-2g','2g'].includes(navigator.connection?.effectiveType)&&!globalThis.nekoLimitPrefetch
@@ -289,30 +374,38 @@
       conservative=risk
       return release
     }
-    function update({left,ahead,speed,ready,cuts=0}){
-      if(!Number.isFinite(left)||left<=0||left>42||!Number.isFinite(ahead)||ahead<0||!ready)
-        return {action:'idle',release:reset(left<=42)}
-      if(rate!==speed||history.length&&left>history.at(-1).left+.1)history=[]
+    function update({left,ahead,speed,ready,cuts=0,delivery}){
+      const fast=delivery?.level==='fast'&&!cuts
+      const slow=delivery?.level==='slow'
+      const jumped=rate!==speed||history.length&&left>history.at(-1).left+.1
+      if(!Number.isFinite(left)||left<=0||left>60||!Number.isFinite(ahead)||ahead<0||!ready)
+        return {action:'idle',release:reset(running||left<=42)}
+      if(left>42&&!fast&&(!running||jumped))return {action:'idle',release:reset(conservative)}
+      if(jumped)history=[]
       rate=speed
       while(history.length&&history[0].left-left>7)history.shift()
       if(!history.length||history.at(-1).left-left>=.5)history.push({left,ahead})
       const first=history[0],elapsed=first.left-left
       const drain=elapsed>=4?(first.ahead-ahead)/elapsed:0
       const covered=ahead>0&&ahead+.05>=left
-      // Use separate margins for starting and continuing. If a preload is
-      // dropped due to risk, wait until the ending is buffered before using more data.
-      const risk=ahead<7||drain>.25&&ahead<left*drain+3
+      // Separate the start and release thresholds to avoid repeated downloads.
+      const risk=slow||ahead<(left>42?12:7)||drain>.25&&ahead<left*drain+3
       if(!covered&&running&&risk)conservative=true
+      // A genuinely recovered link can earn another attempt. A single
+      // segment arriving after a drop cannot restart the hidden player.
+      if(conservative&&fast&&elapsed>=6&&drain<-.5&&ahead>=Math.max(20,left*.6))conservative=false
       const safe=running?!risk:!conservative&&cuts<2&&!risk&&ahead>=(cuts?18:12)
-      const video=left<=38&&(covered||safe)
+      const early=fast&&ahead>=Math.max(24,left*.5)
+      const video=(left<=38||early||running&&!jumped)&&(covered||safe)
       const release=running&&!video
       running=video
-      return {action:video?'video':ahead>=4?'links':'idle',release}
+      return {action:video?'video':ahead>=(slow?10:4)?'links':'idle',release}
     }
     return {reset,update,get active(){return running}}
   }
-  function attempt(now=()=>performance.now()){
+  function attempt(now=()=>performance.now(),routes=globalThis.nekoRoutes){
     const start=now()
+    const delivery=supply(now,routes)
     let first=null,since=null,stalled=null,played=0,lost=0,cuts=0
     let seeking=null,seeks=0,seekTime=0
     const seeked=()=>{
@@ -324,6 +417,7 @@
     const recentStalls=[]
     const recent=()=>recentStalls.filter(entry=>now()-entry.at<=60000)
     const add=()=>{
+      delivery.reset()
       if(since!==null)played+=Math.max(0,now()-since)
       since=null
     }
@@ -338,6 +432,10 @@
       stalled=null
     }
     return {
+      get delivery(){return delivery.read()},
+      observe(media,speed,name){
+        return since===null?delivery.read():delivery.observe(media,speed,name)
+      },
       play(){
         if(first===null)first=now()
         seeked()

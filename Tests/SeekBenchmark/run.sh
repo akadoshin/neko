@@ -28,4 +28,7 @@ for rev in "$baseline" work; do
   PAIR=1 node "$bench/measure.cjs" "$rev" 1
 done
 node "$bench/summarize.cjs" "$laps" "$baseline" >results.json
+if [[ "${TEST_SWING:-0}" == 1 ]]; then
+  VARIABLE=1 PAIR=0 node "$bench/measure.cjs" work 1
+fi
 echo "Medians and samples in $out/results.json"

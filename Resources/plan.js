@@ -93,7 +93,8 @@
         const next=rank(track,!!required)
         const now=Date.now()
         if(next&&!until){
-          const budget=!required&&next.preferredLanguage!==track?Math.max(1000,grace):grace
+          const budget=!required&&next.preferredLanguage!==track?Math.max(1000,grace):
+            nekoRoutes.fastStart(next,track)?110:grace
           const readySince=readyAt.get(id(next))
           const sameRequest=initialTrack===track&&initialPriority===priority
           const elapsed=sameRequest&&readySince!=null?Math.max(0,now-readySince):0

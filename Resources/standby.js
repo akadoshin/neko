@@ -151,6 +151,18 @@
       conceal(t)
       const prepare=()=>{if(slot===s)frame.contentWindow?.postMessage({channel:'neko/control',token,type:'prepare',value:s.at,...s.limits},origin)}
       const options={signal:s.events.signal}
+      const retry=()=>{
+        if(slot!==s||s.transport!==t)return
+        s.failed.add(link.key)
+        abandon(s)
+        if(s.failed.size===1&&s.reason==='next'&&allowed()&&s.prefs===prefs(s.row)){
+          s.events=new AbortController()
+          stageRemote(s)
+        }
+      }
+      // An embedded viewer can load its page without replying to prepare.
+      // Try at most one alternate while there is still time to buffer it.
+      poll=setTimeout(retry,16000)
       frame.addEventListener('load',prepare,options)
       window.addEventListener('message',e=>{
         const info=e.data
@@ -160,18 +172,14 @@
         const mismatch=info.reason==='mismatch'||info.readyState>=1&&wrong(info,s.limits)
         if(info.type==='error'||mismatch){
           if(mismatch)nekoRoutes.reject(link.key,item)
-          s.failed.add(link.key)
-          abandon(s)
-          if(s.failed.size===1&&s.reason==='next'&&allowed()&&s.prefs===prefs(s.row)){
-            s.events=new AbortController()
-            stageRemote(s)
-          }
+          retry()
           return
         }
         if(!Number.isFinite(info.duration)||info.duration<s.limits.minDuration||!Number.isFinite(info.currentTime))return
         if(!info.muted||!info.paused){abandon(s);return}
         t.ahead=info.readyState>=3&&!info.seeking&&Math.abs(info.currentTime-s.at)<1.5&&
           Number.isFinite(info.buffered)&&info.buffered<=info.duration+.5?info.buffered-info.currentTime:0
+        if(t.ahead>0)clearTimeout(poll)
       },options)
       frame.src=link.url
       container.append(host)
@@ -187,16 +195,33 @@
       container.append(host)
       let ranked=false,started=Date.now(),previous=null
       const positioned=new WeakMap()
-      const alternate=doc=>{
-        if(t.key)s.failed.add(t.key)
-        const next=s.failed.size<=1&&nekoRoutes.replacement(candidates(s.current,servers(doc)),s.failed,false,s.current)
-        if(!next){abandon(s);return}
-        previous=t.media
+      function mediaIn(doc){
+        let child=doc.querySelector('#video_box iframe.player_conte, #video_box iframe')
+        for(let depth=0;child&&depth<4;depth++){
+          const page=access(child)
+          if(!page)return undefined
+          const media=choose(page,s.limits)
+          if(media)return media
+          child=page.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])')
+        }
+        return null
+      }
+      function switchTo(next,doc){
+        const media=t.media||mediaIn(doc)
+        previous=media?{media,src:media.currentSrc}:null
         t.key=next.key
+        t.switching=true
         t.media=null
         started=Date.now()
         next.click()
         poll=setTimeout(probe,170)
+      }
+      const alternate=doc=>{
+        clearTimeout(poll)
+        if(t.key)s.failed.add(t.key)
+        const next=s.failed.size<=1&&nekoRoutes.replacement(candidates(s.current,servers(doc)),s.failed,false,s.current)
+        if(!next){abandon(s);return}
+        switchTo(next,doc)
       }
       const probe=()=>{
         if(slot!==s||s.transport!==t)return
@@ -216,43 +241,40 @@
               ranked=true
               started=Date.now()
               t.key=best.key
-              if(!best.active)best.click()
+              if(!best.active){switchTo(best,doc);return}
             }
           }
-          let child=doc.querySelector('#video_box iframe.player_conte, #video_box iframe')
-          for(let depth=0;child&&depth<4;depth++){
-            const page=access(child)
-            if(!page){abandon(s);return}
-            const media=choose(page,s.limits)
-            if(previous&&previous===media&&Date.now()-started<1500)break
-            if(media){
-              if(t.media!==media){
-                t.media=media
-                guard(s,media)
-                media.preload='auto'
-              }
-              if(wrong(media,s.limits)){
-                if(t.key)nekoRoutes.reject(t.key,s.current)
-                alternate(doc)
-                return
-              }
-              if(media.error){
-                if(t.key)s.failed.add(t.key)
-                abandon(s)
-                return
-              }
-              if(media.readyState>=1&&Number.isFinite(media.duration)&&!media.seeking&&Math.abs(media.currentTime-s.at)>.65){
-                if(s.at>=media.duration-.5){abandon(s);return}
-                const resource=media.currentSrc||''
-                if(positioned.get(media)!==resource){
-                  positioned.set(media,resource)
-                  media.currentTime=s.at
-                }
-              }
-              if(ready())return
-              break
+          const media=mediaIn(doc)
+          if(media===undefined&&!t.switching){abandon(s);return}
+          // A server button can change before its iframe is replaced. Do not
+          // promote the old movie or attribute its runtime to the new route.
+          if(media&&(previous?.media!==media||previous.src!==media.currentSrc)){
+            previous=null
+            t.switching=false
+            if(t.media!==media){
+              t.media=media
+              guard(s,media)
+              media.preload='auto'
             }
-            child=page.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])')
+            if(wrong(media,s.limits)){
+              if(t.key)nekoRoutes.reject(t.key,s.current)
+              alternate(doc)
+              return
+            }
+            if(media.error){
+              if(t.key)s.failed.add(t.key)
+              abandon(s)
+              return
+            }
+            if(media.readyState>=1&&Number.isFinite(media.duration)&&!media.seeking&&Math.abs(media.currentTime-s.at)>.65){
+              if(s.at>=media.duration-.5){abandon(s);return}
+              const resource=media.currentSrc||''
+              if(positioned.get(media)!==resource){
+                positioned.set(media,resource)
+                media.currentTime=s.at
+              }
+            }
+            if(ready())return
           }
         }
         const elapsed=Date.now()-started
@@ -306,7 +328,7 @@
         return ready()
       }
       if(reason==='resume'&&slot?.reason==='held')return false
-      const s=reserve(row,at,reason,reason==='next'?68000:43000)
+      const s=reserve(row,at,reason,reason==='next'?90000:43000)
       s.plan=NekoPlan.open(row)
       s.pending=s.plan.take().then(current=>{
         if(slot!==s)return current
@@ -328,7 +350,7 @@
       const s=slot
       if(!compatible(row,at)){clear();return null}
       const t=s.transport
-      if(t&&(!attached(t)||t.media&&wrong(t.media,s.limits)||t.key&&nekoRoutes.rejected(t.key,s.current)))abandon(s)
+      if(t&&(t.switching||!attached(t)||t.media&&wrong(t.media,s.limits)||t.key&&nekoRoutes.rejected(t.key,s.current)))abandon(s)
       stop()
       slot=null
       return s

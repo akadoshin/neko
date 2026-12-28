@@ -11,10 +11,14 @@ const read=file=>fs.readFileSync(path.resolve(__dirname,'..',file),'utf8')
 const key=()=>randomBytes(32).toString('base64url')
 let failures=[]
 let mediaServer
+// Optional timing runs use the same player for all three profiles. In mixed
+// mode the last phone gets an 819 kb/s link and a forced outage on a cold seek.
+const network=process.env.NEKO_WATCH_PROFILE
+if(network&&(!['mixed','good'].includes(network)||!process.env.NEKO_WATCH_VIDEO))throw Error('Use good or mixed with NEKO_WATCH_VIDEO')
 const frameHTML='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host" class="playerHost"></div>'
 async function serveVideo(file){
   const data=fs.readFileSync(file)
-  let stalled=true
+  let stalled=network!=='good'
   const held=new Set(),threshold=Math.floor(data.length*.32)
   const server=require('node:http').createServer((req,res)=>{
     const [route,query]=req.url.split('?')
@@ -32,6 +36,20 @@ async function serveVideo(file){
     const headers={'Content-Type':'video/mp4','Content-Length':end+1-start,'Accept-Ranges':'bytes','Cache-Control':'no-store'}
     if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+data.length
     res.writeHead(range?206:200,headers)
+    if(network==='mixed'&&name==='slow'){
+      let pos=start,timer
+      const sendChunk=()=>{
+        if(res.destroyed)return
+        if(stalled&&pos>=threshold){held.add(sendChunk);return}
+        const stop=Math.min(end+1,pos+12288,stalled?threshold:Infinity)
+        if(stop>end)return res.end(data.subarray(pos,stop))
+        res.write(data.subarray(pos,stop))
+        pos=stop;timer=setTimeout(sendChunk,120)
+      }
+      timer=setTimeout(sendChunk,80)
+      res.on('close',()=>{held.delete(sendChunk);clearTimeout(timer)})
+      return
+    }
     const block=stalled&&name==='slow'&&end>=threshold
     if(!block)return res.end(data.subarray(start,end+1))
     res.flushHeaders()
@@ -65,7 +83,8 @@ function realPlayer(slow){
     if(!v)return
     const count=v.getVideoPlaybackQuality().totalVideoFrames
     if(count>framesDecoded)framesDecoded=count
-    measurements.push([Date.now(),v.currentTime,v.paused,v.readyState,v.seeking,count,document.querySelector('.njw-status')?.textContent])
+    measurements.push([Date.now(),v.currentTime,v.paused,v.readyState,v.seeking,count,document.querySelector('.njw-status')?.textContent,
+      NekoRouting.ahead(v),v.playbackRate,globalThis.lastPulse?.waiting])
   },100)
 }
 async function send(p,fields,method='POST'){
@@ -83,7 +102,7 @@ async function send(p,fields,method='POST'){
 }
 async function setup(browser,id,phone=false,slow=false){
   const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1160,height:730},hasTouch:phone,reducedMotion:'reduce'})
-  page.setDefaultTimeout(8500)
+  page.setDefaultTimeout(network?20000:8500)
   page.on('pageerror',e=>{console.error(e);failures.push(e.message)})
   if(mediaServer)await page.goto(mediaServer.url)
   else await page.route('**/*',route=>route.abort())
@@ -123,6 +142,7 @@ async function setup(browser,id,phone=false,slow=false){
         if(delay)await wait()
         const r=response.state
         if(r)wire.push({at:Date.now(),op:fields.op,seconds:r.seconds,hold:r.holding,seek:r.seekRevision,
+          bytes:new TextEncoder().encode(JSON.stringify(response)).length,revision:r.revision,
           paused:r.paused,consent:r.consent,progress:r.progress?.intervals,mode:r.mode})
         return response
       },profile:()=>name,en:phone,playing:()=>current,allowed:()=>true,
@@ -132,7 +152,7 @@ async function setup(browser,id,phone=false,slow=false){
         videos++
         current=item
         run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>watch.control(a),finished:()=>watch.ended(),mini:()=>setMini(!document.body.classList.contains('mini')),
-          pulse:sample=>watch.pulse({...sample,slug:item.slug,source:item.source,number:item.number})})
+          pulse:sample=>{globalThis.lastPulse=sample;watch.pulse({...sample,slug:item.slug,source:item.source,number:item.number})}})
         return true
       },
       refresh:()=>document.body.classList.toggle('neko-duo',watch.active()),
@@ -148,7 +168,7 @@ async function setup(browser,id,phone=false,slow=false){
       next:item=>({...item,number:String(Number(item.number)+1)})
     })
     globalThis.readInbox=async()=>watch.inbox((await sendSocial({op:'state'})).watch)
-  },{name:id.name,phone,real:!!mediaServer,delay:Number(process.env.NEKO_WATCH_DELAY||0)})
+  },{name:id.name,phone,real:!!mediaServer,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
   return page
 }
 async function snap(page,file){
@@ -177,6 +197,13 @@ const run=async()=>{
       await page.evaluate(()=>readInbox())
       await page.click('.njw-invite button:first-of-type')
       await accept(page,choice)
+    }
+    if(network){
+      await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
+      await accept(a);await join(b);await join(c,2)
+      await benchmark([a,b,c])
+      assert.deepEqual(failures,[])
+      return
     }
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
     await snap(a,'create-room')
@@ -356,6 +383,78 @@ async function validatePlayback(pages){
       fs.writeFileSync(path.join(process.env.NEKO_CAPTURE,'group-'+i+'.json'),JSON.stringify(await p.evaluate(()=>measurements)))
       fs.writeFileSync(path.join(process.env.NEKO_CAPTURE,'wire-'+i+'.json'),JSON.stringify(await p.evaluate(()=>wire)))
     }
+  }
+}
+async function benchmark(pages){
+  const [a,,c]=pages,metrics={network,warm:[]}
+  const wait=(fn,x)=>Promise.all(pages.map(p=>p.waitForFunction(fn,x)))
+  const playing=target=>wait(t=>!wire.at(-1).hold&&media()?.currentTime>=t+.15&&!media().paused&&!media().seeking,target)
+  const save=(name,data)=>{
+    if(process.env.NEKO_CAPTURE)fs.writeFileSync(path.join(process.env.NEKO_CAPTURE,network+'-'+name+'.json'),JSON.stringify(data))
+  }
+  try{
+    await wait(()=>media()?.readyState>=3&&!media().seeking&&!wire.at(-1)?.hold)
+    const start=Date.now()
+    await a.evaluate(()=>watch.control({type:'play'}));await playing(0)
+    metrics.startMs=Date.now()-start
+    await a.evaluate(()=>watch.show())
+    for(const line of ['What a great episode!','I like the scenery.','Can we watch another?']){
+      await a.fill('.njw-form input',line)
+      await a.press('.njw-form input','Enter')
+      await a.waitForTimeout(380)
+    }
+    await wait(()=>document.querySelector('.njw-log')?.textContent.includes('Can we watch another?'))
+    await a.waitForTimeout(900)
+    for(const target of [2,4,6,50]){
+      const rev=await a.evaluate(()=>wire.at(-1).revision)
+      let start=Date.now()
+      await a.evaluate(seconds=>watch.control({type:'seek',seconds}),target)
+      await wait(n=>wire.at(-1).revision>n,rev)
+      if(target===50&&network==='mixed'){
+        await c.waitForFunction(()=>media().seeking&&media().currentTime>45)
+        await c.waitForTimeout(1400)
+        await wait(()=>media().paused&&wire.at(-1).hold==='loading'&&(!wire.at(-1).progress||wire.at(-1).progress.every(([,end])=>end<50)))
+        mediaServer.release();start=Date.now()
+      }
+      await playing(target)
+      if(target===50){
+        metrics.firstFrameMs=Date.now()-start
+        // An isolated frame can arrive before the continuous byte range.
+        // Require a running decoder and at least one second of usable data.
+        await wait(()=>!wire.at(-1).hold&&!media().paused&&!media().seeking&&NekoRouting.ahead(media())>=1)
+        metrics.lastMs=Date.now()-start
+      }
+      else metrics.warm.push(Date.now()-start)
+      await a.waitForTimeout(420)
+    }
+    await a.waitForTimeout(1600)
+    const rows=await Promise.all(pages.map(p=>p.evaluate(()=>({
+      wall:Date.now(),time:media().currentTime,framesDecoded,count:wire.length,bytes:wire.reduce((sum,r)=>sum+r.bytes,0),
+      held:!!wire.at(-1)?.hold,playing:!media().paused&&!media().seeking
+    }))))
+    const clocks=rows.map(r=>r.time*1000-r.wall)
+    metrics.spreadMs=Math.round(Math.max(...clocks)-Math.min(...clocks))
+    metrics.rebuffers=await c.evaluate(()=>wire.filter((r,i)=>r.revision===wire.at(-1).revision&&
+      wire[i-1]?.revision===r.revision&&r.hold==='loading'&&!wire[i-1].hold).length)
+    if(network==='mixed'){
+      metrics.gap=await c.evaluate(()=>{
+        const jumped=wire.filter(r=>r.revision===wire.at(-1).revision)
+        const first=measurements.find(([at,time,,,seeking,,,ahead])=>at>=jumped[0].at&&time>=50&&!seeking&&ahead>=1)
+        return Math.max(0,...jumped.filter(r=>r.at<first?.[0]).map(r=>r.seconds-50))
+      })
+    }
+    metrics.clients=rows
+    metrics.elapsedMs=Date.now()-start
+    metrics.bytes=rows.reduce((sum,r)=>sum+r.bytes,0)
+    assert.equal(await c.evaluate(()=>testState.history.length),0)
+    console.log(JSON.stringify(metrics));save('metrics',metrics)
+    assert(rows.every(row=>row.framesDecoded>10))
+    assert(metrics.spreadMs<350)
+    assert(rows.every(row=>row.playing&&!row.held),'Room still stalled after the link recovered')
+    assert.equal(metrics.rebuffers,0,'Rebuffered after the initial hold')
+    if(network==='mixed')assert(metrics.gap<.2,'The clock advanced while the slow client lacked a playable range')
+  }finally{
+    for(const [i,p] of pages.entries())save('trace'+i,await p.evaluate(()=>({wire,measurements,notices})))
   }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

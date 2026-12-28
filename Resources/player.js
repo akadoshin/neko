@@ -32,6 +32,33 @@
     catch { return null; }
   }
 
+  // The end of the contiguous range can advance in very small increments.
+  // A progress event, a new range beyond a gap or a clock tick alone is
+  // insufficient evidence that the requested frame is arriving.
+  function transferMonitor(now) {
+    let edge=0,received=-Infinity;
+    return {
+      reset(){edge=0;received=-Infinity},
+      observe(position,ahead){
+        if(ahead>0&&position+ahead>edge+.04){
+          edge=position+ahead;
+          received=now();
+        }
+      },
+      get recent(){return now()-received<4000},
+      filling(elapsedMs,seconds){
+        return elapsedMs<36000&&seconds>0&&seconds<4&&this.recent;
+      }
+    };
+  }
+
+  // Hysteresis keeps background transfers from restarting on every packet.
+  function prioritizeStream(active,level,ahead,remaining,speed){
+    const reserve=level==='slow'?(active?18:8):level==='fast'?(active?8:3):(active?12:4);
+    return ahead+.05<Math.min(Math.max(0,remaining),reserve*speed);
+  }
+  if(typeof module!=='undefined'&&module.exports)module.exports={transferMonitor,prioritizeStream};
+
   function playerLabel(item, format=NekoCinema.format(item)) {
     if (!item) return '';
     if(item.source==='local'&&format==='single')return uiText('Vídeo local');
@@ -286,8 +313,8 @@
 
     const mini=()=>document.body.classList.contains('mini');
     const together=()=>document.body.classList.contains('neko-duo');
-    let lastPulse=null, bufferingMedia=false, protectedStream;
-    let slowSeekTimer=0, rateTimer=0, initialSync=null;
+    let lastPulse=null, bufferingMedia=false, protectedStream, holdUntil=0, holdTimer;
+    let slowSeekTimer=0, rateTimer=0, initialSync=null, pausedTarget=null, settleUntil=0;
     // Clock corrections are temporary. Never persist a fraction as the user's
     // chosen speed, send it as a control, or carry it across media changes.
     function normalRate(){
@@ -297,6 +324,7 @@
       if(video&&video.playbackRate!==speed)video.playbackRate=speed;
     }
     function alignClock(target,stop,force){
+      pausedTarget=null;
       // On iOS a seek at HAVE_METADATA can leave currentTime pinned to the
       // target even as frames advance. Wait for the first playable sample.
       if(!started&&video.readyState<2&&!video.seeking){
@@ -310,7 +338,20 @@
         normalRate();
         // An echoed seek can otherwise restart the same range request while
         // WebKit is still decoding the first frame at the requested position.
-        if(offset>.075&&(!video.seeking||force&&offset>.35))seek(target);
+        if(offset>.075&&(!video.seeking||force&&offset>.35)){
+          seek(target);
+          if(!stop&&offset>=1.15)settleUntil=performance.now()+2500;
+        }
+        else if(stop&&video.seeking&&offset>.075)pausedTarget=target;
+        return;
+      }
+      // Decoder wake-up time varies after a large alignment. A single local
+      // adjustment can recover that time without starting another range read.
+      if(offset>.4&&performance.now()<settleUntil&&!video.paused&&!video.seeking&&
+         !bufferingMedia&&video.readyState>=3&&
+         metrics.ahead(video,Math.min(video.currentTime,target))>=offset+.2*speed){
+        normalRate();
+        seek(target);
         return;
       }
       // Switching out of 1x can itself stall WebKit's audio pipeline. Use a
@@ -341,17 +382,28 @@
       const seeking=!!video?.seeking,readyState=Number(video?.readyState)||0;
       const ahead=video?metrics.ahead(video):0;
       if(rateTimer&&(stopped||seeking||stalled||!together()))normalRate();
-      // Separate pause and resume thresholds keep automatic downloads
-      // from competing for every second of incoming buffer.
-      const margin=protectedStream?12:4;
-      const protectStream=!offline&&(mode==='loading'||mode==='media'&&!stopped&&
-        (stalled||seeking||readyState<3||ahead+.05<Math.min(Math.max(0,total-seconds),margin*speed)));
+      // A room pauses its participants to refill. Give playback priority
+      // during that pause, but release it on a deliberate long pause.
+      const holding=mode==='media'&&stopped&&video&&!video.ended&&together();
+      if(holding&&!holdUntil){
+        holdUntil=now+18000;
+        holdTimer=setTimeout(()=>pulse(),18050);
+      }else if(!holding&&holdUntil){
+        clearTimeout(holdTimer);
+        holdUntil=0;
+      }
+      const protectStream=!offline&&(mode==='loading'||mode==='media'&&(!stopped||holding&&now<holdUntil)&&
+        (stalled||seeking||readyState<3||prioritizeStream(protectedStream,attempt.delivery?.level,ahead,total-seconds,speed)));
       if(protectedStream!==protectStream){
         protectedStream=protectStream;
         api.protectStream?.(protectStream);
       }
       if(!api.pulse)return;
-      if(!immediate&&lastPulse&&now-lastPulse.at<1000&&lastPulse.mode===mode&&lastPulse.paused===stopped&&
+      // The final progress event can land within the heartbeat interval.
+      // Deliver a transition across the room's playable threshold immediately.
+      const reserve=Math.min(.8*speed,Math.max(0,total-seconds));
+      const refilled=lastPulse&&together()&&lastPulse.ahead+.05<reserve&&ahead+.05>=reserve;
+      if(!immediate&&!refilled&&lastPulse&&now-lastPulse.at<1000&&lastPulse.mode===mode&&lastPulse.paused===stopped&&
         lastPulse.speed===speed&&lastPulse.duration===total&&lastPulse.waiting===stalled&&
         lastPulse.seeking===seeking&&lastPulse.readyState===readyState)return;
       const state={mode,paused:stopped,speed,duration:total,seconds,waiting:stalled,seeking,readyState,ahead};
@@ -363,13 +415,23 @@
     const router=globalThis.nekoRoutes, metrics=globalThis.NekoRouting;
     const prefetch=offline?null:metrics.prefetchGuard();
     const visited=new Set(), linkedFrames=new WeakSet();
-    // Exclude WebKit suspension time from the startup timeout and latency sample.
-    let suspendedAt=document.hidden?performance.now():null, hiddenTime=0;
-    const activeTime=()=>(suspendedAt??performance.now())-hiddenTime;
+    // Avoid charging the server for overlapping device outages and WebKit suspension.
+    const disconnected=()=>!offline&&navigator.onLine===false;
+    let suspendedAt=null, suspendedTime=0;
+    function updateClock(){
+      if(document.hidden||disconnected())suspendedAt??=performance.now();
+      else if(suspendedAt!==null){
+        suspendedTime+=performance.now()-suspendedAt;
+        suspendedAt=null;
+      }
+    }
+    updateClock();
+    const activeTime=()=>(suspendedAt??performance.now())-suspendedTime;
+    const transfer=transferMonitor(activeTime);
     let attempt=metrics.attempt(activeTime), currentKey='', completed=false, prepared=!!staged;
     let switching=0, ranked=false, metadataDoc=null, lastPaint=-Infinity;
     let languageReady=false, selectingKey='', stalledSince=0, settingsTrigger=null;
-    let deferredError=false, keepPaused=api.startPaused===true, delegating=false;
+    let deferredError=false, retryOnline=false, keepPaused=api.startPaused===true, delegating=false;
     const seconds=n=>decimal(n.toFixed(1))+' s';
     player.dataset.source=languageKey;
     const variants=[];
@@ -762,7 +824,7 @@
       if(value!=='media'){output.close();cancelDownload()}
       clearTimeout(stallTimer);
       if (value === 'loading') stallTimer = setTimeout(()=>{
-        if (!disposed && mode==='loading')loadText.textContent=uiText('Esperando el vídeo…');
+        if (!disposed && mode==='loading'&&!disconnected())loadText.textContent=uiText('Esperando el vídeo…');
       }, 8500);
       mode = value;
       pulse();
@@ -947,52 +1009,59 @@
     let progressAt=0,observedPosition=-1,seekSince=null,explicitSeek=null;
     const grace=(smooth,auto,quality)=>router.priority==='smooth'?smooth:router.priority==='quality'?quality:auto;
     let pendingJump=null,jumpTimer=0,jumpStart=0,lastSkip=-Infinity;
-    let bufferPaint='',lastTransfer=0,previousAhead=0;
+    let bufferPaint='';
+    function observeTransfer(){
+      if(!video||offline)return;
+      const target=explicitSeek?.target??video.currentTime;
+      transfer.observe(target,metrics.ahead(video,target));
+    }
     function checkDelay(){
       paintMetrics();
       if(waiting&&mode==='media'&&!paused&&!dragging&&stalledSince&&activeTime()-stalledSince>4500)stalledText.hidden=false;
-      if(document.hidden||mode==='ended'||mode==='error'||deferredError||opened||output.active){
+      if(document.hidden||disconnected()||mode==='ended'||mode==='error'||deferredError||opened||output.active){
         progressAt=0;
         seekSince=null;
         return;
       }
-      if(mode==='media'&&!offline&&video&&!video.paused&&!dragging&&pendingJump===null&&navigator.onLine!==false){
-        const ahead=metrics.ahead(video)/speed;
-        if(ahead>previousAhead+.25)lastTransfer=activeTime();
-        previousAhead=ahead;
+      observeTransfer();
+      const ahead=video?metrics.ahead(video,explicitSeek?.target??video.currentTime)/speed:0;
+      if(mode==='media'&&!offline&&video&&!video.paused&&!dragging&&pendingJump===null){
         const stalledFor=activeTime()-(seekSince??(waiting?stalledSince:0));
         // While data is arriving, honor the normal timeout. Switch early only
         // when another route has already demonstrated faster startup.
         if((seekSince!==null||waiting&&stalledSince)&&stalledFor>5500&&ahead<.35&&
-          activeTime()-lastTransfer>4000&&recover(true,stalledFor/1000))return;
+          !transfer.recent&&recover(true,stalledFor/1000))return;
         if(explicitSeek){
           if(metrics.ahead(video,explicitSeek.target)>0||!video.seeking&&video.currentTime>explicitSeek.target+.1)explicitSeek=null;
           else if((video.seeking||waiting)&&activeTime()-explicitSeek.at>=grace(6500,8000,11000)&&
-            activeTime()-lastTransfer>4000&&recover(false,Infinity,true))return;
+            !transfer.recent&&recover(false,Infinity,true))return;
         }
         const budget=attempt.interruptionBudget;
         if(budget&&waiting&&!video.seeking&&!switching&&ahead<.35&&
           duration()-video.currentTime>budget*speed&&recover(true,budget))return;
       }
-      if(mode==='media'&&video?.seeking&&!video.paused&&!dragging&&navigator.onLine!==false){
+      if(mode==='media'&&video?.seeking&&!video.paused&&!dragging){
         seekSince??=activeTime();
-        if(activeTime()-seekSince>18000){seekSince=null;failed();return}
+        const elapsed=activeTime()-seekSince;
+        if(elapsed>18000&&!transfer.filling(elapsed,ahead)){seekSince=null;failed();return}
       }else seekSince=null;
       if(mode==='media'&&video&&!video.paused&&!video.seeking&&!dragging){
         const now=activeTime();
         if(!progressAt||Math.abs(video.currentTime-observedPosition)>.05){
           observedPosition=video.currentTime;
           progressAt=now;
-        }else if(now-progressAt>14000){
+        }else if(now-progressAt>14000&&!transfer.filling(now-progressAt,ahead)){
           failed();
           return;
         }
       }else progressAt=0;
-      if((mode==='loading'||waiting&&!paused&&!video?.seeking&&!dragging)&&activeTime()>deadline){
+      const filling=transfer.filling(mode==='loading'?attempt.elapsed*1000:activeTime()-stalledSince,ahead);
+      if((mode==='loading'||waiting&&!paused&&!video?.seeking&&!dragging)&&activeTime()>deadline&&!filling){
         failed();
         return;
       }
       if(mode==='loading'&&attempt.loading){
+        if(filling)return;
         if(externalSource){
           const host=variants[variant]?.entries[selectedServer]?.host;
           const signal=player.dataset.connected;
@@ -1006,10 +1075,10 @@
         else if(attempt.elapsed>14){
           if(recover(true))return;
           if(!offline&&attempt.elapsed>=grace(14,16,20)&&(!video||video.readyState<2&&
-            !metrics.ahead(video))&&activeTime()-lastTransfer>4000)recover(false,Infinity,true);
+            !metrics.ahead(video))&&!transfer.recent)recover(false,Infinity,true);
         }
       }
-      else if(mode==='media'&&attempt.delay>4&&!video?.seeking&&!video?.paused&&!dragging){
+      else if(mode==='media'&&!filling&&attempt.delay>4&&!video?.seeking&&!video?.paused&&!dragging){
         if(attempt.delay>19)failed();
         else if(attempt.delay>10)recover(true);
         else if(attempt.repeated&&metrics.ahead(video)/speed<1)recover(true,attempt.delay);
@@ -1148,7 +1217,8 @@
         notes.update(video.currentTime);
         if(!autoRequested&&!offline&&!video.paused&&!video.seeking&&!opened&&!waiting&&!dragging&&pendingJump===null&&
           metrics.canPrefetch()&&video.readyState>=3&&video.currentTime>=8&&notes.auto()&&
-          metrics.ahead(video)>=Math.min(duration()-video.currentTime,(attempt.cuts?28:15)*speed)){
+          metrics.ahead(video)+.05>=Math.min(duration()-video.currentTime,
+            (attempt.delivery?.level==='slow'?Infinity:together()?36:attempt.cuts?28:15)*speed)){
           autoRequested=true;
           download(true);
         }
@@ -1211,6 +1281,8 @@
       if(target!==null&&video&&!disposed&&!delegating&&mode==='media')seek(target,true);
     }
     function seek(at,local=false) {
+      settleUntil=0;
+      pausedTarget=null;
       clearJump();
       if (!video || !duration()) return;
       const dest = clamp(at, duration());
@@ -1222,10 +1294,9 @@
       seekSince=null;
       suspendPrefetch();
       progressAt=0;
-      lastTransfer=activeTime();
+      transfer.reset();
       explicitSeek=local&&!offline&&!video.paused&&!output.active&&!together()&&
-        !metrics.ahead(video,dest)?{at:lastTransfer,target:dest}:null;
-      previousAhead=0;
+        !metrics.ahead(video,dest)?{at:activeTime(),target:dest}:null;
       attempt.seek(true);
       video.currentTime = dest;
       if(video.seeking&&!video.paused)seekSince=activeTime();
@@ -1251,7 +1322,9 @@
         suspendPrefetch();
         stopAdvance();
         syncTimeline();
-        jumpTimer=setTimeout(flushJump,Math.max(0,Math.min(now-lastSkip<350?155:115,440-(now-jumpStart))));
+        const interval=now-lastSkip;
+        const settle=interval<350?Math.min(155,Math.max(75,interval*1.7+15)):105;
+        jumpTimer=setTimeout(flushJump,Math.max(0,Math.min(settle,440-(now-jumpStart))));
       }else seek(dest,true);
       lastSkip=now;
       flash(change > 0 ? 'forward10' : 'back10');
@@ -1403,7 +1476,7 @@
       }
       const left=(duration()-video.currentTime)/speed;
       if(!(left>0)||video.ended)return;
-      if(video.seeking||video.paused||waiting||pendingJump!==null||left>42){
+      if(video.seeking||video.paused||waiting||pendingJump!==null||left>60){
         suspendPrefetch(waiting);
         stopAdvance();
         return;
@@ -1414,7 +1487,7 @@
       else if(!metrics.canPrefetch())suspendPrefetch();
       else{
         const decision=prefetch.update({left,ahead:metrics.ahead(video)/speed,
-          speed,ready:video.readyState>=3,cuts:attempt.cuts});
+          speed,ready:video.readyState>=3,cuts:attempt.cuts,delivery:attempt.delivery});
         if(decision.release)api.discard?.(true);
         if(decision.action!=='idle'&&!opened)ready=api.prepare?.(item.next,decision.action==='video');
       }
@@ -1515,6 +1588,7 @@
       }
       deferredError=false;
       if(recover())return;
+      retryOnline=disconnected()&&!invalid&&!!(video||currentKey);
       if(navigator.onLine!==false)endAttempt(true);
       if(fallback())return;
       clearTimeout(retryTimer);
@@ -1535,7 +1609,9 @@
 
     function unbind() {
       normalRate();
+      settleUntil=0;
       initialSync=null;
+      pausedTarget=null;
       clearTimeout(slowSeekTimer);
       if(pendingJump!==null&&!invalid&&video&&duration()){
         checkpoint=pendingJump;
@@ -1560,7 +1636,7 @@
       }
       clearJump();
       explicitSeek=null;
-      lastTransfer=previousAhead=0;
+      transfer.reset();
       started = false;
       video = null;
       dragging = false;
@@ -1648,6 +1724,7 @@
           if(explicitSeek&&media.currentTime>explicitSeek.target+.05)explicitSeek=null;
           if(!started||waiting)playing();
           else attempt.play();
+          if(!offline&&video===media)attempt.observe?.(media,speed,currentKey);
         }
         if(opened)paintMetrics();
         pulse();
@@ -1656,6 +1733,7 @@
         report();
       });
       on('seeking',()=>{
+        transfer.reset();
         monitorSeek(media);
         seekSince=media.paused||dragging||opened||document.hidden?null:activeTime();
         suspendPrefetch();
@@ -1665,6 +1743,16 @@
         pulse();
       });
       on('seeked', () => {
+        // A pause followed immediately by a small scrub can arrive while
+        // WebKit is still landing the pause. Apply the latest position once.
+        if(pausedTarget!==null&&!media.seeking){
+          const at=pausedTarget;
+          pausedTarget=null;
+          if(together()&&media.paused&&Math.abs(at-media.currentTime)>.075){
+            seek(at);
+            if(media.seeking)return;
+          }
+        }
         clearTimeout(slowSeekTimer);
         seekSince=null;
         lastTime=media.currentTime;
@@ -1678,8 +1766,9 @@
         report(true);
       });
       on('progress', () => {
+        observeTransfer();
         if(explicitSeek&&metrics.ahead(media,explicitSeek.target)>0)explicitSeek=null;
-        if(mode==='loading'&&metrics.ahead(media)>0)lastTransfer=activeTime();
+        if(media.paused&&together())pulse();
         syncTimeline();
       });
       on('waiting', () => {
@@ -1724,6 +1813,7 @@
       remoteLoad();
     }
     function changeSource(fn,row=null) {
+      retryOnline=false;
       deferredError=false;
       endAttempt();
       openSettings(false);
@@ -1784,6 +1874,18 @@
       linkedFrames.add(el);
       watch(el,'load',checkFrame);
     }
+    // Some viewers append their media after the iframe load event. Capture
+    // non-bubbling media events and retain polling for silent replacements.
+    function watchStartup(doc){
+      if(linkedFrames.has(doc)||!doc.addEventListener)return;
+      linkedFrames.add(doc);
+      const probe=event=>{
+        if(event.target?.tagName==='VIDEO'&&!video&&mode==='loading'&&!disposed&&!delegating)checkFrame();
+      };
+      const options={capture:true,signal:lifecycle.signal};
+      doc.addEventListener('loadstart',probe,options);
+      doc.addEventListener('loadedmetadata',probe,options);
+    }
     function checkFrame() {
       if (offline||disposed||delegating||mode==='error') return;
       clearTimeout(probeTimer);
@@ -1842,6 +1944,7 @@
           }
           movie = NekoStandby.choose(inside,limits);
           if (movie) break;
+          if(!video)watchStartup(inside);
           current = inside.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])');
         }
         if(movie&&movie!==video&&(changingFrom===movie||rejectedMedia.has(movie))){
@@ -1960,6 +2063,7 @@
       if(rate!==speed)setRate(rate);
       alignClock(target,stop,force);
       setPaused(stop);
+      if(stop)pulse();
     });
     watch(window, 'neko-transport', event=>{
       if(disposed||delegating)return;
@@ -1988,20 +2092,39 @@
     });
     watch(window,'neko-network-policy',trackNext);
     watch(window, 'pagehide', () => {report(true);endAttempt()});
+    function networkChanged(){
+      updateClock();
+      if(offline||disposed||delegating||mode==='ended')return;
+      if(disconnected()){
+        suspendPrefetch(true);
+        if(mode==='loading')loadText.textContent=uiText('Parece que no tienes conexión.');
+        stalledText.textContent=uiText('Parece que no tienes conexión.');
+        if(waiting)stalledText.hidden=false;
+        return;
+      }
+      stalledText.textContent=uiText('Recuperando la reproducción…');
+      if(mode==='loading')loadText.textContent=loadingLabel(format,resume>0);
+      if(document.hidden||opened)return;
+      // A terminal transport error needs a fresh element. If WebKit still
+      // has a usable stream, keep its buffered ranges and the user's pause.
+      if(retryOnline&&mode==='error'){
+        retryOnline=false;
+        loadEpisode();
+      }else if(mode!=='error')checkFrame();
+    }
+    watch(window,'offline',networkChanged);
+    watch(window,'online',networkChanged);
     watch(document, 'visibilitychange', () => {
+      updateClock();
       if (document.hidden){
         prefetch?.reset();
-        suspendedAt??=performance.now();
         progressAt=0;
         if(notifying)cancelAdvance();else stopAdvance();
         attempt.pause();
         return;
       }
-      if(suspendedAt!==null){
-        hiddenTime+=performance.now()-suspendedAt;
-        suspendedAt=null;
-      }
       if(deferredError&&!opened)failed();
+      else if(retryOnline)networkChanged();
       else if(started&&video&&!video.paused&&!video.seeking&&video.readyState>=3)attempt.play();
     });
     window.addEventListener('keydown', event => {
@@ -2119,6 +2242,7 @@
       clearTimeout(stallTimer);
       clearTimeout(flashTimer);
       clearTimeout(probeTimer);
+      clearTimeout(holdTimer);
       stopAdvance();
       unbind();
       if(transport&&api.park?.(transport,position))return true;

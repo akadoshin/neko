@@ -75,6 +75,26 @@ test('Initial searches with no playable video expire even on catalog timeout',as
   assert.equal(alarms.size,0)
 })
 
+test('A measured fast HD route shortens the grace period only when the new episode offers it',async()=>{
+  for(const [host,height,level,priority,ms] of [
+    [hostA,1080,'fast','auto',110],[hostB,1080,'fast','auto',480],
+    [hostA,720,'fast','auto',480],[hostA,1080,'steady','auto',480],
+    [hostA,1080,'fast','quality',950]
+  ]){
+    const ep={...av,embeds:{SUB:[embed(host)]}}
+    const {plan,stats,advance}=setup({episode:async()=>ep,backups:pending})
+    stats.priority=priority
+    stats.noteDelivery('av/sub/'+hostA,{level},height)
+    let result
+    const first=plan.open(av).take().then(row=>{result=row})
+    await advance(ms-1)
+    assert.equal(result,undefined)
+    await advance(1)
+    await first
+    assert.equal(result.source,'av')
+  }
+})
+
 test('Late results become backups without interrupting playback',async()=>{
   let offer
   const {plan,advance,alarms}=setup({backups:(_,cb)=>{offer=cb;return pending()}})

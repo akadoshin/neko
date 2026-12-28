@@ -28,7 +28,7 @@ private func page() throws -> String {
         .replacingOccurrences(of:"__JOURNAL__",with:fragment("const el =","const settle =")+fragment("const btn =","const isHL =")+(try read("Tests/JournalPlayer/Scenes.js")))
         .replacingOccurrences(of:"__COPY_OF__",with:fragment("const compatibleCopy=","const localNeighbor=")+fragment("const syncHistory=","if(channel(current))"))
         .replacingOccurrences(of:"__BRIDGE__",with:fragment("const duoDetails=","if(pausePending)"))
-    let scripts=try ["catalog","icons","cinema","platforms","routing","standby","advance","player","taste","explore","journal"].map{try read("Resources/\($0).js")}
+    let scripts=try ["locale","catalog","icons","cinema","platforms","routing","standby","advance","player","taste","explore","journal"].map{try read("Resources/\($0).js")}
     let source=(scripts+[bridge]).joined(separator:"\n;\n")
     return """
         <!DOCTYPE html><html lang="es" class="still"><head><meta charset="utf-8">

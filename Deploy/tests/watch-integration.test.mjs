@@ -39,6 +39,15 @@ test('Worker accepts household and cross-account group members, isolates outside
   assert.equal(checked.messages[0].text,'cool')
   assert.equal(checked.members.length,3)
   assert.equal(checked.progress.intervals.length,1)
+  const saved=(await a.post('watch.poll',{room,turn,since:0})).state
+  const tick=(await a.post('watch.poll',{room,turn,since:saved.seq})).state
+  assert.equal(tick.base,saved.seq)
+  assert.equal(tick.messages,undefined)
+  assert.equal(tick.members,undefined)
+  assert.deepEqual(tick.progress.intervals,checked.progress.intervals)
+  const full=(await a.post('watch.poll',{room,turn,since:saved.seq})).state
+  assert.equal(full.messages[0].text,'cool')
+  assert.equal(full.members.length,3)
   assert.equal((await c.post('watch.poll',{room,turn})).state.progress,null)
   await c.post('block',{peer:a.id})
   await a.post('watch.poll',{room,turn},404)

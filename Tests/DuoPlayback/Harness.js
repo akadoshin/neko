@@ -41,7 +41,7 @@
       const t=performance.now(),delta=(t-last)/1000
       last=t
       const v=media()
-      if(!v||v.paused||v.seeking||v.readyState<3||mode()!=='media')return
+      if(!v||v.paused||v.seeking||v.readyState<3||mode()!=='media'||v.buffered.end(0)<=v.currentTime)return
       v.currentTime+=delta*v.playbackRate
       v.dispatchEvent(new Event('timeupdate'))
     },50)

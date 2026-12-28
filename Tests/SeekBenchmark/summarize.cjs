@@ -29,6 +29,11 @@ for (const rev of [process.argv[3], 'work'].filter(Boolean)) {
   )
   const pair = JSON.parse(fs.readFileSync('pair-' + rev + '.json'))
   out[rev] = { durationSeconds: pair.report.stat.dur }
+  assert(logs.every((log) => log.attachDelay === Number(process.env.ATTACH_MS || 0)))
+  for (const key of ['msToPlay', 'msToFrame']) {
+    const samples = logs.map((log) => log.startup[key])
+    out[rev][key] = { samples, median: median(samples) }
+  }
   for (const mode of ['burst', 'slider', 'cached']) {
     const stages = logs.map((l) => l.stages.find((stage) => stage.mode === mode))
     assert(logs.every((l) => !l.errors.length && l.log.every((request) => request.range)))

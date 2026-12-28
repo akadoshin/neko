@@ -1,4 +1,62 @@
-# Watch Together playback
+# Playback in Neko 10.13
+
+## What changes with the connection
+
+Neko measures how quickly the **continuous** buffered range grows around the playhead. One second of video per wall-clock second at the selected speed keeps up with playback. A reading below one drains the reserve. Measurements cover 4–11 seconds of advancing video. Pauses, changed sources, gaps, seeks and rate changes invalidate partial measurements. A full ending does not count as a slow network. A recent reading can survive a short interruption. Route hints expire within 90 seconds, stay in memory and reset on network changes.
+
+| Condition | Current stream | Next episode |
+| --- | --- | --- |
+| Fast and stable | Release automatic downloads at 8 seconds of reserve | Eligible up to 60 seconds before the end with at least 24 seconds and half the remaining video buffered |
+| Unknown or steady | Release at 12 seconds | Usually within the last 38 seconds, subject to reserve and recent interruptions |
+| Under pressure | Suspend automatic downloads below 8 seconds, release at 18 | Defer video until the ending is buffered |
+| Room refilling | Protect a paused decoder for up to 18 seconds | Room controls own the transition |
+
+Thresholds are in seconds at the chosen playback speed and capped by the time remaining. Data Saver, a hidden player or disabled autoplay can block speculation entirely. Neko keeps one standby viewer. Video hosts still control their encodings, keyframes and supported ranges. The player cannot turn a fixed MP4 into a lower bitrate rendition. It avoids parallel speculative downloads from different hosts, which can waste bandwidth and mix editions.
+
+The design draws on [Netflix's buffer experiments](https://arxiv.org/abs/1401.2209), [Shaka's separate refill and buffering goals](https://shaka-player-demo.appspot.com/docs/api/tutorial-network-and-buffering-config.html) and [Google Cast queue preloading](https://developers.google.com/cast/docs/reference/web_sender/chrome.cast.media.QueueItem). [Apple's playback coordination model](https://developer.apple.com/documentation/avfoundation/avplayerplaybackcoordinator) informed the handling of pauses. Neko coordinates its own WebKit players.
+
+## Controlled comparison with 10.12.0
+
+The [seek benchmark](Tests/SeekBenchmark/README.md) used WebKit 27.2, a local 1.5 Mb/s H.264 fixture, 75 ms late media insertion and four runs per version per connection. Results are medians in milliseconds. The burst measures from the final tap to the first frame past the target. Frame times use [requestVideoFrameCallback](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback).
+
+| Shared link and request delay | Mount to moving frame | Six rapid skips | Slider jump | Buffered rewind |
+| --- | ---: | ---: | ---: | ---: |
+| 24 Mb/s, 25 ms | 877 → 886 | 263 → 215 | 217 → 208 | 102 → 107 |
+| 1.92 Mb/s, 195 ms | 5489 → 5483 | 988 → 903 | 795 → 797 | 98 → 106 |
+
+Starting playback after the video appeared took about 8–9 ms instead of 72–73 ms. Decoder startup dominated time to picture. One constrained slider jump took 5.06 s. Waiting for a reserve by pausing every solo seek increased latency in a separate experiment and was excluded. In a variable-bandwidth run at 115 ms per request, priority switched on as the buffer drained and released on recovery, with zero waits after initial playback.
+
+## Three viewers
+
+One paired run per configuration used three local WebKit sessions with a 75-second H.264 movie. The good link added 6 ms one way per client. The mixed run added 12, 42 and 135 ms and limited the last viewer to about 819 kb/s per range. The warm seek figure is the median of jumps to 2, 4 and 6 seconds. Start measures a play command with loaded viewers until all three clocks advance. JSON sizes cover the entire scenario and exclude video and transport headers.
+
+| Configuration | Start | Warm seek | Room response bytes | Final clock spread |
+| --- | ---: | ---: | ---: | ---: |
+| Good | 1334 → 313 ms | 1657 → 830 ms | 106801 → 37540 | 60 → 102 ms |
+| Mixed | 1543 → 533 ms | 1782 → 1020 ms | 247349 → 56061 | 74 → 141 ms |
+
+After intentionally blocking the slow viewer at 50 seconds, stable playback took 10.76 → 13.47 s from release. The earlier client entered 13 additional loading holds and its room clock advanced 5.61 s before a playable reserve was visible. The updated room held the scene, with no additional holds in that run. Final clock spread varied and was higher in both samples. These are controlled observations. They do not predict provider or physical-device performance.
+
+A repeat on the release code measured 420 and 855 ms to start, with warm seeks at 698 and 1156 ms. The mixed room transferred 57620 JSON bytes. The cold seek took 13.42 s with zero rebuffer holds or clock advance before refill.
+
+Run a local Worker on port 8753, generate the fixture as described in [WatchUI.cjs](Tests/WatchUI.cjs), then run each scenario from the repository root.
+
+```sh
+NEKO_WATCH_VIDEO=/tmp/test.mp4 NEKO_WATCH_PROFILE=good node Tests/WatchUI.cjs
+NEKO_WATCH_VIDEO=/tmp/test.mp4 NEKO_WATCH_PROFILE=mixed node Tests/WatchUI.cjs
+NEKO_DUO_JITTER=1 NEKO_DUO_TEST_RELAY=ws://127.0.0.1:8753/v1/duo Tests/DuoPlayback/run.sh
+```
+
+## Watch Together playback
+
+The macOS and iPhone Simulator checks ran a local HTTP copy of each Neko tutorial film. Each scenario ran with two profiles on a shared account and again with separate accounts. The following values are p95 differences of presented frame timestamps across the two runs. Only encrypted controls used the managed relay. Media and test accounts stayed local.
+
+| Blocked viewer and relay | Initial | After buffer recovery | After rewind |
+| --- | ---: | ---: | ---: |
+| iPhone, local | 69–90 ms | 83–86 ms | 168–170 ms |
+| Mac, managed | 61–87 ms | 159–201 ms | 136–156 ms |
+
+All four runs recovered the saved position on both profiles after clearing the client caches. None marked the skipped 30–45 second interval as watched.
 
 The two-player room takes its clock from the host. A control from either viewer changes that clock. A pause requested by a person survives buffer recovery. If a decoder runs out of data, the other viewer waits near the blocked media position. Wait packets from before a distant seek cannot move the room back to the old scene.
 

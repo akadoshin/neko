@@ -8,7 +8,7 @@ const native=key=>({key,native:true,series:jk.slug})
 const a=native('jk/1/a'),b=native('jk/1/b')
 function setup(){
   let clock=Date.now(),saved
-  const connection={},document={hidden:false}
+  const connection={addEventListener(name,listener){this[name]=listener}},document={hidden:false}
   const context=vm.createContext({URL,document,navigator:{onLine:true,connection},nekoHosts:['host.invalid','b.invalid'],
     Date:class extends Date{static now(){return clock}}})
   script.runInContext(context)
@@ -214,4 +214,144 @@ test('2G avoids parallel episode downloads and playback works without preload',(
   assert.equal(router.canPrefetch(),false)
   connection.saveData=false;document.hidden=true
   assert.equal(router.canPrefetch(),false)
+})
+
+// Arrival speed here is measured in playable seconds per second, not bits.
+function playback(buffer=6,speed=1){
+  const env=setup(),{book,router,advance}=env
+  let now=0,tail=buffer*speed
+  const meter=router.attempt(()=>now,book)
+  const video={videoHeight:1080,paused:false,currentTime:0,duration:1440,
+    buffered:{length:1,start:()=>0,end:()=>tail}}
+  function tick(delta,delivery=1,playing=true){
+    now+=delta*1000
+    advance(delta*1000)
+    if(playing)video.currentTime+=speed*delta
+    tail+=delivery*speed*delta
+    return meter.observe(video,speed,a.key)
+  }
+  function run(seconds,delivery){
+    for(let n=0;n<seconds*2;n++)tick(.5,delivery)
+    return meter.delivery
+  }
+  meter.play()
+  tick(0)
+  return {...env,meter,video,tick,run}
+}
+test('Supply uses effective playback speed and only contiguous transferred seconds',()=>{
+  for(const speed of [.5,1,1.5,2]){
+    const {run}=playback(6,speed)
+    const estimate=run(8,2.25)
+    assert.equal(estimate.level,'fast')
+    assert.equal(estimate.rate,2.25)
+    assert.equal(estimate.seconds,8)
+  }
+  const {run,video,meter}=playback(9)
+  video.buffered={length:2,start:i=>[0,60][i],end:i=>[9,800][i]}
+  run(7,2.5)
+  assert.equal(meter.delivery.level,'slow')
+  assert.equal(meter.delivery.rate,0)
+})
+test('A burst, full ending or high-water pause cannot manufacture excess or poor throughput',()=>{
+  const {tick,run}=playback(17)
+  tick(.5,24)
+  assert.equal(run(7,0).level,'unknown')
+  assert.equal(run(4,0).level,'unknown')
+  const full=playback(60)
+  full.video.duration=60
+  assert.equal(full.run(30,0).level,'unknown')
+})
+test('Continuous low delivery near starvation is detected before a cut',()=>{
+  const {run,meter}=playback(3)
+  const reading=run(4,.5)
+  assert.equal(reading.level,'slow')
+  assert.equal(reading.rate,.5)
+  assert.equal(meter.cuts,0)
+})
+test('Pause, wait and seek keep the last reading briefly but restart the window',()=>{
+  for(const action of ['pause','waiting','seek']){
+    const {run,tick,meter}=playback()
+    assert.equal(run(8,2).level,'fast')
+    meter[action]()
+    tick(11,0,false)
+    assert.equal(meter.delivery.level,'fast')
+    meter.play()
+    assert.equal(run(4,0).level,'unknown')
+    assert.equal(meter.delivery.rate,null)
+    assert.equal(run(10,1.1).level,'steady')
+  }
+})
+test('Transport jumps and playback rate changes never count as throughput',()=>{
+  const {meter,video,tick,run}=playback()
+  run(3,2)
+  tick(5,12)
+  assert.equal(run(3,1).level,'unknown')
+  assert.equal(run(4,2.5).level,'fast')
+  assert.equal(meter.observe(video,2,a.key).level,'unknown')
+  assert.equal(meter.observe(video,NaN,a.key).level,'unknown')
+})
+test('Re-rank only the affected host, recover quickly, invalidate on a new network and keep readings out of sync',()=>{
+  const {record,snapshot,connection,book,run,meter}=playback(7)
+  record(a.key)
+  record(b.key,{height:720})
+  const saved=JSON.stringify(snapshot())
+  assert.equal(book.automatic([b,a],jk)[0],a)
+  assert.equal(run(8,.5).level,'slow')
+  assert.equal(book.automatic([a,b],jk)[0],b)
+  assert.equal(book.replacement([a,b],new Set([b.key]),true,jk),undefined)
+  assert.equal(book.replacement([a,b],new Set([b.key]),false,jk),a)
+  assert.equal(run(10,2).level,'fast')
+  assert.equal(book.automatic([b,a],jk)[0],a)
+  assert.equal(run(11,.5).level,'slow')
+  assert.equal(book.automatic([a,b],jk)[0],b)
+  assert.equal(JSON.stringify(snapshot()),saved)
+  connection.change()
+  assert.equal(meter.delivery.level,'unknown')
+  assert.equal(book.automatic([b,a],jk)[0],a)
+})
+test('Manual quality preference and cooldowns survive live re-ranking',()=>{
+  const {record,book,run,advance}=playback()
+  record(a.key)
+  record(b.key,{height:720})
+  run(8,.5)
+  book.priority='quality'
+  assert.equal(book.automatic([b,a],jk)[0],a)
+  book.priority='auto'
+  assert.equal(book.automatic([b,a],jk)[0],b)
+  advance(90000)
+  assert.equal(book.automatic([b,a],jk)[0],a)
+  record(a.key,{fail:true})
+  run(11,2)
+  assert.equal(book.automatic([a,b],jk)[0],b)
+})
+test('Next episode preparation starts earlier on sustained fast links and yields to a falling buffer',()=>{
+  const {router}=setup(),guard=router.prefetchGuard()
+  const step=(left,ahead,level,cuts=0)=>guard.update({left,ahead,ready:true,speed:1,delivery:{level},cuts})
+  assert.equal(step(63,46,'fast').action,'idle')
+  assert.equal(step(60,40,'steady').action,'idle')
+  assert.equal(step(60,40,'fast',1).action,'idle')
+  assert.equal(step(60,22,'fast').action,'links')
+  assert.equal(step(58,31,'fast').action,'video')
+  assert.equal(step(56,30,'steady').action,'video')
+  assert.equal(step(54,27,'slow').release,true)
+  assert.equal(step(39,9,'slow').action,'idle')
+  assert.equal(step(34,14,'slow').action,'links')
+  assert.equal(step(19,19,'slow').action,'video')
+})
+test('A released preload waits for sustained recovery or complete end coverage',()=>{
+  const {router}=setup(),guard=router.prefetchGuard()
+  const step=(left,ahead,level)=>guard.update({left,ahead,ready:true,speed:1,delivery:{level}})
+  assert.equal(step(60,33,'fast').action,'video')
+  assert.equal(step(57,20,'slow').release,true)
+  assert.equal(step(56,20,'slow').action,'idle')
+  assert.equal(step(55,29,'fast').action,'links')
+  assert.equal(step(51,32,'fast').action,'links')
+  assert.equal(step(49,34,'fast').action,'video')
+})
+test('Only recognized live delivery readings can influence route selection',()=>{
+  const {book}=setup()
+  for(const [level,height] of [['fast',Infinity],['fast',-1],['fast',0],['bad',1080]]){
+    book.noteDelivery(a.key,{level},height)
+    assert.equal(book.automatic([b,a],jk)[0],b)
+  }
 })

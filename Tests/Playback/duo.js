@@ -15,6 +15,37 @@ async function testDuo(){
             document.body.classList.remove('mini')
         }
     })
+    await testInRoom('a small paused seek survives the pending pause alignment',async({options,pulses,actions})=>{
+        run({},options)
+        await ready('A')
+        const v=media()
+        sync(11.79,{paused:true})
+        v.seeking=true
+        v.dispatchEvent(new Event('seeking'))
+        sync(12,{paused:true,force:true})
+        assert(v.currentTime===11.79,'Aborted a nearby range')
+        v.seeking=false
+        v.buffered.end=()=>12.1
+        v.dispatchEvent(new Event('seeked'))
+        assert(v.paused&&v.currentTime===12&&!actions.length,'Lost the last paused seek')
+        const count=pulses.length
+        v.buffered.end=()=>13
+        v.dispatchEvent(new Event('progress'))
+        assert(pulses.length===count+1&&pulses.at(-1).ahead===1,'Heartbeat hid the final buffer update')
+    })
+    await testInRoom('settle a large correction once inside a continuous buffer',async({options,actions})=>{
+        run({},options)
+        await ready('A')
+        const v=media()
+        sync(12)
+        sync(11.4)
+        assert(v.currentTime===11.4,'Local correction missed the requested frame')
+        sync(10.7)
+        assert(v.currentTime===11.4&&!actions.length,'Repeated a correction')
+        sync(29.9)
+        sync(30.6)
+        assert(v.currentTime===29.9,'Follow-up correction fetched a new range')
+    })
     await testInRoom('standard, floating and out-of-room access',async({options,actions,panels})=>{
         connected(false)
         run({},options)

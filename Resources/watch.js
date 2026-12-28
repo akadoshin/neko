@@ -225,7 +225,7 @@
         if(!r?.ok||!r.state){fail(r);return false}
         clearBanner();dialog?.close()
         const s=current={device:id,profile:api.profile(),room:r.state,seq:0,queue:Promise.resolve(),seen:new Set(),
-          busy:0,ended:false,expanded:false,muted:false}
+          busy:0,ended:false,expanded:false,muted:false,pollBudget:14,budgetAt:performance.now()}
         const room=s.room
         s.companion=room.mode==='sofa'&&room.host!==room.me
         s.expanded=s.companion
@@ -238,6 +238,8 @@
     }
     async function prepare(s){
       s.ended=false
+      s.refillUntil=0;s.seekingAt=0;s.seekIssued=0;s.waitSent=undefined;s.rangesSeen=false
+      s.fastUntil=0;s.seekAt=-Infinity;s.sentReady=0
       if(s.companion)return true
       s.preparing=true
       let ready=false
@@ -259,7 +261,11 @@
       if(s.companion||s.ended)return false
       if(!v||v.mode!=='media'||v.waiting)return true
       if(v.seeking)return !!s.room.seekRevision||performance.now()-s.seekingAt>=220
-      return v.readyState<2||v.readyState===2&&v.ahead<.15&&v.duration-v.seconds>.3
+      if(v.readyState<2||v.readyState===2&&v.ahead<.15&&v.duration-v.seconds>.3)return true
+      // WebKit can decode one frame from a tiny range and report readyState 4
+      // while the contiguous stream is empty. If this decoder exposes ranges,
+      // wait for the first usable one before acknowledging a cold jump.
+      return performance.now()<s.refillUntil&&v.ahead+.05<Math.min(.8*s.room.speed,v.duration-v.seconds)
     }
     function atTarget(s){
       const v=s.pulse
@@ -287,8 +293,11 @@
         s.seekIssued=r.seekRevision
       }
       const at=stop?r.seconds:r.seconds+Math.min(.55,(s.rtt||0)/2000)*r.speed
+      // Immediately after a hold, a small RTT correction can throw away the
+      // first decoded frame and start a new byte range. Let rate sync take it.
+      if(!stop&&s.pulse?.paused&&Math.abs(at-s.pulse.seconds)<.2)force=false
       api.sync({seconds:at,speed:r.speed,paused:!!stop,force})
-      if(r.seekRevision&&atTarget(s))nudge(s,65)
+      if(r.seekRevision&&atTarget(s))nudge(s,16)
     }
     function nudge(s,delay){
       s.nextPulse=Math.min(s.nextPulse??Infinity,performance.now()+delay)
@@ -297,10 +306,15 @@
     function schedule(s,delay){
       clearTimeout(s.timer)
       if(!validSession(s)||document.hidden)return
-      const interval=s.offline?3600:s.room.holding==='loading'&&performance.now()-s.loadingAt<6000?650:
-        s.room.paused&&!s.room.holding?1300:1050
-      const due=Math.min(delay??interval,s.nextPulse===undefined?Infinity:s.nextPulse-performance.now())
-      s.timer=setTimeout(()=>{if(validSession(s))post(s,'poll')},Math.max(0,due))
+      const now=performance.now(),r=s.room
+      const interval=s.offline?3600:
+        r.holding==='loading'?(now-s.seekAt<1350&&!r.seekRevision?280:970):
+        now<s.fastUntil?420:r.paused&&!r.holding?1350:950
+      const due=Math.min(delay??interval,(s.nextPulse??Infinity)-now)
+      // Burst for acknowledgements, then back off. Budget includes commands
+      // but never delays a human action or a disconnect.
+      const floor=(1-s.pollBudget)*760-(now-s.budgetAt)
+      s.timer=setTimeout(()=>{if(validSession(s))post(s,'poll')},Math.max(0,due,floor))
     }
     function post(s,op,values={}){
       if(!validSession(s)||s.busy>4&&op==='chat')return
@@ -312,13 +326,17 @@
         if(!validSession(s)||turn!==s.room.turn||seeking&&s.lastSeek!==values)return
         s.nextPulse=undefined
         const sample=s.pulse,r=s.room,start=performance.now()
-        const data={room:r.room,device:s.device,seq:++s.seq,turn,...values}
+        s.pollBudget=Math.max(0,Math.min(14,s.pollBudget+(start-s.budgetAt)/760)-1)
+        s.budgetAt=start
+        const data={room:r.room,device:s.device,seq:++s.seq,turn,since:r.seq||0,...values}
         if(op==='poll'&&r.consent&&!remember()){op='consent';data.consent=false}
         if(!s.companion){
           if(sample?.mode==='media'||s.ended)data.duration=sample?.duration||r.duration
           data.waiting=stalled(s)
+          s.waitSent=data.waiting
           if(typeof sample?.seeking==='boolean'&&Number.isInteger(sample.readyState))data.syncSeek=true
           if(r.seekRevision&&atTarget(s))data.seekReady=r.seekRevision
+          s.sentReady=data.seekReady
           data.ended=s.ended
           if(op==='poll'&&sample?.paused&&!s.ended&&!data.waiting&&!held(r)&&start-s.runningSince>3000){
             data.stopped=true;data.revision=r.revision
@@ -344,13 +362,21 @@
           s.offline=true
           synchronize(s);render(s);return
         }
-        const next=result.state
+        let next=result.state
         if(!next||next.room!==r.room)return
+        if(next.base!==undefined){
+          if(next.base!==r.seq||next.seq!==data.seq||next.turn!==r.turn){
+            delete r.seq;nudge(s,16);return
+          }
+          const {base,...delta}=next
+          next={...r,...delta,progress:delta.progress&&{...delta.progress,item:r.item,duration:r.duration,room:r.room,recordId:r.turn}}
+        }
         if(s.offline||held(r)&&!held(next))s.align=true
         if(next.speed!==r.speed&&s.pulse?.speed!==next.speed)s.rateChanged=true
         s.rtt=performance.now()-start
         s.offline=false
-        if(next.holding==='loading'&&r.holding!=='loading')s.loadingAt=performance.now()
+        if(next.seekRevision&&next.seekRevision!==r.seekRevision)s.seekAt=performance.now()
+        if(!next.holding&&(r.holding||r.revision!==next.revision))s.fastUntil=performance.now()+1350
         if(held(next)||held(r)||next.revision!==r.revision||!s.runningSince)s.runningSince=performance.now()
         if(next.turn!==r.turn){
           saveProgress(s,next.previous,true)
@@ -382,13 +408,26 @@
         sample?.slug&&!same(sample,s.room.item)){
         close();api.notice(t('La reproducción cambió. Saliste de la sala.','Playback changed. You left the room.'));return
       }
-      const prior=s.pulse,wasWaiting=stalled(s)
+      const prior=s.pulse,now=performance.now()
       s.pulse=sample
       if(sample.mode==='media'&&Number.isFinite(sample.seconds)&&!sample.seeking)s.ui.timer.textContent=clock(sample.seconds)
-      if(sample.seeking&&!prior?.seeking)s.seekingAt=performance.now()
+      if(sample.seeking&&!prior?.seeking){
+        s.seekingAt=now;s.refillUntil=0
+        clearTimeout(s.seekCheck)
+        if(!s.room.seekRevision)s.seekCheck=setTimeout(()=>{
+          if(validSession(s)&&s.pulse?.seeking&&!s.waitSent)nudge(s,0)
+        },230)
+      }
+      if(!sample.seeking&&prior?.seeking)clearTimeout(s.seekCheck)
+      const cold=prior?.seeking&&s.room.seekRevision&&s.rangesSeen&&!sample.ahead
+      if(!sample.seeking&&(cold||prior?.seeking&&now-s.seekingAt>=220||prior?.waiting&&!sample.waiting)){
+        // Bound the wait on opaque streams. A later user seek cancels it.
+        s.refillUntil=now+(cold?16000:1450)
+      }
+      if(sample.ahead>=.8*s.room.speed){s.rangesSeen=true;s.refillUntil=0}
       if(sample.mode==='media'&&(!prior||prior.mode!=='media'))synchronize(s,true)
-      if(wasWaiting!==stalled(s)||prior?.mode!==sample.mode||prior?.seeking&&!sample.seeking)nudge(s,85)
-      else if(sample.seeking&&!prior?.seeking)nudge(s,240)
+      if(s.room.seekRevision&&s.room.seekRevision!==s.sentReady&&atTarget(s))nudge(s,16)
+      else if(!sample.seeking&&stalled(s)!==s.waitSent)nudge(s,stalled(s)?85:20)
     }
     function control(action){
       const s=current
@@ -411,7 +450,7 @@
     }
     function finish(s){
       if(current!==s)return
-      clearTimeout(s.timer)
+      clearTimeout(s.timer);clearTimeout(s.seekCheck)
       if(!s.companion&&!s.preparing&&!s.ended&&same(api.playing(),s.room.item))
         api.sync({seconds:s.pulse?.seconds??s.room.seconds,paused:true,speed:s.room.speed,force:false})
       current=null

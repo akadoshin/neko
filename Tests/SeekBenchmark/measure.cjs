@@ -33,6 +33,10 @@ const stages = [
   'journal',
 ]
 const pair = process.env.PAIR === '1'
+const variable = process.env.VARIABLE === '1' && !pair
+let capacity = variable ? 480000 : speed
+const attachDelay = Number(process.env.ATTACH_MS || 0)
+assert(Number.isFinite(attachDelay) && attachDelay >= 0 && attachDelay <= 5000)
 const js = stages.map((f) => read('Resources/' + f + '.js')).join('\n;\n')
 const css = ['app', 'player', 'source', 'stream', 'ink', 'cinema', 'advance']
   .map((f) => read('Resources/' + f + '.css'))
@@ -67,6 +71,7 @@ const server = http.createServer((req, res) => {
         css +
         '</style><body class="watching"><div class="playerHost" id="host"></div><script>globalThis.testing=true;globalThis.paired=' +
         pair +
+        '; globalThis.variable=' + variable +
         '; globalThis.result={events:[],writes:[],reports:[]};' +
         js +
         '\n;(' +
@@ -86,6 +91,17 @@ const server = http.createServer((req, res) => {
     )
   }
   if (file === '/active') {
+    if (attachDelay && !pair) {
+      return html(res, `<body><script>setTimeout(() => {
+        const el = document.createElement("video")
+        el.id = "v"
+        el.className = "vjs-tech"
+        el.preload = "auto"
+        el.muted = el.playsInline = true
+        document.body.append(el)
+        ;(${instrument.toString()})()
+      }, ${attachDelay})</script></body>`)
+    }
     return html(
       res,
       '<body><video id="v" class="vjs-tech" preload="auto" muted playsinline></video><script>(' +
@@ -144,7 +160,7 @@ const server = http.createServer((req, res) => {
 // Divide a single budget among all active requests every 20 ms.
 const pump = setInterval(() => {
   if (!active.size) return
-  const allotment = Math.floor((speed * 0.02) / active.size)
+  const allotment = Math.floor((capacity * 0.02) / active.size)
   for (const c of active) {
     if (c.res.destroyed || c.res.writableNeedDrain) continue
     const n = Math.min(c.to + 1 - c.pos, allotment)
@@ -168,6 +184,23 @@ function bootstrap() {
       descriptor.set.call(this, '/sample/3/')
     },
   })
+  result.mount = performance.now()
+  if (variable) {
+    result.priority = []
+    result.levels = []
+    const start = NekoRouting.attempt
+    NekoRouting.attempt = (...args) => {
+      const session = start(...args)
+      const observe = session.observe.bind(session)
+      session.observe = (...sample) => {
+        const reading = observe(...sample)
+        if (reading.level !== result.levels.at(-1)?.level)
+          result.levels.push({ t: performance.now(), ...reading })
+        return reading
+      }
+      return session
+    }
+  }
   globalThis.done = mountPlayer(
     document.querySelector('#host'),
     {
@@ -181,6 +214,7 @@ function bootstrap() {
     },
     {
       icon: nekoIcon,
+      protectStream: variable ? (busy) => result.priority.push({ t: performance.now(), busy }) : undefined,
       progress: (item, at, d) => result.reports.push([performance.now(), at, d]),
       back: () => {},
       play: () => {},
@@ -195,6 +229,8 @@ function instrument() {
   const v = document.querySelector('#v')
   const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')
   const stamp = () => holder.performance.now()
+  holder.result.inserted = stamp()
+  v.addEventListener('play', () => { holder.result.play ??= stamp() })
   const details = () => ({
     dur: v.duration,
     t: stamp(),
@@ -237,6 +273,7 @@ function instrument() {
   v.src = '/feature-' + (new URLSearchParams(location.search).get('source') || 'demo') + '.mp4'
 }
 async function run(browser, lap) {
+  if (variable) capacity = 480000
   bytes = 0
   log.length = 0
   errors.length = 0
@@ -264,6 +301,22 @@ async function run(browser, lap) {
     )
     const setup = await p.evaluate(() => stat()),
       startMs = clock()
+    if (variable) {
+      await p.waitForFunction(() => result.levels.at(-1)?.level === 'fast', null, { timeout: 13000 })
+      capacity = 60000
+      await p.waitForFunction(() => result.levels.at(-1)?.level === 'slow' && result.priority.at(-1)?.busy, null, { timeout: 30000 })
+      const low = await p.evaluate(() => ({ frames: framesSeen.at(-1).count, pos: stat().pos }))
+      capacity = 1200000
+      await p.waitForFunction(() => result.levels.at(-1)?.level === 'fast' && !result.priority.at(-1)?.busy, null, { timeout: 20000 })
+      const end = await p.evaluate(() => ({
+        frames: framesSeen.at(-1).count, pos: stat().pos, levels: result.levels,
+        priority: result.priority, waits: result.events.filter((e) => e.name === 'waiting' && e.pos > 0).length,
+      }))
+      console.log(JSON.stringify({ lap, low, end }))
+      assert(end.frames > low.frames && end.pos > low.pos && end.pos > setup.pos)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (pair) {
       await p.waitForTimeout(1400)
       const report = await p.evaluate(() => ({ stat: stat(), last: framesSeen.at(-1), result }))
@@ -397,6 +450,11 @@ async function run(browser, lap) {
     const report = {
       rev,
       lap,
+      attachDelay,
+      startup: await p.evaluate(() => ({
+        msToPlay: Math.round(result.play - result.inserted),
+        msToFrame: Math.round(framesSeen.find((frame) => frame.time > 0).t - result.mount),
+      })),
       latency,
       speed,
       startMs,
@@ -411,10 +469,16 @@ async function run(browser, lap) {
       JSON.stringify(report, null, 2),
     )
     assert.deepEqual(errors, [])
+    assert(Number.isFinite(report.startup.msToPlay) && report.startup.msToFrame > 0)
     assert(log.some((entry) => entry.range))
     for (const s of stages) {
-      if (rev === 'work' && s.mode === 'burst')
-        assert.equal(s.writes.length, 1, 'Six seeks must coalesce')
+      if (rev === 'work' && s.mode === 'burst') {
+        // On fast links early taps can be fully local. Only the final seek
+        // may interrupt a transfer to fetch an unbuffered target.
+        const cold = s.writes.filter((w) => !w.ranges.some(([a, b]) => w.target >= a && w.target <= b))
+        assert(cold.length <= 1 && (!cold.length || cold[0] === s.writes.at(-1)))
+        assert(s.writes.length > 0)
+      }
       assert(s.continued, s.mode + ' does not continue')
       assert(
         s.frame &&

@@ -12,7 +12,7 @@ const delay=t=>new Promise(resolve=>setTimeout(resolve,t))
 window.addEventListener('error',ev=>errors.push(ev.message||'error'))
 window.addEventListener('unhandledrejection',ev=>errors.push(String(ev.reason)))
 Object.defineProperty(document,'hidden',{get:()=>Boolean(config.hidden)})
-Object.defineProperty(navigator,'onLine',{get:()=>true})
+Object.defineProperty(navigator,'onLine',{get:()=>config.online!==false})
 let clicks=[],hosts=[],seen=[],dispose,config={}
 let transitions=[]
 const states=new MutationObserver(mutations=>{

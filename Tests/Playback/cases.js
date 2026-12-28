@@ -1093,5 +1093,96 @@ async function runAll(){
     await testOutputs()
     await testDownloads()
     await testBuffer()
+    await testRecovery()
     return lines.join('\n')
+}
+
+async function testRecovery(){
+    const signal=online=>{
+        config.online=online
+        window.dispatchEvent(new Event(online?'online':'offline'))
+    }
+    await test('Protect the cold range while a room pauses for refilling',async()=>{
+        const busy=[]
+        document.body.classList.add('neko-duo')
+        try{
+            run({},{protectStream:v=>busy.push(v)})
+            await ready('A')
+            const v=media()
+            v.buffered.end=()=>.15
+            v.dispatchEvent(new Event('waiting'))
+            v.pause()
+            assert(busy.at(-1)===true,'Room pause restarted downloads')
+            v.buffered.end=()=>14
+            v.dispatchEvent(new Event('progress'))
+            assert(busy.at(-1)===false&&v.paused,'Room refill did not release priority')
+        }finally{document.body.classList.remove('neko-duo')}
+    })
+    await test('A growing range survives slow seeking and the old hard timeout',async()=>{
+        run();await ready('A')
+        const v=media()
+        v.currentTime=100
+        v.seeking=true
+        v.dispatchEvent(new Event('seeking'))
+        for(let i=1;i<=23;i++){
+            v.buffered.end=()=>100+i*.07
+            v.dispatchEvent(new Event('progress'))
+            tick(1000)
+        }
+        assert(media()===v&&!clicks.length,'Discarded an active transfer')
+        tick(4500)
+        await ready('B')
+    })
+    await test('Repeated progress events with no new data cannot hide a dead connection',async()=>{
+        run();await ready('A')
+        const v=media()
+        v.currentTime=29.5
+        v.dispatchEvent(new Event('waiting'))
+        for(let i=0;i<17;i++){
+            v.dispatchEvent(new Event('progress'))
+            tick(1000)
+        }
+        await ready('B')
+    })
+    await test('Ignore an overlapping offline and hidden interval without losing playback',async()=>{
+        run();await ready('A')
+        const v=media()
+        v.currentTime=29.9
+        v.dispatchEvent(new Event('waiting'))
+        signal(false)
+        tick(70000)
+        config.hidden=true
+        document.dispatchEvent(new Event('visibilitychange'))
+        tick(30000)
+        signal(true)
+        tick(60000)
+        config.hidden=false
+        document.dispatchEvent(new Event('visibilitychange'))
+        tick(100)
+        assert(media()===v&&mode()==='media'&&!clicks.length,'Offline stall blamed the host')
+        tick(21000)
+        await ready('B')
+    })
+    await test('Do not restart an intentionally paused video when connectivity returns',async()=>{
+        run();await ready('A')
+        const v=media()
+        q('.np-play').click()
+        signal(false);tick(90000);signal(true)
+        assert(media()===v&&v.paused&&!clicks.length,'Reconnected by losing a pause or range')
+    })
+    await test('A fatal offline failure retries once on reconnect at the saved position',async()=>{
+        run();await ready('A')
+        const v=media()
+        v.currentTime=17
+        v.dispatchEvent(new Event('timeupdate'))
+        signal(false)
+        v.dispatchEvent(new Event('error'))
+        assert(mode()==='error'&&!clicks.length,'Offline failure hopped servers')
+        signal(true)
+        await ready('A')
+        assert(media()!==v&&media().currentTime===17,'Reconnect lost the checkpoint')
+        const next=media()
+        signal(true)
+        assert(media()===next,'Duplicate online event restarted playback')
+    })
 }

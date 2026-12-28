@@ -271,6 +271,12 @@ private struct Video: Decodable {
         try await until("One seek moves both videos to second 40 while paused") {
             $0.seconds == 40 && $1.seconds == 40 && $0.paused && $1.paused
         }
+        if file == nil {
+            // The simulated source previously ended its single range at 30 s.
+            for screen in [a,b] {
+                try await screen.run("media().buffered.end=()=>75;media().dispatchEvent(new Event('seeked'))")
+            }
+        }
         try await a.run("q('.np-settings').click();clickChoice('1,5×');q('.np-close').click()")
         try await until("The interface speed is applied on both sides") {
             $0.rate == 1.5 && $1.rate == 1.5
@@ -280,11 +286,15 @@ private struct Video: Decodable {
             !$0.paused && !$1.paused && $0.seconds > 41 && abs($0.seconds - $1.seconds) < 0.4
         }
         if file == nil {
-            try await b.run("media().readyState=2;media().dispatchEvent(new Event('waiting'))")
+            try await b.run("media().buffered.end=()=>0;media().readyState=2;media().dispatchEvent(new Event('waiting'))")
             try await until("When the guest buffer is emptied, only the host is paused") {
                 $0.paused && !$1.paused && host.peerWaiting && guest.stalled
             }
             try await b.run("media().readyState=4;media().dispatchEvent(new Event('playing'))")
+            try await Task.sleep(for:.milliseconds(450))
+            let held=try await a.inspect()
+            try check(held.paused && host.peerWaiting && guest.stalled,"A decoded frame with no contiguous data does not restart the host")
+            try await b.run("media().buffered.end=()=>75;media().dispatchEvent(new Event('seeked'))")
             try await until("Both resume when the buffer recovers") {
                 !$0.paused && !$1.paused && !host.peerWaiting && !guest.stalled
             }

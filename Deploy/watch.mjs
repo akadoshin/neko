@@ -132,6 +132,27 @@ function view(ctx,r,m){
     members:r.members.map(v=>({id:v.id,name:person(ctx,v.id),joined:!!v.device,ready:v.ready,away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote})),
     messages:r.messages.filter(msg=>msg.time>ctx.now-ttl)}
 }
+// Only a member's last acknowledged snapshot can be a delta base. The
+// snapshot belongs to the in-memory connection, never the SQLite room. A lost
+// response, device change or process restart falls back to a complete view.
+const snapshots=new WeakMap()
+function response(ctx,r,m,p){
+  const state=view(ctx,r,m)
+  if(!Number.isSafeInteger(p.since)||p.since<0){
+    snapshots.delete(m)
+    return ok({state})
+  }
+  const {seconds,paused,revision,seekRevision,holding,progress,messages,previous,...header}=state
+  // Chat is append-only except for expiration, a departing member or a new
+  // turn. An unchanged first/last key and count imply the same window.
+  const signature=JSON.stringify([header,messages.length,messages[0]?.key,messages.at(-1)?.key])
+  const prior=snapshots.get(m)
+  snapshots.set(m,{seq:m.seq,device:m.device,signature})
+  if(!prior||prior.seq!==p.since||prior.device!==m.device||prior.signature!==signature||
+    p.turn!==r.turn)return ok({state:{...state,seq:m.seq}})
+  return ok({state:{room:r.id,turn:r.turn,seq:m.seq,base:p.since,seconds,paused,revision,seekRevision,holding,
+    progress:progress&&{startedAt:r.started,seconds:m.position,intervals:m.intervals}}})
+}
 function forget(ctx,q,r,m){
   if(m.id===r.host){destroy(ctx,q,r.id);return}
   r.members=r.members.filter(v=>v!==m)
@@ -243,6 +264,7 @@ export function watch(ctx,p){
     if(userRooms(ctx,q,ctx.id).some(other=>other.id!==r.id&&
       other.members.some(peer=>peer.id===ctx.id&&peer.device&&peer.seen+timeout>=ctx.now)))return fail('already_live',409)
     if(m.device!==p.device)m.seq=0
+    snapshots.delete(m)
     advance(r,ctx.now)
     m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true
     m.ready=companion;m.waiting=false;m.syncSeek=false;m.seekRevision=0
@@ -351,5 +373,5 @@ export function watch(ctx,p){
   if(before!==hold(r,ctx.now))dirty=true
   if(updateMarker)checkpoint(ctx,q,r)
   if(dirty)save(ctx,q,r)
-  return ok({state:view(ctx,r,m)})
+  return response(ctx,r,m,p)
 }

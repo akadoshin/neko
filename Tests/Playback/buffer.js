@@ -238,4 +238,64 @@ async function testBuffer(){
       assert(t?.media?.duration===1440&&t.media.paused&&t.media.muted&&t.key==='jk/1/b','Invalid standby')
     }finally{reserve.clear();t?.host.remove();globalThis.NekoPlan=prior}
   })
+  await test('During a delayed host switch standby cannot promote the old iframe',async()=>{
+    const prior=globalThis.NekoPlan
+    const row={source:'jk',slug:'local',number:'4'}
+    globalThis.nekoRoutes=NekoRouting.book()
+    globalThis.nekoRoutes.record('jk/1/b',{at:Date.now(),height:1080,load:2,play:60,wait:0,fail:false})
+    globalThis.NekoPlan={open:()=>({take:async()=>row})}
+    const reserve=NekoStandby.create(document.body)
+    let release,t
+    try{
+      clicks=[];seen=[];hosts=[]
+      config={airVideo:v=>{
+        if(seen.length)return
+        const doc=v.ownerDocument.defaultView.frameElement.ownerDocument
+        const button=doc.querySelectorAll('.servers')[1]
+        const original=button.onclick
+        button.onclick=()=>{release=original}
+      }}
+      reserve.prepare(row,0,'next')
+      await ensure(()=>release,'Preferred source was not selected')
+      await delay(300)
+      assert(!reserve.ready(),'Videoframe A was associated with route B')
+      release()
+      await ensure(()=>reserve.ready(),'Expected the newly selected source')
+      t=reserve.claim(row,0)?.transport
+      assert(t?.key==='jk/1/b'&&t.media.dataset.host==='B'&&hosts.join()==='A,B','Standby route and media disagree')
+    }finally{reserve.clear();t?.host.remove();globalThis.NekoPlan=prior;config={}}
+  })
+  await test('A silent remote standby yields once to a responsive backup',async()=>{
+    const prior=globalThis.NekoPlan,known=globalThis.nekoHosts,timer=globalThis.setTimeout
+    const names=['www.mp4upload.com','www.yourupload.com']
+    const row={source:'av',slug:'local',number:'4',embeds:{SUB:names.map(host=>({url:'https://'+host+'/embed/local'}))}}
+    globalThis.nekoRoutes=NekoRouting.book()
+    globalThis.nekoHosts=names
+    globalThis.NekoPlan={open:()=>({take:async()=>row})}
+    const reserve=NekoStandby.create(document.body)
+    let retry,t
+    try{
+      clicks=[];seen=[];hosts=[];config={hl:true}
+      globalThis.setTimeout=(fn,ms,...args)=>{
+        if(ms===16000)retry=fn
+        return timer(fn,ms,...args)
+      }
+      reserve.prepare(row,0,'next')
+      await ensure(()=>retry,'No deadline for an unresponsive remote player')
+      const silent=q('.neko-buffer')
+      retry()
+      const frame=q('.neko-buffer')
+      assert(frame&&!silent.isConnected&&hosts.length===2,'Inactive viewer still downloading')
+      const data={channel:'neko/video',type:'canplay',token:frame.dataset.token,paused:true,muted:true,
+        duration:1440,currentTime:0,buffered:12,readyState:4}
+      window.dispatchEvent(new MessageEvent('message',{source:frame.contentWindow,origin:'https://'+names[1],data}))
+      assert(reserve.ready(),'Backup did not warm up')
+      const slot=reserve.claim(row,0)
+      t=slot?.transport
+      assert(t?.key==='av/sub/'+names[1]&&slot.failed.has('av/sub/'+names[0]),'Wrong host promoted')
+    }finally{
+      reserve.clear();t?.host.remove();globalThis.NekoPlan=prior;globalThis.nekoHosts=known
+      globalThis.setTimeout=timer;config={}
+    }
+  })
 }

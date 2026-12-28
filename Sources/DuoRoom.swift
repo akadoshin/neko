@@ -79,6 +79,7 @@ private struct DuoSample {
     var title:String,part:String,identity:String
     var seconds:Double,speed:Double,duration:Double
     var paused:Bool,waiting:Bool,seeking:Bool
+    var ahead:Double?,readyState:Int?
     var locator:[String:String]?
     var next:String?
     var time=ProcessInfo.processInfo.systemUptime
@@ -93,6 +94,8 @@ private struct DuoSample {
               let ep=d["number"] as? String,!ep.isEmpty else{return nil}
         seconds=min(t,n);duration=n;paused=p;speed=rate;waiting=d["waiting"] as? Bool == true
         seeking=d["seeking"] as? Bool == true
+        ahead=(d["ahead"] as? Double).flatMap{(0...86400).contains($0) ? $0:nil}
+        readyState=d["readyState"] as? Int
         identity="\(s)/\(slug)/\(ep)"
         let hidden=d["privateVideo"] as? Bool == true || !["jk","av","tio"].contains(s)
         title=hidden ? "Vídeo privado":duoText(d["title"] as? String ?? "Neko",limit:160)
@@ -156,8 +159,41 @@ private struct DuoPacket:Codable {
     var flag:Bool?
     var seconds:Double?
     var text:String?
+    var sentAt:Double?
     init(_ kind:Kind,ticket:UUID?=nil,movie:DuoMovie?=nil,clock:DuoClock?=nil,flag:Bool?=nil,seconds:Double?=nil,text:String?=nil){
         self.kind=kind;self.ticket=ticket;self.movie=movie;self.clock=clock;self.flag=flag;self.seconds=seconds;self.text=text
+    }
+}
+
+// Each endpoint timestamps packets relative to joining this room. The
+// shortest recent round trip is the least queue-biased estimate of the two
+// clock origins. Recalibrate periodically without consulting wall time.
+struct DuoTransit {
+    private struct Probe {
+        let received:Double
+        let rtt:Double
+        let offset:Double?
+    }
+    private var samples=[Probe]()
+    mutating func observe(sent:Double,remote:Double?,received:Double)->Int? {
+        let rtt=received-sent
+        guard (0...16).contains(rtt) else{return nil}
+        samples.removeAll {received-$0.received>60}
+        if samples.count==5 {samples.removeFirst()}
+        let offset=remote.map {sent+rtt/2-$0}
+        samples.append(Probe(received:received,rtt:rtt,offset:offset))
+        // A delayed pong should not bias several subsequent corrections.
+        let sorted=samples.map(\.rtt).sorted()
+        return Int(sorted[(sorted.count-1)/2]*1000)
+    }
+    func age(of stamp:Double?,at now:Double,latency:Int?)->Double {
+        let fallback=min(0.5,Double(latency ?? 0)/2000)
+        guard let stamp,stamp>=0,
+              let offset=samples.filter({$0.offset != nil && now-$0.received<=60})
+                .min(by:{$0.rtt<$1.rtt})?.offset else{return fallback}
+        let elapsed=now-stamp-offset
+        guard (-0.5...16).contains(elapsed) else{return fallback}
+        return min(2,max(0,elapsed))
     }
 }
 
@@ -237,10 +273,17 @@ private struct DuoPacket:Codable {
     @Published private(set) var joining=false
     private var timer:Task<Void,Never>?
     private var recovery:Task<Void,Never>?
+    private var refill:Task<Void,Never>?
+    private var refillPoint=0.0
+    private var rangesSeen=false
+    private var recoveredAt:Double?
     // Allow a single in-flight playback sample before holding a scene note.
     private static let spoilerWindow = 1.5
     private static let reactionInterval = 0.32
     private var lastUpdate=0.0,lastPing=0.0,lastReaction=0.0,lastPeerAnimation=0.0
+    private var joinedAt=0.0
+    private var outstandingPing:Double?
+    private var transit=DuoTransit()
     private var clockTime=0.0
     private var target=DuoClock(seconds:0,speed:1,paused:true)
     // Local transport controls take effect before the host's round trip. Keep
@@ -251,7 +294,6 @@ private struct DuoPacket:Codable {
         return pending.clock
     }
     private var now:Double {ProcessInfo.processInfo.systemUptime}
-    private var lag:Double {min(0.5,Double(latency ?? 0)/2000)}
     var matches:Bool {
         guard let offer,let current else{return false}
         return current.id==offer.id && abs(current.duration-offer.duration)<=3
@@ -261,7 +303,7 @@ private struct DuoPacket:Codable {
     var holding:Bool {advancing || (matches && (active || meReady || host || joining))}
     var playingTogether:Bool {active && !paused && !peerWaiting && !stalled}
     var automatic:Bool {initialLaunch != nil}
-    var preparing:Bool {automatic && sample?.waiting==true && (host || matches)}
+    var preparing:Bool {automatic && (sample?.waiting==true || sample?.seeking==true || refill != nil) && (host || matches)}
     var invitationHeading:String {
         if invitingProfile.isEmpty {
             return NekoLanguage.isEnglish ? "Your household is waiting" : "Te esperan en casa"
@@ -379,7 +421,7 @@ private struct DuoPacket:Codable {
     private func proposeFirstVideo(){
         guard case .host(let expected)=initialLaunch,host,let sample else{return}
         guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();return}
-        if phase != .paired || sample.waiting {
+        if phase != .paired || sample.waiting || sample.seeking || refill != nil {
             if expected==nil {initialLaunch = .host(sample.identity)}
             return
         }
@@ -402,7 +444,7 @@ private struct DuoPacket:Codable {
     }
     private func readyFirstVideo(){
         guard case .opening(let expected)=initialLaunch,expected==ticket,matches,
-              sample?.waiting==false else{return}
+              sample?.waiting==false,sample?.seeking==false,refill==nil else{return}
         stopLaunch()
         guard current?.shareable==true,!meReady else{return}
         autoPrepared=true
@@ -441,6 +483,8 @@ private struct DuoPacket:Codable {
         channel.onMessage={ [weak self] bytes in self?.receive(bytes) }
         channel.onPair={ [weak self] in
             guard let self else{return}
+            self.joinedAt=self.now
+            self.transit=DuoTransit()
             self.phase = .paired;self.invitation="";self.refresh()
             self.unpublish()
             self.updateMode()
@@ -465,12 +509,20 @@ private struct DuoPacket:Codable {
         display?(["kind":"room","paired":phase == .paired,"holding":holding,"ticket":ticket?.uuidString ?? ""])
     }
     private func send(_ packet:DuoPacket){
+        var packet=packet
+        switch packet.kind {
+        case .pong,.start,.state:packet.sentAt=now-joinedAt
+        default:break
+        }
         guard phase == .paired,let data=try? JSONEncoder().encode(packet) else{return}
         link?.send(data)
     }
     private func ping(){
         lastPing=now
-        send(.init(.ping,seconds:lastPing))
+        // The echo only needs a unique token. Milliseconds round-trip exactly
+        // even through JSON decoders with different decimal representations.
+        outstandingPing=((lastPing-joinedAt)*1000).rounded()
+        send(.init(.ping,seconds:outstandingPing))
     }
     private func refresh(){
         let movie=sample?.movie(room:link?.invitation.room ?? "")
@@ -498,7 +550,7 @@ private struct DuoPacket:Codable {
             return
         }
         guard action=="pulse" || action=="screen" else{return}
-        let wasMatching=matches,oldWaiting=stalled
+        let wasMatching=matches
         let mode=d["mode"] as? String
         let next=action=="pulse" ? DuoSample(d):nil
         if advancing {
@@ -530,7 +582,9 @@ private struct DuoPacket:Codable {
         let reloaded=recovery != nil
         recovery?.cancel();recovery=nil
         if joining && (mode=="error" || mode=="external") {input("duoError")}
+        let previous=sample
         sample=next
+        observeRefill(after:previous)
         if case .host(.some)=initialLaunch,action=="screen" {stopLaunch()}
         guard phase == .paired else{proposeFirstVideo();return}
         refresh()
@@ -567,19 +621,59 @@ private struct DuoPacket:Codable {
             for note in ready {showNote(note)}
         }
         if now-lastPing>8 {ping()}
-        if oldWaiting != sample.waiting {
-            let position=bufferPosition(waiting:sample.waiting,at:sample.seconds)
-            stalled=sample.waiting
-            setTarget(position)
-            send(.init(.wait,ticket:ticket,flag:stalled,seconds:stalled ? position.seconds:nil))
-            if host {broadcast(force:reloaded,local:true)}
-            else if reloaded {send(.init(.resync,ticket:ticket))}
-            return
-        }
+        if updateWait(reloaded:reloaded) {return}
         if host && !peerEnded && !sample.seeking && now-lastUpdate>=0.88 {
             if playingTogether && !sample.paused {setTarget(.init(seconds:sample.seconds,speed:sample.speed,paused:false))}
             broadcast(force:false,local:sample.paused != !playingTogether && !stalled)
         }
+    }
+
+    private func clearRefill(){
+        refill?.cancel()
+        refill=nil
+    }
+    // A decoded frame can raise readyState to 4 while the requested range is
+    // still empty. Hold the other screen only after a real wait or seek. A
+    // moving playhead also proves recovery for streams with opaque ranges.
+    private func observeRefill(after previous:DuoSample?){
+        if previous?.identity != sample?.identity {clearRefill();rangesSeen=false}
+        guard let sample,let ahead=sample.ahead,sample.readyState != nil else{clearRefill();return}
+        if ahead>=0.8*sample.speed {rangesSeen=true}
+        guard (active && !sample.paused) || automatic,!sample.seeking,!sample.waiting,
+              ahead+0.05<min(0.8*sample.speed,sample.duration-sample.seconds) else{clearRefill();return}
+        if refill != nil {
+            if abs(sample.seconds-refillPoint)>0.2 {clearRefill()}
+            return
+        }
+        guard previous?.identity==sample.identity,
+              previous?.waiting==true || previous?.seeking==true else{return}
+        refillPoint=sample.seconds
+        let delay=rangesSeen && ahead==0 ? 16.0:1.45
+        refill=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(delay))}catch{return}
+            guard let self,!Task.isCancelled else{return}
+            self.refill=nil
+            if self.active {_=self.updateWait(reloaded:false)}
+            else if self.automatic {self.proposeFirstVideo();self.readyFirstVideo()}
+        }
+    }
+    private func updateWait(reloaded:Bool)->Bool {
+        guard let sample,active,matches else{return false}
+        let wait=sample.waiting || refill != nil
+        guard stalled != wait else{return false}
+        let position=bufferPosition(waiting:wait,at:sample.seconds)
+        stalled=wait
+        setTarget(position)
+        if !host {recoveredAt=playingTogether ? now:nil}
+        send(.init(.wait,ticket:ticket,flag:wait,seconds:wait ? position.seconds:nil))
+        if host {broadcast(force:reloaded,local:true)}
+        else {
+            // Both players can run dry together. A guest that recovers
+            // first must hold now, before the host receives its recovery.
+            if !wait && peerWaiting {apply(position)}
+            if reloaded {send(.init(.resync,ticket:ticket))}
+        }
+        return true
     }
 
     var agreed:Bool {marathon && nextNumber != nil && nextNumber==peerNext}
@@ -652,6 +746,7 @@ private struct DuoPacket:Codable {
     // A long absence or incompatible cut requires both viewers to agree again.
     private func recover(){
         guard recovery==nil else{return}
+        clearRefill()
         if countdown>0 || (!active && meReady) {
             resetSync()
             send(.init(.ready,ticket:ticket,flag:false))
@@ -710,6 +805,9 @@ private struct DuoPacket:Codable {
     }
     private func resetSync(){
         pending=nil
+        recoveredAt=nil
+        clearRefill()
+        rangesSeen=false
         stopLaunch()
         autoPrepared=false
         if active || countdown>0 {hold()}
@@ -735,6 +833,7 @@ private struct DuoPacket:Codable {
     }
     private func count(_ start:DuoClock){
         guard matches,meReady,peerReady,!active,countdown==0 else{return}
+        if now-lastPing>2 {ping()}
         apply(start)
         countdown=3
         timer=Task { @MainActor [weak self] in
@@ -784,12 +883,32 @@ private struct DuoPacket:Codable {
         }
         return position
     }
+    // Project only a moving host clock. Store this corrected position as
+    // well as rendering it, so a guest pause cannot jump back by half an RTT.
+    private func received(_ clock:DuoClock,sentAt:Double?)->DuoClock {
+        guard !clock.paused,!peerWaiting,!stalled else{return clock}
+        var state=clock
+        let delay=transit.age(of:sentAt,at:now,latency:latency)
+        state.seconds=min(offer?.duration ?? 86400,clock.seconds+delay*clock.speed)
+        // After an underrun the host may present several frames before its
+        // next pulse. Catch up once inside a known forward range. Outside the
+        // recovery window regular playback keeps the gentle rate correction.
+        let settling=recoveredAt.map{now-$0<2.5} ?? false
+        if let sample,!sample.seeking,(sample.readyState ?? 0)>=3,
+           (paused && sample.paused || settling && now-sample.time<1.6),
+           state.seconds-sample.position>0.3,
+           state.seconds-sample.seconds+0.2*clock.speed<=(sample.ahead ?? 0) {
+            state.force=true
+            recoveredAt=nil
+        }
+        return state
+    }
     private func apply(_ clock:DuoClock){
         guard matches,!ended,clock.valid,let sample else{return}
         // Let a buffering player recover.
         let stop=clock.paused || (peerWaiting && !stalled)
         if stalled && !stop && !clock.force {return}
-        let position=min(sample.duration,clock.seconds + (stop || host ? 0:lag*clock.speed))
+        let position=min(sample.duration,clock.seconds)
         display?(["kind":"sync","seconds":position,"paused":stop,"speed":clock.speed,"force":clock.force,"identity":sample.identity])
     }
     private func broadcast(force:Bool,local:Bool,reply:UUID?=nil){
@@ -879,9 +998,9 @@ private struct DuoPacket:Codable {
         case .ping:
             if let t=p.seconds {send(.init(.pong,seconds:t))}
         case .pong:
-            if let t=p.seconds,t==lastPing,(0...16).contains(now-t) {
-                let sample=Int((now-t)*1000)
-                latency=latency.map { (3*$0+sample)/4 } ?? sample
+            if let t=p.seconds,t==outstandingPing {
+                outstandingPing=nil
+                if let ms=transit.observe(sent:lastPing,remote:p.sentAt,received:now) {latency=ms}
             }
         case .chat,.reaction:
             if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=p.seconds,
@@ -950,24 +1069,36 @@ private struct DuoPacket:Codable {
             case .count:
                 if !host,let state=p.clock,state.paused {count(state)}
             case .start:
-                if !host,countdown>0,meReady,peerReady,matches,let state=p.clock {activate(state)}
+                if !host,countdown>0,meReady,peerReady,matches,let state=p.clock {
+                    activate(received(state,sentAt:p.sentAt))
+                }
             case .wait:
                 guard active,let wait=p.flag,wait != peerWaiting else{return}
                 let position=bufferPosition(waiting:wait,at:p.seconds)
                 peerWaiting=wait;setTarget(position)
                 if host {broadcast(force:false,local:true)}
-                else {apply(position)}
+                else {
+                    recoveredAt=playingTogether ? now:nil
+                    apply(position)
+                }
             case .control:
                 if host,let state=p.clock {command(state)}
             case .state:
-                if !host,active,matches,let state=p.clock {
+                if !host,active,matches,var state=p.clock {
                     if let request=requested,state.commandID != request.commandID {
                         // Older hosts do not echo command IDs. Accept their
                         // matching reply but ignore a stale heartbeat.
                         guard state.commandID==nil,state.paused==request.paused,state.speed==request.speed,
                               !request.force || (state.force && abs(state.seconds-request.seconds)<0.5) else{return}
                     }
+                    // A seek from the guest's scrubber has already reached
+                    // WebKit. Its echo must not restart the same range while
+                    // the first frame decodes. A new host seek still wins.
+                    if let request=requested,request.force,state.force,
+                       let sample,sample.seeking,abs(sample.seconds-request.seconds)<0.35,
+                       abs(state.seconds-request.seconds)<0.35 {state.force=false}
                     pending=nil
+                    state=received(state,sentAt:p.sentAt)
                     setTarget(state)
                     apply(state)
                 }

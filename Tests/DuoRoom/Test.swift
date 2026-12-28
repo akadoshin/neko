@@ -22,13 +22,16 @@ import Foundation
 
     func pulse(_ seconds: Double = 40, duration: Double = 1440, episode: String = "7",
                source: String = "jk", slug: String = "orbita", hidden: Bool = false,
-               paused: Bool = true, waiting: Bool = false, speed: Double = 1, next: String = "") {
-        room.input("pulse", [
+               paused: Bool = true, waiting: Bool = false, speed: Double = 1, next: String = "",
+               seeking: Bool = false, ahead:Double? = nil) {
+        var sample:[String:Any]=[
             "mode": "media", "seconds": seconds, "duration": duration, "paused": paused,
-            "waiting": waiting, "speed": speed, "source": source, "slug": slug, "number": episode,
+            "waiting": waiting, "seeking": seeking, "speed": speed, "source": source, "slug": slug, "number": episode,
             "privateVideo": hidden, "title": "Órbita", "label": "Episodio " + episode, "duoNext":next,
             "stream": "https://example.invalid/personal"
-        ] as [String: Any])
+        ]
+        if let ahead {sample["readyState"]=4;sample["ahead"]=ahead}
+        room.input("pulse",sample)
     }
 
     func finish(_ episode:String,_ next:String){
@@ -91,6 +94,8 @@ import Foundation
         guest.input("screen")
         b.pulse(waiting:true)
         check(guest.matches && !guest.meReady && guest.preparing,"Wait for the guest's initial buffer")
+        b.pulse(seeking:true)
+        check(!guest.meReady && guest.preparing,"A guest still finding its resume point cannot start the countdown")
         b.pulse()
         try await until("Exact episode and duration auto-confirm both viewers") {
             host.countdown>0 && guest.countdown>0
@@ -100,6 +105,10 @@ import Foundation
               "Both viewers start at the host's position")
         guest.togglePlayback()
         try await until("Guest pauses both screens") {host.paused && guest.paused}
+        // Report the applied clock as WebKit does. Otherwise the guest's old
+        // resume position would correctly defer the host's chat as a spoiler.
+        a.pulse(a.time)
+        b.pulse(b.time)
         host.chat("Perfect")
         guest.react(.heart)
         try await until("Chat and reactions still work over the relay") {
@@ -130,6 +139,8 @@ import Foundation
         check(host.offer==nil && b.events("open").count==1,"An idle room shares nothing")
         a.pulse(20,episode:"5",waiting:true)
         check(host.offer==nil && !host.meReady && host.preparing,"Wait for the host's initial buffer")
+        a.pulse(20,episode:"5",seeking:true)
+        check(host.offer==nil && !host.meReady && host.preparing,"A host still seeking cannot propose a stale position")
         a.pulse(20,episode:"5")
         try await until("First video opens on a guest who pasted a code") {b.events("open").count==2}
         b.pulse(duration:300,episode:"5")
@@ -229,11 +240,133 @@ import Foundation
         }
     }
 
+    static func transit() {
+        var probe=DuoTransit()
+        let local=2_000.0
+        let first=probe.observe(sent:local,remote:40.0625,received:local+0.125)
+        let spike=probe.observe(sent:local+8,remote:48.0625,received:local+10)
+        let stable=probe.observe(sent:local+16,remote:56.0625,received:local+16.125)
+        check([first,spike,stable].allSatisfy{$0==125},"A transient two-second RTT does not bias the lag estimate")
+        check(probe.age(of:56.5,at:local+17,latency:stable)==0.5,"The best recent exchange measures individual packet age")
+        check(probe.age(of:nil,at:local+17,latency:stable)==0.0625,"A peer without timestamps uses half of its typical RTT")
+        check(probe.age(of:100,at:local+100,latency:stable)==0.0625,"A stale calibration cannot move the clock")
+        check(probe.age(of:54,at:local+17,latency:stable)==2,"A queued packet cannot extrapolate beyond the safety bound")
+    }
+
+    // Delay individual messages on an authenticated local connection. The
+    // host's monotonic clock has an arbitrary origin unrelated to the guest.
+    static func jitter() async throws {
+        let peer=DuoLink(host:true,invitation:.make())
+        let screen=Screen(),guest=screen.room
+        defer {guest.leave();peer.close()}
+        let epoch=ProcessInfo.processInfo.systemUptime-35
+        func stamp()->Double {ProcessInfo.processInfo.systemUptime-epoch}
+        var invitation="",controls=[[String:Any]](),ping:Double?
+        let ticket=UUID().uuidString
+        func send(_ kind:String,_ fields:[String:Any]) throws {
+            var packet=fields
+            packet["kind"]=kind
+            packet["ticket"]=ticket
+            peer.send(try JSONSerialization.data(withJSONObject:packet))
+        }
+        peer.onReady={invitation=$0}
+        peer.onMessage={ bytes in
+            guard let packet=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any] else{return}
+            switch packet["kind"] as? String {
+            case "ping": ping=packet["seconds"] as? Double
+            case "control": if let clock=packet["clock"] as? [String:Any] {controls.append(clock)}
+            default:break
+            }
+        }
+        peer.start()
+        try await until("Jitter probe listens on loopback"){!invitation.isEmpty}
+        screen.pulse()
+        guest.join(invitation)
+        try await until("Jitter probe receives initial ping"){ping != nil}
+        let echo=["seconds":ping!,"sentAt":stamp()]
+        try send("pong",echo)
+        try await until("Jitter probe measures a round trip"){guest.latency != nil}
+        let latency=guest.latency
+        try send("offer",["movie":try JSONSerialization.jsonObject(with:JSONEncoder().encode(guest.current!))])
+        try send("ready",["flag":true])
+        try await until("Jitter probe shares an episode"){guest.peerReady && guest.matches}
+        guest.toggleReady()
+        func clock(_ at:Double,_ paused:Bool=false)->[String:Any] {
+            ["clock":["seconds":at,"speed":1.5,"paused":paused,"force":false],"sentAt":stamp()]
+        }
+        try send("count",clock(40,true))
+        try await until("Jitter probe reaches the countdown"){guest.countdown==3}
+        let startAt=stamp(),start=clock(40)
+        try await Task.sleep(for:.milliseconds(460))
+        try send("start",start)
+        try await until("Delayed start reaches the guest"){guest.active}
+        check(abs(screen.time-40-(stamp()-startAt)*1.5)<0.16,"A late start advances by the packet's age at the selected speed")
+        try send("pong",echo)
+        let capturedAt=stamp(),snapshot=clock(63)
+        try await Task.sleep(for:.milliseconds(670))
+        try send("state",snapshot)
+        try await until("Guest receives delayed heartbeat"){screen.time>=63}
+        check(abs(screen.time-63-(stamp()-capturedAt)*1.5)<0.16,"A queued heartbeat does not pull a healthy guest behind")
+        check(guest.latency==latency,"Duplicate pong cannot distort the round trip")
+        guest.togglePlayback()
+        try await until("Guest pause arrives"){!controls.isEmpty}
+        check(abs((controls.last?["seconds"] as? Double ?? 0)-screen.time)<0.2,"Pausing uses the same timeline as the displayed video")
+        var pause=clock(64,true)
+        pause["sentAt"]=stamp()-0.4
+        try send("state",pause)
+        try await until("Queued pause freezes on the exact frame"){screen.time==64 && screen.stopped==true}
+        try send("state",clock(64))
+        try await until("Host resumes before a guest seek"){screen.stopped==false}
+        screen.action("seek",97,speed:1.5)
+        screen.pulse(97,paused:false,speed:1.5,seeking:true)
+        try await until("The host receives a seek"){controls.count==2}
+        let captured=stamp()
+        try await Task.sleep(for:.milliseconds(400))
+        try send("state",["clock":controls.last!,"sentAt":captured])
+        try await until("The owner acknowledges the guest's in-flight seek"){screen.time>97.35}
+        check(!screen.forced,"Acknowledging a guest seek never restarts the same range")
+        try send("state",["clock":["seconds":112,"speed":1.5,"paused":false,"force":true]])
+        try await until("A different seek from an older host still overrides the guest"){screen.forced && abs(screen.time-112)<0.15}
+        screen.pulse(112,paused:false,waiting:true,speed:1.5)
+        try send("wait",["flag":true,"seconds":112.0])
+        try await until("Both devices are buffering"){guest.stalled && guest.peerWaiting}
+        screen.pulse(112,paused:false,speed:1.5)
+        check(screen.stopped==true && !guest.stalled && guest.peerWaiting,
+              "When both buffers run dry, a recovered guest holds locally without a round trip")
+        try send("wait",["flag":false])
+        try await until("Clearing the last stall resumes the guest"){screen.stopped==false && guest.playingTogether}
+        screen.pulse(112,paused:false,waiting:true,ahead:0)
+        screen.pulse(112,paused:false,ahead:0)
+        check(guest.stalled,"A readyState of 4 with an empty buffer does not immediately release a stall")
+        try await until("An opaque decoder can resume without reporting ranges"){guest.playingTogether}
+        screen.pulse(112,paused:false,ahead:4)
+        screen.pulse(115,paused:false,seeking:true,ahead:0)
+        screen.pulse(115,paused:false,ahead:0)
+        try await Task.sleep(for:.milliseconds(1650))
+        check(guest.stalled,"A known range stream still holds an empty seek after the opaque-stream timeout")
+        screen.pulse(115,paused:false,ahead:1.2)
+        check(guest.playingTogether,"Contiguous playback data releases the hold immediately")
+        screen.pulse(116,paused:false,waiting:true,ahead:0)
+        screen.pulse(116,paused:false,ahead:0)
+        screen.pulse(116.32,paused:false,ahead:0)
+        check(guest.playingTogether,"Actual playhead motion also releases a stale range report")
+        try send("state",clock(117))
+        try await until("A recovery heartbeat arrives without a usable forward range"){screen.time>=117}
+        check(!screen.forced,"Recovery never forces a jump into an empty range")
+        screen.pulse(116.4,paused:false,speed:1.5,ahead:5)
+        try send("state",clock(117.25))
+        try await until("The guest catches up inside the newly verified buffer"){screen.time>=117.25 && screen.forced}
+        try send("state",clock(117.75))
+        try await until("The next heartbeat uses normal speed corrections"){screen.time>=117.75 && !screen.forced}
+    }
+
     static func main() async throws {
         if let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"] {
             try await quickStart(relay)
             return
         }
+        transit()
+        try await jitter()
         try await reactionScope()
         let a = Screen(), b = Screen()
         let host = a.room, guest = b.room
