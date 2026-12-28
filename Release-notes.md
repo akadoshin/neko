@@ -1,3 +1,10 @@
+# Neko 10.13.5
+
+- **Profiles** lets you choose a primary viewer on each Mac or iPhone. Start with that profile or the last one used. Changing the primary leaves your current session and libraries in place.
+- **Edit profiles** can reset one library while keeping the name and avatar. To delete the original profile, choose a different primary first.
+- **Reset Neko on this device** lists affected profiles and requires typed confirmation. It clears local data and managed downloads while preserving cloud accounts and other devices. Save recovery keys before resetting.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.4
 
 - **Keychain on Mac** now uses a stable signed service. If an older account key needs permission, background sync pauses quietly. Choose **Unlock and sync** in your profile when you are ready. macOS may ask for approval for each older key.
