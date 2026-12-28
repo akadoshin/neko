@@ -1,3 +1,11 @@
+# Neko 10.21.0
+
+- **Direct TV playback on Mac** lets you choose a compatible TV on the local network and keep browsing while it plays. Keep Neko running on the Mac.
+- **The TV remote** shows the current episode and buffered range. Jump ten seconds, scrub the timeline, switch episodes or bring playback back to your Mac.
+- **Progressive conversion** starts during preparation and continues while you watch. The Mac app includes its own signed FFmpeg helper and corresponding sources. No separate installation is required.
+- **iPhone widgets and Live Activities** handle waiting and stale progress more accurately.
+- **Installation** keeps the existing local signing identity and signed Sparkle updates. Apple has not notarized this Mac release.
+
 # Neko 10.20.1
 
 - **Subtitles** display imported SRT and WebVTT cues as plain text. Formatting tags stay out of the dialogue, while line breaks and comparisons remain readable.
