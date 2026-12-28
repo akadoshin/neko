@@ -125,8 +125,13 @@
   }
 
   async function request(url,data){
-    const response=await fetch(url,{
-      method:data?'POST':'GET',cache:'no-store',mode:'same-origin',redirect:'error',
+    // WebKit sends Origin: null for same-origin mode with no-referrer.
+    // Pin the destination and keep the browser's default fetch mode so
+    // the server can still require an exact Origin on every write.
+    const target=new URL(url,location.origin)
+    if(target.origin!==location.origin)throw Error('Invalid destination')
+    const response=await fetch(target,{
+      method:data?'POST':'GET',cache:'no-store',redirect:'error',
       headers:{'X-Neko-Console':'1',...(data?{'Content-Type':'application/json'}:{})},
       body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(data?60000:25000)
     })

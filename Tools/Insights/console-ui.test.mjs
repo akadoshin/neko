@@ -23,6 +23,10 @@ test('Live and offline reports have distinct CSP and no runtime code in partial 
     assert.ok(r.policy.includes(type+"-src 'sha256-"+hash+"'"))
   }
   assert.match(r.policy,/connect-src 'self'/)
+  // WebKit strips the Origin from POSTs in same-origin mode with no-referrer.
+  assert.doesNotMatch(r.script,/mode:\s*['"]same-origin['"]/)
+  assert.match(r.script,/target\.origin!==location\.origin/)
+  assert.match(r.script,/redirect:'error'/)
   assert.ok(page.includes(body()))
   assert.doesNotMatch(body(),/<(?:script|style|dialog)|data-task="logout"/)
   assert.match(page,/data-task="logout"/)

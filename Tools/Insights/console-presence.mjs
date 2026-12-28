@@ -74,7 +74,7 @@ export function presencePanel(presence){
       </div>
       ${measured?peaks(points,at):'<p class="empty-series">Actualiza las cifras para volver a consultar la actividad.</p>'}
     </div>
-    <p class="note">Solo se incluyen sesiones de Neko 10.19.0 o posterior con el recuento en vivo activado. Las sesiones activas incluyen las que reproducen vídeo. Una persona puede tener varias sesiones.</p>
+    <p class="note">Sesiones de Neko 10.19.0 o posterior con el recuento en vivo activado. Una persona puede tener varias sesiones.</p>
     ${intervals}
   </section>`
 }

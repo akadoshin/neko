@@ -42,7 +42,7 @@ export function consoleTools(report){
     </div>
   </div>
   ${presencePanel(report.presence)}
-  <p class="note">Los recuentos del servidor corresponden a la última lectura. El historial de la app se recibe por lotes y puede tardar en reflejar la actividad.</p>
+  <p class="note">Los informes diarios de la app llegan por lotes.</p>
   <template id="last-actions">${history?'<ol class="log">'+history+'</ol>':'<p class="dim">Aquí verás las acciones realizadas desde el panel.</p>'}</template>
   ${stale.length?`<div class="callout" data-alert-key="feeds"><div>
     <h3>${selection==='both'?'Tendencias y calendario pendientes':selection==='calendar'?'Calendario pendiente':'Tendencias pendientes'}</h3>
