@@ -60,7 +60,7 @@
       welcome=NekoWelcome.open({...api,profile:profile(),call,finish,radar,knowledge,preview:brain.top})
       api.timeline()
     }
-    const avatar=(p,size)=>A.draw(p.avatar,p.color,size)
+    const avatar=(p,size,play=false)=>A.draw(p.avatar,p.color,size,play)
     const mika=size=>A.draw(7,profile().color,size)
     const profileButton=document.querySelector('#profile')
     const askButton=document.querySelector('#askMika')
@@ -321,7 +321,7 @@
         pick.style.setProperty('--person',A.colors[row.color])
         pick.dataset.id=row.id
         const portrait=el('i','ns-portrait')
-        portrait.append(avatar(row,112))
+        portrait.append(avatar(row,112,own))
         const badge=el('i','ns-badge')
         portrait.append(badge)
         pick.prepend(portrait)
@@ -458,13 +458,14 @@
     }
     function editor(person){
       const owner=person?.id===book.active
-      let avatarIndex=person?.avatar??book.profiles.length%8,color=person?.color??book.profiles.length%8
+      const available=A.labels.findIndex((_,i)=>!book.profiles.some(p=>p.avatar===i))
+      let avatarIndex=person?.avatar??Math.max(0,available),color=person?.color??A.defaultColor(avatarIndex)
       const title=person?uiText('Editar perfil'):uiText('Crear perfil')
       profileTitle(pane,uiText('Perfiles'),title)
       const form=el('form','ns-editor')
       form.noValidate=true
       const line=el('div','ns-fields')
-      const preview=el('div','ns-preview')
+      const preview=btn('ns-preview','',()=>{avatars.reveal();showPreview(true)},'',0,false)
       const field=el('div','ns-name-field')
       const label=el('label','',uiText('Nombre'))
       const input=el('input','ns-name')
@@ -472,29 +473,35 @@
       input.type='text';input.autocomplete='off';input.value=person?.name||'';input.placeholder=uiText('¿Cómo te llamas?')
       input.maxLength=24;input.required=true
       field.append(label,input);line.append(preview,field)
-      const avatars=NekoWelcome.navigate(el('div','ns-avatars')),colors=NekoWelcome.navigate(el('div','ns-colors'))
-      for(const [group,label] of [[avatars,'Avatar'],[colors,uiText('Color de Neko')]]){
-        group.setAttribute('role','group')
-        group.setAttribute('aria-label',label)
+      const showPreview=play=>{
+        const name=A.labels[avatarIndex]
+        preview.title=copy('Ver a ','Show ')+name
+        preview.setAttribute('aria-label',preview.title)
+        const badge=el('span','nv-badge')
+        badge.append(icon('glint',17))
+        preview.replaceChildren(A.draw(avatarIndex,color,84,play),badge)
       }
+      const avatars=A.picker({el,btn,initial:avatarIndex,color,select:i=>{
+        avatarIndex=i
+        showPreview(true)
+      }})
+      const colors=NekoWelcome.navigate(el('div','ns-colors'))
+      colors.setAttribute('role','group')
+      colors.setAttribute('aria-label',uiText('Color de Neko'))
       const paint=()=>{
         pane.style.setProperty('--accent',A.colors[color])
-        preview.replaceChildren(A.draw(avatarIndex,color,84))
-        for(const [i,b] of [...avatars.children].entries()){
-          up(b,i===avatarIndex)
-          b.replaceChildren(A.draw(i,color,52))
-        }
+        showPreview(true)
         for(const [i,b] of [...colors.children].entries()){
           up(b,i===color);b.replaceChildren()
           if(i===color)b.append(icon('check',18))
         }
       }
-      for(let i=0;i<8;i++){
-        const face=btn('',A.labels[i],()=>{avatarIndex=i;paint()},'',0,false)
-        const tone=btn('',[uiText('Naranja'),uiText('Rosa'),uiText('Violeta'),uiText('Azul'),uiText('Turquesa'),uiText('Verde'),uiText('Dorado'),'Coral'][i],()=>{color=i;paint()},'',0,false)
-        tone.style.setProperty('--tone',A.colors[i])
-        avatars.append(face);colors.append(tone)
-      }
+      const tones=[uiText('Naranja'),uiText('Rosa'),uiText('Violeta'),uiText('Azul'),uiText('Turquesa'),uiText('Verde'),uiText('Dorado'),'Coral']
+      A.colors.forEach((hex,i)=>{
+        const tone=btn('',tones[i],()=>{color=i;avatars.recolor(i);paint()},'',0,false)
+        tone.style.setProperty('--tone',hex)
+        colors.append(tone)
+      })
       paint()
       const error=el('span','ns-error')
       error.id='ns-name-error'
@@ -521,7 +528,7 @@
         }
         change({action:person?'edit':'create',id:person?.id,name,avatar:avatarIndex,color})
       }
-      form.append(line,el('h3','',uiText('Elige tu avatar')),avatars,el('h3','',uiText('Color de Neko')),colors,actions)
+      form.append(line,avatars.root,el('h3','',uiText('Color de Neko')),colors,actions)
       pane.append(form)
       if(!person)return
       const tools=el('section','ns-local-tools')
@@ -617,7 +624,7 @@
       const badge=el('div','ns-crest')
       badge.setAttribute('aria-hidden','true')
       badge.append(avatar(p,212))
-      title.append(avatar(p,106),info,badge)
+      title.append(avatar(p,106,true),info,badge)
       const stats=el('div','ns-stats')
       const summary=el('div','ns-overview')
       const reason=el('p')

@@ -121,7 +121,7 @@
     }
     const mini=(title,glyph,action)=>button(title,glyph,action,'mini',false)
     const press=(b,value)=>{b.setAttribute('aria-pressed',String(value));return b}
-    const portrait=(p,size=42)=>globalThis.NekoAvatars?.draw(p?.avatar,p?.color??p?.avatar,size)||icon('user',size)
+    const portrait=(p,size=42)=>globalThis.NekoAvatars?.draw(p?.avatar,p?.color,size)||icon('user',size)
     const desc=value=>node('p','desc',value)
     const heading=value=>node('h3','section',value)
     const info=(title,sub)=>div('info',node('strong','',title),sub&&node('small','',sub))

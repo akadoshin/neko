@@ -90,7 +90,16 @@ private struct Directory: Decodable, Equatable {
             refused(try request("create",["name":invalid]),"Invisible, overlong or control-bearing name")
         }
         refused(try request("create",["name":" LE\u{0301}A    RUIZ "]),"Avoid duplicates even with Unicode equivalent")
-        for invalid in [["avatar":8],["avatar":-1],["color":8],["color":-1]] {
+        for index in 0..<24 {
+            let chosen = try change("edit",["id":"main","avatar":index])
+            let legacy = try JSONDecoder().decode(Directory.self,from:defaults.data(forKey:"profiles.v1")!)
+            store = ProfileStore(defaults)
+            check(chosen.profiles[0].avatar == index && chosen.profiles[0].color == 5 &&
+                  legacy.profiles[0].avatar == index % 8 && !store.snapshot().contains("extendedAvatar") &&
+                  store.activeIdentity["avatar"] as? Int == index && store.activeIdentity["color"] as? Int == 5,
+                  "Avatar \(index) survives relaunch and leaves a readable v1 profile")
+        }
+        for invalid in [["avatar":24],["avatar":-1],["color":8],["color":-1]] {
             var fields:[String:Any] = invalid
             fields["id"] = "main"
             refused(try request("edit",fields),"Refuse avatar or color out of range")
@@ -106,7 +115,7 @@ private struct Directory: Decodable, Equatable {
         refused(String(repeating:" ",count:4097),"Request too big")
         let old = ProfileStore(defaults)
         let stale = try request("create",["name":"Perfil tardío"])
-        let child = try change("create",["id":"main","name":"日向","avatar":3,"color":7])
+        let child = try change("create",["id":"main","name":"日向","avatar":11,"color":7])
         let a = child.active
         check(!store.main && a == store.id && UUID(uuidString:a) != nil && child.profiles.count == 2 &&
               child.profiles.last?.id == a,"Creating a profile activates a Neko-generated identity")
@@ -124,7 +133,7 @@ private struct Directory: Decodable, Equatable {
         let remaining = store.key("shelfUnified")
         defaults.set(Data("privado.perfil.3".utf8),forKey:remaining)
         let update = try change("edit",["id":a,"color":6])
-        check(update.active == b && update.profiles[1].avatar == 3 && update.profiles[1].color == 6 &&
+        check(update.active == b && update.profiles[1].avatar == 11 && update.profiles[1].color == 6 &&
               update.profiles[1].name == "日向","Partial editing of an inactive profile")
         refused(try request("edit",["id":a,"name":"léa ruiz"]),"Do not rename with the same name as another profile")
         refused(try request("delete",["id":b]),"Do not delete the profile in use without confirmation")
@@ -233,8 +242,16 @@ private struct Directory: Decodable, Equatable {
               "Reset clears device preferences while preserving update integrity, quota and unrelated keys")
         check(defaults.data(forKey:"profiles.v1") == defaults.data(forKey:"profiles.v1.backup") &&
               ProfileStore(defaults).snapshot() == store.snapshot(),"Both restored indexes agree after reset")
-        store.adoptIfAutomatic(identity:["name":"New arrival","avatar":1,"color":2])
-        check(store.activeName=="New arrival","Fresh UUID profile supports automatic identity adoption")
+        store.adoptIfAutomatic(identity:["name":"New arrival","avatar":23,"color":2])
+        check(store.activeName=="New arrival" && store.activeIdentity["avatar"] as? Int == 23,
+              "Fresh UUID profile supports automatic identity adoption")
+        _ = try store.importHousehold([("Import",16,4)]) { _ in }
+        let imported = try decoded(ProfileStore(defaults).snapshot())
+        check(imported.profiles.last?.avatar == 16 && imported.profiles.last?.color == 4,
+              "Household import preserves the avatar independently of its accent")
+        try change("edit",["id":store.id,"avatar":1])
+        check(ProfileStore(defaults).activeIdentity["avatar"] as? Int == 1,
+              "Switching to an original avatar clears the extended selection")
         print("Profile tests passed",total)
     }
 }

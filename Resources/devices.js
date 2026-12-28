@@ -328,25 +328,14 @@
           input.placeholder=uiText('Nombre')
           input.setAttribute('aria-label',input.placeholder)
           input.autocomplete='off';input.maxLength=24
-          const faces=el('div','nj-faces')
-          const labels=NekoAvatars.labels
-          const available=labels.findIndex((_,index)=>!roster.members.some(m=>m.avatar===index))
-          let avatar=available<0?roster.members.length%labels.length:available
-          const pick=index=>{
-            avatar=index
-            Array.from(faces.children).forEach((face,i)=>face.setAttribute('aria-pressed',String(i===avatar)))
-          }
-          labels.forEach((label,i)=>{
-            const face=btn('nj-face',label,()=>pick(i),'',0,false)
-            face.append(NekoAvatars.draw(i,i,40))
-            faces.append(face)
-          })
-          pick(avatar)
-          body.append(input,faces)
+          const available=NekoAvatars.labels.findIndex((_,i)=>!roster.members.some(m=>m.avatar===i))
+          let avatar=Math.max(0,available)
+          const faces=NekoAvatars.picker({el,btn,initial:avatar,compact:true,select:i=>{avatar=i}})
+          body.append(input,faces.root)
           const submit=command(uiText('Crear perfil'),async()=>{
             const name=input.value.trim()
             if(!name){input.focus();return}
-            const result=await account.run('createMember',{name,avatar,color:avatar})
+            const result=await account.run('createMember',{name,avatar,color:NekoAvatars.defaultColor(avatar)})
             if(!result||!alive||mode!=='new')return
             if(result.skipped)browse({},copy('Created on your account. Select the profile to add it here.','Creado en tu cuenta. Selecciona el perfil para añadirlo aquí.'))
             else browse({},copy('Profile created. You’re still using ','Perfil creado. Sigues usando ')+profile().name+'.')

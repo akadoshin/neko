@@ -997,7 +997,26 @@ try{
   click('.nw-save')
   check('Onboarding saves all fields together',[stored().onboardingDone,stored().preferredFormat,stored().genres,stored().avoidGenres],[true,'movie',['Acción','Aventura'],['Terror']])
   click('.ns-outline')
-  check('Each cat has an avatar option',document.querySelectorAll('.ns-avatars button').length,8)
+  {
+    const selected=()=>q('.nv-picker .nv-current').textContent
+    const original=selected(),color=q('.ns-colors button[aria-pressed=true]')
+    const seen=new Set()
+    for(const tab of document.querySelectorAll('.nv-sets button')){
+      tab.click()
+      const group=document.querySelectorAll('.ns-avatars button')
+      check('Each collection shows eight cats',group.length,8)
+      for(const face of group)if(face.querySelector('.nv-cat g[class]'))seen.add(face.getAttribute('aria-label'))
+    }
+    check('All avatar names and animated drawings are available',seen.size,24)
+    check('Browsing keeps the profile selection',selected(),original)
+    click('.ns-avatars button[data-avatar="23"]')
+    check('The last avatar is independent of the profile color',[selected(),color.getAttribute('aria-pressed')],['Toast','true'])
+    click('.nv-set')
+    click('.ns-preview')
+    check('Replay reveals the selected character',q('.ns-avatars button[aria-pressed=true]')?.dataset.avatar,'23')
+    click('.nv-roll')
+    check('The dice always picks a different character',selected()!=='Toast',true)
+  }
   check('Editor offers eight colors',document.querySelectorAll('.ns-colors button').length,8)
   {
     const input=q('.ns-name')

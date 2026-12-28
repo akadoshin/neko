@@ -84,7 +84,7 @@ export async function social(request,env,ip){
   try{data=await readJSON(request,16_384)}
   catch(e){return json({error:'invalid_payload'},e instanceof RangeError?413:400)}
   if(!data||Object.getPrototypeOf(data)!==Object.prototype||!clean(data.op,40)||!clean(data.name,64)||
-     !Number.isInteger(data.avatar)||data.avatar<0||data.avatar>7||data.publicKey!=null&&!profileKey(data.publicKey))
+     !Number.isInteger(data.avatar)||data.avatar<0||data.avatar>=24||data.publicKey!=null&&!profileKey(data.publicKey))
     return json({error:'invalid_profile'},400)
   if(['code','request','rotate','invite','share','schedule'].includes(data.op)&&
      !(await env.SOCIAL_LINK.limit({key:account+':'+scope})).success)return limit()

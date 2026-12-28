@@ -112,7 +112,7 @@ import Security
         // Upgrade an existing account in place. No fresh upload or local base
         // reset should be needed to add the encrypted profile directory.
         let owner: [String:Any] = ["name":"Jules","avatar":2,"color":1]
-        let guest: [String:Any] = ["name":"Rio","avatar":4,"color":6]
+        let guest: [String:Any] = ["name":"Rio","avatar":23,"color":6]
         try await call(mac,"create")
         let single = try await call(mac,"reveal")["key"] as! String
         let noRoster = try await call(phone,"members",["key":single])
@@ -146,7 +146,7 @@ import Security
         try await call(mac,"pull")
         try await call(mac,"push",["revision":0,"data":snapshot])
         try await call(mac,"accept",["revision":1])
-        try macBook.change(#"{"action":"create","active":"main","name":"Rio","avatar":4,"color":6}"#)
+        try macBook.change(#"{"action":"create","active":"main","name":"Rio","avatar":23,"color":6}"#)
         let partner = macBook.id
         let offer = try await call(mac,"status",profile:partner)
         try expect(offer["linked"] as? Bool == false && offer["sources"] as? [String] == ["main"],"Reuse one local login")
@@ -194,7 +194,8 @@ import Security
         try await call(phone,"selectMember",["key":householdKey,"memberID":"wrong"],error:"choose")
         let selected = try await call(phone,"selectMember",["key":householdKey,"memberID":partnerID])
         phoneBook.adoptIfAutomatic(identity:selected["member"] as! [String:Any])
-        try expect(phoneBook.activeName == "Rio" && phoneBook.activeIdentity["avatar"] as? Int == 4,"Phone follows chosen identity")
+        try expect(phoneBook.activeName == "Rio" && phoneBook.activeIdentity["avatar"] as? Int == 23 &&
+                   phoneBook.activeIdentity["color"] as? Int == 6,"Phone follows chosen avatar and independent accent")
         try expect(try await call(phone,"pull")["remote"] as? [String:String] == changed,"Phone starts as second member")
         let newer = ["format":"neko-account-1","test":"Updated by partner on the phone"]
         try await call(phone,"push",["revision":1,"data":newer])
@@ -336,19 +337,26 @@ import Security
             _ = try await mac.createMember(owner,profiles:macBook,current:{false})
             throw Failure("Stale request created a member")
         } catch AccountFailure.changed { checks += 1 }
+        for invalid: [String:Any] in [["avatar":24,"color":0],["avatar":8,"color":8],["avatar":true,"color":1],["avatar":1,"color":false]] {
+            do {
+                _ = try await mac.createMember(invalid.merging(["name":"Invalid"]) { _,v in v },profiles:macBook,current:{true})
+                throw Failure("Invalid member appearance was accepted")
+            } catch AccountFailure.invalid { checks += 1 }
+              catch AccountFailure.name { checks += 1 }
+        }
         try expect(macBook.snapshot() == original,"Failed additions never touch local profiles")
-        let shortcut = try await mac.createMember(["name":"Taylor","avatar":6,"color":7],
+        let shortcut = try await mac.createMember(["name":"Taylor","avatar":8,"color":7],
                                                   profiles:macBook,current:{true})
         guard let taylor = shortcut["member"] as? [String:Any], let taylorID = taylor["localProfileID"] as? String,
               let taylorCloud = taylor["id"] as? String else { throw Failure("Profile missing from shortcut") }
         try expect(shortcut["added"] as? Int == 1 && shortcut["skipped"] as? Int == 0 &&
-                   taylor["name"] as? String == "Taylor" && taylor["avatar"] as? Int == 6 && taylor["color"] as? Int == 7,
+                   taylor["name"] as? String == "Taylor" && taylor["avatar"] as? Int == 8 && taylor["color"] as? Int == 7,
                    "One step creates both local and remote profiles")
         try expect(macBook.id == partner && macBook.activeName == "Rio" && taylorID != partner &&
                    mac.householdName(profile:taylorID) == "Taylor","New member never replaces or selects the active profile")
         try expect(try await call(mac,"pull",profile:taylorID)["remote"] is NSNull,"New profile starts empty")
         let found = try await call(phone,"members")["members"] as! [[String:Any]]
-        try expect(found.contains { $0["id"] as? String == taylorCloud && $0["localProfileID"] == nil },
+        try expect(found.contains { $0["id"] as? String == taylorCloud && $0["avatar"] as? Int == 8 && $0["localProfileID"] == nil },
                    "Partner can see the new profile immediately on a second device")
         let selectedID = phoneBook.id
         let before = phoneBook.snapshot()

@@ -94,7 +94,7 @@ private struct Problem: Error, CustomStringConvertible {
             return
         }
         try await a.call("create")
-        let sibling:Reply=["name":"Sky","avatar":5,"color":6]
+        let sibling:Reply=["name":"Sky","avatar":19,"color":6]
         let result=try await a.call("addMember",["source":"main","identity":sibling],profile:"sibling")
         guard let id=result["memberID"] as? String,id != "main" else{throw Problem("Missing sibling")}
         try await a.call("pull",profile:"sibling")
@@ -117,6 +117,8 @@ private struct Problem: Error, CustomStringConvertible {
         guard let remote=selected["member"] as? Reply else{throw Problem("Missing selected member")}
         b.profiles.adoptIfAutomatic(identity:remote)
         try check(b.profiles.activeName=="Sky" && selected["memberID"] as? String==id,"Adopt selected profile on an untouched installation")
+        try check(b.profiles.activeIdentity["avatar"] as? Int==19 && b.profiles.activeIdentity["color"] as? Int==6,
+                  "The paired device adopts the full avatar and its custom color")
         let incoming=try await b.call("pull")["remote"] as? Reply
         try check(incoming?["test"] as? String=="only Sky","Verified and decrypted only the chosen library")
         try await b.call("pairSelect",["memberID":"main"],error:"pairExpired")

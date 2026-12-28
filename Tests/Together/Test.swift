@@ -16,12 +16,14 @@ private struct Failure:Error,CustomStringConvertible{
     let room:DuoRoom
     let transport:TogetherTransport
     let name:String
+    let avatar:Int
     let folder:URL
     var own:String=""
     var broadcasts=0
-    var profile:Obj{["name":name,"avatar":2,"color":1]}
-    init(_ name:String){
+    var profile:Obj{["name":name,"avatar":avatar,"color":1]}
+    init(_ name:String,avatar:Int=2){
         self.name=name
+        self.avatar=avatar
         defaults=UserDefaults(suiteName:suite)!
         folder=FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         account=NekoAccount(defaults:defaults,url:URL(string:root+"/v1/account")!,directory:folder,service:suite)
@@ -94,7 +96,7 @@ private struct Failure:Error,CustomStringConvertible{
         try check(pending().isEmpty,"Acknowledged receipts do not replay")
     }
     func run()async{
-        let a=Client("Sky"),b=Client("Moon"),c=Client("Cloud")
+        let a=Client("Sky"),b=Client("Moon",avatar:23),c=Client("Cloud",avatar:8)
         var created=[Client]()
         var issue=false
         defer{for viewer in [a,b,c]{viewer.close()}}
@@ -107,6 +109,7 @@ private struct Failure:Error,CustomStringConvertible{
             try await a.api("state");try await b.api("state");try await c.api("state")
             let roster=try await a.api("state")["contacts"] as? [Obj] ?? []
             try check(roster.count==1 && roster.first?["id"] as? String==b.own && roster.first?["household"] as? Bool==true,"2 accounts, 3 profiles, only siblings appear")
+            try check(roster.first?["avatar"] as? Int==b.avatar,"Household contact keeps their chosen avatar")
             guard let card=try await a.api("code")["code"] as? String,let png=SocialQR.process(["value":card])["src"] as? String else{throw Failure("QR generation")}
             let base=String(png.dropFirst("data:image/png;base64,".count))
             try check(SocialQR.process(["image":base])["value"] as? String==card,"Real QR round trip")
@@ -115,6 +118,8 @@ private struct Failure:Error,CustomStringConvertible{
             try await c.api("approve",["peer":a.own],expect:"forbidden")
             let approval=try await a.api("approve",["peer":c.own])
             try check((approval["contacts"] as? [Obj])?.count==2,"Single-use code and mutual approval")
+            let friend=(approval["contacts"] as? [Obj])?.first { $0["id"] as? String==c.own }
+            try check(friend?["avatar"] as? Int==c.avatar,"Friend avatar travels between independent accounts")
             let item:Obj=["source":"jk","slug":"night","title":"Night","number":"5"]
             let first=try await a.api("add",["peer":c.own,"item":item])
             guard let key=(first["items"] as? [Obj])?.first?["key"] as? String else{throw Failure("Missing item key")}

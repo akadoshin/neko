@@ -1,10 +1,54 @@
 import Foundation
 
+// Both v1 directories are read by older releases that reject the entire roster
+// for an unknown avatar. Only storage uses the compatible pair of fields.
+protocol AvatarRecord {
+    var avatar: Int { get set }
+    var extendedAvatar: Int? { get set }
+}
+
+enum ProfileAppearance {
+    static let legacyCount = 8
+    static let avatars = 0..<24
+    // WebKit bridges JSON booleans as NSNumber, which also casts to Int.
+    static func index(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return number as? Int
+    }
+
+    static func accepts(avatar: Int, color: Int) -> Bool {
+        avatars.contains(avatar) && (0..<8).contains(color)
+    }
+}
+
+extension AvatarRecord {
+    var forStorage: Self {
+        guard avatar >= ProfileAppearance.legacyCount else { return self }
+        var row = self
+        row.extendedAvatar = avatar
+        row.avatar = avatar % ProfileAppearance.legacyCount
+        return row
+    }
+
+    var forDisplay: Self {
+        guard let extendedAvatar else { return self }
+        var row = self
+        if extendedAvatar >= ProfileAppearance.legacyCount,
+           extendedAvatar % ProfileAppearance.legacyCount == avatar,
+           ProfileAppearance.avatars.contains(extendedAvatar) {
+            row.avatar = extendedAvatar
+        }
+        row.extendedAvatar = nil
+        return row
+    }
+}
+
 @MainActor final class ProfileStore {
-    private struct Profile: Codable {
+    private struct Profile: Codable, AvatarRecord {
         let id: String
         var name: String
         var avatar: Int
+        var extendedAvatar: Int?
         var color: Int
         let created: String
     }
@@ -83,8 +127,8 @@ import Foundation
               defaults.string(forKey:Self.automaticName)==first.name,
               defaults.data(forKey:Self.index)==encoded(), first.avatar==0, first.color==0,
               let raw=identity["name"] as? String, let name=Self.displayName(raw),
-              let avatar=identity["avatar"] as? Int, let color=identity["color"] as? Int,
-              (0...7).contains(avatar), (0...7).contains(color),
+              let avatar=ProfileAppearance.index(identity["avatar"]), let color=ProfileAppearance.index(identity["color"]),
+              ProfileAppearance.accepts(avatar:avatar, color:color),
               !directory.profiles.dropFirst().contains(where:{Self.identity($0.name)==Self.identity(name)})
         else {return}
         directory.profiles[0].name=name
@@ -106,7 +150,7 @@ import Foundation
         var allocated=[String]()
         var names=Set(draft.profiles.map{Self.identity($0.name)})
         for row in members.prefix(Self.limit-draft.profiles.count) {
-            guard let base=Self.displayName(row.name), (0...7).contains(row.avatar), (0...7).contains(row.color) else {
+            guard let base=Self.displayName(row.name), ProfileAppearance.accepts(avatar:row.avatar, color:row.color) else {
                 throw Failure(NekoLanguage.text("Couldn't read the profile request."))
             }
             var name=base
@@ -191,24 +235,27 @@ import Foundation
     }
 
     private static func read(_ data: Data?) -> Directory? {
-        guard let data, data.count <= 32_768, let value = try? JSONDecoder().decode(Directory.self,from:data),
+        guard let data, data.count <= 32_768, var value = try? JSONDecoder().decode(Directory.self,from:data),
               !value.profiles.isEmpty, value.profiles.count <= limit,
               !value.profiles.dropFirst().contains(where: { $0.id == "main" }) else { return nil }
+        value.profiles = value.profiles.map(\.forDisplay)
         var ids = Set<String>(), names = Set<String>()
         for p in value.profiles {
             guard p.id == "main" || UUID(uuidString:p.id)?.uuidString.lowercased() == p.id,
                   ids.insert(p.id).inserted, displayName(p.name) == p.name,
-                  names.insert(identity(p.name)).inserted, (0...7).contains(p.avatar), (0...7).contains(p.color),
+                  names.insert(identity(p.name)).inserted, ProfileAppearance.accepts(avatar:p.avatar, color:p.color),
                   let date = dateFormat.date(from:p.created), dateFormat.string(from:date) == p.created else { return nil }
         }
         return ids.contains(value.active) && ids.contains(value.primary) ? value : nil
     }
 
-    private func encoded() -> Data {
+    private func encoded(forStorage: Bool = true) -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
+        var value = directory
+        if forStorage { value.profiles = value.profiles.map(\.forStorage) }
         // The index contains only validated strings and integers.
-        return try! encoder.encode(directory)
+        return try! encoder.encode(value)
     }
 
     private func save() {
@@ -217,7 +264,7 @@ import Foundation
         defaults.set(data,forKey:Self.backup)
     }
 
-    func snapshot() -> String { String(decoding:encoded(),as:UTF8.self) }
+    func snapshot() -> String { String(decoding:encoded(forStorage:false),as:UTF8.self) }
 
     // Write only a bounded receipt for a consenting profile on this device.
     // The receiver merges it into its own shelf on activation. Never return a
@@ -290,7 +337,7 @@ import Foundation
             }) else { throw Failure(NekoLanguage.text("Another profile already has this name.")) }
             let avatar = request.avatar ?? existing?.avatar ?? 0
             let color = request.color ?? existing?.color ?? 0
-            guard (0...7).contains(avatar), (0...7).contains(color) else {
+            guard ProfileAppearance.accepts(avatar:avatar, color:color) else {
                 throw Failure(NekoLanguage.text("Choose an available avatar and color."))
             }
             let profile = Profile(id:existing?.id ?? UUID().uuidString.lowercased(), name:name, avatar:avatar, color:color,

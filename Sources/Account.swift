@@ -101,7 +101,7 @@ private struct AccountKey {
     }
 
     func sealDirectory(_ directory: Household, revision: Int) throws -> Data {
-        let plain = try JSONEncoder().encode(directory.members)
+        let plain = try JSONEncoder().encode(directory.members.map(\.forStorage))
         guard plain.count <= 32_768, let data = try AES.GCM.seal(plain, using:derive("household/directory"),
             authenticating:Data("Neko.directory.v1.\(revision)".utf8)).combined else { throw AccountFailure.invalid }
         return data
@@ -113,7 +113,7 @@ private struct AccountKey {
                 authenticating:Data("Neko.directory.v1.\(revision)".utf8)),
               let members = try? JSONDecoder().decode([Household.Member].self,from:plain)
         else { throw AccountFailure.invalid }
-        return try Household(revision:revision, members:members)
+        return try Household(revision:revision, members:members.map(\.forDisplay))
     }
 
     private func context(_ revision: Int, _ local: Bool) -> Data {
@@ -166,16 +166,17 @@ struct DuoCredentials: Sendable {
 }
 
 private struct Household {
-    struct Member: Codable {
+    struct Member: Codable, AvatarRecord {
         let id: String
         let name: String
-        let avatar: Int
+        var avatar: Int
+        var extendedAvatar: Int?
         let color: Int
 
         init(id: String, request: [String:Any]) throws {
             guard let identity=request["identity"] as? [String:Any],
                   let raw=(request["name"] ?? identity["name"]) as? String,
-                  let avatar=identity["avatar"] as? Int, let color=identity["color"] as? Int,
+                  let avatar=ProfileAppearance.index(identity["avatar"]), let color=ProfileAppearance.index(identity["color"]),
                   raw.utf8.count<=1024, raw.rangeOfCharacter(from:.controlCharacters) == nil
             else {throw AccountFailure.invalid}
             self.id=id
@@ -187,7 +188,7 @@ private struct Household {
 
         var valid: Bool {
             (id=="main" || UUID(uuidString:id)?.uuidString.lowercased()==id) &&
-            (0...7).contains(avatar) && (0...7).contains(color) && (1...24).contains(name.count) &&
+            ProfileAppearance.accepts(avatar:avatar, color:color) && (1...24).contains(name.count) &&
             name.utf8.count<=1024 && name.rangeOfCharacter(from:.controlCharacters)==nil &&
             name.split(whereSeparator:{$0.isWhitespace}).joined(separator:" ")==name &&
             name.unicodeScalars.contains{!$0.properties.isDefaultIgnorableCodePoint && !$0.properties.isWhitespace &&

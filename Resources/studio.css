@@ -1,4 +1,37 @@
-.neko-avatar {display:block;flex:none}
+/* Keep the backdrop fixed while each face reacts once. */
+.neko-avatar {display:block;flex:none;overflow:hidden;border-radius:18%}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.still) .neko-avatar.nv-live,
+  html:not(.still) :is(.nv-picker button,.ns-face,.ns-switch,.ns-settings-user,.nsx-person,#profile):is(:hover,:focus-visible) .neko-avatar {
+    --nv-action:.76s ease-in-out
+  }
+  .nv-cat {transform-origin:50% 90%;transform-box:view-box;animation:nvHop var(--nv-action)}
+  .nv-cat g[class] {
+    transform-box:fill-box;transform-origin:center;animation:var(--gesture) var(--nv-action)
+  }
+  .nv-eyes {--gesture:nvBlink}
+  .nv-swing {--gesture:nvSwing}
+  .nv-charm {--gesture:nvTwinkle}
+  .nv-orbit {--gesture:nvSpin}
+  .nv-beat {--gesture:nvBeat}
+  .nv-heart {--gesture:nvPulse}
+  .nv-sip {--gesture:nvSip}
+  .nv-bite {--gesture:nvBite}
+  @keyframes nvPulse {22%,65% {transform:scale(1.22)} 42%,84% {transform:scale(.95)}}
+  @keyframes nvSip {32%,58% {transform:translateY(-8px) rotate(-5deg)} 82% {transform:translateY(1px)}}
+  @keyframes nvBite {24% {transform:translateY(-6px) rotate(-4deg)} 45% {transform:translateY(-1px)} 68% {transform:translateY(-7px) rotate(4deg)}}
+  @keyframes nvHop {
+    14% {transform:scale(1.025,.93)}
+    39% {transform:translateY(-3px) rotate(-2deg) scale(.98,1.015)}
+    65% {transform:rotate(1.5deg) scale(1.02,.97)}
+    85% {transform:translateY(-1px)}
+  }
+  @keyframes nvBlink {5%,29%,52%,74% {transform:scaleY(1)} 17%,63% {transform:scaleY(.09)}}
+  @keyframes nvSwing {23% {transform:rotate(-9deg)} 51% {transform:rotate(7deg)} 78% {transform:rotate(-3deg)}}
+  @keyframes nvTwinkle {13% {transform:scale(.55)} 41% {transform:scale(1.3) rotate(12deg)} 75% {transform:scale(.82)}}
+  @keyframes nvSpin {to {transform:rotate(360deg)}}
+  @keyframes nvBeat {20%,64% {transform:translateY(-4px)} 42%,87% {transform:translateY(1px)}}
+}
 #bar #profile {background:transparent}
 #bar #profile .neko-avatar {width:100%;height:100%;border-radius:9px}
 #askMika {display:flex;align-items:center;gap:5px;color:var(--paper);font-weight:710;letter-spacing:-.025em;font-size:14px;padding:6px 4px}
@@ -322,11 +355,47 @@
 .ns-name-field {font-size:14px;font-weight:600;flex:1;min-width:0}
 .ns-name {padding:11px 14px;margin-top:6px;border-radius:8px;display:block;width:100%;border:1px solid #fff3;background:#101014;font-weight:500;font-size:16px}
 .ns-editor h3 {margin:23px 0 13px;font-size:15px}
+.ns-studio .ns-preview {position:relative;flex:none;border-radius:19%}
+.ns-preview .nv-badge {
+  position:absolute;bottom:-6px;right:-6px;display:grid;place-items:center;width:27px;height:27px;
+  background:var(--paper);color:#17151f;border-radius:50%;box-shadow:0 0 0 2px #16161b
+}
+.ns-preview:is(:hover,:focus-visible) .nv-badge {background:var(--accent)}
+.nv-picker {container:avatars / inline-size;min-width:0;width:100%}
+.ns-editor .nv-picker {margin-top:22px}
+.nv-bar,.nv-sets,.nv-bar .nv-roll {display:flex;align-items:center}
+.nv-bar {justify-content:space-between;margin-bottom:12px;border-bottom:1px solid #ffffff21}
+.nv-sets {gap:clamp(14px,5cqi,26px)}
+.nv-sets .nv-set,.nv-bar .nv-roll {
+  color:#c1bdcd;position:relative;min-height:44px;font-size:14px;font-weight:650;line-height:1.2
+}
+.nv-bar .nv-roll {width:44px;justify-content:center;color:var(--accent)}
+.nv-sets .nv-set:is(:hover,[aria-pressed=true]),.nv-bar .nv-roll:hover {color:var(--paper)}
+.nv-set[aria-pressed=true]::after {
+  content:"";position:absolute;bottom:-2px;left:0;width:100%;height:5px;background:var(--accent);
+  clip-path:polygon(0% 23%,79% 0%,100% 19%,88% 39%,96% 55%,2% 100%,8% 62%)
+}
+.nv-current {display:block;text-align:center;font-size:13px;color:#d3cedc;font-weight:600}
+.ns-editor .nv-current {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .ns-avatars,.ns-colors {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
-.ns-avatars button {border:2px solid transparent;border-radius:13px;padding:4px}
-.ns-avatars .neko-avatar {width:100%;height:auto}
-.ns-avatars button[aria-pressed=true] {border-color:var(--accent)}
-.ns-avatars button:hover,.ns-colors button:hover {transform:translateY(-3px)}
+.ns-studio .ns-avatars button {flex-direction:column;min-width:0;gap:9px;color:#bfbcc9;border-radius:10px}
+.ns-avatars .neko-avatar {width:calc(100% - 8px);height:auto;margin-top:4px}
+.ns-avatars .nv-name {font-size:12px;line-height:16px;letter-spacing:-.015em}
+.ns-avatars button[aria-pressed=true] .neko-avatar {outline:2px solid var(--accent);outline-offset:2px}
+.ns-avatars button[aria-pressed=true] .nv-name {color:var(--accent);font-weight:720}
+@container avatars (max-width:460px) {
+  .ns-studio .ns-avatars {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
+  .ns-avatars .neko-avatar {max-width:72px}
+}
+@container avatars (max-width:300px) {
+  .nv-sets {gap:12px}
+  .nv-sets .nv-set {font-size:13px}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html:not(.still) :is(.ns-avatars,.ns-colors) button:hover {transform:translateY(-3px)}
+  html:not(.still) .nv-roll:hover .glyph {transform:rotate(-18deg)}
+  html:not(.still) .nv-roll .glyph {transition:transform .2s var(--ease)}
+}
 .ns-colors button {background:var(--tone);margin:auto;width:31px;height:31px;border-radius:50%;color:#17141f}
 .ns-colors button[aria-pressed=true] {outline:2px solid var(--tone);outline-offset:3px}
 .ns-error {color:#ffad98;margin-block:19px;font-size:14px}
@@ -660,7 +729,6 @@
   .ns-stat b {font-size:24px}
 }
 @media(prefers-reduced-motion:no-preference){
-  html:not(.still) .ns-preview .neko-avatar {animation:nsFlash .28s var(--ease)}
   html:not(.still) .ns-night .neko-avatar {animation:nsFlash .45s var(--ease) backwards}
   html:not(.still) .ns-night .ns-star {animation:nsBlink 1.6s ease-in-out 2 alternate}
   html:not(.still) .ns-sound i {animation-name:nsThink;animation-duration:.64s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
