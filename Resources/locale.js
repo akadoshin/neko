@@ -10,6 +10,8 @@
     "Neko no pudo verificar la coincidencia en el catálogo. Puedes añadir otra pista.": "Neko couldn't verify a catalog match. You can add another clue.",
     "Aquí puedes comparar las fichas disponibles.": "Compare the available listings here.",
     "El catálogo de Neko encontró estas opciones para tu búsqueda.": "Neko found these options in the catalog for your search.",
+    "Cumple el criterio": "Meets the criterion",
+    "Del catálogo de Neko": "From Neko’s catalog",
     "Estas fichas coinciden con los filtros de búsqueda.": "These listings match the search filters.",
     "Datos de Neko": "Neko data",
     "El modelo participó en la consulta. Neko generó el texto que ves.": "The model was consulted. Neko generated the text shown here.",

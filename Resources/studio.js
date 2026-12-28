@@ -1374,10 +1374,10 @@
         turn.append(next)
       }else if(t.items.length&&t.route!=='recap'){
         const next=el('div','mk-follow')
-        const selected=t.layout==='compare'&&t.selected?t.selected:0
-        const item=t.items[selected]?.item||t.items[0].item
         if(t.layout==='focus'||t.layout==='compare'||t.items.length===1&&t.plan?.intent==='search'){
-          if(item.source!=='official'&&T.allowed(item)&&NekoRadar.insight){
+          // A comparison without a winner has no single title to analyze.
+          const item=t.layout==='compare'?(t.unmatched?null:t.items[t.selected]?.item):t.items[0].item
+          if(item&&item.source!=='official'&&T.allowed(item)&&NekoRadar.insight){
             insight=NekoRadar.insight({el,icon,item,resolve:()=>brain.detail(item),call,line:turn,state,radar,chat:true})
             if(insight)next.append(insight.node)
           }
