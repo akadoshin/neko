@@ -1,7 +1,7 @@
 import {mika} from './mika.mjs'
 export {MikaBudget,MikaRoom} from './mika.mjs'
 import {account,invite} from './vault.mjs'
-import {social} from './social.mjs'
+import {social,friendPreview} from './social.mjs'
 import {pair} from './pair.mjs'
 export {DevicePair} from './pair.mjs'
 export {SocialDirectory,SocialList} from './social.mjs'
@@ -20,6 +20,11 @@ async function route(request,env,ctx){
   if(url.search||request.headers.has('Origin'))return json({error:'unsupported_request'},400)
   const ip=request.headers.get('CF-Connecting-IP')||'local'
   if(url.pathname==='/v1/social')return social(request,env,ip)
+  if(url.pathname.startsWith('/v1/friend/')){
+    const response=await friendPreview(request,env,ip,url.pathname.slice('/v1/friend/'.length))
+    response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive, noimageindex')
+    return response
+  }
   if(url.pathname==='/v1/pair')return pair(request,env,ip)
   if(!(await env.CLIENT.limit({key:ip})).success)return limit()
   if(url.pathname==='/v1/mika'||url.pathname==='/v1/mika/usage')

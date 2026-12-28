@@ -48,16 +48,27 @@ test('Short profile IDs work in either case, with a nickname, a Neko link, or th
   const id='926JKMNDQH'
   assert.equal(displayID(id),'926JK-MNDQH')
   for(const input of [id,'926jk mndqh','926JK-MNDQH',' #926jk-mndqh ','Nube de té#926JK-MNDQH',
-    'neko-pocket://friend/'+id,friendLink(id),'https://neko.akadoshingames.co/#friend/926jk-mndqh']){
+    'neko-pocket://friend/'+id,'https://neko.akadoshingames.co/#friend/'+id,'https://neko.akadoshingames.co/#friend/926jk-mndqh']){
     assert.equal(parseFriend(input),id)
   }
   const legacy='0192AFBCDE0475942FD0ADEC000019E4'
   assert.equal(parseFriend(legacy.toLowerCase()),legacy)
   assert.equal(parseFriend('neko-pocket://friend/'+legacy),legacy)
+  assert.equal(parseFriend('https://neko.akadoshingames.co/#friend/'+legacy),legacy)
+  assert.equal(friendLink(id),'')
+  assert.equal(friendLink('neko1-private'),'')
+  assert.equal(friendLink(legacy),'https://neko.akadoshingames.co/friend/'+legacy)
+  for(const suffix of ['','/','?lang=en','?lang=es','/?lang=es','/?lang=en']){
+    assert.equal(parseFriend(friendLink(legacy).toLowerCase()+suffix),legacy)
+  }
 })
 test('Friend entry never forwards an account key, a room link, a foreign domain or ambiguous characters',()=>{
   const {parseFriend}=require('../Resources/social.js')
+  const link='https://neko.akadoshingames.co/friend/'+'AB'.repeat(16)
   for(const raw of [null,{},'',12,'Neko1-926JK-MNDQH','neko-pocket://room/926JKMNDQH',
+    link+'?',link+'#share',link+'//',link.slice(0,-1),link.replace('.co/','.co.example/'),link.replace('https:','http:'),
+    link+'?lang=fr',link+'/?lang=ES',link+'?lang=en&send=1',link+'?other=es',link+'/?lang=en#extra',
+    link.replace('neko.','name@neko.'),link.replace('AB','%41%42'),'https://neko.akadoshingames.co/friend/926JKMNDQH',
     'https://evil.example/#friend/926JKMNDQH','https://neko.akadoshingames.co.evil.example/#friend/926JKMNDQH',
     'neko-pocket://friend/926JKMNDQH?invite=ABCD','Fiona#926JK#MNDQH','926JK<MNDQH','926JK\nMNDQH',
     ...'O0LI1'.split('').map(c=>'926JKMNDQ'+c)]){

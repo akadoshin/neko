@@ -175,6 +175,13 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social .nsx-inputRow{display:flex;align-items:center;gap:6px;margin-top:7px}
 .nsx-social .nsx-inputRow .nsx-mini{background:#ffffff09;color:var(--nsx-paper)}
 .nsx-social .nsx-field[aria-invalid=true]{border-color:#ff9ea8}
+.nsx-social .nsx-recipient{display:grid;justify-items:center;gap:4px;padding:11px 0 2px;text-align:center;overflow-wrap:anywhere}
+.nsx-recipient .neko-avatar{margin-bottom:11px;transform:rotate(-4deg);border-radius:18%;box-shadow:0 0 0 2px var(--nsx-paper),4px 6px 0 #101017}
+.nsx-recipient strong{max-width:100%;font-size:1.42rem;font-weight:750;letter-spacing:-.035em}
+.nsx-recipient small{font-size:.92rem;color:var(--nsx-dim)}
+.nsx-social .nsx-recipient:not([hidden])~.nsx-desc{max-width:36ch;margin-inline:auto;text-align:center}
+.nsx-social .nsx-recipient:not([hidden])~:is(.nsx-primary,.nsx-route){display:flex;margin-inline:auto}
+.nsx-social .nsx-recipient:not([hidden])~.nsx-section,.nsx-social .nsx-recipient:not([hidden])~.nsx-section~*{display:none}
 .nsx-social .nsx-idSheet{display:grid;justify-items:center;gap:14px;text-align:center;padding:4px 0 14px;border-bottom:1px solid var(--nsx-rule)}
 .nsx-social .nsx-idSheet .nsx-line{width:fit-content;max-width:100%;text-align:left}
 .nsx-social .nsx-idSheet .neko-avatar{border-radius:8px}

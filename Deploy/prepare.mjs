@@ -1,4 +1,5 @@
 import {renderPublicPages} from './seo.mjs'
+import {buildFriendArt} from './friend-art.mjs'
 import {prepareUpdates,copyUpdates} from './updates.mjs'
 import {statSync,readFileSync,writeFileSync,cpSync,existsSync,rmSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -24,6 +25,7 @@ if(existsSync(dest)){
 mkdirSync(dest,{recursive:true})
 copyUpdates(dest,updates)
 for(const name of ['assets','neko.css','neko.js','LICENSE.txt','config.js'])cpSync(join(site,name),join(dest,name),{recursive:true})
+await buildFriendArt(join(dest,'assets'))
 // The asset binding can omit Content-Length inside the Worker, even when
 // the outer HTTP response sets it. Keep the seekable size next to the file.
 const films=['es','en'].map(lang=>{

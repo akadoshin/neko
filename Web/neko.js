@@ -1,16 +1,23 @@
 (() => {
   "use strict"
   // Remove the private fragment before locale routing, sharing or analytics.
-  // Keep the code in this page's closure and never forward the input URL.
+  // Keep a stable ID only in this history entry so a reload still works.
+  // Never persist temporary one-use codes or forward the input URL.
+  const stableFriend=/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/
   function consumeFriend(){
     const raw=location.hash
     if(!/^#friend/i.test(raw))return null
     document.documentElement.dataset.friendVisit=''
-    try{history.replaceState(null,'',location.pathname+location.search)}catch{}
     const match=/^#friend\/([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}|[a-f0-9]{32})$/i.exec(raw)
-    return match?match[1].toUpperCase():''
+    const id=match?match[1].toUpperCase():''
+    try{history.replaceState(stableFriend.test(id)?{friend:id}:null,'',location.pathname+location.search)}catch{}
+    return id
   }
   let friendCode=consumeFriend()
+  if(friendCode===null&&!location.hash&&stableFriend.test(history.state?.friend)){
+    friendCode=history.state.friend
+    document.documentElement.dataset.friendVisit=''
+  }
   const $ = (s, root = document) => root.querySelector(s)
   const all = (s, root = document) => [...root.querySelectorAll(s)]
   const storageKey = 'neko.site.language'
@@ -176,6 +183,7 @@
       status.textContent=t('Si no se abre, copia el código y pégalo en Amigos.','If the app doesn’t open, copy the code and paste it in Friends.')
       try{location.assign('neko-pocket://friend/'+friendCode)}catch{}
     }
+    if(friendCode)globalThis.nekoHandoff?.(()=>open.click())
     $('#friend-copy').onclick=async()=>{
       const current=friendCode
       if(!current)return
@@ -189,6 +197,7 @@
       }
     }
     $('#friend-close').onclick=()=>{
+      try{history.replaceState(null,'',location.pathname+location.search)}catch{}
       friendCode=null
       showFriend()
       $('#quick').focus({preventScroll:true})

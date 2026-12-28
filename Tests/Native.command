@@ -87,9 +87,27 @@ import WebKit
         browser.start()
         check(await wait(20) { browser.error != nil } && !browser.ready,"Recover when startup notification is missing")
         let app = Bundle.main.resourceURL!.appendingPathComponent("app.js")
-        try #"window.webkit.messageHandlers.neko.postMessage({action:'ready'})"#.write(to:app,atomically:true,encoding:.utf8)
+        try #"globalThis.received=[];globalThis.nekoDuo=e=>received.push(e.kind+'/'+e.code);window.webkit.messageHandlers.neko.postMessage({action:'ready'})"#.write(to:app,atomically:true,encoding:.utf8)
+        let handle=String(repeating:"1A",count:16)
+        check(browser.friendLink(URL(string:"neko-pocket://friend/"+handle)!),"Queue friend link before startup")
         browser.start(force:true)
         check(await wait(8) { browser.ready } && browser.error == nil,"Retry and receive ready")
+        func invitations() async throws -> [String] {
+            let value=try await browser.view.callAsyncJavaScript("return received",arguments:[:],in:nil,contentWorld:browser.world)
+            return value as? [String] ?? []
+        }
+        let pending=try await invitations()
+        check(pending==["friendCode/"+handle],"Cold start sends one invitation review to the isolated UI")
+        let host="https://neko.akadoshingames.co/friend/"
+        check(browser.friendLink(URL(string:host+handle.lowercased())!) &&
+              browser.friendLink(URL(string:host+handle+"/?lang=en")!) &&
+              !browser.friendLink(URL(string:host+handle+"?approve=true")!) &&
+              !browser.friendLink(URL(string:host+handle+"?lang=es&send=true")!) &&
+              !browser.friendLink(URL(string:host+handle+"#deny")!) &&
+              !browser.friendLink(URL(string:"https://neko.akadoshingames.co.example/friend/"+handle)!),
+              "Only canonical web handles may prefill a friend review")
+        let reopened=try await invitations()
+        check(reopened==pending+["friendCode/"+handle,"friendCode/"+handle],"Warm start normalizes and forwards only the requested invitations")
         let supported=["friend/ABCD234567","friend/"+String(repeating:"A",count:32),"pair/ACD302TV"]
         let invalid=["pair/ABCD1234?approve","pair/0000U000","friend/ABCD234567/drop","friend/neko1-private","room/1234"]
         check(supported.allSatisfy{browser.friendLink(URL(string:"neko-pocket://"+$0)!)} &&

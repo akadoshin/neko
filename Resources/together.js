@@ -213,6 +213,7 @@
     }
     const api={...env,play,request,local,sofa,showQR,scanQR,refresh:()=>{refresh();social.refresh()},progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
+      outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
       state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code}={})=>{
         const panel=env.settings()
         if(panel&&account){
@@ -256,7 +257,7 @@
     })
     function friendCode(value){
       if(!current()||!/^(?:[A-F0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$/.test(value))return
-      social.open(null,{tab:'code',prefill:value})
+      social.open(null,{tab:'code',prefill:value,review:value.length===32})
     }
     restore()
     window.addEventListener('pagehide',()=>stop(),{once:true})

@@ -67,14 +67,18 @@
       .sort((a,b)=>b.weight-a.weight).slice(0,3)
   }
 
-  // A friend ID addresses a profile. Only a one-use legacy invitation is
-  // allowed to be hex. Never forward an arbitrary pasted URL or account key.
+  // The public route carries a revocable share handle, never a stable friend ID.
+  // Keep accepting private fragments and legacy one-use codes in the reader.
   const currentCode=value=>/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/.test(value)
   const displayID=id=>currentCode(id)?id.slice(0,5)+'-'+id.slice(5):id
-  const friendLink=id=>'https://neko.akadoshingames.co/#friend/'+id
+  const handleCode=value=>typeof value==='string'&&/^[A-F0-9]{32}$/.test(value)
+  const sharePath=/^https:\/\/neko\.akadoshingames\.co\/friend\/([a-fA-F0-9]{32})\/?(?:\?lang=(?:es|en))?$/
+  const friendLink=handle=>handleCode(handle)?'https://neko.akadoshingames.co/friend/'+handle:''
   function parseFriend(value){
     if(typeof value!=='string'||value.length>220)return ''
     let raw=value.trim()
+    const handle=sharePath.exec(raw)
+    if(handle)return handle[1].toUpperCase()
     const url=/^(?:neko-pocket:\/\/friend\/|https:\/\/neko\.akadoshingames\.co\/#friend\/)([a-zA-Z0-9-]+)$/.exec(raw)
     if(url)raw=url[1]
     else{
@@ -84,7 +88,7 @@
     }
     if(!/^[a-zA-Z0-9 -]+$/.test(raw))return ''
     const id=raw.toUpperCase().replace(/[ -]/g,'')
-    return currentCode(id)||/^[0-9A-F]{32}$/.test(id)?id:''
+    return currentCode(id)||handleCode(id)?id:''
   }
   function connect(api){
     const {en}=api
@@ -121,7 +125,8 @@
     }
     const mini=(title,glyph,action)=>button(title,glyph,action,'mini',false)
     const press=(b,value)=>{b.setAttribute('aria-pressed',String(value));return b}
-    const portrait=(p,size=42)=>globalThis.NekoAvatars?.draw(p?.avatar,p?.color,size)||icon('user',size)
+    const profileColor=()=>globalThis.profileBook?.profiles?.find(p=>p.id===api.profile())?.color
+    const portrait=(p,size=42)=>globalThis.NekoAvatars?.draw(p?.avatar,p===data.me?profileColor():p?.color,size)||icon('user',size)
     const desc=value=>node('p','desc',value)
     const heading=value=>node('h3','section',value)
     const info=(title,sub)=>div('info',node('strong','',title),sub&&node('small','',sub))
@@ -263,6 +268,10 @@
       refresh()
     }
     function changed(){
+      // A URL can arrive before the native account has finished restoring.
+      // Keep that one form through initial linking, never across profiles.
+      const incoming=profile===api.profile()&&api.isLinked()&&frame?.tab==='code'&&frame.prefill?
+        {tab:'code',prefill:frame.prefill,review:frame.review}:null
       scope++
       waiting=false
       close()
@@ -272,7 +281,8 @@
       api.watch()?.inbox?.({},data)
       renderHome()
       refreshBadge()
-      if(started)refresh()
+      if(incoming)open(null,incoming)
+      else if(started)refresh()
     }
     async function work(action){
       if(waiting)return
@@ -687,14 +697,51 @@
       message(tr('El texto está seleccionado. Elige Copiar.','Text selected. Choose Copy.'))
     }
     const copyID=id=>copy(displayID(id),tr('ID copiado.','ID copied.'))
-    const copyLink=id=>copy(friendLink(id),tr('Enlace copiado.','Link copied.'))
-    const shareID=async id=>{
-      if(!navigator.share)return copyLink(id)
+    const previewNote=tr('El enlace muestra tu nombre y avatar. Tú decides qué solicitudes aceptar.',
+      'Your link shows your name and avatar. You choose which requests to accept.')
+    function offerLink(event,id,method){
+      if(!event.isTrusted||!id||id!==ownID()||!api.isLinked()||api.isLocked?.())return
       const page=view
-      try{await navigator.share({title:'Neko',url:friendLink(id)})}
-      catch(error){
-        if(error.name!=='AbortError'&&page===view)await copyLink(id)
-      }
+      const live=()=>page===view&&active()&&api.isLinked()&&!api.isLocked?.()
+      const color=profileColor()??0
+      work(async()=>{
+        message(tr('Preparando tu enlace…','Preparing your link…'))
+        const result=await request({op:'friendLink',code:id,color})
+        if(!live()||!result)return
+        if(result.error==='conflict'){
+          const fresh=await request({op:'state'})
+          if(fresh?.ok)apply(fresh)
+          if(live()){
+            paint(true)
+            message(tr('Tu ID cambió en otro dispositivo. Vuelve a compartirlo.','Your ID changed on another device. Share it again.'),true)
+          }
+          return
+        }
+        const url=friendLink(result.handle)
+        if(!result.ok||!url||id!==ownID()){
+          message(result.ok?offline:errorText(result),true)
+          return
+        }
+        // A Worker round trip may outlive WebKit's transient clipboard/share grant.
+        const issued=await api.outputFriend?.(method,result.handle)
+        if(!live())return
+        message('')
+        if(issued?.error==='changed'||issued?.error==='locked')return
+        const copied=tr('Enlace copiado.','Link copied.')
+        if(issued?.ok){
+          if(method==='copy')message(copied)
+          return
+        }
+        if(method==='share'&&navigator.share){
+          try{await navigator.share({title:'Neko',url});return}
+          catch(error){if(error.name==='AbortError'||!live())return}
+        }
+        if(method==='share'){
+          message(tr('No se pudo abrir el menú. Usa Copiar enlace.','The share menu couldn’t open. Use Copy link.'),true)
+          return
+        }
+        await copy(url,copied)
+      })
     }
     function profileID(){
       const id=ownID(),me=data.me
@@ -712,10 +759,9 @@
       const my=div('idSheet',avatarRow(data.me,tr('ID de amigo','Friend ID')),qr)
       const tag=button(displayID(id),'copy',()=>copyID(id),'idValue')
       labelOnly(tag,tr('Copiar ID','Copy ID')+' · '+displayID(id))
-      my.append(tag,desc(tr('Escanea el QR en Neko o comparte el enlace. Solo tú decides qué solicitudes aceptar.',
-        'Scan this QR in Neko or share your link. You decide which requests to accept.')))
-      const share=navigator.share&&button(tr('Compartir','Share'),'share',()=>shareID(id),'primary')
-      my.append(strip(share,button(tr('Copiar enlace','Copy link'),'copy',()=>copyLink(id),share?'action':'primary')))
+      my.append(tag,desc(previewNote))
+      const share=(api.outputFriend||navigator.share)&&button(tr('Compartir','Share'),'share',e=>offerLink(e,id,'share'),'primary')
+      my.append(strip(share,button(tr('Copiar enlace','Copy link'),'copy',e=>offerLink(e,id,'copy'),share?'action':'primary')))
       scroller.append(my,button(tr('Cambiar mi ID','Change my ID'),'refresh',()=>go({tab:'rotate',id}),'route'))
       if(api.showQR)Promise.resolve().then(()=>api.showQR('neko-pocket://friend/'+id,qr)).catch(()=>qr.remove())
       else qr.remove()
@@ -743,6 +789,7 @@
       scroller.append(strip(button(tr('Cancelar','Cancel'),'close',back),button(tr('Generar nuevo ID','Generate new ID'),'refresh',run,'primary')))
     }
     function codes(){
+      const current=frame
       const field=node('input','field')
       field.type='text';field.autocomplete='off';field.spellcheck=false;field.maxLength=220
       field.setAttribute('autocapitalize','characters')
@@ -762,16 +809,68 @@
         message(value,true)
         field.focus()
       }
+      const recipient=div('recipient')
+      recipient.hidden=true
+      recipient.setAttribute('aria-live','polite')
+      const linked=api.isLinked()
+      const manualHint=linked?
+        tr('Tu amigo verá tu nombre y avatar. Podrá aceptar o rechazar tu solicitud.',
+          'Your friend will see your name and avatar. They can accept or decline your request.'):
+        tr('El ID de amigo sirve para enviar una solicitud de amistad. Para vincular otro dispositivo, usa Cuenta y sincronización.',
+          'Use a friend ID to send a friend request. To link another device, use Account and sync.')
+      const hint=desc(manualHint)
+      const edit=button(tr('Usar otro ID','Use another ID'),'nib',()=>{
+        field.value=''
+        update()
+        field.focus()
+      },'route')
+      edit.hidden=true
+      function showEntry(){
+        recipient.hidden=edit.hidden=true
+        inputLabel.hidden=inputRow.hidden=false
+        hint.textContent=manualHint
+        send.disabled=false
+      }
+      async function review(){
+        const code=parseFriend(field.value)
+        if(!current.review||!handleCode(code)||api.isLocked?.())return
+        inputLabel.hidden=inputRow.hidden=true
+        edit.hidden=recipient.hidden=false
+        const invitation=tr('Invitación de amistad','Friend invitation')
+        if(!api.isLinked()){
+          recipient.replaceChildren(icon('duoHug',64),node('strong','',invitation))
+          hint.textContent=tr('Conecta tu perfil para revisar la invitación. Solo se enviará una solicitud si tú lo decides.',
+            'Connect your profile to review the invitation. You decide whether to send a request.')
+          return
+        }
+        recipient.replaceChildren(desc(tr('Comprobando la invitación…','Checking the invitation…')))
+        send.disabled=true
+        // Only a complete shared URL or a native handoff merits a lookup.
+        // An unknown handle can still be an older, single-use invitation.
+        const pending=current.lookup??=request({op:'friendPreview',code})
+        const person=await pending
+        if(!field.isConnected||current!==frame||pending!==current.lookup||parseFriend(field.value)!==code||api.isLocked?.())return
+        send.disabled=false
+        if(!person?.ok||!person.name){showEntry();return}
+        const name=node('strong','',person.name)
+        name.dir='auto'
+        recipient.replaceChildren(portrait(person,78),name,node('small','',invitation))
+      }
       const update=()=>{
+        showEntry()
+        current.lookup=null
         field.removeAttribute('aria-invalid')
         if(status?.classList.contains('nsx-error'))message('')
         if(/^(?:neko1-|neko-pocket:\/\/(?:pair|device)\/)/i.test(field.value.trim())){
           field.value='';setError(warning)
         }
-        frame.prefill=field.value
+        current.prefill=field.value
+        current.review=sharePath.test(field.value.trim())
+        if(current.review)review()
       }
       field.oninput=update
       const submit=()=>{
+        if(send.disabled)return
         const value=parseFriend(field.value)
         if(!value){setError(warning);return}
         if(ownID()===value){setError(errorText({error:'self'}));return}
@@ -784,7 +883,7 @@
             if(page!==view)return
             if(result.error==='conflict')message(tr('Ya son amigos o hay una solicitud pendiente. Revisa Actividad.',
               'Already friends or a request is pending. Check Activity.'),true)
-            else setError(errorText(result))
+            else {showEntry();setError(errorText(result))}
             return
           }
           apply(result)
@@ -801,19 +900,17 @@
           if(value&&field.isConnected){
             const id=parseFriend(value)
             if(!id){setError(warning);return}
-            field.value=displayID(id);update();field.focus()
+            field.value=sharePath.test(value.trim())?value.trim():displayID(id)
+            update();field.focus()
           }
         }catch{if(field.isConnected)setError(tr('No se leyó el QR. Escribe el ID o pega el enlace.','Couldn’t read the QR. Enter an ID or paste a link.'))}
       })
-      const linked=api.isLinked()
-      scroller.append(inputLabel,div('inputRow',field,scan),desc(linked?
-        tr('Tu amigo verá tu nombre y avatar. Podrá aceptar o rechazar tu solicitud.',
-          'Your friend will see your name and avatar. They can accept or decline your request.'):
-        tr('El ID de amigo sirve para enviar una solicitud de amistad. Para vincular otro dispositivo, usa Cuenta y sincronización.',
-          'Use a friend ID to send a friend request. To link another device, use Account and sync.')),
-        button(linked?tr('Enviar solicitud','Send request'):tr('Conectar y continuar','Connect and continue'),linked?'addFriend':'cloudShelf',submit,'primary'))
-      if(ownID())scroller.append(heading(tr('Mi ID de amigo','My friend ID')),profileID(),
-        button(tr('Compartir enlace','Share link'),'share',()=>shareID(ownID()),'route'))
+      const inputRow=div('inputRow',field,scan)
+      const send=button(linked?tr('Enviar solicitud','Send request'):tr('Conectar y continuar','Connect and continue'),linked?'addFriend':'cloudShelf',submit,'primary')
+      scroller.append(recipient,inputLabel,inputRow,hint,send,edit)
+      if(ownID())scroller.append(heading(tr('Mi ID de amigo','My friend ID')),profileID(),desc(previewNote),
+        button(tr('Compartir enlace','Share link'),'share',e=>offerLink(e,ownID(),'share'),'route'))
+      if(current.review)review()
     }
     function inbox(){
       const feed=data.watch||{},viewer=api.watch()

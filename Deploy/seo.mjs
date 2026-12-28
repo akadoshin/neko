@@ -109,8 +109,16 @@ function metadata(head,nodes,page,lang,cfg,home,downloads){
   const meta=name=>nodes.find(n=>n.tagName==='meta'&&(get(n,'property')||get(n,'name'))===name)
   const copy=name=>get(meta(name),'content')
   const title=nodes.find(el=>el.tagName==='title').childNodes[0].value
-  const image=url(copy('og:image'))
-  set(meta('og:image'),'content',image)
+  // The in-page language switch restores data attributes, even on first load.
+  // Resolve those paths as well as the one read by non-JavaScript crawlers.
+  const card=meta('og:image')
+  for(const name of ['content','data-es-content','data-en-content']){
+    const path=get(card,name)
+    if(!path)throw Error('Missing preview image for '+page.source+' ('+name+')')
+    set(card,name,url(path))
+  }
+  const image=copy('og:image')
+  append('meta',{name:'robots',content:'max-image-preview:large'})
   append('link',{rel:'canonical',href:canonical})
   for(const hreflang of [...locales,'x-default']){
     append('link',{rel:'alternate',hreflang,href:url(page[hreflang]??page.es)})
@@ -119,20 +127,19 @@ function metadata(head,nodes,page,lang,cfg,home,downloads){
     if(!/^[A-Za-z0-9_-]{20,128}$/.test(cfg.googleVerification))throw Error('Invalid site verification token')
     append('meta',{name:'google-site-verification',content:cfg.googleVerification})
   }
-  const alt={'data-es-content':'El gato naranja de Neko vuela con auriculares sobre la costa.',
-    'data-en-content':'Neko’s orange cat flies over the coast wearing headphones.'}
   append('meta',{property:'og:url',content:canonical})
   append('meta',{property:'og:site_name',content:'Neko'})
-  append('meta',{property:'og:image:alt',content:alt['data-'+lang+'-content'],...alt})
   append('meta',{name:'twitter:card',content:'summary_large_image'})
   for(const field of ['image','image:alt','title','description']){
-    const original=meta('og:'+field)??head.childNodes.find(n=>n.tagName==='meta'&&get(n,'property')==='og:'+field)
+    const original=meta('og:'+field)
     const attrs=Object.fromEntries(original.attrs.filter(a=>a.name!=='property').map(a=>[a.name,a.value]))
     append('meta',{name:'twitter:'+field,...attrs})
   }
   const site={'@type':'WebSite','@id':url('/#website'),name:'Neko',url:home.href,inLanguage:locales}
   const document={'@type':page===pages.home?'WebPage':'AboutPage','@id':canonical+'#page',url:canonical,
-    name:title,description:copy('description'),inLanguage:lang,isPartOf:{'@id':site['@id']},image}
+    name:title,description:copy('description'),inLanguage:lang,isPartOf:{'@id':site['@id']},image,
+    primaryImageOfPage:{'@type':'ImageObject',url:image,encodingFormat:copy('og:image:type'),
+      width:Number(copy('og:image:width')),height:Number(copy('og:image:height')),caption:copy('og:image:alt')}}
   const graph=[site,document]
   if(page===pages.home){
     const app={'@type':'SoftwareApplication','@id':url('/#app'),name:'Neko',url:canonical,
@@ -147,7 +154,14 @@ function metadata(head,nodes,page,lang,cfg,home,downloads){
     if(shot)app.screenshot=url(get(shot,'src'))
     document.mainEntity={'@id':app['@id']}
     graph.push(app)
-  }else document.about={'@id':url('/#app')}
+  }else{
+    const source={'@type':'SoftwareSourceCode','@id':url('/#source'),name:'Neko',
+      codeRepository:cfg.repository,license:url('/LICENSE.txt'),programmingLanguage:['Swift','JavaScript'],
+      targetProduct:{'@id':url('/#app')}}
+    document.mainEntity={'@id':source['@id']}
+    document.about={'@id':url('/#app')}
+    graph.push(source)
+  }
   const json=JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c')
   tree.insertText(append('script',{type:'application/ld+json'}),json)
 }

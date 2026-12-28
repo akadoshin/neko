@@ -53,7 +53,7 @@ async function page(browser,who,en,width){
     const state={saved:[item],history:[item],remember:true,sharedBookmarks:[{profile:'other',item,seconds:17}]}
     globalThis.item=item
     globalThis.nekoSession='local'
-    globalThis.profileBook={active:'mine',profiles:[{name,id:'mine',avatar:2},{name:'Tama',id:'other',avatar:3}]}
+    globalThis.profileBook={active:'mine',profiles:[{name,id:'mine',avatar:2,color:5},{name:'Tama',id:'other',avatar:3}]}
     // Replace only the native bridge, retaining the coordinator and real Worker.
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{globalThis.copied=s}}})
     const status={linked:true,busy:false}
@@ -71,9 +71,15 @@ async function page(browser,who,en,width){
       panel.onclose=()=>panel.remove()
       return panel
     }
-    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body})=>{
+    globalThis.friendActions=[]
+    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body,method,handle})=>{
+      if(action==='friendOutput'){
+        friendActions.push({method,handle})
+        return {ok:method==='share'}
+      }
       if(action!=='social'||body.op==='localRead')return {ok:false}
       if(body.op==='qr')return nativeQR(body)
+      if(body.op==='friendLink'||body.op==='friendPreview')friendActions.push(body)
       return socialRequest(body)
     }}}}
     const socialModule=NekoSocial
@@ -140,13 +146,33 @@ async function run(){
       assert.equal(nativeQR({image:image.toString('base64')}).value,'neko-pocket://friend/'+code)
       await screenshot(mac,'friend-qr')
     }
+    await mac.getByRole('button',{name:'Copiar enlace'}).evaluate(b=>b.click())
+    assert.deepEqual(await mac.evaluate(()=>friendActions),[])
     await click(mac,'Copiar enlace')
-    assert.equal(await mac.evaluate(()=>copied),'https://neko.akadoshingames.co/#friend/'+code)
+    const link=await mac.evaluate(()=>copied)
+    assert.match(link,/^https:\/\/neko\.akadoshingames\.co\/friend\/[A-F0-9]{32}$/)
+    const handle=link.split('/').at(-1)
+    await click(mac,'Compartir')
+    assert.deepEqual(await mac.evaluate(()=>friendActions),[
+      {op:'friendLink',code,color:5},{method:'copy',handle},
+      {op:'friendLink',code,color:5},{method:'share',handle}
+    ])
+    assert.match(await mac.locator('.nsx-idSheet').innerText(),/nombre y avatar/)
     await click(mac,'Volver')
     await click(mac,'Copiar mi ID de amigo · '+grouped)
     assert.equal(await mac.evaluate(()=>copied),grouped)
     await click(mobile,'Add a friend')
     const address=mobile.getByLabel('Friend ID or link')
+    await address.fill(link.slice(0,-1))
+    await address.fill(handle)
+    assert.deepEqual(await mobile.evaluate(()=>friendActions),[])
+    await address.fill(link+'/?lang=es')
+    await mobile.locator('.nsx-recipient .neko-avatar').waitFor()
+    assert.equal(await mobile.locator('.nsx-recipient strong').innerText(),'Yuki')
+    assert.equal(await mobile.locator('.nsx-recipient rect').first().getAttribute('fill'),'#a0dc65')
+    await screenshot(mobile,'invitation')
+    await click(mobile,'Use another ID')
+    assert.equal(await address.inputValue(),'')
     await address.fill('neko1-local-test-key')
     assert.equal(await address.inputValue(),'')
     await address.fill((await call(c,{op:'state'})).me.friendCode)
@@ -174,6 +200,11 @@ async function run(){
     assert.equal(await mobile.getByLabel('Friend ID or link').inputValue(),grouped)
     assert.equal((await call(a,{op:'state'})).requests.length,0)
     await screenshot(mobile,'add')
+    // Account status can arrive after a cold URL launch.
+    await mobile.evaluate(value=>{setLink(false,true);together.friendCode(value);setLink(true,false)},handle)
+    await mobile.locator('.nsx-recipient .neko-avatar').waitFor()
+    assert.equal(await mobile.locator('.nsx-recipient strong').innerText(),'Yuki')
+    assert.equal((await call(a,{op:'state'})).requests.length,0)
     await click(mobile,'Send request')
     await current(mac)
     await screenshot(mac,'pending-inbox')

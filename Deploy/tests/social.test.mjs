@@ -155,6 +155,81 @@ socialTest('Private friend addresses are profile-specific, reusable, revocable a
   }
 })
 
+socialTest('Only shared handles expose a revocable preview, and requests still require consent',async t=>{
+  const {profile,drop}=await setup(t)
+  const a=await profile('Río'),b=await profile('Ivy'),c=await profile('Ray',b.token)
+  const id=(await a.call()).me.friendCode
+  const legacy=(await a.call('code')).code
+  const view=async(code,status=200,options={})=>{
+    const response=await send('friend/'+code,options)
+    assert.match(response.headers.get('X-Robots-Tag'),/noindex/)
+    assert.equal(response.headers.get('Referrer-Policy'),'no-referrer')
+    const body=await check(response,status)
+    if(status===404)assert.deepEqual(body,{error:'not_found'})
+    return body
+  }
+  for(const code of [id,legacy,a.id,randomBytes(16).toString('hex').toUpperCase()])await view(code,404)
+  const fields={code:id,color:7,avatar:23}
+  for(const color of [undefined,-1,8,1.5,true])await a.call('friendLink',{...fields,color},400)
+  await b.call('friendLink',fields,409)
+  const [first,second]=await Promise.all([a.call('friendLink',fields),a.call('friendLink',fields)])
+  const {handle}=first
+  assert.match(handle,/^[A-F0-9]{32}$/)
+  assert.deepEqual(first,{ok:true,handle})
+  assert.deepEqual(first,second)
+  assert.notEqual(handle,legacy)
+  await view(legacy,404)
+  await view(id,404)
+  await view(handle+'/more',404)
+  await view(handle,405,{method:'POST'})
+  await view(handle,400,{headers:{Authorization:'Bearer '+a.token}})
+  await view(handle,400,{headers:{Cookie:'session=unused'}})
+  await check(await send('friend/'+handle+'?expand=1'),400)
+  await check(await send('friend/'+handle,{headers:{Origin:'https://example.com'}}),400)
+  const preview={name:'Río',color:7,avatar:23}
+  assert.deepEqual(await view(handle),preview)
+  assert.deepEqual(await b.call('friendPreview',{code:handle}),{ok:true,...preview})
+  for(const code of [legacy,id,b.id])assert.deepEqual(await b.call('friendPreview',{code},404),{ok:false,error:'not_found'})
+  const privateState=await a.call('state',{name:'Updated',avatar:3})
+  assert.deepEqual(privateState.requests,[])
+  assert.ok(!JSON.stringify(privateState).includes(handle))
+  assert.deepEqual(await view(handle),preview)
+  assert.equal((await a.call('friendLink',{code:id,name:'Updated',color:0,avatar:3})).handle,handle)
+  assert.deepEqual(await view(handle),{name:'Updated',avatar:3,color:0})
+  assert.equal((await a.call('request',{code:handle},400)).error,'self')
+  const pending=await b.call('request',{code:handle})
+  assert.equal(pending.requests.find(r=>r.id===a.id)?.outgoing,true)
+  assert.ok(!JSON.stringify(pending).includes(handle))
+  await b.call('approve',{peer:a.id},403)
+  await b.call('list',{peer:a.id},403)
+  await a.call('approve',{peer:b.id})
+  await b.call('list',{peer:a.id})
+  await a.call('block',{peer:b.id})
+  assert.equal((await b.call('friendPreview',{code:handle},404)).error,'not_found')
+  assert.equal((await b.call('request',{code:handle},400)).error,'invalid_code')
+  await c.call('request',{code:handle})
+  await a.call('decline',{peer:c.id})
+  // The long-lived handle did not consume the outstanding legacy invitation.
+  await c.call('request',{code:legacy})
+  await a.call('decline',{peer:c.id})
+  assert.equal((await c.call('request',{code:legacy},400)).error,'invalid_code')
+  const rotated=await a.call('rotate',{code:id})
+  await view(handle,404)
+  await a.call('friendLink',fields,409)
+  assert.equal((await c.call('request',{code:handle},400)).error,'invalid_code')
+  const fresh=await a.call('friendLink',{...fields,code:rotated.me.friendCode})
+  assert.notEqual(fresh.handle,handle)
+  assert.deepEqual(await view(fresh.handle),preview)
+  await drop(a.token)
+  await view(fresh.handle,404)
+  assert.equal((await c.call('request',{code:fresh.handle},400)).error,'invalid_code')
+  if(local){
+    let status
+    for(let i=0;i<24&&status!==429;i++)status=(await send('friend/'+handle)).status
+    assert.equal(status,429)
+  }
+})
+
 const title={source:'jk',slug:'test-story',title:'Horizon',year:'2026',presentation:'series',genres:['Adventure','Fantasy'],number:'3'}
 socialTest('Single use links, mutual consent and directed encrypted room acceptance across two accounts',async t=>{
   const {profile,drop}=await setup(t)

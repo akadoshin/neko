@@ -15,5 +15,9 @@
 /assets/screens/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/assets/friend/*
+  Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex
+
 /assets/mac/*
   Cache-Control: public, max-age=0, must-revalidate

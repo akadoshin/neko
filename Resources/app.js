@@ -2678,7 +2678,8 @@
         }
         if(to==='home'&&!state.onboardingDone&&(!globalThis.testing||globalThis.nekoTestWelcome)){
           setTimeout(()=>{
-            if(id===revision&&route==='home'&&!studio.active&&!detail&&!settings&&!player&&!channelSession&&document.activeElement!==query)studio.introduce()
+            if(id===revision&&route==='home'&&!studio.active&&!detail&&!settings&&!player&&!channelSession&&
+              !document.querySelector('dialog[open]')&&document.activeElement!==query)studio.introduce()
           },460)
         }
       } else if(to==='search'&&Array.isArray(args.story))storyResults(args.q,args.story)

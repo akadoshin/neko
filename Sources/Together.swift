@@ -94,6 +94,7 @@ private final class SocialRedirectPolicy:NSObject,URLSessionTaskDelegate {
             var body=fields
             body["name"]=profile["name"] as? String ?? "Neko"
             body["avatar"]=profile["avatar"] as? Int ?? 0
+            if op=="friendLink" { body["color"]=profile["color"] as? Int ?? 0 }
             body["publicKey"]=own
             if op=="invite" || op=="accept" {
                 guard let room,room.phase == .idle,!sending else{return ["ok":false,"error":"busy"]}

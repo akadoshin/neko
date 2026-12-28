@@ -110,6 +110,13 @@ private struct Failure:Error,CustomStringConvertible{
             let roster=try await a.api("state")["contacts"] as? [Obj] ?? []
             try check(roster.count==1 && roster.first?["id"] as? String==b.own && roster.first?["household"] as? Bool==true,"2 accounts, 3 profiles, only siblings appear")
             try check(roster.first?["avatar"] as? Int==b.avatar,"Household contact keeps their chosen avatar")
+            guard let owner=try await a.api("state")["me"] as? Obj,let stable=owner["friendCode"] as? String,
+                  let handle=try await a.api("friendLink",["code":stable,"color":7])["handle"] as? String else{throw Failure("Sharing handle")}
+            let preview=try await c.api("friendPreview",["code":handle])
+            try check(preview["avatar"] as? Int==a.avatar && preview["color"] as? Int==1 && preview["name"] as? String==a.name,
+                "Shared portrait comes from the current native profile")
+            let pending=try await a.api("state")["requests"] as? [Obj]
+            try check(pending?.isEmpty==true,"Reviewing an invitation never sends a request")
             guard let card=try await a.api("code")["code"] as? String,let png=SocialQR.process(["value":card])["src"] as? String else{throw Failure("QR generation")}
             let base=String(png.dropFirst("data:image/png;base64,".count))
             try check(SocialQR.process(["image":base])["value"] as? String==card,"Real QR round trip")

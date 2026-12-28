@@ -254,6 +254,7 @@ extension ExploreModel: CatalogPlanner {}
     #if !CHECKS
     var together:TogetherTransport?
     var socialKeys:DuoCredentials?
+    private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {
         didSet {if ready != oldValue {onHouseholdChange?()}}
@@ -347,8 +348,9 @@ extension ExploreModel: CatalogPlanner {}
         // A link only fills a form. It never sends a request or joins a room.
         let value=url.absoluteString
         guard value.utf8.count<=1800,let code=value.split(separator:"/").last else{return false}
-        if value.range(of:"^neko-pocket://friend/([A-F0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil {
-            pendingLink=("friendCode",String(code))
+        if value.range(of:"^neko-pocket://friend/([A-Fa-f0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil ||
+            value.range(of:"^https://neko[.]akadoshingames[.]co/friend/[A-Fa-f0-9]{32}/?([?]lang=(es|en))?$",options:.regularExpression) != nil {
+            pendingLink=("friendCode",url.lastPathComponent.uppercased())
         } else if value.range(of:"^neko-pocket://pair/[0-9A-HJKMNP-TV-Z]{8}$",options:.regularExpression) != nil {
             pendingLink=("pairCode",String(code))
         } else if value.range(of:"^neko-pocket://room/[A-Za-z0-9_-]{32,1700}$",options:.regularExpression) != nil {
@@ -451,6 +453,17 @@ extension ExploreModel: CatalogPlanner {}
     func accountRequest(_ input: [String:Any]) async -> [String:Any] {
         guard ready, accepts(input) else { return AccountFailure.changed.result }
         #if !CHECKS
+        if input["action"] as? String=="friendOutput" {
+            // Never let a web message copy arbitrary text or present an arbitrary URL.
+            // A successful share request grants one short-lived, account-bound action.
+            guard let issued=friendOutput,issued.expires > .now,
+                  issued.address==socialKeys?.address,input["handle"] as? String==issued.handle,
+                  let method=input["method"] as? String,["share","copy"].contains(method),
+                  let url=URL(string:"https://neko.akadoshingames.co/friend/"+issued.handle)
+            else{return ["ok":false,"error":"changed"]}
+            friendOutput=nil
+            return ["ok":outputFriendLink(url,copy:method=="copy")]
+        }
         if input["action"] as? String=="social",let body=input["body"] as? [String:Any] {
             let op=body["op"] as? String
             if op=="qr" {return SocialQR.process(body)}
@@ -460,10 +473,17 @@ extension ExploreModel: CatalogPlanner {}
             guard let together,let keys=socialKeys else{
                 return ["ok":false,"error":account.locked(profile:profiles.id) ? "locked" : "missing"]
             }
-            return await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
+            if op=="friendLink" || op=="rotate" {friendOutput=nil}
+            let response=await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
                 guard let self else{return false}
                 return self.ready && self.accepts(input) && self.socialKeys?.address==keys.address
             }
+            if op=="friendLink",ready,accepts(input),socialKeys?.address==keys.address,
+               response["ok"] as? Bool==true,let handle=response["handle"] as? String,
+               handle.utf8.count==32,handle.range(of:"^[A-F0-9]{32}$",options:.regularExpression) != nil {
+                friendOutput=(handle,keys.address,.now.advanced(by:.seconds(8)))
+            }
+            return response
         }
         #endif
         if input["action"] as? String == "persist" {
@@ -522,6 +542,9 @@ extension ExploreModel: CatalogPlanner {}
 
     private var session = UUID().uuidString {
         didSet {
+            #if !CHECKS
+            friendOutput=nil
+            #endif
             #if !CHECKS || ACCOUNT_CHECKS
             account.reset()
             #endif
@@ -1098,6 +1121,33 @@ extension ExploreModel: CatalogPlanner {}
 
 import UniformTypeIdentifiers
 extension Browser {
+    private func outputFriendLink(_ url:URL,copy:Bool) -> Bool {
+        #if os(macOS)
+        guard view.window != nil else{return false}
+        if copy {
+            let board=NSPasteboard.general
+            board.clearContents()
+            return board.setString(url.absoluteString,forType:.string)
+        }
+        let anchor=NSRect(x:view.bounds.midX,y:view.bounds.midY,width:1,height:1)
+        NSSharingServicePicker(items:[url]).show(relativeTo:anchor,of:view,preferredEdge:.minY)
+        #else
+        if copy {
+            UIPasteboard.general.items=[[UTType.url.identifier:url,UTType.utf8PlainText.identifier:url.absoluteString]]
+            return true
+        }
+        guard var controller=view.window?.rootViewController else{return false}
+        while let presented=controller.presentedViewController {controller=presented}
+        guard !controller.isBeingDismissed,!(controller is UIActivityViewController) else{return false}
+        let sheet=UIActivityViewController(activityItems:[url],applicationActivities:nil)
+        if let popover=sheet.popoverPresentationController {
+            popover.sourceView=view
+            popover.sourceRect=CGRect(x:view.bounds.midX,y:view.bounds.midY,width:1,height:1)
+        }
+        controller.present(sheet,animated:true)
+        #endif
+        return true
+    }
     #if os(macOS)
     func webView(_ webView:WKWebView,runOpenPanelWith parameters:WKOpenPanelParameters,
                  initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping ([URL]?) -> Void) {
@@ -1105,7 +1155,7 @@ extension Browser {
         let panel=NSOpenPanel()
         panel.canChooseDirectories=false
         panel.allowsMultipleSelection=false
-        panel.allowedContentTypes=[.json, .plainText]+["srt","vtt"].compactMap { UTType(filenameExtension:$0) }
+        panel.allowedContentTypes=[.json, .plainText, .image]+["srt","vtt"].compactMap { UTType(filenameExtension:$0) }
         panel.beginSheetModal(for:window) { response in completionHandler(response == .OK ? panel.urls:nil) }
     }
     #endif

@@ -13,6 +13,14 @@ Public URLs determine the language. Old **?lang=en** and **?lang=es** links stil
 
 The public build creates localized HTML, reciprocal hreflang links, canonical URLs, social previews, structured data and an XML sitemap. It serves a bilingual 404 for unknown URLs. Keep the domain verification record active and submit **/sitemap.xml** to the matching URL-prefix property in Google Search Console. For a new domain, verify ownership independently. An optional meta token is supported for sites without DNS verification. Check the four URLs with JavaScript disabled before publishing. Do not supply a rating for the client based on ratings of shows.
 
+### Friend invitations
+
+The site Worker renders `/friend/<handle>` in English or Spanish through the `NEKO_API` service binding. Deploy the API first. The page sends a fresh, credential-free request for the public preview. It never loads analytics. Keep these paths out of the sitemap and use anonymous test profiles when verifying a release. The original fragment format only works client-side and cannot provide a personalized crawler preview.
+
+`Deploy/friend-art.mjs` builds one JPEG per avatar and color with Sharp from the same vectors as the app. The Worker selects a static image and puts the escaped display name into the title. Rebuild the four public landing page cards with `node Tools/social-cards.cjs` using Playwright when the featured screenshots change. Run `node --test Deploy/tests/{friend,seo}.test.mjs` and `node Tests/Web/Friend.cjs dist/public` for metadata, legacy handoff and privacy checks.
+
+On Apple devices, visible first navigations attempt the registered Neko scheme. Browsers may ask for a tap. The explicit link, copy action and installation instructions remain available. The app requires a separate request and approval.
+
 ## Optional website analytics
 
 The production build selects the Neko stream only for its exact HTTPS origin. Forks need their own GA4 property and public measurement ID. Disable enhanced measurement on the web stream. Consent and event configuration must run before tag initialization to prevent automatic page views with query strings. The stream receives a fixed page path without query, fragment or referring address. Do not place credentials or Measurement Protocol secrets in the site.
