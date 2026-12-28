@@ -1,0 +1,72 @@
+#!/bin/zsh
+set -euo pipefail
+umask 077
+cd "${0:A:h}/../.."
+sim=${NEKO_SIMULATOR:?Set NEKO_SIMULATOR to an iPhone simulator UDID}
+export NEKO_CROSS_DELAY=${NEKO_CROSS_DELAY:-mac}
+[[ "$NEKO_CROSS_DELAY" == mac || "$NEKO_CROSS_DELAY" == phone ]] || { echo 'Delay must be mac or phone';exit 1; }
+api=8784
+web=8785
+bundle=local.neko.playback.qa
+root="$PWD/Tests/CrossPlayback"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/neko-cross.XXXXXXXX")
+cd "$tmp"
+worker='' fixture='' docs='' installed=0 booted=0
+cleanup(){
+  if [[ -n "$docs" && -e "$docs" ]];then
+    touch "$docs/stop"
+    for i in {1..60};do [[ -f "$docs/closed" ]] && break; sleep .1; done
+  fi
+  if ((installed));then xcrun simctl uninstall "$sim" "$bundle" || true;fi
+  if ((booted));then xcrun simctl shutdown "$sim" || true;fi
+  for job in "$worker" "$fixture";do [[ -n "$job" ]] && kill -TERM "$job" 2>/dev/null || true;done
+  if [[ -n "${NEKO_TEST_OUTPUT:-}" ]];then
+    mkdir -p "$NEKO_TEST_OUTPUT"
+    cp *.log(N) *.png(N) *.csv(N) "$NEKO_TEST_OUTPUT" || true
+  fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+if ! xcrun simctl list devices booted | grep -Fq "$sim";then
+  xcrun simctl bootstatus "$sim" -b >boot.log
+  booted=1
+fi
+if xcrun simctl get_app_container "$sim" "$bundle" >/dev/null 2>&1; then echo 'Simulator already has a QA app.';exit 1;fi
+mkdir App
+cp "$root"/../../Sources/{NekoLanguage,ProfileStore,Account,DuoLocal,DuoRelay,DuoLink,DuoRoom,Together}.swift "$root"/{Screen,Persistence}.swift App
+cp "$root"/project.yml .
+xcodegen generate
+xcodebuild -project NekoCross.xcodeproj -scheme NekoCross -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$tmp/derived" build >ios.log 2>&1 & phone=$!
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS -D ACCOUNT_CHECKS -D SOCIAL_CHECKS App/*.swift "$root"/Mac.swift -o mac >mac.log 2>&1 & mac=$!
+input=(-f lavfi -i 'testsrc2=size=480x270:rate=24:duration=85')
+if [[ -n "${NEKO_CROSS_VIDEO:-}" ]];then
+  [[ "$NEKO_CROSS_VIDEO" == /* && -f "$NEKO_CROSS_VIDEO" ]] || { echo 'Expected an absolute video file path';exit 1; }
+  input=(-stream_loop -1 -i "$NEKO_CROSS_VIDEO")
+fi
+ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i 'anullsrc=r=48000:cl=stereo:d=85' \
+  -map 0:v:0 -map 1:a:0 -vf 'scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2,fps=24' \
+  -t 85 -c:a aac -b:a 96k \
+  -c:v libx264 -profile:v main -b:v 650k -minrate 650k -maxrate 650k -bufsize 1300k \
+  -x264-params nal-hrd=cbr:force-cfr=1 -preset veryfast -pix_fmt yuv420p -g 24 -movflags +faststart video.mp4
+cd "$root/../../Deploy"
+WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler dev --local -c api.jsonc --inspector-port 9484 --port "$api" --ip 127.0.0.1 --persist-to "$tmp/db" >"$tmp/worker.log" 2>&1 & worker=$!
+cd ..
+node "$root"/fixture.mjs "$tmp" "$web" >"$tmp/network.log" 2>&1 & fixture=$!
+cd "$tmp"
+wait "$mac" || { cat mac.log;exit 1; }
+wait "$phone" || { grep 'error:' ios.log|head -10;exit 1; }
+for i in {1..100};do
+  if [[ -f ready ]] && grep -q 'Ready on' worker.log;then break; fi
+  sleep .15
+done
+[[ -f ready ]] && grep -q 'Ready on' worker.log || { tail -12 network.log; tail -6 worker.log; exit 1; }
+xcrun simctl install "$sim" "$tmp/derived/Build/Products/Debug-iphonesimulator/NekoCross.app"
+installed=1
+docs="$(xcrun simctl get_app_container "$sim" "$bundle" data)/Documents/test"
+for scope in household separate; do
+  rm -f release delayed
+  rm -rf -- "$docs"
+  mkdir "$docs"
+  xcrun simctl launch --terminate-running-process "$sim" "$bundle" "$api" "$web"
+  ./mac "$docs" "$api" "$web" "$scope" 2>&1 |tee "$scope.log" || { tail -12 network.log; tail -8 worker.log; exit 1; }
+done

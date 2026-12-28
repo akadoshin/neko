@@ -1,0 +1,80 @@
+// Only the catalog and embed locations point at fixtures. All media, time,
+// buffering and room events come from WKWebView and the production transport.
+;(()=>{
+  const q=(s,d=document)=>d?.querySelector(s)
+  const errors=[]
+  addEventListener('error',e=>errors.push(e.message))
+  addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+  const frameSource=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,'src')
+  Object.defineProperty(HTMLIFrameElement.prototype,'src',{...frameSource,set(value){
+    if(this.matches('.np-episode')&&value==='https://jkanime.net/local/3/')
+      value='/episode'+location.search
+    frameSource.set.call(this,value)
+  }})
+  const media=()=>q('video',q('#video_box iframe',q('.np-episode')?.contentDocument)?.contentDocument)
+  const mode=()=>q('.np-player')?.dataset.mode
+  const host=q('#host'),handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
+  const channelSession=null,studio={active:false,welcome:false},channel=()=>false
+  const record={title:'Neko playback test',slug:'local',source:'jk',number:'3'}
+  let playing=null,player=null,dispose
+  const origin=item=>item.source
+  const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
+  const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
+  const reserve={clear:()=>{}}
+  let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
+  __DUO_IDENTITY__
+  const bridge={
+    __DUO_OUTPUT__
+  }
+  __DUO_INPUT__
+  const pathOK=row=>row.slug===record.slug
+  const Catalog={series:async()=>({...record}),episode:async()=>({...record})}
+  const playItem=(item,recovery,fromStart,offline,transition)=>{
+    if(playing||item.number!=='3'||!fromStart||offline||recovery||transition!==duoTicket)throw Error('Unexpected episode transition')
+    startPlayback(true)
+  }
+  __PROGRESS__
+  globalThis.startPlayback=(startPaused=false)=>{
+    player=host
+    playing=record
+    globalThis.nekoRoutes=NekoRouting.book()
+    dispose=mountPlayer(host,record,{startPaused,icon:nekoIcon,resume:()=>0,autoplay:()=>false,progress:()=>{},back:()=>{},details:()=>{},...bridge})
+  }
+  const seek=seconds=>{
+    const s=q('.np-progress')
+    s.value=seconds
+    for(const event of ['input','change'])s.dispatchEvent(new Event(event))
+  }
+  globalThis.exercise=op=>{
+    if(op==='toggle')q('.np-play').click()
+    if(op==='seek')seek(12)
+    if(op==='stall')seek(52)
+    if(op==='undoSeek')seek(19)
+    if(op==='drift')media().currentTime+=6
+  }
+  globalThis.captureFrame=()=>{
+    const v=media(),canvas=document.createElement('canvas')
+    canvas.width=v.videoWidth
+    canvas.height=v.videoHeight
+    canvas.getContext('2d').drawImage(v,0,0)
+    return canvas.toDataURL('image/png').split(',')[1]
+  }
+  let observing=null,presented=0,mediaTime=0
+  globalThis.inspectPlayback=()=>{
+    const v=media(),end=v?.buffered?.length?v.buffered.end(v.buffered.length-1):0
+    if(v?.requestVideoFrameCallback&&v!==observing){
+      observing=v
+      const note=(_,frame)=>{presented++;mediaTime=frame.mediaTime;v.requestVideoFrameCallback(note)}
+      v.requestVideoFrameCallback(note)
+    }
+    return JSON.stringify({
+      time:Date.now()/1000,ready:mode()==='media'&&v?.videoWidth===480&&v.videoHeight===270,
+      frames:Math.max(presented,v?.getVideoPlaybackQuality?.().totalVideoFrames??0,v?.webkitDecodedFrameCount??0),
+      presented,mediaTime,
+      paired:document.body.classList.contains('neko-duo'),holding:duoHolding,
+      seconds:v?.currentTime??0,paused:v?.paused??true,rate:v?.playbackRate??1,
+      end,waits:v?.dataset.waits|0,seeking:!!v?.seeking,state:v?.readyState??0,mode:mode()||'',
+      errors
+    })
+  }
+})()

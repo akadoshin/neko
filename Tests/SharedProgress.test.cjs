@@ -76,3 +76,194 @@ test('Only observed playback counts, including speed changes, gaps, buffering an
   assert.ok(rows.every(r=>r.recordId===t.id))
   assert.deepEqual(union([[-2,1],[0,5],[4,9],[9,12],[1,Infinity],[12,114],null],100),[[0,12]])
 })
+
+test('Pause, rewind and a jump into the credits preserve each viewer’s own resume position',()=>{
+  const first=viewer([{...old,seconds:12}]),second=viewer([{...old,seconds:72}])
+  const save=rows=>[first,second].forEach(profile=>assert.ok(profile.save(receipt('together',rows))))
+  save([[30,45]])
+  save([[36,44]])
+  save([[93,100]])
+  assert.deepEqual([first.latest().seconds,second.latest().seconds],[45,72])
+  save([[45,77]])
+  assert.deepEqual([first.latest().seconds,second.latest().seconds],[45,77])
+  save([[12,30]])
+  assert.deepEqual([first.latest().seconds,second.latest().seconds],[77,77])
+  assert.ok(first.save({recordId:'together',undo:true}))
+  assert.deepEqual([first.latest().seconds,second.latest().seconds],[12,77])
+  assert.equal(first.save(receipt('together',[[0,100]])),false)
+  assert.equal(first.latest().seconds,12)
+})
+test('Canonical account flags retain undo, but a dismissed entry or new cut protects solo history',()=>{
+  const r=receipt('session',[[12,51]])
+  const v=viewer([{...old,source:undefined}])
+  assert.ok(v.save(r))
+  assert.equal(v.state.history.length,1)
+  v.latest().restart=false
+  v.latest().dismissed=false
+  assert.ok(v.save({recordId:'session',undo:true}))
+  assert.equal(v.latest().seconds,35)
+  for(const patch of [{dismissed:true},{duration:177},{restart:true}]){
+    const v=viewer([old])
+    assert.ok(v.save(r))
+    Object.assign(v.latest(),patch)
+    assert.equal(v.save({recordId:'session',undo:true}),false)
+    assert.equal(v.latest().seconds,51)
+  }
+})
+test('A repeated identifier cannot splice another edition, episode or private title into a receipt',()=>{
+  const v=viewer()
+  assert.ok(v.save(receipt('one',[[0,24]])))
+  const r=receipt('one',[[24,90]])
+  for(const patch of [{duration:140},{item:{...item,number:'4'}},{item:{...item,private:true}},{item:null},
+    {intervals:[]},{intervals:[[101,102]]},{intervals:[[0,Infinity]]},{duration:NaN}]){
+    assert.equal(v.save({...r,...patch}),false)
+    assert.equal(v.latest().seconds,24)
+  }
+})
+test('Recovery flushes pending fragments once, and even a small seek cuts the time line',()=>{
+  const rows=[],t=tracker(item,r=>rows.push(r))
+  const pulse=(now,seconds,change={})=>t.pulse({...item,seconds,duration:100,mode:'media',...change},now)
+  pulse(0,0,{duration:1})
+  pulse(50,0);pulse(1050,1);pulse(2050,2);pulse(2120,2.05,{seeking:true})
+  pulse(2150,2.2);pulse(3150,3.2);pulse(3200,3.2,{mode:'loading'})
+  t.cut();t.cut()
+  assert.equal(rows.length,3)
+  pulse(3300,3.2);pulse(21300,4.2);pulse(22300,5.2,{waiting:true})
+  pulse(23300,7.2);pulse(24300,8.2);pulse(24400,10,{duration:600})
+  pulse(24500,13);pulse(25500,14,{mode:'ended'})
+  t.flush()
+  assert.deepEqual(rows.at(-1).intervals,[[0,2],[2.2,3.2],[4.2,5.2],[7.2,8.2],[13,14]])
+  assert.deepEqual(rows[0].intervals,[[0,1]])
+  assert.ok(rows.every(r=>r.duration===100))
+})
+test('The wall clock bounds playback at different speeds and a flush does not duplicate a pause',()=>{
+  const log=[],t=tracker(item,r=>log.push(r))
+  const sample=(wall,seconds,extra={})=>t.pulse({...item,mode:'media',duration:100,seconds,speed:2,...extra},wall)
+  for(let i=0;i<=16;i++)sample(i*1000,i*2)
+  assert.deepEqual(log.map(r=>r.seconds),[2,32])
+  sample(17000,34,{paused:true});sample(18000,34,{paused:true})
+  t.flush()
+  assert.deepEqual(log.map(r=>r.seconds),[2,32,34])
+  sample(19000,44);sample(19010,44.4);sample(20010,46.4,{paused:true})
+  assert.deepEqual(log.at(-1).intervals,[[0,34],[44.4,46.4]])
+})
+
+// Run the production room coordinator and progress recorder together. Only the
+// platform bridge, player clock and confirmation surface are supplied here.
+function device(history=[]){
+  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
+  const state={remember:true,history}
+  let api,wall=0,holding=false,playing={...item,next:'4',poster:'private.jpg',url:'private.mp4'}
+  const out=[],listeners={}
+  const runtime={
+    document:{addEventListener(name,fn){listeners[name]=fn},body:{classList:{toggle(){}},append(){}},createElement(){
+      return {children:[],setAttribute(){},append(...rows){this.children.push(...rows)},
+        close(value){this.returnValue=value;this.onclose()},remove(){},showModal(){this.children.find(n=>n?.onclick).onclick()}}
+    }},
+    window:{addEventListener(){},webkit:{messageHandlers:{nekoAccount:{postMessage:async message=>{
+      out.push(message.body)
+      return {ok:true}
+    }}}}},
+    performance:{now:()=>wall},crypto:require('node:crypto').webcrypto,profileBook:{active:'owner',profiles:[{id:'guest',name:'Guest'}]},
+    NekoSocial:a=>{api=a;return {start(){}}},
+    NekoWatch:()=>({active:()=>false,pulse(){}})
+  }
+  vm.createContext(runtime)
+  for(const name of ['shared-progress','together'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../Resources/'+name+'.js'),'utf8'),runtime)
+  const room=runtime.NekoTogether({
+    state,completed:r=>!!r?.completed,allowed:r=>!!r&&r.source==='jk'&&!r.privateVideo,
+    historyRecord:r=>({...r}),shelf:{reset:rows=>{state.history=rows}},persist(){},
+    holding:()=>holding,playing:()=>playing,icon(){},notice(){}
+  })
+  const pair=(paired=true,ready=true)=>{
+    holding=paired&&ready
+    room.room({kind:'room',paired,holding})
+  }
+  const pulse=(seconds,patch={})=>{
+    wall+=1000
+    room.pulse({...playing,mode:'media',duration:100,seconds,speed:1,...patch})
+  }
+  return {room,pair,pulse,out,state,api,episode:number=>{playing={...playing,number}},
+    visibility:hidden=>{runtime.document.hidden=hidden;listeners.visibilitychange()}}
+}
+test('A temporary Duo tracks two independent shelves through a late join, buffering, seek and leave',()=>{
+  const host=device(),guest=device([{...old,seconds:50}])
+  host.pair(true,false)
+  host.pulse(0);host.pulse(1)
+  assert.equal(host.state.history.length,0)
+  for(const p of [host,guest]){
+    p.pair()
+    p.pulse(20);p.pulse(21);p.pulse(22,{waiting:true});p.pulse(23)
+    p.room.control({type:'seek'})
+    p.pulse(28);p.pulse(29)
+    p.pair(true,false);p.pulse(30);p.pair();p.pulse(31);p.pulse(32)
+    p.pair(false)
+    assert.equal(p.room.tracking(),false)
+    assert.equal(p.room.tracking(item,32),true)
+    assert.equal(p.room.tracking(item,36),false)
+    assert.deepEqual(JSON.parse(JSON.stringify(p.state.sharedProgress[0].intervals)),[[20,22],[28,29],[31,32]])
+    assert.ok(!p.out.some(r=>r.op==='marker'))
+  }
+  assert.equal(host.state.history[0].seconds,32)
+  assert.equal(guest.state.history[0].seconds,50)
+})
+test('Directed markers cannot leak private fields, or carry progress across a new episode or history opt-out',async()=>{
+  const d=device()
+  d.room.room({kind:'peer',id:'friend'})
+  d.pair()
+  d.pulse(1);d.pulse(2)
+  d.state.remember=false
+  d.pulse(3);d.pulse(4)
+  d.state.remember=true
+  d.pulse(6);d.pulse(7)
+  d.episode('4')
+  d.pulse(10);d.pulse(11)
+  d.room.room({kind:'peer',id:''})
+  await new Promise(resolve=>setImmediate(resolve))
+  const markers=d.out.filter(r=>r.op==='marker')
+  assert.deepEqual(markers.map(r=>[r.item.number,r.seconds]),[['3',2],['3',7],['4',11]])
+  assert.equal(d.out.at(-1).op,'end')
+  assert.equal(d.state.history.length,2)
+  assert.ok(!JSON.stringify(d.out).includes('private.'))
+})
+test('Local guest consent saves the guest even if the host opted out and leaves private URLs behind',async()=>{
+  const d=device()
+  d.state.remember=false
+  await d.api.sofa(item,'guest')
+  d.pulse(5);d.pulse(6);d.pulse(7,{paused:true})
+  d.room.stop()
+  await new Promise(resolve=>setImmediate(resolve))
+  const stores=d.out.filter(r=>r.op==='localStore')
+  assert.equal(stores.length,2)
+  assert.equal(stores.at(-1).receipt.seconds,7)
+  assert.equal(stores.at(-1).receipt.item.next,'4')
+  assert.equal(stores.at(-1).profile,'guest')
+  assert.equal(d.state.history.length,0)
+  assert.ok(!JSON.stringify(stores).includes('private.'))
+})
+test('A rewind after the credits can resume inside observed footage but not at an unobserved cursor',()=>{
+  const v=viewer()
+  const row=receipt('pair',[[40,52],[95,100]])
+  assert.ok(v.save({...row,seconds:100}))
+  assert.equal(v.latest(),undefined)
+  assert.ok(v.save({...row,seconds:84}))
+  assert.equal(v.latest(),undefined)
+  assert.ok(v.save({...row,seconds:49}))
+  assert.equal(v.latest().seconds,49)
+  assert.equal(v.latest().completed,false)
+  assert.ok(v.save({...row,seconds:46}))
+  assert.equal(v.latest().seconds,49)
+})
+test('New sessions save a usable resume point without waiting for the periodic flush and cut at backgrounding',()=>{
+  const p=device()
+  p.pair()
+  p.pulse(0);p.pulse(1);p.pulse(2)
+  assert.equal(p.state.history[0].seconds,2)
+  p.pulse(3);p.pulse(4)
+  p.visibility(true)
+  assert.equal(p.state.history[0].seconds,4)
+  p.visibility(false)
+  p.pulse(5);p.pulse(6,{paused:true})
+  assert.deepEqual(JSON.parse(JSON.stringify(p.state.sharedProgress[0].intervals)),[[0,4],[5,6]])
+})

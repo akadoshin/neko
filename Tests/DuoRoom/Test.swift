@@ -395,10 +395,10 @@ import Foundation
         try await until("Host resumes at agreed speed") {
             host.playingTogether && guest.playingTogether && a.rate == 1.25 && b.rate == 1.25
         }
-        b.pulse(412, paused: false, waiting: true, speed: 1.25)
+        b.pulse(412.18, paused: false, waiting: true, speed: 1.25)
         try await until("If the guest loads, the host waits without blocking the guest buffer") {
             host.peerWaiting && guest.stalled && !host.playingTogether && !guest.playingTogether &&
-            a.stopped == true && b.stopped == false && !host.paused && !guest.paused
+            a.stopped == true && b.stopped == false && !host.paused && !guest.paused && abs(a.time-412.18)<0.01
         }
         b.pulse(412, paused: false, waiting: false, speed: 1.25)
         try await until("Guest recovery resumes both") {
@@ -406,7 +406,7 @@ import Foundation
         }
         a.pulse(413, paused: false, waiting: true, speed: 1.25)
         try await until("If the host waits, the guest stops") {
-            host.stalled && guest.peerWaiting && a.stopped == false && b.stopped == true
+            host.stalled && guest.peerWaiting && a.stopped == false && b.stopped == true && abs(b.time-413)<0.01
         }
         a.pulse(413, paused: false, waiting: false, speed: 1.25)
         try await until("Host buffer recovery resumes both at previous speed") {
@@ -414,9 +414,9 @@ import Foundation
             a.rate == 1.25 && b.rate == 1.25
         }
 
-        b.pulse(413, paused: false, waiting: true, speed: 1.25)
-        try await until("A new guest wait stops the host") {
-            host.peerWaiting && guest.stalled && a.stopped == true
+        b.pulse(50, paused: false, waiting: true, speed: 1.25)
+        try await until("A stale wait stops the host without undoing the seek") {
+            host.peerWaiting && guest.stalled && a.stopped == true && abs(a.time-413)<0.5
         }
         a.action("pause", 413, speed: 1.25, paused: true)
         try await until("Manual pause is accepted during waiting") {

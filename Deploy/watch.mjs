@@ -86,7 +86,7 @@ const accepted=r=>r.members.filter(m=>m.device)
 function hold(r,now){
   const joined=accepted(r)
   return joined.length<2?'alone':joined.some(m=>m.seen+timeout<now)?'away':
-    joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting)?'loading':''
+    joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting||m.seekRevision)?'loading':''
 }
 function add(m,a,b){
   const recent=m.intervals.at(-1)
@@ -101,7 +101,10 @@ function advance(r,now){
   if(r.duration&&!r.paused&&!hold(r,r.at)&&until>r.at){
     const before=r.seconds
     r.seconds=Math.min(r.duration,before+(until-r.at)*r.speed/1000)
-    if(r.seconds>before)for(const m of accepted(r))if(m.consent)add(m,before,r.seconds)
+    if(r.seconds>before)for(const m of accepted(r))if(m.consent&&!m.ended){
+      const end=Math.min(r.seconds,m.duration||r.duration)
+      if(end>before)add(m,before,end)
+    }
     if(r.seconds>=r.duration)r.paused=true
   }
   r.at=now
@@ -124,7 +127,8 @@ function progress(r,m){
 function view(ctx,r,m){
   return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,
     item:r.item,seconds:r.seconds,duration:r.duration,speed:r.speed,paused:r.paused,
-    revision:r.revision,holding:hold(r,ctx.now),progress:progress(r,m),previous:m.previous||null,next:r.next,
+    revision:r.revision,seekRevision:m.seekRevision||0,holding:hold(r,ctx.now),
+    progress:progress(r,m),previous:m.previous||null,next:r.next,
     members:r.members.map(v=>({id:v.id,name:person(ctx,v.id),joined:!!v.device,ready:v.ready,away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote})),
     messages:r.messages.filter(msg=>msg.time>ctx.now-ttl)}
 }
@@ -241,7 +245,7 @@ export function watch(ctx,p){
     if(m.device!==p.device)m.seq=0
     advance(r,ctx.now)
     m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true
-    m.ready=companion;m.waiting=false
+    m.ready=companion;m.waiting=false;m.syncSeek=false;m.seekRevision=0
     save(ctx,q,r);bump(ctx,r)
     return ok({state:view(ctx,r,m)})
   }
@@ -280,9 +284,12 @@ export function watch(ctx,p){
       for(const peer of r.members)peer.mismatch=!!(r.duration&&peer.duration&&Math.abs(peer.duration-r.duration)>3)
     }
     if(typeof p.waiting==='boolean')m.waiting=p.waiting
+    if(p.syncSeek===true)m.syncSeek=true
+    if(m.seekRevision&&p.seekReady===m.seekRevision&&m.ready&&!m.waiting)m.seekRevision=0
     if(p.ended&&r.duration>0&&r.seconds>=r.duration-3){
-      m.ended=true;r.paused=true
-      if(host){r.seconds=r.duration;updateMarker=true;dirty=true}
+      m.ended=true
+      // A slightly shorter guest cut should not interrupt the host's ending.
+      if(host){r.paused=true;r.seconds=r.duration;updateMarker=true;dirty=true}
     }
   }
   if(p.op==='watch.consent'){
@@ -295,7 +302,13 @@ export function watch(ctx,p){
     const op=p.action
     if(op==='seek'&&seconds(p.seconds)&&r.duration&&p.seconds<=r.duration){
       r.seconds=p.seconds
-      for(const v of r.members){v.vote=false;v.ended=false}
+      if(r.seconds===r.duration)r.paused=true
+      for(const v of r.members){
+        v.vote=false;v.ended=false
+        // Only updated video clients opt in. Do not advance the shared clock
+        // or history merely because assigning currentTime returned immediately.
+        if(v.device&&v.syncSeek)v.seekRevision=r.revision+1
+      }
       r.next=null
     }else if(op==='play'&&r.duration&&r.seconds<r.duration)r.paused=false
     else if(op==='pause'||op==='away')r.paused=true
@@ -322,16 +335,18 @@ export function watch(ctx,p){
     }
     m.vote=p.yes
     dirty=true
-    if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)){
-      checkpoint(ctx,q,r)
-      for(const v of r.members)v.previous=progress(r,v)
-      r.item=r.next;r.next=null;r.seconds=0;r.duration=0;r.turn=uid();r.started=ctx.now;r.messages=[];r.paused=false;r.revision++
-      for(const v of r.members){
-        v.ready=r.mode==='sofa'&&v.id!==r.host
-        v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0;v.waiting=false;v.mismatch=false
-      }
-      bump(ctx,r)
+  }
+  // A vote cast while another decoder is waiting remains valid. Commit it
+  // as soon as the final acknowledgement arrives.
+  if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)){
+    checkpoint(ctx,q,r)
+    for(const v of r.members)v.previous=progress(r,v)
+    r.item=r.next;r.next=null;r.seconds=0;r.duration=0;r.turn=uid();r.started=ctx.now;r.messages=[];r.paused=false;r.revision++
+    for(const v of r.members){
+      v.ready=r.mode==='sofa'&&v.id!==r.host
+      v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0;v.waiting=false;v.mismatch=false;v.seekRevision=0
     }
+    dirty=true;bump(ctx,r)
   }
   if(before!==hold(r,ctx.now))dirty=true
   if(updateMarker)checkpoint(ctx,q,r)

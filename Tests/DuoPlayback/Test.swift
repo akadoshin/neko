@@ -229,10 +229,30 @@ private struct Video: Decodable {
             try await until("Both viewers decode real local H.264 frames") {
                 $0.local && $1.local && $0.frames > 10 && $1.frames > 10
             }
+            // Introduce a subsecond offset on the guest. Count every WebKit seek,
+            // including the one used to create the offset.
+            try await b.run("""
+                window.seeks=0
+                media().addEventListener('seeking',()=>window.seeks++)
+                media().currentTime+=0.32
+                """)
+            let initial=try await b.inspect().seconds - a.inspect().seconds
+            var skew=[Double](),adjusted=false
+            for _ in 0..<75 {
+                try await Task.sleep(for:.milliseconds(100))
+                let h=try await a.inspect(), g=try await b.inspect()
+                skew.append(abs(h.seconds-g.seconds))
+                adjusted = adjusted || (g.rate < 1 && g.rate >= 0.949)
+            }
+            let residual=skew.suffix(10).sorted()[5]
+            print(String(format:"Offset %.0f ms, residual %.0f ms after 7.5 s",initial*1000,residual*1000))
+            try await b.run("if(window.seeks!==1)throw Error('Redundant seeks: '+window.seeks)")
+            try check(initial>0.22 && adjusted && residual<0.12,"Guest catches up without a second seek")
+            try await until("Temporary adjustment ends at the selected rate") { $0.rate==1 && $1.rate==1 }
         }
         try await b.run("media().currentTime+=8")
         try await until("Host pulse corrects eight seconds of drift") {
-            abs($0.seconds - $1.seconds) < 0.4 && $0.seconds < x.seconds + 6
+            abs($0.seconds - $1.seconds) < 0.4 && $0.seconds < x.seconds + (file == nil ? 6 : 16)
         }
         try check(a.actions.isEmpty && b.actions.isEmpty, "Countdown, startup and correction produce no echo commands")
         try await b.run("q('.np-play').click()")

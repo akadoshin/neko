@@ -4065,7 +4065,7 @@
         },
         progress:(_,seconds,duration)=>{
           if(offline&&remember(record))post('localProgress',{id:offline.id,seconds,lease:offline.lease})
-          if(syncHistory&&record.source!=='local'&&!globalThis.nekoTogether?.tracking())report(record,seconds,duration)
+          if(syncHistory&&record.source!=='local'&&!globalThis.nekoTogether?.tracking(record,seconds))report(record,seconds,duration)
         },
         mini:()=>post('mini'),
         cast:()=>{if(player===host&&!handedOff)post('cast')},

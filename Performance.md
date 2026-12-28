@@ -1,3 +1,26 @@
+# Watch Together playback
+
+The two-player room takes its clock from the host. A control from either viewer changes that clock. A pause requested by a person survives buffer recovery. If a decoder runs out of data, the other viewer waits near the blocked media position. Wait packets from before a distant seek cannot move the room back to the old scene.
+
+The player defers the initial position change until WebKit has a sample. A long seek can still report enough data even while the picture is frozen. The player tracks seeking independently and reports a wait after 240 ms. Repeating a sync message close to the current target does not restart the range read. During continuous playback, a difference of 200 ms to 1.15 s can trigger a temporary adjustment of up to 5% within the supported rate range. The adjustment stops below 75 ms or expires if the next clock update never arrives. It never changes the selected playback speed. Larger drift and explicit seeks use a position change.
+
+Group rooms use a server clock. Updated video clients acknowledge the current seek revision when their decoder is ready at the destination. A newer jump supersedes a blocked request. Companion screens without a decoder and older clients do not owe an acknowledgement.
+
+Each consenting profile records the intervals watched. Seeking over an interval does not count it as viewed. Rewinding together moves the shared bookmark while preserving the furthest usable resume point in each private history. Only the ordinary episode entry is included in account synchronization.
+
+## Reproduce the checks
+
+See the [cross-device harness](Tests/CrossPlayback/README.md) for setup. Use the two tutorial movies for repeatable MP4 tests, with the slower device swapped between runs.
+
+```sh
+NEKO_CROSS_VIDEO="$PWD/Web/assets/mac/en.mp4" NEKO_CROSS_DELAY=mac Tests/CrossPlayback/run.sh
+NEKO_CROSS_VIDEO="$PWD/Web/assets/mac/es.mp4" NEKO_CROSS_DELAY=phone Tests/CrossPlayback/run.sh
+Tests/DuoPlayback/run.sh
+Tests/Playback/run.sh
+```
+
+Measure frame timestamps separately from `currentTime`. Both can differ on a pending iOS seek. The tests compare actual rendered frames during playback and time the recovery after a delayed HTTP response. They also pull the encrypted profile histories from a local Worker with empty client caches.
+
 # Playback and performance in Neko 10.5
 
 Press **I** in the player to see resolution, startup time, buffered playback time and stalls. The progress bar can show several buffered ranges. A gap means the player needs to fetch more data. The buffer value shows how long you can keep watching at the current speed.

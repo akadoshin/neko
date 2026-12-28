@@ -287,27 +287,74 @@
     const mini=()=>document.body.classList.contains('mini');
     const together=()=>document.body.classList.contains('neko-duo');
     let lastPulse=null, bufferingMedia=false, protectedStream;
-    function pulse(afterSeek=false){
+    let slowSeekTimer=0, rateTimer=0, initialSync=null;
+    // Clock corrections are temporary. Never persist a fraction as the user's
+    // chosen speed, send it as a control, or carry it across media changes.
+    function normalRate(){
+      if(!rateTimer)return;
+      clearTimeout(rateTimer);
+      rateTimer=0;
+      if(video&&video.playbackRate!==speed)video.playbackRate=speed;
+    }
+    function alignClock(target,stop,force){
+      // On iOS a seek at HAVE_METADATA can leave currentTime pinned to the
+      // target even as frames advance. Wait for the first playable sample.
+      if(!started&&video.readyState<2&&!video.seeking){
+        initialSync={target,stop,force:true};
+        return;
+      }
+      initialSync=null;
+      const delta=target-video.currentTime;
+      const offset=Math.abs(delta);
+      if(stop||force||offset>=1.15){
+        normalRate();
+        // An echoed seek can otherwise restart the same range request while
+        // WebKit is still decoding the first frame at the requested position.
+        if(offset>.075&&(!video.seeking||force&&offset>.35))seek(target);
+        return;
+      }
+      // Switching out of 1x can itself stall WebKit's audio pipeline. Use a
+      // wider entry threshold than the exit threshold to avoid repeated ramps.
+      if(video.paused||video.seeking||bufferingMedia||video.readyState<3||offset<(rateTimer ? .075 : .2)){
+        normalRate();
+        return;
+      }
+      const adjusted=Math.max(.5,Math.min(2,speed*(delta>0?1.05:.95)));
+      if(video.playbackRate!==adjusted)video.playbackRate=adjusted;
+      clearTimeout(rateTimer);
+      rateTimer=setTimeout(normalRate,Math.min(1800,1000*offset/(speed*.05)));
+    }
+    function monitorSeek(media){
+      clearTimeout(slowSeekTimer);
+      if(!together()||media.paused||!media.seeking)return;
+      slowSeekTimer=setTimeout(()=>{
+        if(!disposed&&media===video&&mode==='media'&&together()&&!media.paused&&media.seeking)
+          setWaiting(true,true);
+      },240);
+    }
+    function pulse(immediate=false){
       if(disposed||!mode||(!api.pulse&&!api.protectStream))return;
       const now=performance.now(),total=duration();
       const stopped=mode==='ended'||mode==='error'||!video||!!(video.paused||video.ended);
       const seconds=Number.isFinite(video?.currentTime)?video.currentTime:resume;
       const stalled=mode==='media'&&!stopped&&bufferingMedia;
+      const seeking=!!video?.seeking,readyState=Number(video?.readyState)||0;
+      const ahead=video?metrics.ahead(video):0;
+      if(rateTimer&&(stopped||seeking||stalled||!together()))normalRate();
       // Separate pause and resume thresholds keep automatic downloads
       // from competing for every second of incoming buffer.
       const margin=protectedStream?12:4;
       const protectStream=!offline&&(mode==='loading'||mode==='media'&&!stopped&&
-        (stalled||video.seeking||video.readyState<3||
-          metrics.ahead(video)+.05<Math.min(Math.max(0,total-seconds),margin*speed)));
+        (stalled||seeking||readyState<3||ahead+.05<Math.min(Math.max(0,total-seconds),margin*speed)));
       if(protectedStream!==protectStream){
         protectedStream=protectStream;
         api.protectStream?.(protectStream);
       }
       if(!api.pulse)return;
-      const movedInPause=afterSeek&&stopped&&seconds!==lastPulse?.seconds;
-      if(!movedInPause&&lastPulse&&now-lastPulse.at<1000&&lastPulse.mode===mode&&lastPulse.paused===stopped&&
-        lastPulse.speed===speed&&lastPulse.duration===total&&lastPulse.waiting===stalled)return;
-      const state={mode,paused:stopped,speed,duration:total,seconds,waiting:stalled};
+      if(!immediate&&lastPulse&&now-lastPulse.at<1000&&lastPulse.mode===mode&&lastPulse.paused===stopped&&
+        lastPulse.speed===speed&&lastPulse.duration===total&&lastPulse.waiting===stalled&&
+        lastPulse.seeking===seeking&&lastPulse.readyState===readyState)return;
+      const state={mode,paused:stopped,speed,duration:total,seconds,waiting:stalled,seeking,readyState,ahead};
       lastPulse={at:now,...state};
       api.pulse(state);
     }
@@ -1143,6 +1190,7 @@
     }
 
     function setRate(rate) {
+      normalRate();
       playback.speed = speed = rate;
       if (video) video.playbackRate = speed;
       pulse();
@@ -1166,6 +1214,10 @@
       clearJump();
       if (!video || !duration()) return;
       const dest = clamp(at, duration());
+      // Close the actual interval before replacing currentTime. Otherwise a
+      // rewind can lose up to one heartbeat on each viewer's profile.
+      if(together()&&!video.paused&&!video.seeking&&!bufferingMedia&&lastPulse&&
+        video.currentTime>lastPulse.seconds+.05)pulse(true);
       if(local)duoAction('seek',{seconds:dest});
       seekSince=null;
       suspendPrefetch();
@@ -1482,6 +1534,9 @@
     }
 
     function unbind() {
+      normalRate();
+      initialSync=null;
+      clearTimeout(slowSeekTimer);
       if(pendingJump!==null&&!invalid&&video&&duration()){
         checkpoint=pendingJump;
         if(lastProgress!==checkpoint&&!delegating)api.progress(item,checkpoint,duration());
@@ -1548,11 +1603,21 @@
         syncTimeline();
         if(keepPaused&&mode==='loading'&&media.readyState>=1)gestureStart(true);
       };
+      const applyInitialSync=()=>{
+        if(initialSync&&media===video&&media.readyState>=2){
+          const {target,stop,force}=initialSync;
+          initialSync=null;
+          if(together()&&mode==='media')alignClock(target,stop,force);
+        }
+      };
+      const mediaReady=()=>{applyInitialSync();pulse()};
       const playing = () => {
         if(mode==='error'||deferredError)return;
         prepare();
         if(video!==media||invalid)return;
+        applyInitialSync();
         if(keepPaused){if(!media.paused)media.pause();return}
+        if(media.seeking&&bufferingMedia&&together())return;
         if(!media.seeking)attempt.play();
         started = true;
         setWaiting(false);
@@ -1564,7 +1629,9 @@
       on('loadedmetadata', prepare);
       on('durationchange', prepare);
       on('playing', playing);
-      on('play', refreshPlayback);
+      on('play', () => {monitorSeek(media);refreshPlayback()});
+      on('loadeddata', mediaReady);
+      on('canplay', mediaReady);
       on('pause', () => {
         seekSince=null;
         explicitSeek=null;
@@ -1589,6 +1656,7 @@
         report();
       });
       on('seeking',()=>{
+        monitorSeek(media);
         seekSince=media.paused||dragging||opened||document.hidden?null:activeTime();
         suspendPrefetch();
         stopAdvance();
@@ -1597,6 +1665,7 @@
         pulse();
       });
       on('seeked', () => {
+        clearTimeout(slowSeekTimer);
         seekSince=null;
         lastTime=media.currentTime;
         const usable=media.readyState>=3&&(offline||metrics.ahead(media)>.1);
@@ -1617,7 +1686,7 @@
         // attempt.seek() suspends the timer until playback resumes. If playback
         // stalls again after advancing, count the interruption from that point.
         if(!media.paused&&!media.seeking&&!document.hidden)attempt.waiting();
-        setWaiting(true,!media.paused&&!media.ended);
+        if(!media.seeking||!together())setWaiting(true,!media.paused&&!media.ended);
       });
       on('resize',()=>paintMetrics(true));
       on('volumechange', syncVolume);
@@ -1878,14 +1947,18 @@
       if(!disposed&&!delegating)output.open();
     });
     watch(window,'neko-sync',event=>{
-      if(disposed||delegating||dragging||mode!=='media'||!video||!duration()||!together())return;
+      if(disposed||delegating||dragging||!video||!duration()||!together())return;
       const {seconds,paused:stop,speed:rate,force}=event.detail||{};
       if(!Number.isFinite(seconds)||seconds<0||typeof stop!=='boolean'||
          typeof force!=='boolean'||!rates.includes(rate))return;
+      if(mode==='ended'&&seconds<duration()-.4){
+        message.replaceChildren();
+        setMode('media');
+      }
+      if(mode!=='media')return;
       const target=clamp(seconds,duration());
-      const drift=Math.abs(target-video.currentTime);
       if(rate!==speed)setRate(rate);
-      if(force||drift>=1.15||stop&&drift>.3)seek(target);
+      alignClock(target,stop,force);
       setPaused(stop);
     });
     watch(window, 'neko-transport', event=>{

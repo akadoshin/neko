@@ -43,12 +43,12 @@ struct DuoMovie:Codable,Equatable {
 private struct DuoSample {
     var title:String,part:String,identity:String
     var seconds:Double,speed:Double,duration:Double
-    var paused:Bool,waiting:Bool
+    var paused:Bool,waiting:Bool,seeking:Bool
     var locator:[String:String]?
     var next:String?
     var time=ProcessInfo.processInfo.systemUptime
     var position:Double {
-        min(duration,seconds + (paused || waiting ? 0:max(0,ProcessInfo.processInfo.systemUptime-time)*speed))
+        min(duration,seconds + (paused || waiting || seeking ? 0:max(0,ProcessInfo.processInfo.systemUptime-time)*speed))
     }
     init?(_ d:[String:Any]) {
         guard d["mode"] as? String == "media",let t=d["seconds"] as? Double,(0...86400).contains(t),
@@ -57,6 +57,7 @@ private struct DuoSample {
               let s=d["source"] as? String,let slug=d["slug"] as? String,!slug.isEmpty,
               let ep=d["number"] as? String,!ep.isEmpty else{return nil}
         seconds=min(t,n);duration=n;paused=p;speed=rate;waiting=d["waiting"] as? Bool == true
+        seeking=d["seeking"] as? Bool == true
         identity="\(s)/\(slug)/\(ep)"
         let hidden=d["privateVideo"] as? Bool == true || !["jk","av","tio"].contains(s)
         title=hidden ? "Vídeo privado":duoText(d["title"] as? String ?? "Neko",limit:160)
@@ -513,15 +514,15 @@ private struct DuoPacket:Codable {
         }
         if now-lastPing>8 {ping()}
         if oldWaiting != sample.waiting {
-            let position=timeline()
+            let position=bufferPosition(waiting:sample.waiting,at:sample.seconds)
             stalled=sample.waiting
-            send(.init(.wait,ticket:ticket,flag:stalled))
-            if host {setTarget(position);broadcast(force:reloaded,local:true)}
+            setTarget(position)
+            send(.init(.wait,ticket:ticket,flag:stalled,seconds:stalled ? position.seconds:nil))
+            if host {broadcast(force:reloaded,local:true)}
             else if reloaded {send(.init(.resync,ticket:ticket))}
             return
         }
-        if host && !peerEnded && now-lastUpdate>=0.88 {
-            // Avoid sending a stale pulse while the player seeks.
+        if host && !peerEnded && !sample.seeking && now-lastUpdate>=0.88 {
             if playingTogether && !sample.paused {setTarget(.init(seconds:sample.seconds,speed:sample.speed,paused:false))}
             broadcast(force:false,local:sample.paused != !playingTogether && !stalled)
         }
@@ -716,6 +717,16 @@ private struct DuoPacket:Codable {
         state.force=false
         return state
     }
+    // Freeze on the starved screen's media position. A late wait packet from
+    // before a seek must never pull both players back across that seek.
+    private func bufferPosition(waiting:Bool,at seconds:Double?)->DuoClock {
+        var position=timeline()
+        if waiting,playingTogether,let seconds,(0...(offer?.duration ?? 0)).contains(seconds),
+           abs(position.seconds-seconds)<=1.25*position.speed {
+            position.seconds=seconds
+        }
+        return position
+    }
     private func apply(_ clock:DuoClock){
         guard matches,!ended,clock.valid,let sample else{return}
         // Let a buffering player recover.
@@ -804,7 +815,10 @@ private struct DuoPacket:Codable {
         case .ping:
             if let t=p.seconds {send(.init(.pong,seconds:t))}
         case .pong:
-            if let t=p.seconds,t==lastPing,(0...16).contains(now-t) {latency=Int((now-t)*1000)}
+            if let t=p.seconds,t==lastPing,(0...16).contains(now-t) {
+                let sample=Int((now-t)*1000)
+                latency=latency.map { (3*$0+sample)/4 } ?? sample
+            }
         case .chat,.reaction:
             if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=p.seconds,
                at>sample.position+Self.spoilerWindow,at<=sample.duration {
@@ -875,7 +889,7 @@ private struct DuoPacket:Codable {
                 if !host,countdown>0,meReady,peerReady,matches,let state=p.clock {activate(state)}
             case .wait:
                 guard active,let wait=p.flag,wait != peerWaiting else{return}
-                let position=timeline()
+                let position=bufferPosition(waiting:wait,at:p.seconds)
                 peerWaiting=wait;setTarget(position)
                 if host {broadcast(force:false,local:true)}
                 else {apply(position)}

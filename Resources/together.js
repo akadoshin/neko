@@ -3,7 +3,15 @@
 ;(()=>{
   'use strict'
   const same=(a,b)=>a&&b&&(a.source||'jk')===(b.source||'jk')&&a.slug===b.slug&&String(a.number)===String(b.number)
-  const project=item=>({source:item.source||'jk',slug:item.slug,number:String(item.number),title:item.title.slice(0,160)})
+  // Invitation markers and guest receipts do not contain a player's media
+  // URLs, watch history or credentials. Preserve just the edition metadata.
+  function project(item){
+    const out={source:item.source||'jk',slug:item.slug,number:String(item.number),title:item.title.slice(0,160)}
+    if(/^[1-9]\d{0,9}$/.test(item.id))out.id=String(item.id)
+    if(/^\d{4}$/.test(item.year))out.year=String(item.year)
+    if(['film','series','parts','single'].includes(item.presentation))out.presentation=item.presentation
+    return out
+  }
   globalThis.NekoTogether=env=>{
     const {state,shelf,allowed,notice,icon,en,account}=env
     const t=(es,eng)=>en?eng:es
@@ -12,7 +20,7 @@
     const local=()=>(globalThis.profileBook?.profiles||[]).filter(row=>row.id!==profileID)
     const progress=NekoSharedProgress.connect(env)
     let peer='',paired=false,seat=null,track=null,linked=false,joining=false,queue=Promise.resolve()
-    let lastSent='',accepted=null,pendingCode=''
+    let trackItem=null,recording=false,lastShared=null,accepted=null,pendingCode=''
     async function send(action,fields){
       try{
         if(current()){
@@ -94,10 +102,11 @@
     }
     function flush(){
       track?.cut()
-      track=null;lastSent=''
+      track=null;trackItem=null
     }
     function stop(switching=false){
       flush()
+      lastShared=null
       if(!switching){
         seat=null
         if(watch.active())watch.close()
@@ -105,33 +114,58 @@
     }
     function room(e){
       if(e.kind==='peer'){
-        if(peer&&peer!==e.id){flush();enqueue({op:'end',peer})}
+        if(peer!==e.id){
+          flush()
+          if(peer)enqueue({op:'end',peer})
+        }
         peer=e.id||''
         if(!peer)accepted=null
       }else if(e.kind==='room'){
-        if(paired&&!e.paired)flush()
+        if(paired&&!e.paired||seat&&e.paired)flush()
+        else if(paired&&e.holding===false)track?.cut()
         paired=e.paired===true
         if(paired){seat=null;if(watch.active())watch.close()}
       }
       refresh()
     }
+    // A closing player can report one last solo position after its room
+    // disappears. Do not let that position replace the interval-based record.
+    function tracking(item,seconds){
+      if(seat||watch.active()||paired&&env.holding())return true
+      if(!item)return false
+      if(lastShared&&same(item,lastShared.item)&&Math.abs(seconds-lastShared.seconds)<1.1)return true
+      lastShared=null
+      return false
+    }
     function pulse(sample){
-      watch.pulse(sample)
-      if(!seat&&!(peer&&paired&&env.holding()))return
+      if(!current())return
       const item=env.playing()
+      if(tracking()&&allowed(item)&&same(item,sample)&&Number.isFinite(sample.seconds)){
+        lastShared={item,seconds:sample.seconds}
+      }
+      watch.pulse(sample)
+      if(!seat&&!(paired&&env.holding())){track?.cut();return}
       if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;return}
+      if(trackItem&&(!same(trackItem,item)||recording!==!!state.remember))flush()
+      if(!state.remember&&!seat?.save)return
       if(!track){
         const guest=seat,target=peer
-        track=NekoSharedProgress.tracker(project(item),receipt=>{
-          const key=JSON.stringify(receipt.intervals)
-          if(key===lastSent||!current())return
-          lastSent=key
-          const {item,seconds}=receipt
+        recording=!!state.remember
+        const edition=project(item)
+        const localItem={...edition}
+        for(const key of ['prev','next'])if(/^\d{1,6}(\.\d{1,3})?$/.test(item[key]))localItem[key]=String(item[key])
+        trackItem=localItem
+        track=NekoSharedProgress.tracker(localItem,receipt=>{
+          if(!current())return
+          const {seconds}=receipt
           if(guest?.save)enqueue({op:'localStore',profile:guest.id,receipt})
-          if(!state.remember)return
-          if(guest?.save)state.sharedBookmarks=[{profile:guest.id,item,seconds},...(state.sharedBookmarks||[]).filter(r=>r.profile!==guest.id)].slice(0,7)
+          if(!recording||!state.remember)return
+          if(guest?.save)state.sharedBookmarks=[{profile:guest.id,item:localItem,seconds},
+            ...(state.sharedBookmarks||[]).filter(r=>r.profile!==guest.id)].slice(0,7)
+          const previous=state.sharedProgress
           progress(receipt)
-          if(target)enqueue({op:'marker',peer:target,item,seconds,at:Date.now()})
+          if(guest?.save&&state.sharedProgress===previous)env.persist()
+          if(target)enqueue({op:'marker',peer:target,item:edition,seconds,at:Date.now()})
         })
       }
       track.pulse(sample)
@@ -207,13 +241,14 @@
     }
     restore()
     window.addEventListener('pagehide',()=>stop(),{once:true})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)track?.cut()})
     return {open,friendCode,reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
         accepted=null
         return !!allowed
       },
-      active:()=>!!(seat||watch.active()),tracking:()=>!!(seat||watch.active()||peer&&paired&&env.holding()),
+      active:()=>!!(seat||watch.active()),tracking,
       control:info=>{if(info.type==='seek')track?.cut();if(watch.active()){watch.control(info);return true}return false},
       ended:()=>{track?.flush();if(watch.active())watch.ended()}}
   }

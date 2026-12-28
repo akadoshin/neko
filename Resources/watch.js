@@ -226,38 +226,85 @@
       synchronize(s,true)
       return true
     }
+    function stalled(s){
+      const v=s.pulse
+      if(s.companion||s.ended)return false
+      if(!v||v.mode!=='media'||v.waiting)return true
+      if(v.seeking)return !!s.room.seekRevision||performance.now()-s.seekingAt>=220
+      return v.readyState<2||v.readyState===2&&v.ahead<.15&&v.duration-v.seconds>.3
+    }
+    function atTarget(s){
+      const v=s.pulse
+      if(s.ended)return (v?.duration||s.room.duration)-s.room.seconds<=.4
+      return !stalled(s)&&v?.mode==='media'&&!v.seeking&&Math.abs(v.seconds-Math.min(v.duration,s.room.seconds))<.4
+    }
     function synchronize(s,force=false){
       const r=s.room
-      if(s.companion||s.preparing||s.ended||!validSession(s))return
+      if(s.companion||s.preparing||!validSession(s))return
+      if(s.ended){
+        if(!r.seekRevision||atTarget(s))return
+        s.ended=false
+      }
       if(r.holding==='edition'){
         api.sync({seconds:s.pulse?.seconds||0,paused:true,speed:r.speed,force:false});return
       }
-      const stop=held(r)||s.offline
-      const at=stop?r.seconds:r.seconds+Math.min(.55,s.rtt/2000||0)*r.speed
+      const stop=held(r)||s.offline||document.hidden
+      // WebKit can report the requested time and HAVE_ENOUGH_DATA throughout
+      // a remote seek. Re-seeking while it fetches the range cancels the read.
+      if(r.seekRevision){
+        if(s.seekIssued===r.seekRevision&&s.pulse?.seeking)return
+        // A newer jump supersedes even an in-flight seek to an unavailable
+        // range. Only suppress repeated assignments for the same revision.
+        force=!atTarget(s)
+        s.seekIssued=r.seekRevision
+      }
+      const at=stop?r.seconds:r.seconds+Math.min(.55,(s.rtt||0)/2000)*r.speed
       api.sync({seconds:at,speed:r.speed,paused:!!stop,force})
+      if(r.seekRevision&&atTarget(s))nudge(s,65)
     }
-    function schedule(s,delay=1600){
+    function nudge(s,delay){
+      s.nextPulse=Math.min(s.nextPulse??Infinity,performance.now()+delay)
+      if(!s.busy)schedule(s)
+    }
+    function schedule(s,delay){
       clearTimeout(s.timer)
       if(!validSession(s)||document.hidden)return
-      s.timer=setTimeout(()=>{if(validSession(s))post(s,'poll')},delay)
+      const interval=s.offline?3600:s.room.holding==='loading'&&performance.now()-s.loadingAt<6000?650:
+        s.room.paused&&!s.room.holding?1300:1050
+      const due=Math.min(delay??interval,s.nextPulse===undefined?Infinity:s.nextPulse-performance.now())
+      s.timer=setTimeout(()=>{if(validSession(s))post(s,'poll')},Math.max(0,due))
     }
     function post(s,op,values={}){
-      if(!validSession(s)||s.busy>4)return
+      if(!validSession(s)||s.busy>4&&op==='chat')return
+      const seeking=op==='control'&&values.action==='seek'
+      if(seeking)s.lastSeek=values
       clearTimeout(s.timer);s.busy++
       const turn=s.room.turn
       s.queue=s.queue.then(async()=>{
-        if(!validSession(s)||turn!==s.room.turn)return
-        const sample=s.pulse,r=s.room,start=Date.now()
+        if(!validSession(s)||turn!==s.room.turn||seeking&&s.lastSeek!==values)return
+        s.nextPulse=undefined
+        const sample=s.pulse,r=s.room,start=performance.now()
         const data={room:r.room,device:s.device,seq:++s.seq,turn,...values}
+        if(op==='poll'&&r.consent&&!remember()){op='consent';data.consent=false}
         if(!s.companion){
           if(sample?.mode==='media'||s.ended)data.duration=sample?.duration||r.duration
-          data.waiting=!sample||sample.waiting===true||sample.mode!=='media'&&!s.ended
+          data.waiting=stalled(s)
+          if(typeof sample?.seeking==='boolean'&&Number.isInteger(sample.readyState))data.syncSeek=true
+          if(r.seekRevision&&atTarget(s))data.seekReady=r.seekRevision
           data.ended=s.ended
           if(op==='poll'&&sample?.paused&&!s.ended&&!data.waiting&&!held(r)&&start-s.runningSince>3000){
             data.stopped=true;data.revision=r.revision
           }
         }
+        // Stop locally if the network disappears mid-request instead of
+        // playing through a transport timeout disconnected from the group.
+        const watchdog=setTimeout(()=>{
+          if(!validSession(s))return
+          s.offline=true
+          synchronize(s);render(s)
+        },3500)
         const result=await request(op,data)
+        clearTimeout(watchdog)
         if(!validSession(s))return
         if(!result?.ok){
           if(['room_unavailable','forbidden','unauthorized','revoked','denied'].includes(result?.error)){
@@ -271,9 +318,12 @@
         }
         const next=result.state
         if(!next||next.room!==r.room)return
-        s.rtt=Date.now()-start
+        if(s.offline||held(r)&&!held(next))s.align=true
+        if(next.speed!==r.speed&&s.pulse?.speed!==next.speed)s.rateChanged=true
+        s.rtt=performance.now()-start
         s.offline=false
-        if(held(next)||held(r)||next.revision!==r.revision||!s.runningSince)s.runningSince=Date.now()
+        if(next.holding==='loading'&&r.holding!=='loading')s.loadingAt=performance.now()
+        if(held(next)||held(r)||next.revision!==r.revision||!s.runningSince)s.runningSince=performance.now()
         if(next.turn!==r.turn){
           saveProgress(s,next.previous,true)
           s.room=next;s.pulse=null;s.seen.clear();s.ui.log.replaceChildren()
@@ -283,11 +333,16 @@
           saveProgress(s,next.progress,op==='control'||held(next)!==held(r)||s.ended)
         }
         if(!validSession(s))return
-        if(s.busy===1)synchronize(s)
+        if(s.busy===1){
+          // A poll may observe the release later than its peers. Align this
+          // single paused frame first, then let the player smooth normal drift.
+          synchronize(s,!!(s.rateChanged||s.align&&!held(next)&&s.pulse?.paused))
+          s.align=false;s.rateChanged=false
+        }
         render(s)
       }).catch(()=>{if(validSession(s))retry()}).finally(()=>{
         s.busy--
-        if(s.busy===0&&validSession(s))schedule(s,s.offline?3600:1600)
+        if(s.busy===0&&validSession(s))schedule(s)
       })
       return s.queue
     }
@@ -299,15 +354,21 @@
         sample?.slug&&!same(sample,s.room.item)){
         close();api.notice(t('La reproducción cambió. Saliste de la sala.','Playback changed. You left the room.'));return
       }
-      const prior=s.pulse
+      const prior=s.pulse,wasWaiting=stalled(s)
       s.pulse=sample
+      if(sample.seeking&&!prior?.seeking)s.seekingAt=performance.now()
       if(sample.mode==='media'&&(!prior||prior.mode!=='media'))synchronize(s,true)
-      if(!s.busy&&(prior?.waiting!==sample.waiting||prior?.mode!==sample.mode))schedule(s,100)
+      if(wasWaiting!==stalled(s)||prior?.mode!==sample.mode||prior?.seeking&&!sample.seeking)nudge(s,85)
+      else if(sample.seeking&&!prior?.seeking)nudge(s,240)
     }
     function control(action){
       const s=current
       if(!s||s.companion||s.preparing)return
       if(['play','pause','seek','rate'].includes(action.type)){
+        if(action.type==='play'&&action.seconds===0&&s.ended){
+          s.ended=false
+          post(s,'control',{action:'seek',seconds:0})
+        }
         if(action.type==='seek')s.ended=false
         return post(s,'control',{action:action.type,seconds:action.seconds,speed:action.speed})
       }
@@ -331,7 +392,7 @@
     }
     function close(){
       const s=current
-      if(!s||s.preparing)return
+      if(!s)return
       const r=s.room,epoch=generation
       saveProgress(s,r.progress,true)
       finish(s)
