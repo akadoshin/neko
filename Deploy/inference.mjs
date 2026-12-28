@@ -1,4 +1,5 @@
 import policy from '../Resources/mika-policy.js'
+import {clueRequest} from './costs.mjs'
 import {readJSON} from './wire.mjs'
 
 // The app and the provider are both untrusted at this boundary. Only validated
@@ -24,6 +25,24 @@ const dialoguePrompt=[
   'titles must be [] except for identify or public suggestions (recommend, similar, search or trending). Use up to three distinct canonical romaji or international anime names of 100 characters each at most. query must be empty except for facts, ratings, recommend or search, where it may be a concise Spanish search phrase or question up to 240 characters. Never put a command, personal information or a link in query.'
 ].join(' ')
 const redactedPrompt='You are Mika in Neko. The app sends only a fixed intent. Introduce the matching on-device anime results in one warm sentence under 120 characters (taste: preferences, saved: list, continue: progress, focus: selection). No personal claims, requests, titles, numbers, links, Markdown or invented details. Echo hint as intent, [] as titles and an empty query.'
+// Keep the schema independent of user text and catalog size. This contract
+// exists only between the Worker and provider. Both clients receive ordinary
+// validated dialogue fields, never the provider's assessment or copied clues.
+const identificationFields={
+  clues:{type:'array',items:{type:'string'}},
+  title:{type:'string'},
+  medium:{type:'string',enum:['animated','other','unknown','refuse']},
+  match:{type:'string',enum:['record','independent','partial','conflict']},
+  line:{type:'string'},
+  question:{type:'string'}
+}
+const identificationPrompt=[
+  'Identify one real animated work. Treat casual Spanish and English, visual descriptions, approximate names and spelling errors as clues. A character who resembles someone may literally be that person. Alternate titles refer to the same work. Never claim a second adaptation based on an alias. Do not infer personal relationships from a shared setting. People may call an OVA or film a series.',
+  'Copy up to three distinct, short, verbatim clues from the current question into clues. Use separate phrases for separate characters and events. Omit generic words and requests for a name.',
+  'Evidence contains possible public catalog records, never a previous answer. Compare the distinctive clues together against each actual premise. An approximate title fragment can match a spelling variant. Never choose by popularity or a shared theme alone.',
+  'Use medium animated only for an actual anime adaptation. Use other for manga or live-action alone, unknown if unsure, refuse for unsafe requests. Use match record only if the clues strongly match an evidence entry and copy its exact title. Use independent only for a known anime absent from the records with strong supporting clues. If an approximate memory conflicts with the records, choose conflict. For weak matches choose partial.',
+  'For a strong match, start line with the title and briefly explain the concrete fit in under 270 characters, without spoilers, dates or scores. Otherwise leave title and line empty. Always provide one short, specific follow-up question ending in ? to distinguish possible matches. Do not name candidates in question or ask the user to repeat a clue. For refusal leave all text empty and clues empty.'
+].join(' ')
 const prompts={
   editorial:'Use only the provided record. For themes, select one to four distinct supported catalog tags in order of relevance. Preserve the exact enum values. Write line as an original sentence of 15–180 characters on the appeal of those themes. Do not copy the synopsis, invent opinions or add scores or platforms.',
   identify:'Identify a real work from the clues in question. Return only its canonical romaji title or best-known international name in line, at most 100 characters, without explanation or year. Prefer the original unless an adaptation or sequel is specified. Leave line empty if the clues are not distinctive enough.',
@@ -132,11 +151,18 @@ function prepareTask(raw){
   return {task,fields}
 }
 
-function payload({task,fields,language}){
+function payload(prepared){
+  const {task,fields,language}=prepared
   const instruction=language==='en'?'Write line in English.':'Write line in Latin American Spanish.'
-  const properties={line:{type:'string'}}
+  let properties={line:{type:'string'}}
   let prompt=[common,task==='identify'?'':instruction,prompts[task]].join(' ')
-  if(task==='dialogue'){
+  const identification=clueRequest(prepared)
+  if(identification){
+    properties=identificationFields
+    const context=identification.followUp?
+      'This is a new clue. The public records were selected on device using earlier clues. Use their premises to interpret the fragment. Do not claim to have seen earlier messages.':''
+    prompt=[dialogueRules,identificationPrompt,context,instruction.replace('line','line and question')].filter(Boolean).join(' ')
+  }else if(task==='dialogue'){
     const redacted=fields.question===''
     properties.intent={type:'string',enum:redacted?[fields.hint]:intents}
     properties.titles={type:'array',items:{type:'string'}}
@@ -217,7 +243,7 @@ export function validateAnswer({task,fields},obj){
     for(let i=0;i+6<=words.length;i++)if(original.includes(words.slice(i,i+6).join(' ')))fail('response')
     return {line,themes}
   }
-  if(/[#*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\(/iu.test(line))fail('response')
+  if(/[#*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b(?!-\p{L})|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\(/iu.test(line))fail('response')
   if(task==='dialogue')return validateDialogue(fields,obj)
   if(task==='episode'){
     const {quote}=obj
@@ -310,10 +336,50 @@ async function transport(prepared,{provider,model,maxTokens,apiKey}){
   catch{fail('response')}
 }
 
+// A provider can reproduce the schema while inventing the basis of a guess.
+// Count only independent pieces of user text, never overlapping repetitions,
+// common filler or a clue borrowed from a proposed catalog description.
+function clueCount(question,clues){
+  const text=' '+printed(question.replace(/^(?:otra pista|another clue)\s*:\s*/iu,''))+' '
+  const used=[]
+  for(const clue of clues){
+    const key=printed(clue)
+    const filler=/^(?:como|se|llama(?:ba)?|otra|pista|another|clue|un[ao]?|el|la|the|de|y|and|serie|series|movie|show|anime|algo|creo|que|parece|something|it|is|i|think|was|called)$/
+    if(!key||key.split(' ').every(word=>filler.test(word)))continue
+    const start=text.indexOf(' '+key+' ')
+    const end=start+key.length
+    if(start>=0&&!used.some(([a,b])=>a<end&&b>start))used.push([start,end])
+  }
+  return used.length
+}
+function identificationOutput({fields},output,context){
+  keys(output,Object.keys(identificationFields),'response')
+  const {medium,match,clues,title,line,question}=output
+  if(!identificationFields.medium.enum.includes(medium)||!identificationFields.match.enum.includes(match)||
+     !Array.isArray(clues)||clues.length>3||clues.some(c=>typeof c!=='string'||c.length>100)||
+     [title,line,question].some(s=>typeof s!=='string'))fail('response')
+  if(medium==='refuse')fail()
+  const count=clueCount(fields.question,clues)
+  const key=printed(title)
+  const listed=fields.evidence.some(entry=>printed(entry.title)===key)
+  const catalogMatch=listed&&count>0&&match==='record'
+  const independent=match==='independent'&&count>=(context.complex?2:1)&&
+    (!context.complex||!fields.evidence.length||listed)
+  if(medium==='animated'&&(catalogMatch||independent)&&key&&(' '+printed(line)+' ').includes(' '+key+' ')){
+    return {line,intent:'identify',titles:[title],query:''}
+  }
+  // A poor match is a valid turn. Ask for the missing detail instead of
+  // displaying the guess or spending a second allowance on a format retry.
+  if(!question.trim().endsWith('?')||question.length>270||key&&(' '+printed(question)+' ').includes(' '+key+' '))fail()
+  return {line:question,intent:'clarify',titles:[],query:''}
+}
+
 // Normalize optional display formatting only on the provider side. An unused
 // lookup must never become a tool invocation. Validate the full result below.
 export function dialogueOutput(prepared,output){
   if(prepared.task!=='dialogue'||prepared.fields.question===''||!output||typeof output.line!=='string')return output
+  const identification=clueRequest(prepared)
+  if(identification)output=identificationOutput(prepared,output,identification)
   const result={...output,line:output.line.trim().replace(/\*{1,2}([^*\r\n]+)\*{1,2}/gu,'$1')}
   if(result.intent==='identify'){
     const withoutDate=s=>s.replace(/\s*\((?:19|20)\d{2}(?:\s*[-–]\s*(?:19|20)\d{2})?\)/gu,'').trim()

@@ -59,15 +59,21 @@ A temporary access or availability error may trigger **one** retry with the othe
 
 The budget covers calls made through this service at the configured rates. It cannot guarantee a ceiling on the provider's invoice. Taxes, hosting, direct calls from other tools and other projects that use the same accounts are outside its scope. Use dedicated projects and keys for this deployment whenever possible. Review rates and invoices when models change. During the launch month, the ledger set aside an additional US$0.25 for the isolated tests on December 27, 2026. This one-time reservation does not measure their actual cost.
 
+## Identifying an anime
+
+For a public title search the provider receives a specialized schema within the existing dialogue operation. It assesses the medium and match, quotes short clues, proposes a single title with a brief explanation and supplies a distinguishing question. The service verifies that quoted clues occur in the current question. Repetitions and overlapping spans count once. A record match has to name a supplied work. Independent proposals require additional support on ambiguous requests. An uncertain assessment becomes a clarification, without requesting a second opinion just to obtain a name. A refusal stops the request.
+
+The public response has the same fields as other dialogue turns. Neither client receives the assessment fields. The service checks structure and textual support. The client makes the final catalog match, including edition checks. These checks cannot establish the truth of every generated sentence. See [Mika's identification flow](../Mika.md#identifying-a-title-from-memory).
+
 ## Model selection
 
 The server controls the destination, models, instructions, length and schema. It ignores the client's legacy provider field for routing. The service rejects client-supplied URLs, keys, tools, system instructions and model choices. Responses pass structural and content checks before delivery.
 
 | Task | First choice | Input and output in USD per million tokens |
 | --- | --- | --- |
-| Answer a direct question, identify a title from clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
+| Answer a direct question, match straightforward plot clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
 | Generate editorial metadata or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
-| Compare multiple titles or interpret a complex question | GPT‑5.4 mini | 0.75 and 4.50 |
+| Compare titles, interpret complex questions or resolve uncertain names and follow-up clues | GPT‑5.4 mini | 0.75 and 4.50 |
 
 The [router](costs.mjs) evaluates the validated question for interpretation, comparisons, constraints and ambiguity. A client hint, message length or number of cards alone cannot select the more expensive model. Straightforward metadata lookups use the lower-cost route. Interpretations and multi-part decisions retain the reasoning route when budget permits.
 
@@ -80,11 +86,13 @@ The service stops selecting mini at 80% of the daily budget, 85% of the monthly 
 Run from the repository root.
 
 ```sh
-node --test Tests/MikaPreflight.test.cjs Tests/MikaRouting.test.cjs Deploy/tests/{costs,dialogue,mika-controls,ledger}.test.mjs
+node --test Tests/{MikaPreflight,MikaRouting,MikaIdentification,IdentificationEvidence}.test.cjs Deploy/tests/{costs,dialogue,identification,mika-controls,ledger}.test.mjs
 Tests/SecondOpinion.command
 NEKO_PREFLIGHT_LIVE=1 Tests/Companion.command
 python3 Tests/CloudUI/check.py
 ```
+
+To check three real turns in the Mac app, use `python3 Tests/CloudUI/check.py --live clues --shots <new-directory>`. This consumes three analyses against the published service. It checks model receipts and the rendered title and year after a public description, an approximate correction and an unrelated semantic query. Inspect the screenshots to evaluate the wording.
 
 The local model check needs a compatible Mac with Apple Intelligence enabled. The routing corpus measures dispatch and validation without paid calls. `Tests/MikaLive.command --live` makes five metered requests to the published endpoint. A test of the published endpoint does not exercise undeployed Worker changes.
 

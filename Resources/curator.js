@@ -374,8 +374,15 @@
       let local=reference?{...taste.plan(''),intent:'similar',query:reference.title}:taste.plan(message,previous?.plan||previous?.question)
       if(!reference&&local.intent==='chat'&&/^(?:[¿¡ ]*para m[ií]|recomi[eé]ndame algo seg[uú]n)/i.test(message))local.intent='recommend'
       const finder=globalThis.NekoIdentify
-      const description=!reference&&finder?finder.description(message,previous):message
-      if(description!==message)local={...taste.plan(description),intent:'identify',query:''}
+      // A catalog-only session must not influence future online searches.
+      const resetClues=available()&&previous?.routing?.status==='disabled'
+      const description=!reference&&finder&&!resetClues?finder.description(message,previous):message
+      const clueFollowUp=description!==message
+      const rejected=clueFollowUp?finder.exclusions(message,previous):[]
+      if(clueFollowUp){
+        const format=taste.identificationFormat(message)
+        local={...taste.plan(description),intent:'identify',query:'',format:format==='any'?previous.plan.format||taste.identificationFormat(description):format}
+      }
       const identifying=!reference&&!!finder&&local.intent==='identify'
       const prior=previous?.plan
       const compare=!reference&&['chat','recommend'].includes(local.intent)&&rows.length>1&&comparison(message)
@@ -390,6 +397,8 @@
       // measurement. That alone does not make the question a plot clue.
       const measurement=factRequest&&factRequest.mode!=='interpret'
       const discover=!identifying&&finder&&!reference&&!ratingRequest&&!measurement&&!byTaste&&!compare&&!again&&!trending(message)&&planner?.ambiguous?.(message,local,clues)
+      // A loose interpretation request can still be an explicit title search.
+      const titleSearch=identifying||discover&&planner.titleRequest(original)
       const hint=identifying?'identify':discover?'discover':reference?'similar':ratingRequest?'ratings':clues.greeting?'chat':clues.personal?local.intent:
         clues.explain?'analysis':measurement?'facts':compare?'compare':
         trending(message)?'trending':byTaste||again?'recommend':local.intent
@@ -398,16 +407,29 @@
         ['profile','taste','saved','save','continue','recap','history'].includes(origin.route)||['taste','saved','continue'].includes(origin.plan?.intent))
       const publicRows=privateSelection?[]:rows.filter(r=>!['local','index'].includes(r.item.source))
       let references=[]
-      const loadReferences=async()=>references=!identifying&&planner&&available()&&!reference&&!ratingRequest&&!factRequest?
-        clues.explain?await planner.references({message,rows:publicRows,clues,call,known:()=>[...publicRows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[]):
-        compare||clues.referring?publicRows:[]:[]
+      const loadReferences=async()=>{
+        if(!planner||!available()||reference||ratingRequest||factRequest&&!titleSearch)return []
+        if(identifying||discover){
+          if(!finder?.evidence)return []
+          const format=identifying?local.format:taste.identificationFormat(message)
+          try{references=await finder.evidence({text:description,format,rejected,live,call:titleSearch?call:null})}
+          catch{references=[]}
+        }else if(clues.explain){
+          references=await planner.references({message,rows:publicRows,clues,call,
+            known:()=>[...publicRows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[])
+        }else if(compare||clues.referring)references=publicRows
+        return references
+      }
       if(!live())return
-      const advice=await consult({hint,loadReferences,followUp:!!previous,privateContext:!!(reference||byTaste||again||privateSelection&&(compare||clues.referring))})
+      const advice=await consult({hint,loadReferences,clueFollowUp,followUp:!!previous,privateContext:!!(reference||byTaste||again||privateSelection&&(compare||clues.referring))})
       if(!live())return
       if(advice.error)return {advice}
       const {inference}=advice
       const fallbackClues=discover&&!inference&&!factRequest&&!local.genres?.length&&!local.themes?.length&&!local.sports?.length&&!local.avoidSports?.length
-      if(!identifying&&finder&&(inference?.intent==='identify'||fallbackClues)&&!ratingRequest&&!reference&&
+      // A request for another detail can be part of a title search too.
+      // Keep explicit title searches even if retrieval found nothing.
+      const awaitingClue=discover&&inference?.intent==='clarify'&&(references.length>0||titleSearch)
+      if(!identifying&&finder&&(inference?.intent==='identify'||awaitingClue||fallbackClues)&&!ratingRequest&&!reference&&
           (discover||!factRequest&&local.intent==='chat'&&!clues.greeting&&!clues.personal&&!clues.explain)){
         factRequest=null
         local={...taste.plan(''),intent:'identify',query:'',format:taste.identificationFormat(message)}
@@ -437,7 +459,7 @@
       if(!live())return
       const action=factRequest?'facts':ratingRequest?'ratings':directed?.route||(openChat?'chat':compare?'compare':byTaste?'profile':local.intent)
       if(['saved','continue','taste','recommend'].includes(action)&&local.intent==='chat')local.intent=action
-      return {local,description,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again}
+      return {local,description,rejected,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again}
     }
     // The library retains the last progress event per episode. It cannot prove
     // total play counts or a complete activity log for a particular date.
@@ -491,6 +513,7 @@
       }else if(action==='identify'&&finder){
         const guesses=advice.guesses
         turn=await finder.resolve({text:description,format:local.format,guesses,routing,call,live,knowledge,status,pack,
+          evidence:references,reply:advice.reply,rejected:request.rejected,
           known:[...all(),...starterRows(),...(radar?.known||[])]})
       }else if(action==='chat'&&openChat){
         const answer=advice.reply||uiText('Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.')
@@ -571,7 +594,7 @@
         const matched=advice.guesses.length&&advice.guesses.every(aligned)
         // Provider prose leads the conversation. Verified catalog data and local
         // confirmations stay authoritative for measurements and library actions.
-        if(action==='hello'||action==='chat'||action==='identify'&&(!turn.items.length||matched)||
+        if(action==='hello'||action==='chat'||
            action==='focus'&&intent==='focus'&&references.some(r=>r.item===target?.item)&&descriptionAsked(message)||
            action==='compare'&&turn.ai&&!turn.unmatched&&intent==='compare'&&references.length||
            ['recommend','similar','related'].includes(action)&&matched&&!turn.plan?.trending&&!turn.plan?.impossible){

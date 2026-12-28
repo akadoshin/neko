@@ -21,6 +21,19 @@
       return NekoStorySearch.search(data,format,year)
     }catch{return []}
   }
+  // A weak lexical match may become a candidate if both local sentence
+  // indexes support the same edition and the runner-up is clearly behind.
+  async function semanticLead(text,format,call,live){
+    if(!call||!live()||!valid(text))return
+    try{
+      const raw=await call('knowledge',JSON.stringify({op:'suggest',text,format,semantic:true}))
+      if(!live())return
+      const [first,second]=list(JSON.parse(raw).items)
+      if(!first?.semantic||!['words','spanish','multilingual'].every(s=>list(first.signals).includes(s)))return
+      if(!Number.isFinite(first.score)||second&&!(first.score>=1.15*second.score))return
+      return first
+    }catch{return}
+  }
   async function neighbors(text,call,live){
     if(!live()||!valid(text))return []
     try{
@@ -179,5 +192,5 @@
     if((reason.replace(/^[¿¡]?[a-záéíóúñ]+\s+/i,'').match(/\b[A-ZÁÉÍÓÚ][a-záéíóú]{3,}/g)||[]).some(n=>!known.has(tokens(n)[0])))return ''
     return reason
   }
-  globalThis.NekoStories=Object.freeze({pick,describe,explanation,shortlist,neighbors,judge,expand})
+  globalThis.NekoStories=Object.freeze({pick,describe,explanation,shortlist,neighbors,semanticLead,judge,expand})
 })()

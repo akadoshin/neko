@@ -60,10 +60,11 @@
   // A memory of seeing a scene can simply qualify a public identification
   // request. Remove that aside; never turn a history lookup into a public one.
   function clue(value){
-    if(!/\b(?:como se llama|recuerdo|busco|trying to find|what (?:is|was) the name)\b/.test(plain(value)))return value
-    return value.replace(/\s+(?:que vi(?: ayer| anoche| hace tiempo)?|(?:that )?I (?:saw|watched)(?: yesterday| last night)?)\s*(?=[?!.,;]|$)/i,'')
+    if(!/\b(?:como se llama(?:ba)?|cual (?:es|era) el nombre|recuerdo|busco|trying to find|what (?:is|was) the name)\b/.test(plain(value)))return value
+    return value.replace(/\s+(?:que vi(?: ayer| anoche| hace (?:tiempo|a[nñ]os)| de (?:peque[nñ][oa]|ni[nñ][oa]))?|(?:that )?I (?:saw|watched)(?: yesterday| last night| years ago| as a (?:kid|child))?)\s*(?=[?!.,;]|$)/i,'')
   }
-  const policy=Object.freeze({sensitive,personal,history,clue,publicText,block,review})
+  const titleRequest=value=>/\b(?:como (?:se )?(?:ll?ama(?:ba)?|yama(?:ba)?|titula(?:ba)?)|(?:que|cual) (?:anime|serie|peli(?:cula)?) (?:era|es)|(?:olvide|no recuerdo) (?:el )?(?:titulo|nombre)|what (?:s|is|was) (?:this|that|the) (?:anime|show|movie)|what (?:is |was )?it called|name of (?:this|that|the) (?:anime|show|movie))\b/.test(plain(value))
+  const policy=Object.freeze({titleRequest,sensitive,personal,history,clue,publicText,block,review})
   if(typeof module==='object'&&module.exports)module.exports=policy
   else globalThis.NekoMikaPolicy=policy
 })()

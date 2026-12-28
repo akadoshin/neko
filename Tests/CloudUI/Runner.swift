@@ -28,7 +28,7 @@ import WebKit
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.audit.ui."),
-              ["status","both","preflight","compact","chat","routing","recap"].contains(mode) else { exit(2) }
+              ["status","both","preflight","compact","chat","routing","clues","recap"].contains(mode) else { exit(2) }
         let b=Browser()
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:900)
         window=OffscreenWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
@@ -129,11 +129,15 @@ import WebKit
             stage="complete"
             return true
         }
-        if mode=="routing" {
+        if mode=="routing" || mode=="clues" {
             try await js(b,"nekoCommand('mika')")
             try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
             // This run sends only public questions. The server selects the model.
-            let prompts=[
+            let prompts=mode=="clues" ? [
+                ("first","hay una serie de un monje y un man que parece jesus, como se llama?"),
+                ("correction","creo se llama sait algo"),
+                ("semantic","Niña rara conectada al internet mundo alterno, que serie es?")
+            ] : [
                 ("tiempo","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?"),
                 ("identidad","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.")
             ]
@@ -159,11 +163,23 @@ import WebKit
                     emit(["route":route,"managed":false])
                     throw Problem.unexpected
                 }
+                if mode=="clues" {
+                    stage="evidence_"+key
+                    guard try await js(b,"""
+                      const t=d('.ns-answer:last-child')
+                      t.querySelector('.ns-route')?.click()
+                      const card=t.querySelector('[data-view=clues] .ns-open')
+                      const title='\(key=="semantic" ? "Serial Experiments Lain" : "Saint☆Onii-san")'
+                      const year='\(key=="semantic" ? "1998" : "2012")'
+                      return t.dataset.route==='identify' && card?.innerText.includes(title) &&
+                        card.innerText.includes(year) && !/Vagabond|Vinland Saga/i.test(t.innerText)
+                    """) as? Bool==true else {throw Problem.unexpected}
+                }
                 consulted.insert(id)
                 emit(["provider":id,"case":key,"model":model,"elapsed_ms":elapsed,"cached":turn["cached"]=="true","managed":true])
                 stage="capture_"+key
                 try await Task.sleep(for:.milliseconds(340))
-                _=try await snapshot(b.view,named:"routing-"+key)
+                _=try await snapshot(b.view,named:mode+"-"+key)
             }
             stage="complete"
             return !consulted.isEmpty

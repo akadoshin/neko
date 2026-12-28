@@ -1132,6 +1132,7 @@
     "Original sin subtítulos": "Original audio without subtitles",
     "Otoño": "Fall",
     "Otra idea": "Another tip",
+    "También se conoce como": "Also known as",
     "Otra pista:": "Another clue:",
     "Otra pulsación retira el filtro": "Select again to clear the filter",
     "Otra selección": "More picks",

@@ -1,3 +1,5 @@
+import policy from '../Resources/mika-policy.js'
+
 // USD per million tokens expressed in thousandths. All ledger amounts use
 // integer microdollars; rounding and a 15% cushion always favor the ceiling.
 const engines=Object.freeze({
@@ -43,8 +45,29 @@ const comparison=/\b(?:compar[aeio]\w*|contrast\w*|diferenci\w*|differences?|ver
 const narrative=/\b(?:tema\w*|themes?|story|plot|argumentos?|trama\w*|estilo\w*|styles?|narrativ\w*|arcos?|arcs?|personajes?|characters?|desarrollo|development|tono|tone|ritmo|pacing|(?:los|sus) finales|(?:del|el|su) final|endings?|lecturas?|simbol\w*|symbol\w*|filosof\w*|philosoph\w*|perspectiv\w*)\b/
 const measurements=/\b(?:episod\w*|capitulos?|temporadas?|seasons?|duracion|runtime|minutes?|minutos?|longer|shorter|cort[ao]s?|larg[ao]s?|notas?|puntajes?|puntuaci\w*|calific\w*|scores?|rated|ratings?|years?|anos?|fechas?|dates?|estreno\w*|released?)\b/
 
+// Use the same task decision for model selection and the provider contract.
+// The client hint alone never unlocks the more expensive route.
+const approximate=/\b(?:parec(?:e|ia|en|ian|id[oa]s?)|se asemeja|aspecto de|como si fuera|sonaba|suena como|empieza (?:por|con)|empezaba (?:por|con)|terminaba (?:por|en)|algo (?:asi )?como|(?:creo|quizas) (?:que )?se llam\w*|(?:llama|llamaba) \w+ algo|looks? like|looked like|resembles?|sound(?:s|ed)? like|kind of like|sort of like|start(?:s|ed)? with|end(?:s|ed)? (?:with|in)|something like|i think (?:it|the title))\b/
+export function clueRequest({task,fields}){
+  if(task!=='dialogue'||!fields.question||!['identify','discover','auto'].includes(fields.hint))return
+  const followUp=/^(?:otra pista|another clue)\s*:\s*\S/iu.test(fields.question)
+  const words=fields.question.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  if(!followUp){
+    if(/\b(?:como se llama|what is the name of) (?:el |la |the )?(?:protagonista|personaje|autor|director|estudio|villano|cancion|actor|main character|character|author|song|studio|villain) (?:de|del|en|of|from|in)\b/.test(words))return
+    // A remembered scene can stand on its own, without asking for the title.
+    // Do not turn an open discovery request into a forced identification.
+    const remembered=fields.hint==='discover'&&fields.evidence?.length>0&&
+      /\b(?:recuerdo|me acuerdo|remember|eran?|habia|tenian?|llevaban?|used to|was|were|had)\b/.test(words)&&
+      !/\b(?:recomien\w*|quiero|sugier\w*|similar|recommend|suggest|i want)\b/.test(words)
+    if(fields.hint!=='identify'&&!policy.titleRequest(words)&&!remembered)return
+    if(/^(?:que es|what is) (?:un |una |an? )?\w+$/.test(words)||words.split(' ').length<3)return
+  }
+  return {followUp,complex:followUp||approximate.test(words)}
+}
+
 export function difficult({task,fields}){
   if(task!=='reason'&&task!=='dialogue'||!fields.question)return false
+  if(clueRequest({task,fields})?.complex)return true
   const words=fields.question.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b(?:sin|without) spoilers?\b/g,'').trim()
   if(reasoning.test(words)||interpretation.test(words))return true

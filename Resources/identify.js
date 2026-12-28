@@ -2,6 +2,7 @@
   'use strict'
   const uiText=globalThis.NekoLocale?.text??(value=>value)
   const T=NekoTaste
+  const policy=globalThis.NekoMikaPolicy??require('./mika-policy.js')
   const list=v=>Array.isArray(v)?v:[]
   const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
   const name=s=>NekoPlatforms.name(s).key
@@ -119,19 +120,196 @@
     }
     return [...hits.values()].sort((a,b)=>b.total-a.total)
   }
-  function follow(message,previous){
+  // The snapshot is public. Never index the user's library or a conversation.
+  // Require alias overlap and a matching studio before borrowing plot evidence
+  // from a film for another edition with the same name.
+  let publicIndex
+  function evidenceIndex(){
+    if(publicIndex)return publicIndex
+    const source=globalThis.NekoExploreIndex
+    if(!source||!globalThis.NekoPlotWords)return
+    const editions=new Map(),titles=new Map(),byID=new Map()
+    const {docs,postings}=inventory()
+    const catalog=new Map(source.rows().map(item=>[item.slug,item]))
+    const links=new Map()
+    for(const doc of docs.values()){
+      // Some indexed movies and older series have a verified plot and path,
+      // but no record in the smaller Explore snapshot.
+      if(!catalog.has(doc.slug)&&/^[a-z0-9][a-z0-9._-]{0,155}$/.test(doc.slug)){
+        catalog.set(doc.slug,{source:'jk',slug:doc.slug,title:doc.title,year:String(doc.year),
+          type:doc.kind==='movie'?'Película':'Serie'})
+      }
+      links.set(doc.slug,doc)
+    }
+    for(const item of catalog.values()){
+      if(item.source!=='jk'||!T.allowed(item)||!NekoPlatforms.safe(item)||item.hidden||T.upcoming(item))continue
+      const aliases=[item.title,...list(item.aliases)]
+      const words=new Set(fold(aliases.join(' ')).split(' ').filter(useful))
+      const root=fold(item.title.replace(/\s*\((?:Movie|Film|OVA)\)$/i,'')).replace(/ /g,'')
+      const record={item,words,root,aliases}
+      if(!editions.has(root))editions.set(root,[])
+      editions.get(root).push(record)
+      for(const w of words)if(postings.has(w))titles.set(w,(titles.get(w)||0)+1)
+      const doc=links.get(item.slug)
+      if(doc&&+item.year===doc.year&&T.format(item)===doc.kind&&
+        (item.title===doc.title||aliases.some(t=>name(t)===name(doc.title))))byID.set(doc.id,record)
+    }
+    publicIndex={editions,titles,byID,postings}
+    return publicIndex
+  }
+
+  function titleHint(text){
+    const q=fold(text)
+    const pattern=/\b(?:se (?:llama|llamaba|titula|titulaba)|(?:titulo|nombre) (?:era|es|tenia)|emp(?:ieza|ezaba) (?:por|con)|(?:title|name) (?:was|is|had)|called|start(?:s|ed) with)\s+(?:(?:algo como|algo de|something like|el|la|the) )?([a-z]{4,24})\b/g
+    let hint=''
+    for(const m of q.matchAll(pattern)){
+      if(useful(m[1])&&!generic.has(m[1])&&!globalThis.NekoClues?.excluded(q,m.index))hint=m[1]
+    }
+    return hint
+  }
+  // A title fragment is only a tie-breaker for independently matching plots.
+  function prefixMatch(hint,word){
+    if(word.startsWith(hint))return true
+    if(hint[0]!==word[0]||hint.length>word.length+1)return false
+    let i=1
+    while(i<hint.length&&hint[i]===word[i])i++
+    return word.slice(i+1).startsWith(hint.slice(i))||word.slice(i).startsWith(hint.slice(i+1))||
+      word.slice(i+1).startsWith(hint.slice(i+1))||
+      hint[i]===word[i+1]&&hint[i+1]===word[i]&&word.slice(i+2).startsWith(hint.slice(i+2))
+  }
+  function evidenceEdition(entry,index,format,year){
+    const fits=({item})=>(!year||+item.year===year)&&(format==='any'||T.format(item)===format||
+      format==='series'&&T.format(item)==='special'&&Number(item.total)>1)
+    if(fits(entry))return entry
+    if(entry.root.length<5||!entry.item.studio)return
+    const siblings=index.editions.get(entry.root).filter(other=>fits(other)&&other.item.studio===entry.item.studio&&
+      T.format(other.item)!==T.format(entry.item)&&other.aliases.some(a=>name(a)===entry.root)&&
+      entry.aliases.some(a=>name(a)===entry.root))
+    if(siblings.length===1)return siblings[0]
+  }
+  async function evidence({text,format='any',live=()=>true,rejected=[],call}){
+    if(!live()||typeof text!=='string'||!text.trim()||text.length>1000||T.privateMessage(text))return []
+    const hint=titleHint(text),q=fold(text)
+    const negated=[...q.matchAll(/[a-z0-9]+/g)].filter(m=>useful(m[0])&&globalThis.NekoClues?.excluded(q,m.index)).map(m=>m[0])
+    if(format==='any')format=T.identificationFormat(text)
+    const signals=signalsOf(text).filter(w=>w!==stem(hint))
+    if(!signals.length||signals.every(w=>generic.has(w))||signals.length<2&&!hint)return []
+    if(!publicIndex){
+      // Leave a paint opportunity between preparing each public index.
+      inventory()
+      await new Promise(done=>setTimeout(done,0))
+      if(!live())return []
+    }
+    const index=evidenceIndex()
+    if(!index)return []
+    const year=yearOf(text),rows=new Map(),weak=new Map()
+    // A literal clue needs to distinguish about one percent of plots or fewer.
+    const rare=signals.filter(w=>!generic.has(w)&&(index.postings.get(w)?.length||Infinity)<=inventory().docs.size*.01)
+    if(!rare.length)return []
+    for(const hit of lexical(signals,'any',0)){
+      const entry=index.byID.get(hit.id)
+      if(!entry||negated.some(w=>entry.words.has(w)))continue
+      const matched=rare.filter(w=>hit.words.some(token=>stem(token)===w))
+      if(!matched.length)continue
+      const anchor=matched.find(w=>hit.words.includes(w)&&entry.words.has(w)&&
+        index.titles.get(w)===1&&index.postings.get(w).length===1)
+      const fragment=!!hint&&[...entry.words].some(w=>prefixMatch(hint,w))
+      const needsVectors=!anchor&&!fragment&&hit.n<2
+      if(needsVectors&&(!call||hint||signals.length<3||!globalThis.NekoStories?.semanticLead))continue
+      const edition=evidenceEdition(entry,index,format,year)
+      if(!edition||rejected.includes(editionKey(edition.item)))continue
+      const weight=hit.total+(anchor?6:0)+(fragment?5:0)
+      if(needsVectors&&edition!==entry)continue
+      const previous=rows.get(edition.item.slug)
+      if(previous?.weight>=weight)continue
+      const alias=anchor&&entry.aliases.find(t=>fold(t).split(' ').includes(anchor)&&titleOK(t))
+      // Keep the canonical index spelling even if only punctuation differs.
+      const item=edition===entry&&!edition.aliases.includes(hit.title)&&titleOK(hit.title)?
+        {...edition.item,aliases:[...list(edition.item.aliases),hit.title]}:edition.item
+      const canonical=edition===entry&&name(hit.title)!==name(item.title)&&titleOK(hit.title)&&hit.title
+      const alternate=canonical||edition.aliases.slice(1).find(t=>/^[\x20-\u00ff☆★]+$/.test(t)&&titleOK(t)&&name(t)!==name(item.title))
+
+      // Send only words found in public metadata, never user wording. Keep
+      // the related film's alternate title separate from this edition's aliases.
+      const labels=[item.type,alternate&&'Same work, alternate title '+alternate]
+      if(alias&&alias!==alternate&&alias!==item.title)labels.push((entry===edition?'Alias ':'Related adaptation ')+alias)
+      // An alias alone can look like another adaptation to a model. Name
+      // the relationship and include distinctive terms from the actual plot.
+      const frequency=w=>index.postings.get(stem(w))?.length||Infinity
+      const terms=hit.words.filter(w=>useful(w)&&!generic.has(stem(w))&&frequency(w)<inventory().docs.size*.05)
+        .sort((a,b)=>Number(matched.includes(stem(b)))-Number(matched.includes(stem(a)))||frequency(a)-frequency(b)).slice(0,6)
+      if(terms.length)labels.push((edition===entry?'Synopsis keywords ':'Related adaptation keywords ')+terms.join(', '))
+      const summary=labels.filter(Boolean).join(' · ')
+      const decisive=anchor&&!hint||fragment&&(anchor||hit.n>=2)
+      const row={item:{...item,summary},weight,decisive,reason:alternate?uiText('También se conoce como ')+alternate:''}
+      if(needsVectors)weak.set(hit.id,row)
+      else rows.set(item.slug,row)
+    }
+    if(!live())return []
+    if(!rows.size&&weak.size){
+      const match=await NekoStories.semanticLead(text,format,call,live)
+      const row=weak.get(match?.id)
+      if(!live()||!row||+row.item.year!==match.year||!aliases(row.item).has(titleKey(match.title)))return []
+      return [{item:row.item,reason:row.reason,confidence:'semantic'}]
+    }
+    const ranked=[...rows.values()].sort((a,b)=>b.weight-a.weight)
+    const lead=ranked[0]
+    if(!lead||ranked.length>3&&lead.weight-ranked[3].weight<1)return []
+    const shortlist=ranked.filter(row=>row.weight>=lead.weight-3).slice(0,3)
+    // A sequel can repeat the original premise with one additional word.
+    // Keep the independently supported original, unless the user chose an edition.
+    if(!year&&!hint&&!lead.decisive&&T.format(lead.item)==='series'&&!/\b(?:parte|part|temporada|season|cour|version)\b/.test(q)){
+      const base=T.family(lead.item),suffix=fold(lead.item.title).slice(base.length).trim()
+      if(base.length>=5&&suffix&&!q.includes(suffix)){
+        const original=ranked.find(r=>+r.item.year<+lead.item.year&&T.format(r.item)==='series'&&
+          fold(r.item.title)===base&&r.weight>=lead.weight-4.6)
+        if(original){
+          const pos=shortlist.indexOf(original)
+          if(pos>=0)shortlist.splice(pos,1)
+          shortlist.unshift(original)
+        }
+      }
+    }
+    return shortlist.map(({item,weight,decisive,reason},i)=>({
+      item,reason,confidence:!i&&decisive&&weight-(ranked[1]?.weight||0)>=2?'strong':'candidate'
+    }))
+  }
+  // Keep memory local to one contiguous title search. Never use the previous
+  // answer as evidence. Persisted plans, like messages, are untrusted.
+  const rejection=/^(?:no (?:era|es) (?:es[ae]|est[ea]|ningun[ao]|es[ao]s)|esa no|ese no|not (?:that|this) one|neither(?: of (?:those|them))?|it (?:wasn t|isn t|was not|is not) that one)\b/
+  const editionKey=item=>titleKey(item.title)+'/'+item.year
+  function exclusions(message,previous){
+    const keys=list(previous?.plan?.rejected).filter(k=>typeof k==='string'&&/^[\p{L}\p{N}]{1,128}\/\d{4}$/u.test(k))
     const q=fold(message)
-    if(previous?.route!=='identify'||!previous?.plan?.clues||T.privateMessage(message)||
-      /^(?:busca|dame|recomienda|compara|guarda|muestra|algo como|no guardes)|\b(?:cuant\w*|de que trata|episodios|capitulos|nota|calificacion|mis gustos|puntuacion|la segunda|la primera)\b/.test(q))return ''
-    if(!previous.items?.length&&!T.identify(message)&&!/\b(?:hola|gracias|mi lista|mi perfil|siguiente|continuar|ver otra|seguir viendo)\b/.test(q)&&
-       !/^(?:que|donde|como|por que|cu[aá]l|quien|necesito|quiero|alguna?)\b/.test(q)||
-       /^(?:(?:y|no|tambien|pero|ademas) )?(?:recuerdo que|me acuerdo de|otra pista|tambien (?:tenia|habia)|eran? (?:de|sobre|una?|dos|tres)|tenia|aparecia|la de (?:19|20)\d\d|uno (?:de ellos |de los dos )?(?:era|tenia)|habia|llevaba|el prota\w*|se trataba de|vestia|se llamaba)\b/.test(q))
-      return previous.plan.clues
+    if(rejection.test(q)&&(previous.items?.length===1||/\b(?:neither|ningun[ao]|es[ao]s)\b/.test(q))){
+      for(const row of list(previous.items))if(row?.item?.title&&row.item.year)keys.push(editionKey(row.item))
+    }
+    return [...new Set(keys)].slice(-6)
+  }
+  function follow(message,previous){
+    const prior=previous?.plan?.clues
+    if(previous?.route!=='identify'||previous.transient||previous.routing?.redacted||previous.plan?.profileOnly||
+       typeof prior!=='string'||!prior.trim()||prior.length>1000||T.privateMessage(prior)||T.privateMessage(message)||
+       prior.split(' · ').some(s=>policy.personal(policy.clue(s))||policy.block(s))||
+       list(previous.items).some(r=>r?.item?.hidden||r?.item?.source==='local'))return ''
+    const q=fold(message)
+    if(!q||/^(?:busca|dame|recomienda|compara|guarda|muestra|algo como|no guardes|find|search|recommend|compare|save|show me|tell me about|what about|forget|olvida|cambiando de tema|otra (?:serie|pelicula)|another (?:show|anime))\b/.test(q)||
+       /\b(?:cuant\w*|de que trata|episodios|capitulos|nota|calificacion|mis gustos|puntuacion|la segunda|la primera|mi lista|mi perfil|my list|my profile|how many|what is it about|rating|episodes)\b/.test(q))return ''
+    if(rejection.test(q))return prior
+    const detail=q.replace(/^(?:(?:no|pero|y|tambien|ademas|but|also|nope|and) )+/,'')
+    if(/^(?:otra pista|otra cosa que recuerdo|another clue|one more clue|i remember|recuerdo que|me acuerdo de|la de (?:19|20)\d\d|the (?:19|20)\d\d one|uno (?:de ellos |de los dos )?(?:era|tenia)|el prota\w*|se trataba de|tenia|aparecia|habia|llevaba|vestia|era de|eran (?:dos|tres)|they (?:had|were|lived)|he (?:had|wore)|she (?:had|wore))\b/.test(detail)||
+       /^(?:(?:creo|me parece|diria|i think|maybe|tal vez|quizas)(?: que)? )?(?:(?:el )?(?:nombre|titulo) |(?:the |its )?(?:name|title) )?(?:se llama(?:ba)?|era algo|sonaba|suena|comienza|comenzaba|empieza|empezaba|terminaba|incluia|decia|it (?:was|is) (?:called|named|something|about|like)|sounds like|sounded like|start(?:s|ed) with|begins? with|had the word)\b/.test(detail))return prior
+    if(!previous.items?.length&&!T.identify(message)&&!/\b(?:hola|gracias|hello|thanks|siguiente|continuar|ver otra|seguir viendo)\b/.test(q)&&
+       !/^(?:que|donde|como|por que|cual|quien|necesito|quiero|alguna?|what|where|when|why|who|how|can you)\b/.test(q))return prior
     return ''
   }
   function description(message,previous){
     const earlier=follow(message,previous)
-    return earlier?String(earlier).slice(-205)+' · '+message.slice(0,210):message
+    if(!earlier)return message
+    // Keep the initial premise and the latest correction across short turns.
+    const parts=earlier.split(' · ')
+    return [parts[0],...parts.slice(1).slice(-2),message].map((part,i,all)=>
+      part.slice(0,i===all.length-1?420:Math.floor(560/(all.length-1)))).join(' · ')
   }
   function candidates(text,format='any',year=0,signals,include=[]){
     if(typeof text!=='string'||!text.trim()||text.length>1000||T.privateMessage(text))return []
@@ -212,7 +390,9 @@
     const coverage=(h.hits+h.labels.length)/Math.max(1,size)
     if(size>=6&&coverage<(suggested ? .25 : .54))return false
     if(h.strong)return true
-    if(suggested)return h.value>=2.3&&(h.hits+h.labels.length>=2||h.plot>=4.5)
+    // The model can rank independently supported results. A lone uncommon
+    // word occurs in unrelated stories and cannot confirm the model's guess.
+    if(suggested)return h.value>=2.3&&h.hits+h.labels.length>=2
     if(h.hits>=2)return h.plot>=6.4||h.labels.length>0&&h.value>=7
     return h.hits>=1&&h.labels.length>=2&&h.value>=9
   }
@@ -314,12 +494,62 @@
       evidence.join(' · ')||list(doc.genres).slice(0,2).join(' · ')].filter(Boolean).join(' · ')
     return {item,reason}
   }
-  async function resolve({text,format,guesses=[],routing,call,known,knowledge,pack,live,status}){
+  const titleKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+  function aliases(doc){
+    const keys=[doc.title,...list(doc.aliases),...list(doc.synonyms)].filter(titleOK).flatMap(title=>{
+      const base=title.replace(/\s*\((?:19\d\d|20\d\d)\)$/i,'')
+      return [titleKey(title),titleKey(base)]
+    })
+    return new Set(keys.filter(Boolean))
+  }
+  // Keep the corroborating aliases until the decision is made. pack() removes
+  // them from persisted cards, and model-supplied names are never a source.
+  function aligned(keys,proposals){
+    return proposals.length>0&&proposals.every(t=>titleOK(t)&&keys.has(titleKey(t)))
+  }
+  function answerFor({items,docs,plan,routing,guesses,reply,why}){
+    const first=items[0].item
+    const keys=aliases(docs[0])
+    // Older servers sometimes return a second paragraph. Keep a complete
+    // sentence only when it still names the independently matched work.
+    const lead=typeof reply==='string'&&reply.match(/^.{12,269}?[.!?](?=\s|$)/u)?.[0]
+    const line=lead||(typeof reply==='string'&&reply.length<=270?reply:'')
+    const supported=routing?.status==='dialogue'&&routing.intent==='identify'&&!routing.redacted&&
+      items.length===1&&aligned(keys,guesses)&&line&&
+      [...keys].some(key=>key.length>=3&&titleKey(line).includes(key))
+    if(routing?.status==='dialogue')routing.match=supported?'supported':'index'
+    const label=item=>'«'+item.title+'» ('+item.year+')'
+    const local=items.length>1?uiText('Suena a «')+first.title+uiText('». Las pistas encajan tanto con la versión de ')+first.year+uiText(' como con ')+label(items[1].item)+'.':
+      uiText('Por tus pistas, podría ser ')+label(first)+'.'
+    const answer=supported?line:why&&items.length===1?local+' '+why:local
+    return {plan,items,answer,layout:'search'}
+  }
+  async function resolve({text,format,guesses=[],routing,call,known,knowledge,pack,live,status,evidence=[],reply,rejected=[]}){
     const plan={intent:'identify',clues:text,query:'',format,genres:[],avoid:[],minutes:0}
+    if(rejected.length)plan.rejected=rejected
     if(!live()||typeof text!=='string'||text.length>1000||T.privateMessage(text))return
     const year=yearOf(text)
     const signals=signalsOf(text)
-    const empty=()=>({answer:clarification(format,year,signals),items:[],layout:'empty',plan})
+    const empty=()=>{
+      if(routing?.status==='dialogue')routing.match='uncertain'
+      const question=routing?.intent==='clarify'&&!guesses.length&&typeof reply==='string'&&
+        /^(?:¿|what |which |do you |can you |could you |was |were |did |how |where |when |is |are )[^.!?]{8,185}\?$/iu.test(reply)
+      return {answer:question?reply:clarification(format,year,signals),items:[],layout:'empty',plan}
+    }
+    // High-confidence catalog joins also cover special editions outside the
+    // TV/movie ranking index. Never derive a slug or a poster from model text.
+    if(routing?.status==='dialogue'&&!routing.redacted){
+      const entry=list(evidence).find(({item,confidence})=>item?.source==='jk'&&!rejected.includes(editionKey(item))&&
+        (confidence==='strong'||confidence==='semantic'&&routing.intent==='identify'&&aligned(aliases(item),guesses))&&
+        T.allowed(item)&&NekoPlatforms.safe(item)&&!item.hidden&&!T.upcoming(item)&&(!year||+item.year===year)&&
+        (format==='any'||T.format(item)===format||format==='series'&&T.format(item)==='special'&&+item.total>1))
+      if(entry){
+        const {summary,...catalogItem}=entry.item
+        const items=[{item:pack(catalogItem),reason:entry.reason}]
+        return answerFor({items,docs:[entry.item],plan,routing,guesses,reply})
+      }
+      if(routing.intent==='clarify')return empty()
+    }
     if(signals.length<2&&!year||signals.length<=2&&signals.every(w=>generic.has(w)))return empty()
     status(uiText('Contrastando las pistas con las fichas…'),'search')
     const proposals=list(guesses).filter(titleOK).slice(0,3)
@@ -338,7 +568,7 @@
     const rows=await lookup(names,format,call,live)
     if(!live())return
     const options=verified([...suggestions,...rows],[...proposals,...names],proposals,hits,year,format)
-    let chosen=choose(options,text,year,signals.length)
+    let chosen=choose(options.filter(o=>!rejected.includes(editionKey(o.doc))),text,year,signals.length)
     let why='',mode=''
     const lead=chosen[0]
     const confident=lead&&(lead.hit.strong||lead.suggested&&lead.hit.hits>=2||lead.hit.hits>=4||chosen.length>1)
@@ -395,14 +625,12 @@
       routing.match=mode||(chosen.some(x=>x.suggested)?'supported':chosen.length?'index':'uncertain')
       routing.vector=chosen.some(x=>dense.some(d=>d.id===x.doc.id))
     }
-    const items=(await Promise.all(chosen.map(x=>card(x,known,knowledge,live,pack)))).filter(Boolean)
+    chosen=chosen.filter(o=>!rejected.includes(editionKey(o.doc)))
+    const resolved=await Promise.all(chosen.map(async row=>({doc:row.doc,card:await card(row,known,knowledge,live,pack)})))
     if(!live())return
-    if(!items.length)return empty()
-    const first=items[0].item
-    const label=item=>'«'+item.title+'» ('+item.year+')'
-    const answer=items.length>1?uiText('Suena a «')+first.title+uiText('». Las pistas encajan tanto con la versión de ')+first.year+uiText(' como con ')+label(items[1].item)+'.':
-      uiText('Por tus pistas, podría ser ')+label(first)+'.'
-    return {plan,items,answer:why&&items.length===1?answer+' '+why:answer,layout:'search'}
+    const valid=resolved.filter(r=>r.card)
+    if(!valid.length)return empty()
+    return answerFor({items:valid.map(r=>r.card),docs:valid.map(r=>r.doc),plan,routing,guesses,reply,why})
   }
-  globalThis.NekoIdentify=Object.freeze({resolve,description,follow,candidates,yearOf})
+  globalThis.NekoIdentify=Object.freeze({resolve,description,follow,exclusions,candidates,evidence,yearOf})
 })()

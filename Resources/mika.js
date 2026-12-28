@@ -18,7 +18,8 @@
       if(!managedModel({http:200,managed:raw.managed,provider:raw.used,model:raw.version})||
           !dialogueIntents.includes(raw.intent))return
       return {status:'dialogue',used:raw.used,managed:true,version:raw.version,intent:raw.intent,
-        cached:raw.cached===true,redacted:raw.redacted===true}
+        cached:raw.cached===true,redacted:raw.redacted===true,
+        ...(['supported','index','uncertain'].includes(raw.match)?{match:raw.match}:{})}
     }
     // Preserve attribution on conversations from earlier releases.
     if(!raw||!['ok','declined','disabled','unavailable','failed','episode'].includes(raw.status))return
@@ -71,7 +72,7 @@
     if(/[«»“”"]/.test(message)||q.split(' ').length<4)return false
     if(local.intent==='similar')return !/^(?:algo |una? \w+ )?como\b|\b(?:similar|parecid\w*|al estilo de|me gusto)\b/.test(q)&&q.split(' como ')[0].split(' ').length>=6
     if(!['recommend','chat'].includes(local.intent)||local.query)return false
-    if(/\b(?:recomiend\w*|sugier\w*|recomendacion\w*|sugerencias?|para ver|para mi|mis gustos|mi perfil|me apetece|tengo ganas de|me provoca|me siento|estoy de humor|me gustan|similares?|opciones|parecid\w* a|quiero ver|dame|muestrame|me gustaria|mis pendientes|mi lista|guarda\w*|agrega\w*|compara\w*|mejor valorad\w*)\b/.test(q))return false
+    if(/\b(?:recomiend\w*|sugier\w*|recomendacion\w*|sugerencias?|para ver|para mi|mis gustos|mi perfil|prefiero|no quiero|i prefer|i don t want|me apetece|tengo ganas de|me provoca|me siento|estoy de humor|me gustan|similares?|opciones|parecid\w* a|quiero ver|dame|muestrame|me gustaria|mis pendientes|mi lista|guarda\w*|agrega\w*|compara\w*|mejor valorad\w*)\b/.test(q))return false
     if(/^(?:animes|peliculas|series|pelis|historias|algo|solo|quiero|sin|ahora|quita|evita|busca|y (?:que|con|sin|solo|de|ahora)|con|de (?:menos|mas))\b/.test(q))return false
     if(/^(?:una? (?:serie|peli(?:cula)?|historia|anime) (?:con|de|sobre) |tienes (?:historias|series|peliculas|animes))/.test(q)&&q.split(' ').length<10)return false
     if(clues.referring&&/\b(?:primera?|primero|segunda?|segundo|tercer[ao]?|cuart[ao]|ultima?|ultimo|opcion|esa|ese|ambas)\b/.test(q))return false
@@ -145,7 +146,7 @@
   }
   // This is the only chat inference boundary. The service allocates budget,
   // chooses the provider and handles retries. Never replay a failed turn here.
-  async function plan({call,live,status,state,message,hint,references=[],loadReferences,followUp=false,privateContext=false}){
+  async function plan({call,live,status,state,message,hint,references=[],loadReferences,followUp=false,clueFollowUp=false,privateContext=false}){
     const enabled=()=>live()&&state.assistantAI&&state.assistantCloud!==false
     const failed=code=>({routing:{status:'dialogue',cloud:code},error:cloudMessage(code)})
     if(!enabled())return {routing:{status:'disabled'}}
@@ -168,6 +169,12 @@
     if(redacted&&!privateTools.includes(hint))hint='chat'
     if(!redacted&&loadReferences)references=await loadReferences()
     if(!enabled())return failed('cancelled')
+    // A public catalog record can connect clues across turns. Never append
+    // earlier free text, the model's previous guess or personal activity.
+    if(clueFollowUp&&hint==='identify'&&!redacted&&!/^(?:otra pista|another clue)\s*:/i.test(message)){
+      const prefix=uiText('Otra pista: ')
+      if(message.length+prefix.length<=420)message=prefix+message
+    }
     const input={mode:'dialogue',provider:'mika',hint,question:redacted?'':message,
       evidence:redacted?[]:evidence(references)}
     status(uiText('Entendiendo tu pregunta…'))
@@ -302,5 +309,5 @@
     }catch{}
     return turn
   }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,history:policy.history,plan,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
 })()

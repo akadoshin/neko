@@ -10,7 +10,7 @@ def fail(stage):
     raise SystemExit(1)
 def run():
     p=argparse.ArgumentParser()
-    p.add_argument('--live',action='append',choices=['status','both','compact','chat','routing','recap'],
+    p.add_argument('--live',action='append',choices=['status','both','compact','chat','routing','clues','recap'],
         help='status only checks quota. Other options may consume analyses. Repeat --live to reuse the build.')
     p.add_argument('--shots',type=Path)
     opt=p.parse_args()
