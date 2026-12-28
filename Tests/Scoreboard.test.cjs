@@ -24,7 +24,6 @@ for(const [query,mode,format,title,order] of [
 ])test(query,()=>{
   const p=parse(query)
   assert.deepEqual([p?.mode,p?.format,p?.title,p?.order],[mode,format,title,order])
-  assert.equal(NekoCurator.needsModel(query),false)
 })
 
 test('Short follow-ups inherit comparisons only with a reference',()=>{

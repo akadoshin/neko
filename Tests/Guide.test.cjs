@@ -16,17 +16,15 @@ test('Title and profile questions keep dedicated tools',()=>{
   for(const batch of ['clues','dialogue','titles','measurements','discover','reviews'])
     for(const row of require('./MikaScenarios/sets/'+batch+'.json'))assert.equal(NekoGuide.resolve(row.q),undefined,row.q)
 })
-test('Refusals retain traceability and skip external providers',async()=>{
+test('Keep old decline attribution separate from current provider errors',async()=>{
   const id='12345678-5678-4567-9876-122233334444'
-  globalThis.companionStatus='available'
-  const response=await NekoMika.plan({state:{assistantAI:true},rows:[],message:'¿Qué anime era?',live:()=>true,
-    status:()=>{},call:async key=>key==='secondOpinion'?'["openai","anthropic"]':JSON.stringify({status:'declined',id})})
-  assert.equal(response.routing.id,id)
-  assert.equal(response.routing.status,'declined')
+  assert.equal(NekoMika.record({status:'declined',id,ms:1}).used,'apple')
+  assert.equal(NekoMika.record({status:'declined',id:'invalid',ms:1}),undefined)
+  const response=await NekoMika.plan({state:{assistantAI:true},message:'¿Qué anime era?',live:()=>true,
+    status:()=>{},call:async()=>JSON.stringify({code:'unsupported'})})
+  assert.deepEqual(response.routing,{status:'dialogue',cloud:'unsupported'})
   assert.equal(response.inference,undefined)
-  assert.equal(response.routing.model,undefined)
-  assert.deepEqual(response.providers,[])
-  assert.equal(NekoMika.record({status:'declined',id:'inventado',ms:1}),undefined)
+  assert.ok(response.error)
 })
 test('Routing distinguishes missing context, source changes and format requests',()=>{
   const next='¿Por qué la segunda opción?'

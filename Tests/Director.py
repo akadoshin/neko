@@ -22,7 +22,7 @@ with subprocess.Popen([str(service),'--serve'],env={},stdin=subprocess.PIPE,stdo
         for count in range(5):
             result=run('route',intent='chat',instructions=True,message='¿Cómo se cambia de perfil?',count=count,
                        localEnabled=enabled,model='anthropic',providers=['anthropic'],previous=True)
-            assert result==dict(route='guide',engine='catalog',refs=[],steps=['guide'],model='apple')
+            assert result==dict(route='guide',engine='catalog',refs=[],steps=['guide'])
     for mode,question in [('rank','cual es la serie que mas capitulos tiene?'),
         ('compare','¿Qué tiene más capítulos, Naruto o Frieren?'),('lookup','¿Cuánto dura cada episodio?'),
         ('unsupported','¿Cuánto costó cada episodio?'),('interpret','¿Qué anime me tendría ocupado más horas?')]:
@@ -31,9 +31,9 @@ with subprocess.Popen([str(service),'--serve'],env={},stdin=subprocess.PIPE,stdo
                 interpreted=mode=='interpret'
                 result=run('route',count=count,message=question,intent='recommend',factMode=mode,
                     interpretFact=interpreted,useProfile=True,compare=True,localEnabled=enabled,needsModel=True)
-                assert result['route']=='facts' and result['engine']==('apple' if enabled and interpreted else 'catalog')
+                assert result['route']=='facts' and result['engine']=='catalog'
                 tools=['scope'] if mode=='unsupported' else ['context','index','measure']
-                assert result['steps']==(['interpret'] if enabled and interpreted else [])+tools
+                assert result['steps']==tools
                 assert run('present',route='facts',intent='facts',items=[{} for _ in range(count)])['layout']=='facts'
         priority=run('route',intent='recommend',message=question,count=3,factMode=mode,ratingMode='higher')
         assert priority['route']=='ratings'
@@ -63,7 +63,7 @@ with subprocess.Popen([str(service),'--serve'],env={},stdin=subprocess.PIPE,stdo
            ('continue','Seguir viendo',False),('taste','Analiza mis gustos',False),('chat','Hola Mika',False),
            ('chat','Hoy me gustaría una historia acogedora',True)]:
             result=run('route',message=msg,intent=intent,needsModel=True,localEnabled=local,count=2)
-            assert result['engine']==('apple' if local and interpret else 'catalog')
+            assert result['engine']=='catalog'
     for length in [30,100,549,550,551,1800]:
         for genres in [1,4,5,14]:
             for connected in [[],['openai'],['anthropic'],['openai','anthropic']]:
@@ -83,7 +83,7 @@ with subprocess.Popen([str(service),'--serve'],env={},stdin=subprocess.PIPE,stdo
             assert result['route']==route and 'model' not in result,(message,result)
         result=run('route',intent='chat',message='Explica la diferencia entre OVA y ONA',count=0,
                    conversation=True,localEnabled=False,remoteFallback=True,providers=[provider])
-        assert result['route']=='chat' and result['model']==provider
+        assert result['route']=='chat' and 'model' not in result
     for size in [0,1,2,3,4]:
         for route in ['recommend','focus','compare','similar','saved','taste','continue','search','trending']:
             for budget in [0,30]:

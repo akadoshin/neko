@@ -4,6 +4,9 @@ for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','
 const {plan,clues,evidence,record,mentioned}=NekoMika
 const items=NekoStarters.rows()
 const literal='¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?'
+// Client contract fixtures. Tests/MikaLive.command exercises both real providers.
+const receipt={provider:'openai',http:200,managed:true,model:'gpt-5.4-mini',intent:'chat',
+  titles:[],line:'Una OVA se estrena directamente en vídeo.',query:'',cached:false}
 const profile={assistantAI:true,learning:false,genres:['Acción'],likes:[],dislikes:[],saved:[],history:[]}
 for(const [text,field] of [
   ['¿Qué puedo retomar?','personal'],['¿Qué puedo seguir viendo?','personal'],
@@ -26,7 +29,6 @@ test('Explicit viewing requests retain their filters in Spanish and English',()=
     const message=NekoLocale.intent(question),local=NekoTaste.plan(message)
     assert.deepEqual(local[key],[filter],question)
     assert.equal(NekoMika.ambiguous(message,local,clues(message,local,[])),false,question)
-    assert.equal(NekoCurator.needsModel(message,local),false,question)
   }
   const description='Niña rara conectada al internet mundo alterno, qué serie es?'
   const local=NekoTaste.plan(description)
@@ -45,10 +47,10 @@ test('A conflicting planner suggestion cannot turn an explicit recommendation in
   ]){
     const proposals=[],requests=[]
     let live=true
-    const brain=NekoCurator.create({state:{...profile,assistantCloud:false},data:()=>({}),pack:item=>item,
+    const brain=NekoCurator.create({state:{...profile,assistantCloud:true},data:()=>({}),pack:item=>item,
       call:async(_,request)=>{
         proposals.push(JSON.parse(request))
-        return JSON.stringify({id:crypto.randomUUID(),intent,reasoning:'deep',model:'apple',
+        return JSON.stringify({...receipt,intent,
           query:intent==='facts'?'¿Qué serie tiene más episodios?':'¿Qué serie tiene la mejor nota?'})
       },
       direct:async request=>{requests.push(request);live=false}
@@ -60,7 +62,6 @@ test('A conflicting planner suggestion cannot turn an explicit recommendation in
     assert.equal(route.inference.intent,intent)
     assert.equal(route.intent,'recommend')
     assert.equal(route.conversation,false)
-    assert.equal(route.analysis,false)
     assert.equal(route.ratingMode,undefined)
     assert.equal(route.factMode,undefined)
   }
@@ -101,29 +102,33 @@ test('Evidence cannot come from other conversations or canceled chats',async()=>
     assert.equal(routing.used,undefined)
   }
 })
-test('Devices lacking models never claim inference',async()=>{
-  globalThis.companionStatus='unavailable'
-  const calls=[]
-  const result=await plan({state:profile,message:literal,rows:[],status:()=>{},live:()=>true,
-    call:async(key,value)=>{calls.push(value);return value==='providers'?'[]':'unavailable'}})
-  assert.deepEqual(calls,['providers','status'])
-  assert.equal(result.routing.status,'unavailable')
-  assert.equal(result.routing.used,undefined)
-  assert.equal(result.remoteFallback,false)
-})
-test('Inference failures preserve tool access without fabricating confirmation',async()=>{
-  globalThis.companionStatus='available'
-  const response=await plan({state:profile,message:literal,rows:[],status:()=>{},live:()=>true,
-    call:async(_,value)=>{if(value==='providers')return '[]';throw new Error('cancelled')}})
-  assert.equal(response.routing.status,'failed')
-  assert.equal(response.routing.used,undefined)
-  assert.equal(record({status:'ok',intent:'chat',model:'apple'}),undefined)
+test('Chat requires a receipt regardless of local model availability',async()=>{
+  for(const availability of ['unavailable','available','disabled','downloading']){
+    globalThis.companionStatus=availability
+    const calls=[]
+    const result=await plan({state:profile,message:literal,status:()=>{},live:()=>true,
+      call:async(key,value)=>{calls.push([key,JSON.parse(value)]);return JSON.stringify(receipt)}})
+    assert.deepEqual(calls,[['secondOpinion',{mode:'dialogue',provider:'mika',hint:'auto',question:literal,evidence:[]}]])
+    assert.equal(result.reply,receipt.line)
+    assert.equal(result.routing.used,'openai')
+    assert.equal(record(result.routing).version,receipt.model)
+  }
+  for(const patch of [{managed:false},{provider:'apple'},{model:'claude-haiku-5-5'},{http:401},
+      {intent:'save'},{titles:['https://example.org']},{line:''},{query:'q'.repeat(241)}]){
+    const result=await plan({state:profile,message:literal,status:()=>{},live:()=>true,
+      call:async()=>JSON.stringify({...receipt,...patch})})
+    assert.ok(result.error)
+    assert.equal(record(result.routing),undefined)
+    assert.equal(result.reply,undefined)
+  }
 })
 test('Disabled profiles and private questions never reach models',async()=>{
   const fail=()=>assert.fail('Unexpected output')
   const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),call:fail,continuing:()=>[],persist:fail})
   assert.equal(await brain.ask('mi correo es persona@example.org',[],()=>true,()=>{}),undefined)
-  await NekoMika.reason({state:{assistantAI:false},live:()=>true,call:fail,provider:'anthropic',routing:{}})
+  for(const state of [{assistantAI:false},{...profile,assistantCloud:false}]){
+    assert.equal((await plan({state,live:()=>true,call:fail,status:fail})).routing.status,'disabled')
+  }
 })
 test('Personal files stay out of references and analysis context',async()=>{
   const item={...items[0],source:'local',slug:'archivo-123',title:'Video doméstico ficticio'}
@@ -134,12 +139,18 @@ test('Personal files stay out of references and analysis context',async()=>{
   assert.deepEqual(await NekoMika.references({message:'¿Qué opinas de esa?',clues:{explain:true,referring:true},
     rows,live:()=>true,known:()=>[],detail:fail,browse:fail}),[])
 })
-test('Unexpected external plans cannot trigger queries for local profile actions',async()=>{
-  for(const action of ['saved','continue','save','skip','taste','profile','guide','facts','hello']){
-    let requested=false
-    await NekoMika.reason({action,provider:'openai',state:profile,message:'Consulta de prueba',routing:{},
-      turn:{items:[]},rows:[],live:()=>true,status:()=>{},call:()=>{requested=true}})
-    assert.equal(requested,false,action)
+test('Private actions release only the requested action type',async()=>{
+  for(const [hint,message] of [['saved','Mi lista'],['continue','Where did I leave off?'],['taste','Lo que me gusta'],
+      ['focus','Why did you pick the second?'],['focus','¿Por qué esa?'],['recommend','Según mis gustos'],
+      ['ratings','La mejor nota de mis géneros'],['compare','Compare my favorites']]){
+    const calls=[]
+    const result=await plan({state:profile,hint,message,previous:{question:literal},references:[{item:items[0]}],
+      live:()=>true,status:()=>{},call:async(key,value)=>{
+        calls.push([key,JSON.parse(value)])
+        return JSON.stringify({...receipt,intent:hint})
+      }})
+    assert.deepEqual(calls,[['secondOpinion',{mode:'dialogue',provider:'mika',hint,question:'',evidence:[]}]])
+    assert.equal(record(result.routing).redacted,true)
   }
 })
 test('Watch time comparisons preserve the data route when interpreting metrics',async()=>{
@@ -160,30 +171,16 @@ test('Watch time comparisons preserve the data route when interpreting metrics',
       }})
     await brain.ask(text,[],()=>!request,()=>{})
     assert.equal(request?.hint,hint,text)
-    assert.equal(request?.stage,'planner')
+    assert.equal(request?.mode,'dialogue')
   }
 })
 
-test('Remote analysis respects privacy and profile settings despite orchestration suggestions',async()=>{
-  let calls=0
-  const req={call:()=>{calls++},provider:'openai',action:'chat',state:profile,routing:{status:'unavailable'},
-    turn:{items:[]},rows:[],status(){},live:()=>true,message:'Analiza los temas de esta serie'}
-  await NekoMika.reason({...req,state:{...profile,assistantCloud:false}})
-  await NekoMika.reason({...req,routing:{status:'declined'}})
-  for(const message of ['Compara mi lista','Analiza lo que he visto','Qué hay en mis favoritos','Analiza mis géneros y mi perfil']){
-    await NekoMika.reason({...req,message})
-  }
-  assert.equal(calls,0)
-})
-test('Private clues, local refusals and disabled cloud access prevent remote guesses',async()=>{
-  let calls=0
-  const advice={routing:{status:'unavailable'},providers:['openai']}
-  const req={advice,message:'Una estudiante viaja en el tiempo',call:()=>{calls++},state:profile,status(){},live:()=>true}
-  for(const override of [{live:()=>false},{message:'mi correo es foo@example.org'},{state:{...profile,assistantCloud:false}},
-      {advice:{...advice,routing:{status:'declined'}}},{advice:{...advice,guesses:['Un título']}}]){
-    assert.deepEqual(await NekoMika.identify({...req,...override}),[])
-  }
-  assert.equal(calls,0)
+test('Revoking permission mid-turn discards the provider answer',async()=>{
+  const state={...profile,assistantCloud:true}
+  const response=await plan({state,message:literal,live:()=>true,status:()=>{},
+    call:async()=>{state.assistantCloud=false;return JSON.stringify(receipt)}})
+  assert.equal(response.routing.cloud,'cancelled')
+  assert.equal(response.reply,undefined)
 })
 test('Recaps require complete consecutive episodes from one unambiguous edition',async()=>{
   const row={source:'jk',title:'Sousou no Frieren',slug:'sousou-no-frieren',year:2023,type:'Serie'}
@@ -266,58 +263,68 @@ test('Questions and cards reject synchronization credentials',async()=>{
     assert.equal(NekoTaste.privateMessage(message),true)
     const req={live:()=>true,state:profile,message,advice:{providers:['openai'],routing:{status:'unavailable'}},
       action:'chat',provider:'openai',routing:{status:'unavailable'},status:assert.fail,call:assert.fail}
-    await NekoMika.reason(req)
-    assert.deepEqual(await NekoMika.identify(req),[])
+    assert.equal((await plan(req)).routing.cloud,'invalid')
     assert.deepEqual(NekoMika.evidence([{item:{title:message,source:'jk',year:2021}}]),[])
   }
 })
-test('Transport failures avoid duplicate requests and preserve local responses',async()=>{
-  const routing={status:'unavailable'},turn={items:[],answer:'Respuesta local'}
-  let calls=0
-  const req={state:profile,turn,live:()=>true,status(){},call:async()=>{calls++;throw Error('offline')},
-    message:'Explica la amistad en esta serie',action:'chat',provider:'openai',routing,rows:[]}
-  await NekoMika.reason(req)
-  await NekoMika.reason({...req,provider:'anthropic'})
-  assert.equal(calls,1)
-  assert.equal(turn.answer,'Respuesta local')
-  assert.equal(routing.cloud,'failed')
-  assert.match(NekoMika.cloudMessage('quota'),/cupo/)
-  for(const code of ['constructor','__proto__','<script>'])assert.equal(NekoMika.cloudMessage(code),'')
-})
-test('A locked key preserves the local result and provides a path to unlock without retrying',async()=>{
-  for(const payload of [{error:'locked'},{code:'locked',error:'Keychain access paused'}]){
-    const routing={status:'unavailable'},turn={items:[],answer:'Local'}
-    let attempts=0
-    const request={state:profile,turn,live:()=>true,status(){},call:async()=>{attempts++;return JSON.stringify(payload)},
-      message:'Explica la amistad en esta serie',action:'chat',provider:'openai',routing,rows:[]}
-    await NekoMika.reason(request)
-    await NekoMika.reason({...request,provider:'anthropic'})
-    assert.equal(attempts,1)
-    assert.equal(turn.answer,'Local')
-    assert.equal(NekoMika.record(routing).cloud,'locked')
-    assert.match(NekoMika.cloudMessage('locked'),/perfil.*cupo de Mika/)
+test('Failures never trigger Apple, a library mutation, or a historical answer',async()=>{
+  for(const code of ['rate','locked','quota','offline','unsupported','unavailable','unauthorized','invalid','failed']){
+    const calls=[]
+    const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),saveSelection:assert.fail,
+      call:async(key,value)=>{calls.push(key);if(code==='failed')throw Error();return JSON.stringify({code})}})
+    const turn=await brain.ask('Guarda la primera en mi lista',[{items:[{item:items[0]}]}],()=>true,()=>{})
+    assert.deepEqual(calls,['secondOpinion'])
+    assert.deepEqual(turn.items,[])
+    assert.equal(turn.transient,true)
+    assert.equal(turn.routing.cloud,code)
+    assert.equal(turn.answer,NekoMika.cloudMessage(code))
+    assert.equal(turn.routing.used,undefined)
   }
 })
-test('Exhausted quota preserves catalog results without retrying',async()=>{
-  const routing={status:'unavailable'},turn={items:[{item:items[0]}],answer:'Resultado del catálogo'}
-  const before=structuredClone(turn),requests=[]
-  const req={state:profile,turn,live:()=>true,status(){},
-    call:async(key,value)=>{requests.push([key,value]);return '{"error":"quota","code":"quota"}'},
-    message:'Explica la amistad en esta serie',action:'focus',provider:'openai',routing,rows:[]}
-  await NekoMika.reason(req)
-  await NekoMika.reason({...req,provider:'anthropic'})
-  assert.equal(requests.length,1)
-  assert.deepEqual(turn,before)
-  assert.deepEqual(NekoMika.record(routing),{status:'unavailable',cloud:'quota'})
+test('Managed answers survive history hydration without reclassification as Apple',async()=>{
+  const call=async()=>JSON.stringify(receipt)
+  const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),call})
+  const turn=await brain.ask('¿Qué es una OVA?',[],()=>true,()=>{})
+  assert.equal(turn.answer,receipt.line)
+  assert.equal(turn.engine,'online')
+  const [stored]=NekoCurator.stateFrom({conversation:[turn]},()=>true).conversation
+  assert.equal(stored.engine,'online')
+  assert.equal(stored.routing.used,'openai')
+  assert.equal(stored.routing.version,receipt.model)
 })
-test('Position-based selections use local context for explanations and allow title analysis',async()=>{
-  const requests=[]
-  const ask=message=>NekoMika.reason({state:profile,action:'focus',message,turn:{items:[{item:items[0]}]},rows:[],
-    routing:{status:'unavailable'},provider:'openai',live:()=>true,status(){},
-    call:async(_,body)=>{requests.push(JSON.parse(body));throw Error('End run before inference')}})
-  for(const q of ['¿Por qué la primera?', '¿Y por qué esa?', '¿Por qué elegiste la segunda opción?', '¿La recomiendas para mis gustos?', '¿Por qué me la sugieres?'])await ask(q)
-  assert.equal(requests.length,0)
-  for(const q of ['¿De qué trata la primera?', '¿Por qué la segunda temporada tiene otro tono?', 'Analiza la narrativa de la obra'])await ask(q)
-  assert.equal(requests.length,3)
-  assert.ok(requests.every(r=>r.evidence.length===1&&r.evidence[0].title===items[0].title))
+test('Every public scenario reaches the managed boundary exactly once even when Apple is available',async t=>{
+  require('../Resources/guide.js')
+  const {prepare}=await import('../Deploy/inference.mjs')
+  const old=globalThis.companionStatus
+  globalThis.companionStatus='available'
+  t.after(()=>{globalThis.companionStatus=old})
+  const questions=new Set()
+  let total=0
+  for(const suite of ['help','clues','dialogue','discover','measurements','reviews','titles']){
+    for(const {q} of require('./MikaScenarios/sets/'+suite+'.json')){
+      questions.add(q)
+      const calls=[]
+      const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),continuing:()=>[],
+        call:async (channel,raw)=>{
+          if(channel==='knowledge')return '{"items":[]}'
+          calls.push([channel,JSON.parse(raw)])
+          throw new Error('Transport disconnected for the routing check')
+        }})
+      const turn=await brain.ask(q,[],()=>true,()=>{})
+      if(NekoTaste.privateMessage(q)){
+        assert.deepEqual(calls,[],q)
+        continue
+      }
+      assert.deepEqual(calls.map(([key])=>key),['secondOpinion'],q)
+      const input=calls[0][1]
+      assert.equal(input.mode,'dialogue')
+      assert.ok(input.question===q||input.question==='',q)
+      assert.doesNotThrow(()=>prepare(input),q)
+      assert.equal(turn.transient,true,q)
+      assert.equal(turn.routing.used,undefined,q)
+      ++total
+    }
+  }
+  t.diagnostic(questions.size+' unique questions, '+total+' managed submissions, no model output simulated')
+  assert.ok(total>=500)
 })

@@ -33,7 +33,7 @@ Each approved device has access to the entire account, including profiles you le
 - **Progress by profile.** Neko keeps the 200 most recent records and compacts older entries by sharing metadata within each edition. When resuming, it looks up the episode number and verifies the title's identity. If a profile's library reaches 6,000,000 bytes, Neko warns you and keeps the last valid copy. Avoid saving with an older version, which recognizes only the recent records. This change cannot recover entries discarded before the update.
 - **Clear progress** includes activity from personal files even if you've never streamed an episode. Videos and favorites stay in place. Each profile owns its files and indexes.
 - **Switching streams.** If a source fails while an episode is paused, the player tries to preserve the position and pause state when switching to another copy. The channel viewer does the same when it can control the episode.
-- **Mika.** Indexed title matches take precedence over secondary aliases. If the local model fails, Mika should never offer to send private list, profile or progress queries to an external service. Imported files are excluded from public references.
+- **Mika.** Indexed title matches take precedence over secondary aliases. For personal actions such as viewing your list or resuming an episode, Mika sends the action type alone as the prompt. Your question, library and progress stay out of the provider request. Imported files are excluded from public references.
 - **Regression tests.** Run `Tests/Progress/run.sh`, `Tests/Native.command`, `Tests/OfflineApp/run.sh`, `Tests/Playback/run.sh`, `Tests/Channels/run.sh` and `node --test Tests/*.test.cjs Tools/editorial.test.mjs`. The macOS tests create temporary data. Live comparisons depend on the network. Run `Tests/Leaderboard.command` and `Tests/Reception.command` separately.
 
 ## Downloads and personal files
@@ -169,24 +169,24 @@ The page preserves the order of new releases and Continue watching. Images come 
 
 Describe a scene to Mika even if you can't remember the title. A question and a fragment without punctuation can trigger the same identification process. The card suggests a possible match and lets you add a clue. Questions about numbers, explicit titles and recommendation requests have dedicated views.
 
-Apple Intelligence interprets intent and can suggest titles. Mika checks those suggestions against keywords, meaning, format and edition. [Mika](Mika.md) and the [conversation suite](Tests/MikaScenarios/README.md) document plot results and controls. Building plot indexes requires no cloud keys.
+With chat enabled, Mika asks OpenAI or Anthropic to interpret your clues and suggest possible titles. Neko checks candidates against keywords, meaning, format and edition. [Mika](Mika.md) describes the matching process. Building plot indexes requires no cloud keys.
 
 ## Conversations and quality checks
 
 - Press **⌘J** and try “¿Cómo activo la reproducción automática?”. The guide links to Neko's settings panel, shows the current state of toggles and leaves the decision to you.
 - Search favors exact titles over sequels. Ask “¿Cuánto puntúa Naruto en AniList?” and follow up with “¿Y ahora según MyAnimeList?”. A source without data leaves the reference edition intact.
-- For a genre rating query, Mika compares the highest scores in the evaluated selection using the same sources. For a plot question, it can continue with the index when the model declines to generate an answer. Response details distinguish a refusal from a service issue.
-- The [assistant architecture](Mika.md) and [WebKit walkthroughs](Tests/MikaScenarios/README.md) describe the limits and tests. The new suite includes 626 different questions across 77 topics. The version 8.2 regression tests run separately.
+- For a genre rating query, Mika compares the highest scores in the evaluated selection using the same sources. If a provider cannot answer a plot question, Mika shows **Chat paused**. Choose **Catalog only** to search the index yourself.
+- The [assistant architecture](Mika.md) explains how the service selects a provider. The [historical WebKit scenarios](Tests/MikaScenarios/README.md) supply regression questions for older releases. Use the [current checks](#verify-mikas-orchestration) to verify provider routing.
 
 ## Identify a title from clues
 
-Press **⌘J** and describe what you remember. Try “hay una serie de dos hermanos que son alquimistas, como se llama?”. The 2003 and 2009 adaptations appear separately, each with its year, cover and episodes. “¿Cuántos episodios tiene la segunda?” follows the card order. To narrow the result, select **Add a clue** or type “¿Y la de 2009?”. A vague memory may need another detail.
+Press **⌘J** and describe what you remember. Try “hay una serie de dos hermanos que son alquimistas, como se llama?”. When both adaptations match, the 2003 and 2009 versions appear separately, each with its year, cover and episode count. “¿Cuántos episodios tiene la segunda?” follows the card order. To narrow the result, select **Add a clue** or type “¿Y la de 2009?”. A vague memory may need another detail.
 
-- Apple Intelligence classifies the question and may suggest candidates privately. If it suggests none, Mika uses verifiable clues. `Service/Director.swift` selects the identification path. `identify.js` queries the local SQLite database through `Knowledge.swift`, compares words, characters and themes, and retains edition and format. A theme match, a year or a model suggestion alone cannot establish identity.
+- The provider can propose up to three titles. `Service/Director.swift` selects the identification path. `identify.js` queries the local SQLite database through `Knowledge.swift`, compares words, characters and themes, and retains edition and format. A theme match, a year or a model suggestion alone cannot establish identity.
 - The supplemental index groups 35,617 relationships across 10,553 works and 114 concepts. Another resource gathers vocabulary from 2,439 public synopses. Their coverage overlaps. The client builds word lists in memory on the first identification request. Bundled data includes neither questions nor history. For regeneration instructions see [Plot clues](Tools/Clues.md).
 - External catalog sources may receive the verified canonical title to find an edition. This path never sends them the free-form description. Only catalog matches have library actions. **Search in Neko** checks the availability of references. Neko verifies current video availability when playback starts.
 - The clue view preserves numbering and edition details. Questions about a character in a known work or about statistics use the conversation or data tools. Interpretations can be wrong, and the index is incomplete.
-- Run the `identify` and `recall` walkthroughs in [MikaScenarios](Tests/MikaScenarios/README.md) and `NEKO_AI_LIVE=1 Tests/CompanionIdentify.command` to verify the live integration on a compatible Mac.
+- Run `node --test Tests/Identify.test.cjs Tests/MikaRouting.test.cjs` for local matching and routing checks. The [live check](#verify-mikas-orchestration) includes two descriptions of remembered scenes.
 
 ## Adaptive responses in Mika
 
@@ -201,11 +201,11 @@ Press **⌘J**, try “Recomiéndame algo según mis gustos” and then “Dame 
 
 Press **⌘J**, enter “¿Cuál es la serie que más capítulos tiene?” and try “¿Y la segunda?”. Other examples include “¿Cuántos episodios tiene Naruto?”, “¿Y si veo 2 episodios al día?”, “¿Qué series tienen más episodios que esa?”, “¿Cuánto dura cada episodio de Frieren?”, “¿Y para Naruto?” and “¿De dónde sale esa cifra?”.
 
-- When AI is active and available, Apple Intelligence interprets every supported message, including greetings and calculations. The local service validates the plan. It gets counts, durations and dates from the index. A query outside its coverage may prompt clarification or a missing-data notice.
+- With chat enabled, the provider interprets questions, including greetings and calculations. The local tools validate the request and calculate answers using indexed counts, durations and dates. A query outside their coverage may prompt clarification or a missing-data notice.
 - The quantitative table contains 21,812 editions. A ranking requires a valid measurement, cover, MyAnimeList or AniList identifier and at least two reference links. Links establish neither votes nor independent verification. Series include TV and multi-episode ONA releases. The initial episode ranking covers 4,944 Japanese productions. **All origins** expands that to 8,786, including productions of unknown origin. Minimum episode counts favor completed series. You can specify another status.
 - The count dates from **July 4, 2026** and may differ between entries. A single broadcast may contain multiple stories. Seasons remain separate. Neko merges duplicates by identifier and edition. Estimated total series runtime multiplies the episode count by typical minutes per episode, without breaks. Feature films use the runtime on the entry.
 - **Search in Neko** checks the connected catalogs for an edition. References without a local edition have no library or player actions. To query the loaded catalog, ask “¿Qué serie tiene más capítulos en Neko?”. The comparison uses up to 200 entries in memory without testing every video. To compare saved titles, ask “¿Qué serie de mi lista tiene más episodios?”.
-- To test the integration, run `python3 Tests/MikaScenarios/check.py --suite facts --directory ../mika-datos` with a new directory. The walkthrough uses WebKit, the local service and an independent SQLite read. Also run `node --test Tests/*.test.cjs` and `Tests/Knowledge.command`. The [Mika walkthrough](Tests/MikaScenarios/README.md) describes conversation, rating and layout tests.
+- Run `node --test Tests/Facts.test.cjs Tests/Curator.test.cjs` and `Tests/Knowledge.command` to check measurements, follow-ups and index access.
 
 ## Genre rankings in Mika
 
@@ -219,7 +219,7 @@ Press **⌘J** and ask “¿Cuál es la serie mejor calificada de los géneros q
 
 ## Ask Mika about ratings
 
-Press **⌘J**, type “Busca Sousou no Frieren” and follow up with “¿Qué series hay mejor calificadas que esa?”. If the reference is ambiguous, choose one of the cards. **How it's calculated** explains the scores and exclusions from the current turn. **Analyze reviews** requests samples from AniList and MyAnimeList. **Does it suit me?** compares your profile with the entry and can use Apple Intelligence on the Mac. Try “Compara las notas de Naruto y Frieren” followed by “¿Y según MyAnimeList?”.
+Press **⌘J**, type “Busca Sousou no Frieren” and follow up with “¿Qué series hay mejor calificadas que esa?”. If the reference is ambiguous, choose one of the cards. **How it's calculated** explains the scores and exclusions from the current turn. **Analyze reviews** requests samples from AniList and MyAnimeList. **Does it suit me?** uses your profile on this Mac to assess how well the entry fits your tastes. Try “Compara las notas de Naruto y Frieren” followed by “¿Y según MyAnimeList?”.
 
 - `Reception.swift` combines up to 50 AniList entries and 100 MyAnimeList entries via Tenrai per format. It checks edition, IDs and IMDb data when a match exists. The first load of the IMDb index can continue in the background. `ReviewSample.swift` processes reviews selected for helpfulness in memory without storing the text or usernames. The median and theme mentions describe that sample.
 - `reception.js` combines the sources with Neko entries and ratings, local index metadata and profile signals. It excludes duplicates and distinguishes seasons from entire series. `Service/Consensus.swift` calculates scores from a numerical table. Every row in a comparison uses the same combination of sources. Multiple sources carry equal weight. Broad rankings use the most diverse combination with sufficient coverage. Personalized order is independent of the public rating.
@@ -227,7 +227,7 @@ Press **⌘J**, type “Busca Sousou no Frieren” and follow up with “¿Qué 
 - `Tests/Reception.command` and `Tests/ReviewSample.command` check live source matching and review analysis. `python3 Tests/Consensus.py /ruta/Neko.app` checks the signed executable's numerical engine, including missing sources, ties and rounding.
 - `Tests/Leaderboard.command` checks live AniList responses and query validation.
 - `node --test Tests/Scoreboard.test.cjs` checks questions, references and turn recovery.
-- `python3 -B Tests/MikaScenarios/check.py --suite scores --directory /tmp/neko-notas-$(date +%s)` builds the app with a temporary profile and checks the conversation, buttons and visible scores in WebKit.
+- `node --test Tests/ProfileQueries.test.cjs Tests/Scenes.test.cjs` checks personal queries and the presentation of verified data.
 
 ## Set up with Mika
 
@@ -263,17 +263,17 @@ Press **⌘J**, ask “Una película de aventura sin terror”, click **Compare*
 
 ### How Mika makes decisions
 
-1. **Interpretation.** When AI is active and available, `mika.js` requests a new decision from Apple Intelligence for each chat turn. `Companion.swift` returns the intent, reasoning level and model. The Mac interprets profile and history data locally. Title analysis includes the public synopsis once the edition is identified. Input filtering and cancellation happen before processing a message.
-2. **Tools.** `Service/Director.swift` checks the plan against the original question and privacy settings. `curator.js` uses the catalog to calculate figures, rank scores and validate titles. Only an explicit command can save a title. Click the response label to see which model was used. If AI is off or fails, the app indicates catalog mode. When the local model is missing and online analysis is active, Mika can ask the server about eligible questions.
-3. **Adaptive views.** The server selects a presentation based on intent and eligible entries. `scenes.js` validates the data on the client and builds a view for profiles, searches, similar titles, comparisons, runtime, selections, individual entries, trends, saved items or progress. When nothing matches, you can edit the question. Models never generate executable code.
-4. **Online analysis.** Neko can expand eligible queries from the first session. The server automatically chooses an OpenAI or Anthropic model according to task, complexity and availability. You need neither registration nor API keys. If Apple Intelligence expressly refuses a request, Neko stops it from going any further.
+1. **Interpretation.** Every new online chat turn goes through Neko's server, including greetings and follow-ups. It selects OpenAI or Anthropic according to the task, complexity, available models and remaining budget. You can start as a guest without API keys. Click the provider label on a reply to see the model and the tools Mika used.
+2. **Tools.** `SecondOpinion.swift` checks the provider, model and response fields. `Service/Director.swift` and `curator.js` resolve references, validate title matches and use catalog data to calculate figures and rankings. Personal results come from the active profile. Only an explicit command can save a title.
+3. **Adaptive views.** Neko chooses a layout on the Mac based on intent and verified results. `scenes.js` builds cards, charts or lists from app data. Model output cannot supply executable HTML or issue commands.
+4. **When chat pauses.** If service access fails or an answer cannot be verified, Mika shows a temporary notice and keeps your typed question available. Depending on the issue, you can try again, check your quota or unlock the account. Choosing **Catalog only** turns off online chat and analysis for that profile. Select **Enable chat** to turn them back on. Apple Intelligence never takes over the conversation.
 
 ### Privacy and quota
 
-Use **⌘⇧P** to open **My profile → Mika and my privacy**. **Online analysis** is on by default. For on-device AI only, turn it off and leave **Use AI in Mika** on. The catalog remains available if the local model is incompatible or the online quota runs out.
+Use **⌘⇧P** to open **My profile → Mika and my privacy**. **Use AI in Mika** and **Chat and online analysis** start enabled. To retain local personalization while disabling online AI, turn off only **Chat and online analysis**. On supported Macs, Apple Intelligence can still assist with setup, Home, search and title analysis.
 
-- **Data sent.** Neko's server receives the eligible question from the current turn and the public entries it needs over TLS. The server and selected provider can read this content. Neko excludes personal credentials, previous conversations, favorites and viewing history from online analysis. Avoid including personal information in questions. [Privacy and retention details](Mika.md).
-- **Quota.** Guests have up to 8 analyses per installation each day. Linked accounts have up to 40 across all profiles and devices. The quota resets at midnight in Colombia. With online analysis enabled, you can check the balance and click **Refresh Mika quota**.
+- **Data sent.** Neko sends the current public question and up to four relevant public entries over TLS. The server and provider can read this content. For private actions such as opening your list, resuming a show or reviewing your tastes, only the action type goes into the prompt. Account authentication and quota checks happen separately. Conversation history, favorites and progress stay out of the prompt. Avoid entering personal information. [Privacy and retention details](Mika.md).
+- **Quota.** Guests have up to 8 analyses per installation each day. Linked accounts have up to 40 across all profiles and devices. The quota resets at midnight in Colombia. Each new online turn uses the shared analysis allowance, even if you repeat a question. A failed attempt can count once the server reserves capacity. Service limits can also pause chat before your balance reaches zero. Choose **Refresh Mika quota** to check the balance.
 - **Previous installations.** If **Delete old keys** appears, you can remove the local credentials earlier Neko versions used. This affects all profiles on the Mac. Online analysis keeps its configuration.
 
 ### Planning on the Mac
@@ -282,20 +282,22 @@ Neko launches `Contents/Helpers/NekoService` inside its signed bundle to handle 
 
 ### Verify Mika's orchestration
 
-From the project root, build with `./build.command` and test app decisions with `python3 Tests/Director.py dist/Neko.app`. The checks cover selection, reference resolution and layout without API calls. The [conversation test](Tests/MikaScenarios/README.md) runs chat in WebKit in production mode with a real catalog and Apple Intelligence. It uses isolated test profiles and requires no external credentials. Start QA sessions with `python3 Tests/MikaScenarios/check.py --directory ../mika-verificacion --suite all`.
+From the project root, build with `./build.command` and test app decisions with `python3 Tests/Director.py dist/Neko.app`. Run `Tests/SecondOpinion.command` for the bilingual provider contract and `Tests/Native.command` for WebKit boundary checks. These checks make no paid model requests.
+
+For a separate live check, `Tests/MikaLive.command --live` sends **five billable requests** through Neko's production service using a temporary guest identity. It covers identification, a private list request, analysis and comparison across Spanish and English. It consumes production quota and budget. The service selects the provider for each turn.
 
 “Guarda la segunda en mi lista” requires an unambiguous reference. Neko resolves it against the numbered choices and checks whether the title is already saved. The model's interpretation cannot execute this action.
 
 ### Check online analysis
 
 1. Open **My profile → Mika and my privacy** and check the guest quota. With a linked account, verify that both Mac and iPhone show the same quota after selecting **Refresh Mika quota**.
-2. Request analysis of a public entry. Check the response label and reopen the same entry. Reusing the result avoids another model call.
-3. Disable **Online analysis** and ask a new question about your list. Check that the catalog and any available local analysis still work.
+2. Ask a public question and click the provider label to check which model answered. Repeat the question after the first answer arrives. A new chat turn requests a fresh response. Reopening a saved turn or changing its layout uses the existing result.
+3. Turn off **Chat and online analysis** and check the **Catalog only** label. Search for a title and open your list. Choose **Enable chat** when you want online answers again.
 4. To check server controls, install dependencies and run `npm --prefix Deploy run api:test`. Contract tests do not measure model availability. See the [Mika operations guide](Deploy/Mika.md) for service checks and the [index guide](Tools/README.md) for catalog validation.
 
 ### Separate local regression tests
 
-`node --test Tests/*.test.cjs Tools/editorial.test.mjs` includes privacy, continuity and card checks. `Tests/Reason.command` checks question and answer validation. `Tests/Episode.command` rejects incorrect episodes and editions, identified previews and future dates. `Tests/Panel/run.sh` verifies file reading and local responses without credentials. External provider tests run separately on the server.
+`node --test Tests/*.test.cjs Tools/editorial.test.mjs` includes privacy, continuity and card checks. `Tests/Reason.command` checks question and answer validation. `Tests/Episode.command` rejects incorrect episodes and editions, identified previews and future dates. `Tests/Panel/run.sh` verifies file reading and local responses without credentials.
 
 ## Recommendations, analysis and video
 
@@ -324,13 +326,13 @@ Each profile keeps separate data under the current macOS user. [Sync your profil
 - Activity counts titles in My List, completed episodes and movies, titles in progress and likes. It uses available history, including compacted episodes. A series can have watched episodes and still be in progress. Statistics and Mika exclude 18+ entries. Playback settings and general library behavior stay unchanged.
 - Choose genres and use **Like** or **Not interested** on title pages or Mika cards. Each set keeps up to 200 recent choices. Review and remove them in **My profile**. Dismissing a title removes it from recommendations. It remains available in search and My List. The personalized row appears on Home when there are matches.
 - **⌘J** opens Mika. Try “Algo como Naruto”, “Solo películas”, “Otra de menos de dos horas”, “Busca Frieren”, “Analiza mis gustos” or “¿Qué puedo seguir viendo?”. Each turn displays up to four matches. Click a cover or title to open its page. **More like this** uses that entry as the reference.
-- In **Mika and my privacy**, independently disable learning from My List and progress, AI use, online analysis and conversation storage. All four controls start enabled on new profiles. Turning off learning preserves explicit choices. Chat saves the last 12 exchanges per profile. Disable storage to delete that copy and switch to a temporary session that clears when the panel closes. Clearing chat and clearing progress are separate actions.
-- Inference uses [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) on compatible systems running macOS 26 or later with Apple Intelligence available in Spanish. When the model is missing or an error occurs, commands, analysis and local ranking still work in catalog mode. Each response bar identifies the mode used. No keys are required.
-- Apple Intelligence receives the question on the Mac with brief profile and conversation context. If online analysis is active, Mika can automatically send an eligible question and necessary public references to Neko's server. Neko omits history and profile data. For search, catalog sources may receive a title, genre or format filters and entry IDs. The app rejects some patterns of sensitive information before processing the message. Avoid typing personal information in the chat. Generated answers can be wrong. Results reflect a sample of the catalog. Neko checks video availability at playback time.
+- In **Mika and my privacy**, adjust learning from My List and progress, AI use, online chat and conversation storage separately. All four controls start enabled on new profiles. Turning off learning preserves explicit choices. Chat saves the last 12 exchanges per profile. Disable storage to delete that copy and switch to a temporary session that clears when the panel closes. Clearing chat and clearing progress are separate actions.
+- On supported Macs, [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) help with local tasks. Chat works through Neko's server even when Apple Intelligence is unavailable. An Apple Intelligence label in an older saved conversation identifies the model used at the time.
+- For [online chat](#privacy-and-quota), Neko limits what it sends to the provider. For catalog search, sources may receive a title, genre or format filters and entry IDs. Avoid typing personal information. Generated answers can be wrong. Results reflect a sample of the catalog. Neko checks video availability at playback time.
 
 ### How personalization works
 
-`ProfileStore.swift` separates preferences by stable identifier. `Browser.swift` rejects messages from old sessions. `Companion.swift` uses an ephemeral session and [structured generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation). The model proposes intent and filters. Generated text cannot create entries, execute commands or choose video URLs. `curator.js` queries existing sources, validates matches and cancels pending results when you switch profiles. `studio.js` displays controls and conversations.
+`ProfileStore.swift` separates preferences by stable identifier. `Browser.swift` rejects messages from old sessions. `Companion.swift` uses an ephemeral session and [structured generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation). Local tools can suggest filters and preferences. The separate `secondOpinion` bridge handles online chat. Generated text cannot create entries, execute commands or choose video URLs. `curator.js` queries existing sources, validates matches and cancels pending results when you switch profiles. `studio.js` displays controls and conversations.
 
 `taste.js` applies explicit weights. A selected genre contributes 8 points. Only one signal counts per title, in priority order from Like (6) to My List (3) to history (up to 3 according to progress and age). Ranking also considers the studio, relationship to the reference entry and diversity. It excludes known upcoming releases and requires verifiable runtime when you set a time limit. The app recalculates preferences from activity and lets you correct them. It never trains a model on your library.
 

@@ -198,7 +198,7 @@ test('The snapshot keeps model totals distinct and limits names to approved engi
 })
 test('Mika outcomes classify one validated request without exposing provider or prompt fields',()=>{
   for(const [task,name] of Object.entries({
-    identify:'aiIdentify',reason:'aiReason',editorial:'aiEditorial',episode:'aiEpisode'
+    identify:'aiIdentify',reason:'aiReason',dialogue:'aiReason',editorial:'aiEditorial',episode:'aiEpisode'
   })){
     assert.deepEqual(mikaEvents(task,{cached:true,line:'private'}),[name,'aiAnswered','aiCached'])
     assert.ok(validBatch(mikaEvents(task,{cached:true}),1))

@@ -90,7 +90,9 @@ async function requestModel(ctx,env,user,prepared){
     }catch(e){code=e.code||'response';usage=e.usage}
     const retry=retryable.has(code)
     const choices=predictions.filter(c=>c.provider!==provider)
-    const next=attempt===0&&retry&&!usage&&choices.length&&Date.now()-start<=5500?{user,choices,estimate}:null
+    const malformed=prepared.task==='dialogue'&&code==='malformed'&&!!usage
+    const next=attempt===0&&(retry&&!usage||malformed)&&choices.length&&Date.now()-start<=5500?
+      {user,choices,estimate,malformed}:null
     grant=await meter(env).finish(grant.ticket,usage||null,!!code,retry?(code==='denied'?600:60):0,next)
     if(result)return result
     if(code==='unsupported')return {error:code}
@@ -109,7 +111,8 @@ export class MikaRoom extends DurableObject{
   }
   async answer(user,hash,prepared){
     for(const [key,entry] of this.recent)if(entry.until<=now())this.recent.delete(key)
-    const hit=this.recent.get(hash)
+    const reusable=prepared.task!=='dialogue'
+    const hit=reusable&&this.recent.get(hash)
     const running=this.jobs.get(hash)
     // Cache hits and duplicate callers skip reserve. Explicit pauses and zero
     // limits still apply, without consuming a second allowance for a hit.
@@ -125,6 +128,7 @@ export class MikaRoom extends DurableObject{
     try{
       const result=await job
       if(result.error)return result
+      if(!reusable)return {...result,cached:false}
       const ttl=prepared.task==='editorial'||prepared.task==='episode'?1800:300
       if(this.recent.size>=24)this.recent.delete(this.recent.keys().next().value)
       this.recent.set(hash,{until:now()+ttl,value:result})

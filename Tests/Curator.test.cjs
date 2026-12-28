@@ -1,6 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 require('../Resources/taste.js')
+require('../Resources/mika.js')
 require('../Resources/curator.js')
 
 const anime=(title,genres,extra={})=>({
@@ -19,6 +20,13 @@ const turns=items=>[{question:'Recomiéndame algo',answer:'Prueba estas opciones
 const pack=({slug,source,title,number})=>({slug,source,title,number})
 const titles=turn=>turn.items.map(row=>row.item.title)
 const valid=row=>!!row?.slug
+
+// Unit fixtures cover the native bridge contract. Live provider verification is separate.
+const reply=(intent,line='Estas son las opciones.',query='',titles=[])=>({
+  managed:true,http:200,provider:'anthropic',model:'claude-haiku-5-5',cached:false,
+  tokensIn:245,tokensOut:32,line,intent,query,titles
+})
+const privateCall=hint=>({channel:'secondOpinion',input:{mode:'dialogue',provider:'mika',question:'',evidence:[],hint}})
 
 // Profiles share a test catalog. Each instance owns its preferences and messages.
 function fixture({home=[east,west,river,lost],remote=[],series,model,radar,direct,availability='available'}={}){
@@ -43,7 +51,8 @@ function fixture({home=[east,west,river,lost],remote=[],series,model,radar,direc
       call:async(channel,json)=>{
         const input=JSON.parse(json)
         calls.push({channel,input})
-        return JSON.stringify(model?await model(input):{intent:'recommend',reply:'Según tu selección.'})
+        if(channel==='knowledge')return JSON.stringify({items:[]})
+        return JSON.stringify(model?await model(input):reply(input.hint))
       }
     })
     const ask=(message,history=state.conversation,live=()=>true)=>brain.ask(message,history,live,()=>{})
@@ -62,44 +71,85 @@ test('Shared catalog profiles keep preferences, context and suggestions separate
   assert.ok(first.ai&&second.ai)
   assert.equal(titles(first)[0],east.title)
   assert.equal(titles(second)[0],west.title)
-  assert.deepEqual(calls.map(row=>row.channel),['companion','companion'])
-  assert.deepEqual(calls[0].input.options,[west.title])
-  assert.deepEqual(calls[1].input.options,[])
-  assert.equal(calls[1].input.previous,'')
-  assert.ok(calls[0].input.tastes.includes('Océano'))
-  assert.ok(calls[1].input.tastes.includes('Aurora'))
-  assert.doesNotMatch(JSON.stringify(calls[0]),/Aurora/)
-  assert.doesNotMatch(JSON.stringify(calls[1]),/Océano/)
+  assert.deepEqual(calls,[privateCall('recommend'),privateCall('recommend')])
+  assert.equal(first.engine,'online')
+  assert.equal(second.routing.redacted,true)
 })
 test('The model gets only eligible recent titles without covers or full turn text',async()=>{
   const {open,calls}=fixture()
   const history=[...turns([lost]),...turns([privateRows[0],river,...privateRows.slice(1),east])]
   history[1].question='Una de aventura'
   history[1].answer='Detalle que no se debe enviar al modelo'
-  await open().ask('¿Qué me recomiendas para hoy?',history)
+  await open().ask('Compara estas opciones',history)
   const {input}=calls[0]
-  assert.deepEqual(input.options,[river.title,east.title])
-  assert.equal(input.previous,'Una de aventura')
-  assert.doesNotMatch(JSON.stringify(input),/Privado|Detalle que no|Extramuros/)
+  assert.deepEqual(input.evidence,[river,east].map(({title,genres,year})=>({title,genres,year})))
+  assert.equal(input.question,'Compara estas opciones')
+  assert.doesNotMatch(JSON.stringify(input),/Privado|Detalle que no|Extramuros|Una de aventura|slug|source|cover/)
 })
-test('Catalog queries work with AI disabled or unavailable',async()=>{
-  for(const [assistantAI,availability] of [[false,'available'],[true,'unsupported'],[true,'disabled'],[true,'downloading']]){
-    const {open,calls}=fixture({availability})
-    const turn=await open({assistantAI}).ask('Una película de aventura sin terror')
+test('Catalog queries stay local when the user disables the assistant or online analysis',async()=>{
+  for(const settings of [{assistantAI:false},{assistantCloud:false},{assistantAI:false,assistantCloud:false}]){
+    const {open,calls}=fixture()
+    const turn=await open(settings).ask('Una película de aventura sin terror')
     assert.equal(turn.ai,false)
+    assert.equal(turn.engine,'catalog')
     assert.deepEqual(titles(turn),[river.title])
     assert.equal(calls.length,0)
   }
 })
-test('Model failures preserve constraints and real cards',async()=>{
-  const {open}=fixture({model(){throw Error('Unavailable')}})
-  const turn=await open().ask('Una película de aventura sin terror para desconectar')
-  assert.equal(turn.ai,false)
-  assert.deepEqual(titles(turn),[river.title])
-  assert.ok(turn.answer.length>0)
+test('Online dialogue uses a managed provider regardless of Apple Intelligence availability',async()=>{
+  for(const availability of ['available','unsupported','disabled','downloading']){
+    const {open,calls}=fixture({availability})
+    const question='Una película de aventura sin terror'
+    const turn=await open().ask(question)
+    assert.equal(turn.ai,true)
+    assert.equal(turn.engine,'online')
+    assert.equal(turn.routing.version,'claude-haiku-5-5')
+    assert.deepEqual(titles(turn),[river.title])
+    assert.deepEqual(calls,[{channel:'secondOpinion',input:{mode:'dialogue',provider:'mika',hint:'recommend',question,evidence:[]}}])
+  }
+})
+test('A conceptual question shows managed prose directly and preserves the model attribution',async()=>{
+  const line='El ritmo se construye con silencios y el contraste entre escenas largas y cortes breves.'
+  const {open,calls}=fixture({model:()=>({...reply('analysis',line),provider:'openai',model:'gpt-5.4-mini'})})
+  const question='¿Qué significa el ritmo narrativo en el anime?'
+  const result=await open().ask(question)
+  assert.equal(result.answer,line)
+  assert.equal(result.routing.used,'openai')
+  assert.equal(result.routing.version,'gpt-5.4-mini')
+  assert.equal(result.layout,'empty')
+  assert.deepEqual(titles(result),[])
+  assert.deepEqual(calls.filter(call=>call.channel!=='knowledge'),
+    [{channel:'secondOpinion',input:{mode:'dialogue',provider:'mika',hint:'analysis',question,evidence:[]}}])
+  const restored=open({conversation:[result]}).state.conversation[0]
+  assert.equal(restored.engine,'online')
+  assert.equal(restored.routing.version,'gpt-5.4-mini')
+})
+test('Private requests reject attempts to redirect the action or name a title',async()=>{
+  for(const response of [reply('search','Estas son las opciones.','Bruma'),reply('saved','Estas son las opciones.','',['Luz'])]){
+    const {open,calls,pages}=fixture({model:()=>response})
+    const result=await open({saved:[west]}).ask('Mi lista')
+    assert.equal(result.transient,true)
+    assert.deepEqual(titles(result),[])
+    assert.deepEqual(calls,[privateCall('saved')])
+    assert.deepEqual(pages,[])
+  }
+})
+test('Online failures stay transient without silently answering from the catalog or Apple',async()=>{
+  for(const [model,code] of [[()=>{throw Error('Unavailable')},'failed'],[()=>({code:'quota'}),'quota'],
+    [()=>({...reply('recommend'),managed:false}),'failed'],[()=>({...reply('recommend'),provider:'apple'}),'failed']]){
+    const {open,calls,pages,writes}=fixture({model})
+    const turn=await open().ask('Una película de aventura sin terror para desconectar')
+    assert.equal(turn.transient,true)
+    assert.equal(turn.routing.cloud,code)
+    assert.equal(turn.engine,'catalog')
+    assert.deepEqual(titles(turn),[])
+    assert.ok(turn.answer.length>0)
+    assert.equal(calls.length,1)
+    assert.deepEqual([pages,writes],[[],[]])
+  }
 })
 test('Title searches use requested names and recommendations send only catalog filters',async()=>{
-  const {open,pages}=fixture({home:[],remote:[east,west,river,lost],model:input=>({intent:'search',query:input.message})})
+  const {open,pages}=fixture({home:[],remote:[east,west,river,lost]})
   const {ask}=open()
   const search=await ask('Busca Bruma en Neko')
   const picks=await ask('Recomiéndame una película de aventura sin terror')
@@ -109,7 +159,7 @@ test('Title searches use requested names and recommendations send only catalog f
 })
 test('Model inventions and open-ended requests cannot become title queries',async()=>{
   for(const literal of ['Luz','aventura','https://ajeno.invalid']){
-    const {open,pages}=fixture({model:()=>({intent:'search',query:literal})})
+    const {open,pages}=fixture({model:()=>reply('search','Estas son las opciones.',literal)})
     await open().ask('Quiero una película de aventura para relajarme')
     assert.ok(pages.every(({params})=>!params.q))
   }
@@ -119,10 +169,10 @@ test('Temporary chats support follow-ups without saving or restoring threads',as
   const {state,ask}=open({rememberChat:false,conversation:turns([west])})
   assert.deepEqual(state.conversation,[])
   const first=await ask('Busca Bruma')
-  assert.equal(calls.length,0)
+  assert.equal(calls.length,1)
   await ask('¿Cuál me recomiendas?',[first])
-  assert.equal(calls[0].input.previous,'Busca Bruma')
-  assert.deepEqual(calls[0].input.options,[east.title])
+  assert.equal(calls.length,2)
+  assert.doesNotMatch(JSON.stringify(calls[1]),/Busca Bruma|previous|options/)
   assert.deepEqual(state.conversation,[])
   assert.equal(writes.length,0)
 })
@@ -180,7 +230,7 @@ test('Profile switches discard pending detail responses without saving',async()=
   assert.equal(await pending,undefined)
   assert.deepEqual(row.genres,[])
   assert.equal(writes.length,0)
-  assert.equal(calls.length,0)
+  assert.deepEqual(calls,[privateCall('recommend')])
   assert.equal(current.brain.top()[0].title,west.title)
 })
 
@@ -190,9 +240,10 @@ test('Disabling history keeps past episodes out of learning and enrichment',asyn
   const {ask}=open({remember:false,history:[watched]})
   const turn=await ask('Analiza mis gustos')
   assert.doesNotMatch(turn.answer,/Historial oculto/)
-  assert.equal(calls.length,0)
+  assert.deepEqual(calls,[privateCall('taste')])
   await ask('¿Qué veo?')
-  assert.deepEqual(calls[0].input.tastes,[])
+  assert.equal(calls.length,2)
+  assert.doesNotMatch(JSON.stringify(calls),/Historial oculto|tastes|history/)
   assert.deepEqual([requests,writes],[[],[]])
 })
 test('A profile change before search invalidates the model response',async()=>{
@@ -204,8 +255,22 @@ test('A profile change before search invalidates the model response',async()=>{
   const pending=current.ask('¿Qué me recomiendas para hoy?',[],()=>live)
   await ready
   live=false
-  release({intent:'search',query:'Luz'})
+  release(reply('search','Estas son las opciones.','Luz'))
   assert.equal(await pending,undefined)
+  assert.deepEqual([pages,writes],[[],[]])
+})
+test('Revoking consent during an online turn discards the response before catalog access',async()=>{
+  let release,start
+  const ready=new Promise(done=>{start=done})
+  const blocked=new Promise(done=>{release=done})
+  const {open,calls,pages,writes}=fixture({model:()=>{start();return blocked}})
+  const current=open()
+  const pending=current.ask('Busca Bruma')
+  await ready
+  current.state.assistantCloud=false
+  release(reply('search','Estas son las opciones.','Bruma'))
+  assert.equal(await pending,undefined)
+  assert.equal(calls.length,1)
   assert.deepEqual([pages,writes],[[],[]])
 })
 
@@ -218,7 +283,7 @@ test('Similar titles keep the rated card without searching the button label',asy
   assert.equal(pick.plan.query,seed.title)
   assert.deepEqual(titles(pick),[east.title])
   assert.ok(pages.every(row=>!row.params.q))
-  assert.deepEqual(calls,[])
+  assert.deepEqual(calls,[privateCall('similar')])
 })
 test('Favorite genre questions do not trigger comparisons',async()=>{
   const {open}=fixture()
@@ -229,54 +294,67 @@ test('Favorite genre questions do not trigger comparisons',async()=>{
   assert.match(turn.answer,/Bruma/)
   assert.doesNotMatch(turn.answer,/Luz/)
 })
-test('Specific queries skip inference and store only view criteria',async()=>{
+test('Specific online queries consult the provider once and store only view criteria and attribution',async()=>{
   const {open,calls}=fixture()
   const {ask}=open({genres:['Aventura'],avoidGenres:['Terror'],preferredFormat:'movie'})
   for(const msg of ['Busca Bruma','Algo como Luz','¿Qué tengo en mi lista?','Continuar','Una película de aventura sin terror','¿Qué está en tendencia?']){
-    assert.equal(NekoCurator.needsModel(msg),false,msg)
+    const before=calls.length
+    const turn=await ask(msg)
+    assert.equal(calls.length,before+1,msg)
+    assert.equal(calls.at(-1).channel,'secondOpinion',msg)
+    assert.equal(turn.ai,true,msg)
   }
+  assert.deepEqual(calls.slice(2,4),[privateCall('saved'),privateCall('continue')])
   const prefs=await ask('Analiza mis gustos')
   assert.equal(prefs.layout,'taste')
   assert.ok(prefs.criteria.genres.includes('Aventura'))
   const short=await ask('Una película de aventura sin terror de menos de 120 minutos')
   assert.equal(short.layout,'time')
   assert.deepEqual(titles(short),[river.title])
-  assert.equal(calls.length,0)
-  assert.equal(NekoCurator.needsModel('Me siento triste y quiero una película'),true)
+  assert.equal(calls.length,8)
+  assert.deepEqual(calls[6],privateCall('taste'))
   const restored=open({conversation:[prefs,short]}).state.conversation
   assert.deepEqual(restored[0].criteria,prefs.criteria)
   assert.equal(restored[1].layout,'time')
+  assert.equal(restored[1].engine,'online')
+  assert.equal(restored[1].routing.used,'anthropic')
+  assert.doesNotMatch(JSON.stringify(restored[1].routing),/tokens|evidence|question|hint/)
 })
 test('Comparisons retain alternatives and reject invented titles',async()=>{
-  for(const [reply,chosen,ai] of [['Vería Luz.',1,true],['Empezaría por Piratas.',0,false]]){
-    const {open,calls}=fixture({model:()=>({intent:'chat',reply})})
-    const result=await open().ask('¿Cuál de estas opciones me recomiendas?',turns([east,west,privateRows[0]]))
+  for(const [line,chosen] of [['Vería Luz.',1],['Empezaría por Piratas.',0]]){
+    const {open,calls}=fixture({model:()=>reply('compare',line)})
+    const result=await open().ask('Compara estas opciones',turns([east,west,privateRows[0]]))
     assert.deepEqual(titles(result),[east.title,west.title])
-    assert.equal(result.ai,ai)
+    assert.equal(result.ai,true)
     assert.equal(result.layout,'compare')
     assert.equal(result.selected,chosen)
     assert.doesNotMatch(result.answer,/Piratas|Privado/)
+    assert.match(result.answer,chosen===1?/Luz/:/Bruma/)
     assert.equal(calls.length,1)
     const saved=open({conversation:[result]}).state.conversation[0]
     assert.equal(saved.layout,'compare')
     assert.equal(saved.selected,chosen)
   }
 })
-test('Known runtimes compare locally without model calls',async()=>{
+test('Known runtimes compare locally after a single provider consultation',async()=>{
   const {open,calls}=fixture()
   const brief=anime('Faro',['Aventura'],{type:'Película',runtime:'20 min'})
   const opts=turns([river,brief,east])
   const {ask}=open()
   const general=await ask('Compara estas opciones',opts)
   assert.equal(general.selected,0)
-  assert.match(general.answer,/Faro.*20 min/)
+  assert.equal(general.routing.intent,'compare')
   const quick=await ask('¿Cuál de estas dura menos?',opts)
   assert.equal(quick.selected,1)
   assert.match(quick.answer,/Faro.*20 min/)
-  assert.equal(calls.length,0)
+  const offline=await open({assistantCloud:false}).ask('Compara estas opciones',opts)
+  assert.equal(offline.selected,0)
+  assert.match(offline.answer,/Faro.*20 min/)
+  assert.equal(calls.length,2)
+  assert.ok(calls.every(({channel})=>channel==='secondOpinion'))
 })
 test('Rest requests respect profile exclusions',async()=>{
-  const {open}=fixture({model:()=>({intent:'recommend',genres:['Acción']})})
+  const {open}=fixture({model:()=>reply('recommend','Estas son las opciones.','Series de acción')})
   const q='Quiero algo para desconectar después de un día largo'
   assert.equal(titles(await open().ask(q))[0],'Luz')
   assert.ok(!titles(await open({avoidGenres:['Comedia']}).ask(q)).includes('Luz'))
@@ -292,19 +370,20 @@ test('Accidentally pasted keys stop before search, inference or restoration',asy
   assert.deepEqual([calls,pages],[[],[]])
 })
 test('Genre comparisons prioritize explicit requests over inference',async()=>{
-  const {open}=fixture({model:()=>({intent:'chat',genres:['Misterio'],reply:'Vería Bruma.'})})
+  const {open}=fixture({model:()=>reply('compare','Vería Bruma.')})
   const compare=await open().ask('¿Cuál de estas es comedia?',turns([east,west]))
   assert.equal(compare.selected,1)
   assert.match(compare.answer,/Luz/)
 })
 test('Unverifiable comparisons declare no winner',async()=>{
-  const {open}=fixture({model:()=>({intent:'recommend',genres:['Terror']})})
+  const {open}=fixture({model:()=>reply('compare','Vería Bruma.')})
   const {ask}=open()
   const filtered=await ask('¿Cuál de estas puedo ver sin terror?',turns([lost,river]))
   assert.equal(filtered.selected,1)
   for(const q of ['¿Cuál de estas es de terror?','¿Cuál de estas dura menos?']){
     const turn=await ask(q,turns([east,west]))
     assert.equal(turn.unmatched,true)
+    assert.doesNotMatch(turn.answer,/Vería Bruma/)
     assert.equal(turn.items.length,2)
     assert.equal(open({conversation:[turn]}).state.conversation[0].unmatched,true)
   }
@@ -334,14 +413,13 @@ test('Home and For You share a verified starting point and respond to preference
   t.after(()=>{globalThis.NekoStarters=before})
   globalThis.NekoStarters={rows:()=>rows}
   const {open,pages,calls,requests}=fixture({home:[west]})
-  const {brain,state,ask}=open({genres:['Aventura'],avoidGenres:['Terror']})
+  const {brain,state,ask}=open({genres:['Aventura'],avoidGenres:['Terror'],assistantCloud:false})
   const first=brain.top()
   assert.equal(first.length,4)
   assert.ok(first.every(row=>row.recommendationReason.includes('aventura')&&!row.number))
   const reply=await ask('Recomiéndame algo según mis gustos')
   assert.deepEqual(titles(reply),first.map(x=>x.title))
   for(const phrase of ['Para mí','Recomiéndame algo para mí','Sugiereme algo para mi','Algo para mí']){
-    assert.equal(NekoCurator.needsModel(phrase),false,phrase)
     assert.deepEqual(titles(await ask(phrase)),first.map(x=>x.title),phrase)
   }
   assert.match(reply.answer,/Montaña/)
@@ -426,7 +504,7 @@ test('Refreshing For You retains genres and allows new families',async()=>{
   const originals=Array.from({length:8},(_,i)=>anime('Rincón '+(i+20),['Romance']))
   const sequel=anime('Rincón 20 2nd Season',['Romance'])
   const {open,pages,calls}=fixture({home:[west,...originals,sequel]})
-  const {ask}=open({genres:['Romance']})
+  const {ask}=open({genres:['Romance'],assistantAI:false})
   const first=await ask('Recomiéndame algo según mis gustos')
   const second=await ask('¿Más opciones?',[first])
   assert.equal(first.items.length,4)
@@ -471,4 +549,25 @@ test('Profile switches discard pending synopsis responses',async()=>{
   globalThis.Catalog.list=async()=>{current=false;return {items:[{...west,summary:'Se pierde en el metro.'}]}}
   const result=await open().ask('¿De qué va la segunda?',turns([east,west]),()=>current)
   assert.equal(result,undefined)
+})
+test('A follow-up comparison cannot turn private results into public evidence',async()=>{
+  for(const route of ['saved','continue','profile','taste','save','recap']){
+    const {open,calls}=fixture()
+    const history=turns([east,west])
+    history[0].route=route
+    const result=await open().ask('Compara estas opciones',history)
+    assert.deepEqual(calls,[privateCall('compare')])
+    assert.equal(result.routing.redacted,true)
+    assert.deepEqual(titles(result),[east.title,west.title])
+  }
+})
+test('A suggested title must match a real edition and pass profile exclusions',async t=>{
+  const prior=globalThis.NekoExplore
+  t.after(()=>{globalThis.NekoExplore=prior})
+  const wanted=anime('Cordillera',['Aventura'])
+  const lookup=new Map([[wanted.title,[wanted]],[lost.title,[lost]]])
+  globalThis.NekoExplore={lookupTitle:title=>lookup.get(title)||[]}
+  const {open}=fixture({home:[river],model:()=>reply('recommend','Prueba Cordillera.','',[wanted.title,lost.title,'Invención'])})
+  const result=await open({avoidGenres:['Terror']}).ask('Recomiéndame una serie de aventura')
+  assert.deepEqual(titles(result),[wanted.title])
 })

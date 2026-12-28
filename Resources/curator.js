@@ -4,6 +4,11 @@
   const taste=NekoTaste
   const general=taste.allowed
   const clean=s=>String(s||'').trim().slice(0,120)
+  const titleKey=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+  const exactTitle=(item,title)=>{
+    const key=titleKey(title)
+    return !!key&&[item.title,item.originalTitle,...[item.aliases,item.synonyms].filter(Array.isArray).flat()].some(t=>titleKey(t)===key)
+  }
   const pool=data=>['gallery','top','featured','recent','latest','ovas','donghua'].flatMap(key=>data?.[key]||[]).filter(general)
   function limit(promise,time,otherwise){
     let timer
@@ -21,7 +26,6 @@
   const repeatProfile=/^[¿¡\s]*(?:y |dame |quiero )?(?:otr[oa]s?|m[aá]s|algo m[aá]s)(?: (?:opciones|propuestas|para m[ií]))?[!?.,\s]*$/i
   const comparison=message=>byLength(message)||/\b(?:compara\w*|cu[aá]l(?:es)? (?:de|me|es|te|prefieres|recomiendas|elijo|veo|ver)|entre (?:esas|estas|las|los|estos|esos))\b/i.test(message)
   const byLength=message=>/\b(?:m[aá]s cort[ao]|dura menos|menor duraci[oó]n|menos tiempo|termin[ao] antes)\b/i.test(message)
-  const onlyCompare=message=>byLength(message)||/^[¿¡ ]*compara(?:me|r)?(?: estas?| las| los| estos| opciones| alternativas| t[ií]tulos| pel[ií]culas| series| entre| s[ií])*\s*[!?.]*$/i.test(message)
   function preference(message,plan,state){
     if(plan.query||plan.trending||!['recommend','chat'].includes(plan.intent))return []
     const q=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -31,20 +35,17 @@
       /\b(?:llorar|lagrimas)\b/.test(q)?['Drama']:[]
     return tags.filter(g=>!plan.avoid.includes(g)&&!state.avoidGenres?.includes(g))
   }
-  function needsModel(message,plan=taste.plan(message),options=0){
-    const fact=globalThis.NekoFacts?.parse(message)
-    if(fact&&!fact.semantic)return false
-    if(globalThis.NekoScoreboard?.parse(message)||taste.privateMessage(message)||['search','similar','saved','continue','taste'].includes(plan.intent)||trending(message))return false
-    if(options&&comparison(message))return !onlyCompare(message)
-    if(plan.intent==='recommend'&&(byProfile(message)||openPrompt(message)&&/para m[ií]/i.test(message)))return false
-    if(/\b(?:siento|[aá]nimo|necesito|cansad[oa]|relajar\w*|desconectar|emocion\w*|pensar|tranquil\w*|sutil|intens[oa]|sorprend\w*|estoy|llorar|re[ií]r|prefiero|quiero sentir|final feliz|para cuando|para un d[ií]a)\b/i.test(message))return true
-    return !(plan.genres.length||plan.avoid.length||plan.sports?.length||plan.avoidSports?.length||plan.minutes||plan.format!=='any'||taste.subjects({summary:message}).length)
-  }
   function criteria(data){
     const safe=(list,fn)=>[...new Set((Array.isArray(list)?list:[]).map(fn).filter(Boolean))].slice(0,5)
     return {genres:safe(data.genres,taste.genre),avoid:safe(data.avoid,taste.genre),
       themes:safe(data.themes,t=>taste.themes.includes(t)&&t),
       format:['movie','series'].includes(data.format)?data.format:'any'}
+  }
+  function restoredEngine(turn){
+    if(['dialogue','episode'].includes(turn.routing?.status)){
+      return globalThis.NekoMika?.record(turn.routing)?.managed?'online':'catalog'
+    }
+    return turn.engine==='apple'||turn.ai?'apple':'catalog'
   }
   function stateFrom(source,valid){
     const items=key=>Array.isArray(source[key])?source[key].filter(row=>valid(row)&&general(row)).slice(0,200):[]
@@ -56,7 +57,7 @@
       preferredFormat:['series','movie'].includes(source.preferredFormat)?source.preferredFormat:'any',
       learning:source.learning!==false,assistantAI:source.assistantAI!==false,assistantCloud:source.assistantCloud!==false,rememberChat:source.rememberChat!==false,
       conversation:source.rememberChat===false||!Array.isArray(source.conversation)?[]:source.conversation.slice(-12)
-        .filter(turn=>turn&&typeof turn.question==='string'&&!taste.privateMessage(turn.question)&&typeof turn.answer==='string').map(turn=>({
+        .filter(turn=>turn&&typeof turn.question==='string'&&!taste.privateMessage(turn.question)&&!turn.transient&&typeof turn.answer==='string').map(turn=>({
           question:turn.question.slice(0,420),answer:turn.answer.slice(0,1000),ai:turn.ai===true,
           items:(Array.isArray(turn.items)?turn.items:[]).filter(row=>row?.item?.source==='index'?
             (turn.layout==='facts'||turn.route==='identify')&&globalThis.NekoFacts?.validIndex(row.item):valid(row?.item)&&general(row?.item)).slice(0,4),
@@ -68,7 +69,7 @@
           ratings:turn.layout==='ratings'?globalThis.NekoScoreboard?.restore(turn.ratings,valid):undefined,
           facts:turn.layout==='facts'?globalThis.NekoFacts?.restore(turn.facts):undefined,
           layout:['facts','ratings','compare','time','trending','taste','recommend','focus','continue','similar','search','saved','empty'].includes(turn.layout)?turn.layout:undefined,
-          engine:turn.engine==='apple'||turn.ai?'apple':'catalog',orchestrated:turn.orchestrated===true,
+          engine:restoredEngine(turn),orchestrated:turn.orchestrated===true,
           routing:globalThis.NekoMika?.record(turn.routing),
           premises:Array.isArray(turn.premises)?turn.premises.slice(0,3).map(clean):undefined,
           insight:turn.routing?.version&&typeof turn.insight==='string'?turn.insight.slice(0,600):undefined,
@@ -95,13 +96,6 @@
     }else if(!clear&&['saved','taste','continue','recommend'].includes(model.intent)){
       if(local.intent==='chat')result.intent=model.intent
     }
-    if(['recommend','similar'].includes(result.intent)){
-      const canon=arr=>[...new Set((Array.isArray(arr)?arr:[]).map(taste.genre).filter(Boolean))].slice(0,2)
-      if(!result.avoid.length)result.avoid=canon(model.avoid).filter(g=>!local.genres.includes(g))
-      if(!result.genres.length&&!result.query&&!result.avoid.length)result.genres=canon(model.genres).slice(0,1)
-      if(!local.bothFormats&&result.format==='any'&&['series','movie'].includes(model.format))result.format=model.format
-      if(!result.minutes&&Number.isInteger(model.minutes)&&model.minutes>0&&model.minutes<360&&/\d/.test(message))result.minutes=model.minutes
-    }
     return result
   }
   function create({state,pack,persist,data,call,continuing,radar,knowledge,direct,saveSelection}){
@@ -111,7 +105,7 @@
       return radar?radar.decorate(card):card
     }
     const all=()=>[...discoveries,...pool(data())].map(decor)
-    const available=()=>globalThis.companionStatus==='available'&&state.assistantAI
+    const available=()=>state.assistantAI&&state.assistantCloud!==false
     const personal=(profile=state)=>['movie','series'].includes(profile.preferredFormat)||profile.genres.length||profile.likes.length||profile.learning&&(profile.saved.length||profile.remember&&profile.history.length)
     const starterRows=()=>(globalThis.NekoStarters?.rows?.()||[]).filter(row=>general(row)&&!row.hidden&&!taste.upcoming(row))
     const starters=()=>starterRows().map(decor)
@@ -194,7 +188,7 @@
       const page=await limit(Catalog.list(params,'anime'),5000,null)
       return (page?.items||[]).filter(general)
     }
-    async function candidates(plan,analysis,live,reference,message){
+    async function candidates(plan,analysis,live,reference,message,proposals=[]){
       if(plan.intent==='continue')return {rows:continuing().filter(general)}
       if(plan.intent==='saved')return {rows:state.saved.filter(general)}
       if(plan.trending){
@@ -205,6 +199,12 @@
       const recent=knowledge?.recent.search(plan.query||message)||[]
       const home=[...recent.map(decor),...all()]
       if(plan.intent==='chat')return {rows:[]}
+      if(!plan.profileOnly&&['recommend','similar'].includes(plan.intent)){
+        for(const title of proposals){
+          const found=globalThis.NekoExplore?.lookupTitle?.(title)||[]
+          home.push(...found.filter(row=>general(row)&&!row.hidden&&exactTitle(row,title)).map(decor))
+        }
+      }
       // For Me starts with the Home selection. Four relevant options are
       // enough to proceed without waiting for another catalog page.
       if(plan.profileOnly){
@@ -346,20 +346,25 @@
       const result=live()&&rows.find(usable)
       return result?opening(result):''
     }
-    // The plan ties Apple's decision, tools and context to a single turn.
+    // One managed inference per turn. Only the original request can authorize a write.
     // Nothing in this phase can modify the profile.
     async function prepare(message,history,live,status,reference,original){
       const previous=history.at(-1)
       const rows=contextRows(history).filter(r=>general(r?.item)).slice(0,4)
       const planner=globalThis.NekoMika
+      const consult=async options=>{
+        if(!available())return {routing:{status:'disabled'}}
+        if(!planner)throw new Error('Mika is unavailable')
+        return planner.plan({call,live,status,state,message:original,...options})
+      }
       const guide=!reference&&globalThis.NekoGuide?.resolve(message)
       if(guide){
-        const advice=planner?await planner.plan({call,live,status,state,message:original,previous,rows,hint:'help',support:globalThis.NekoGuide.evidence?.(guide,state)}):{}
+        const advice=await consult({hint:'help'})
         if(!live())return
+        if(advice.error)return {advice}
         const local={...taste.plan(''),intent:'chat'}
-        const directed=await dispatch({mode:'route',intent:'chat',instructions:true,message,count:rows.length,
-          localEnabled:available(),inference:advice.inference})
-        return {local,guide,previous,rows,planner,advice,directed,action:'guide',references:[],clues:{}}
+        const directed=await dispatch({mode:'route',intent:'chat',instructions:true,message,count:rows.length})
+        return {local,guide,previous,rows,advice,directed,action:'guide',references:[]}
       }
       let local=reference?{...taste.plan(''),intent:'similar',query:reference.title}:taste.plan(message,previous?.plan||previous?.question)
       if(!reference&&local.intent==='chat'&&/^(?:[¿¡ ]*para m[ií]|recomi[eé]ndame algo seg[uú]n)/i.test(message))local.intent='recommend'
@@ -380,97 +385,91 @@
       // measurement. That alone does not make the question a plot clue.
       const measurement=factRequest&&factRequest.mode!=='interpret'
       const discover=!identifying&&finder&&!reference&&!ratingRequest&&!measurement&&!byTaste&&!compare&&!again&&!trending(message)&&planner?.ambiguous?.(message,local,clues)
-      const hint=identifying?'identify':discover?'discover':reference?'similar':ratingRequest?'ratings':clues.greeting?'help':clues.personal?local.intent:
-        clues.explain?'chat':measurement?'facts':compare?'compare':
-        byTaste||again||trending(message)?'recommend':local.intent==='chat'?'':local.intent
-      const references=!identifying&&planner&&state.assistantAI&&clues.explain&&!reference&&!ratingRequest&&!factRequest?
-        await planner.references({message,rows,clues,call,known:()=>[...rows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[]):[]
+      const hint=identifying?'identify':discover?'discover':reference?'similar':ratingRequest?'ratings':clues.greeting?'chat':clues.personal?local.intent:
+        clues.explain?'analysis':measurement?'facts':compare?'compare':
+        trending(message)?'trending':byTaste||again?'recommend':local.intent
+      const origin=rows.length&&history.findLast(t=>t.items?.includes(rows[0]))
+      const privateSelection=origin&&(origin.routing?.redacted||origin.plan?.profileOnly||
+        ['profile','taste','saved','save','continue','recap'].includes(origin.route)||['taste','saved','continue'].includes(origin.plan?.intent))
+      const publicRows=privateSelection?[]:rows.filter(r=>!['local','index'].includes(r.item.source))
+      const references=!identifying&&planner&&available()&&!reference&&!ratingRequest&&!factRequest?
+        clues.explain?await planner.references({message,rows:publicRows,clues,call,known:()=>[...publicRows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[]):
+        compare||clues.referring?publicRows:[]:[]
       if(!live())return
-      const advice=planner?await planner.plan({call,live,status,state,message:description===message?original:description,previous,rows,hint,references}):{}
+      const advice=await consult({hint,references,privateContext:!!(reference||byTaste||again||privateSelection&&(compare||clues.referring))})
       if(!live())return
-      const {inference,providers,remoteFallback}=advice
+      if(advice.error)return {advice}
+      const {inference}=advice
       const fallbackClues=discover&&!inference&&!factRequest&&!local.genres?.length&&!local.themes?.length&&!local.sports?.length&&!local.avoidSports?.length
       if(!identifying&&finder&&(inference?.intent==='identify'||fallbackClues)&&!ratingRequest&&!reference&&
           (discover||!factRequest&&local.intent==='chat'&&!clues.greeting&&!clues.personal&&!clues.explain)){
         factRequest=null
         local={...taste.plan(''),intent:'identify',query:'',format:taste.identificationFormat(message)}
       }
-      if(advice.query&&!reference&&!clues.personal&&!clues.choosing&&!ratingRequest&&!measurement){
+      if(advice.query&&!reference&&!clues.personal&&!clues.choosing&&!ratingRequest&&(!measurement||factRequest?.semantic)){
         if(inference.intent==='ratings'){
           const candidate=globalThis.NekoScoreboard?.parse(advice.query,previous)
           if(candidate){ratingRequest=candidate;factRequest=null}
         }else if(inference.intent==='facts'){
           const candidate=globalThis.NekoFacts?.parse(advice.query,previous)
           if(candidate&&!candidate.semantic)factRequest=candidate
+        }else if(inference.intent==='search'&&!local.query&&local.intent==='chat'){
+          local=combine(local,{intent:'search',query:advice.query},message)
         }else if(inference.intent==='recommend'&&local.intent==='chat'){
           const refined=taste.plan(advice.query)
           if(refined.intent==='recommend'&&!refined.query)local=refined
         }
       }
-      const responds=!!inference&&!clues.choosing&&['analysis','chat','clarify'].includes(inference.intent)&&
-        (advice.reply||inference.reasoning==='deep')
-      const openChat=!reference&&!ratingRequest&&!factRequest&&!clues.greeting&&!clues.personal&&
-        (clues.explain||responds&&!clues.referring&&!byTaste&&!again&&!trending(message)&&
-          (local.intent==='chat'||inference.intent==='analysis'&&!local.query&&!local.minutes&&!local.genres.length&&
-            !/\b(?:recom\w*|sugiere\w*|quiero|necesito|busco|siento|estoy|opciones|similar)\b/i.test(message)))
-      const needed=!factRequest&&!ratingRequest&&!reference&&!again&&!openChat&&needsModel(message,local,rows.length)
-      const directed=direct?await dispatch({mode:'route',intent:local.intent,factMode:factRequest?.mode,interpretFact:!!factRequest?.semantic,ratingMode:ratingRequest?.mode,perspective:!!ratingRequest?.lens,message,count:rows.length,direct:!!reference,
-        inference,providers,remoteFallback,conversation:!!openChat,analysis:!!(openChat||clues.explain||compare||!clues.choosing&&inference?.intent==='analysis'),
-        localEnabled:!advice.declined&&available(),needsModel:needed,useProfile:!!byTaste,compare:!!compare,trending:trending(message),
+      const responds=!!inference&&!clues.choosing&&['analysis','chat','clarify','compare','help'].includes(inference.intent)
+      if(responds&&factRequest?.semantic&&!factRequest.metric)factRequest=null
+      const openChat=!reference&&!ratingRequest&&!factRequest&&!clues.greeting&&!clues.personal&&!identifying&&
+        (clues.explain||responds&&!clues.referring&&!byTaste&&!again&&!compare&&!trending(message)&&
+          !['saved','taste','continue','search','similar','identify'].includes(local.intent)&&!local.impossible)
+      const directed=direct?await dispatch({mode:'route',intent:local.intent,factMode:factRequest?.mode,ratingMode:ratingRequest?.mode,message,count:rows.length,direct:!!reference,
+        inference,conversation:!!openChat,useProfile:!!byTaste,compare:!!compare,trending:trending(message),
         inherited:!!(prior?.query&&prior.query===local.query&&!message.includes(local.query))}):null
       if(!live())return
       const action=factRequest?'facts':ratingRequest?'ratings':directed?.route||(openChat?'chat':compare?'compare':byTaste?'profile':local.intent)
       if(['saved','continue','taste','recommend'].includes(action)&&local.intent==='chat')local.intent=action
-      return {local,description,rows,previous,planner,clues,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,needed,again}
+      return {local,description,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again}
     }
     async function ask(message,history,live,status,reference=null){
       if(!live()||taste.privateMessage(message)||reference&&!general(reference))return
       if(reference?.recap)return globalThis.NekoMika?.recap({reference,message,call,live,status,state,pack})
       const original=message
       message=globalThis.NekoLocale?.intent(message)??message
+      const online=available()
       const request=await prepare(message,history,live,status,reference,original)
       if(!request||!live())return
-      const {description,rows,previous,planner,clues,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,needed,again,guide}=request
+      const {description,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again,guide}=request
       let {local}=request
       const {routing}=advice
+      if(online&&!available())return
+      if(advice.error)return {question:original,answer:advice.error,items:[],layout:'empty',engine:'catalog',
+        route:'chat',plan:{...taste.plan(''),intent:'chat'},routing,transient:true}
       const refs=(directed?.refs||[]).filter(i=>Number.isInteger(i)&&i>=0&&i<rows.length)
       const follow=previous?.layout==='focus'?rows.findIndex(r=>taste.same(previous.items[0]?.item,r.item)):-1
       const index=refs[0]??(follow>=0?follow:previous?.selected||0)
       const target=rows[index]
-      const context={engine:'catalog',route:action,orchestrated:!!directed,steps:directed?.steps||[],routing}
+      const context={engine:routing?.managed?'online':'catalog',route:action,orchestrated:!!directed,steps:directed?.steps||[],routing}
       if(references.length&&openChat)context.premises=references.filter(r=>r.item.summary).map(r=>clean(r.item.title))
       let turn
       if(action==='guide'&&guide){
-        if(advice.reply&&routing?.intent==='help')context.engine='apple'
-        turn={answer:context.engine==='apple'?advice.reply:guide.answer,items:[],plan:local,layout:'empty'}
+        turn={answer:guide.answer,items:[],plan:local,layout:'empty'}
       }else if(action==='identify'&&finder){
-        const guesses=advice.guesses?.length?advice.guesses:await planner?.identify?.({advice,message:original,call,live,status,state})
-        if(!live())return
+        const guesses=advice.guesses
         turn=await finder.resolve({text:description,format:local.format,guesses,routing,call,live,knowledge,status,pack,
           known:[...all(),...starterRows(),...(radar?.known||[])]})
       }else if(action==='chat'&&openChat){
-        const answer=advice.reply||(!available()?uiText('Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.'):
-          uiText('Necesito un poco más de contexto. ¿Qué obra o concepto quieres que analice?'))
-        if(advice.reply)context.engine='apple'
+        const answer=advice.reply||uiText('Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.')
         turn={answer,items:[],plan:{...taste.plan(''),intent:'chat',reply:''},layout:'empty'}
       }else if(action==='facts'&&factRequest){
-        let request=factRequest
-        if(request.semantic&&directed?.engine==='apple'&&available()){
-          status(uiText('Interpretando la pregunta en este Mac…'))
-          try{
-            request=await NekoFacts.interpret(request,message,previous,call)
-            context.engine='apple'
-          }catch{context.fallback=true}
-          if(!live())return
-        }
-        turn=await NekoFacts.resolve({request,history,call,live,status,state,pack,interpreted:context.engine==='apple',
+        turn=await NekoFacts.resolve({request:factRequest,history,call,live,status,state,pack,interpreted:false,
           known:()=>[...all(),...starterRows(),...(radar?.known||[]),...(state.likes||[]),...(state.saved||[])]})
       }else if(action==='ratings'&&ratingRequest){
-        turn=await NekoScoreboard.resolve({request:ratingRequest,message,history,state,live,status,pack,call,browse,load,knowledge,radar,dispatch,useLocal:directed?.engine==='apple'&&available(),
+        turn=await NekoScoreboard.resolve({request:ratingRequest,message,history,state,live,status,pack,call,browse,load,knowledge,radar,dispatch,useLocal:false,
           known:()=>[...history.slice(-12).flatMap(t=>t.items.map(r=>r.item)),...all(),...starterRows(),...(radar?.known||[]),
             ...(state.likes||[]),...(state.saved||[]),...(state.history||[])]})
-        if(turn?.lens)context.engine='apple'
-        else if(directed?.engine==='apple')context.fallback=true
       }else if(['focus','related','save','compare'].includes(action)&&rows.some(r=>r.item.source==='index')&&
         (action==='compare'?(refs.length>=2?refs.map(i=>rows[i]):rows).some(r=>r.item.source==='index'):target?.item.source==='index')){
         const record=action==='compare'?(refs.length>=2?refs.map(i=>rows[i]):rows).find(r=>r.item.source==='index'):target
@@ -528,17 +527,26 @@
         }else if(action==='compare'&&refs.length>1)local=taste.plan(message)
         const options=(action==='compare'&&refs.length>=2?refs.map(i=>rows[i]):rows).filter(r=>r.item.source!=='index')
         const last=previous?{...previous,items:options}:null
-        const interpret=directed?directed.engine==='apple':needed&&available()
-        turn=await decide(message,history,live,status,reference,local,last,action==='compare',again,interpret,context)
+        turn=await decide(message,history,live,status,reference,local,last,action==='compare',again,advice)
       }
-      if(!turn||!live())return
-      if(action==='compare'&&turn.ai===false&&context.engine==='apple'){
-        context.engine='catalog'
-        context.fallback=true
+      if(!turn||!live()||online&&!available())return
+      if(routing?.redacted&&['saved','continue'].includes(action)&&turn.items.length&&routing.intent===action){
+        turn.answer=advice.reply
       }
-      if(directed?.model&&directed.model!=='apple'&&planner){
-        await planner.reason({provider:directed.model,routing,turn,message:original,rows:references.length?references:clues.referring?rows:[],action,call,live,status,state})
-        if(!live())return
+      if(advice.reply&&!routing.redacted){
+        const {intent}=routing
+        const aligned=title=>turn.items.some(({item})=>exactTitle(item,title))
+        const matched=advice.guesses.length&&advice.guesses.every(aligned)
+        // Provider prose leads the conversation. Verified catalog data and local
+        // confirmations stay authoritative for measurements and library actions.
+        if(action==='hello'||action==='chat'||action==='identify'&&(!turn.items.length||matched)||
+           action==='focus'&&intent==='focus'&&references.some(r=>r.item===target?.item)&&descriptionAsked(message)||
+           action==='compare'&&turn.ai&&!turn.unmatched&&intent==='compare'&&references.length||
+           ['recommend','similar','related'].includes(action)&&matched&&!turn.plan?.trending&&!turn.plan?.impossible){
+          turn.answer=advice.reply
+        }else if(['ratings','facts'].includes(action)&&turn.items.length&&intent===action){
+          turn.insight=advice.reply
+        }
       }
       const presented=await present(turn,{message,local,action,context,directed,live})
       if(presented)presented.question=original
@@ -555,25 +563,15 @@
       const evidence=turn.items[0]&&matchText(presentation?.proof?.[0],analysis,turn.items[0].item)
       if(evidence&&turn.layout!=='facts'&&(action==='profile'||action==='focus'&&!descriptionAsked(message))&&!turn.answer.toLowerCase().includes(presentation.proof[0].value.toLowerCase())&&
          !/cu[aá]nto dura/i.test(message))turn.answer+=' '+evidence
-      return {...turn,...context,orchestrated:!!(directed&&presentation),question:message,ai:context.engine==='apple',layout}
+      return {...turn,...context,orchestrated:!!(directed&&presentation),question:message,ai:context.engine==='online',layout}
     }
-    async function decide(message,history,live,status,reference,local,prev,compare,again,interpret,context){
+    async function decide(message,history,live,status,reference,local,prev,compare,again,advice){
       if(again&&!reference)local.intent='recommend'
       if(local.impossible)return {question:message,answer:uiText('Esas condiciones no dejan un formato o un intervalo de tiempo válido. ¿Qué límite prefieres mantener?'),items:[],plan:local}
       if(!compare&&!trending(message)&&!['search','continue','saved'].includes(local.intent)&&(state.learning||state.likes.length))await enrich(live)
       if(!live())return
       const analysis=taste.analyze(state)
-      let model
-      if(!reference&&!again&&available()&&interpret){
-        status(uiText('Mika está pensando en este Mac…'))
-        const input={message,previous:prev?.question||'',genres:taste.genres,
-          tastes:[...analysis.genres.slice(0,5).map(row=>row.name),...analysis.seeds.slice(0,3).map(row=>clean(row.title))],
-          options:(prev?.items||[]).map(row=>row.item).filter(general).slice(0,4).map(row=>clean(row.title))}
-        model=await limit(call('companion',JSON.stringify(input)).then(JSON.parse),16000,null)
-        if(model&&typeof model.intent==='string')context.engine='apple'
-        else {model=null;context.fallback=true}
-        if(!live())return
-      }
+      const model=advice.inference?{...advice.inference,query:advice.query,reply:advice.reply}:null
       const useProfile=!reference&&!compare&&local.intent==='recommend'&&!local.query&&!local.genres.length&&
         !local.avoid.length&&!local.minutes&&local.format==='any'&&!local.bothFormats&&
         (analysis.genres.length||analysis.topics.length||analysis.studios.length||['movie','series'].includes(state.preferredFormat))&&
@@ -602,22 +600,13 @@
         const requested=positive&&(/\b(?:reir|alegrar\w*|carcajadas|sonreir|divertid[ao]s?|animarme)\b/.test(normalized)?'joy':
           /\b(?:desconectar|relajar\w*|tranquil[ao]|reconfortante|dia largo|cansad[ao]|liger[ao]|no sea demasiado intenso)\b/.test(normalized)?'calm':
           /\b(?:llorar|emocionarme|conmover\w*)\b/.test(normalized)?'moving':'')
-        const inferred=positive&&['calm','joy','moving','tense','curious','epic'].includes(model?.vibe)?model.vibe:''
-        const vibe=requested||inferred
+        const vibe=requested
         if(vibe){
           plan.vibe=vibe
           if(!prefer.length&&!local.genres?.length&&!local.themes?.length){
             const soft=({joy:['Comedia'],calm:['Recuentos de la vida','Comedia'],moving:['Drama'],tense:['Suspenso','Misterio'],curious:['Misterio','Ciencia ficción'],epic:['Aventura','Acción']})[vibe]
             prefer.push(...soft.filter(g=>!local.avoid.includes(g)&&!state.avoidGenres?.includes(g)))
           }
-        }
-        const proposals=(model?.genres||[]).map(taste.genre).filter(g=>g&&!local.avoid.includes(g)&&!state.avoidGenres?.includes(g))
-        if(proposals.length)plan.inferredGenres=[...new Set(proposals)].slice(0,3)
-        if(model&&!plan.query){
-          plan.genres=local.genres
-          plan.format=local.format
-          plan.avoid=local.avoid
-          plan.minutes=local.minutes
         }
       }
       if(prefer.length&&!compare&&!plan.trending&&!plan.themes?.length){
@@ -650,11 +639,9 @@
         const timed=eligible.filter(r=>taste.runtime(r.item)).sort((a,b)=>taste.runtime(a.item)-taste.runtime(b.item))
         const shortest=timed[0]
         const wanted=local.genres.length?local.genres:prefer
-        const suggested=(Array.isArray(model?.genres)?model.genres:[]).map(taste.genre).filter(Boolean)
         const matches=(r,genres)=>(r.item.genres||[]).some(g=>genres.includes(taste.genre(g)))
         const fit=eligible.find(r=>matches(r,wanted))
-        const inferred=eligible.find(r=>matches(r,suggested))
-        const best=(quick&&shortest)||fit||inferred||choice||eligible[0]
+        const best=(quick&&shortest)||fit||choice||eligible[0]
         if(best){
           const picked=best.item
           const types=[...new Set((picked.genres||[]).map(taste.genre).filter(Boolean))].slice(0,2)
@@ -670,14 +657,14 @@
               answer+=uiText(' Si tienes poco tiempo, «')+shortest.item.title+uiText('» dura ')+length(shortest)+'.'
             else if(taste.runtime(picked))answer+=uiText(' Dura ')+length(best)+'.'
           }
-          return {question:message,answer,items:options,layout:'compare',selected:options.indexOf(best),ai:!!(inferred||choice)&&!fit&&!quick,plan:prev.plan||plan}
+          return {question:message,answer,items:options,layout:'compare',selected:options.indexOf(best),ai:!!choice&&!fit&&!quick,plan:prev.plan||plan}
         }
       }
       if(more.test(message))
         plan.exclude=history.slice(-3).flatMap(turn=>turn.items.map(row=>row.item))
       if(plan.intent==='taste')status(uiText('Leyendo tus preferencias…'))
       else status(uiText('Buscando en el catálogo…'),'search')
-      const {rows,ref,ranked}=await candidates(plan,analysis,live,reference,message)
+      const {rows,ref,ranked}=await candidates(plan,analysis,live,reference,message,advice.guesses)
       if(!live())return
       let ordered=ranked||taste.rank(rows,state,plan,ref)
       if(plan.intent==='recommend'&&!plan.profileOnly&&!plan.trending&&!more.test(message)&&ordered.length>1){
@@ -689,6 +676,11 @@
         const alt=ordered.slice(1,5).find(r=>!old(r.item)&&match(r)&&(!plan.vibe||!r.item.tragic||!['joy','calm'].includes(plan.vibe))&&
           (r.score==null||original.score==null||r.score>=original.score-9))
         if(old(original.item)&&alt)ordered=[alt,...ordered.filter(r=>r!==alt)]
+      }
+      if(!plan.profileOnly&&!plan.trending&&['recommend','similar'].includes(plan.intent)&&advice.guesses?.length){
+        // Suggestions can only promote an eligible, verified edition.
+        const preferred=advice.guesses.map(title=>ordered.find(r=>exactTitle(r.item,title))).filter(Boolean)
+        ordered=[...new Set([...preferred,...ordered])]
       }
       const picks=ordered.slice(0,4)
       for(const {item} of picks)remember(item)
@@ -778,5 +770,5 @@
     }
     return {ask,enrich,top,examples,detail,available,forget:()=>{discoveries=[];memory.clear()}}
   }
-  globalThis.NekoCurator={create,stateFrom,combine,general,needsModel}
+  globalThis.NekoCurator={create,stateFrom,combine,general}
 })()

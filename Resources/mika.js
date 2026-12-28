@@ -4,13 +4,22 @@
   const T=NekoTaste
   const intents=['facts','ratings','recommend','taste','saved','continue','search','similar','compare','chat','help','clarify','analysis','identify']
   const providers=['openai','anthropic']
-  const supportsAnalysis=new Set(['chat','focus','compare','recommend','related','ratings','similar'])
+  const dialogueIntents=[...intents,'focus','trending']
+  const privateTools=['taste','saved','continue','recommend','focus','compare','similar','ratings','facts','help','chat','search']
+  const privateActions=['taste','saved','continue']
   const publicItem=item=>T.allowed(item)&&!item.hidden&&item.source!=='local'
   const list=x=>Array.isArray(x)?x:[]
   const text=(s,n=160)=>typeof s==='string'?s.trim().slice(0,n).trimEnd():''
   const folded=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[¿?¡!,.:]/g,' ').replace(/\s+/g,' ').trim()
   const safe=(s,n)=>text(s,n)&&!T.privateMessage(s)&&!/[<>@]|https?:\/\/|www\.|(?:^|\s)sk-[\w-]+/i.test(s)?text(s,n):''
   function record(raw){
+    if(raw?.status==='dialogue'){
+      if(!managedModel({http:200,managed:raw.managed,provider:raw.used,model:raw.version})||
+          !dialogueIntents.includes(raw.intent))return
+      return {status:'dialogue',used:raw.used,managed:true,version:raw.version,intent:raw.intent,
+        cached:raw.cached===true,redacted:raw.redacted===true}
+    }
+    // Preserve attribution on conversations from earlier releases.
     if(!raw||!['ok','declined','disabled','unavailable','failed','episode'].includes(raw.status))return
     const r={status:raw.status}
     if(raw.status==='disabled')return r
@@ -120,43 +129,33 @@
     if(!live())return []
     return Promise.all(selected.map(async row=>({...row,item:await detail(row.item)||row.item})))
   }
-  async function plan({call,live,status,state,message,previous,rows,hint,references=[],support=[]}){
-    if(!state.assistantAI||!live())return {routing:{status:'disabled'},providers:[]}
+  // This is the only chat inference boundary. The service allocates budget,
+  // chooses the provider and handles retries. Never replay a failed turn here.
+  async function plan({call,live,status,state,message,hint,references=[],privateContext=false}){
+    const enabled=()=>live()&&state.assistantAI&&state.assistantCloud!==false
+    const failed=code=>({routing:{status:'dialogue',cloud:code},error:cloudMessage(code)})
+    if(!enabled())return {routing:{status:'disabled'}}
+    if(!message||message.length>420||!safe(message,420))return failed('invalid')
+    const redacted=privateContext||privateActions.includes(hint)||personalQuestion(message)||choiceReason(message)
+    if(redacted&&!privateTools.includes(hint))hint='chat'
+    if(![...dialogueIntents,'discover'].includes(hint))hint='auto'
+    const input={mode:'dialogue',provider:'mika',hint,question:redacted?'':message,
+      evidence:redacted?[]:evidence(references)}
     status(uiText('Entendiendo tu pregunta…'))
-    const remote=state.assistantCloud===false?[]:await call('secondOpinion','providers').then(JSON.parse).catch(()=>[])
-    const connected=providers.filter(p=>list(remote).includes(p))
-    const fallback=status=>({routing:{status},providers:connected,remoteFallback:connected.length>0})
-    if(!live()||!state.assistantAI)return fallback('disabled')
-    if(globalThis.companionStatus!=='available'){
-      globalThis.companionStatus=await call('companion','status').catch(()=>'unavailable')
-      if(!live()||globalThis.companionStatus!=='available')return fallback('unavailable')
-    }
-    const a=T.analyze(state)
-    if(!live()||!state.assistantAI)return fallback('disabled')
-    const premises=evidence(references).map(e=>[e.title,e.genres.join(', '),e.summary].filter(Boolean).join(' · '))
-    const request={evidence:hint==='help'?support:premises,mode:'route',stage:'planner',message,hint,providers:connected,genres:T.genres,
-      tastes:[...a.genres.slice(0,5).map(g=>g.name),...a.topics.slice(0,3)],
-      previous:safe(previous?.question,240),options:rows.filter(x=>publicItem(x.item)).map(x=>safe(x.item.title,72)).filter(Boolean)}
-    if(hint==='discover'||hint==='identify'||support.length){
-      Object.assign(request,{previous:'',options:[],tastes:[],providers:[],genres:[]})
-    }
-    const start=Date.now()
     try{
-      const d=JSON.parse(await call('companion',JSON.stringify(request)))
-      if(d.status==='declined'){
-        const routing=record({status:d.status,id:d.id,ms:Date.now()-start})
-        return {routing:routing||{status:'failed'},providers:[],declined:true}
-      }
-      const routing=record({status:'ok',id:d.id,intent:d.intent,guessStatus:d.guessStatus,fragment:hint==='discover',reasoning:d.reasoning,model:d.model,ms:Date.now()-start})
-      if(!routing||routing.model!=='apple'&&!connected.includes(routing.model))return fallback('failed')
-      const inference={intent:d.intent,model:d.model,reasoning:d.reasoning}
-      const query=safe(d.query,420)
-      const raw=text(d.reply,640)
-      const checked=T.modelProse(raw)
-      const reply=(safe(checked,640)?raw:'').replace(/\*{1,2}([^*\n]+)\*{1,2}/g,'$1')
-      const guesses=d.intent==='identify'?list(d.guesses).filter(v=>typeof v==='string'&&v.length<=100&&safe(v,100)===v&&!/[#=/\\]/.test(v)).slice(0,3):[]
-      return {routing,providers:connected,inference,query,reply,guesses}
-    }catch{return fallback('failed')}
+      const r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))
+      if(!enabled())return failed('cancelled')
+      if(!accepted(r))return failed(failure(r))
+      const titles=list(r.titles)
+      if(!dialogueIntents.includes(r.intent)||!safe(T.modelProse(r.line),600)||r.line.length>600||
+          !Array.isArray(r.titles)||titles.length>3||titles.some(v=>!v||safe(v,100)!==v||/[#{}\[\]|\\*=~]/.test(v))||
+          typeof r.query!=='string'||r.query&&safe(r.query,240)!==r.query||
+          redacted&&(r.intent!==hint||titles.length||r.query))return failed('failed')
+      const routing={status:'dialogue',intent:r.intent,redacted}
+      credit(routing,r)
+      const query=['facts','ratings','recommend','search'].includes(r.intent)?r.query:''
+      return {routing,inference:{intent:r.intent},query,reply:r.line.trim(),guesses:titles}
+    }catch{return failed('failed')}
   }
   // Only public information from the selection can be submitted. Private
   // signals, conversation text, and titles from the user’s history stay local.
@@ -180,6 +179,7 @@
   // Questions about the work itself can use its public entry.
   function choiceReason(message){
     const q=folded(message)
+    if(/\b(?:why (?:did you (?:choose|pick|suggest|recommend)|this|that|the (?:first|second|third|last))|for my tastes?|you (?:picked|recommended)|what i(?:['’]m| m| am) watching|(?:guarda|agrega|anade|save|add) (?:la|el|the))\b/.test(q))return true
     return /^(?:mika )?(?:y )?(?:por que|por que elegiste|por que escogiste|por que seleccionaste|por que (?:me )?(?:recomiendas|sugieres|propusiste)) (?:(?:el|la) (?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|ultim[ao])|es[ae]|est[ae])(?: opcion| titulo| serie| pelicula| anime)?(?: para mi)?$/.test(q)||
       /\b(?:me (?:la |lo )?(?:recomiendas|sugieres|propusiste)|(?:encaja|va) conmigo|para mis gustos)\b/.test(q)
   }
@@ -196,7 +196,7 @@
   const notices=Object.freeze({
     quota:uiText('Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.'),
     rate:uiText('Los análisis en línea están en pausa. Inténtalo en un momento.'),
-    offline:uiText('Sin conexión con Neko. Mika sigue disponible en este dispositivo.'),
+    offline:uiText('Sin conexión con Neko. Vuelve a intentarlo cuando tengas conexión.'),
     locked:uiText('El análisis en línea está en pausa. Para reactivarlo, abre tu perfil y consulta el cupo de Mika.'),
     unauthorized:uiText('No pude verificar tu sesión de Neko. Revisa tu cuenta en el perfil.'),
     unavailable:uiText('El análisis en línea no está disponible ahora.'),
@@ -266,49 +266,10 @@
       turn.routing={status:'episode'}
       credit(turn.routing,reply)
       turn.orchestrated=true
+      turn.engine='online'
       turn.answer=reply.line+' '+resume
     }catch{}
     return turn
   }
-  async function identify({advice,message,call,live,status,state}){
-    const routing=advice?.routing
-    const provider=providers.find(p=>advice?.providers?.includes(p))
-    if(!provider||!routing||!live()||!state.assistantAI||state.assistantCloud===false||
-        routing.cloud||providers.includes(routing.used)||['disabled','declined'].includes(routing.status)||routing.guessStatus==='declined'||advice.guesses?.length||
-        message.length<8||message.length>420||!safe(message,420)||personalQuestion(message))return []
-    status(uiText('Buscando el título a partir de tus pistas…'),'search')
-    try{
-      const reply=JSON.parse(await call('secondOpinion',JSON.stringify({mode:'identify',provider,question:message})))
-      if(!live()||!state.assistantAI||state.assistantCloud===false)return []
-      if(!accepted(reply)||reply.line.length>100||!safe(reply.line,100)||/[#{}=\\/]/.test(reply.line)){
-        routing.cloud=failure(reply)
-        return []
-      }
-      credit(routing,reply)
-      return [reply.line]
-    }catch{
-      if(live()&&state.assistantAI&&state.assistantCloud!==false)routing.cloud='failed'
-      return []
-    }
-  }
-  async function reason({provider,routing,turn,message,rows,action,call,live,status,state}){
-    if(!routing||!providers.includes(provider)||!live()||!state.assistantAI||state.assistantCloud===false||
-        routing.cloud||providers.includes(routing.used)||['declined','disabled'].includes(routing.status)||!safe(message,420)||message.length>420)return
-    if(personalQuestion(message)||action==='focus'&&choiceReason(message))return
-    if(!supportsAnalysis.has(action))return
-    const selected=turn.items.length?turn.items:rows
-    const input={mode:'reason',provider,question:message,evidence:evidence(selected)}
-    status(uiText('Analizando la pregunta y las fichas…'))
-    let r
-    try{r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))}catch{r={error:true}}
-    if(!live()||!state.assistantAI||state.assistantCloud===false)return
-    if(!accepted(r)||!safe(T.modelProse(r.line),625)||r.line.length>600){
-      routing.cloud=failure(r)
-      return
-    }
-    credit(routing,r)
-    if(action==='chat'&&!turn.items.length)turn.answer=r.line
-    else turn.insight=r.line
-  }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,plan,reason,identify,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,plan,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
 })()

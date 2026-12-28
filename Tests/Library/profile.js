@@ -74,6 +74,9 @@ globalThis.checkProfile=async function(){
     [['false',false,true],true,true])
   check('Settings fit the panel and preserve initial selection',
     [snapshot(),fits('.ns-pane'),q(summary).children.length],[initial,true,1])
+  check('Chat access and history help point to separate controls in both languages',
+    ['¿Cómo activo el chat de Mika?','How do I enable chat?','¿Cómo borro el historial del chat?','How do I clear my chat history?']
+      .map(question=>NekoGuide.resolve(question)?.key),['assistantCloud','assistantCloud','rememberChat','rememberChat'])
   click('.ns-link[data-tab="chat"]')
   const draft='Quiero una serie para el fin de semana'
   const settled=async()=>{
@@ -81,8 +84,8 @@ globalThis.checkProfile=async function(){
     await wait()
   }
   check('Mika explains online model use beside the input before sending',
-    [q('.ns-input').getAttribute('aria-describedby'),q('.ns-disclosure small')?.textContent.includes('OpenAI o Anthropic')],
-    ['ns-online-notice',true])
+    [q('.ns-input').getAttribute('aria-describedby'),q('.ns-disclosure small')?.textContent.includes('OpenAI o Anthropic'),
+     q('.ns-chat-head small').textContent],['ns-online-notice',true,'Chat con OpenAI o Anthropic'])
   const mood=host=>q(host+' .nv-mika')?.dataset.mood
   click('.ns-night .ns-greet')
   check('Greeting Mika changes her expression without posting a message',
@@ -93,7 +96,8 @@ globalThis.checkProfile=async function(){
   check('Typing takes precedence over the previous greeting',mood('.ns-night'),'listen')
   click('.ns-disclosure button')
   check('Local mode preserves draft without sending',
-    [stored().assistantCloud,q('.ns-input').value,!!q('.ns-question'),!!q('.ns-disclosure')],[false,draft,false,false])
+    [stored().assistantCloud,q('.ns-input').value,!!q('.ns-question'),q('.ns-disclosure button')?.textContent],
+    [false,draft,false,'Activar chat'])
   click('.ns-link[data-tab="profile"]')
   check('Disabling cloud hides quota and offers no API key settings',
     [q('.ns-quota')?.hidden,!!q('.ns-connect-api')],[true,false])
@@ -114,15 +118,44 @@ globalThis.checkProfile=async function(){
   await settled()
   check('The completed response releases the chat controls',
     [!!q('.ns-wait'),q('.ns-chat-head .ns-greet')?.disabled],[false,false])
+  // This offline test harness has no provider bridge. It must never get a synthetic response.
+  check('A missing provider cannot turn into a catalog answer',
+    [q('.ns-answer')?.dataset.transient,!!q('.ns-route'),q('.ns-input').value,stored().conversation.length],
+    ['true',false,draft,0])
+  q('.ns-form').requestSubmit()
+  await settled()
+  check('Failed questions retain the draft and one unsaved error',
+    [q('.ns-input').value,stored().conversation.length,document.querySelectorAll('.ns-question').length,
+     document.querySelectorAll('.ns-answer[data-transient]').length,!!q('.ns-answer .mk-follow button')],
+    [draft,0,1,1,true])
+  click('.ns-answer[data-transient] .mk-follow button')
+  await settled()
+  check('Retrying replaces the failed attempt without overwriting the draft or changing consent',
+    [q('.ns-input').value,stored().assistantCloud,document.querySelectorAll('.ns-question').length,stored().conversation.length],
+    [draft,true,1,0])
   click('.ns-dismiss')
   nekoCommand('mika')
   check('Reopening retains draft in memory and focuses history',
-    [q('.ns-input').value,q('.ns-feed').tabIndex],[draft,0])
+    [q('.ns-input').value,q('.ns-feed').tabIndex,!!q('.ns-answer')],[draft,0,false])
+  click('.ns-link[data-tab="profile"]')
+  click('.ns-flag[data-key="assistantAI"]')
+  click('.ns-flag[data-key="assistantCloud"]')
+  click('.ns-link[data-tab="chat"]')
+  check('A profile with both permissions off shows explicit consent',
+    [stored().assistantAI,stored().assistantCloud,q('.ns-disclosure button').textContent,
+     q('.ns-disclosure small').textContent.includes('OpenAI o Anthropic')],[false,false,'Activar chat',true])
+  click('.ns-disclosure button')
+  check('Enabling chat grants both permissions without posting the draft',
+    [stored().assistantAI,stored().assistantCloud,q('.ns-input').value,!!q('.ns-question')],[true,true,draft,false])
+  click('.ns-disclosure button')
   for(let i=0;i<3;i++){
     q('.ns-input').value='Busca «serie»'
     q('.ns-form').requestSubmit()
     await settled()
   }
+  check('Local catalog tools stay available without silently opting in',
+    [stored().assistantCloud,stored().conversation.length,q('.ns-answer')?.dataset.engine,
+     q('.ns-disclosure button')?.textContent],[false,3,'catalog','Activar chat'])
   const feed=q('.ns-feed')
   click('.ns-prompts button')
   feed.scrollTop=18

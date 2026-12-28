@@ -124,6 +124,42 @@ test('Pause prevents fallback reservations even if the first call was approved',
   assert.equal(meter.snapshot().inFlight,0)
 })
 
+test('A malformed dialogue can continue once, billing both attempts against a single allowance',t=>{
+  const {meter}=fixture(t),user=actor()
+  const first=meter.reserve(user,plan,4200)
+  const next={user,choices:[{engine:'luna',provider:'openai',maxTokens:480}],estimate:4200,malformed:true}
+  const usage={tokensIn:840,tokensOut:118}
+  const second=meter.finish(first.ticket,usage,true,0,next)
+  assert.equal(second.choice.engine,'luna')
+  assert.equal(meter.finish(first.ticket,usage,true,0,next),undefined)
+  assert.equal(meter.usage(user).remaining,39)
+  assert.deepEqual(meter.snapshot().cooldowns,[])
+  meter.finish(second.ticket,usage,false,0)
+  const {today,inFlight}=meter.snapshot()
+  assert.equal(today.requests,2)
+  assert.equal(today.failures,1)
+  assert.equal(today.micros,charge('haiku',840,118)+charge('luna',840,118))
+  assert.equal(inFlight,0)
+  const refused=meter.reserve(user,plan,4200)
+  assert.equal(meter.finish(refused.ticket,usage,true,0,{...next,malformed:false}),undefined)
+  const paused=meter.reserve(user,plan,4200)
+  meter.configure(update(0,{pauseMinutes:15}))
+  assert.equal(meter.finish(paused.ticket,usage,true,0,next).error,'unavailable')
+  assert.equal(meter.snapshot().inFlight,0)
+})
+
+test('A completed dialogue is never reused, but identical requests in flight can coalesce',async t=>{
+  const {meter,room}=fixture(t)
+  const dialogue={task:'dialogue',fields:{question:'Hola',hint:'chat',evidence:[]}}
+  room.recent.set('stored',{until:clock+300,value:{line:'old'}})
+  room.jobs.set('running',Promise.resolve({line:'current'}))
+  assert.deepEqual(await room.answer(actor(),'running',dialogue),{line:'current',cached:true})
+  const grant=meter.reserve(actor(),plan,1600)
+  assert.equal((await room.answer(actor(),'stored',dialogue)).error,'rate')
+  assert.equal((await room.answer(actor(),'stored',{task:'reason'})).line,'old')
+  meter.finish(grant.ticket,null,false,0)
+})
+
 test('Lowered caps block further spend and never reopen past the deployment ceiling',t=>{
   const {meter,reopen}=fixture(t)
   const ticket=meter.reserve(actor(),[{engine:'mini',provider:'openai',maxTokens:480}],15000).ticket

@@ -69,9 +69,9 @@ Support development with a [one-time coffee on GitHub Sponsors](https://github.c
 
 ## Getting started with Mika
 
-Ask Mika to identify an anime from a scene without signing up or configuring API keys. Online analysis is on by default. To turn it off, go to **My profile → Mika and my privacy → Online analysis**. The local catalog stays available.
+Ask Mika to identify an anime from a scene without signing up or configuring API keys. Chat and online analysis are on by default. To turn them off, go to **My profile → Mika and my privacy → Chat and online analysis**. The local catalog stays available.
 
-For eligible requests that need more context, Neko sends the current question and relevant public metadata over TLS. The server can read this data and automatically selects a model from OpenAI or Anthropic. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
+Every eligible chat turn uses OpenAI or Anthropic through Neko’s server. It receives the current question and relevant public metadata over TLS. For private actions it receives only the action type. Tap the provider label for the actual model. If the service is unavailable, retry or use the catalog. Apple Intelligence supports lighter tasks outside chat. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
 
 Guests get up to **8 analyses per installation per day**. A linked account gets up to **40 per day** across all profiles and devices. Quotas reset at midnight in Colombia. See [how Mika works](Mika.md) and the [service operations guide](Deploy/Mika.md).
 

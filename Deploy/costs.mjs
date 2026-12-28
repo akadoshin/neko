@@ -28,15 +28,18 @@ export function charge(engine,tokensIn,tokensOut){
 }
 export function model(engine){return engines[engine]}
 export function routes(task,complex,keys){
-  const priority=task==='reason'&&complex?['mini','haiku','luna']
+  const priority=(task==='reason'||task==='dialogue')&&complex?['mini','haiku','luna']
     :task==='episode'||task==='editorial'?['luna','haiku']:['haiku','luna']
   return priority.filter(k=>keys[engines[k].provider]).map(k=>({
-    engine:k,maxTokens:task==='identify'?160:task==='editorial'?220:task==='episode'?300:k==='mini'?480:340
+    engine:k,maxTokens:task==='identify'?160:task==='editorial'?220:task==='episode'?300:task==='dialogue'||k==='mini'?480:340
   }))
 }
 export function difficult({task,fields}){
-  if(task!=='reason')return false
+  if(task!=='reason'&&task!=='dialogue')return false
   const words=String(fields.question).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+  if(task==='dialogue'&&(['analysis','compare'].includes(fields.hint)||
+    /\b(?:anali[sz]\w*|analys\w*|razona\w*|reasoning|diferencias?|differences?|versus|vs|por que|why|en profundidad|in depth|subtexto?|paralel\w*|parallels?|cronolog\w*|chronolog\w*|watch order|orden (?:para|de) ver|pros y contras|pros and cons|implicacion\w*|implications?)\b/.test(words)||
+    (words.match(/\b(?:pero|excepto|salvo|sin|menos de|mas de|con|entre|ademas|but|except|without|under|over|with|between|also)\b/g)||[]).length>=2))return true
   return fields.evidence?.length>1||words.length>170||
     /\b(hipotesis|contrast\w*|compar\w*|argument\w*|simbol\w*|filosof\w*|metafor\w*|interpret\w*|perspectivas|perspectives|hypothes[ie]s|symbol\w*|philosoph\w*|metaphor\w*)\b/.test(words)
 }

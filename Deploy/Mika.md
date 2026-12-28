@@ -4,6 +4,29 @@ The official app connects to the shared service on first launch. People who inst
 
 The optional top-level `language` parameter of a Mika request accepts `en` or `es`. Omitting it uses Spanish and retains compatibility with existing clients. The validated value controls the response language and separates cached results. Public title names, theme identifiers and verbatim quotations remain unchanged. Both languages draw from the same account and service budgets.
 
+## Conversation
+
+Use `POST /v1/mika` with `mode` set to `dialogue`. Each new turn requires a provider. The optional `provider` value is `mika`. Only the service chooses the model. Keep the existing authorization and profile scope headers.
+
+| Input | Accepted value |
+| --- | --- |
+| `question` | A public question of 1–420 characters or the empty string for a private introduction |
+| `hint` | An intent, `auto` or `discover`. A public question may override an inaccurate hint. |
+| `evidence` | Up to four public title records with the same validation as `reason`. Each includes a title and genres array and may include a summary, year or score. |
+
+For a private introduction send only the applicable hint, an empty question and an empty evidence array. This is required for `taste`, `saved` and `continue`. Other supported private hints are `recommend`, `focus`, `compare`, `similar`, `ratings`, `facts`, `help`, `chat` and `search`. Keep profile details and selection on the device. The model returns an introduction with the same intent, no titles and an empty query. Public requests also support `analysis`, `identify`, `clarify` and `trending` as intents.
+
+Successful replies include the usual usage, model and allowance fields plus four fields checked by the service.
+
+| Output | Use |
+| --- | --- |
+| `line` | Plain text, 1–600 characters in the requested language |
+| `intent` | One of the 16 intents above |
+| `titles` | Up to three public candidates of at most 100 characters each for identification, recommendations, similarity, search or trends. Resolve them against the catalog before offering actions. |
+| `query` | Empty or a Spanish catalog lookup of at most 240 characters for facts, ratings, recommendations or search. Pass it only to read-only lookup tools. |
+
+The app supplies verified numbers, cards and personal results. Dialogue events use the existing `aiReason` aggregate. The service keeps older request modes available for compatible clients and other analyses.
+
 ## Spending limits
 
 The [production budget](api.jsonc) covers calls from all clients, including guests and tests against production. Calendar days and months start at midnight in Bogotá (UTC−5).
@@ -23,18 +46,18 @@ All limits apply together. The personal balance shows how many analyses remain f
 
 The [ledger](ledger.mjs) reserves the cost of each attempt in a SQLite transaction **before** calling the provider. It estimates input tokens from the byte size of the instructions, data and schema plus a protocol allowance. It then adds the task's maximum output. If the balance cannot cover the reservation, the service tries a cheaper route or declines the request. When the provider reports usage, the ledger replaces the reservation with the cost of the reported tokens, including the margin and ignoring promotional discounts. If usage cannot be measured, the ledger keeps the maximum reservation even after the turn expires. Expiration after 90 seconds frees execution capacity.
 
-A temporary access or availability error may trigger **one** retry with the other provider. This requires two spending reservations and counts as one personal analysis. Failures after a reservation also count toward the allowance. Provider cooldowns last one minute, or ten minutes for access denials. Requests rejected before a reservation and in-memory cache hits leave the personal allowance unchanged. Per-minute rate limits still apply.
+A temporary access or availability error may trigger **one** retry with the other provider. For dialogue, a completed response with confirmed usage and malformed output can also trigger this single retry within 5.5 seconds of starting the request. Explicit refusals stop immediately. A retry requires a separate spending reservation and the whole turn counts as one personal analysis. Failures after a reservation also count toward the allowance. Provider cooldowns last one minute for availability errors and ten minutes for access denials. Malformed output leaves the provider available. Requests rejected before a reservation and in-memory cache hits leave the personal allowance unchanged. Per-minute rate limits still apply.
 
 The budget covers calls made through this service at the configured rates. It cannot guarantee a ceiling on the provider's invoice. Taxes, hosting, direct calls from other tools and other projects that use the same accounts are outside its scope. Use dedicated projects and keys for this deployment whenever possible. Review rates and invoices when models change. During the launch month, the ledger set aside an additional US$0.25 for the isolated tests on December 27, 2026. This one-time reservation does not measure their actual cost.
 
 ## Model selection
 
-The server controls the destination, models, instructions, length and schema. It ignores the client's legacy provider field for routing. The service rejects client-supplied URLs, keys, tools, system instructions and model choices. Responses pass structural and content checks before the service caches them in memory.
+The server controls the destination, models, instructions, length and schema. It ignores the client's legacy provider field for routing. The service rejects client-supplied URLs, keys, tools, system instructions and model choices. Responses pass structural and content checks before delivery.
 
 | Task | First choice | Input and output in USD per million tokens |
 | --- | --- | --- |
-| Identify a title from clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
-| Analyze a title or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
+| Answer a direct question, identify a title from clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
+| Generate editorial metadata or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
 | Compare multiple titles or interpret a complex question | GPT‑5.4 mini | 0.75 and 4.50 |
 
 The service stops selecting mini at 80% of the daily budget, 85% of the monthly budget or the user's limit for complex analyses. Haiku and Luna can substitute for each other when a provider is unavailable. The maximum output ranges from 160 to 480 tokens depending on the task. Check [configured rates](costs.mjs), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT‑5.4 mini](https://openai.com/index/introducing-gpt-5-4-mini-and-nano/) and [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing). Before switching models, update the client's response contract and test both platforms.
@@ -43,7 +66,7 @@ The service stops selecting mini at 80% of the daily budget, 85% of the monthly 
 
 - The API exposes only `GET /v1/mika/usage` and `POST /v1/mika` for Mika. It requires an identity and rejects cookies, browser origins and query parameters. Accounts use their sync authorization, and the server checks that each account is still active. Guests have an installation ID. Both modes use a separate opaque `X-Neko-Scope` for each profile. Linked clients derive the 43-character scope from the account key and member identifier, independently of the library slot. Older linked clients without a scope use the original account cache. These identifiers stay out of provider requests.
 - The app checks permissions and processes preferences and history on the device. The Worker and provider can read eligible questions and the public title details needed for the task. Filters reduce accidental disclosure of personal information but cannot detect all sensitive data. The encrypted library copy travels through a separate endpoint. OpenAI receives `store: false`. See [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data/) and [Anthropic’s retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
-- Clients share the public catalog. The service isolates [Mika’s responses](mika.mjs) by identity and profile scope. The daily quota, burst limit and single in-flight reservation all use the identity alone. Changing profiles cannot reset them. HTTP caching is disabled. The server combines identical requests in flight and keeps up to 24 results per scope in memory. It reuses answers and title identifications for five minutes, and title and episode analyses for thirty minutes. Expired results immediately become ineligible for reuse. The next lookup or instance eviction removes them. A restart may clear the cache sooner.
+- Clients share the public catalog. The service isolates [Mika’s responses](mika.mjs) by identity and profile scope. The daily quota, burst limit and single in-flight reservation all use the identity alone. Changing profiles cannot reset them. HTTP caching is disabled. The server combines identical requests in flight. **Completed dialogue turns are never cached.** Other tasks can reuse up to 24 results per scope in memory, with five minutes for `reason` and `identify` and thirty minutes for `editorial` and `episode`. Expired results immediately become ineligible for reuse. The next lookup or instance eviction removes them. A restart may clear the cache sooner.
 - The usage database stores counters and excludes question and response text. HMAC-derived identity and network references rotate daily and expire the following day. Daily and monthly global statistics expire 32 and 92 days after their respective periods close. The ledger cleans up expired records in batches during reservations. Tracing and invocation logs are disabled.
 
 ## Self-hosting and verification

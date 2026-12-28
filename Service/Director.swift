@@ -28,10 +28,10 @@ enum Director {
         func flag(_ key:String)->Bool {r[key] as? Bool == true}
         let direct=flag("direct")
         if !direct && intent=="chat" && flag("instructions") {
-            return ["route":"guide","refs":[Int](),"engine":"catalog","steps":["guide"],"model":"apple"]
+            return ["route":"guide","refs":[Int](),"engine":"catalog","steps":["guide"]]
         }
         if !direct && intent=="identify" {
-            return ["route":"identify","refs":[Int](),"engine":"catalog","steps":["clues","aliases","index","catalog"],"model":"apple"]
+            return ["route":"identify","refs":[Int](),"engine":"catalog","steps":["clues","aliases","index","catalog"]]
         }
         let literal=direct || (["search","similar"].contains(intent) && !flag("inherited"))
         var refs=[Int]()
@@ -57,9 +57,6 @@ enum Director {
             (count>0 && followWhy && !literal && has(#"\b(?:esa|ese|esta|este|elegiste|recomiendas|elegirias|la recomiendas|esa opcion|por que esa|por que ese|por que)\b"#))
         let inference=r["inference"] as? Object
         let proposed=inference?["intent"] as? String
-        let reasoning=inference?["reasoning"] as? String
-        let cloud=["openai","anthropic"].filter{(r["providers"] as? [String] ?? []).contains($0)}
-        let remote=inference?["model"] as? String ?? ""
         var action=intent
         let save=has(#"^(?:mika )?(?:por favor )?(?:guarda(?:me)?|agrega(?:me)?|anade(?:me)?) (?:la |el )(?:opcion |numero )?(?:primera?|primero|segunda|segundo|tercera?|tercero|cuarta|cuarto|ultima|ultimo|[1-4])(?: (?:a|en) (?:mi |la )?lista)?(?: por favor)?$"#)
         let scores = ["higher","top","compare","score","tied","reviews","affinity","unsupported"].contains(r["ratingMode"] as? String ?? "")
@@ -80,23 +77,18 @@ enum Director {
         else if !literal && has(#"^(?:hola|hola mika|mika|buenas|buenas mika|buenas noches|buenos dias|ayuda|que puedes hacer|como me ayudas|como puedes ayudarme(?: a elegir que ver)?|como me puedes ayudar|gracias|muchas gracias|gracias mika)$"#) {action="hello"}
         // The model can choose only read-only tools. Only the original request
         // can authorize saving or referring to an item by position.
-        if action=="chat" && !flag("conversation") && !literal && flag("localEnabled"),
+        if action=="chat" && !flag("conversation") && !literal,
            let proposed, ["saved","continue","taste","recommend"].contains(proposed) {
             action=proposed
         }
-        let open = ["recommend","chat","compare"].contains(action)
-        let perspective = action=="ratings" && r["ratingMode"] as? String=="reviews" && flag("perspective") && flag("localEnabled")
-        let measure = action=="facts" && flag("interpretFact") && flag("localEnabled")
-        let interpret = measure || perspective || open && !flag("conversation") && !literal && flag("needsModel") && flag("localEnabled")
-            && !has(#"^(?:compara(?:las|los|r)?|entre)\b"#)
         let steps:[String]
         switch action {
         case "hello","clarify","skip":steps=[]
         case "facts":
-            steps=(measure ? ["interpret"]:[])+(r["factMode"] as? String=="unsupported" ? ["scope"]:["context","index","measure"])
+            steps=(r["factMode"] as? String=="unsupported" ? ["scope"]:["context","index","measure"])
         case "ratings":
             if r["ratingMode"] as? String=="reviews" {
-                steps=["context","scores","reviews","catalog"]+(perspective ? ["interpret"]:[])
+                steps=["context","scores","reviews","catalog"]
             } else {steps=["context","scores","catalog"]}
         case "save":steps=["context","library"]
         case "saved","continue":steps=["library"]
@@ -106,22 +98,7 @@ enum Director {
         case "search":steps=["aliases","catalog"]
         default:steps=["index","catalog","rank"]
         }
-        var result:Object=["route":action,"refs":Array(refs.prefix(4)),"engine":interpret ? "apple":"catalog","steps":steps]
-        // If the local model fails, keep the same restrictions on what
-        // can be submitted to an external account.
-        let eligible=["chat","focus","compare","recommend","related","ratings","similar"].contains(action)
-        let personal=has(#"\b(?:mi (?:lista|perfil|biblioteca|historial|progreso)|mis (?:gustos|preferencias|favoritos|generos)|donde (?:me )?quede)\b"#)
-        if eligible && !personal && flag("analysis") && !cloud.isEmpty {
-            let structured=has(#"\b(?:hipotesis|contrasta|argumentos|pros y contras|estructura)\b"#)
-            let preferred=structured ? "openai":"anthropic"
-            result["model"]=cloud.contains(remote) && reasoning=="deep" ? remote :
-                (cloud.contains(preferred) ? preferred:cloud[0])
-        } else if flag("localEnabled") && inference != nil {
-            result["model"]=eligible && !personal && reasoning=="deep" && cloud.contains(remote) ? remote:"apple"
-        } else if eligible, !personal, flag("remoteFallback"), let provider=cloud.first {
-            result["model"]=provider
-        }
-        return result
+        return ["route":action,"refs":Array(refs.prefix(4)),"engine":"catalog","steps":steps]
     }
 
     private static func present(_ r:Object)throws -> Object {

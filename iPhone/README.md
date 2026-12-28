@@ -69,11 +69,13 @@ When available, Neko displays the provisioning profile's expiration date in upda
 
 ## Using Mika from the first launch
 
-Mika works immediately without registration or API keys. The catalog, multilingual vectors and planner run on the iPhone. Apple Intelligence interprets requests on supported devices and in supported languages.
+You can chat with Mika as a guest without entering API keys. Each new online message goes through Neko's server, which chooses an OpenAI or Anthropic model based on the task, complexity, availability and budget. Tap the provider label on a reply to see which model answered. Apple Intelligence is optional and can help with setup, Home, search and title analysis on supported devices.
 
-**Online analysis** is enabled by default. If you remember a scene and the phone needs help, Neko's server can automatically select a model from OpenAI or Anthropic. Eligible questions and relevant public title details travel over TLS. The server and provider can read them. The app keeps credentials, previous chats and viewing history out of the analysis. Avoid entering personal data.
+If you remember a scene, describe it to Mika. Neko sends the current public question and up to four relevant public entries over TLS. The server and provider can read them. Your iPhone checks proposed titles against the catalog before showing library actions. For private requests such as opening your list or continuing a show, only the action type goes into the prompt. Your iPhone uses the active profile to fill in the results. Previous chats and viewing history stay out of the prompt. Avoid entering personal data.
 
-Guests receive up to 8 analyses per installation each day. Linked accounts receive up to 40 across all profiles and devices. Quotas reset at midnight in Colombia. Under **My profile → Mika and my privacy**, tap **Refresh Mika quota** to see your balance. To retain local AI while disabling remote analysis, turn off **Online analysis** and leave **Use AI in Mika** on.
+Guests receive up to 8 analyses per installation each day. Linked accounts receive up to 40 across all profiles and devices. New chat turns share this allowance with online analysis. Reopening a saved reply costs nothing. Service limits can pause chat even with quota remaining. Quotas reset at midnight in Colombia. Under **My profile → Mika and my privacy**, tap **Refresh Mika quota** to see your balance.
+
+If Mika shows **Chat paused**, check the suggested action. A failed provider request never switches to Apple Intelligence. You can choose **Catalog only** to turn off online chat and analysis for this profile. Tap **Enable chat** to restore them. In profile settings, **Use AI in Mika** and **Chat and online analysis** start enabled. To keep local personalization, turn off only **Chat and online analysis**.
 
 If **Delete old keys** appears, use it to remove keys earlier versions stored for that profile. See [how Mika makes decisions](../Mika.md).
 
@@ -92,5 +94,7 @@ If **Delete old keys** appears, use it to remove keys earlier versions stored fo
 Run `Tests/PhoneUpdates/run.sh` from the repository root on macOS to verify version comparisons, channel links, cache timing, offline behavior, reminders and opt-out. The simulator test `testUpdateNoticeAndManualCheck` exercises both languages with a local fixture.
 
 With the **Neko** scheme and an empty test simulator, press **⌘U**. Tests cover tabs, search, Watch Together, the calendar, scenes, Downloads, Mika, widget links and rotation. Automated navigation tests run without connecting paid providers.
+
+For the bilingual Mika bridge checks, run `xcrun simctl list devices booted` on your Mac. From the repository root, run `NEKO_TEST_SIMULATOR=booted Tests/SecondOpinion.command` when exactly one iOS simulator is running, or replace `booted` with its UDID. The checks validate both platforms, including private requests and provider receipts, without sending any questions. The separate [live check](../MAC.md#verify-mikas-orchestration) uses five billable production requests.
 
 In the full repository, run `node Tests/Playback/PhoneControls.cjs` with Playwright and WebKit installed. `NEKO_PLAYWRIGHT` and `NEKO_WEBKIT` accept custom paths. The test uses five viewport sizes, a simulated track and local messages to verify the timer, persistence across episodes, miniature player controls and double tapping while paused. Casting and system Picture in Picture require verification on compatible hardware.

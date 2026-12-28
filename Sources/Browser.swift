@@ -29,6 +29,24 @@ extension ExploreModel: CatalogPlanner {}
 @MainActor final class Channel: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     weak var browser: Browser?
 
+    enum CompanionTarget {
+        case director, localTool
+
+        // Conversation requests belong exclusively to secondOpinion. Routing
+        // and presentation use the deterministic director on both platforms.
+        static func parse(_ input: String) -> Self? {
+            guard input.utf8.count <= 16_384,
+                  let fields = try? JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String:Any],
+                  fields["stage"] == nil else { return nil }
+            if fields["mode"] == nil { return .localTool } // Onboarding preferences.
+            switch fields["mode"] as? String {
+            case "route", "present", "consensus": return .director
+            case "editorial", "perspective", "measurement", "describePlot", "verifyPlot", "expandPlot": return .localTool
+            default: return nil
+            }
+        }
+    }
+
     private func trusted(_ message: WKScriptMessage) -> Bool {
         let origin = message.frameInfo.securityOrigin
         guard let browser else { return false }
@@ -189,6 +207,10 @@ extension ExploreModel: CatalogPlanner {}
             } else if input == "status" {
                 replyHandler(Companion.status,nil)
             } else if !browser.watching {
+                guard let target = CompanionTarget.parse(input) else {
+                    replyHandler(nil,NekoLanguage.text("Local AI couldn't respond."))
+                    return
+                }
                 browser.cancelPlans()
                 browser.companionRequests += 1
                 Task {
@@ -196,17 +218,16 @@ extension ExploreModel: CatalogPlanner {}
                     do {
                         guard browser.ready, !browser.watching, browser.accepts(object) else { throw CancellationError() }
                         let response:String
-                        #if !CHECKS && !OPINION_TESTS
-                        if let fields=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
-                            let mode=fields["mode"] as? String,["route","present","consensus"].contains(mode),
-                            fields["stage"] as? String != "planner" {
+                        switch target {
+                        case .director:
+                            #if !CHECKS && !OPINION_TESTS
                             response=try await LocalService.direct(input)
-                        } else {
+                            #else
+                            throw Companion.Failure.unavailable
+                            #endif
+                        case .localTool:
                             response=try await Companion.ask(input)
                         }
-                        #else
-                        response=try await Companion.ask(input)
-                        #endif
                         guard browser.ready, !browser.watching, browser.accepts(object) else { throw CancellationError() }
                         replyHandler(response,nil)
                     } catch { replyHandler(nil,NekoLanguage.text("Local AI couldn't respond.")) }

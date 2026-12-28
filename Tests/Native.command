@@ -37,6 +37,18 @@ import WebKit
 
     @MainActor static func run() async throws {
         let browser = Browser()
+        let target = Channel.CompanionTarget.parse
+        for mode in ["route","present","consensus"] {
+            check(target(#"{"mode":"\#(mode)"}"#) == .director,"Use deterministic director for " + mode)
+        }
+        for mode in ["editorial","perspective","measurement","describePlot","verifyPlot","expandPlot"] {
+            check(target(#"{"mode":"\#(mode)"}"#) == .localTool,"Keep local analysis for " + mode)
+        }
+        check(target(#"{"message":"Drama"}"#) == .localTool,"Keep preference onboarding on device")
+        for raw in [#"{"mode":"dialogue"}"#, #"{"mode":"reason"}"#, #"{"mode":"route","stage":"planner"}"#,
+                    #"{"stage":"planner"}"#, #"{"mode":false}"#, #"{"mode":"chat"}"#, "[]"] {
+            check(target(raw) == nil,"Reject chat and unknown instructions on the Apple bridge")
+        }
         let name = "local.neko.tests2." + String(ProcessInfo.processInfo.processIdentifier)
         let defaults = UserDefaults(suiteName:name)!
         defer { defaults.removePersistentDomain(forName:name) }
@@ -131,6 +143,18 @@ import WebKit
             return value as? String ?? ""
         }
         let stamp = try await script("return nekoSession")
+        let rejected = try await script("""
+          const invoke = (name,input) => webkit.messageHandlers[name].postMessage({
+            value:JSON.stringify(input),session:nekoSession,profileID:profileBook.active
+          });
+          const request = {mode:'dialogue',provider:'mika',question:'Hello',hint:'chat',evidence:[]};
+          const planner = {mode:'route',stage:'planner',message:'Hello',previous:'',options:[],genres:[],tastes:[]};
+          for (const attempt of [request,planner]) {
+            try { await invoke('companion',attempt); return 'accepted'; } catch {}
+          }
+          return await invoke('secondOpinion',request);
+        """)
+        check(rejected == "{}","A disconnected chat cannot obtain an Apple answer through either bridge")
         _ = try await script("""
           const post = values => webkit.messageHandlers.neko.postMessage({action:'language',value:'en',...values});
           post({}); post({session:'old',profileID:profileBook.active});

@@ -1,4 +1,10 @@
-# Running Mika end to end in WebKit
+# Testing Mika
+
+The current routing suite runs with `node --test Tests/MikaRouting.test.cjs`. It checks every question in the seven scenario sets at the transport boundary without billing or generating answers. `Tests/Library/run.sh` covers WebKit. For real, metered requests from a Mac use `Tests/MikaLive.command --live`. This exercises the production API with five public test cases and an ephemeral guest.
+
+## Historical Apple Intelligence benchmarks
+
+The older WebKit reports below describe earlier releases. Their Apple planner expectations do not apply to managed chat. The isolated legacy runner explicitly disables online analysis.
 
 ## Queries from screenshots
 

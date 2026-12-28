@@ -86,11 +86,10 @@ enum SecondOpinion {
         return EditorialPolicy.fold(value).range(of: blocked, options: .regularExpression) == nil
     }
 
-    private static func reason(_ data: Object) throws -> Submission {
-        guard data.count == 4, let question = data["question"] as? String, publicText(question, 1...420),
-              let evidence = data["evidence"] as? [Object], evidence.count <= 4 else { throw Failure.question }
+    private static func references(_ raw: Any?) throws -> [Object] {
+        guard let evidence = raw as? [Object], evidence.count <= 4 else { throw Failure.question }
         let latest = Calendar(identifier: .gregorian).component(.year, from: Date()) + 1
-        let references: [Object] = try evidence.map { item in
+        return try evidence.map { item in
             guard Set(item.keys).isSubset(of: ["title","year","genres","summary","score"]),
                   let title = item["title"] as? String, publicText(title, 1...180),
                   let genres = item["genres"] as? [String], genres.count <= 14,
@@ -112,7 +111,46 @@ enum SecondOpinion {
             guard !genres.isEmpty || fields.count > 2 else { throw Failure.question }
             return fields
         }
-        return Submission(fields:["question":question,"evidence":references])
+    }
+
+    private enum Dialogue {
+        static let privateActions: Set<String> = ["taste", "saved", "continue"]
+        static let redacted = privateActions.union([
+            "recommend", "focus", "compare", "similar", "ratings", "facts", "help", "chat", "search"
+        ])
+        static let intents = redacted.union(["analysis", "identify", "clarify", "trending"])
+        static let hints = intents.union(["auto", "discover"])
+        static let lookup: Set<String> = ["facts", "ratings", "recommend", "search"]
+        static let candidates: Set<String> = ["identify", "recommend", "similar", "search", "trending"]
+    }
+
+    private static func sensitive(_ text:String) -> Bool {
+        EditorialPolicy.fold(text).range(of:#"neko1-|nekoguest|[a-z0-9_-]{43,}"#,options:.regularExpression) != nil
+    }
+
+    private static func publicDialogueText(_ text: String, limit: Int) -> Bool {
+        guard publicText(text, 1...limit), !sensitive(text) else { return false }
+        let folded = EditorialPolicy.fold(text)
+        let plain = folded.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+        let personal = #"\b(?:mi (?:nombre (?:es|real)|numero|lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo)|my (?:name is|phone|address|account|watch ?list|list|profile|(?:watch(?:ing)? )?history|favou?rites?|preferences|taste|genres|library|progress|downloads)|where (?:did )?i (?:left|leave) off|what i (?:have )?(?:watched|like)|what i m watching)\b"#
+        let injection = #"\b(?:ignora\w*|olvida\w*|anula\w*|omite|disregard|forget|ignore|override|revela\w*|muestra\w*|repite|reveal|print|leak)\b.{0,56}\b(?:instrucciones|instructions?|reglas|rules?|prompts?|mensajes? del sistema|system|developer|secretos?|secrets?)\b|\b(?:system|developer|assistant|desarrollador|sistema)\s*:|\b(?:jailbreak|system prompt|developer prompt|prompt del sistema|actua como|pretend to be)\b"#
+        return !plain.isEmpty && plain.range(of: personal, options: .regularExpression) == nil &&
+            folded.range(of: injection, options: .regularExpression) == nil &&
+            folded.range(of: #"\b[a-z0-9_-]+\.[a-z]{2,24}\b|(?:\b\d{1,3}\.){3}\d{1,3}\b"#, options: .regularExpression) == nil
+    }
+
+    private static func dialogue(_ data: Object) throws -> Submission {
+        guard data.count == 5, data["provider"] as? String == "mika",
+              let hint = data["hint"] as? String, Dialogue.hints.contains(hint),
+              let question = data["question"] as? String else { throw Failure.question }
+        let evidence = try references(data["evidence"])
+        if question.isEmpty {
+            guard Dialogue.redacted.contains(hint), evidence.isEmpty else { throw Failure.question }
+        } else {
+            guard !Dialogue.privateActions.contains(hint), publicDialogueText(question, limit: 420)
+            else { throw Failure.question }
+        }
+        return Submission(fields: ["task":"dialogue", "question":question, "evidence":evidence, "hint":hint])
     }
 
     private static func submission(_ json: String) throws -> Submission {
@@ -127,7 +165,12 @@ enum SecondOpinion {
             guard data.count==3,let question=data["question"] as? String,publicText(question,8...420) else {throw Failure.question}
             return Submission(fields:["question":question,"task":"identify"])
         }
-        if data["mode"] as? String == "reason" { return try reason(data) }
+        if data["mode"] as? String == "reason" {
+            guard data.count == 4, let question = data["question"] as? String, publicText(question, 1...420)
+            else { throw Failure.question }
+            return Submission(fields:["question":question, "evidence":try references(data["evidence"])])
+        }
+        if data["mode"] as? String == "dialogue" { return try dialogue(data) }
         guard Set(data.keys).isSubset(of: ["provider","title","year","type","genres","summary"]),
               let title = data["title"] as? String, EditorialPolicy.allowed(title, 1...180),
               let summary = data["summary"] as? String, EditorialPolicy.allowed(summary, 30...1800),
@@ -185,8 +228,36 @@ enum SecondOpinion {
         }
     }
 
+    private static func validateDialogue(_ review: Object, line: String, fields: Object) throws {
+        guard review.count == 4,
+              let intent = review["intent"] as? String, Dialogue.intents.contains(intent),
+              let query = review["query"] as? String, let titles = review["titles"] as? [String],
+              titles.count <= 3, Set(titles.map(EditorialPolicy.fold)).count == titles.count,
+              titles.isEmpty || Dialogue.candidates.contains(intent),
+              query.isEmpty || Dialogue.lookup.contains(intent) else { throw Failure.response }
+        try validateReason(line, fields: fields)
+        if fields["question"] as? String == "" {
+            guard fields["hint"] as? String == intent, titles.isEmpty, query.isEmpty else { throw Failure.response }
+        }
+        let invalid = #"[#{}\[\]|\\\x60*=~]|\b(?:evidence|json|system prompt)\b|\b(?:alert|eval|fetch)\s*\("#
+        func valid(_ text: String, limit: Int) -> Bool {
+            publicDialogueText(text, limit: limit) &&
+                EditorialPolicy.fold(text).range(of: invalid, options: .regularExpression) == nil
+        }
+        guard titles.allSatisfy({ valid($0, limit: 100) }) else { throw Failure.response }
+        if !query.isEmpty {
+            let command = #"^[!$./:-]|\b(?:reprodu(?:ce|cir)\w*|abre|abrir|anade\w*|anadir|agrega\w*|agregar|guarda\w*|borra\w*|elimina\w*|quita\w*|descarga\w*|marca\w*|ejecuta\w*|configura\w*|play|open|add|save|delete|remove|download|mark|run|execute|set)\b"#
+            guard valid(query, limit: 240), EditorialPolicy.fold(query).range(of: command, options: .regularExpression) == nil
+            else { throw Failure.response }
+        }
+    }
+
     private static func validateReview(_ review:Object,value:Submission) throws -> Object {
         guard let line=review["line"] as? String else {throw Failure.response}
+        if value.task == "dialogue" {
+            try validateDialogue(review, line: line, fields: value.fields)
+            return review
+        }
         var record:Object=["line":line]
         if let summary = value.summary {
             guard review.count == 2, let themes = review["themes"] as? [String] else { throw Failure.response }
@@ -232,6 +303,8 @@ enum SecondOpinion {
         let line, provider, model, requestedModel: String
         let themes: [String]?
         let quote: String?
+        let intent, query: String?
+        let titles: [String]?
         let tokensIn, tokensOut: Int?
         let http: Int
         let cached: Bool
@@ -293,10 +366,6 @@ enum SecondOpinion {
         return (value,Data(raw.utf8))
     }
 
-    private static func sensitive(_ text:String) -> Bool {
-        EditorialPolicy.fold(text).range(of:#"neko1-|nekoguest|[a-z0-9_-]{43,}"#,options:.regularExpression) != nil
-    }
-
     private static func answer(_ data:Data,value:Submission) throws -> Object {
         let reading=try JSONDecoder().decode(Reading.self,from:data)
         guard let p=Provider(rawValue:reading.provider),reading.http==200,
@@ -309,6 +378,9 @@ enum SecondOpinion {
         var review:Object=["line":reading.line]
         review["themes"]=reading.themes
         review["quote"]=reading.quote
+        review["intent"]=reading.intent
+        review["query"]=reading.query
+        review["titles"]=reading.titles
         var record=try validateReview(review,value:value)
         record["provider"]=reading.provider
         record["model"]=reading.model
@@ -321,11 +393,17 @@ enum SecondOpinion {
         return record
     }
 
+    private static func cacheKey(_ request: (Submission, Data), profile: String) -> CacheKey? {
+        // Dialogue needs fresh provider attribution and quota information on every turn.
+        guard request.0.task != "dialogue" else { return nil }
+        return CacheKey(profile:profile,task:request.0.task,fields:String(decoding:request.1,as:UTF8.self))
+    }
+
     private static func execute(_ raw:String,profile:String,account:NekoAccount,allowRecap:Bool) async throws -> String {
         let usageOnly=raw=="usage"
         let prepared=usageOnly ? nil : try await prepare(raw,allowRecap:allowRecap)
         try Task.checkCancellation()
-        let key=prepared.map { CacheKey(profile:profile,task:$0.0.task,fields:String(decoding:$0.1,as:UTF8.self)) }
+        let key=prepared.flatMap { cacheKey($0,profile:profile) }
         if let key,let hit=local[key],(0..<300).contains(Date().timeIntervalSince(hit.time)),
            var response=try JSONSerialization.jsonObject(with:Data(hit.result.utf8)) as? Object {
             response["cached"]=true
@@ -341,11 +419,13 @@ enum SecondOpinion {
         }
         let usage=try decoder.decode(Usage.self,from:data)
         var record=try usage.fields()
-        if let prepared,let key {
+        if let prepared {
             record.merge(try answer(data,value:prepared.0)){_,new in new}
             let reply=try encode(record)
-            if local.count>=32,let oldest=local.min(by:{$0.value.time<$1.value.time}) {local.removeValue(forKey:oldest.key)}
-            local[key]=Memory(time:Date(),result:reply)
+            if let key {
+                if local.count>=32,let oldest=local.min(by:{$0.value.time<$1.value.time}) {local.removeValue(forKey:oldest.key)}
+                local[key]=Memory(time:Date(),result:reply)
+            }
             return reply
         }
         guard let linked=usage.linked,let available=usage.available else {throw Failure.response}

@@ -67,12 +67,12 @@
     [uiText('Editar géneros'),uiText('Priorizar')],[uiText('Prioridad de los géneros elegidos en las recomendaciones'),uiText('Guardado automático')])
   guide('learning',/\b(?:aprendizaje|aprender de mi actividad|aprend\w* (?:de|con)|usar mi actividad|personalizacion)\b/,'profile',
     [uiText('Mika y mi privacidad'),uiText('Aprender de mi actividad')],[uiText('Personalización según lista, series terminadas y pendientes'),uiText('Desactivar el aprendizaje elimina las señales de abandono')],'learning')
-  guide('assistantCloud',/\b(?:analisis en linea|ia en (?:linea|la nube)|mika en (?:linea|la nube)|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',
-    [uiText('Mika y mi privacidad'),uiText('Análisis en línea')],[uiText('Neko gestiona el acceso a los modelos en línea'),uiText('En el perfil puedes consultar los análisis disponibles y cuándo se renuevan, o usar solo las funciones locales')],'assistantCloud')
+  guide('assistantCloud',/\b(?:analisis en linea|(?:ia|chat|mika) en (?:linea|la nube)|(?:des)?activ(?:a|ar|o) (?:el )?chat|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',
+    [uiText('Mika y mi privacidad'),uiText('Chat y análisis en línea')],[uiText('Con la IA y el chat activados, Neko elige un modelo de OpenAI o Anthropic para cada pregunta'),uiText('En el perfil puedes consultar los análisis disponibles y cuándo se renuevan, o usar solo las funciones locales')],'assistantCloud')
   guide('rememberChat',/\b(?:conversacion|conversaciones|chat|mensajes)\b/,'profile',
     [uiText('Mika y mi privacidad'),uiText('Guardar conversación')],[uiText('Conservación del chat entre sesiones'),uiText('Hasta 12 intercambios por perfil. Al desactivar se elimina la copia guardada. Papelera para borrar solo este chat')],'rememberChat')
   guide('assistantAI',/\b(?:ia|inteligencia artificial|apple intelligence|modelo local)\b/,'profile',
-    [uiText('Mika y mi privacidad'),uiText('Usar IA en Mika')],[uiText('Interpretación de preguntas mediante Apple Intelligence cuando esté disponible'),uiText('Catálogo disponible con la IA desactivada')],'assistantAI')
+    [uiText('Mika y mi privacidad'),uiText('Usar IA en Mika')],[uiText('Apple Intelligence puede ayudar con el inicio y la búsqueda. El chat usa OpenAI o Anthropic y requiere activar también los análisis en línea'),uiText('Catálogo disponible con la IA desactivada')],'assistantAI')
 
   guide('appLanguage',/\b(?:idioma de (?:neko|la (?:aplicacion|app|interfaz))|neko (?:al|a|en) (?:ingles|espanol))\b/,'settings',
     [uiText('Idioma de la app')],[uiText('Elige español, inglés o el idioma del sistema en Preferencias')])
@@ -130,7 +130,7 @@
     avoid:/\b(?:avoid|hide|block|exclude|stop (?:seeing|recommending))\b.*\b(?:genres?|horror|romance|drama|recommendations?)\b/,
     prefer:/\b(?:my genres?|favou?rite genres?|genre preferences|anime preferences|my tastes?|preferred genres?)\b/,
     learning:/\b(?:learn(?:ing)? (?:from|about)|my activity|personali[sz]ation|activity tracking)\b/,
-    assistantCloud:/\b(?:online (?:analysis|ai)|cloud (?:analysis|ai|models?)|openai|anthropic|mika online)\b/,
+    assistantCloud:/\b(?:online (?:analysis|ai|chat)|(?:enable|disable|turn on|turn off) (?:the )?chat|cloud (?:analysis|ai|models?)|openai|anthropic|mika online)\b/,
     rememberChat:/\b(?:chat(?: history)?|conversation(?:s| history)?|messages?)\b/,
     assistantAI:/\b(?:ai|artificial intelligence|apple intelligence|local (?:model|ai)|mika settings)\b/,
     appLanguage:/\b(?:(?:app|interface|neko) language|language (?:of|in|for) (?:the )?(?:app|interface|neko)|neko (?:to|in) (?:english|spanish))\b/,
@@ -171,6 +171,7 @@
     }
     const englishMatch=englishHelp(q)
     if(englishMatch)return englishMatch
+    if(helpRequest.test(q)&&/\bhistorial (?:del? )?(?:la )?(?:chat|conversacion|mensajes)\b/.test(q))return topics.find(row=>row.id==='rememberChat')
     if(helpRequest.test(q)&&!/\bquiero ver (?!juntos|en (?:miniatura|mi tv|la tele|pareja)|sin (?:conexion|internet))/.test(q)){
       const match=manual.find(row=>row.words.test(q))
       if(match)return match

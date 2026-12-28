@@ -1,4 +1,4 @@
-const tasks={reason:'aiReason',identify:'aiIdentify',editorial:'aiEditorial',episode:'aiEpisode'}
+const tasks={dialogue:'aiReason',reason:'aiReason',identify:'aiIdentify',editorial:'aiEditorial',episode:'aiEpisode'}
 const errors={quota:'aiQuota',rate:'aiRate',unsupported:'aiUnsupported',invalid:'aiInvalid'}
 
 // Report only identifiers from the fixed vocabulary. Future response fields,

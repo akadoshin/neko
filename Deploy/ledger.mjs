@@ -166,7 +166,10 @@ export class Ledger {
     if(cool)this.db.exec('INSERT OR REPLACE INTO cooldown VALUES(?,?)',row.engine==='haiku'?'anthropic':'openai',now+cool)
     // Continuations are internal, atomic and single-use. Keep both financial
     // reservations, but don't charge a second personal or network slot.
-    if(next&&failed&&!measured&&cool&&row.actor===next.user.actor&&row.day===periods(now).day){
+    // A completed but malformed dialogue reply is billed at measured usage.
+    // Its retry gets the normal budget check without cooling a healthy provider.
+    if(next&&failed&&(!measured&&cool||measured&&next.malformed===true&&!cool)&&
+       row.actor===next.user.actor&&row.day===periods(now).day){
       return this.reserve(next.user,next.choices,next.estimate,now,next.ticket,true)
     }
   }

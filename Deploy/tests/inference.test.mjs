@@ -14,7 +14,7 @@ const refused=data=>assert.throws(()=>prepare(data),{code:'unsupported'})
 const invalid=(request,answer)=>assert.throws(()=>validateAnswer(prepare(request),answer),{code:'response'})
 
 // Only boundary tests. Provider verification is a separate end-to-end operation.
-test('The server accepts only the four Mika tasks and minimizes entry data',()=>{
+test('The server accepts only supported Mika tasks and minimizes entry data',()=>{
   assert.deepEqual(prepare(editorial),{task:'editorial',fields:{
     title:'La isla',type:'Película',summary:editorial.summary,genres:['Aventura','Misterio']}})
   assert.deepEqual(prepare({...editorial,provider:'anthropic',year:null}),prepare({...editorial,provider:'openai'}))
