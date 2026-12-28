@@ -52,7 +52,7 @@
 .hero-copy .meta span::before {content:none}
 .hero-copy .summary {width:36vw;text-wrap:pretty;line-height:1.51;font-weight:410;color:#d6d4d9;font-size:clamp(14px,1.22vw,21px)}
 .hero-copy .actions {gap:12px}
-.hero-copy .action,.backdrop .detail-copy .action {border-radius:6px;position:relative;clip-path:var(--cut);font-weight:735;gap:10px;letter-spacing:-.015em;overflow:hidden}
+.hero-copy .action,.backdrop .detail-copy .action {border-radius:6px;clip-path:var(--cut);font-weight:735;gap:10px;letter-spacing:-.015em;overflow:hidden}
 .hero-copy .white,.backdrop .detail-copy .white {background:var(--accent)!important;color:#160e0b!important}
 .hero-copy .white:hover,.backdrop .detail-copy .white:hover {background:#ff926b!important}
 .hero-copy .action.dark {background:#f4edf021;backdrop-filter:blur(17px);box-shadow:inset 0 0 0 1px #fff3}
@@ -122,13 +122,24 @@
 @keyframes dashPlay {0%,100%{translate:0}30%{translate:-2px}68%{translate:3px}}
 @keyframes flick {0%{opacity:0;translate:-4px 1px}100%{opacity:1;translate:0}}
 @keyframes cardStamp {0%{scale:.64;rotate:-16deg}67%{scale:1.17;rotate:6deg}100%{scale:1;rotate:0deg}}
-button:hover>.glyph-play,button:hover .cue .glyph-play {animation:dashPlay .45s var(--ease)}
-button:hover .glyph .flick,.rail:hover .rail-head h2>.glyph .flick {animation:flick .37s var(--ease) both}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  html:not(.still) :where(button:enabled:hover>.glyph-play,button:enabled:hover .cue .glyph-play) {animation:dashPlay .45s var(--ease)}
+  html:not(.still) :where(button:enabled:hover .glyph,.rail:hover .rail-head h2>.glyph) .flick {animation:flick .37s var(--ease) both}
+  /* Move the light within the button, never the painted box or its hit area. */
+  html:not(.still) .action:enabled:hover::after {
+    content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(112deg,transparent 44%,#ffffff52 50%,transparent 56%) 100% 0/240% 100% no-repeat;
+    opacity:0;animation:inkGleam .48s ease-out
+  }
+  @keyframes inkGleam {
+    from {background-position:100% 0;opacity:0}
+    18%,65% {opacity:1}
+    to {background-position:0 0;opacity:0}
+  }
+}
 button:active>.glyph {scale:.91}
 .circle.save.added>.glyph {animation:cardStamp .38s var(--ease)}
 .glyph {transition:scale .26s var(--ease),transform .24s var(--ease),color .2s}
-.action::after {position:absolute;inset:-1px auto -1px -45%;width:25%;background:linear-gradient(90deg,transparent,#ffffff70,transparent);transform:skew(-22deg);content:'';pointer-events:none}
-.action:hover::after {transition:left .53s var(--ease);left:122%}
 @media(max-width:1150px) {
   #bar nav button {gap:6px;font-size:13.5px}
   #bar nav {gap:17px}
