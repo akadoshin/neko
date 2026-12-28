@@ -1,7 +1,13 @@
 globalThis.checkProfile=async function(){
   const format=value=>'.ns-format[data-format="'+value+'"]'
-  const mode=key=>'.ns-mode[data-mode="'+key+'"]'
-  const chip='.ns-chip[data-genre="Drama"]'
+  const edit='.ns-edit-genres',summary='.ns-genre-summary'
+  const choice=(genre,key='genres')=>'.ns-tags button[data-genre="'+genre+'"][data-key="'+key+'"]'
+  const pick=choice('Drama'),avoid=choice('Drama','avoidGenres')
+  const counts=()=>['genres','avoidGenres'].map(key=>
+    document.querySelectorAll('.ns-tags button[data-key="'+key+'"][aria-pressed=true]').length)
+  const line=key=>q(summary+' [data-key="'+key+'"] p')?.textContent
+  const panel=()=>[q(edit).getAttribute('aria-expanded'),!!q('.ns-tags')?.offsetWidth,!!q(summary)?.offsetWidth]
+  const fits=selector=>[...document.querySelectorAll(selector)].every(n=>n.scrollWidth<=n.clientWidth+1)
   const snapshot=()=>[stored().genres,stored().avoidGenres,stored().preferredFormat]
   const initial=snapshot()
   const pressed=selector=>q(selector).getAttribute('aria-pressed')
@@ -11,29 +17,63 @@ globalThis.checkProfile=async function(){
     check('Profile close button leaves switches unobstructed while scrolling',flags.length>0&&flags.every(b=>
       b.getBoundingClientRect().right<=exit.left&&document.getElementById(b.getAttribute('aria-describedby'))===b.querySelector('small')),true)
   }
-  check('Panel shows current format and both genre groups',
-    [pressed(format('any')),pressed(mode('genres')),pressed(mode('avoidGenres'))],['true','true','false'])
+  check('Profile starts with a compact empty state and a collapsed genre editor',
+    [pressed(format('any')),panel(),q(summary).children.length,!!q(summary+' .ns-genre-empty')?.textContent],
+    ['true',['false',false,true],1,true])
   click(format('movie'))
   check('Direct format change updates profile and explains priority',
     [stored().preferredFormat,pressed(format('movie')),q('.ns-overview p').textContent.includes('películas')],['movie','true',true])
   click('.ns-undo')
   check('Undo restores format and refocuses the control',
     [snapshot(),document.activeElement===q(format('movie'))],[initial,true])
-  click(mode('avoidGenres'))
-  click(chip)
-  check('Avoided genres persist separately from favorites',[...snapshot(),pressed(chip)],[[],['Drama'],'any','true'])
-  click(mode('genres'))
-  check('Group toggles preserve state and warn of possible transfers',
-    [pressed(chip),q(chip).getAttribute('aria-label').includes('Evitar'),stored().avoidGenres],['false',true,['Drama']])
-  click(chip)
-  check('Genres move between groups without duplication',snapshot(),[['Drama'],[],'any'])
+  click(edit)
+  const all=[...document.querySelectorAll('.ns-tags button')]
+  check('Expanded editor exposes two named independent actions per genre',
+    [panel(),document.getElementById(q(edit).getAttribute('aria-controls'))?.contains(q('.ns-tags')),
+      all.length,counts(),NekoTaste.genres.every(g=>[choice(g),choice(g,'avoidGenres')].every(s=>
+        q(s)?.offsetWidth&&q(s).getAttribute('aria-label')?.includes(g)&&pressed(s)==='false'))],
+    [['true',true,false],true,NekoTaste.genres.length*2,[0,0],true])
+  check('Genre actions have distinct labels and long names fit without clipping',
+    [q(pick).getAttribute('aria-label'),q(avoid).getAttribute('aria-label'),
+      fits('.ns-pane,.ns-tags,.ns-genre-row,.ns-genre-row>span')],['Priorizar Drama','Evitar Drama',true])
+  q(pick).focus({preventScroll:true})
+  press(pick,'ArrowRight')
+  check('Arrow navigation reaches Avoid without changing the library',
+    [document.activeElement===q(avoid),snapshot()],[true,initial])
+  click(avoid)
+  check('Avoided genres persist separately from favorites',
+    [snapshot(),pressed(pick),pressed(avoid),counts()],[[[],['Drama'],'any'],'false','true',[0,1]])
+  check('Undo stays with the editor while scrolling',!!q('.ns-row-title .ns-undo')?.offsetWidth,true)
+  click(pick)
+  check('One action moves a genre between lists without duplication',
+    [snapshot(),pressed(pick),pressed(avoid),counts()],[[['Drama'],[],'any'],'true','false',[1,0]])
   click('.ns-undo')
-  check('Undoing a transfer restores both groups',snapshot(),[[],['Drama'],'any'])
-  click(mode('avoidGenres'))
-  click(chip)
-  click(mode('genres'))
+  check('Undoing a transfer restores both lists and refocuses the action',
+    [snapshot(),counts(),document.activeElement===q(pick)],[[[],['Drama'],'any'],[0,1],true])
+  click(choice('Recuentos de la vida'))
+  click(choice('Ciencia ficción'))
+  check('Every selection contributes to exactly one count',counts(),[2,1])
+  click(edit)
+  check('Closing shows both lists with readable localized titles and keeps focus on Edit',
+    [panel(),line('genres'),line('avoidGenres'),document.activeElement===q(edit),
+      fits('.ns-pane,.ns-genre-summary,.ns-genre-line,.ns-genre-line p')],
+    [['false',false,true],'Ciencia ficción, Recuentos de la vida','Drama',true,true])
+  click('.ns-undo')
+  check('Undo from the summary focuses the visible control and updates only the affected list',
+    [document.activeElement===q(edit),line('genres'),line('avoidGenres')],[true,'Recuentos de la vida','Drama'])
+  click(edit)
+  check('Reopening recovers both preferences and the undone choice stays neutral',
+    [counts(),pressed(avoid),pressed(choice('Recuentos de la vida')),pressed(choice('Ciencia ficción'))],
+    [[1,1],'true','true','false'])
+  click(avoid)
+  click(choice('Recuentos de la vida'))
+  check('Repeating each selected action returns it to neutral',counts(),[0,0])
+  press(avoid,'Escape')
+  check('Escape returns to the profile and keeps undo accessible',
+    [panel(),document.activeElement===q(edit),!!q('.ns-overview .ns-undo')?.offsetWidth],
+    [['false',false,true],true,true])
   check('Settings fit the panel and preserve initial selection',
-    [snapshot(),q('.ns-pane').scrollWidth<=q('.ns-pane').clientWidth+1],[initial,true])
+    [snapshot(),fits('.ns-pane'),q(summary).children.length],[initial,true,1])
   click('.ns-link[data-tab="chat"]')
   const draft='Quiero una serie para el fin de semana'
   const settled=async()=>{

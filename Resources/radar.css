@@ -1,6 +1,4 @@
 .nr-source {font-size:12px;color:#c4c0ce;letter-spacing:.01em;margin-left:4px;font-weight:500}
-.nr-hints {display:flex;align-items:center;gap:11px;justify-content:space-between;margin:18px 0 8px;font-size:13px}
-.nr-criteria {color:var(--dim);line-height:1.45}
 .ns-studio .nr-interview {font-size:13px;color:var(--accent);padding:9px 6px;flex:none}
 .ns-studio .nr-interview:hover {color:var(--paper)}
 .ns-opinions .nr-read[aria-expanded=true],.ns-opinions .nr-read svg {color:var(--accent)}
@@ -10,7 +8,7 @@
 .nr-tags span {display:flex;align-items:center;gap:7px;font-size:12px;padding-block:3px;color:var(--paper)}
 .nr-tags span+span:before {content:"";height:10px;width:2px;transform:skewX(-16deg);background:var(--accent)}
 .nr-cloud-head button:focus-visible {outline-offset:3px}
-@media(max-width:1000px){.ns-prompts {gap:4px}.ns-studio .ns-prompts button{padding-inline:7px}.nr-source{font-size:11px}.nr-hints{font-size:12px}}
+@media(max-width:1000px){.ns-prompts {gap:4px}.ns-studio .ns-prompts button{padding-inline:7px}.nr-source{font-size:11px}}
 .nr-cloud {margin-top:15px;padding-top:12px;border-top:1px solid #ffffff1a}
 .nr-cloud-head,.nr-cloud-controls,.nr-cloud-status,.nr-cloud button {display:flex;align-items:center;gap:7px}
 .nr-cloud-head {justify-content:space-between;flex-wrap:wrap;row-gap:10px}

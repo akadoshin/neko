@@ -102,17 +102,17 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
 .ns-cover .ns-profile-actions {grid-column:1/-1;margin:12px 0 0;flex-wrap:nowrap}
 .ns-studio .ns-cover .ns-profile-actions button {flex:auto;font-size:13px;padding-inline:6px;background-color:#15151abd}
 .ns-studio .ns-cover .ns-profile-actions .nr-interview {background:var(--accent);color:var(--ink)}
-.ns-studio :is(.ns-profile-actions button,.ns-overview button,.ns-segment button,.ns-chip,.ns-data summary,.ns-data-row button,.ns-outline,.ns-primary,.ns-danger,.ns-quiet) {min-height:44px}
+.ns-studio :is(.ns-profile-actions button,.ns-segment button,.ns-data summary,.ns-data-row button,.ns-outline,.ns-primary,.ns-danger,.ns-quiet) {min-height:44px}
 .ns-studio .ns-stat {padding-left:6px;gap:4px;grid-template-columns:16px 1fr;min-width:0}
 .ns-studio .ns-stat:first-child {padding:0}
 .ns-stat b {font-size:23px}
 .ns-stat span {font-size:clamp(11px,3vw,13px)}
-.ns-studio .ns-overview {font-size:max(14px,.94rem);margin:15px 0}
-.ns-overview p {flex-basis:80%}
-.ns-overview .ns-more {padding-inline:4px}
-.ns-studio .ns-segment button {flex:1;padding:6px;font-size:13px;min-width:0}
-.ns-row-title .ns-segment {flex:1 0 min(100%,295px)}
-.ns-studio .ns-tags .ns-chip {font-size:max(13px,.875rem);padding:6px 9px}
+.ns-row-title .ns-segment {width:100%;justify-content:space-between;gap:0 10px}
+.ns-studio .ns-format {font-size:max(13px,.875rem);gap:6px}
+.ns-studio .ns-genres :is(.ns-edit-genres,.ns-undo,.ns-overview button,.ns-genre-choice) {min-height:44px}
+.ns-genre-line,.ns-genre-empty,.ns-genre-help {font-size:max(14px,.94rem)}
+.ns-genre-head {font-size:max(12px,.78rem)}
+.ns-genre-editor {--target:max(60px,4.1rem)}
 .ns-data-row {padding:0;gap:7px}
 .ns-data-row .ns-title {overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ns-studio .ns-data-row .ns-icon {width:44px}

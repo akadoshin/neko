@@ -226,6 +226,7 @@
       if(!layer||locked)return
       if(dialog.classList.contains('thinking')){stop();return}
       if(tab==='edit')go(!editFromList&&editing?.id===book.active?'profile':'manage')
+      else if(tab==='profile'&&pane.querySelector('.ns-edit-genres[aria-expanded=true]'))pane.querySelector('.ns-edit-genres').click()
       else if(tab==='manage'&&pane.querySelector('.ns-edit-mode[aria-pressed=true]'))pane.querySelector('.ns-edit-mode').click()
       else close()
     }
@@ -473,84 +474,123 @@
       const reason=el('p')
       reason.setAttribute('role','status')
       const explore=btn('ns-more',uiText('Ver sugerencias'),()=>open('chat',uiText('Recomiéndame algo según mis gustos')),'right',16)
-      const tags=NekoWelcome.navigate(el('div','ns-tags'))
-      tags.setAttribute('role','group')
       const paused=new Set()
-      const formats={any:uiText('Ambos'),series:'Series',movie:uiText('Películas')}
-      const modeNames={genres:uiText('Priorizar'),avoidGenres:uiText('Evitar')}
-      let mode='genres',last=null,tip=null
+      const formats={any:uiText('Ambos'),series:uiText('Series'),movie:uiText('Películas')}
+      const preferences=[
+        {key:'genres',label:uiText('Priorizar'),heading:uiText('Favoritos'),glyph:'heart'},
+        {key:'avoidGenres',label:uiText('Evitar'),heading:uiText('Evitar'),glyph:'eyeOff'}
+      ]
+      let last=null,tip=null
       const undo=btn('ns-undo',uiText('Deshacer'),()=>{
         if(!last)return
         const {before,trigger}=last
         Object.assign(state,before)
         last=null
         save()
-        ;(trigger?.isConnected?trigger:explore).focus({preventScroll:true})
+        const target=trigger?.offsetWidth?trigger:edit
+        target.focus({preventScroll:true})
+        target.scrollIntoView({block:'nearest'})
       },'back',16)
       const accept=btn('ns-apply',uiText('Aplicar sugerencia'),()=>{
         if(!tip)return
         const {key,value}=tip
-        if(key==='genres')mode='genres'
-        const trigger=key==='genres'?tags.querySelector('[data-genre="'+value+'"]'):formatChoices.querySelector('[data-format="'+value+'"]')
+        const trigger=key==='genres'?edit:formatChoices.querySelector('[data-format="'+value+'"]')
         apply(key,value,trigger)
         undo.focus({preventScroll:true})
       },'plus',16)
-      function group(name){
-        const node=NekoWelcome.navigate(el('div','ns-segment'))
-        node.setAttribute('role','group')
-        node.setAttribute('aria-label',name)
-        return node
-      }
       const formatRow=el('div','ns-row-title ns-formats')
-      const formatChoices=group(uiText('Formato preferido'))
+      const formatChoices=NekoWelcome.navigate(el('div','ns-segment'))
+      formatChoices.setAttribute('role','group')
+      formatChoices.setAttribute('aria-label',uiText('Formato favorito'))
       for(const [value,label] of Object.entries(formats)){
-        const choose=btn('ns-format',label,()=>apply('preferredFormat',value,choose),
-          {series:'episodes',movie:'cinema',any:'deck'}[value],16)
+        const choose=btn('ns-format',label,()=>apply('preferredFormat',value,choose))
         choose.dataset.format=value
         formatChoices.append(choose)
       }
       formatRow.append(el('h3','',uiText('Formato favorito')),formatChoices)
+
+      const genres=el('section','ns-genres')
       const header=el('div','ns-row-title')
-      const modes=group(uiText('Cómo ajustar mis géneros'))
-      for(const [key,label] of Object.entries(modeNames)){
-        const button=btn('ns-mode',label,()=>{mode=key;choices()},key==='genres'?'heart':'eyeOff',15)
-        button.dataset.mode=key
-        modes.append(button)
+      const overview=el('div','ns-genre-summary')
+      const editor=el('div','ns-genre-editor')
+      editor.id='ns-genre-editor'
+      editor.hidden=true
+      const edit=btn('ns-edit-genres',uiText('Editar géneros'),()=>{
+        const show=editor.hidden
+        editor.hidden=!show
+        overview.hidden=show
+        edit.setAttribute('aria-expanded',String(show))
+        const label=show?uiText('Hecho'):uiText('Editar géneros')
+        edit.setAttribute('aria-label',label)
+        edit.replaceChildren(icon(show?'check':'nib',16),el('span','',label))
+        placeUndo()
+        if(!show)edit.focus({preventScroll:true})
+        if(show&&summary.getBoundingClientRect().bottom>pane.getBoundingClientRect().bottom)
+          header.scrollIntoView({block:'start'})
+        else header.scrollIntoView({block:'nearest'})
+      },'nib',16)
+      edit.setAttribute('aria-controls',editor.id)
+      edit.setAttribute('aria-expanded','false')
+      header.append(el('h3','',uiText('Mis géneros')),edit)
+      const help=el('p','ns-genre-help',uiText('Vuelve a pulsar una opción para quitarla.'))
+      help.id='ns-genre-help'
+      const tags=NekoWelcome.navigate(el('div','ns-tags'))
+      tags.setAttribute('role','group')
+      tags.setAttribute('aria-label',uiText('Mis géneros'))
+      tags.setAttribute('aria-describedby',help.id)
+      const names=[...T.genres].sort((a,b)=>uiText(a).localeCompare(uiText(b),globalThis.NekoLocale?.language||'es'))
+      const split=Math.ceil(names.length/2)
+      for(const group of [names.slice(0,split),names.slice(split)]){
+        const column=el('div','ns-genre-column')
+        const headings=el('div','ns-genre-head')
+        headings.setAttribute('aria-hidden','true')
+        for(const {label} of preferences)headings.append(el('span','',label))
+        column.append(headings)
+        for(const g of group){
+          const row=el('div','ns-genre-row')
+          row.append(el('span','',uiText(g)))
+          for(const {key,label,glyph} of preferences){
+            const button=btn('ns-genre-choice',label+' '+uiText(g),()=>apply(key,g,button),glyph,18,false)
+            button.dataset.genre=g
+            button.dataset.key=key
+            row.append(button)
+          }
+          column.append(row)
+        }
+        tags.append(column)
       }
-      header.append(el('h3','',uiText('Mis géneros')),modes)
-      for(const g of T.genres){
-        const choice=btn('ns-chip',uiText(g),()=>apply(mode,g,choice))
-        choice.dataset.genre=g
-        choice.prepend(NekoWelcome.emblem(g),icon('check',13),icon('eyeOff',14))
-        tags.append(choice)
+      editor.append(help,tags)
+      summary.append(reason,accept,explore)
+      genres.append(header,overview,editor,summary)
+      pane.append(title,stats,formatRow,genres)
+
+      function placeUndo(){
+        if(!last){undo.remove();return}
+        const next=editor.hidden?explore:edit
+        if(undo.nextElementSibling!==next)next.before(undo)
       }
-      const hints=el('div','nr-hints')
-      const preferencesText=el('div','nr-criteria')
-      hints.append(preferencesText,el('small','',uiText('Guardado automático')))
-      pane.append(title,stats,summary,formatRow,header,tags,hints)
       function choices(){
         for(const b of formatChoices.children)up(b,b.dataset.format===state.preferredFormat)
-        for(const b of modes.children){
-          const key=b.dataset.mode
-          up(b,key===mode)
-          const label=modeNames[key]
-          b.querySelector('span').textContent=label+' · '+state[key].length
-          b.setAttribute('aria-label',label+uiText(' géneros, ')+state[key].length+uiText(' elegidos'))
+        for(const b of tags.querySelectorAll('button')){
+          const {genre,key}=b.dataset
+          const active=state[key].includes(genre)
+          up(b,active)
+          b.title=active?uiText('Quitar ')+uiText(genre):b.getAttribute('aria-label')
         }
-        tags.setAttribute('aria-label',mode==='genres'?uiText('Géneros que prefiero'):uiText('Géneros que prefiero evitar'))
-        tags.dataset.mode=mode
-        for(const b of tags.children){
-          const g=b.dataset.genre
-          const key=state.genres.includes(g)?'genres':state.avoidGenres.includes(g)?'avoidGenres':''
-          b.dataset.choice=key
-          up(b,key===mode)
-          const label=key&&mode!==key?uiText('Pasar ')+g+uiText(' de «')+modeNames[key]+uiText('» a «')+modeNames[mode]+'»':modeNames[mode]+' '+g
-          b.setAttribute('aria-label',label)
-          b.title=key===mode?uiText('Quitar ')+g+uiText(' de «')+modeNames[key]+'»':label
+        overview.replaceChildren()
+        if(!state.genres.length&&!state.avoidGenres.length){
+          overview.append(el('p','ns-genre-empty',uiText('Elige qué géneros quieres ver más y cuáles prefieres evitar.')))
+          return
         }
-        const avoid=state.avoidGenres.map(g=>uiText(g).toLowerCase())
-        preferencesText.textContent=avoid.length?uiText('Evitar ')+avoid.join(', ')+'.':
-          mode==='genres'?uiText('Tus elecciones guían las sugerencias.'):uiText('Marca los géneros que no quieres en las sugerencias.')
+        for(const {key,heading,glyph} of preferences){
+          const row=el('div','ns-genre-line')
+          row.dataset.key=key
+          const label=el('strong')
+          label.append(icon(glyph,17),el('span','',heading))
+          const list=names.filter(g=>state[key].includes(g)).map(uiText)
+          row.append(label,el('p',list.length?'':'ns-genre-empty',list.join(', ')||uiText('Sin preferencias')))
+          overview.append(row)
+        }
       }
       function apply(key,value,trigger){
         if(key==='preferredFormat'&&state.preferredFormat===value)return
@@ -587,14 +627,11 @@
           accept.querySelector('span').textContent=tip.action
           accept.setAttribute('aria-label',tip.action)
         }
-        reason.textContent=last?.message||tip?.reason||analysis.summary
-        const action=last?undo:tip?accept:null
-        if(summary.action!==action){
-          const focused=summary.contains(document.activeElement)
-          summary.replaceChildren(icon(last?'check':'glint',19),reason,...(action?[action]:[]),explore)
-          summary.action=action
-          if(focused)(action||explore).focus({preventScroll:true})
-        }
+        reason.textContent=last?.message||tip?.reason||uiText('Guardado automático')
+        const hidingSuggestion=!tip&&document.activeElement===accept
+        accept.hidden=!tip
+        placeUndo()
+        if(hidingSuggestion)(last?undo:explore).focus({preventScroll:true})
       }
       update()
       const turn=job

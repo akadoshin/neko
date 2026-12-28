@@ -6,13 +6,24 @@ const path=require('node:path')
 const read=name=>fs.readFileSync(path.join(__dirname,'../Resources',name+'.js'),'utf8')
 function app(language,choice=language){
   const app=vm.createContext({nekoLanguage:language,nekoLanguageChoice:choice,Intl,URL,TextEncoder,TextDecoder})
-  for(const file of ['locale','platforms','catalog','cinema','taste','scenes','explore-index','explore','facts','scoreboard','guide']){
+  for(const file of ['locale','platforms','catalog','cinema','taste','signals','scenes','explore-index','explore','facts','scoreboard','guide']){
     vm.runInContext(read(file),app,{filename:file+'.js'})
   }
   return app
 }
 const en=app('en'),es=app('es')
 const pair=[en,es]
+
+test('Profile suggestions translate the visible genre while retaining its canonical value',()=>{
+  const likes=['solar','lunar'].map(slug=>({slug,title:slug,source:'jk',type:'TV',genres:['Misterio']}))
+  for(const page of pair){
+    const suggestion=page.NekoSignals.suggest({likes})
+    assert.equal(suggestion.value,'Misterio')
+    assert.equal(suggestion.action,page===en?'Add Mystery':'Añadir Misterio')
+    assert.ok(suggestion.reason.includes(page===en?'Mystery':'Misterio'))
+    assert.equal(page.NekoLocale.text('Editar géneros'),page===en?'Edit genres':'Editar géneros')
+  }
+})
 
 test('English and Spanish use the same stored genres, formats and filters',()=>{
   const profile={genres:['Aventura','Música'],avoidGenres:['Terror']}

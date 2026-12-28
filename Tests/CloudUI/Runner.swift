@@ -171,8 +171,14 @@ import WebKit
         if mode=="chat" {
             stage="chat_profile"
             try await js(b,"nekoCommand('profile')")
-            try await until(b,"d('.ns-chip[data-genre=Deportes]') && d('.ns-link[data-tab=chat]')")
-            try await js(b,"d('.ns-chip[data-genre=Deportes]').click();d('.ns-link[data-tab=chat]').click()")
+            try await until(b,"d('.ns-edit-genres[aria-expanded=false]') && d('.ns-link[data-tab=chat]')")
+            try await js(b,"d('.ns-edit-genres').click()")
+            try await until(b,"d('.ns-tags button[data-genre=Deportes][data-key=genres]')?.offsetWidth")
+            try await js(b,"""
+              const sports=d('.ns-tags button[data-genre=Deportes][data-key=genres]')
+              if(sports.getAttribute('aria-pressed')!=='true')sports.click()
+              d('.ns-link[data-tab=chat]').click()
+            """)
             try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
             for q in ["Busca «Haikyuu!!»","¿Por qué la primera?"] {
                 stage="chat_title"

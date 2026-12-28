@@ -50,8 +50,8 @@
       const {likes,weight,clear}=strength(types)
       if(!clear||best&&best.weight>=weight)continue
       const source=likes>=2?likes+uiText(' de tus favoritos'):types.length+uiText(' títulos de tu perfil')
-      best={key:'genres',value:tag,weight,action:uiText('Añadir ')+tag,
-        reason:source+uiText(' comparten el género «')+tag+'».'}
+      best={key:'genres',value:tag,weight,action:uiText('Añadir ')+uiText(tag),
+        reason:source+uiText(' comparten el género «')+uiText(tag)+'».'}
     }
     if(best)return best
     if(known<3||paused.has('format')||['series','movie'].includes(state.preferredFormat))return null

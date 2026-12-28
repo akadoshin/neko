@@ -46,9 +46,9 @@
   guide('switchProfile',/\b(?:otro perfil|perfiles|cambi\w* (?:de |el |mi )?perfil)\b/,'manage',[uiText('Cambiar perfil')],
     [uiText('Selección del avatar para cambiar de perfil'),uiText('Listas, progreso, ajustes y conversaciones independientes')])
   guide('avoid',/\b(?:evitar|excluir|bloquear|ocultar|no me recomiende\w*|dejar de (?:ver|recibir))\b.*\b(?:generos?|recomendaciones|terror|drama|romance)\b/,'profile',
-    [uiText('Mis géneros'),uiText('Evitar')],[uiText('Exclusión de géneros en las recomendaciones'),uiText('Otra pulsación retira el filtro')])
+    [uiText('Editar géneros'),uiText('Evitar')],[uiText('Exclusión de géneros en las recomendaciones'),uiText('Otra pulsación retira el filtro')])
   guide('prefer',/\b(?:mis generos|generos favoritos|preferencias de anime|generos de mi perfil|mis gustos)\b/,'profile',
-    [uiText('Mis géneros'),uiText('Priorizar')],[uiText('Prioridad de los géneros elegidos en las recomendaciones'),uiText('Guardado automático')])
+    [uiText('Editar géneros'),uiText('Priorizar')],[uiText('Prioridad de los géneros elegidos en las recomendaciones'),uiText('Guardado automático')])
   guide('learning',/\b(?:aprendizaje|aprender de mi actividad|aprend\w* (?:de|con)|usar mi actividad|personalizacion)\b/,'profile',
     [uiText('Mika y mi privacidad'),uiText('Aprender de mi actividad')],[uiText('Personalización según lista, series terminadas y pendientes'),uiText('Desactivar el aprendizaje elimina las señales de abandono')],'learning')
   guide('assistantCloud',/\b(?:analisis en linea|ia en (?:linea|la nube)|mika en (?:linea|la nube)|(?:cupo|limite)(?: diario)? (?:de (?:mika|analisis|ia)|del chat)|openai|anthropic)\b/,'profile',

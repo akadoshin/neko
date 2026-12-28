@@ -69,25 +69,25 @@
 .nw-tags button[aria-pressed=true] .glyph:not(.nw-emblem) {display:block}
 .nw-tags button[aria-pressed=true] .nw-emblem {display:none}
 .nw-emblem {flex:none;color:var(--accent)}
-/* Genre index shared by onboarding and profiles. */
-:is(.nw-tags,.ns-tags) button {
+/* Onboarding genre index. */
+.nw-tags button {
   position:relative;color:#dfdce7;border-bottom:1px solid var(--line)
 }
-:is(.nw-tags,.ns-tags) button svg {width:18px;height:18px;flex:none;transform-origin:50% 70%;color:var(--dim)}
-:is(.nw-tags,.ns-tags) button:is(:hover,:focus-visible,.nw-tag[aria-pressed=true],[data-choice=genres]) {color:var(--paper)}
-:is(.nw-tags,.ns-tags) button:is(:hover,:focus-visible) .nw-emblem {color:var(--accent);transform:rotate(-9deg)}
-:is(.nw-tags,.ns-tags) button:is(.nw-tag[aria-pressed=true],[data-choice=genres]) {
+.nw-tags button svg {width:18px;height:18px;flex:none;transform-origin:50% 70%;color:var(--dim)}
+.nw-tags button:is(:hover,:focus-visible,.nw-tag[aria-pressed=true]) {color:var(--paper)}
+.nw-tags button:is(:hover,:focus-visible) .nw-emblem {color:var(--accent);transform:rotate(-9deg)}
+.nw-tags button.nw-tag[aria-pressed=true] {
   border-bottom-color:color-mix(in srgb,var(--accent) 56%,transparent)
 }
-:is(.nw-tags,.ns-tags) .glyph-check {
+.nw-tags .glyph-check {
   background:var(--accent);color:#171419;padding:2px;transform:rotate(-5deg);
   clip-path:polygon(8% 5%,100% 0,98% 88%,83% 100%,0 94%,3% 55%)
 }
-:is(.nw-tags,.ns-tags) button:is(.nw-avoid[aria-pressed=true],[data-choice=avoidGenres]) {color:var(--dim);border-bottom-style:dashed}
-:is(.nw-tags,.ns-tags) .glyph-eyeOff {color:var(--accent)}
+.nw-tags button.nw-avoid[aria-pressed=true] {color:var(--dim);border-bottom-style:dashed}
+.nw-tags .glyph-eyeOff {color:var(--accent)}
 @media(prefers-reduced-motion:no-preference) {
-  html:not(.still) :is(.nw-tags,.ns-tags) .nw-emblem {transition:transform .21s var(--ease),color .19s}
-  html:not(.still) :is(.nw-tags,.ns-tags) button[aria-pressed=true] svg {animation:inkSnap .25s var(--ease)}
+  html:not(.still) .nw-tags .nw-emblem {transition:transform .21s var(--ease),color .19s}
+  html:not(.still) .nw-tags button[aria-pressed=true] svg {animation:inkSnap .25s var(--ease)}
 }
 .nw-note {justify-content:space-between;margin-top:30px;border-top:1px solid var(--line);padding-top:19px}
 .nw-note strong {font-size:15px;letter-spacing:-.02em}

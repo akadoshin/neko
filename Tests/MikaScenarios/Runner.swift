@@ -1569,9 +1569,11 @@ import WebKit
         let previous=(shelf()["conversation"] as? [Obj])?.last?["question"] as? String
         try await createEmptyProfile(b)
         try await js(b,"nekoCommand('profile')")
-        try await until(b,"d('.ns-tags')")
+        try await until(b,"d('.ns-edit-genres[aria-expanded=false]')")
+        try await js(b,"d('.ns-edit-genres').click()")
+        try await until(b,"d('.ns-tags button[data-genre=\"Ciencia ficción\"][data-key=genres]')?.offsetWidth")
         try await js(b,"""
-          d('.ns-chip[data-genre="Ciencia ficción"]').click()
+          d('.ns-tags button[data-genre="Ciencia ficción"][data-key=genres]').click()
           d('.ns-format[data-format="movie"]').click()
           d('.ns-link[data-tab="chat"]').click()
         """)
