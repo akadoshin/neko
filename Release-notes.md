@@ -1,3 +1,9 @@
+# Neko 10.13.6
+
+- **Profiles** groups Edit profiles and Change primary under the avatars. Both actions have matching touch targets, illustrated icons and keyboard support. Escape returns focus to the action you chose.
+- **My account & devices** gets its own row with the active profile name. The startup choice sits just below it when you have multiple profiles.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.13.5
 
 - **Profiles** lets you choose a primary viewer on each Mac or iPhone. Start with that profile or the last one used. Changing the primary leaves your current session and libraries in place.
