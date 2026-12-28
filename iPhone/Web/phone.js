@@ -1,6 +1,11 @@
 (() => {
   'use strict'
   const uiText=globalThis.NekoLocale?.text??(value=>value)
+  // WKWebView can shrink both reported heights and pan the layout viewport.
+  // The root stays full-height. A pinch zoom alone must not collapse controls.
+  globalThis.nekoKeyboardVisible=viewport=>!!viewport&&Math.abs(viewport.scale-1)<.01&&
+    Math.max(document.documentElement.clientHeight-viewport.height,
+      window.innerHeight-viewport.height,viewport.offsetTop)>80
   const bar=document.getElementById('bar'), tools=bar.querySelector('.tools')
   const input=document.getElementById('query'), search=document.getElementById('search')
   input.setAttribute('autocorrect','off')

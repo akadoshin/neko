@@ -110,11 +110,11 @@
     frame=0
     if(!panel?.isConnected||!viewport)return
     const height=Math.round(viewport.height),y=Math.round(viewport.offsetTop)
-    const keyboard=viewport.scale===1&&window.innerHeight-height>80
+    const keyboard=globalThis.nekoKeyboardVisible(viewport)
     panel.toggleAttribute('data-keyboard',keyboard)
     if(keyboard){
       panel.style.setProperty('--studio-height',height+'px')
-      panel.style.setProperty('--studio-y',y+'px')
+      document.body.style.setProperty('--studio-y',Math.max(0,y)+'px')
       const input=document.activeElement
       const scroll=input?.matches(field)&&input.closest('.nw-stage,.ns-pane')
       if(scroll&&!input.matches('.ns-input')){
@@ -124,7 +124,7 @@
       }
     }else{
       panel.style.removeProperty('--studio-height')
-      panel.style.removeProperty('--studio-y')
+      document.body.style.removeProperty('--studio-y')
     }
   }
   function schedule(){
@@ -138,6 +138,7 @@
     const next=[...host.children].find(n=>n.matches(panels))
     if(panel===next)return
     observer?.disconnect()
+    document.body.style.removeProperty('--studio-y')
     panel=next
     if(!panel)return
     header()
@@ -164,7 +165,11 @@
   new MutationObserver(mount).observe(host,{childList:true})
   viewport?.addEventListener('resize',schedule)
   viewport?.addEventListener('scroll',schedule)
+  window.addEventListener('resize',schedule)
+  window.addEventListener('scroll',schedule)
+  window.addEventListener('neko-insets',schedule)
   host.addEventListener('focusin',schedule)
+  host.addEventListener('focusout',schedule)
   host.addEventListener('submit',event=>{
     if(event.target.matches('.nw-entry,.ns-form'))dismissKeyboard()
   },true)

@@ -193,7 +193,7 @@
     const journal=document.querySelector('dialog.nj[open]')
     const inset=field&&!journal&&dock>60?Math.ceil(dock)+'px':'0px'
     if(journal){
-      const keyboard=viewport?.scale===1&&innerHeight-viewport.height>80
+      const keyboard=globalThis.nekoKeyboardVisible(viewport)
       journal.toggleAttribute('data-keyboard',Boolean(keyboard))
       if(keyboard){
         journal.style.setProperty('--keyboard-top',Math.round(visualTop)+'px')

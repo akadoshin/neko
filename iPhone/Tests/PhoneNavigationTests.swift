@@ -169,6 +169,43 @@ extension PhoneNavigationTests {
         #endif
     }
 
+    @MainActor func testMikaComposer() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("This test uses a simulator profile.")
+        #else
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-NekoUpdates.disabled", "YES", "-NekoLanguage", "es"]
+        app.launch()
+        defer { app.terminate() }
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout:20))
+        let skip = web.buttons["Omitir"].firstMatch
+        if skip.waitForExistence(timeout:5) {
+            XCTAssertTrue(skip.wait(for:\.isHittable,toEqual:true,timeout:6))
+            skip.tap()
+            XCTAssertTrue(skip.waitForNonExistence(timeout:6))
+        }
+        app.open(URL(string:"neko-pocket://mika")!)
+        let faces = web.buttons.matching(NSPredicate(format:"label == %@", "Saludar a Mika"))
+        XCTAssertTrue(faces.firstMatch.waitForExistence(timeout:12))
+        let face = faces.element(boundBy:faces.count-1)
+        XCTAssertTrue(face.wait(for:\.isHittable,toEqual:true,timeout:5))
+        face.tap()
+        let input = web.textFields.firstMatch
+        XCTAssertTrue(input.wait(for:\.isHittable,toEqual:true,timeout:5))
+        input.tap()
+        input.typeText("Busco una serie")
+        XCTAssertTrue(web.buttons["Enviar mensaje"].firstMatch.isHittable)
+        XCTAssertTrue(web.buttons["Cerrar panel"].firstMatch.isHittable)
+        XCTAssertTrue(faces.firstMatch.wait(for:\.isHittable,toEqual:true,timeout:5))
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(input.frame.maxY,app.keyboards.firstMatch.frame.minY)
+        }
+        #endif
+    }
+
     @MainActor func testWidgetLinks() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Los enlaces se prueban en el simulador.")
