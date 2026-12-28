@@ -85,7 +85,9 @@ Catalog preparation links each edition to aliases and related titles. It uses th
 
 With AI and online data enabled, the device can download the full graph. Autocomplete searches alternative names and suggests related works. Home gives a limited boost to titles that already qualify under the profile's preferences. The existing rules for tastes, dismissals and history still apply. Neko keeps individual keystrokes on the device and excludes private history from global model training. Separate settings govern external provider searches and remote AI requests.
 
-The index is rebuilt when the source resources change and the API is deployed. The [Refresh schedule and trends](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml) workflow updates the feeds separately. It runs on a twice-hourly schedule, though runs may start late. It requests only two fixed public views from AniList, extracts a bounded set of fields and discards responses ineligible for storage. After two hours without a valid feed, the client can query the source directly if its permissions allow. This refresh leaves the vectors and directory coverage unchanged.
+The index is rebuilt when the source resources change and the API is deployed. The [Refresh schedule and trends](https://github.com/akadoshin/neko/actions/workflows/bulletins.yml) workflow updates the feeds separately. It runs on a twice-hourly schedule, though runs may start late. It requests only two fixed public views from AniList, extracts a bounded set of fields and discards responses ineligible for storage. This refresh leaves the vectors and directory coverage unchanged.
+
+After two hours without a publication, the service marks the last valid bulletin as delayed and preserves its original timestamp. It removes past events and expires the response at the next showing or sooner. The client checks the source directly when allowed. If that fails, it can display a labeled saved schedule and use earlier metadata to enrich matches. Only trends less than an hour old can be ranked as live. Both platforms reject data at 24 hours and respect storage restrictions. A missing or expired publication returns HTTP 503 with a retry interval. Run the workflow manually if both public feeds keep reporting a delay.
 
 ### Sync and privacy
 
@@ -140,6 +142,8 @@ In another terminal, run the checks from the repository root against the develop
 
 ```sh
 npm --prefix Deploy run api:test
+npm ci --prefix Relay
+npm test --prefix Relay
 node --test Tests/*.test.cjs Tools/editorial.test.mjs
 zsh Tests/Atlas.command
 bash Tests/Account/run.sh

@@ -42,20 +42,42 @@ actor Atlas {
         c.urlCache=nil
         c.timeoutIntervalForRequest=6
         c.timeoutIntervalForResource=9
-        c.httpMaximumConnectionsPerHost=1
+        c.httpMaximumConnectionsPerHost=2
         return URLSession(configuration:c,delegate:AtlasTransport(),delegateQueue:nil)
     }()
     private static let freshAge=3600.0
+    private static let sharedCalendarAge=7200.0
     private static let maxAge=86_400.0
     private static let maxFile=131_072
     private let session:URLSession
     private let file:URL?
     private let sharedFeeds:Bool
-    private struct Entry:Codable {let name:String;let date:Int;let episode:Int}
-    private struct Calendar:Decodable {let fetchedAt:Int;let items:[Entry]}
+    private struct Entry:Codable {
+        let name:String
+        let date:Int
+        let episode:Int
+        var stale:Bool?
+        var fetchedAt:Int?
+    }
+    private struct Calendar:Decodable {
+        let fetchedAt:Int
+        let stale:Bool
+        let items:[Entry]
+    }
+    private static func retain(_ response:HTTPURLResponse) -> Bool {
+        response.value(forHTTPHeaderField:"Cache-Control")?.lowercased().contains("no-store") != true
+    }
+    private func age(_ stamp:Int) -> TimeInterval { now().timeIntervalSince1970-Double(stamp) }
+    private func usable(_ stamp:Int) -> Bool { (-60..<Self.maxAge).contains(age(stamp)) }
 
     // Only fixed, public bulletins. Never include profile, searches or credentials.
-    private func bulletin<T:Decodable>(_ path:String,as type:T.Type) async throws -> T {
+    private func bulletin<T:Decodable>(_ path:String,as type:T.Type) async throws -> (T,Bool)? {
+        guard sharedFeeds else {return nil}
+        do {return try await download(path,as:type)}
+        catch {try Self.checkFailure(error);return nil}
+    }
+
+    private func download<T:Decodable>(_ path:String,as type:T.Type) async throws -> (T,Bool) {
         let url=URL(string:"https://neko-api.akadoshingames.co/v1/"+path)!
         var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:2.5)
         request.setValue("application/json",forHTTPHeaderField:"Accept")
@@ -69,34 +91,81 @@ actor Atlas {
             guard data.count<Self.maxFile else {throw URLError(.dataLengthExceedsMaximum)}
             data.append(byte)
         }
-        return try JSONDecoder().decode(type,from:data)
+        try Task.checkCancellation()
+        return (try JSONDecoder().decode(type,from:data),Self.retain(http))
     }
 
     private let now:@Sendable () -> Date
     private var current:Snapshot?
     private var pending:Task<Snapshot,Error>?
+    // An upstream rate limit applies to AniList only. Both public feeds remain usable.
     private var retryAt=Date.distantPast
+    private var nextTrendRefresh=Date.distantPast
     private var loaded=false
-    private var calendarCache:(time:Date,rows:String)?
+    private var calendarCache:(checked:Date,page:Calendar)?
     private var scheduling=false
 
+    private func upcoming(_ page:Calendar) -> Calendar? {
+        guard usable(page.fetchedAt),page.items.count<=50 else {return nil}
+        let start=Int(now().timeIntervalSince1970)
+        let delayed=page.stale || age(page.fetchedAt)>=Self.sharedCalendarAge
+        let rows=page.items.compactMap { row -> Entry? in
+            guard row.date>start,row.date<=start+604800,(1...100000).contains(row.episode),
+                  Self.clean(row.name,max:160)==row.name,!Self.explicit(row.name) else {return nil}
+            return Entry(name:row.name,date:row.date,episode:row.episode,
+                         stale:delayed ? true:nil,fetchedAt:delayed ? page.fetchedAt:nil)
+        }
+        guard !rows.isEmpty else {return nil}
+        return Calendar(fetchedAt:page.fetchedAt,stale:delayed,items:rows)
+    }
+
     func calendar() async throws -> String {
-        if let cache=calendarCache,now().timeIntervalSince(cache.time)<900 {return cache.rows}
-        guard !scheduling,now()>=retryAt else {throw URLError(.resourceUnavailable)}
+        try Task.checkCancellation()
+        let page=try await calendarPage()
+        try Task.checkCancellation()
+        return String(decoding:try JSONEncoder().encode(upcoming(page)?.items ?? []),as:UTF8.self)
+    }
+
+    private func calendarPage() async throws -> Calendar {
+        let cached=calendarCache.flatMap{upcoming($0.page)}
+        if let cache=calendarCache,let cached,cache.page.stale==cached.stale,
+           now().timeIntervalSince(cache.checked)<(cached.stale ? 300:900) {return cached}
+        guard !scheduling else {
+            if let cached {return cached}
+            throw URLError(.resourceUnavailable)
+        }
         scheduling=true
         defer{scheduling=false}
-        let start=Int(now().timeIntervalSince1970)
-        if sharedFeeds,let page=try? await bulletin("calendar",as:Calendar.self),
-           (start-7200...start+60).contains(page.fetchedAt),page.items.count<=50 {
-            let rows=page.items.filter{ (start...start+604800).contains($0.date) &&
-                (1...100000).contains($0.episode) && Self.clean($0.name,max:160)==$0.name && !Self.explicit($0.name) }
-            if !rows.isEmpty {
-                let result=String(decoding:try JSONEncoder().encode(rows),as:UTF8.self)
-                calendarCache=(now(),result)
-                return result
+        var fallback=cached
+        var retainFallback=true
+        if let (raw,retain)=try await bulletin("calendar",as:Calendar.self),
+           let page=upcoming(raw),page.fetchedAt >= (cached?.fetchedAt ?? 0) {
+            try Task.checkCancellation()
+            if !page.stale {
+                calendarCache=retain ? (now(),page):nil
+                return page
             }
+            fallback=page
+            retainFallback=retain
         }
         try Task.checkCancellation()
+        do {
+            guard now()>=retryAt else {throw URLError(.resourceUnavailable)}
+            let (page,retain)=try await directCalendar()
+            try Task.checkCancellation()
+            calendarCache=retain ? (now(),page):nil
+            return page
+        } catch {
+            try Self.checkFailure(error)
+            // Revalidate after a slow request. An event may have aired in the meantime.
+            guard let fallback,let page=upcoming(fallback) else {throw error}
+            calendarCache=retainFallback ? (now(),page):nil
+            return page
+        }
+    }
+
+    private func directCalendar() async throws -> (Calendar,Bool) {
+        let start=Int(now().timeIntervalSince1970)
         let query="""
         query NekoCalendar($start:Int,$end:Int) {
           Page(page:1,perPage:50) {
@@ -114,13 +183,14 @@ actor Atlas {
         defer {bytes.task.cancel()}
         guard let http=response as? HTTPURLResponse,http.url==Self.endpoint else{throw URLError(.badServerResponse)}
         limit(http)
-        guard http.statusCode==200,http.mimeType=="application/json" else{throw URLError(.badServerResponse)}
+        guard http.statusCode==200,http.mimeType=="application/json",http.expectedContentLength<=Int64(Self.maxFile) else{throw URLError(.badServerResponse)}
         var data=Data()
         for try await byte in bytes {
-            guard data.count<131072 else {throw URLError(.dataLengthExceedsMaximum)}
+            guard data.count<Self.maxFile else {throw URLError(.dataLengthExceedsMaximum)}
             data.append(byte)
         }
         guard let response=try JSONSerialization.jsonObject(with:data) as? [String:Any],
+              (response["errors"] as? [Any])?.isEmpty != false,
               let body=response["data"] as? [String:Any],let page=body["Page"] as? [String:Any],
               let events=page["airingSchedules"] as? [[String:Any]] else{throw URLError(.cannotParseResponse)}
         let entries:[Entry]=events.prefix(50).compactMap{ row in
@@ -132,9 +202,8 @@ actor Atlas {
                   !Self.explicit(name) else{return nil}
             return Entry(name:name,date:date,episode:ep)
         }
-        let result=String(decoding:try JSONEncoder().encode(entries),as:UTF8.self)
-        calendarCache=(now(),result)
-        return result
+        guard !entries.isEmpty || events.isEmpty else {throw URLError(.cannotParseResponse)}
+        return (Calendar(fetchedAt:start,stale:false,items:entries),Self.retain(http))
     }
 
     init(file:URL?, session:URLSession?=nil, sharedFeeds:Bool=false, now:@escaping @Sendable () -> Date = { Date() }) {
@@ -170,45 +239,77 @@ actor Atlas {
         let trend:Int?
     }
 
+    private static func checkFailure(_ error:Error) throws {
+        try Task.checkCancellation()
+        if error is CancellationError || (error as? URLError)?.code == .cancelled {throw error}
+    }
+
+    private var readers=Set<UUID>()
+    private var background=false
+
     func snapshot(waitForFresh:Bool=false) async throws -> String {
+        try Task.checkCancellation()
         if !loaded {
             loaded=true
             current=read()
         }
-        let time=now()
+        let canRefresh=now()>=nextTrendRefresh && (sharedFeeds || now()>=retryAt)
         if var cached=current {
-            let age=time.timeIntervalSince1970-Double(cached.fetchedAt)
-            if age>=0 && age<Self.freshAge { return try cached.json() }
-            if age>=Self.freshAge && age<Self.maxAge {
-                if !waitForFresh {
-                    if pending == nil && time>=retryAt { _=refresh() }
-                    cached.stale=true
-                    return try cached.json()
-                }
-            } else {
+            if !usable(cached.fetchedAt) {
                 discard()
+            } else if !cached.stale && age(cached.fetchedAt)<Self.freshAge {
+                return try cached.json()
+            } else if !waitForFresh {
+                if pending == nil && canRefresh {
+                    background=true
+                    _=refresh()
+                }
+                cached.stale=true
+                return try cached.json()
             }
         }
-        if let pending { return try await pending.value.json() }
-        guard time>=retryAt else { throw URLError(.resourceUnavailable) }
-        return try await refresh().value.json()
+        guard pending != nil || canRefresh else {throw URLError(.resourceUnavailable)}
+        let task=pending ?? refresh()
+        let reader=UUID()
+        readers.insert(reader)
+        defer {readers.remove(reader)}
+        return try await withTaskCancellationHandler {
+            var result=try await task.value
+            try Task.checkCancellation()
+            guard usable(result.fetchedAt) else {throw URLError(.resourceUnavailable)}
+            if age(result.fetchedAt)>=Self.freshAge {result.stale=true}
+            return try result.json()
+        } onCancel: {
+            Task {await self.cancelReader(reader)}
+        }
+    }
+
+    private func cancelReader(_ id:UUID) {
+        if readers.remove(id) != nil && readers.isEmpty && !background {pending?.cancel()}
     }
 
     private func refresh() -> Task<Snapshot,Error> {
         let task=Task(priority:.utility) {
-            defer { pending=nil }
+            defer {pending=nil; background=false; readers.removeAll()}
             do {
                 let (snapshot,retain)=try await fetch()
+                try Task.checkCancellation()
+                guard usable(snapshot.fetchedAt) else {throw URLError(.resourceUnavailable)}
                 if retain {
+                    if snapshot.stale {
+                        let expiry=Date(timeIntervalSince1970:Double(snapshot.fetchedAt)+Self.maxAge)
+                        nextTrendRefresh=min(expiry,now().addingTimeInterval(300))
+                    }
                     current=snapshot
                     write(snapshot)
                 } else {
                     discard()
-                    retryAt=max(retryAt,now().addingTimeInterval(60))
+                    nextTrendRefresh=max(nextTrendRefresh,now().addingTimeInterval(60))
                 }
                 return snapshot
             } catch {
-                retryAt=max(retryAt,now().addingTimeInterval(60))
+                try Self.checkFailure(error)
+                nextTrendRefresh=max(nextTrendRefresh,now().addingTimeInterval(60))
                 throw error
             }
         }
@@ -226,7 +327,7 @@ actor Atlas {
         defer { try? input.close() }
         guard let bytes=try? input.read(upToCount:Self.maxFile+1), bytes.count<=Self.maxFile,
               let value=try? JSONDecoder().decode(Snapshot.self,from:bytes),
-              !value.stale, (1...24).contains(value.items.count),
+              usable(value.fetchedAt), (1...24).contains(value.items.count),
               Set(value.items.map(\.id)).count==value.items.count,
               value.items.allSatisfy({ $0.id>0 && !$0.title.isEmpty && $0.aliases.count<=2 && $0.tags.count<=8 &&
                   !$0.genres.contains(where:Self.explicit) && !$0.tags.contains(where:Self.explicit) })
@@ -265,8 +366,9 @@ actor Atlas {
     }
 
     private func fetch() async throws -> (Snapshot,Bool) {
-        if sharedFeeds,let page=try? await bulletin("trends",as:Snapshot.self),
-           !page.stale, (-60...7200).contains(now().timeIntervalSince1970-Double(page.fetchedAt)),
+        var fallback:(Snapshot,Bool)?
+        if let (page,retain)=try await bulletin("trends",as:Snapshot.self),
+           usable(page.fetchedAt),
            (1...24).contains(page.items.count), Set(page.items.map(\.id)).count==page.items.count,
            page.items.allSatisfy({ item in
                item.id>0 && item.id<=1_000_000_000 && Self.clean(item.title,max:180)==item.title &&
@@ -275,16 +377,29 @@ actor Atlas {
                (item.tags+item.genres+item.aliases).allSatisfy({ Self.clean($0,max:180)==$0 && !Self.explicit($0) }) &&
                (item.score.map{ (1...100).contains($0) } ?? true)
            }) {
-            // A late update may still help on first load. Avoid retrying it on every navigation.
-            if now().timeIntervalSince1970-Double(page.fetchedAt)>=Self.freshAge {
-                retryAt=now().addingTimeInterval(300)
+            if var local=current,usable(local.fetchedAt),local.fetchedAt>page.fetchedAt {
+                local.stale=true
+                fallback=(local,true)
+            } else if page.stale || age(page.fetchedAt)>=Self.freshAge {
                 var delayed=page
                 delayed.stale=true
-                return (delayed,true)
+                fallback=(delayed,retain)
+            } else {
+                return (page,retain)
             }
-            return (page,true)
         }
         try Task.checkCancellation()
+        do {
+            guard now()>=retryAt else {throw URLError(.resourceUnavailable)}
+            return try await directTrends()
+        } catch {
+            try Self.checkFailure(error)
+            guard let fallback,usable(fallback.0.fetchedAt) else {throw error}
+            return fallback
+        }
+    }
+
+    private func directTrends() async throws -> (Snapshot,Bool) {
         var request=URLRequest(url:Self.endpoint,cachePolicy:.reloadIgnoringLocalCacheData)
         request.httpMethod="POST"
         request.setValue("Neko/7.0",forHTTPHeaderField:"User-Agent")
@@ -310,8 +425,7 @@ actor Atlas {
         var seen=Set<Int>()
         let items=media.compactMap { $0?.item }.filter { seen.insert($0.id).inserted }
         guard !items.isEmpty else { throw URLError(.cannotParseResponse) }
-        let retain=http.value(forHTTPHeaderField:"Cache-Control")?.lowercased().contains("no-store") != true
-        return (Snapshot(fetchedAt:Int(now().timeIntervalSince1970),items:items),retain)
+        return (Snapshot(fetchedAt:Int(now().timeIntervalSince1970),items:items),Self.retain(http))
     }
 
     private struct Payload:Decodable {

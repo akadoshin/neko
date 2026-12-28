@@ -16,6 +16,11 @@ private final class Clock: @unchecked Sendable {
 private final class Fixture:URLProtocol {
     private static let lock=NSLock()
     private static var calls=0, action="ok"
+    private static var bulletins=[String:(Data,Bool)]()
+    static func send(_ kind:String,stamp:Int,delayed:Bool,retain:Bool=true,rows:[[String:Any]]) throws {
+        let payload=try JSONSerialization.data(withJSONObject:["fetchedAt":stamp,"stale":delayed,"items":rows])
+        lock.withLock {bulletins[kind]=(payload,retain)}
+    }
     static var count:Int { lock.withLock { calls } }
     static func mode(_ value:String) { lock.withLock { action=value } }
     override class func canInit(with request:URLRequest) -> Bool { true }
@@ -24,6 +29,17 @@ private final class Fixture:URLProtocol {
 
     override func startLoading() {
         let url=request.url!
+        if url.host=="neko-api.akadoshingames.co" {
+            precondition(request.httpMethod=="GET" && url.query==nil)
+            precondition(request.value(forHTTPHeaderField:"Authorization")==nil && request.value(forHTTPHeaderField:"Cookie")==nil)
+            let value=Self.lock.withLock {Self.bulletins[url.lastPathComponent]}
+            let headers=["Content-Type":"application/json","Cache-Control":value?.1==true ? "public":"NO-STORE"]
+            let http=HTTPURLResponse(url:url,statusCode:value==nil ? 503:200,httpVersion:"HTTP/1.1",headerFields:headers)!
+            client?.urlProtocol(self,didReceive:http,cacheStoragePolicy:.notAllowed)
+            client?.urlProtocol(self,didLoad:value?.0 ?? Data())
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         precondition(url.absoluteString=="https://graphql.anilist.co/")
         precondition(request.httpMethod=="POST")
         precondition(request.value(forHTTPHeaderField:"Authorization")==nil && request.value(forHTTPHeaderField:"Cookie")==nil)
@@ -62,6 +78,14 @@ private final class Fixture:URLProtocol {
         default: break
         }
         var payload:Row=["data":["Page":["media":media]]]
+        if mode=="cancel" {client?.urlProtocol(self,didFailWithError:URLError(.cancelled));return}
+        if mode=="hang" {return}
+        if mode=="calendar" || mode=="calendarNoStore" {
+            if mode=="calendarNoStore" {headers["Cache-Control"]="no-store"}
+            let events:[Row]=[["airingAt":1_800_003_000,"episode":3,
+                               "media":["type":"ANIME","isAdult":false,"title":["romaji":"Direct"]]]]
+            payload=["data":["Page":["airingSchedules":events]]]
+        }
         if mode=="errors" { payload["errors"]=[["message":"Incomplete"]] }
         let data=try! JSONSerialization.data(withJSONObject:payload)
         let http=HTTPURLResponse(url:url,statusCode:status,httpVersion:"HTTP/1.1",headerFields:headers)!
@@ -158,6 +182,92 @@ private final class Fixture:URLProtocol {
         let result=items(fixed)[0]
         check(result["score"]==nil && result["votes"]==nil && result["summary"]==nil && result["trend"]==nil,
               "Repair corrupt data and discard invalid statistics and text with spoilers")
+        func client(_ clock:Clock,file:URL?=nil) -> Atlas {
+            Atlas(file:file,session:fake,sharedFeeds:true,now:{clock.read()})
+        }
+        func calendar(_ atlas:Atlas) async throws -> [Row] {
+            let text=try await atlas.calendar()
+            return try JSONSerialization.jsonObject(with:Data(text.utf8)) as! [Row]
+        }
+        let start=1_800_000_000
+        let oldStamp=start-7200
+        let timer=Clock()
+        let recent:[Row]=[["name":"Past","date":start-1,"episode":1],["name":"Now","date":start,"episode":2],
+                          ["name":"Future","date":start+120,"episode":3],["name":"Next","date":start+3600,"episode":4],
+                          ["name":"Outside","date":start+700000,"episode":5]]
+        try Fixture.send("trends",stamp:oldStamp,delayed:true,rows:[row])
+        try Fixture.send("calendar",stamp:oldStamp,delayed:true,rows:recent)
+        Fixture.mode("update")
+        let livePage=try await parse(client(timer).snapshot())
+        check(items(livePage)[0]["id"] as? Int==99 && livePage["stale"] as? Bool==false,"Prefer direct trends to a delayed bulletin")
+        Fixture.mode("calendar")
+        let liveEvents=try await calendar(client(timer))
+        check(liveEvents.first?["name"] as? String=="Direct","Prefer a direct schedule to stale events")
+
+        Fixture.mode("outage")
+        let delayedFile=dir.appendingPathComponent("delayed.json")
+        let fallback=client(timer,file:delayedFile),before=Fixture.count
+        let delayed=try await parse(fallback.snapshot())
+        check(delayed["fetchedAt"] as? Int==oldStamp && delayed["stale"] as? Bool==true,"Preserve the original timestamp and stale flag")
+        let events=try await calendar(fallback)
+        check(events.map{$0["name"] as! String}==["Future","Next"] && events.allSatisfy{$0["stale"] as? Bool==true && $0["fetchedAt"] as? Int==oldStamp},
+              "A trend rate limit still permits delayed upcoming events")
+        check(Fixture.count==before+1,"Respect upstream backoff across feeds")
+        timer.add(120)
+        let remaining=try await calendar(fallback)
+        check(remaining.count==1 && remaining.first?["name"] as? String=="Next","Remove aired events on cache hits")
+        let newer=client(timer,file:delayedFile)
+        try Fixture.send("trends",stamp:oldStamp-30,delayed:true,rows:[row])
+        let preserved=try await parse(newer.snapshot(waitForFresh:true))
+        check(preserved["fetchedAt"] as? Int==oldStamp && preserved["stale"] as? Bool==true,"Do not replace newer disk data with older server data")
+        let preservedDisk=try parse(String(contentsOf:delayedFile,encoding:.utf8))
+        check(preservedDisk["fetchedAt"] as? Int==oldStamp,"Retain the newer snapshot across restarts")
+
+        let age=Clock()
+        try Fixture.send("trends",stamp:start-86399,delayed:false,rows:[row])
+        try Fixture.send("calendar",stamp:start-86399,delayed:false,rows:recent)
+        let last=client(age)
+        let boundary=try await parse(last.snapshot())
+        let soon=try await calendar(last)
+        check(boundary["stale"] as? Bool==true && soon.first?["stale"] as? Bool==true,"Never trust a fresh flag on old data")
+        age.add(1)
+        let expiredTrends=try? await last.snapshot(),expiredSchedule=try? await last.calendar()
+        check(expiredTrends==nil && expiredSchedule==nil,"Drop both cached and shared feeds at 24 hours")
+
+        try Fixture.send("trends",stamp:start,delayed:false,rows:[row])
+        let freshAfterExpiry=try await parse(client(age).snapshot())
+        check(freshAfterExpiry["stale"] as? Bool==false,"A new publication with the current timestamp is fresh")
+        let zero=Clock(),uncachedFile=dir.appendingPathComponent("uncached.json")
+        try Fixture.send("trends",stamp:oldStamp,delayed:true,retain:false,rows:[row])
+        try Fixture.send("calendar",stamp:oldStamp,delayed:true,retain:false,rows:recent)
+        let uncached=client(zero,file:uncachedFile)
+        _=try await uncached.snapshot()
+        let next=try? await uncached.snapshot()
+        check(next==nil && !FileManager.default.fileExists(atPath:uncachedFile.path),"No-store delayed trends never enter memory or disk")
+        _=try await uncached.calendar()
+        try Fixture.send("calendar",stamp:start,delayed:false,rows:[recent[3]])
+        let restored=try await calendar(uncached)
+        check(restored.count==1 && restored.first?["stale"]==nil,"No-store calendar does not hide a fresh bulletin during trend backoff")
+        Fixture.mode("calendarNoStore")
+        try Fixture.send("calendar",stamp:oldStamp,delayed:true,rows:recent)
+        let direct=client(zero),initial=Fixture.count
+        _=try await direct.calendar()
+        _=try await direct.calendar()
+        check(Fixture.count==initial+2,"No-store direct calendar responses are fetched again")
+
+        Fixture.mode("cancel")
+        let cancelledTrends=try? await client(zero).snapshot()
+        let cancelledSchedule=try? await client(zero).calendar()
+        check(cancelledTrends==nil && cancelledSchedule==nil,"Cancellation never substitutes stale data")
+        Fixture.mode("hang")
+        let waiting=client(zero),prior=Fixture.count
+        let blocked=Task {try await waiting.snapshot()}
+        for _ in 0..<100 where Fixture.count==prior {try await Task.sleep(nanoseconds:5_000_000)}
+        try Fixture.send("calendar",stamp:start,delayed:false,rows:recent)
+        let simultaneous=try await calendar(waiting)
+        blocked.cancel()
+        let abandoned=try? await blocked.value
+        check(simultaneous.count==2 && abandoned==nil && Fixture.count==prior+1,"A pending trend request cannot block a shared calendar read")
         if ProcessInfo.processInfo.environment["NEKO_ATLAS_LIVE"]=="1" {
             let live=Atlas(file:dir.appendingPathComponent("live.json"))
             let liveResult=try await parse(live.snapshot())

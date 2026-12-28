@@ -1235,6 +1235,7 @@
     "Prueba una combinación de filtros diferente.": "Try a different combination of filters.",
     "Próximamente": "Coming soon",
     "Próximas emisiones en tu hora local · AniList. La disponibilidad puede variar.": "Upcoming broadcasts in your local time · AniList. Availability may vary.",
+    "Horario guardado de AniList en tu hora local. Puede haber cambios.": "Saved AniList schedule in your local time. Times may have changed.",
     "Pude verificar": "I could verify",
     "Puedes ajustar estas preferencias en Mi perfil cuando quieras.": "Change these preferences any time in My profile.",
     "Puedes buscar «": "You can search for «",

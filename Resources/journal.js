@@ -342,7 +342,9 @@
             const events=JSON.parse(await window.webkit.messageHandlers.trends.postMessage({value:'calendar',profileID:globalThis.profileBook?.active,session:globalThis.nekoSession}))
             if(revision!==ticket||!d.open)return
             const upcoming=list(events).filter(row=>row.date*1000>Date.now())
-            info.textContent=upcoming.length?uiText('Próximas emisiones en tu hora local · AniList. La disponibilidad puede variar.'):uiText('No hay próximas emisiones confirmadas.')
+            if(!upcoming.length)info.textContent=uiText('No hay próximas emisiones confirmadas.')
+            else if(upcoming.some(row=>row.stale))info.textContent=uiText('Horario guardado de AniList en tu hora local. Puede haber cambios.')
+            else info.textContent=uiText('Próximas emisiones en tu hora local · AniList. La disponibilidad puede variar.')
             const matches=new Map([...index,...tracked].map(r=>[clean(r.title),r]))
             let day=''
             for(const row of upcoming){

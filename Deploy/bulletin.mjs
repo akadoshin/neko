@@ -23,6 +23,22 @@ const queries={
         }`
 }
 export const lifetime=Object.freeze({trends:3600,calendar:900})
+const publisherWindow=2*3600
+const fallbackWindow=24*3600
+
+// Only previously validated public projections reach this function. A delayed
+// publisher must never advance the source timestamp or revive past showtimes.
+export function publishedView(kind,value,time,sourceExpiry=Infinity){
+  if(!value||!Number.isSafeInteger(value.fetchedAt)||value.fetchedAt>time+60)return null
+  const age=time-value.fetchedAt
+  if(age>=fallbackWindow)return null
+  const items=kind==='calendar'?value.items.filter(event=>event.date>time):value.items
+  if(!items.length)return null
+  const stale=age>=publisherWindow
+  const expires=Math.min(sourceExpiry,value.fetchedAt+(stale?fallbackWindow:publisherWindow))
+  const until=kind==='calendar'?Math.min(expires,...items.map(event=>event.date)):expires
+  return {value:{...value,items,stale},until}
+}
 const safe=(x,n=96)=>{
   if(typeof x!=='string'||x.length>12000)return null
   const s=x.replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/&#039;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim()
