@@ -321,7 +321,7 @@
     const signals=signalsOf(text)
     const empty=()=>({answer:clarification(format,year,signals),items:[],layout:'empty',plan})
     if(signals.length<2&&!year||signals.length<=2&&signals.every(w=>generic.has(w)))return empty()
-    status(uiText('Contrastando las pistas con las fichas…'))
+    status(uiText('Contrastando las pistas con las fichas…'),'search')
     const proposals=list(guesses).filter(titleOK).slice(0,3)
     const stories=globalThis.NekoStories
     const [suggested,vectors]=await Promise.all([

@@ -30,6 +30,7 @@
   const grin=(c=ink)=>line('M50 78Q52 85 60 79 68 85 70 78',3.2,c)
   const motion=(part,body)=>'<g class="nv-'+part+'">'+body+'</g>'
   const spark=(...args)=>motion('charm',star(...args))
+  const mikaEye=a=>oval(38,62,14,15,ink)+oval(38,64,10,11,a)+star(38,61,10)+oval(33,69,1.7,1.7,rice)
   const masks=[
     a=>neck(ink,a)+
       p(a,'M35 95 7 85 17 102 8 112 36 105Z',3)+line('M38 101Q51 108 71 104',2,rice)+
@@ -91,11 +92,11 @@
       face('M10 66 17 21Q18 14 23 18L44 31 57 22 56 28 73 25 76 31 96 17Q102 13 103 22L110 66 114 78 104 78 109 85 92 98 70 104H50L28 98 11 85 16 78 6 78Z',night,
         both(p('#8872ed','M20 21 23 47 39 34Z'))+p('#65539d','M11 63 42 34 56 26 49 39 74 29 69 41 84 36 108 66 75 46 49 48 27 52Z')+
         p(rice,'M13 78Q33 88 46 77 60 67 74 77 87 88 107 78L105 81 109 85 92 98 70 104H50L28 98 11 85Z'))+
-      motion('eyes',both(oval(38,62,14,15,ink)+oval(38,64,10,11,a)+star(38,61,10)+oval(33,69,1.7,1.7,rice)))+
+      motion('eyes',both(mikaEye(a)))+
       both(p(a,'M19 85 27 79 24 87 33 81 30 88Z'))+
-      g(grin(),'translate(0 4)')+star(60,44,14,sun)+star(60,44,7)+
+      motion('smile',g(grin(),'translate(0 4)'))+star(60,44,14,sun)+star(60,44,7)+
       p('#fffdf7','M9 43Q0 22 55 17 105 12 114 30 116 35 107 40L107 36Q123 23 78 22 23 20 12 38Z',1.6)+
-      motion('charm',star(83,18,12,sun)+star(83,18,6))+spark(103,45,7,rice),
+      motion('orbitStar',star(83,18,12,sun)+star(83,18,6))+spark(103,45,7,rice),
     a=>neck('#473273',a)+
       face('M14 59 16 30 43 38Q60 32 78 38L101 28 106 62Q120 86 99 95 59 116 20 95 2 84 14 59Z',rice,
         p('#edc9da','M11 80Q28 105 67 97 100 93 110 72 112 102 60 105 14 104 11 80'))+
@@ -257,6 +258,85 @@
     return svg
   }
 
+  // The assistant and profile #7 share the same drawing. Only assistant instances
+  // have a movable gaze, mouth and props. No gesture state goes into a profile.
+  const actors=new WeakMap()
+  const paw=(x,y,angle=0,pads=false)=>g(
+    p(rice,'M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z',3)+
+    (pads?oval(0,3,6,4,'#ff8197')+[-6,0,6].map(dx=>oval(dx,dx?-3:-6,2,2,peach)).join(''):
+      line('M-5-9v4M5-9v4',2)),
+    'translate('+x+' '+y+') rotate('+angle+')')
+  const heart=p('#ff6f93','M0-6C-14-21-25-1 0 14 25-1 14-21 0-6Z',2.3)+oval(-7,-6,3,1.7,rice)
+  const lens=motion('lens',line('M96 78l14 17',10)+line('M96 78l14 17',5,sun)+
+    oval(84,62,21,21,'#9af4ff47',4)+line('M69 58Q72 47 82 47M73 70l4-4',3.5,'#ffffff')+
+    star(101,48,9,sun)+paw(98,103,-21))
+  const gleam=motion('gleam',star(13,29,10,sun)+star(104,21,10,rice)+star(111,36,6,sun))
+  const smile=p(ink,'M49 81Q60 84 71 81Q69 96 60 96Q51 96 49 81Z')+oval(60,91,6,3,'#ff8890')
+  const closed=line('M26 65Q37 49 49 65',5.3,rice)
+  const expressions={
+    idle:{},
+    listen:{prop:motion('attention',p(sun,'M4 42l11 4-1 3L2 48Zm6-12 8 10-2 2L5 35Z',1.6))},
+    think:{mouth:line('M54 84Q58 81 63 84',3.3),prop:motion('chin',paw(78,104,-23))},
+    search:{prop:lens,mouth:oval(59,86,4,4,ink)},
+    happy:{eyes:both(closed),mouth:smile,prop:motion('cheer',both(paw(22,103,-12,true)))+gleam},
+    wink:{right:closed,prop:motion('wave',paw(96,95,20,true))+gleam},
+    love:{eyes:both(g(heart,'translate(38 63) scale(.94)')),mouth:smile,
+      prop:motion('gift',g(heart,'translate(60 105) scale(1.26)')+both(paw(37,112,36)))+gleam},
+    curious:{mouth:oval(60,86,4,4,ink),
+      prop:motion('question',line('M91 25c1-13 23-12 21 0-1 6-11 6-11 13',9)+
+        line('M91 25c1-13 23-12 21 0-1 6-11 6-11 13',4,sun)+oval(101,46,3.7,3.7,sun,2))},
+    oops:{eyes:both(line('M26 59l19 6-17 6',4,rice)),mouth:line('M51 88Q60 81 69 88',3.6),
+      prop:motion('drop',p('#87defa','M105 35Q88 54 104 57Q119 56 105 35Z',2.7)+oval(102,51,2,2,rice))},
+    sleep:{eyes:both(line('M27 63Q37 74 48 63',4.3,rice)),mouth:oval(60,85,4,3.7,ink),
+      prop:motion('snooze',line('M87 33h10L86 45h11M97 12h15L96 26h15',7)+line('M87 33h10L86 45h11M97 12h15L96 26h15',3,rice))}
+  }
+  function mika(color,size=42,mood='idle'){
+    if(color==null){
+      const book=globalThis.profileBook
+      color=book?.profiles?.find(p=>p.id===book.active)?.color
+    }
+    const svg=draw(7,color,size)
+    svg.classList.add('nv-mika')
+    const eyes=svg.querySelector('.nv-eyes'),mouth=svg.querySelector('.nv-smile')
+    const props=document.createElementNS(svg.namespaceURI,'g')
+    svg.append(props)
+    actors.set(svg,{eyes,mouth,props,open:eyes.innerHTML,left:mikaEye(svg.firstElementChild.getAttribute('fill')),
+      grin:mouth.innerHTML,step:0,rest:'idle'})
+    react(svg,mood)
+    return svg
+  }
+  function cameo(color,size){
+    const face=mika(color,size)
+    face.dataset.quiet=''
+    return face
+  }
+  function react(svg,mood){
+    const actor=actors.get(svg)
+    if(!actor||!Object.hasOwn(expressions,mood))return
+    clearTimeout(actor.timer)
+    const sustained=['idle','listen','think','search'].includes(mood)
+    if(sustained){
+      actor.rest=mood==='listen'?'listen':'idle'
+      if(svg.dataset.mood===mood)return
+    }
+    const {eyes,right,mouth,prop}=expressions[mood]
+    if(mood!=='idle'||svg.dataset.mood){
+      actor.eyes.innerHTML=right?actor.left+g(right,'translate(120 0) scale(-1 1)'):eyes||actor.open
+      actor.mouth.innerHTML=mouth||actor.grin
+      actor.props.innerHTML=prop||''
+    }
+    svg.dataset.mood=mood
+    if(!sustained)actor.timer=setTimeout(()=>react(svg,actor.rest),mood==='sleep'?2200:1550)
+  }
+  function greet(svg){
+    const actor=actors.get(svg)
+    if(!actor||['think','search'].includes(svg.dataset.mood))return
+    const reactions=['wink','love','happy','curious','sleep']
+    const mood=reactions[actor.step++%reactions.length]
+    react(svg,mood)
+    return mood
+  }
+
   // Browsing another collection never changes the draft. Only a pick or a roll does.
   function picker({el,btn,initial,color,select,compact=false}){
     const en=globalThis.NekoLocale?.english
@@ -317,5 +397,5 @@
       for(const face of grid.children)face.querySelector('svg').replaceWith(image(Number(face.dataset.avatar)))
     }}
   }
-  globalThis.NekoAvatars={colors,labels,defaultColor,draw,picker}
+  globalThis.NekoAvatars={colors,labels,defaultColor,draw,picker,mika,cameo,react,greet}
 })()

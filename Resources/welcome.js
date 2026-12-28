@@ -95,7 +95,15 @@
     const progress=el('span','nw-progress')
     response.setAttribute('role','status')
     response.setAttribute('aria-live','polite')
-    const mika=NekoAvatars.draw(7,profile.color,64)
+    const mika=NekoAvatars.mika(profile.color,64,'idle')
+    const greet=btn('nw-greet',globalThis.NekoLocale?.english?'Say hi to Mika':'Saludar a Mika',()=>NekoAvatars.greet(mika),'',0,false)
+    greet.append(mika)
+    const react=mood=>{
+      if(done||mika.dataset.mood===mood)return
+      greet.disabled=mood==='think'||mood==='search'
+      if(mika.dataset.mood==='listen'&&mood!=='idle'&&!greet.disabled)NekoAvatars.react(mika,'idle')
+      NekoAvatars.react(mika,mood)
+    }
     who.append(el('strong','','Mika'),progress)
     bar.setAttribute('role','group')
     bar.setAttribute('aria-label',uiText('Pasos de tu selección'))
@@ -104,7 +112,7 @@
       stop.append(el('b','',String(i+1).padStart(2,'0')),el('span','',name))
       bar.append(stop)
     })
-    greeting.append(mika,who)
+    greeting.append(greet,who)
     if(globalThis.NekoLocale&&api.selectLanguage){
       const language=NekoLocale.picker(true,choice=>{abort();api.selectLanguage(choice)})
       greeting.append(language)
@@ -160,9 +168,16 @@
       })
     }
     function pressed(button,on){button.setAttribute('aria-pressed',String(on))}
-    function status(text,mark='glint'){
+    function status(text,mark='glint',mood){
       response.replaceChildren()
-      if(text)response.append(icon(mark,mark==='loading'?20:16),el('span','',text))
+      if(text){
+        if(mark)response.append(icon(mark,16))
+        response.append(mark?el('span','',text):text)
+        // A wrapped status can shrink the scroll area and obscure the Stop control.
+        if(step===0&&stage.scrollTop>0)stage.querySelector('.nw-entry')?.scrollIntoView({block:'nearest'})
+      }
+      if(mood)react(mood)
+      else if(mark==='alert'||mark==='info')react('curious')
     }
     function show(to,edit=false){
       if(done)return
@@ -207,6 +222,7 @@
       if(step===2)preferences(sheet,title)
       if(step===3)review(sheet,title)
       sheet.querySelector('h2').focus({preventScroll:true})
+      react(step===3?'happy':step===0?'wink':'idle')
     }
     function tags(key,changed=()=>{}){
       const group=navigate(el('div','nw-tags'))
@@ -215,7 +231,9 @@
       for(const g of T.genres){
         const button=btn(key==='genres'?'nw-tag':'nw-avoid',uiText(g),()=>{
           choose(data,key,g)
-          pressed(button,data[key].includes(g))
+          const selected=data[key].includes(g)
+          pressed(button,selected)
+          react(selected?(key==='genres'?'happy':'wink'):'idle')
           status('');changed()
         },key==='genres'?'check':'eyeOff',15)
         button.prepend(emblem(g))
@@ -231,6 +249,10 @@
       const send=btn(mode==='prompt'?'nw-interpret':'nw-search-go',label,()=>{},mode==='prompt'?'glint':'search',16)
       input.autocomplete='off'
       input.spellcheck=false
+      input.onfocus=()=>{
+        if(!response.childElementCount&&form.getAttribute('aria-busy')!=='true')react('listen')
+      }
+      input.onblur=()=>{if(mika.dataset.mood==='listen')react('idle')}
       if(mode==='prompt')input.addEventListener('input',()=>{
         if(!pending&&!prepared&&hasAI()&&input.value.trim()&&!restricted(input.value)){
           prepared=true
@@ -270,14 +292,15 @@
         form.setAttribute('aria-busy',String(pending))
         send.querySelector('span').textContent=pending?uiText('Detener'):uiText('Interpretar')
         send.setAttribute('aria-label',pending?uiText('Detener análisis'):uiText('Interpretar'))
+        if(pending!==input.readOnly)send.firstElementChild.replaceWith(icon(pending?'close':'glint',16))
         input.readOnly=pending
       }
-      input.oninput=()=>{status('');ready()}
+      input.oninput=()=>{status('');react('listen');ready()}
       ready()
       proceed=()=>input.value.trim()?analyze(true):advance()
       const analyze=async(thenNext=false)=>{
         if(pending){
-          abort();ready();status(uiText('Análisis detenido. Puedes elegir géneros arriba.'));return
+          abort();ready();status(uiText('Análisis detenido. Puedes elegir géneros arriba.'),'glint','idle');return
         }
         const message=input.value.trim()
         if(!message)return
@@ -290,7 +313,7 @@
         let model=null
         if(hasAI()){
           pending=true;ready()
-          status(uiText('Mika está interpretando tus gustos en este Mac…'),'loading')
+          status(uiText('Mika está interpretando tus gustos en este Mac…'),null,'think')
           const inputData={message,previous:'',genres:T.genres,tastes:[],options:[]}
           model=await timed(async()=>JSON.parse(await call('companion',JSON.stringify(inputData))),16000)
           if(job!==revision||done)return
@@ -317,7 +340,7 @@
         guide()
         input.value='';ready()
         if(thenNext){advance();return}
-        status((model?uiText('IA local'):'Mika')+' · '+updates.join(' · '))
+        status((model?uiText('IA local'):'Mika')+' · '+updates.join(' · '),'glint','happy')
         next.focus({preventScroll:true})
       }
     }
@@ -395,7 +418,7 @@
         }
         if(mode==='related'&&!data.likes.length&&view==='suggestions')mode='mix'
         refresh()
-        status('')
+        if(!send.disabled){status('');react(liked(row)?'love':'idle')}
         const hint=sheet.querySelector('.nw-hint')
         hint.setAttribute('aria-live','polite')
         hint.textContent=liked(row)?(view==='suggestions'?uiText('Guardado en esta selección. Pulsa «Afines» para ver títulos parecidos.'):uiText('Añadido a esta selección. Puedes volver a las sugerencias.')):caption()
@@ -428,6 +451,8 @@
       function suggest(id='mix',advance=false){
         touched=true
         abort();status('');input.value='';send.disabled=false
+        form.setAttribute('aria-busy','false')
+        react(advance?'wink':'idle')
         view='suggestions'
         mode=id
         pool=S.rank(inventory,data,state,mode)
@@ -446,9 +471,11 @@
         if(mode==='mix'&&data.genres.length&&page.length&&!page.some(r=>r.hits.length))status(uiText('No encontré esos géneros con los filtros actuales. Estas son otras opciones.'),'info')
 
       }
-      function showList(rows,kind,message=''){
+      function showList(rows,kind,message='',mood='idle'){
         touched=true
         abort();status('');send.disabled=false
+        form.setAttribute('aria-busy','false')
+        react(kind==='likes'&&rows.length?'love':mood)
         view=kind
         if(kind==='likes')input.value=''
         sheet.querySelector('.nw-hint').textContent=kind==='likes'?uiText('Puedes quitar cualquier corazón antes de guardar.'):uiText('Marca las series o películas que volverías a ver.')
@@ -466,8 +493,8 @@
         abort();send.disabled=false;status('')
         const q=input.value.trim()
         if(!q){suggest();return}
-        if(queryOK(q))showList(localMatches(q).sort(byTitle(q)).slice(0,10),'search',uiText('Pulsa Buscar para consultar el catálogo completo.'))
-        else showList([],'search',uiText('Escribe un título de al menos dos caracteres.'))
+        if(queryOK(q))showList(localMatches(q).sort(byTitle(q)).slice(0,10),'search',uiText('Pulsa Buscar para consultar el catálogo completo.'),'listen')
+        else showList([],'search',uiText('Escribe un título de al menos dos caracteres.'),'listen')
       }
       async function search(){
         const q=input.value.trim()
@@ -481,7 +508,8 @@
         touched=true
         const job=++revision
         send.disabled=true
-        status(uiText('Buscando en el catálogo…'),'loading')
+        form.setAttribute('aria-busy','true')
+        status(uiText('Buscando en el catálogo…'),null,'search')
         const live=()=>!done&&job===revision
         const result=await timed(async()=>{
           const direct=Promise.resolve().then(()=>Catalog.list({q},'anime')).catch(()=>null)
@@ -497,6 +525,7 @@
         const rows=joined.map(item=>api.knowledge?.decorate(item)||item).sort(byTitle(q)).slice(0,24)
         showList(rows,'search',result?.online?uiText('No encontré coincidencias. Prueba con el título original.'):uiText('El catálogo no respondió. Inténtalo de nuevo.'))
         if(!result?.online&&rows.length)status(uiText('El catálogo no respondió. Te muestro las coincidencias locales.'),'info')
+        else react(rows.length?'happy':result?.online?'curious':'oops')
       }
       if(reference){
         input.value=reference
@@ -535,6 +564,7 @@
       options.setAttribute('aria-label',uiText('Formato preferido'))
       for(const [value,label] of Object.entries(formats)){
         const button=btn('nw-format',label,()=>{
+          if(data.format!==value)react('happy')
           data.format=value
           for(const b of options.children)pressed(b,b.dataset.format===value)
         },{series:'episodes',movie:'cinema',any:'deck'}[value],22)
@@ -552,6 +582,7 @@
         const action=btn('nw-accept',inferred?uiText('Deshacer'):uiText('Añadir ')+value,()=>{
           choose(data,'genres',value)
           inferred=inferred?'':value
+          react(inferred?'love':'idle')
           offer()
           advice.querySelector('button')?.focus({preventScroll:true})
         },inferred?'back':'plus',15)

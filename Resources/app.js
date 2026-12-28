@@ -1247,7 +1247,9 @@
       if(reason){
         frame.classList.add('nh-personal')
         line.classList.add('nh-why')
-        line.append(NekoAvatars.draw(7,studio.profile().color,28),el('span','',reason))
+        const assistant=NekoAvatars.cameo(studio.profile().color,28)
+        line.append(assistant,el('span','',reason))
+        line.onpointerenter=e=>{if(e.pointerType==='mouse')NekoAvatars.react(assistant,'wink')}
         line.title=(item.modelPick?uiText('Mika · Apple Intelligence en este Mac'):uiText('Afinidad con tu perfil'))+' · '+reason
         line.setAttribute('aria-label',line.title)
       }else line.append(icon('fullStar',16),el('span','',labelOf(item)))
@@ -1515,7 +1517,10 @@
     section.setAttribute('aria-label',uiText('Colección · ')+title)
     const info=el('div','nh-collection-copy')
     const label=el('div','nh-editor',engine==='apple'?uiText('Colección de Mika'):uiText('Según tus gustos'))
-    label.prepend(NekoAvatars.draw(7,studio.profile().color,30))
+    const assistant=NekoAvatars.cameo(studio.profile().color,30)
+    label.prepend(assistant)
+    section.onpointerenter=e=>{if(e.pointerType==='mouse')NekoAvatars.react(assistant,'happy')}
+    section.addEventListener('focusin',e=>{if(!section.contains(e.relatedTarget))NekoAvatars.react(assistant,'happy')})
     label.title=engine==='apple'?uiText('Selección de Mika con Apple Intelligence en este Mac'):uiText('Selección por afinidad del catálogo local')
     const heading=el('h2','nh-collection-title',title)
     heading.title=title

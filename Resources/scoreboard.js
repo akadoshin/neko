@@ -333,7 +333,7 @@
     const find=async text=>{
       let item=named(catalog,text)
       if(!item&&text.length>=2&&text.length<=90&&!/[<>@/#\r\n]/.test(text)&&!T.privateMessage(text)){
-        status(uiText('Buscando el título en Neko…'))
+        status(uiText('Buscando el título en Neko…'),'search')
         const found=await browse({q:text})
         if(!live())return
         item=named(found.filter(usable),text)

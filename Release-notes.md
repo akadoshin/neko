@@ -1,3 +1,10 @@
+# Neko 10.17.0
+
+- **Mika** has ten expressions. Tap her portrait to say hello. She listens while you type, thinks with a paw under her chin and takes out her magnifying glass when searching the catalog.
+- **Chat** shows what Mika is doing in a speech bubble. Saving a suggestion or rating a recommendation gets a reaction, too. Earlier messages stay still while you read.
+- **Across Neko** Mika joins you in onboarding, search and title analysis. Reduced Motion keeps the expressions and turns off the animation.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.16.0
 
 - **Friends** now shows your avatar and friend ID on a ticket. Tap the ID to copy it or open the QR to share your link. The invitation shows the sender before you decide.

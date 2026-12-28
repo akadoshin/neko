@@ -11,7 +11,7 @@
   }
   .nv-eyes {--gesture:nvBlink}
   .nv-swing {--gesture:nvSwing}
-  .nv-charm {--gesture:nvTwinkle}
+  .nv-charm,.nv-orbitStar {--gesture:nvTwinkle}
   .nv-orbit {--gesture:nvSpin}
   .nv-beat {--gesture:nvBeat}
   .nv-heart {--gesture:nvPulse}
@@ -34,10 +34,58 @@
 }
 #bar #profile {background:transparent}
 #bar #profile .neko-avatar {width:100%;height:100%;border-radius:9px}
-#askMika {display:flex;align-items:center;gap:5px;color:var(--paper);font-weight:710;letter-spacing:-.025em;font-size:14px;padding:6px 4px}
+/* Mika keeps the same silhouette and profile color. Expressions work even when
+   motion is off. Only the active assistant moves, never a transcript of replies. */
+.nv-mika .nv-cat {transform-box:view-box;transform-origin:60px 79px}
+.nv-mika>g:last-child>g {transform-box:fill-box;transform-origin:center}
+.nv-mika[data-mood=listen] .nv-cat {transform:rotate(6deg) translateY(-2px)}
+.nv-mika[data-mood=curious] .nv-cat {transform:rotate(-8deg)}
+.nv-mika[data-mood=wink] .nv-cat {transform:rotate(-5deg)}
+.nv-mika[data-mood=think] .nv-eyes {transform:translate(3px,-4px)}
+.nv-mika[data-mood=sleep] .nv-cat {transform:rotate(-7deg) translateY(4px)}
+.nv-mika[data-mood=oops] .nv-cat {transform:scaleY(.91)}
+.nv-mika:is([data-mood=sleep],[data-mood=curious]) .nv-charm {opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .nv-mika .nv-cat {transition:transform .25s var(--ease,ease-out)}
+  html:not(.still) .nv-mika[data-mood=idle]:not([data-quiet]) .nv-eyes {animation:mikaBlink 5.8s ease-in-out infinite}
+  html:not(.still) .nv-mika[data-mood=idle]:not([data-quiet]) .nv-orbitStar {animation:mikaShine 5.8s ease-in-out infinite}
+  html:not(.still) .ns-pane:has(.ns-hello,.ns-wait) .ns-chat-head .nv-mika[data-mood=idle] .nv-eyes,
+  html:not(.still) .ns-pane:has(.ns-hello,.ns-wait) .ns-chat-head .nv-mika[data-mood=idle] .nv-orbitStar {animation:none}
+  html:not(.still) .nv-mika[data-mood=listen] .nv-eyes {animation:mikaFollow 2.9s ease-in-out infinite}
+  html:not(.still) .nv-mika .nv-attention {animation:mikaPop .42s var(--ease,ease-out)}
+  html:not(.still) .nv-mika[data-mood=think] .nv-eyes {animation:mikaPonder 2.4s ease-in-out infinite}
+  html:not(.still) .nv-mika[data-mood=think] .nv-orbitStar {animation:mikaOrbit 2.4s ease-in-out infinite}
+  html:not(.still) .nv-mika .nv-chin {animation:mikaTap 2.4s ease-in-out infinite}
+  html:not(.still) .nv-mika[data-mood=search] .nv-eyes {animation:mikaScan 2.1s ease-in-out infinite}
+  html:not(.still) .nv-mika .nv-lens {animation:mikaLoupe 2.1s ease-in-out infinite}
+  html:not(.still) .nv-mika .nv-wave {transform-origin:50% 90%;animation:mikaWave .78s ease-in-out 2}
+  html:not(.still) .nv-mika .nv-gleam {animation:mikaPop .6s var(--ease,ease-out)}
+  html:not(.still) .nv-mika .nv-cheer {animation:mikaCheer .66s ease-in-out 2}
+  html:not(.still) .nv-mika .nv-gift {animation:mikaHug .72s ease-in-out 2}
+  html:not(.still) .nv-mika .nv-question {animation:mikaPop .52s var(--ease,ease-out)}
+  html:not(.still) .nv-mika .nv-drop {animation:mikaDrop .78s ease-in-out 2}
+  html:not(.still) .nv-mika .nv-snooze {animation:mikaZ 1.1s ease-in-out 2}
+  @keyframes mikaBlink {0%,43%,47%,82%,86%,100%{transform:scaleY(1)}45%,84%{transform:scaleY(.075)}}
+  @keyframes mikaShine {0%,54%,74%,100%{transform:none}64%{transform:rotate(90deg) scale(1.32)}}
+  @keyframes mikaFollow {0%,100%{transform:translate(-3px,2px)}48%,65%{transform:translate(3px,2px)}}
+  @keyframes mikaPonder {0%,16%,100%{transform:translate(3px,-4px)}42%,75%{transform:translate(-3px,-4px)}82%{transform:scaleY(.1)}}
+  @keyframes mikaOrbit {0%,16%,100%{transform:none}30%,89%{transform:translate(-25px,-2px) scale(1.18) rotate(90deg)}46%,72%{transform:translate(-48px,3px) rotate(180deg)}}
+  @keyframes mikaTap {0%,38%,58%,78%,100%{transform:none}48%,68%{transform:translate(-3px,-6px) rotate(-9deg)}}
+  @keyframes mikaScan {0%,100%{transform:none}36%{transform:translate(-4px,-1px)}73%{transform:translate(2px,3px)}}
+  @keyframes mikaLoupe {0%,100%{transform:none}36%{transform:translate(-40px,-3px) rotate(-12deg)}73%{transform:translate(-9px,6px) rotate(6deg)}}
+  @keyframes mikaPop {from{transform:scale(.25) rotate(-12deg);opacity:0}65%{transform:scale(1.12) rotate(4deg)}}
+  @keyframes mikaWave {25%,75%{transform:rotate(-36deg) translateY(-4px)}50%{transform:rotate(8deg)}}
+  @keyframes mikaCheer {35%{transform:translateY(-11px) scaleX(1.04)}63%{transform:translateY(2px) scaleX(.96)}}
+  @keyframes mikaHug {22%,59%{transform:translateY(-4px) scale(1.09)}41%{transform:scale(.94)}}
+  @keyframes mikaDrop {from{transform:translateY(-7px);opacity:0}50%{opacity:1}to{transform:translateY(13px);opacity:0}}
+  @keyframes mikaZ {from{transform:translate(-7px,12px) scale(.7);opacity:0}50%{opacity:1}to{transform:translateY(-6px);opacity:0}}
+}
+#askMika {display:flex;align-items:center;gap:6px;color:var(--paper);font-weight:710;letter-spacing:-.025em;font-size:14px;padding:6px 4px}
 #askMika .glyph,.ns-curated .glyph-glint {color:var(--accent)}
 #askMika:hover {color:var(--accent)}
-#askMika:hover .glyph {animation:inkSnap .4s var(--ease)}
+#askMika .nv-mika {border-radius:29%;transform:rotate(-6deg)}
+#askMika .nv-mika>rect,#askMika .nv-mika>path,#askMika .nv-mika>g[opacity] {display:none}
+#askMika .nv-mika .nv-cat {filter:drop-shadow(0 3px #fff0cd) drop-shadow(0 -3px #ffe9c7)}
 .ns-settings-user,.ns-settings-links,.ns-settings-links button,.ns-opinions,.ns-opinions button {display:flex;align-items:center}
 .ns-settings-user {width:100%;gap:12px;padding:11px 1px}
 .ns-settings-user span,.ns-id>div {display:grid;gap:2px;min-width:0;flex:1}
@@ -586,8 +634,35 @@
 .ns-answer p {white-space:pre-wrap;color:#e8e7ef}
 .ns-speaker {gap:9px;margin-bottom:10px}
 .ns-speaker .neko-avatar {border-radius:6px}
-.ns-wait {color:var(--dim);gap:9px;font-size:14px}
-.ns-wait .glyph {color:var(--accent)}
+.ns-wait {gap:17px;padding:6px 5px 12px;isolation:isolate}
+.ns-wait .nv-mika {border-radius:18%;transform:rotate(-5deg);box-shadow:0 0 0 2px #fff4da,3px 5px 0 #0e0d14}
+.ns-thought {
+  position:relative;display:block;padding:10px 14px;max-width:36ch;min-width:0;
+  color:#251928;background:#fff2d8;box-shadow:2px 3px #0e0c15;
+  border-radius:13px 12px 13px 4px;font-size:.96rem;font-weight:600;line-height:1.37;overflow-wrap:anywhere
+}
+.ns-thought::before {content:"";position:absolute;left:-10px;bottom:9px;width:12px;height:12px;
+  background:#fff2d8;clip-path:polygon(0 65%,100% 0,100% 100%)}
+.ns-thought::after {content:"";position:absolute;top:-7px;right:-6px;width:18px;height:18px;background:var(--accent);
+  clip-path:polygon(50% 0,62% 37%,100% 50%,62% 62%,50% 100%,38% 63%,0 50%,37% 38%)}
+.ns-studio .ns-greet {position:relative;flex:none;min-height:44px;min-width:44px;border-radius:18%;padding:0;touch-action:manipulation}
+.ns-studio .ns-greet:disabled {opacity:1;cursor:default}
+.ns-greet .ns-speech {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ns-night .ns-greet .nv-mika:not(:is([data-mood=idle],[data-mood=listen],[data-mood=oops]))+.ns-speech:not(:empty) {
+  z-index:1;clip-path:none;left:88%;top:1%;width:max-content;height:auto;overflow:visible;
+  background:#fff3dd;color:#211825;box-shadow:2px 3px #16111c;border:2px solid #16111c;
+  border-radius:50% 48% 47% 7px;padding:7px 12px;transform:rotate(6deg);
+  font:italic 900 clamp(15px,2.15vh,20px)/1.1 var(--neko-display,system-ui);text-transform:uppercase
+}
+.ns-night .ns-greet::before,.ns-night .ns-greet::after {
+  content:"";position:absolute;left:-27%;top:55%;width:22%;height:28%;background:var(--accent);
+  clip-path:polygon(50% 0,62% 34%,100% 50%,62% 65%,50% 100%,38% 65%,0 50%,37% 34%)
+}
+.ns-night .ns-greet::after {left:auto;right:-17%;top:10%;width:13%;height:16%;background:#ffd76c}
+@media(max-width:370px),(max-height:510px){
+  .ns-wait .nv-mika {width:45px;height:45px}
+  .ns-thought {padding:9px 11px;font-size:.91rem}
+}
 .ns-picks {display:grid;gap:8px;margin-top:14px}
 .ns-pick {background:#ffffff05;border:1px solid var(--line);border-radius:10px;gap:7px;padding:8px;transition:background .2s,border-color .2s}
 .ns-pick:hover {background:#ffffff09;border-color:#fff3}
@@ -744,10 +819,6 @@
 .ns-answer .ns-speaker strong {letter-spacing:-.02em}
 .ns-speaker .neko-avatar {transform:rotate(-4deg)}
 .ns-question {background:linear-gradient(120deg,var(--fog),color-mix(in srgb,var(--accent) 15%,transparent));border-radius:12px 12px 2px 12px}
-.ns-sound {display:flex;height:22px;align-items:center;gap:3px;margin-inline:4px}
-.ns-sound i {display:block;width:3px;height:40%;background:var(--accent);border-radius:2px}
-.ns-sound i:nth-child(2n){height:70%;animation-delay:-.21s}
-.ns-sound i:nth-child(3){height:100%;animation-delay:-.52s}
 @media (max-width:1030px) {
   .ns-crest {width:30%}
   .ns-welcome {padding-right:14%}
@@ -772,12 +843,15 @@
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) .ns-night .neko-avatar {animation:nsFlash .45s var(--ease) backwards}
   html:not(.still) .ns-night .ns-star {animation:nsBlink 1.6s ease-in-out 2 alternate}
-  html:not(.still) .ns-sound i {animation-name:nsThink;animation-duration:.64s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+  html:not(.still) .ns-wait .nv-mika {animation:nsFlash .24s var(--ease) backwards}
+  html:not(.still) .ns-night .ns-greet {transition:transform .24s var(--ease)}
+  html:not(.still) .ns-night .ns-greet:is(:hover,:focus-visible){transform:translateY(-2px) rotate(4deg)}
+  html:not(.still) .ns-night .ns-greet:active {transform:scale(.94)}
+  html:not(.still) .ns-night .ns-greet .ns-speech:not(:empty) {animation:mikaPop .31s var(--ease)}
   html:not(.still) .ns-people>* {animation:detailEnter .32s var(--ease) backwards}
   html:not(.still) .ns-people>:nth-child(2) {animation-delay:.04s}
   html:not(.still) .ns-people>:nth-child(3) {animation-delay:.08s}
   html:not(.still) .ns-people>:nth-child(n+4) {animation-delay:.12s}
   @keyframes nsFlash {from {transform:rotate(-13deg) scale(.84);opacity:0}}
-  @keyframes nsThink {from{transform:scaleY(.4)}to{transform:scaleY(1.12)}}
   @keyframes nsBlink {from{opacity:.3}to{opacity:1}}
 }

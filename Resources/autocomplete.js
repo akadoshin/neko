@@ -259,7 +259,8 @@
         const facts=[score?uiText('Nota de referencia ')+score.toFixed(2).replace('.',globalThis.NekoLocale?.english?'.':',')+uiText(' de 10'):'',format!=='movie'&&total?total+' ep.':item.runtime]
         if(facts.some(Boolean))row.setAttribute('aria-description',facts.filter(Boolean).join('. '))
       }else{
-        left.append(icon(o.symbol,20))
+        const face=o.kind==='ask'&&globalThis.NekoAvatars?.cameo?.(null,26)
+        left.append(face||icon(o.symbol,20))
         name.textContent=o.title
         body.append(name)
         if(o.label)body.append(el('small','',o.label))
@@ -393,7 +394,7 @@
       if(model.status==='pending'){
         const loading=el('div','na-wait',uiText('Buscando por trama…'))
         loading.setAttribute('role','status')
-        loading.prepend(icon('loading',18))
+        loading.prepend(globalThis.NekoAvatars?.mika?.(null,26,'search')||icon('search',18))
         fragment.append(loading)
       }
       box.replaceChildren(fragment)

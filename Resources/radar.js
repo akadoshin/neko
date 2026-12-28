@@ -202,7 +202,7 @@
     }
     return card
   }
-  function insight({el,icon,item,resolve,call,line,state,radar,chat=false,showReading}){
+  function insight({el,icon,item,resolve,call,line,state,radar,chat=false,showReading,onMood}){
     if(state.assistantCloud===false||state.assistantAI===false||!resolve&&!publicCard(item))return
     const node=el('section','nr-cloud')
     const header=el('div','nr-cloud-head'),intro=el('div','nr-cloud-intro')
@@ -221,11 +221,14 @@
     header.append(intro,controls)
     node.append(header,status,results)
     let pending=null,closed=false
-    function reset(){
+    function reset(mood='idle'){
       pending=null
+      const restore=status.contains?.(globalThis.document?.activeElement)
       controls.setAttribute('aria-busy','false')
       button.disabled=!!results.childElementCount
       status.replaceChildren()
+      if(!closed&&line.isConnected)onMood?.(mood)
+      if(!closed&&restore)(button.disabled?results.querySelector('summary'):button)?.focus({preventScroll:true})
     }
     function cancel(){
       if(!pending)return
@@ -238,13 +241,20 @@
       const job={sent:false}
       const valid=()=>pending===job&&!closed&&line.isConnected&&state.assistantAI!==false&&state.assistantCloud!==false
       pending=job
+      const keyboard=globalThis.document?.activeElement===button
       controls.setAttribute('aria-busy','true')
       button.disabled=true
       const stop=el('button','nr-cloud-stop',uiText('Cancelar'))
       stop.type='button'
       stop.prepend(icon('close',13))
       stop.onclick=cancel
-      status.replaceChildren(icon('loading',18),el('span','',uiText('Mika está revisando la ficha…')),stop)
+      const book=globalThis.profileBook
+      const color=book?.profiles?.find(p=>p.id===book.active)?.color
+      const companion=chat&&globalThis.NekoAvatars?.mika(color,34,resolve?'search':'think')
+      status.replaceChildren(el('span','',uiText('Mika está revisando la ficha…')),stop)
+      if(companion)status.prepend(companion)
+      onMood?.('think')
+      if(keyboard)stop.focus({preventScroll:true})
       const fallback=uiText('No pude completar la lectura. Puedes seguir usando la ficha.')
       let error=''
       try{
@@ -253,6 +263,7 @@
         const card=current&&publicCard(current)
         if(!card){error=uiText('Esta ficha aún no tiene una sinopsis pública apta para ampliar el análisis.');return}
         job.sent=true
+        if(companion)NekoAvatars.react(companion,'think')
         const answer=JSON.parse(await call('secondOpinion',JSON.stringify({provider:'mika',...card})))
         if(!valid())return
         if(!answer||Array.isArray(answer)||typeof answer!=='object'){error=fallback;return}
@@ -305,7 +316,7 @@
       }catch{error=fallback}
       finally{
         if(pending===job){
-          reset()
+          reset(error?'oops':results.childElementCount?'happy':'idle')
           if(error&&!closed&&line.isConnected)status.append(icon('alert',14),el('span','',error))
         }
       }
@@ -314,12 +325,14 @@
   }
 let nextReaderID=0
   function reader({el,icon,item,reviews,line,radar,state,call,persist,accent=0}){
-    let closed=false,loading=false,online=false
+    let closed=false,loading=false,online=false,deepening=false
     const panel=el('section','nr-reader')
     panel.id='mika-reading-'+(++nextReaderID)
     panel.setAttribute('aria-label',uiText('Análisis de Mika'))
     const mark=el('div','nr-mark')
-    mark.append(globalThis.NekoAvatars?.draw(7,accent,36)||icon('glint',20))
+    const mika=globalThis.NekoAvatars?.mika(accent,38,'idle')
+    mark.append(mika||icon('glint',20))
+    const react=mood=>{if(mika&&!closed)NekoAvatars.react(mika,mood)}
     const body=el('div','nr-content'),local=el('div','nr-local')
     const quote=el('div','nr-quote'),note=el('span','nr-line'),mode=el('small','nr-engine')
     const speaker=()=>el('strong','nr-speaker','Mika ')
@@ -386,7 +399,13 @@ let nextReaderID=0
       refresh()
       if(restore)summary.focus?.({preventScroll:true})
     }
-    const cloud=insight({el,icon,item,call,line,state,radar,showReading})
+    // A late local result may update the evidence, but not interrupt an explicit reading.
+    function onMood(mood){
+      deepening=mood==='think'
+      quote.hidden=deepening&&loading
+      react(!deepening&&loading&&!online?'search':mood)
+    }
+    const cloud=insight({el,icon,item,call,line,state,radar,showReading,onMood})
     if(cloud)body.append(cloud.node)
     const render=analysis=>{
       if(closed||!line.isConnected)return
@@ -412,6 +431,7 @@ let nextReaderID=0
       personalReason=reason
       const reading=text(analysis?.line)
       note.textContent=reading||(!loading?reason:'')
+      quote.hidden=deepening&&loading
       mode.textContent=loading?uiText('Leyendo la sinopsis…'):reading?'':uiText('Datos de catálogo')
       quote.setAttribute('aria-busy',String(loading))
       framing.textContent=reading&&reason!==reading?reason:''
@@ -424,6 +444,7 @@ let nextReaderID=0
       evidence.replaceChildren(framing,tags,facts,sample,credit)
       extra=!!(framing.textContent||labels.length||credit.textContent)
       refresh()
+      if(!deepening)react(loading?'search':disliked||!empty.hidden?'curious':reading?'happy':'idle')
     }
     const cached=radar.annotate(item)
     loading=!cached&&state.assistantAI&&globalThis.companionStatus==='available'&&text(item.summary).length>=50

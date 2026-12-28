@@ -427,7 +427,7 @@
       return reply(query.mode==='compare'?uiText('¿Qué dos títulos quieres comparar?'):uiText('¿De qué título quieres saberlo? Dime el nombre o su posición en la lista.'))
     }
     if(!live())return
-    status(uiText('Comprobando las fichas en el índice de Neko…'))
+    status(uiText('Comprobando las fichas en el índice de Neko…'),'search')
     const {metric,direction,format,origin,genres}=query
     if(query.relative){
       const base=query.relative

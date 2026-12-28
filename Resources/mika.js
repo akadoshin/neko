@@ -247,7 +247,7 @@
     }
     if(!canRecap())return turn
     try{
-      status(uiText('Comprobando la edición y el último episodio visto…'))
+      status(uiText('Comprobando la edición y el último episodio visto…'),'search')
       const ids=JSON.parse(await call('secondOpinion','providers'))
       if(!canRecap()||!list(ids).some(p=>providers.includes(p)))return turn
       const result=JSON.parse(await call('knowledge',JSON.stringify({op:'facts',metric:'year',format:'series',names:[item.title],origin:'all'})))
@@ -276,7 +276,7 @@
     if(!provider||!routing||!live()||!state.assistantAI||state.assistantCloud===false||
         routing.cloud||providers.includes(routing.used)||['disabled','declined'].includes(routing.status)||routing.guessStatus==='declined'||advice.guesses?.length||
         message.length<8||message.length>420||!safe(message,420)||personalQuestion(message))return []
-    status(uiText('Buscando el título a partir de tus pistas…'))
+    status(uiText('Buscando el título a partir de tus pistas…'),'search')
     try{
       const reply=JSON.parse(await call('secondOpinion',JSON.stringify({mode:'identify',provider,question:message})))
       if(!live()||!state.assistantAI||state.assistantCloud===false)return []

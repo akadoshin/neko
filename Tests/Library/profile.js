@@ -83,7 +83,14 @@ globalThis.checkProfile=async function(){
   check('Mika explains online model use beside the input before sending',
     [q('.ns-input').getAttribute('aria-describedby'),q('.ns-disclosure small')?.textContent.includes('OpenAI o Anthropic')],
     ['ns-online-notice',true])
+  const mood=host=>q(host+' .nv-mika')?.dataset.mood
+  click('.ns-night .ns-greet')
+  check('Greeting Mika changes her expression without posting a message',
+    [mood('.ns-night'),!!q('.ns-question')],['wink',false])
+  q('.ns-input').focus()
   q('.ns-input').value=draft
+  q('.ns-input').dispatchEvent(new Event('input'))
+  check('Typing takes precedence over the previous greeting',mood('.ns-night'),'listen')
   click('.ns-disclosure button')
   check('Local mode preserves draft without sending',
     [stored().assistantCloud,q('.ns-input').value,!!q('.ns-question'),!!q('.ns-disclosure')],[false,draft,false,false])
@@ -97,10 +104,16 @@ globalThis.checkProfile=async function(){
   check('Reactivating displays privacy notice before next send',
     [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,draft])
   click('.ns-prompts button')
+  check('Mika shows a single live activity with readable progress',
+    [['think','search'].includes(mood('.ns-wait')),!!q('.ns-thought')?.textContent,
+     !!q('.ns-wait :is(.ns-sound,.glyph-loading)'),q('.ns-chat-head .ns-greet')?.disabled],
+    [true,true,false,true])
   click('.ns-link[data-tab="chat"]')
   check('Reopening Mika and typing during replies preserves question and draft',
     [!!q('.ns-studio.thinking'),q('.ns-input').value,press('.ns-input','Enter')],[true,draft,false])
   await settled()
+  check('The completed response releases the chat controls',
+    [!!q('.ns-wait'),q('.ns-chat-head .ns-greet')?.disabled],[false,false])
   click('.ns-dismiss')
   nekoCommand('mika')
   check('Reopening retains draft in memory and focuses history',

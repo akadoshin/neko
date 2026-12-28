@@ -497,7 +497,7 @@
           personal()?uiText('¿Partimos de tus gustos o prefieres descubrir algo distinto? También puedo comparar opciones y ajustar la duración.'):
           uiText('Puedo buscar una historia, comparar títulos y ayudarte a elegir según tu tiempo. ¿Qué te apetece ver?'),items:[],plan:local}
       }else if(action==='focus'){
-        status(uiText('Mirando la ficha de ')+clean(target.item.title)+'…')
+        status(uiText('Mirando la ficha de ')+clean(target.item.title)+'…','search')
         const item=await detail(target.item)||target.item
         if(!live())return
         const current=decor(item)
@@ -675,7 +675,8 @@
       }
       if(more.test(message))
         plan.exclude=history.slice(-3).flatMap(turn=>turn.items.map(row=>row.item))
-      status(plan.intent==='taste'?uiText('Leyendo tus preferencias…'):uiText('Buscando en el catálogo…'))
+      if(plan.intent==='taste')status(uiText('Leyendo tus preferencias…'))
+      else status(uiText('Buscando en el catálogo…'),'search')
       const {rows,ref,ranked}=await candidates(plan,analysis,live,reference,message)
       if(!live())return
       let ordered=ranked||taste.rank(rows,state,plan,ref)

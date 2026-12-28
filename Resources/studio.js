@@ -61,7 +61,7 @@
       api.timeline()
     }
     const avatar=(p,size,play=false)=>A.draw(p.avatar,p.color,size,play)
-    const mika=size=>A.draw(7,profile().color,size)
+    const mika=(size,mood)=>A.mika(profile().color,size,mood)
     const profileButton=document.querySelector('#profile')
     const askButton=document.querySelector('#askMika')
     const iconButton=(name,fn,glyph,size=18,cls='')=>btn('ns-icon '+cls,name,fn,glyph,size,false)
@@ -74,7 +74,9 @@
       document.documentElement.style.setProperty('--accent',A.colors[p.color])
       profileButton.replaceChildren(avatar(p,37),icon('gear',15))
       profileButton.setAttribute('aria-label',p.name+uiText(' · Perfil y preferencias'))
-      askButton.replaceChildren(icon('glint',21),el('span','','Mika'))
+      const badge=A.cameo(p.color,26)
+      askButton.replaceChildren(badge,el('span','','Mika'))
+      askButton.onpointerenter=e=>{if(e.pointerType==='mouse')A.react(badge,'wink')}
       askButton.title=uiText('Preguntar a Mika (⌘J)')
       askButton.setAttribute('aria-label',askButton.title)
     }
@@ -576,7 +578,11 @@
     }
     function voteButton(item,key,compact=false){
       const name=key==='likes'?uiText('Me gusta'):uiText('No me interesa')
-      const b=btn('ns-vote '+(compact?'ns-icon':''),name,()=>vote(item,key),key==='likes'?'heart':'eyeOff',17,!compact)
+      const b=btn('ns-vote '+(compact?'ns-icon':''),name,()=>{
+        vote(item,key)
+        if(b.closest('.ns-answer')&&state[key].some(row=>T.same(item,row)))
+          acknowledge(b,key==='likes'?'love':'wink')
+      },key==='likes'?'heart':'eyeOff',17,!compact)
       b.dataset.vote=key
       b.update=()=>{
         const active=state[key].some(row=>T.same(row,item))
@@ -1002,7 +1008,10 @@
       label.append(el('span','ns-reason',reason))
       face.append(pic(cover(item)||item.image,'',true),label)
       const actions=el('div','ns-pick-actions')
-      const save=iconButton('',()=>{toggle(item);dirty=true;refresh()},'addList')
+      const save=iconButton('',()=>{
+        toggle(item);dirty=true;refresh()
+        if(saved(item))acknowledge(save,'happy')
+      },'addList')
       function refresh(){
         const yes=saved(item)
         save.title=(yes?uiText('Quitar de Mi lista'):uiText('Añadir a Mi lista'))+' · '+item.title
@@ -1019,6 +1028,41 @@
       return card
     }
     let feed,input,submit,waiting,clear,mode,latest
+    function greeting(size){
+      const face=mika(size)
+      const name=copy('Saludar a Mika','Say hi to Mika')
+      const button=btn('ns-greet',name,()=>{
+        const gesture=A.greet(face)
+        if(!gesture)return
+        const reply={
+          wink:copy('¡Hola!','Hi!'),love:copy('¡Me encanta!','Love it!'),happy:copy('¡Sí!','Yay!'),
+          curious:copy('¿Dime?','Yes?'),sleep:'Zzz…'
+        }[gesture]
+        bubble.textContent=reply
+      },'',0,false)
+      const bubble=el('span','ns-speech')
+      bubble.setAttribute('role','status')
+      button.append(face,bubble)
+      return button
+    }
+    function attention(){
+      if(tab!=='chat'||dialog?.classList.contains('thinking'))return
+      const face=feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika')
+      A.react(face,input.value.trim()&&document.activeElement===input?'listen':'idle')
+    }
+    function acknowledge(control,mood){
+      const face=control.closest('.ns-answer')?.querySelector('.ns-speaker .nv-mika')
+      if(!face)return
+      const frame=feed.getBoundingClientRect(),rect=face.getBoundingClientRect()
+      A.react(rect.top>=frame.top&&rect.bottom<=frame.bottom?face:pane.querySelector('.ns-chat-head .nv-mika'),mood)
+    }
+    function replyMood(turn){
+      if(turn.pendingRating||turn.plan?.needsGenres)return 'curious'
+      if(turn.route==='save'||turn.route==='taste')return 'love'
+      if(turn.route==='guide')return 'wink'
+      if(turn.items?.length)return 'happy'
+      return 'curious'
+    }
     const informed=new Set()
     function status(){
       if(!state.assistantAI)return uiText('Catálogo · IA desactivada')
@@ -1059,7 +1103,7 @@
         header.after(confirm)
         confirm.querySelector('button').focus()
       },'clear')
-      header.append(mika(42),text,clear)
+      header.append(greeting(42),text,clear)
       feed=el('div','ns-feed')
       feed.tabIndex=0
       feed.setAttribute('role','log')
@@ -1068,7 +1112,10 @@
       const composer=el('form','ns-form')
       input=el('input','ns-input')
       input.placeholder=uiText('¿Qué te gustaría ver?')
+      input.addEventListener('focus',attention)
+      input.addEventListener('blur',attention)
       input.addEventListener('input',()=>{
+        attention()
         const value=input.value.trim()
         if(!prepared&&brain.available()&&value&&!dialog.classList.contains('thinking')&&!T.privateMessage(value)){
           prepared=true
@@ -1129,7 +1176,7 @@
       if(!thread.length){
         const hero=el('div','ns-hello')
         const scene=el('div','ns-night')
-        scene.append(skyline(),mika(110))
+        scene.append(skyline(),greeting(110))
         hero.append(scene,el('h2','',(globalThis.NekoLocale?.unnamed(p.name)??(p.name==='Mi perfil'))?uiText('¿Qué vemos hoy?'):uiText('¿Qué vemos, ')+p.name+'?'))
         const examples=NekoWelcome.navigate(el('div','ns-examples'))
         for(const question of brain.examples()){
@@ -1171,7 +1218,7 @@
       feed.append(q)
       return q
     }
-    function answer(t){
+    function answer(t,fresh=false){
       const turn=el('div','ns-answer')
       turn.dataset.engine=t.engine||'catalog'
       turn.dataset.route=t.route||t.plan?.intent||'chat'
@@ -1181,7 +1228,9 @@
         saved:uiText('Mi lista'),continue:uiText('Retomar'),trending:uiText('En tendencia'),taste:uiText('Tus gustos'),similar:uiText('Para descubrir')})[t.route]||'')
       signature.title=(t.route==='facts'?(t.engine==='apple'?uiText('Interpretado con Apple Intelligence · '):'')+uiText('Consulta del índice local'):t.route==='ratings'?uiText('Valoraciones de Neko')+(t.lens?uiText(' · Lectura con Apple Intelligence'):'')+(t.ratings?.basis?.length?' · '+t.ratings.basis.map(k=>NekoRatings.names[k]).join(', '):''):t.engine==='apple'?uiText('Interpretado con Apple Intelligence'):uiText('Selección por datos del catálogo'))+
         (t.orchestrated?uiText(' · Servidor local de Mika'):'')+(t.fallback?uiText(' · No se completó la interpretación local'):'')
-      signature.append(mika(26),el('strong','','Mika'))
+      const speaker=mika(30,fresh?replyMood(t):'idle')
+      speaker.dataset.quiet=''
+      signature.append(speaker,el('strong','','Mika'))
       if(meta.textContent)signature.append(meta)
       const label=({semantic:uiText('Búsqueda semántica'),alias:uiText('Alias local'),topics:uiText('Índice local')})[t.evidence]
       if(label){
@@ -1327,6 +1376,10 @@
     }
     function thinking(on){
       dialog.classList.toggle('thinking',on)
+      const greeting=pane.querySelector('.ns-chat-head .ns-greet')
+      greeting.disabled=on
+      if(on)A.react(greeting.firstElementChild,'idle')
+      else attention()
       submit.replaceChildren(icon(on?'close':'right',21))
       submit.title=on?uiText('Detener respuesta'):uiText('Enviar mensaje')
       submit.setAttribute('aria-label',submit.title)
@@ -1352,7 +1405,12 @@
       const text=String(raw||'').trim().slice(0,420)
       if(!text||locked||!layer||tab!=='chat'||dialog.classList.contains('thinking'))return
       if(pane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice(uiText('Puedes cancelar la lectura antes de seguir.'));return}
-      if(T.privateMessage(text)){api.notice(uiText('Para proteger tus datos, escribe solo el título o tus preferencias.'));input.focus();return}
+      if(T.privateMessage(text)){
+        api.notice(uiText('Para proteger tus datos, escribe solo el título o tus preferencias.'))
+        input.focus()
+        A.react(feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika'),'oops')
+        return
+      }
       if(typed){input.value=draft='';delete input.nekoReference}
       const disclosure=pane.querySelector('.ns-disclosure')
       if(disclosure){
@@ -1366,17 +1424,21 @@
       feed.querySelector('.ns-hello')?.remove()
       question(text)
       waiting=el('div','ns-wait')
-      const message=el('span','',globalThis.NekoScoreboard?.parse(text,thread.at(-1))?uiText('Revisando la referencia…'):uiText('Leyendo tu pregunta…'))
-      const signal=el('span','ns-sound')
-      signal.setAttribute('aria-hidden','true')
-      signal.append(el('i'),el('i'),el('i'),el('i'),el('i'))
-      waiting.append(mika(26),signal,message)
+      const lookup=!!globalThis.NekoScoreboard?.parse(text,thread.at(-1))
+      const message=el('span','ns-thought',lookup?uiText('Revisando la referencia…'):uiText('Leyendo tu pregunta…'))
+      waiting.setAttribute('aria-atomic','true')
+      const actor=mika(58,lookup?'search':'think')
+      waiting.append(actor,message)
       feed.append(waiting)
       feed.scrollTop=feed.scrollHeight
       updateLatest()
       input.focus()
       try{
-        const turn=await brain.ask(text,thread,live,s=>{if(live())message.textContent=s},reference)
+        const turn=await brain.ask(text,thread,live,(label,stage)=>{
+          if(!live())return
+          A.react(actor,stage==='search'?'search':'think')
+          if(message.textContent!==label)message.textContent=label
+        },reference)
         if(!live())return
         if(!turn)throw new Error(uiText('Consulta no válida'))
         const reading=readingPosition()
@@ -1389,13 +1451,17 @@
           feed.firstElementChild?.remove()
         }
         if(state.rememberChat){state.conversation=thread.slice();persist()}
-        answer(turn)
+        answer(turn,true)
         if(reading){
           feed.scrollTop=reading.node.isConnected?reading.node.offsetTop-reading.offset:0
           updateLatest()
         }else revealLatest()
       }catch{
-        if(live()){stop();api.notice(uiText('No pude completar la consulta. Inténtalo de nuevo.'))}
+        if(live()){
+          stop()
+          A.react(feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika'),'oops')
+          api.notice(uiText('No pude completar la consulta. Inténtalo de nuevo.'))
+        }
       }finally{if(live())thinking(false)}
     }
     brand()

@@ -7,7 +7,7 @@
   backdrop-filter:none;overflow:hidden;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)
 }
 :is(.ns-shade,.nw-shade)[data-keyboard] {--safe-foot:0px;box-shadow:0 0 0 100vmax #16161b}
-body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) + 9px);bottom:auto}
+body:has(:is(.ns-shade,.nw-shade)[data-keyboard],.ns-shade .ns-dock) #notice {top:calc(var(--sat) + 9px);bottom:auto}
 .ns-shade .ns-studio,.nw-shade .nw-dialog[data-step] {
   --space:var(--gutter);width:100%;height:100%;border-radius:0;box-shadow:none
 }
@@ -280,8 +280,8 @@ body:has(:is(.ns-shade,.nw-shade)[data-keyboard]) #notice {top:calc(var(--sat) +
   .ns-studio .ns-dock .ns-disclosure {margin:0;width:100%}
   .ns-studio .ns-dock .ns-prompts {display:flex;min-width:0;flex:1 1 40%;margin:0;padding-inline:0}
   .ns-studio .ns-form {flex:1 0 55%;min-width:0}
-  .ns-studio .ns-chat-head:has(button:not(:disabled)) {display:flex;position:absolute;top:calc(var(--safe-head) + 7px);right:101px;z-index:1;min-height:44px;background:none;border:none;padding:0}
-  .ns-studio .ns-chat-head>:not(button) {display:none}
+  .ns-studio .ns-chat-head:has(.ns-icon:not(:disabled)) {display:flex;position:absolute;top:calc(var(--safe-head) + 7px);right:101px;z-index:1;min-height:44px;background:none;border:none;padding:0}
+  .ns-studio .ns-chat-head>:not(.ns-icon) {display:none}
   .ns-studio[data-page=chat] .ns-nav {max-width:calc(100% - 100px);margin-right:auto}
   .nw-head {padding-block:calc(var(--safe-head) + 4px) 6px}
   .nw-footer {padding-block:5px calc(var(--safe-foot) + 4px)}

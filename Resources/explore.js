@@ -606,9 +606,12 @@
       if(waiting)interpretButton.setAttribute('aria-busy','true')
       else interpretButton.removeAttribute('aria-busy')
       label(interpretButton,waiting?uiText('Cancelar interpretación de Mika'):uiText('Mika · Interpretar una frase como filtros'))
-      interpretButton.replaceChildren(icon(waiting?'loading':'mascot',22),el('span','',text))
+      const A=globalThis.NekoAvatars
+      const face=waiting?A?.mika?.(null,24,'think'):A?.cameo?.(null,24)
+      interpretButton.replaceChildren(face||icon('mascot',22),el('span','',text))
       if(waiting)interpretButton.append(icon('close',18))
     }
+    mikaBusy(false)
     function post(value){
       return globalThis.webkit.messageHandlers.explorePlan.postMessage({profileID:id,session:globalThis.nekoSession,value})
     }

@@ -284,7 +284,7 @@
       ['Narrow your search','Combine genres, format, year and airing status. Or describe a story in your own words.']],
     ['mika',
       ['¿Cómo se llamaba esa serie?','Cuéntale a Mika lo que recuerdas. Una niña conectada a internet y un mundo alterno le dieron la pista para sugerir Serial Experiments Lain.'],
-      ['What was that show called?','Tell Mika what you remember. A girl, the internet and a hint about the year led Mika to suggest Serial Experiments Lain.']],
+      ['What was that show called?','Tell Mika what you remember. A girl, the internet and a parallel world led Mika to suggest Serial Experiments Lain.'],'10.17.0'],
     ['together',
       ['Dos pantallas, una misma pausa','Vuelvan a ver la escena que se perdieron. El chat, las reacciones y los controles de ambos están en la sala.'],
       ['Two screens. One pause.','Rewind together to catch a scene you missed. Chat, reactions and shared playback controls are right in the room.'],'10.16.0'],
