@@ -1,3 +1,10 @@
+# Neko 10.15.0
+
+- **Friend invitations** have their own page with a name, avatar and direct Open Neko button. The app keeps the invitation while it starts. You review the person before sending a request.
+- **Share a profile** from Friends → My QR and link. Anyone with the URL can see your shared name and avatar. Change your friend ID to revoke it. Earlier links and short IDs still work.
+- **Website previews** now feature the Mac and iPhone interface in English and Spanish. Private invitations stay out of analytics and search listings.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.14.0
 
 - **Meet 16 new cats** in Fantasy and Café. The eight Originals are still here. Try the dice in Edit profile to meet someone new without changing your color.
