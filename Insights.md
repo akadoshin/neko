@@ -4,7 +4,7 @@
 
 Open **[Tools/Panel.command](Tools/Panel.command)** on the operator's Mac for live readings and controls. Use **[Tools/Insights.command](Tools/Insights.command)** for a [read-only HTML copy](#save-an-offline-report). Both interfaces use Spanish labels and Bogotá time. Neither requires a Neko household account.
 
-The live launcher requires Node 22 or newer, GitHub CLI signed in as the configured owner and Wrangler access to the deployed console's private grant namespace. From a trusted checkout, verify both sessions and open the panel.
+The live launcher requires Node 22.19 or newer, GitHub CLI signed in as the configured owner and Wrangler access to the deployed console's private grant namespace. From a trusted checkout, verify both sessions and open the panel.
 
 ```sh
 npm ci --prefix Deploy

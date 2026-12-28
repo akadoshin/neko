@@ -103,7 +103,7 @@ Run `node --test Tests/WebSupport.test.cjs Deploy/tests/seo.test.mjs` and `node 
 
 ## Build a release
 
-Building the website from existing artifacts requires Git, Node 22 or later and unzip. If you downloaded a source archive without history, initialize a repository in the project folder, review the files and commit the changes before building the site.
+Building the website from existing artifacts requires Git, Node 22.19 or later and unzip. If you downloaded a source archive without history, initialize a repository in the project folder, review the files and commit the changes before building the site.
 
 Place five files from the same release in an `artifacts/` working directory.
 

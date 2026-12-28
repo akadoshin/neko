@@ -5,6 +5,7 @@ import {copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {inspectRelease,publishDraft,requireMain} from './release-gate.mjs'
 import {buildSource,validateSource} from '../Deploy/altstore.mjs'
 import {checkPublicFeeds,downloadBase,homepage,numericVersion,releaseInfo,repository,requireAdvance,sha256,validateMac,validatePhone} from '../Deploy/updates.mjs'
 
@@ -35,7 +36,14 @@ const receipt=join(folder,'receipt.json')
 const releaseText=read('Release-notes.md').split(/\n# Neko /)[0].trim()
 const notes=join(folder,'notes.md')
 const repo='akadoshin/neko'
-const api=path=>JSON.parse(get('gh','api','repos/'+repo+'/'+path))
+const github=(path,...args)=>get('gh','api','--hostname','github.com','repos/'+repo+'/'+path,...args)
+const api=(path,...args)=>JSON.parse(github(path,...args))
+function tagRevision(){
+  const ref='refs/tags/'+tag
+  const rows=git('ls-remote','--tags','origin',ref,ref+'^{}').split('\n')
+  const refs=new Map(rows.map(row=>row.split('\t').reverse()))
+  return refs.get(ref+'^{}')??refs.get(ref)??''
+}
 const clean=()=>assert(!git('status','--porcelain') && git('rev-parse','HEAD')===rev, 'Commit all intended changes and keep this revision fixed while building.')
 const fileHashes=()=>Object.fromEntries(files.map(name=>[name,sha256(readFileSync(file(name)))]))
 
@@ -151,48 +159,54 @@ function prepare() {
   writeFileSync(file('altstore.json'),JSON.stringify(source,null,2)+'\n')
   writeFileSync(notes,releaseText+'\n')
   preflight()
-  writeFileSync(receipt,JSON.stringify({rev,hashes:fileHashes(),config:sha256(readFileSync(join(site,'config.js')))},null,2))
+  writeFileSync(receipt,JSON.stringify({immutable:true,rev,hashes:fileHashes(),config:sha256(readFileSync(join(site,'config.js')))},null,2))
   console.log('Prepared '+tag+' from '+rev+' in '+folder+'. Nothing published.')
-}
-
-function verifyRemote() {
-  const remote=api('releases/tags/'+tag)
-  assert(!remote.draft && !remote.prerelease)
-  assert.equal(git('ls-remote','--tags','origin','refs/tags/'+tag).split(/\s/)[0],rev)
-  const hashes=fileHashes()
-  for(const name of files)assert.equal(remote.assets.find(a=>a.name===name)?.digest,'sha256:'+hashes[name],name)
-  assert.equal(api('releases/latest').tag_name,tag,'A newer release is already public')
 }
 
 async function publish() {
   assert(!arg)
   assert.equal(git('branch','--show-current'),'main')
-  assert([repository,repository+'.git','git@github.com:'+repo+'.git'].includes(git('remote','get-url','--push','origin')))
-  assert.deepEqual(JSON.parse(read(receipt)),{rev,hashes:fileHashes(),config:sha256(readFileSync(join(site,'config.js')))})
+  const origins=[repository,repository+'.git','git@github.com:'+repo+'.git']
+  assert(origins.includes(git('remote','get-url','origin')),'Expected the official Neko checkout.')
+  const {immutable,...prepared}=JSON.parse(read(receipt))
+  assert(immutable===undefined||immutable===true,'Unexpected receipt format.')
+  assert.deepEqual(prepared,{rev,hashes:fileHashes(),config:sha256(readFileSync(join(site,'config.js')))})
   assert.equal(read(notes).trim(),releaseText)
   preflight()
-  const latest=api('releases/latest').tag_name
+  const current=api('releases/latest')
+  const latest=current.tag_name
+  const legacyRetry=immutable===undefined&&latest===tag&&current.immutable===false
+  const expected={tag,rev,notes:releaseText,hashes:prepared.hashes,legacyRetry}
   if(latest!==tag) {
+    assert(immutable,'Prepare the release using the current publisher before creating a draft.')
     assert(numericVersion.test(latest.slice(1)) && latest.startsWith('v'))
     const fromTag=path=>Buffer.from(api('contents/'+path+'?ref='+latest).content,'base64').toString()
     const previous={version:latest.slice(1),build:Number(fromTag('Info.plist').match(/<key>CFBundleVersion<\/key>\s*<string>(\d+)/)?.[1]),
       phoneBuild:Number(fromTag('Phone.yml').match(/CURRENT_PROJECT_VERSION: (\d+)/)?.[1])}
     requireAdvance(info,previous)
-    assert.equal(git('ls-remote','--tags','origin','refs/tags/'+tag),'','The tag is already taken')
-    clean()
-    run('git',['push','origin','HEAD:refs/heads/main'])
-    assert.equal(git('ls-remote','origin','refs/heads/main').split(/\s/)[0],rev)
-    run('gh',['release','create',tag,'--repo',repo,'--target',rev,'--title','Neko '+version,'--notes-file',notes,...files.map(file)])
+    publishDraft({
+      api,tagRevision,clean,
+      // A tag lookup alone misses unpublished drafts. Paginate just the matching IDs.
+      find:()=>github('releases?per_page=100','--paginate','--jq','.[] | select(.tag_name=="'+tag+'") | .id')
+        .split(/\s+/).filter(Boolean).map(Number),
+      create:()=>api('releases','-X','POST','-f','tag_name='+tag,'-f','target_commitish='+rev,
+        '-f','name=Neko '+version,'-f','body='+releaseText,'-F','draft=true'),
+      upload:missing=>run('gh',['release','upload',tag,'--repo','github.com/'+repo,...missing.map(file)]),
+      publish:id=>api('releases/'+id,'-X','PATCH','-F','draft=false','-f','make_latest=true')
+    },expected,latest)
   }
-  verifyRemote()
+  inspectRelease(api('releases/tags/'+tag),expected)
+  assert.equal(tagRevision(),rev,'Published tag differs from the reviewed revision.')
+  assert.equal(api('releases/latest').tag_name,tag,'A newer release is already public')
   // A published asset must resolve anonymously before the website advertises it.
   for(const name of files) {
     const response=await fetch(downloadBase(version)+'/'+name,{method:'HEAD',signal:AbortSignal.timeout(20000)})
     assert(response.ok,'Not yet available: '+name+'. Rerun publish to retry.')
   }
   clean()
+  requireMain(api,rev,expected)
   website(false)
-  await checkPublicFeeds(JSON.parse(read(receipt)).hashes)
+  await checkPublicFeeds(prepared.hashes)
   console.log('Published and verified '+tag)
 }
 

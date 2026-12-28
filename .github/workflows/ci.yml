@@ -1,0 +1,34 @@
+name: Community checks
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neko-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Neko CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          npm ci --prefix Deploy --ignore-scripts --no-audit --no-fund
+          npm ci --prefix Relay --ignore-scripts --no-audit --no-fund
+      - name: Check the app, website, relay, backend and catalog
+        run: bash Tools/ci.sh

@@ -11,7 +11,7 @@ for(const paused of [true,false]){
     const messages=[],attempts=[]
     const context={
       document:{hidden:false},navigator:{onLine:true},crypto:webcrypto,channelLink:()=>true,
-      isHL:()=>false,standalone:()=>false,channel:()=>false,channelSession:null,
+      isHL:()=>false,standalone:()=>false,channel:()=>false,channelSession:null,usage:null,
       cinema:{part:()=>'',format:()=>''},ChannelCatalog:{video:()=> 'https://www.youtube.com/watch?v=abcdefghijk',find:()=>null},
       post:(type,params)=>messages.push({type,...params}),playItem:(_,options)=>attempts.push(options),
       report:()=>{},owner:{slug:'prueba',language:'Subtitulado',number:'1'},paused,

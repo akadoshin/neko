@@ -150,7 +150,7 @@ The [edge limits](Deploy/api.jsonc) apply per minute and per Cloudflare location
 
 ## Run and operate the service
 
-Use Node.js 22, Python 3 with NumPy and the project dependencies. Start the first terminal at the repository root.
+Use Node.js 22.19 or later, Python 3 with NumPy and the project dependencies. Start the first terminal at the repository root.
 
 ```sh
 cd Deploy

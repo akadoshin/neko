@@ -12,11 +12,11 @@ A commit or a push leaves installations untouched. Publish a numbered release af
 
 ## Publish from a Mac
 
-Use the official checkout on main, macOS 14 or later, Xcode, Node 22, Git, GitHub CLI with push and release access, and the domain owner's Wrangler account. Run `npm ci --prefix Deploy` once. The private update key must exist in the signing Mac's login Keychain under the Sparkle account `co.akadoshingames.neko.updates`. Never put it in a repository, logs, or a web deployment.
+Use the official checkout, macOS 14 or later, Xcode, Node 22.19 or later, Git, GitHub CLI with permission to read repository rules and Actions, create version tags and manage releases, and the domain owner's Wrangler account. Run `npm ci --prefix Deploy` once. The private update key must exist in the signing Mac's login Keychain under the Sparkle account `co.akadoshingames.neko.updates`. Never put it in a repository, logs, or a web deployment.
 
-1. Start with a clean committed revision. Choose the next three-part public version. For example, after 10.10.1 run `node Tools/release.mjs bump 10.10.2`. This advances both platform build numbers and updates the shared version. Add a new section at the top of [Release-notes.md](Release-notes.md), starting with the corresponding heading and bullet points. Review, test and commit the changes.
+1. Branch from the current `main` and choose the next three-part public version. For example, after 10.20.0 run `node Tools/release.mjs bump 10.20.1` on a release branch. This advances both platform build numbers and updates the shared version. Add a new section at the top of [Release-notes.md](Release-notes.md), starting with the corresponding heading and bullet points. Review, test and commit the changes.
 2. Run `Tests/PhoneUpdates/run.sh`, `node --test Deploy/tests/updates.test.mjs Deploy/tests/seo.test.mjs`, `Tools/sparkle.sh`, `node Tests/MacUpdates/run.mjs` and `node Tests/MacUpdates/run.mjs --tamper`. The Mac tests cover three pairs of disposable app bundles, including migration to the local identity and a subsequent update. Run the [Keychain checks](Tools/LocalSigning/README.md#test) before shipping. Keep the checks for playback, account migration, phone UI and [the website](Web-guide.md) in the release review.
-3. Prepare the release using one of the following commands. Developer ID distribution requires [notarization setup](MAC.md#distribute-a-notarized-mac-zip). The current public build uses a [persistent self-signed certificate](Tools/LocalSigning/README.md). Sparkle independently signs the update in either case.
+3. Merge the reviewed pull request, then run `git switch main` and `git pull --ff-only origin main`. Confirm the merged revision and wait for **Neko CI** to pass on the push to `main`. Prepare the release from that exact commit using one of the following commands. Developer ID distribution requires [notarization setup](MAC.md#distribute-a-notarized-mac-zip). The current public build uses a [persistent self-signed certificate](Tools/LocalSigning/README.md). Sparkle independently signs the update in either case.
 
 ```sh
 NEKO_DEVELOPER_ID='<fingerprint>' NEKO_NOTARY_PROFILE='<profile>' node Tools/release.mjs prepare
@@ -27,7 +27,7 @@ NEKO_LOCAL_SIGNATURE=1 node Tools/release.mjs prepare
 ```
 
 4. Approve the Keychain request from Sparkle's `generate_appcast` if needed. Preparation verifies the SDK checksum, builds and checks the Mac ZIP, signs the archive and appcast, creates a [read-only DMG](Tools/MacDisk/README.md) from that exact app, [packages iPhone](Tools/Package-phone.md), generates the site, runs tests and performs a Wrangler dry run. It writes to `dist/releases/v<version>/`. Inspect the ZIP files, update notes, both languages and the generated installation guide. A previously signed Mac ZIP plus its matching appcast.xml can be reused from the same source revision with `node Tools/release.mjs prepare <directory>`. Its signatures, version, bundle identifier and embedded settings must match.
-5. Run `node Tools/release.mjs publish` to push main, publish the numbered GitHub release, check the remote tag, asset digests and public download URLs, deploy the website and verify the three live feeds. This does not upload an iOS binary to Apple. It never force-pushes or rewrites published assets.
+5. Run `node Tools/release.mjs publish`. The publisher checks that GitHub requires pull requests and the **Neko CI** check on `main`, that the matching push run and job passed, and that [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) are enabled. It uploads the ten files to a draft, verifies all asset digests against the local receipt, checks the target and release notes, and rechecks the branch and its safeguards before publication. GitHub can create the version tag at publication. After confirming the immutable release, tag revision and public downloads, the publisher deploys the website and verifies its feeds. It never pushes commits, replaces uploaded assets or submits an iOS binary to Apple.
 
 ### Channels and verification
 
@@ -40,6 +40,20 @@ Run `node Tools/release.mjs verify` to recheck the latest version from a clean c
 
 ## Recovery and key custody
 
-If preparation fails, move the staging folder aside and resolve the error before retrying. If GitHub published the correct files and the deployment failed, keep the same checkout and staging folder and rerun `publish`. An existing tag with unexpected contents stops publication. Inspect any unpublished draft before retrying. For a bad deployment, roll back the website and feeds together to the last verified Worker version. This cannot undo a completed install. Release a repair with higher build numbers and a higher public version.
+If preparation fails, move the staging folder aside and resolve the error before retrying. Keep the checkout and staging folder intact after a successful preparation.
+
+- If the matching push check is still running, retry `publish` after it passes. If `main` changes, stop and review that change before preparing a new release.
+- For an interrupted upload, inspect the unpublished draft and rerun `publish`. The publisher resumes a matching draft by adding missing files. A conflicting tag, duplicate draft, incomplete upload or mismatched asset stops publication for manual review.
+- If publication succeeded but deployment failed, retry `publish` from the same revision while it is still the tip of `main`. Earlier public releases and their original receipts remain verifiable without a retroactive immutability marker. If the site has moved on, follow the web-only process above to preserve the newer site.
+
+For a bad deployment, roll back the website and feeds together to the last verified Worker version. This cannot undo a completed install. Release a repair with higher build numbers and a higher public version.
 
 Make an encrypted offline backup of the Sparkle signing key under the publisher's control using [Sparkle's key management guidance](https://sparkle-project.org/documentation/). Verify a restoration on a trusted Mac before replacing the signing machine. Losing the only copy can require another manual installation. New signing keys must be introduced through a carefully tested migration. Replacing a public key in source alone cannot update existing users. Never reuse this project's keys, repository or feed URLs for a fork.
+
+## Monitor published releases
+
+Run `node Tools/release-history.mjs` with an authenticated GitHub CLI to compare public releases with their tags. The [weekly check](.github/workflows/release-history.yml) also runs on demand from Actions. It uses read-only permissions.
+
+GitHub [release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes) applies to future publications. The [historical baseline](Tools/release-history.json) covers the 29 older releases through v10.20.0. Each entry records a fingerprint of the release ID, tagged commit and sorted asset names, IDs, sizes and SHA-256 digests reported by GitHub. The monitor compares metadata. Use `node Tools/release.mjs verify` to check the live update feeds and signed Mac download.
+
+Investigate a changed tag, missing release or altered digest against the original build receipt before distributing it. Preserve evidence, pause affected downloads and publish corrections under a new version. Never refresh the baseline to silence a failure. New public releases must have the immutable flag.

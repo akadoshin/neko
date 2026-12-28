@@ -1,10 +1,13 @@
 ---
-name: Other issue or suggestion
-about: Tell us what you would like to improve in Neko
+name: Feature suggestion or question
+about: Share an idea, ask for help or suggest a documentation improvement
 ---
 
-## What happened or what you propose
+<!-- This issue is public. Remove personal information, private links and credentials.
+For security concerns, use https://github.com/akadoshin/neko/security/advisories/new instead. -->
 
-## Version, device and steps to reproduce
+## What would you like to do?
 
-Please omit keys, private histories, account files, direct video links and room codes.
+## What have you tried?
+
+## What would help?

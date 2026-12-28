@@ -1,0 +1,38 @@
+name: Report a bug
+description: Something went wrong with the app, website or documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Remove personal details, credentials, private links, invitation codes and viewing history.
+        Use the playback form for video problems and [private reporting](https://github.com/akadoshin/neko/security/advisories/new) for security issues.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where did it happen?
+      multiple: true
+      options:
+        - Mac
+        - iPhone
+        - Website
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and operating system or browser, if relevant
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the smallest set of steps you can. Use sample data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true

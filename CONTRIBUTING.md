@@ -1,20 +1,42 @@
 # Contributing to Neko
 
-You can improve keyboard navigation, VoiceOver labels, the home screen, filters or Mika's answers. Download the source or clone the repository and create a branch for your change.
+Welcome! You can help by checking a translation, reproducing a playback problem, improving keyboard navigation or contributing code. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Before submitting
+## Report a problem or suggest a feature
 
-- Describe the expected behavior, what happened and how to reproduce it. Include the platform, OS version and Neko version.
-- Use test profiles. Remove real names, history, invitation codes, network addresses, cookies, keys and personal links from screenshots and logs.
-- Keep the attribution notices for data and models. Document the origin and license of any assets you add.
-- Keep episode files and protected data out of the repository. You can test playback fixes with a local clip you own.
+Search [existing issues](https://github.com/akadoshin/neko/issues) first. If you have a new report, [choose a template](https://github.com/akadoshin/neko/issues/new/choose). Include the platform, OS and Neko version, what you expected and what happened. For a feature, describe the task you want to accomplish.
 
-## Tests
+Issues and pull requests are public. Use test profiles and remove personal data, credentials, private links, room codes and viewing history from examples, screenshots and logs. [Report security problems privately](SECURITY.md).
 
-Run `node --test Tests/*.test.cjs Tools/editorial.test.mjs` with Node 22 or later. Use `Tests/StoryRecovery.command` for local plot retrieval. The scripts `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh` and `Tests/DuoRoom/run.sh` exercise rooms in a test environment.
+## Make a change
 
-For button effects, run `node Tests/Library/ActionHover.cjs` with the same Playwright setup as the [website tests](Web-guide.md). It compares pixels during hover and checks keyboard focus, touch and reduced motion.
+1. [Fork Neko](https://github.com/akadoshin/neko/fork), clone your fork and create a branch from the latest `main`, for example `git switch -c fix-keyboard-focus`.
+2. Keep the change focused. For a bug fix, add a regression test when possible. Check English and Spanish if you change user-facing text.
+3. Run the relevant checks below. Keep source credits and document the origin and license of new assets in [THIRD_PARTY.md](THIRD_PARTY.md). Use a local clip you own for playback tests. Leave media files, private data and signing material out of Git.
+4. Review `git diff --cached` before committing, then push your branch to your fork. Open a pull request against [akadoshin/neko](https://github.com/akadoshin/neko/pulls) on `main`. Explain the change, link any related issue and describe which tests you ran and which you could not run.
 
-On Mac, run `./build.command`. For iPhone, open `Neko.xcodeproj`, select a test simulator and press ⌘U. For website changes, check the menu, downloads, keyboard navigation and reduced motion on both wide and narrow screens.
+## Run the automated checks
 
-If the remote repository is available, open a pull request with your results. You can also generate a patch with `git format-patch -1`. Report potential vulnerabilities privately to the project maintainer.
+From the repository root with Node.js 22.19 or later, npm and Python 3, run the same checks as the **Neko CI** job.
+
+```sh
+npm ci --ignore-scripts --prefix Deploy
+npm ci --ignore-scripts --prefix Relay
+bash Tools/ci.sh
+```
+
+These checks do not require deployment credentials or paid AI accounts. For a faster check while editing the app, run `node --test Tests/*.test.cjs Tools/editorial.test.mjs`.
+
+## Check the affected platform
+
+- **Mac** · Run `./build.command` on an Apple silicon Mac and open `dist/Neko.app`. Check keyboard controls and VoiceOver labels for UI changes.
+- **iPhone** · Open `Neko.xcodeproj`, select the Neko scheme and a simulator, then press ⌘U. See the [iPhone test guide](iPhone/README.md#tests).
+- **Local search** · Run `Tests/StoryRecovery.command` on a Mac for plot retrieval.
+- **Watch Together** · Run `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh` and `Tests/DuoRoom/run.sh` on a Mac.
+- **Website** · Follow the [website test guide](Web-guide.md#landing-page-interactions) and check narrow and wide layouts with a keyboard, touch and reduced motion. For library action buttons, run `node Tests/Library/ActionHover.cjs` with the same Playwright setup.
+
+Read integration tests before running them. Some need a separate local server or contact third-party services.
+
+## Review and merge
+
+Every change to `main` goes through a pull request. The maintainer reviews external contributions before letting their workflows run. Keep your branch current, resolve review threads and wait for **Neko CI**. Only a maintainer can merge. GitHub combines a pull request into one commit. Publishing an app version is a [separate step](Updates.md).
