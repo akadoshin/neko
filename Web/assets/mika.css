@@ -1,0 +1,228 @@
+#mika {
+  position:relative;
+  isolation:isolate;
+  overflow:clip;
+  color:#ffeeca;
+  background:radial-gradient(ellipse at 53% 114%,#7c3e6a88,transparent 69%),linear-gradient(170deg,#171423,#30294c)
+}
+#mika::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:radial-gradient(#ffeec7 1px,transparent 1.65px) 8px 1px/154px 137px,
+    radial-gradient(#fff7cd80 1px,transparent 1.5px) 15px 25px/93px 86px;
+  mask-image:linear-gradient(#000,transparent 98%)
+}
+.mk-skyline {
+  position:absolute;
+  inset:auto 0 max(-6.4vw,-104px);
+  z-index:-1;
+  width:100%;
+  height:clamp(120px,18vw,291px);
+  pointer-events:none
+}
+.mk-demo {max-width:1050px;padding-block:clamp(45px,5vw,90px) clamp(132px,12vw,207px)}
+#mika-title {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:.135em;
+  font-size:clamp(48px,6.6vw,104px);
+  margin:0;
+  letter-spacing:-.02em;
+  text-shadow:.058em .07em #0c0b17;
+  transform:rotate(-2.8deg)
+}
+#mika-title em {color:#ff86ae}
+#mika-title b {font:normal .58em/1 system-ui;color:#ffdb74;margin-inline:.25em}
+#mk-intro {
+  margin:clamp(20px,2vw,32px) auto 0;
+  color:#f4e8f2;
+  text-align:center;
+  text-wrap:balance;
+  line-height:1.45;
+  font-size:clamp(16px,1.27vw,20px)
+}
+.mk-picker {display:flex;justify-content:center;gap:clamp(15px,3vw,44px);margin:22px 0 0}
+.mk-picker button {
+  min-height:48px;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.42em;
+  padding:0 .22em;
+  font:italic 900 clamp(21px,2.05vw,31px)/1 Barlow,sans-serif;
+  text-transform:uppercase;
+  color:#dbd0e4
+}
+.mk-picker svg {width:1em;height:1em}
+.mk-picker button[aria-pressed=true],.mk-picker button:hover {color:#ff96bb}
+.mk-picker button::after {
+  content:"";
+  position:absolute;
+  inset:auto -3% -.12em;
+  height:.28em;
+  background:currentColor;
+  transform:rotate(-2deg) scaleX(0);
+  transform-origin:left;
+  clip-path:polygon(0 29%,84% 0,75% 22%,100% 36%,5% 100%,12% 67%,0 60%)
+}
+.mk-picker button[aria-pressed=true]::after {transform:rotate(-2deg)}
+/* Reserve room for the longest example so the next section stays put. */
+.mk-scenes {display:grid;row-gap:54px;margin-top:clamp(32px,3.3vw,48px)}
+.mk-scene {
+  display:grid;
+  grid-template-columns:31% 1fr;
+  grid-template-rows:auto auto;
+  align-content:center;
+  gap:21px 6.3%;
+  padding-inline:2% 1%;
+  color:#1b1329
+}
+.mk-scene[aria-hidden] {grid-area:1/1}
+.mk-scene[aria-hidden=true] {visibility:hidden;pointer-events:none}
+.mk-sticker {
+  width:88%;
+  align-self:center;
+  justify-self:center;
+  position:relative;
+  grid-row:1/3;
+  transform:rotate(-7deg) translateY(6%);
+  isolation:isolate
+}
+.mk-sticker::before {
+  content:"";
+  position:absolute;
+  inset:-15%;
+  background:radial-gradient(#ff90b3 1.6px,transparent 2px) 0 0/9px 9px;
+  mask-image:radial-gradient(#000 30%,transparent 70%);
+  z-index:-1
+}
+.mk-sticker::after {
+  content:"✦";
+  position:absolute;
+  left:-10%;
+  top:-11%;
+  color:#ffdb74;
+  font:normal clamp(55px,6.9vw,94px)/1 system-ui;
+  filter:drop-shadow(4px 5px #141020)
+}
+.mk-portrait {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  overflow:hidden;
+  border-radius:18%;
+  box-shadow:0 0 0 clamp(4px,.56vw,8px) #ffefd9,11px 17px #100e19;
+  stroke-linejoin:round;
+  stroke-linecap:round
+}
+.mk-prompt {
+  justify-self:end;
+  position:relative;
+  max-width:88%;
+  padding:.8em 1.35em;
+  border-radius:1.4em 1.4em .18em 1.4em;
+  background:#ff97bc;
+  box-shadow:5px 6px #100e1c;
+  font-size:clamp(16px,1.42vw,21px);
+  line-height:1.35;
+  letter-spacing:-.02em;
+  font-weight:720;
+  text-wrap:pretty;
+  transform:rotate(1deg)
+}
+.mk-reply {
+  --paper:#fff2d8;
+  position:relative;
+  margin-right:6%;
+  padding:clamp(21px,2.3vw,34px) 6% 14px;
+  background:var(--paper);
+  border-radius:1.8em 1.8em 1.8em .32em;
+  box-shadow:7px 9px #100e1c
+}
+.mk-reply::before {
+  content:"";
+  position:absolute;
+  right:calc(100% - 2px);
+  top:30%;
+  background:inherit;
+  width:9%;
+  height:clamp(30px,4vw,54px);
+  clip-path:polygon(0 12%,100% 0,100% 100%)
+}
+.mk-reply h3 {
+  font:italic 900 clamp(32px,3.1vw,47px)/1 Barlow,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:-.015em;
+  text-wrap:balance
+}
+.mk-reply p {
+  margin-top:.65em;
+  font-size:clamp(16px,1.36vw,20px);
+  line-height:1.46;
+  letter-spacing:-.015em;
+  text-wrap:pretty
+}
+.mk-reply a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  gap:.35em;
+  margin-top:5px;
+  color:#8c2356;
+  font-size:clamp(15px,1.22vw,17px);
+  font-weight:800;
+  letter-spacing:-.02em
+}
+.mk-reply a:hover {text-decoration:underline;text-underline-offset:.24em}
+.mk-reply a:focus-visible {outline-color:#8c2356}
+.mk-reply svg {width:.95em;height:.95em}
+.mk-portrait g[class] {transform-box:fill-box;transform-origin:center}
+.mk-portrait .nv-cat {transform-box:view-box;transform-origin:60px 79px}
+[data-mood=wink] .nv-cat {transform:rotate(-5deg)}
+[data-mood=think] .nv-eyes {transform:translate(3px,-4px)}
+@media(max-width:760px) {
+  .mk-demo {max-width:34rem;padding-block:42px 125px}
+  #mika-title {font-size:min(11vw,60px)}
+  #mika-title b {margin-inline:.08em}
+  #mk-intro {font-size:15px;max-width:24em}
+  .mk-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:14px}
+  .mk-picker button {font-size:clamp(19px,5.3vw,24px);min-height:44px;justify-self:center}
+  .mk-scenes {margin-top:27px}
+  .mk-scene {grid-template-columns:26% 1fr;gap:24px 5%;padding:0;align-content:start}
+  .mk-prompt {max-width:100%;font-size:clamp(14px,3.9vw,18px);padding:.83em 1em;align-self:center}
+  .mk-sticker {grid-row:1;width:89%;transform:rotate(-6deg)}
+  .mk-sticker::after {font-size:clamp(27px,9vw,52px);top:-18%;left:-14%}
+  .mk-portrait {box-shadow:0 0 0 3px #ffefd9,5px 7px #100e19}
+  .mk-reply {grid-column:1/-1;margin:0;border-radius:1.5em 1.5em 1.5em .32em;padding:20px 6% 10px}
+  .mk-reply::before {inset:auto auto calc(100% - 1px) 12%;width:26px;height:17px;clip-path:polygon(6% 0,100% 100%,0 100%)}
+  .mk-reply h3 {font-size:clamp(25px,7.7vw,36px)}
+  .mk-reply p {font-size:clamp(15px,3.9vw,17px)}
+  .mk-skyline {height:125px;bottom:-15px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .mk-picker button::after,.mk-reply a i {transition:transform .23s var(--ease)}
+  .mk-reply a:hover i {transform:translateX(.2em)}
+  .mk-scene.is-playing .mk-portrait {animation:mkBounce .46s var(--ease)}
+  .mk-scene.is-playing .mk-reply {animation:mkSpeak .34s var(--ease)}
+  .mk-scene.is-playing .nv-lens {animation:mikaLoupe 1.55s ease-in-out}
+  .mk-scene.is-playing .nv-gift {animation:mikaHug .72s ease-in-out 2}
+  .mk-scene.is-playing .nv-wave {transform-origin:50% 90%;animation:mikaWave .78s ease-in-out 2}
+  .mk-scene.is-playing .nv-chin {animation:mikaTap 1.55s ease-in-out}
+  .is-playing[data-mood=think] .nv-orbitStar {animation:mikaOrbit 1.55s ease-in-out}
+  .is-playing[data-mood=search] .nv-eyes {animation:mikaScan 1.55s ease-in-out}
+  .is-playing[data-mood=think] .nv-eyes {animation:mikaPonder 1.55s ease-in-out}
+  @keyframes mkBounce {from{transform:scale(.86) rotate(8deg)}65%{transform:scale(1.04) rotate(-2deg)}}
+  @keyframes mkSpeak {from{opacity:.5;transform:translateY(7px)}}
+  @keyframes mikaPonder {0%,16%,100%{transform:translate(3px,-4px)}42%,75%{transform:translate(-3px,-4px)}82%{transform:scaleY(.1)}}
+  @keyframes mikaOrbit {0%,16%,100%{transform:none}30%,89%{transform:translate(-25px,-2px) scale(1.18) rotate(90deg)}46%,72%{transform:translate(-48px,3px) rotate(180deg)}}
+  @keyframes mikaTap {0%,38%,58%,78%,100%{transform:none}48%,68%{transform:translate(-3px,-6px) rotate(-9deg)}}
+  @keyframes mikaScan {0%,100%{transform:none}36%{transform:translate(-4px,-1px)}73%{transform:translate(2px,3px)}}
+  @keyframes mikaLoupe {0%,100%{transform:none}36%{transform:translate(-40px,-3px) rotate(-12deg)}73%{transform:translate(-9px,6px) rotate(6deg)}}
+  @keyframes mikaWave {25%,75%{transform:rotate(-36deg) translateY(-4px)}50%{transform:rotate(8deg)}}
+  @keyframes mikaHug {22%,59%{transform:translateY(-4px) scale(1.09)}41%{transform:scale(.94)}}
+}

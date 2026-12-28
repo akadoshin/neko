@@ -20,6 +20,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="preload" href="assets/barlow.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="neko.css">
+<link rel="stylesheet" href="assets/mika.css">
 <link rel="stylesheet" href="assets/mac-guide.css">
 <script defer src="assets/glyphs.js"></script>
 <script defer src="config.js"></script>
@@ -128,7 +129,7 @@
   <a class="continue" href="#funciones" aria-label="Explorar funciones" data-en-label="Explore features"><i data-icon="down"></i></a>
 </section>
 <section class="features" id="funciones" aria-label="Funciones destacadas" data-en-label="Featured tools">
-  <div class="strip wrap"><a href="#galeria" data-show="2" data-en="Ask Mika">Pídeselo a Mika</a><i data-icon="mascot"></i><a href="#juntos" data-en="Watch together">Ver juntos</a><i data-icon="mascot"></i><a href="#galeria" data-show="4" data-en="Watch offline">Sin conexión</a><i data-icon="mascot"></i><a href="#galeria" data-show="5" data-en="On the big screen">En pantalla grande</a></div>
+  <div class="strip wrap"><a href="#mika" data-en="Meet Mika">Conoce a Mika</a><i data-icon="mascot"></i><a href="#juntos" data-en="Watch together">Ver juntos</a><i data-icon="mascot"></i><a href="#galeria" data-show="4" data-en="Watch offline">Sin conexión</a><i data-icon="mascot"></i><a href="#galeria" data-show="5" data-en="On the big screen">En pantalla grande</a></div>
 </section>
 <section id="galeria" class="gallery wrap">
   <div class="gallery-copy">
@@ -169,6 +170,89 @@
     </button>
     <noscript><style>.showcase-bar,.preview,.gallery .stepper,.tabs{display:none}</style><img src="assets/screens/10.16.0/es/home.webp" alt="Inicio personalizado de Neko en Mac" data-en-alt="Neko home screen on Mac" loading="lazy" width="1920" height="1263" style="height:auto"></noscript>
   </div>
+</section>
+<section id="mika" aria-labelledby="mika-title">
+  <div class="mk-demo wrap">
+    <h2 id="mika-title"><b aria-hidden="true">✦</b><span data-en="Ask">Pregúntale a</span> <em>Mika</em><b aria-hidden="true">✦</b></h2>
+    <p id="mk-intro" data-en="Pick an example to see how Neko’s AI can help.">Elige un ejemplo para ver cómo te ayuda la IA de Neko.</p>
+    <svg class="symbols" aria-hidden="true" focusable="false"><defs>
+      <g id="mk-paper"><rect width="120" height="120" rx="22" fill="#ff85b2"></rect><path fill="#fff4" d="M0 22Q1 1 22 0H74L0 63V49L33 20 0 44Z"></path><path fill="#18102724" d="M0 86 120 37V98Q119 119 98 120H22Q1 119 0 98Z"></path><g opacity=".23"><ellipse cx="91" cy="7" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="12" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="17" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="22" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="7" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="12" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="17" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="101" cy="7" rx="1.25" ry="1.25" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="101" cy="12" rx="1.25" ry="1.25" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="106" cy="7" rx="0.9500000000000002" ry="0.9500000000000002" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><g transform="rotate(180 60 60)"><ellipse cx="91" cy="7" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="12" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="17" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="91" cy="22" rx="1.85" ry="1.85" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="7" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="12" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="96" cy="17" rx="1.55" ry="1.55" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="101" cy="7" rx="1.25" ry="1.25" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="101" cy="12" rx="1.25" ry="1.25" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="106" cy="7" rx="0.9500000000000002" ry="0.9500000000000002" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse></g></g><path fill="#fff6" d="M0 70 36 53 0 77ZM120 78 89 90 120 84Z"></path></g>
+      <g id="mk-fur"><path fill="#353058" d="M28 118Q31 94 49 89H71Q89 94 92 118Z" stroke="#1c1528" stroke-width="3.6"></path><path fill="#ff85b2" d="M30 91Q60 104 90 91L85 105Q61 115 35 105Z" stroke="#1c1528" stroke-width="3.5"></path><path fill="#302843" d="M10 66 17 21Q18 14 23 18L44 31 57 22 56 28 73 25 76 31 96 17Q102 13 103 22L110 66 114 78 104 78 109 85 92 98 70 104H50L28 98 11 85 16 78 6 78Z"></path><path fill="#8872ed" d="M20 21 23 47 39 34Z"></path><g transform="translate(120 0) scale(-1 1)"><path fill="#8872ed" d="M20 21 23 47 39 34Z"></path></g><path fill="#65539d" d="M11 63 42 34 56 26 49 39 74 29 69 41 84 36 108 66 75 46 49 48 27 52Z"></path><path fill="#fff6e7" d="M13 78Q33 88 46 77 60 67 74 77 87 88 107 78L105 81 109 85 92 98 70 104H50L28 98 11 85Z"></path><path fill="none" d="M10 66 17 21Q18 14 23 18L44 31 57 22 56 28 73 25 76 31 96 17Q102 13 103 22L110 66 114 78 104 78 109 85 92 98 70 104H50L28 98 11 85 16 78 6 78Z" stroke="#1c1528" stroke-width="3.8"></path></g>
+      <g id="mk-eyes-idle"><ellipse cx="38" cy="62" rx="14" ry="15" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="38" cy="64" rx="10" ry="11" fill="#ff85b2" stroke="#1c1528" stroke-width="0"></ellipse><g transform="translate(38 61) scale(1)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><ellipse cx="33" cy="69" rx="1.7" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse><g transform="translate(120 0) scale(-1 1)"><ellipse cx="38" cy="62" rx="14" ry="15" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="38" cy="64" rx="10" ry="11" fill="#ff85b2" stroke="#1c1528" stroke-width="0"></ellipse><g transform="translate(38 61) scale(1)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><ellipse cx="33" cy="69" rx="1.7" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse></g></g>
+      <g id="mk-cheeks"><path fill="#ff85b2" d="M19 85 27 79 24 87 33 81 30 88Z"></path><g transform="translate(120 0) scale(-1 1)"><path fill="#ff85b2" d="M19 85 27 79 24 87 33 81 30 88Z"></path></g></g>
+      <g id="mk-smile-idle"><g transform="translate(0 4)"><path fill="none" d="M50 78Q52 85 60 79 68 85 70 78" stroke="#1c1528" stroke-width="3.2"></path></g></g>
+      <g id="mk-hair"><g transform="translate(60 44) scale(1.4)"><path fill="#ffce56" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><g transform="translate(60 44) scale(0.7)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><path fill="#fffdf7" d="M9 43Q0 22 55 17 105 12 114 30 116 35 107 40L107 36Q123 23 78 22 23 20 12 38Z" stroke="#1c1528" stroke-width="1.6"></path></g>
+      <g id="mk-orbitStar-idle"><g transform="translate(83 18) scale(1.2)"><path fill="#ffce56" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><g transform="translate(83 18) scale(0.6)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g></g>
+      <g id="mk-charm-idle"><g transform="translate(103 45) scale(0.7)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g></g>
+      <g id="mk-smile-think"><path fill="none" d="M54 84Q58 81 63 84" stroke="#1c1528" stroke-width="3.3"></path></g>
+      <g id="mk-chin-think"><g transform="translate(78 104) rotate(-23)"><path fill="#fff6e7" d="M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z" stroke="#1c1528" stroke-width="3"></path><path fill="none" d="M-5-9v4M5-9v4" stroke="#1c1528" stroke-width="2"></path></g></g>
+      <g id="mk-smile-search"><ellipse cx="59" cy="86" rx="4" ry="4" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse></g>
+      <g id="mk-lens-search"><path fill="none" d="M96 78l14 17" stroke="#1c1528" stroke-width="10"></path><path fill="none" d="M96 78l14 17" stroke="#ffce56" stroke-width="5"></path><ellipse cx="84" cy="62" rx="21" ry="21" fill="#9af4ff47" stroke="#1c1528" stroke-width="4"></ellipse><path fill="none" d="M69 58Q72 47 82 47M73 70l4-4" stroke="#ffffff" stroke-width="3.5"></path><g transform="translate(101 48) scale(0.9)"><path fill="#ffce56" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><g transform="translate(98 103) rotate(-21)"><path fill="#fff6e7" d="M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z" stroke="#1c1528" stroke-width="3"></path><path fill="none" d="M-5-9v4M5-9v4" stroke="#1c1528" stroke-width="2"></path></g></g>
+      <g id="mk-smile-happy"><path fill="#1c1528" d="M49 81Q60 84 71 81Q69 96 60 96Q51 96 49 81Z"></path><ellipse cx="60" cy="91" rx="6" ry="3" fill="#ff8890" stroke="#1c1528" stroke-width="0"></ellipse></g>
+      <g id="mk-gleam-happy"><g transform="translate(13 29) scale(1)"><path fill="#ffce56" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><g transform="translate(104 21) scale(1)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><g transform="translate(111 36) scale(0.6)"><path fill="#ffce56" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g></g>
+      <g id="mk-eyes-wink"><ellipse cx="38" cy="62" rx="14" ry="15" fill="#1c1528" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="38" cy="64" rx="10" ry="11" fill="#ff85b2" stroke="#1c1528" stroke-width="0"></ellipse><g transform="translate(38 61) scale(1)"><path fill="#fff6e7" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z"></path></g><ellipse cx="33" cy="69" rx="1.7" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse><g transform="translate(120 0) scale(-1 1)"><path fill="none" d="M26 65Q37 49 49 65" stroke="#fff6e7" stroke-width="5.3"></path></g></g>
+      <g id="mk-wave-wink"><g transform="translate(96 95) rotate(20)"><path fill="#fff6e7" d="M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z" stroke="#1c1528" stroke-width="3"></path><ellipse cx="0" cy="3" rx="6" ry="4" fill="#ff8197" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="-6" cy="-3" rx="2" ry="2" fill="#ff947f" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="0" cy="-6" rx="2" ry="2" fill="#ff947f" stroke="#1c1528" stroke-width="0"></ellipse><ellipse cx="6" cy="-3" rx="2" ry="2" fill="#ff947f" stroke="#1c1528" stroke-width="0"></ellipse></g></g>
+      <g id="mk-eyes-love"><g transform="translate(38 63) scale(.94)"><path fill="#ff6f93" d="M0-6C-14-21-25-1 0 14 25-1 14-21 0-6Z" stroke="#1c1528" stroke-width="2.3"></path><ellipse cx="-7" cy="-6" rx="3" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse></g><g transform="translate(120 0) scale(-1 1)"><g transform="translate(38 63) scale(.94)"><path fill="#ff6f93" d="M0-6C-14-21-25-1 0 14 25-1 14-21 0-6Z" stroke="#1c1528" stroke-width="2.3"></path><ellipse cx="-7" cy="-6" rx="3" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse></g></g></g>
+      <g id="mk-gift-love"><g transform="translate(60 105) scale(1.26)"><path fill="#ff6f93" d="M0-6C-14-21-25-1 0 14 25-1 14-21 0-6Z" stroke="#1c1528" stroke-width="2.3"></path><ellipse cx="-7" cy="-6" rx="3" ry="1.7" fill="#fff6e7" stroke="#1c1528" stroke-width="0"></ellipse></g><g transform="translate(37 112) rotate(36)"><path fill="#fff6e7" d="M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z" stroke="#1c1528" stroke-width="3"></path><path fill="none" d="M-5-9v4M5-9v4" stroke="#1c1528" stroke-width="2"></path></g><g transform="translate(120 0) scale(-1 1)"><g transform="translate(37 112) rotate(36)"><path fill="#fff6e7" d="M-11 14V-3Q-11-13-5-10Q0-16 5-10Q12-12 12-2L10 15Z" stroke="#1c1528" stroke-width="3"></path><path fill="none" d="M-5-9v4M5-9v4" stroke="#1c1528" stroke-width="2"></path></g></g></g>
+    </defs></svg>
+    <div class="mk-picker" role="group" aria-labelledby="mk-intro" hidden>
+      <button type="button" aria-controls="mk-identify" aria-pressed="true" data-en="From clues"><i data-icon="search"></i>Por pistas</button>
+      <button type="button" aria-controls="mk-recommend" aria-pressed="false" data-en="For you"><i data-icon="heart"></i>Para ti</button>
+      <button type="button" aria-controls="mk-compare" aria-pressed="false" data-en="Compare"><i data-icon="deck"></i>Comparar</button>
+      <button type="button" aria-controls="mk-recap" aria-pressed="false" data-en="Recaps"><i data-icon="history"></i>Resúmenes</button>
+    </div>
+    <div class="mk-scenes" aria-live="polite">
+      <div class="mk-scene" id="mk-identify" data-mood="search">
+        <div class="mk-sticker" aria-hidden="true"><svg class="mk-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#mk-paper"/><g class="nv-cat"><use href="#mk-fur"/><g class="nv-eyes"><use href="#mk-eyes-idle"/></g><use href="#mk-cheeks"/><g class="nv-smile"><use href="#mk-smile-search"/></g><use href="#mk-hair"/><g class="nv-orbitStar"><use href="#mk-orbitStar-idle"/></g><g class="nv-charm"><use href="#mk-charm-idle"/></g></g><g class="nv-lens"><use href="#mk-lens-search"/></g></svg></div>
+        <p class="mk-prompt" data-en="What was that show where a girl’s online world bleeds into real life?">Una chica se conecta a internet y su mundo virtual se mezcla con el real. ¿Qué serie era?</p>
+        <div class="mk-reply">
+          <h3 data-en="Serial Experiments Lain">Serial Experiments Lain</h3>
+          <p data-en="I think you’re looking for Lain. The network is called the Wired. Do you remember if it all started with an email from a classmate?">Creo que buscas a Lain. La red se llama Wired. ¿Recuerdas si todo empezaba con un correo de una compañera?</p>
+          <a href="#galeria" data-show="2" data-en="See Mika’s chat">Ver el chat de Mika<i data-icon="right"></i></a>
+        </div>
+      </div>
+      <div class="mk-scene" id="mk-recommend" data-mood="love">
+        <div class="mk-sticker" aria-hidden="true"><svg class="mk-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#mk-paper"/><g class="nv-cat"><use href="#mk-fur"/><g class="nv-eyes"><use href="#mk-eyes-love"/></g><use href="#mk-cheeks"/><g class="nv-smile"><use href="#mk-smile-happy"/></g><use href="#mk-hair"/><g class="nv-orbitStar"><use href="#mk-orbitStar-idle"/></g><g class="nv-charm"><use href="#mk-charm-idle"/></g></g><g class="nv-gift"><use href="#mk-gift-love"/></g><g class="nv-gleam"><use href="#mk-gleam-happy"/></g></svg></div>
+        <p class="mk-prompt" data-en="I loved the party in Frieren. Anything like that, but funnier?">Me encantó el grupo de Frieren. ¿Algo así, pero con más humor?</p>
+        <div class="mk-reply">
+          <h3 data-en="Try Delicious in Dungeon">Prueba Dungeon Meshi</h3>
+          <p data-en="You’ll meet another party that grows into a family. This time, every monster they encounter could end up in the cooking pot.">También viajas con un grupo que se vuelve una familia. La diferencia es que aquí cada monstruo podría acabar en la olla.</p>
+          <a href="#galeria" data-show="2" data-en="See Mika’s chat">Ver el chat de Mika<i data-icon="right"></i></a>
+        </div>
+      </div>
+      <div class="mk-scene" id="mk-compare" data-mood="think">
+        <div class="mk-sticker" aria-hidden="true"><svg class="mk-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#mk-paper"/><g class="nv-cat"><use href="#mk-fur"/><g class="nv-eyes"><use href="#mk-eyes-idle"/></g><use href="#mk-cheeks"/><g class="nv-smile"><use href="#mk-smile-think"/></g><use href="#mk-hair"/><g class="nv-orbitStar"><use href="#mk-orbitStar-idle"/></g><g class="nv-charm"><use href="#mk-charm-idle"/></g></g><g class="nv-chin"><use href="#mk-chin-think"/></g></svg></div>
+        <p class="mk-prompt" data-en="Frieren or Barakamon to unwind before bed?">¿Frieren o Barakamon para desconectar antes de dormir?</p>
+        <div class="mk-reply">
+          <h3 data-en="Tonight, Barakamon">Esta noche, Barakamon</h3>
+          <p data-en="Frieren has a wistful side. For a lighter mood, watch Naru upend the plans of a calligrapher who just wanted some peace and quiet.">Frieren tiene un toque de melancolía. Si prefieres reírte, mira cómo Naru le cambia los planes a un calígrafo que solo quería un poco de paz.</p>
+          <a href="#galeria" data-show="2" data-en="See Mika’s chat">Ver el chat de Mika<i data-icon="right"></i></a>
+        </div>
+      </div>
+      <div class="mk-scene" id="mk-recap" data-mood="wink">
+        <div class="mk-sticker" aria-hidden="true"><svg class="mk-portrait" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#mk-paper"/><g class="nv-cat"><use href="#mk-fur"/><g class="nv-eyes"><use href="#mk-eyes-wink"/></g><use href="#mk-cheeks"/><g class="nv-smile"><use href="#mk-smile-idle"/></g><use href="#mk-hair"/><g class="nv-orbitStar"><use href="#mk-orbitStar-idle"/></g><g class="nv-charm"><use href="#mk-charm-idle"/></g></g><g class="nv-wave"><use href="#mk-wave-wink"/></g><g class="nv-gleam"><use href="#mk-gleam-happy"/></g></svg></div>
+        <p class="mk-prompt" data-en="It’s been weeks since I watched Barakamon. Where was I? No spoilers, please.">Hace semanas que dejé Barakamon. ¿Dónde iba? Sin spoilers, porfa.</p>
+        <div class="mk-reply">
+          <h3 data-en="Episode 2 is next">Te toca el episodio 2</h3>
+          <p data-en="In the first episode, Handa moved to the island for a little quiet. His new house turned out to be the village kids’ favorite hideout.">En el primero, Handa llegó a la isla buscando tranquilidad. Resulta que su nueva casa era el escondite favorito de los niños del pueblo.</p>
+          <a href="#galeria" data-show="7" data-en="See the saga guide">Ver la guía de saga<i data-icon="right"></i></a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <svg class="mk-skyline" viewBox="0 0 640 170" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path fill="currentColor" opacity=".24" d="M0 115V57h23v39h7V75h32V54h31v40h25V70h9V49h25v42h18V78h42v22h39V75h19v23h80v-1h70V74h41V56h19v32h11V65h16v24h13V53h38v36h12V67h51V38h42v101H0Z"/>
+        <path fill="#262335" d="M0 148V79h18V62h6v17h9v19h10v-9h18v26h27V83h6V64h27v38h40v17h8V77h10v-8h19v40h28V95h19v29h89v-15h81V88h20v14h35V71h36v53h20V87h31v8h26V71h11v-9h6v9h10v31h39v45H0Z"/>
+        <path fill="none" stroke="currentColor" opacity=".95" stroke-width="2" stroke-dasharray="4 5 1 7 3 9" d="M2 86h30m-30 7h30m63-21h22m-22 7h22m55 6h26m-26 8h26m-26 9h26m278-23h24m-24 6h24m-24 6h24m87-13h30m-30 6h30"/>
+        <path fill="#15141b" d="M0 108h15V93h21v21h22v-7h40v22h29V87h23v41h27v-15h26v13h33v11h32v-19h47v20h73v-22h19v9h36v-17h41v22h31v-18h19V83h34v34h27V98h18V83h34v89H0Z"/>
+        <g stroke="#15141b" fill="none" stroke-linecap="round">
+          <path stroke-width="4" d="M48 142 54 26m-16 8 31 2m-28 8 25 2M592 146l-6-99m-19 8 35-2m-32 11 31-2"/>
+          <path stroke-width="1.6" d="M-12 16Q93 92 224 56M-12 28Q112 93 218 75M464 68Q567 87 656 20M460 83Q566 107 657 28M136 86V59m-7 3h15m404 27V42m-8 7h17"/>
+        </g>
+        <path fill="#ffdb93" d="M22 102h5v4h-5zm43 13h4v4h-4zm121 6h8v3h-8zm-43-19h4v5h-4zm305 14h3v6h-3zm9 0h3v6h-3zm91-24h6v3h-6zm-10 10h6v3h-6zm-20 20h8v3h-8zm101-30h9v3h-9z"/>
+        <path class="mk-star" fill="#ffecaf" d="M232 35q2 12 11 13-9 1-11 13-1-12-11-13 10-1 11-13m173-13q1 7 8 9-7 1-8 9-1-8-8-9 7-2 8-9M435 43q1 5 5 6-4 1-5 6-1-5-5-6 4-1 5-6"/>
+        <path fill="#fff8eb" d="m242 20 45-8-46 11zm145 39 56-21-53 24zm-182 8 23-3-23 6z"/>
+  </svg>
 </section>
 <section class="party" id="juntos">
   <div class="wrap">

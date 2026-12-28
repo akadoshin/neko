@@ -21,6 +21,7 @@ async function layout(page){
       '#header .logo,#header .language,#header .cup-link,#header .menu,#links a',
       '#quick,#choose,.watch,#shift,.continue,.hero .meta,.hero .mac-guide-link',
       '.strip a','.tabs button','.devices button,.zoom','.caption,.preview,.gallery .stepper',
+      '#mika-title,#mk-intro,.mk-picker button,.mk-portrait,.mk-prompt,.mk-reply',
       '.concert a,.sticker-stage','#mac,#iphone','#mac a','.source-info a','#give,#share,#community-link'
     ]){
       const items=[]
@@ -49,6 +50,46 @@ async function reachable(panel){
       const r=a.getBoundingClientRect()
       return a.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
     }),'Obscured menu link '+await link.innerText())
+  }
+}
+
+async function mika(page,lang,width){
+  await page.locator('.strip a[href="#mika"]').click()
+  await page.waitForFunction(()=>location.hash==='#mika')
+  assert.equal(await page.locator('#mika-title span').textContent(),lang==='es'?'Pregúntale a':'Ask')
+  const topics=page.locator('.mk-picker button')
+  const scene=page.locator('.mk-scene[aria-hidden=false]')
+  const roles=['identify','recommend','compare','recap']
+  assert.equal(await topics.count(),roles.length)
+  const height=await page.locator('#mika').evaluate(el=>el.offsetHeight)
+  for(const [i,role] of roles.entries()){
+    await topics.nth(i).press('Enter')
+    assert.equal(await page.locator('.mk-picker [aria-pressed=true]').count(),1)
+    assert.equal(await topics.nth(i).getAttribute('aria-pressed'),'true')
+    assert.equal(await scene.getAttribute('id'),'mk-'+role)
+    assert.equal(await page.locator('.mk-scene:visible').count(),1)
+    assert.equal(await page.locator('#mika').evaluate(el=>el.offsetHeight),height)
+    assert(await scene.evaluate((el,english)=>{
+      const strings=el.querySelectorAll('.mk-prompt,.mk-reply p,.mk-reply a')
+      const parts=Array.from(el.querySelectorAll('.mk-portrait use'))
+      return strings.length===3&&Array.from(strings).every(p=>(p.textContent.trim()===p.dataset.en)===english)
+        &&parts.length>3&&parts.every(part=>part.getBBox().width>0)
+    },lang==='en'),'Missing translation or empty illustration for '+role)
+    assert.equal(await scene.locator('a').getAttribute('data-show'),role==='recap'?'7':'2')
+    await layout(page)
+  }
+  await scene.locator('a').click()
+  await page.waitForFunction(()=>location.hash==='#galeria'&&document.querySelector('.preview').dataset.scene==='7')
+  await page.locator('.preview img').evaluate(img=>img.decode())
+  if(width===390){
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await topics.first().tap()
+    await page.waitForFunction(()=>document.querySelector('#mika .nv-lens').getAnimations().some(a=>a.animationName==='mikaLoupe'))
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert.equal(await scene.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+    await scene.locator('a').click()
+    assert.equal(await page.locator('.preview').getAttribute('data-scene'),'2')
+    await page.locator('.preview img').evaluate(img=>img.decode())
   }
 }
 
@@ -127,6 +168,8 @@ async function test(browser,engine,width,height,lang){
     await el('#links [href="#funciones"]').click()
     await page.waitForFunction(()=>location.hash==='#funciones'&&document.querySelector('#links [href="#funciones"]').hasAttribute('aria-current'))
     if(await menu.isVisible())assert(await el('#links').isHidden())
+    await mika(page,lang,width)
+    await quiet()
     await el('a[href="#juntos"]').first().click()
     await page.waitForFunction(()=>location.hash==='#juntos')
     const stickers=el('[data-sticker]'),bubble=el('#burst .shout img'),particles=el('#burst .pop')
@@ -160,7 +203,7 @@ async function test(browser,engine,width,height,lang){
       assert(await bubble.isVisible())
     }
     assert.deepEqual(errors,[])
-    console.log(engine,width,lang,'PASS layout, language, scenes, menus, anchors and reduced-motion reactions')
+    console.log(engine,width,lang,'PASS layout, language, scenes, menus, Mika, anchors and reduced-motion reactions')
   }catch(error){
     error.message=engine+' '+width+' '+lang+': '+error.message
     throw error

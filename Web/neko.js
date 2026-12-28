@@ -258,6 +258,45 @@
     if (!options.hidden) {toggleOptions(false); choose.focus()}
     if (links.classList.contains('open')) {toggleMenu(false); menu.focus()}
   })
+  // These examples stay on the page. Opening them never consumes an app analysis.
+  function setupExamples(picker){
+    if(!picker)return
+    const topics=all('button',picker)
+    const examples=topics.map(button=>document.getElementById(button.getAttribute('aria-controls')))
+    function selectExample(index,play){
+      topics.forEach((button,i)=>{
+        button.setAttribute('aria-pressed',String(index===i))
+        examples[i].setAttribute('aria-hidden',String(index!==i))
+        if(index!==i)examples[i].classList.remove('is-playing')
+      })
+      if(!play||reduce.matches)return
+      const scene=examples[index]
+      if(scene.classList.contains('is-playing'))return
+      scene.classList.add('is-playing')
+      const gestures=scene.getAnimations({subtree:true})
+      Promise.allSettled(gestures.map(a=>a.finished)).then(()=>{
+        if(!scene.getAnimations({subtree:true}).length)scene.classList.remove('is-playing')
+      })
+    }
+    selectExample(0,false)
+    picker.hidden=false
+    let entrance
+    if('IntersectionObserver' in window&&!reduce.matches){
+      entrance=new IntersectionObserver(entries=>{
+        if(!entries.some(e=>e.isIntersecting))return
+        entrance.disconnect()
+        selectExample(topics.findIndex(b=>b.getAttribute('aria-pressed')==='true'),true)
+      },{threshold:.4})
+      entrance.observe($('.mk-scenes'))
+    }
+    topics.forEach((button,i)=>{
+      button.onclick=()=>{
+        entrance?.disconnect()
+        selectExample(i,true)
+      }
+    })
+  }
+  setupExamples($('.mk-picker'))
   const nav=all('a',links)
   const header=$('#header'),rail=$('.rail')
   let queued=false
@@ -379,8 +418,11 @@
     renderTimer()
   }
   for(const image of [screenshot,large]){
+    let reveal
+    reduce.addEventListener('change',()=>{if(reduce.matches)reveal?.cancel()})
     image.onload=()=>{
-      if(!reduce.matches && image.animate)image.animate([{opacity:.45,translate:'6px 0'},{opacity:1,translate:'0 0'}],{duration:240})
+      reveal?.cancel()
+      if(!reduce.matches && image.animate)reveal=image.animate([{opacity:.45,translate:'6px 0'},{opacity:1,translate:'0 0'}],{duration:240})
     }
   }
   function show(n,keepPlaying=false){

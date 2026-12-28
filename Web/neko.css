@@ -359,7 +359,10 @@ html:has(dialog[open]){overflow:hidden}
 .strip{display:flex;justify-content:space-between;align-items:center;gap:1em}
 .strip a{font:italic 900 clamp(18px,1.85vw,33px)/1.2 Barlow,sans-serif;text-transform:uppercase;padding:1.12em 0;letter-spacing:.01em}
 .strip i{color:#ff8251;transform:rotate(-9deg)}
-.strip a:hover{color:#ffb444;transform:rotate(-3deg)}
+.strip a:hover{color:#ffb444}
+@media(min-width:761px) and (hover:hover) and (prefers-reduced-motion:no-preference){
+ .strip a:hover{transform:rotate(-3deg)}
+}
 .features{background:var(--bg);border-bottom:1px solid #ffffff24}
 .eyebrow{color:var(--hot);letter-spacing:.08em}
 .eyebrow s{height:.98em;width:.98em;background:currentColor;transform:rotate(7deg);border:0;clip-path:polygon(50% 0%,63% 35%,100% 50%,63% 62%,50% 100%,37% 62%,0% 50%,37% 35%)}
