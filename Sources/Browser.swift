@@ -48,6 +48,18 @@ extension ExploreModel: CatalogPlanner {}
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
+        #if !CHECKS
+        if message.name == "nekoUsage" {
+            guard trusted(message), let browser, browser.ready,
+                  let input = message.body as? [String:Any], browser.accepts(input),
+                  let status = browser.usage.handle(input["value"]) else {
+                replyHandler(nil,"Unavailable")
+                return
+            }
+            replyHandler(status,nil)
+            return
+        }
+        #endif
         #if !CHECKS || ACCOUNT_CHECKS
         if message.name == "nekoAccount" {
             guard trusted(message), let browser, let input = message.body as? [String:Any],
@@ -446,6 +458,44 @@ extension ExploreModel: CatalogPlanner {}
         homeLearning = learning
         homeRemember = remember
     }
+    #if !CHECKS
+    fileprivate let usage: UsageMeter
+    private var usageForeground: Bool {
+        #if os(macOS)
+        NSApp?.isActive == true
+        #else
+        UIApplication.shared.applicationState == .active
+        #endif
+    }
+    private func observeUsage() {
+        usage.changed = { [weak self] _ in self?.syncUsage() }
+        #if os(macOS)
+        let on = NSApplication.didBecomeActiveNotification, off = NSApplication.willResignActiveNotification
+        #else
+        let on = UIApplication.didBecomeActiveNotification, off = UIApplication.willResignActiveNotification
+        #endif
+        NotificationCenter.default.addObserver(self,selector:#selector(usageActive),name:on,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(usageInactive),name:off,object:nil)
+    }
+    @objc private func usageActive() { usage.foreground(true); syncUsage(visible:true) }
+    @objc private func usageInactive() { usage.foreground(false); syncUsage(visible:false) }
+
+    private func syncUsage(visible: Bool? = nil) {
+        guard ready else { return }
+        view.callAsyncJavaScript("""
+            if(globalThis.nekoSession !== stamp)return;
+            if(globalThis.nekoAnalyticsChoice !== choice) {
+                globalThis.nekoAnalyticsChoice=choice;
+                window.dispatchEvent(new CustomEvent('neko-usage-choice',{detail:choice}));
+            }
+            if(globalThis.nekoUsageForeground !== active) {
+                globalThis.nekoUsageForeground=active;
+                window.dispatchEvent(new CustomEvent('neko-usage-foreground',{detail:active}));
+            }
+            """,arguments:["stamp":session,"choice":usage.choice.rawValue,"active":visible ?? usageForeground],
+            in:nil,in:world,completionHandler:nil)
+    }
+    #endif
     private let settings: UserDefaults
     private let profiles: ProfileStore
     #if !CHECKS || ACCOUNT_CHECKS
@@ -592,6 +642,7 @@ extension ExploreModel: CatalogPlanner {}
         settings.removePersistentDomain(forName:suite)
         #else
         settings = .standard
+        usage = UsageMeter.device(settings)
         #endif
         profiles = ProfileStore(settings)
         #if !CHECKS || ACCOUNT_CHECKS
@@ -627,6 +678,9 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
             }
             if all {
+                #if !CHECKS
+                self.usage.withdraw()
+                #endif
                 self.onOffline?("resetDevice",self.profiles.id)
                 #if os(macOS) && !CHECKS && !OPINION_TESTS
                 if MikaCredentials.hasLegacy { MikaCredentials.forget() }
@@ -655,6 +709,10 @@ extension ExploreModel: CatalogPlanner {}
         view.allowsLinkPreview = false
         channel.browser = self
         config.userContentController.add(channel, contentWorld:world, name:"neko")
+        #if !CHECKS
+        config.userContentController.addScriptMessageHandler(channel,contentWorld:world,name:"nekoUsage")
+        observeUsage()
+        #endif
         #if !CHECKS || ACCOUNT_CHECKS
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"nekoAccount")
         #endif
@@ -758,7 +816,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -768,6 +826,8 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 #if CHECKS
                 script = "globalThis.testing = true;\n" + script
+                #else
+                script = "globalThis.nekoAnalyticsChoice='\(usage.choice.rawValue)';globalThis.nekoUsageForeground=\(usageForeground);\n" + script
                 #endif
                 @MainActor func seed(_ key: String) throws -> String {
                     String(decoding:try JSONEncoder().encode(profiles.startingData(key)), as:UTF8.self)
@@ -892,6 +952,10 @@ extension ExploreModel: CatalogPlanner {}
         case "ready":
             guard startupNavigation != nil, !booting else { return }
             endStartup()
+            #if !CHECKS
+            usage.start()
+            syncUsage()
+            #endif
             presentPendingLink()
             onOffline?("networkLimit",limitPrefetch)
             onOffline?("sync",nil)

@@ -15,6 +15,7 @@
     else setTimeout(done,900)
   }
   const icon = globalThis.nekoIcon
+  const usage=globalThis.NekoUsage
   const CR = globalThis.NekoCrunch
   const cinema=globalThis.NekoCinema
   const standalone=item=>cinema.solo(cinema.format(item))
@@ -302,6 +303,7 @@
       alertUser(uiText('Se quitó de Mi lista'))
     } else {
       state.saved.unshift(pack(item))
+      usage?.hit('saves')
       alertUser(uiText('Añadido a Mi lista'))
     }
     persist()
@@ -1598,7 +1600,7 @@
     if(oldIndex)railSizes.unobserve(oldIndex)
     const controls=homeControls(plan)
     if(tabs)tabs.replaceWith(controls)
-    else rows.prepend(controls)
+    else rows.insertBefore(controls,$('.resumeZone',rows))
     const offsets=new Map()
     for(const n of $$('.nh-shelf,.roll-rail',rows)){
       const strip=$('.strip',n)
@@ -1736,6 +1738,7 @@
     releaseRows()
     signature='';lastPlan=null
     const rows=el('div','rows')
+    usage?.home(rows,{el,btn,icon})
     rows.append(el('div','resumeZone'))
     globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
@@ -3768,8 +3771,9 @@
     }
     persist(shelf.replace(item,entry,sameShow))
   }
-  function stopMovie(restore=true,switching=false) {
+  function stopMovie(restore=true,switching=false,recovering=false) {
     if(!player)return
+    usage?.close(recovering)
     reserve.clear('next')
     const kept=closeMovie?.(restore)
     globalThis.nekoTogether?.stop(switching)
@@ -3865,24 +3869,25 @@
     const last=watched(item)
     return last&&!completed(last)&&last.seconds>0?last.seconds:0
   }
-  function openChannel(item,url,owner=item,resume,startPaused=false){
+  function openChannel(item,url,owner=item,resume,startPaused=false,recovering=false){
     if(!channelLink(url)){alertUser(uiText('Este vídeo no está disponible.'));return}
     if(!channelSession)providerFocus=document.activeElement
     const number=item.number
     const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('')
     const title=isHL(owner)||owner?.adult||owner?.isAdult?uiText('Vídeo privado'):item.title+(number?' · '+cinema.part(item):'')
     const tracked=!!number&&url.includes('/watch?')
+    if(tracked)usage?.start(recovering,startPaused)
     channelSession={token,url,item,owner,tracked,reported:-1,ended:false,paused:tracked&&startPaused}
     post('watchProvider',{url,token,title,resume:tracked?resume??resumeAt(owner):0,startPaused:channelSession.paused})
   }
-  function playChannel(item,owner=item,resume,plan=null,startPaused=false){
+  function playChannel(item,owner=item,resume,plan=null,startPaused=false,recovering=false){
     const number=String(item.number||1)
     const language=item.language||channelLanguage.get(item.slug)
     const url=ChannelCatalog.video(item.slug,number,language)
     const total=ChannelCatalog.find(item.slug)?.tracks?.[language]?.length||ChannelCatalog.find(item.slug)?.total||0
     const row={...owner,number,prev:+number>1?String(+number-1):'',next:owner.next||(+number<total?String(+number+1):'')}
     if(standalone(owner)){row.prev='';row.next=''}
-    openChannel({...item,number,language,presentation:cinema.format(owner)},url,row,resume,startPaused)
+    openChannel({...item,number,language,presentation:cinema.format(owner)},url,row,resume,startPaused,recovering)
     if(channelSession&&plan)channelSession.plan=plan
   }
   globalThis.nekoChannel=event=>{
@@ -3892,6 +3897,9 @@
     const {owner,item,tracked}=session
     if(type==='paused')session.paused=true
     if(type==='playing'||type==='progress')session.paused=false
+    if(tracked&&['playing','progress','paused','ended'].includes(type)){
+      usage?.pulse({mode:type==='ended'?'ended':'media',seconds,paused:session.paused,readyState:3})
+    }
     if(tracked&&!session.ended&&duration>0&&(seconds>=2||type==='ended')&&
        (type!=='progress'||Math.abs(seconds-session.reported)>=5)){
       session.reported=seconds
@@ -3912,7 +3920,7 @@
     }
     if(type==='failed'&&tracked&&!session.recovering&&!document.hidden&&navigator.onLine!==false){
       const lang=({Subtitulado:'SUB',Latino:'DUB',Español:'DUB'})[item.language||Object.keys(ChannelCatalog.find(item.slug)?.tracks||{})[0]]
-      if(!lang)return
+      if(!lang){usage?.pulse({mode:'error'});return}
       session.recovering=true
       const plan=session.plan||NekoPlan.open(owner)
       plan.take(lang).then(next=>{
@@ -3920,9 +3928,15 @@
         channelSession=null
         post('closeChannel',session.token)
         playItem(owner,{plan,owner,current:next,resume:seconds||resumeAt(owner),paused:session.paused,language:lang})
-      }).finally(()=>{session.recovering=false})
+      }).finally(()=>{
+        session.recovering=false
+        if(channelSession===session)usage?.pulse({mode:'error'})
+      })
+    }else if(type==='failed'&&tracked&&!session.recovering){
+      usage?.pulse({mode:'error'})
     }
     if(type==='closed'){
+      if(tracked)usage?.close()
       stopAfterEpisode=false
       channelSession=null
       if(tracked){
@@ -3971,7 +3985,8 @@
     const reserved=!offline&&!fromStart&&!recovery&&!Number.isFinite(choice.jumpTime)&&target.number?reserve.claim(target,resumeAt(target)):null
     if(!reserved)reserve.clear()
     if(detail)closeDetail(false)
-    if(player)stopMovie(false,true)
+    if(player)stopMovie(false,true,!!recovery)
+    usage?.start(!!recovery,!!duoTransition)
     latestSession=null
     if(offline)localLease=offline.lease
     const host=player=setSource(reserved?.transport?.host||el('div','playerHost'),choice)
@@ -4041,9 +4056,9 @@
       if(offline)delete record.id
       const syncHistory=!offline||compatibleCopy(record)
       if(channel(current)){
-        stopMovie(false)
+        stopMovie(false,false,true)
         if(returnItem)details({...returnItem,returnNumber:item.number},returnTrail)
-        playChannel(current,record,fromStart?0:recovery?.resume,plan,recovery?.paused===true)
+        playChannel(current,record,fromStart?0:recovery?.resume,plan,recovery?.paused===true,true)
         return
       }
       playing={...withFormat(current,owner,kind),editions:owner.editions,next:following,prev:previous,image:offline?null:current.image||item.image||cover(item)}
@@ -4073,6 +4088,7 @@
           if(offline||request.reason==='library'){post('downloads');return}
           const hidden=!NekoPlatforms.safe(record)||!NekoPlatforms.safe(playing)
           if(request.automatic && (hidden || request.reason!=='direct' || globalThis.nekoLimitPrefetch || !journal?.auto(record)))return
+          if(!request.automatic&&request.reason==='direct')usage?.hit('downloads')
           post(request.automatic?'automaticDownload':'download',{...duoDetails,title:String(record.title||playing.title||'Neko').slice(0,180),
             label:hidden?'':cinema.part(record),presentation:kind,hidden,
             ...(request.reason==='direct'&&Number.isFinite(request.expectedSeconds)?{expectedSeconds:request.expectedSeconds}:{}),
@@ -4092,6 +4108,7 @@
         protectStream:busy=>{if(player===host&&!handedOff)post('playbackBusy',busy)},
         pulse:info=>{
           if(player!==host||!playing||handedOff)return
+          usage?.pulse(info,!!duoTicket||!!globalThis.nekoTogether?.active())
           const privateVideo=record.source==='local'||!NekoPlatforms.safe(record)||!NekoPlatforms.safe(playing)
           const description=privateVideo?{title:uiText('Vídeo privado'),label:''}:deskTitle(playing)
           const duoNext=!offline&&!privateVideo&&!solo&&playing.next&&!stopAfterEpisode&&
@@ -4150,6 +4167,7 @@
       $('.np-player',host)?.focus({preventScroll:true})
     } catch {
       if(host!==player)return
+      usage?.pulse({mode:'error'})
       host.inert=false
       if(duoTicket)post('pulse',{...deskTitle(choice),mode:'error'})
       if(offline){
@@ -4316,6 +4334,7 @@
     const playback=[byKey('prefetch'),anime,byKey('autoNext'),adult,byKey('autoNextHL')]
     const catalog=[byKey('ratingsOnline'),regionTitle,byKey('prioritizeCR'),choose,credit,...$$('.tmdb',settings)]
     const privacy=[byKey('strict'),byKey('remember'),byKey('rememberHL'),byKey('artwork'),clear,forget]
+    if(usage)privacy.unshift(usage.privacy({el,btn,icon}))
     for(const [key,label] of [['remember',uiText('Recordar progreso de anime')],['rememberHL',uiText('Recordar progreso +18')]]){
       const n=byKey(key)
       $('span',n).textContent=label
@@ -4778,7 +4797,7 @@
       alertUser(uiText('Escribe un título o una descripción sin enlaces ni datos privados, de hasta 160 caracteres.'))
       return
     }
-    if(value)navigate('search',{q:value},false)
+    if(value){usage?.hit('searches');navigate('search',{q:value},false)}
     else if(route==='search')restorePage(beforeSearch)
   }
   const homeTitles=()=>['featured','top','recent','ovas','donghua','gallery','latest'].flatMap(k=>data?.[k]||[])
@@ -4794,9 +4813,10 @@
     ready:()=>!player&&!channelSession&&!detail&&!settings&&!studio.active&&!studio.welcome,
     enabled:()=>!!(state.assistantAI&&studio.knowledge?.suggest),
     suggest:(text,format)=>studio.knowledge?.suggest(text,format),
-    open:(item,input)=>{lastFocus={button:input};details(item)},
+    open:(item,input)=>{usage?.hit('searches');lastFocus={button:input};details(item)},
     ask:text=>studio.open('chat',text),
     story:(text,story)=>{
+      usage?.hit('searches')
       query.value=text
       expandSearch(false)
       navigate('search',{q:text,story},false)
@@ -4806,6 +4826,7 @@
     anchor:$('#searchbox'),literal:submitTitle,
     filter:text=>{
       if(text.length>120){alertUser(uiText('Acorta la frase a 120 caracteres para combinar filtros.'));return}
+      usage?.hit('searches')
       navigate('browse',{filterPhrase:text})
     }
   })
@@ -4918,6 +4939,7 @@
   document.addEventListener('contextmenu',e=>e.preventDefault())
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{syncMotion();changeSlide?.()})
   post('ready')
+  usage?.init(alertUser)
   account=globalThis.NekoAccount?.connect({state,shelf,profilesChanged:()=>studio.brand?.(),
     busy:()=>!!(player||channelSession||detail||settings||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
     refresh:()=>{

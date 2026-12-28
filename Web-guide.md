@@ -34,6 +34,8 @@ On Apple devices, visible first navigations attempt the registered Neko scheme. 
 
 ## Optional website analytics
 
+The app uses its own opt-in service and [private report](Insights.md). Website consent cannot enable it. Keep the operator report outside the web assets and release archives.
+
 The production build selects the Neko stream only for its exact HTTPS origin. Forks need their own GA4 property and public measurement ID. Disable enhanced measurement on the web stream. Consent and event configuration must run before tag initialization to prevent automatic page views with query strings. The stream receives a fixed page path without query, fragment or referring address. Do not place credentials or Measurement Protocol secrets in the site.
 
 Visitors can accept, decline or change the choice in Analytics. The choice expires after 180 days. Host-only analytics cookies expire after at most 90 days. Withdrawal clears the site's analytics cookies. Global Privacy Control and Do Not Track disable collection. The desktop and iPhone applications are outside this integration.

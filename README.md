@@ -8,6 +8,10 @@ Neko brings anime search, series and movie details, playback, profiles and recom
 
 Choose **English**, **Español** or **System default** on the welcome screen or in **Preferences → General → App language**. The choice stays on that device. Neko follows English or Spanish system preferences and uses Spanish for other system languages. Your saved titles, watch history and conversations stay intact.
 
+## Optional app analytics
+
+Choose whether to share daily counters for this installation in **Preferences → Privacy**. Sharing starts only after you opt in. The choice covers every profile on this device. Turning it off requests deletion. The separate [private report](Insights.md) counts participating installations, activity, return visits and playback quality. It excludes titles, text, account credentials and profile identifiers.
+
 ## Opening the Mac download
 
 [Watch the Mac guide](https://neko.akadoshingames.co/en/#video-mac) · [Video in Spanish](https://neko.akadoshingames.co/#video-mac)

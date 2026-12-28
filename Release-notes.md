@@ -1,3 +1,9 @@
+# Neko 10.18.0
+
+- **Optional analytics** lets you share usage and playback quality counters for the current device. Choose on Home or change your mind in **Preferences → Privacy**. Sharing is off until you opt in. Turning it off also requests deletion.
+- **Private reporting** separates GitHub downloads, reporting installations, activity and retention. App reports exclude titles, search text, chats, account and profile identifiers.
+- **Installation** Mac builds use a local signature without Apple notarization. Existing installs can use signed updates. The iPhone IPA needs personal signing.
+
 # Neko 10.17.0
 
 - **Mika** has ten expressions. Tap her portrait to say hello. She listens while you type, thinks with a paw under her chin and takes out her magnifying glass when searching the catalog.

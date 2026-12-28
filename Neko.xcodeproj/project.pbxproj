@@ -78,6 +78,7 @@
 		71221366BF88C0136A2E0CE0 /* clues-data.js in Resources */ = {isa = PBXBuildFile; fileRef = 2699BF7A9237427793E252CA /* clues-data.js */; };
 		72510AF6BAFC646E81C300A1 /* NekoPlots.bin in Resources */ = {isa = PBXBuildFile; fileRef = E94AA2115AAEDE3D6A46D6D4 /* NekoPlots.bin */; };
 		7291417D310AD56EC3779E25 /* library.js in Resources */ = {isa = PBXBuildFile; fileRef = B746479810F124D64B2592C8 /* library.js */; };
+		766E001B15132C11B6DE15B0 /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2D5AF547218C58DCF26C7C /* Usage.swift */; };
 		76CCE64F28099B1B416E0173 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = 93F1B7468A1AA286907AF152 /* guard.js */; };
 		77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */; };
 		78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1003283954E570761910817D /* SecondOpinion.swift */; };
@@ -103,6 +104,7 @@
 		97827CD6569E93C1A63C3DB0 /* PhoneDownloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8944501CF09EC331C535E77 /* PhoneDownloads.swift */; };
 		97FEFEDF37687BA35C0BE2E6 /* explore-index.js in Resources */ = {isa = PBXBuildFile; fileRef = 530521482B8BB5CD818FDCED /* explore-index.js */; };
 		9B0C843C201531D2564E5186 /* studio.css in Resources */ = {isa = PBXBuildFile; fileRef = 35D90F96FB832831FAF36F80 /* studio.css */; };
+		9BFF90BF132DBFE4E2A420EC /* usage.js in Resources */ = {isa = PBXBuildFile; fileRef = 04507843E3B8D30B8E4258C9 /* usage.js */; };
 		9CA8DCA072CF3BB9CA6EFE5B /* catalog.js in Resources */ = {isa = PBXBuildFile; fileRef = 2A051F91FD5AB9835264FC52 /* catalog.js */; };
 		9D07325D857B7DE2F5C10D37 /* home.css in Resources */ = {isa = PBXBuildFile; fileRef = 608C2593F58930EE46F26A76 /* home.css */; };
 		9DAB9F1952CBB2D32CEFF14B /* journal.js in Resources */ = {isa = PBXBuildFile; fileRef = 761741E7E91F5D40C5BD08CF /* journal.js */; };
@@ -229,6 +231,7 @@
 /* Begin PBXFileReference section */
 		008407C07AC9301E35CB7DD0 /* Browser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
 		00ED3F11238E16C951147352 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		04507843E3B8D30B8E4258C9 /* usage.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = usage.js; sourceTree = "<group>"; };
 		064FEAE51E56A1B1FD1AB76E /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
 		06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Barlow-LICENSE.txt"; sourceTree = "<group>"; };
 		06F968099943DDAAD92D5F5E /* starters.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = starters.js; sourceTree = "<group>"; };
@@ -316,6 +319,7 @@
 		890879EC64E8EA6042181B96 /* Channels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Channels.swift; sourceTree = "<group>"; };
 		8CD7BF07AA645ECE28B0A7EA /* SettingHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingHelp.swift; sourceTree = "<group>"; };
 		8CDD73DECD516AC2D9186E12 /* NekoPhone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NekoPhone.swift; sourceTree = "<group>"; };
+		8F2D5AF547218C58DCF26C7C /* Usage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Usage.swift; sourceTree = "<group>"; };
 		8F8EF1E1DF253B17252482EC /* shared-progress.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "shared-progress.js"; sourceTree = "<group>"; };
 		8FC3ECD07DB86E2809386DC5 /* duo-cry.svg */ = {isa = PBXFileReference; path = "duo-cry.svg"; sourceTree = "<group>"; };
 		93F1B7468A1AA286907AF152 /* guard.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = guard.js; sourceTree = "<group>"; };
@@ -592,6 +596,7 @@
 				7EB3B87FB583AE34C865BAD0 /* together.js */,
 				47E2D2BC514CDCCA93D47E73 /* tuning.js */,
 				457C7505C038DD58D4E80131 /* typeahead.js */,
+				04507843E3B8D30B8E4258C9 /* usage.js */,
 				59A2AC202E9E19CDBF9E9A39 /* watch.css */,
 				26558873D5A859F9DDE1CE8F /* watch.js */,
 				3C35D1BFB834A4CDBD8C8BF7 /* welcome.css */,
@@ -686,6 +691,7 @@
 				9592575EECD6FBB13F1634FD /* Source.swift */,
 				4521DB54F2F791BED8FB6191 /* StoryModel.swift */,
 				34AAEAF3BC1B1AA089411799 /* Together.swift */,
+				8F2D5AF547218C58DCF26C7C /* Usage.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -942,6 +948,7 @@
 				D77C0063FC3E507BB1E44A63 /* together.js in Resources */,
 				E5AAD05B495FDCA5771EA627 /* tuning.js in Resources */,
 				456C55672F8AD54DD9BAE24B /* typeahead.js in Resources */,
+				9BFF90BF132DBFE4E2A420EC /* usage.js in Resources */,
 				0EB4ABAAFA7902B884D84E44 /* videoMobile.css in Resources */,
 				8C0511283197E6715B07D75A /* videoMobile.js in Resources */,
 				0F7D11C1D1F9829688F5D508 /* watch.css in Resources */,
@@ -1017,6 +1024,7 @@
 				DBDF3D9590661C27F16B7248 /* Source.swift in Sources */,
 				B96E0A06BB0579C80F47A65D /* StoryModel.swift in Sources */,
 				0B37041584E60093C60A5D9A /* Together.swift in Sources */,
+				766E001B15132C11B6DE15B0 /* Usage.swift in Sources */,
 				D55744E6D92A33AE6440EDD5 /* Watching.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

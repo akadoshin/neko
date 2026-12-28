@@ -25,7 +25,7 @@ targets:
     sources:
       - path: iPhone/Shared
       - path: Sources
-        includes: [NekoLanguage.swift, NekoLoading.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift]
+        includes: [NekoLanguage.swift, NekoLoading.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift, Usage.swift]
       - path: Service
         includes: [Director.swift, Consensus.swift]
       - path: iPhone/App

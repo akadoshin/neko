@@ -1411,6 +1411,7 @@
         A.react(feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika'),'oops')
         return
       }
+      globalThis.NekoUsage?.hit('mika')
       if(typed){input.value=draft='';delete input.nekoReference}
       const disclosure=pane.querySelector('.ns-disclosure')
       if(disclosure){
