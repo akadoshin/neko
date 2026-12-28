@@ -37,7 +37,12 @@ async function test(browser,engine){
     await page.goto(origin+'/?lang='+lang+'#friend/'+code)
     await page.locator('#friend').waitFor()
     assert.equal(new URL(page.url()).hash,'')
-    assert.equal(await page.evaluate(()=>window.customURL),undefined)
+    // The public build canonicalizes ?lang before the legacy handoff.
+    // Desktop Linux and explicit language choices in the offline archive stay on the web.
+    const direct=await page.evaluate(()=>!!document.documentElement.dataset.siteLang&&/Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent))
+    const id=await locator('code').textContent()
+    if(direct&&id)await page.waitForFunction(()=>!!window.customURL)
+    assert.equal(await page.evaluate(()=>window.customURL),direct&&id?'neko-pocket://friend/'+id:undefined)
     assert.equal(await page.evaluate(()=>window.dataLayer),undefined)
     assert(await page.evaluate(()=>[...document.links].every(a=>!a.href.includes('/friend/'))))
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
