@@ -2,7 +2,7 @@
 
 Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
-Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic interprets the turn and supplies the conversational answer. Apple Intelligence can assist with Home, onboarding and lightweight analysis outside chat. The device still selects the right tools, applies profile settings and verifies catalog facts.
+Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic interprets the turn and supplies the conversational answer. Apple Intelligence can screen an ambiguous request on the device. It also assists with Home, onboarding and search. The device still selects the right tools, applies profile settings and verifies catalog facts.
 
 Mika uses the selected app language for new replies. The original question is retained in the conversation. Local searches resolve English and Spanish filters to the same catalog values. The local title index covers exact names and aliases, even when the network is unavailable. Titles, third-party summaries and past messages keep their original wording.
 
@@ -11,6 +11,14 @@ Mika uses the selected app language for new replies. The original question is re
 No registration or personal API key is required. New profiles enable **Chat and online analysis** by default. Select **Catalog only** in the chat notice or change **My profile → Mika and my privacy → Chat and online analysis** at any time. Existing opt-outs remain in force until you explicitly enable chat. The catalog remains available. To disable local AI features as well, turn off **Use AI in Mika**.
 
 The chat shows the actual provider. Open its label for the model version and source details. Old conversations keep their original labels. When the service is unreachable, paused, out of quota or unable to validate a reply, the app offers recovery and preserves the typed draft. A failed turn stays out of history. Neko never falls back to Apple Intelligence for a chat reply.
+
+### Before a message is sent
+
+Neko checks for credentials, contact information, attempts to change Mika’s instructions, repeated noise and clearly unrelated requests. On supported devices a local Apple model can classify an ambiguous question. It receives only the current text. Clear anime clues, Neko help, short titles and recognized follow-ups usually skip that step.
+
+If Neko stops a request, **Edit question** keeps the text ready to change. Blocked turns do not use your online allowance or enter chat history. If the local model is unavailable or too slow, the app and server still check the message. Filters can miss personal details or misunderstand a question. Leave secrets and identifying details out of chat.
+
+For questions such as “What did I watch yesterday?”, Neko sends just a fixed action with no titles or dates. The result comes from the active profile’s saved progress. It reflects the last recorded activity per episode, so rewatching an episode can change which day it appears under.
 
 ### Data that leaves the device
 

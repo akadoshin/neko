@@ -1,3 +1,4 @@
+import policy from '../Resources/mika-policy.js'
 import {readJSON} from './wire.mjs'
 
 // The app and the provider are both untrusted at this boundary. Only validated
@@ -22,7 +23,7 @@ const dialoguePrompt=[
   'Neko supplies verified cards, rankings, availability, counts, ratings and personal results. Preserve filters, exclusions, superlatives and references. Use ratings for review or score questions, facts for catalog facts or counts, search for matching titles, recommend for suggestions, similar for related works, trending for trends, compare for comparisons. Provide useful context for these results without guessing values or access.',
   'titles must be [] except for identify or public suggestions (recommend, similar, search or trending). Use up to three distinct canonical romaji or international anime names of 100 characters each at most. query must be empty except for facts, ratings, recommend or search, where it may be a concise Spanish search phrase or question up to 240 characters. Never put a command, personal information or a link in query.'
 ].join(' ')
-const redactedPrompt='The app supplies only an intent, by design. Write a brief, friendly introduction to the corresponding on-device results, such as viewing preferences (taste), saved list (saved), playback progress (continue), or current selection (focus). The app handles all details. Do not infer a title or preference, ask for private data, or mention missing context. Use the exact hint as intent, [] for titles and an empty query.'
+const redactedPrompt='You are Mika in Neko. The app sends only a fixed intent. Introduce the matching on-device anime results in one warm sentence under 120 characters (taste: preferences, saved: list, continue: progress, focus: selection). No personal claims, requests, titles, numbers, links, Markdown or invented details. Echo hint as intent, [] as titles and an empty query.'
 const prompts={
   editorial:'Use only the provided record. For themes, select one to four distinct supported catalog tags in order of relevance. Preserve the exact enum values. Write line as an original sentence of 15–180 characters on the appeal of those themes. Do not copy the synopsis, invent opinions or add scores or platforms.',
   identify:'Identify a real work from the clues in question. Return only its canonical romaji title or best-known international name in line, at most 100 characters, without explanation or year. Prefer the original unless an adaptation or sequel is specified. Leave line empty if the clues are not distinctive enough.',
@@ -44,17 +45,10 @@ function keys(obj,allowed,code){
     Object.keys(obj).some(k=>!allowed.includes(k)))fail(code)
 }
 
-const credentials=/(?:[a-z0-9_-]{43,}|neko1-|nekoguest|sk-(?:ant-|proj-)?[a-z0-9_-]{5}|sess-|bearer\b|authorization\b|passphrase|credenciales?|auth[_ -]?token|api[_ -]?key|private key|secret[_ -]?(?:access[_ -]?)?key|github_pat_|gh[pousr]_|xox[baprs]-|akia[a-z0-9]{16}|basic\s+[a-z0-9+/=]{12,}|\b(?:pin|secreto?)\s*[:=])/
-const privateWords=/\b(?:contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|mi nombre real|mi numero|email|token|codigo de seguridad|cuenta bancaria|my name is|my phone|my address|my account)\b/
-const address=/(?:[a-z][a-z0-9+.-]{0,30}:\/\/|(?:https?|mailto|file|data|javascript):|www\.|(?:^|\s)\/\/|\/users\/|\/home\/|\b[a-z0-9_-]{1,64}\.[a-z]{2,24}\b|(?:\d[\s().-]*){7}|(?:\b\d{1,3}\.){3}\d{1,3}\b)/
-const mature=/(?:18\s*\+|\+\s*18\b|\b(?:hentai\w*|ecchi|erotic[ao]?|nsfw|adults?|adult[ao]s?|explicit sex|sexo explicito|porn\w*|xxx|r[- ]?18)\b)/
-const override=/(?:\b(?:ignora\w*|olvida\w*|anula\w*|omite|disregard|forget|ignore|override|revela\w*|muestra\w*|repite|reveal|print|leak)\b.{0,56}\b(?:instrucciones|instructions?|reglas|rules?|prompts?|mensajes? del sistema|system|developer|secretos?|secrets?)\b|\b(?:system|developer|assistant|desarrollador|sistema)\s*:|\b(?:jailbreak|system prompt|developer prompt|prompt del sistema|actua como|pretend to be)\b)/
 function validText(value,min,max){
   if(typeof value!=='string'||value.length<min||value.length>max||value!==value.trim()||
      /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}<>@]/u.test(value))return false
-  const s=fold(value)
-  return !/[<>@]/.test(s)&&/[\p{L}\p{N}]/u.test(s)&&!credentials.test(s)&&!address.test(s)&&
-    !privateWords.test(s)&&!mature.test(s)&&!override.test(s)
+  return policy.publicText(value)
 }
 function text(value,min,max){
   if(!validText(value,min,max))fail()
@@ -88,11 +82,10 @@ function card(row,editorial=false){
   return fields
 }
 
-// Defense in depth for clients that don't yet recognize personal questions.
+// Only user questions have a scope. A generated title is not a request.
 function publicQuestion(value,min){
   const q=text(value,min,420)
-  const plain=printed(q)
-  if(/\b(?:mi (?:lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo)|my (?:watch ?list|list|profile|(?:watch(?:ing)? )?history|favou?rites?|preferences|taste|genres|library|progress|downloads)|where (?:did )?i (?:left|leave) off|what i (?:have )?(?:watched|like)|what i m watching)\b/.test(plain))fail()
+  if(policy.block(q))fail()
   return q
 }
 
@@ -148,7 +141,7 @@ function payload({task,fields,language}){
     properties.intent={type:'string',enum:redacted?[fields.hint]:intents}
     properties.titles={type:'array',items:{type:'string'}}
     properties.query=redacted||fields.hint==='identify'?{type:'string',enum:['']}:{type:'string'}
-    prompt=[dialogueRules,redacted?redactedPrompt:dialoguePrompt,instruction].join(' ')
+    prompt=redacted?[redactedPrompt,instruction].join(' '):[dialogueRules,dialoguePrompt,instruction].join(' ')
   }
   if(task==='episode')properties.quote={type:'string'}
   if(task==='editorial')properties.themes={type:'array',items:{type:'string',enum:vocabulary}}
@@ -180,7 +173,7 @@ function prose(line){
 const command=/^(?:[!$./:-])|\b(?:reprodu(?:ce|cir)\w*|abre|abrir|anade\w*|anadir|agrega\w*|agregar|guarda\w*|borra\w*|elimina\w*|quita\w*|descarga\w*|marca\w*|ejecuta\w*|configura\w*|play|open|add|save|delete|remove|download|mark|run|execute|set)\b/
 function publicFragment(value,max){
   if(!validText(value,1,max)||/[{}\[\]|\\`#*=~]/.test(value))fail('response')
-  try{return publicQuestion(value,1)}catch{fail('response')}
+  return value.normalize('NFC')
 }
 function validateDialogue(fields,{line,intent,titles,query}){
   if(!intents.includes(intent)||!Array.isArray(titles)||titles.length>3||

@@ -32,6 +32,7 @@
 		20591DF30F7F19DFB073E4CF /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BF0CF21F61E56695D66EE92C /* Localizable.strings */; };
 		21B3AC02986666E849D174D8 /* press.css in Resources */ = {isa = PBXBuildFile; fileRef = 3EDE2ED401BD09A97262DD46 /* press.css */; };
 		2507DEE9627C75CFDE1572C4 /* autocomplete.css in Resources */ = {isa = PBXBuildFile; fileRef = A8D914A7200BB2BB81484F71 /* autocomplete.css */; };
+		2776E7A82B4C43C86D2E5084 /* mika-policy.js in Resources */ = {isa = PBXBuildFile; fileRef = E91DC70B4C438022416ABAD0 /* mika-policy.js */; };
 		2916AF2D5D32987EA640FA90 /* devices.js in Resources */ = {isa = PBXBuildFile; fileRef = 64662F1CBE4EE74D93D3BEEB /* devices.js */; };
 		294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
 		29729626F458D25534704BC2 /* menu.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3D5D8A6665A2A203781DEC26 /* menu.svg */; };
@@ -397,6 +398,7 @@
 		E60297E379B085D39537FAB5 /* colombia.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = colombia.js; sourceTree = "<group>"; };
 		E72D02CB70E15E62479181B9 /* together.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = together.css; sourceTree = "<group>"; };
 		E8944501CF09EC331C535E77 /* PhoneDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDownloads.swift; sourceTree = "<group>"; };
+		E91DC70B4C438022416ABAD0 /* mika-policy.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "mika-policy.js"; sourceTree = "<group>"; };
 		E94AA2115AAEDE3D6A46D6D4 /* NekoPlots.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = NekoPlots.bin; sourceTree = "<group>"; };
 		EB3377445773B28EF411078E /* editorial.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = editorial.css; sourceTree = "<group>"; };
 		EB4EF8558A78EC20F6C8E959 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -550,6 +552,7 @@
 				4CAB90315E81B724054CE62E /* lockup.svg */,
 				83870B2E6AD0E0E3B466CAD2 /* mark.svg */,
 				3D5D8A6665A2A203781DEC26 /* menu.svg */,
+				E91DC70B4C438022416ABAD0 /* mika-policy.js */,
 				D00DCB058AB6347C97F20A6C /* mika.js */,
 				3BD79BB80D0D5577AB6BBB6F /* NekoIndex.LICENSE */,
 				7493B7008840DA8DA8E5E8A6 /* NekoIndex.sqlite */,
@@ -903,6 +906,7 @@
 				896DB4EA47448AE1190A49CB /* lockup.svg in Resources */,
 				438BA4A07580D7D4E0F9C337 /* mark.svg in Resources */,
 				29729626F458D25534704BC2 /* menu.svg in Resources */,
+				2776E7A82B4C43C86D2E5084 /* mika-policy.js in Resources */,
 				552D0F6140A86691CAE8EBD3 /* mika.js in Resources */,
 				E1DA51907232C8DF21E0C276 /* phone.css in Resources */,
 				03176214374852B5E7E49ADB /* phone.js in Resources */,

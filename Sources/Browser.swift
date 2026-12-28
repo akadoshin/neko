@@ -41,7 +41,7 @@ extension ExploreModel: CatalogPlanner {}
             if fields["mode"] == nil { return .localTool } // Onboarding preferences.
             switch fields["mode"] as? String {
             case "route", "present", "consensus": return .director
-            case "editorial", "perspective", "measurement", "describePlot", "verifyPlot", "expandPlot": return .localTool
+            case "preflight", "editorial", "perspective", "measurement", "describePlot", "verifyPlot", "expandPlot": return .localTool
             default: return nil
             }
         }
@@ -198,10 +198,10 @@ extension ExploreModel: CatalogPlanner {}
             } else if input == "stop" {
                 Companion.cancel()
                 replyHandler("{}",nil)
-            } else if input == "prewarm" {
+            } else if input == "prewarm" || input == "prewarmPreflight" {
                 if !browser.watching && browser.activeChannel == nil {
-                    browser.cancelPlans()
-                    Companion.prewarm()
+                    if input == "prewarm" { browser.cancelPlans() }
+                    Companion.prewarm(screening:input == "prewarmPreflight")
                 }
                 replyHandler("{}",nil)
             } else if input == "status" {
@@ -850,7 +850,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")

@@ -92,10 +92,10 @@ test('The service prioritizes mini for reasoning and fast providers for direct c
     return routes(data.task,difficult(data),keys).map(r=>r.engine)
   }
   for(const [question,hint,records] of [
-    ['Hola','analysis'],['','compare'],['Why does the story repeat?'],['¿Por qué cambia el tono?'],
+    ['Why does the story repeat?'],['¿Por qué cambia el tono?'],
     ['Series con misterio pero sin violencia'],['Compare their themes'],['Which one?','discover',[entry,entry]]
   ])assert.deepEqual(plan(question,hint,records),['mini','haiku','luna'])
-  for(const [question,hint] of [['Hola'],['','saved'],['¿Qué es una OVA?'],['Dos hermanos alquimistas','identify']])
+  for(const [question,hint] of [['Hola'],['Hola','analysis'],['','compare'],['','saved'],['¿Qué es una OVA?'],['Dos hermanos alquimistas','identify']])
     assert.deepEqual(plan(question,hint),['haiku','luna'])
   assert.deepEqual(plan('Hello','chat',[],{openai:true}),['luna'])
   assert.deepEqual(plan('Why?','analysis',[],{anthropic:true}),['haiku'])

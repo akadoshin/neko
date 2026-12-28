@@ -357,6 +357,11 @@
         if(!planner)throw new Error('Mika is unavailable')
         return planner.plan({call,live,status,state,message:original,...options})
       }
+      const viewing=!reference&&planner?.history?.(original)
+      if(viewing){
+        const advice=await consult({hint:'facts',privateContext:true})
+        return {advice,viewing,previous,rows,references:[],action:'history',local:{...taste.plan(''),intent:'search'}}
+      }
       const guide=!reference&&globalThis.NekoGuide?.resolve(message)
       if(guide){
         const advice=await consult({hint:'help'})
@@ -390,13 +395,14 @@
         trending(message)?'trending':byTaste||again?'recommend':local.intent
       const origin=rows.length&&history.findLast(t=>t.items?.includes(rows[0]))
       const privateSelection=origin&&(origin.routing?.redacted||origin.plan?.profileOnly||
-        ['profile','taste','saved','save','continue','recap'].includes(origin.route)||['taste','saved','continue'].includes(origin.plan?.intent))
+        ['profile','taste','saved','save','continue','recap','history'].includes(origin.route)||['taste','saved','continue'].includes(origin.plan?.intent))
       const publicRows=privateSelection?[]:rows.filter(r=>!['local','index'].includes(r.item.source))
-      const references=!identifying&&planner&&available()&&!reference&&!ratingRequest&&!factRequest?
+      let references=[]
+      const loadReferences=async()=>references=!identifying&&planner&&available()&&!reference&&!ratingRequest&&!factRequest?
         clues.explain?await planner.references({message,rows:publicRows,clues,call,known:()=>[...publicRows.map(r=>r.item),...all(),...starterRows()],detail,browse,live}).catch(()=>[]):
         compare||clues.referring?publicRows:[]:[]
       if(!live())return
-      const advice=await consult({hint,references,privateContext:!!(reference||byTaste||again||privateSelection&&(compare||clues.referring))})
+      const advice=await consult({hint,loadReferences,followUp:!!previous,privateContext:!!(reference||byTaste||again||privateSelection&&(compare||clues.referring))})
       if(!live())return
       if(advice.error)return {advice}
       const {inference}=advice
@@ -433,6 +439,29 @@
       if(['saved','continue','taste','recommend'].includes(action)&&local.intent==='chat')local.intent=action
       return {local,description,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again}
     }
+    // The library retains the last progress event per episode. It cannot prove
+    // total play counts or a complete activity log for a particular date.
+    function historyResults({day,last,finished},plan){
+      const items=[]
+      const date=new Date()
+      if(day!==null)date.setDate(date.getDate()+day)
+      const language=globalThis.NekoLocale?.english?'en':'es'
+      const stamp=new Intl.DateTimeFormat(language,{dateStyle:'medium',timeStyle:'short'})
+      if(state.remember!==false)for(const row of state.history||[]){
+        if(!general(row)||row.hidden||row.restart||row.source==='local')continue
+        const done=row.completed||row.duration>0&&row.seconds>=Math.max(row.duration-12,row.duration*.85)
+        if(!done&&(finished||!(row.duration>0&&row.seconds>=2)))continue
+        const seen=Number.isFinite(row.seenAt)?new Date(row.seenAt):null
+        if(day!==null&&seen?.toDateString()!==date.toDateString())continue
+        const reason=seen&&Number.isFinite(seen.getTime())?stamp.format(seen):uiText('Progreso guardado')
+        items.push({item:pack(row),reason})
+        if(last||items.length===4)break
+      }
+      const answer=state.remember===false?uiText('El historial está desactivado para este perfil.'):
+        !items.length?uiText('No hay registros que coincidan en el historial de este perfil.'):
+        finished?uiText('Episodios y películas con progreso completo en este perfil.'):uiText('Esto figura en el historial reciente de este perfil.')
+      return {items,answer,plan,layout:items.length?'search':'empty'}
+    }
     async function ask(message,history,live,status,reference=null){
       if(!live()||taste.privateMessage(message)||reference&&!general(reference))return
       if(reference?.recap)return globalThis.NekoMika?.recap({reference,message,call,live,status,state,pack})
@@ -454,7 +483,10 @@
       const context={engine:routing?.managed?'online':'catalog',route:action,orchestrated:!!directed,steps:directed?.steps||[],routing}
       if(references.length&&openChat)context.premises=references.filter(r=>r.item.summary).map(r=>clean(r.item.title))
       let turn
-      if(action==='guide'&&guide){
+      if(action==='history'){
+        turn=historyResults(request.viewing,local)
+        if(turn.items.length&&advice.reply)turn.insight=advice.reply
+      }else if(action==='guide'&&guide){
         turn={answer:guide.answer,items:[],plan:local,layout:'empty'}
       }else if(action==='identify'&&finder){
         const guesses=advice.guesses

@@ -4,6 +4,15 @@ The official app connects to the shared service on first launch. People who inst
 
 The optional top-level `language` parameter of a Mika request accepts `en` or `es`. Omitting it uses Spanish and retains compatibility with existing clients. The validated value controls the response language and separates cached results. Public title names, theme identifiers and verbatim quotations remain unchanged. Both languages draw from the same account and service budgets.
 
+## Screening and privacy
+
+1. The [shared policy](../Resources/mika-policy.js) checks the current text before the app looks up references or converts a private request into a fixed intent. An explicit block ends the turn locally. Login tokens, links and contact fields are checked separately from topic rules.
+2. Eligible Apple devices can classify an ambiguous request with [SystemLanguageModel.default](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel). The model receives the current text without history or profile fields. Only a fixed decision is accepted. The model cannot write the answer, modify the message or select a provider. A refusal, unsafe decision or clear topic mismatch stops submission. A private decision allows only a supported private introduction. Cold starts are limited to a 1.1-second inference wait. Low power, high thermal load, an occupied model, unavailability, unknown decisions and timeouts leave the deterministic checks in place.
+3. The native bridge validates the request. The Worker independently validates all fields, including synopsis, metadata and evidence, before asking the global ledger for a reservation. The Worker does not trust client model decisions. A rejected payload can affect the edge burst limit and the aggregate `aiInvalid` count. It consumes no analysis allowance. Do not log prompts or add raw decision text to operational events.
+4. Public requests reach a managed provider. Private requests transmit a fixed hint with blank text and empty evidence. The server builds a short prompt with a 160-token output ceiling for both the first attempt and failover. The app supplies the private results locally. Completed dialogue is never reused as another answer.
+
+Keep the shared policy in the build context for both the Apple apps and Wrangler. The scope check applies only to inbound questions. Applying it to generated title fragments could discard valid titles and trigger unnecessary retries.
+
 ## Conversation
 
 Use `POST /v1/mika` with `mode` set to `dialogue`. Each new turn requires a provider. The optional `provider` value is `mika`. Only the service chooses the model. Keep the existing authorization and profile scope headers.
@@ -60,7 +69,24 @@ The server controls the destination, models, instructions, length and schema. It
 | Generate editorial metadata or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
 | Compare multiple titles or interpret a complex question | GPT‑5.4 mini | 0.75 and 4.50 |
 
+The [router](costs.mjs) evaluates the validated question for interpretation, comparisons, constraints and ambiguity. A client hint, message length or number of cards alone cannot select the more expensive model. Straightforward metadata lookups use the lower-cost route. Interpretations and multi-part decisions retain the reasoning route when budget permits.
+
+This follows [OpenAI’s cost guidance](https://developers.openai.com/api/docs/guides/cost-optimization) on reducing calls, input and output. Admission assumes full input price. [OpenAI prefix caching](https://developers.openai.com/api/docs/guides/prompt-caching) and [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) depend on model, length and repeat traffic. Do not pad requests or share personalized answers across users to chase cache hits. [Cloudflare rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) are an edge abuse control. The shared transactional ledger enforces spending limits.
+
 The service stops selecting mini at 80% of the daily budget, 85% of the monthly budget or the user's limit for complex analyses. Haiku and Luna can substitute for each other when a provider is unavailable. The maximum output ranges from 160 to 480 tokens depending on the task. Check [configured rates](costs.mjs), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT‑5.4 mini](https://openai.com/index/introducing-gpt-5-4-mini-and-nano/) and [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing). Before switching models, update the client's response contract and test both platforms.
+
+### Verification
+
+Run from the repository root.
+
+```sh
+node --test Tests/MikaPreflight.test.cjs Tests/MikaRouting.test.cjs Deploy/tests/{costs,dialogue,mika-controls,ledger}.test.mjs
+Tests/SecondOpinion.command
+NEKO_PREFLIGHT_LIVE=1 Tests/Companion.command
+python3 Tests/CloudUI/check.py
+```
+
+The local model check needs a compatible Mac with Apple Intelligence enabled. The routing corpus measures dispatch and validation without paid calls. `Tests/MikaLive.command --live` makes five metered requests to the published endpoint. A test of the published endpoint does not exercise undeployed Worker changes.
 
 ## Data and isolation
 

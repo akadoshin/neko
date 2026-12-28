@@ -234,7 +234,26 @@ import WebKit
             try await until(b,"d('.ns-quota').hidden && d('.ns-flag[data-key=assistantCloud]').getAttribute('aria-checked')==='false'")
             try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
             try await until(b,"!d('.ns-quota').hidden && d('.ns-quota').dataset.status==='idle'")
-            try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            if mode=="preflight" {
+                stage="blocked_turn"
+                try await js(b,"d('.ns-link[data-tab=chat]').click()")
+                try await until(b,"d('.ns-form input') && typeof NekoMikaPolicy === 'object'")
+                try await js(b,"d('.ns-form input').value='Mika, weather in Lima?';d('.ns-form').requestSubmit()")
+                try await until(b,"!d('.ns-wait') && d('.ns-answer[data-transient] .mk-follow button:not(:disabled)')")
+                let edited=try await js(b,"""
+                  const buttons=document.querySelectorAll('.ns-answer[data-transient] .mk-follow button')
+                  if(buttons.length!==1||!buttons[0].querySelector('svg'))return false
+                  buttons[0].click()
+                  const field=d('.ns-form input')
+                  return field.value==='Mika, weather in Lima?' && field.selectionStart===0 &&
+                    field.selectionEnd===field.value.length && !d('.ns-answer[data-transient] .ns-route')
+                """) as? Bool
+                guard edited==true else {throw Problem.unexpected}
+                try await Task.sleep(for:.milliseconds(700))
+                _=try await snapshot(b.view,named:"preflight")
+            } else {
+                try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            }
             guard window.attachedSheet==nil,consulted.isEmpty else {throw Problem.unexpected}
             stage="complete"
             return true

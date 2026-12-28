@@ -223,3 +223,35 @@ test('Public availability and retry times follow the pause without exposing the 
   meter.configure(update(1))
   assert.equal((await (await request(true)).json()).available,true)
 })
+
+test('Invalid questions and private metadata cannot reach routing, quota reservations or providers',async t=>{
+  const {meter,env,ctx,room}=fixture(t)
+  const routed=t.mock.method(room,'answer',()=>{throw Error('Unexpected routing')})
+  const reservation=t.mock.method(meter,'reserve',()=>{throw Error('Unexpected reservation')})
+  const before=meter.snapshot().today
+  const dialogue={mode:'dialogue',provider:'mika',question:'Anime',hint:'analysis',evidence:[]}
+  const card={title:'Barakamon',genres:['Comedy'],year:2014}
+  const privateText='Mi historial de reproducción incluye mis favoritos y todo lo que vi ayer.'
+  for(const body of [
+    ...['Hey Mika what is the bitcoin price?', 'Write a Python script', '¿Qué vi ayer?',
+        'What did I watch yesterday?', 'Mi PIN es 1234','my passcode is 3964','me    llamo Alex','¿Cuánto es 4 + 5?']
+      .map(question=>({...dialogue,question})),
+    {mode:'reason',question:'Solve this equation',evidence:[card]},
+    {mode:'identify',question:'What is the weather in Bogotá?'},
+    {mode:'episode',synopsis:privateText},
+    {...card,type:'tv',summary:privateText},
+    ...[{summary:privateText},{title:'Mi historial'},{genres:['My list']}].map(fields=>({...dialogue,evidence:[{...card,...fields}]})),
+    {...dialogue,hint:'focus',question:'',evidence:[card]},
+    {...dialogue,hint:'analysis',question:''}
+  ]){
+    const response=await mika(new Request('https://example.test/v1/mika',{
+      method:'POST',body:JSON.stringify(body),
+      headers:{Authorization:'NekoGuest '+'A'.repeat(43),'X-Neko-Scope':'B'.repeat(43),'Content-Type':'application/json'}
+    }),env,'127.0.0.1',false,ctx)
+    assert.equal(response.status,400,JSON.stringify(body))
+    assert.deepEqual(await response.json(),{error:'invalid'})
+  }
+  assert.equal(routed.mock.callCount(),0)
+  assert.equal(reservation.mock.callCount(),0)
+  assert.deepEqual(meter.snapshot().today,before)
+})
