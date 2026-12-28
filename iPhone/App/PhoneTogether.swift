@@ -279,11 +279,22 @@ struct PhoneTogether:View {
                         action(NekoLanguage.text("Create room"),"person.2.fill"){room.startTogether()}
                     }
                 }
-                DisclosureGroup(isExpanded:$advanced) {advancedOptions} label:{
-                    Label(NekoLanguage.isEnglish ? "Other connections" : "Otras conexiones",systemImage:"network")
-                        .font(.callout.weight(.medium)).frame(minHeight:46)
+                Button {
+                    withAnimation(reduce ? nil:.easeInOut(duration:0.18)){advanced.toggle()}
+                } label:{
+                    HStack {
+                        Label(NekoLanguage.isEnglish ? "Other connections" : "Otras conexiones",systemImage:"network")
+                        Spacer()
+                        Image(systemName:"chevron.down").rotationEffect(.degrees(advanced ? 180:0))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.callout.weight(.medium)).frame(minHeight:46).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain).foregroundStyle(Color.neko)
                 .accessibilityIdentifier("neko.room.connections")
+                .accessibilityValue(advanced ? (NekoLanguage.isEnglish ? "Expanded":"Abierto") :
+                    (NekoLanguage.isEnglish ? "Collapsed":"Cerrado"))
+                if advanced {advancedOptions}
             }
         }
     }

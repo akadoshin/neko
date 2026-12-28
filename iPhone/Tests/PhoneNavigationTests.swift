@@ -42,6 +42,8 @@ final class PhoneNavigationTests: XCTestCase {
             XCTAssertEqual(tab.value as? String,"1")
         }
         tap("Ver juntos")
+        capture("Personas")
+        tap("Sala temporal")
         XCTAssertTrue(app.navigationBars["Ver juntos"].waitForExistence(timeout:6))
         let connections=app.descendants(matching:.any)["neko.room.connections"].firstMatch
         XCTAssertTrue(connections.wait(for:\.isHittable,toEqual:true,timeout:5))
@@ -136,6 +138,9 @@ extension PhoneNavigationTests {
         for attempt in 0...1 {
             XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:8))
             open.tap()
+            let temporary=web.buttons["Temporary room"].firstMatch
+            XCTAssertTrue(temporary.wait(for:\.isHittable,toEqual:true,timeout:6))
+            temporary.tap()
             XCTAssertTrue(app.buttons["neko.room.create"].firstMatch.wait(for:\.isSelected,toEqual:true,timeout:5))
             join.tap()
             XCTAssertTrue(code.wait(for:\.isHittable,toEqual:true,timeout:5))

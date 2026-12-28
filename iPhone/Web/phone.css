@@ -93,3 +93,6 @@ body:is(.watching,:has(.backdrop,.ns-shade,.nw-shade,.settings[role=dialog])) #b
   #bar nav button[data-route]{font-size:0;gap:0}
   #bar nav button[data-route]>.glyph{width:23px;height:23px}
 }
+
+/* The dialog heading is an announcement target. Focus rings stay on the controls. */
+.nsx-social #nsx-heading[tabindex="-1"]:focus {outline:none}
