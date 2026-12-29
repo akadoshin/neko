@@ -24,6 +24,10 @@ fi
 api=8784
 web=8785
 bundle=local.neko.playback.qa
+if [[ -n "${NEKO_TV_PAIR:-}" ]];then
+  bundle=local.neko.tvpair.qa
+  [[ "$NEKO_CROSS_RELAY" == local && "$NEKO_TV_PAIR" == /* && -n "${NEKO_CROSS_VIDEO:-}" ]] || exit 1
+fi
 root="$PWD/Tests/CrossPlayback"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/neko-cross.XXXXXXXX")
 cd "$tmp"
@@ -52,16 +56,16 @@ mkdir App
 cp "$root"/../../Sources/{NekoLanguage,ProfileStore,Account,DuoLocal,DuoRelay,DuoLink,DuoRoom,Together}.swift "$root"/{Screen,Persistence}.swift App
 cp "$root"/project.yml .
 xcodegen generate
-xcodebuild -project NekoCross.xcodeproj -scheme NekoCross -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$tmp/derived" build >ios.log 2>&1 & phone=$!
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS -D ACCOUNT_CHECKS -D SOCIAL_CHECKS App/*.swift "$root"/Mac.swift -o mac >mac.log 2>&1 & mac=$!
+xcodebuild -project NekoCross.xcodeproj -scheme NekoCross -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$tmp/derived" PRODUCT_BUNDLE_IDENTIFIER="$bundle" build >ios.log 2>&1 & phone=$!
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS -D ACCOUNT_CHECKS -D SOCIAL_CHECKS App/*.swift "$root"/{Mac,Television}.swift -o mac >mac.log 2>&1 & mac=$!
 input=(-f lavfi -i 'testsrc2=size=480x270:rate=24:duration=85')
 if [[ -n "${NEKO_CROSS_VIDEO:-}" ]];then
   [[ "$NEKO_CROSS_VIDEO" == /* && -f "$NEKO_CROSS_VIDEO" ]] || { echo 'Expected an absolute video file path';exit 1; }
   input=(-stream_loop -1 -i "$NEKO_CROSS_VIDEO")
 fi
-ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i 'anullsrc=r=48000:cl=stereo:d=85' \
+ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i "anullsrc=r=48000:cl=stereo:d=${NEKO_CROSS_SECONDS:-85}" \
   -map 0:v:0 -map 1:a:0 -vf 'scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2,fps=24' \
-  -t 85 -c:a aac -b:a 96k \
+  -t "${NEKO_CROSS_SECONDS:-85}" -c:a aac -b:a 96k \
   -c:v libx264 -profile:v main -b:v 650k -minrate 650k -maxrate 650k -bufsize 1300k \
   -x264-params nal-hrd=cbr:force-cfr=1 -preset veryfast -pix_fmt yuv420p -g 24 -movflags +faststart video.mp4
 cd "$root/../../Deploy"
@@ -79,8 +83,19 @@ done
 xcrun simctl install "$sim" "$tmp/derived/Build/Products/Debug-iphonesimulator/NekoCross.app"
 installed=1
 docs="$(xcrun simctl get_app_container "$sim" "$bundle" data)/Documents/test"
-for scope in household separate; do
+scopes=(household separate)
+if [[ -n "${NEKO_TV_PAIR:-}" ]];then
+  [[ -f "$NEKO_TV_PAIR/display" && -n "${NEKO_CROSS_VIDEO:-}" && "$NEKO_CROSS_RELAY" == local ]] || exit 1
+  scopes=(household)
+  for i in {1..900};do
+    if grep -q '"active":true' "$NEKO_TV_PAIR/display";then break;fi
+    sleep .45
+  done
+  grep -q '"active":true' "$NEKO_TV_PAIR/display" || exit 1
+fi
+for scope in "$scopes[@]";do
   rm -f release delayed
+  if [[ -n "${NEKO_TV_PAIR:-}" ]];then touch release;fi
   rm -rf -- "$docs"
   mkdir "$docs"
   xcrun simctl launch --terminate-running-process "$sim" "$bundle" "$api" "$web"

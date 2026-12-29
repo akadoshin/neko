@@ -4,6 +4,15 @@ import AVFoundation
 @main @MainActor struct Test {
     static func main() async {
         do {
+            var probe=TVOrigin.Index(6_000_000,"test")
+            let part=Data(repeating:8,count:65536)
+            probe.insert(part.prefix(2),at:0)
+            probe.insert(part,at:0)
+            probe.insert(part,at:32768)
+            probe.insert(part,at:110000)
+            probe.insert(part,at:5_900_000)
+            probe.insert(part,at:5_880_000)
+            guard probe.prefixBytes==98304,probe.suffixBytes==85536 else{throw TVFailure.response}
             let input=URL(fileURLWithPath:CommandLine.arguments[1])
             let duration=try await OfflineTransfer.validateFile(input)
             let remote=URL(string:"http://127.0.0.1:"+CommandLine.arguments[2]+"/episode.mp4")!

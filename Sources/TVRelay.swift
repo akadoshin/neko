@@ -83,6 +83,27 @@ final class TVRelay:@unchecked Sendable {
         } onCancel:{self.stop()}
     }
 
+    // The receiver reads directly from the already-open descriptor. Never
+    // take a file path from the network or block the main actor on disk I/O.
+    func fragment(at offset:Int64) async ->(String,Data)? {
+        await withCheckedContinuation { done in
+            queue.async { [self] in
+                var attrs=stat()
+                guard !stopped,page==nil,(!progressive || browserOutput),start==0,
+                      offset>=0,fstat(fd,&attrs)==0,offset<=attrs.st_size else{done.resume(returning:nil);return}
+                let count=Int(min(512*1024,attrs.st_size-offset))
+                guard count>0 else {
+                    done.resume(returning:(finished || !progressive ? "application/x-neko-end":"application/x-neko-wait",Data()))
+                    return
+                }
+                var bytes=Data(count:count)
+                let n=bytes.withUnsafeMutableBytes{pread(fd,$0.baseAddress,count,offset)}
+                guard n>0 else{done.resume(returning:nil);return}
+                bytes.count=n
+                done.resume(returning:("application/octet-stream",bytes))
+            }
+        }
+    }
     func finish(){queue.async { [self] in finished=true }}
     func stop(){queue.async { [self] in shutdown() }}
     private func shutdown(){
@@ -136,7 +157,7 @@ final class TVRelay:@unchecked Sendable {
             let url=String(first[1]),ip=local
             Task {
                 guard let (mime,bytes)=await page(url) else{c.cancel();return}
-                let policy="default-src 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src http://\(ip):*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                let policy="default-src 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob: http://\(ip):*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
                 let headers=["HTTP/1.1 200 OK","Content-Type: "+mime,"Content-Length: \(bytes.count)",
                              "Content-Security-Policy: "+policy,"Cache-Control: no-store","X-Content-Type-Options: nosniff",
                              "Referrer-Policy: no-referrer","Connection: close"]

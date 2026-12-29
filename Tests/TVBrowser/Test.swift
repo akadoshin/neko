@@ -12,7 +12,7 @@ import Foundation
         let stream=try TVRelay(file:encoder.output,receiver:tv,progressive:true)
         defer {stream.stop()}
         let address=try await stream.open()
-        guest.load(address,title:"Neko • Episode 1",duration:32)
+        guest.load(address,title:"Neko • Episode 1",duration:32,fragments:stream)
         guest.together=true
         try url.write(to:folder.appendingPathComponent("url"),atomically:true,encoding:.utf8)
         var phase=0
@@ -27,6 +27,12 @@ import Foundation
                 phase=1
             }else if phase==1,status=="PAUSED_PLAYBACK" {
                 try await Task.sleep(for:.seconds(1))
+                print("Paused",guest.displayTime,guest.width,guest.painted,guest.ahead,guest.canSeek(1),guest.waiting);fflush(stdout)
+                guard guest.painted==1,guest.width>0,!guest.canSeek(-1),!guest.canSeek(32) else{throw TVFailure.response}
+                let tick=ProcessInfo.processInfo.systemUptime
+                guard try await guest.seek(1,owner:address,paused:true),
+                      try guest.transport().0=="PAUSED_PLAYBACK" else{throw TVFailure.response}
+                print("PASS confirmed sticker and buffered seek",ProcessInfo.processInfo.systemUptime-tick)
                 try guest.control(.play,owner:address)
                 phase=2
             }else if phase==2,status=="PLAYING",(position.second ?? 0)>=4 {

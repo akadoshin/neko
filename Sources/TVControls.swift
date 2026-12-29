@@ -230,7 +230,7 @@ struct TVControls:View {
                 if !controller.receiverAddress.isEmpty {
                     Text(verbatim:controller.receiverAddress).font(.title3.monospaced().bold()).foregroundStyle(aqua)
                         .lineLimit(1).minimumScaleFactor(0.72).textSelection(.enabled)
-                    info(NekoLanguage.text("On this TV, open Internet and enter the address. Press OK if prompted."))
+                    info(NekoLanguage.text("Allow Neko if prompted. If the TV does not open automatically, enter this address in its browser."))
                 }else{
                     info(NekoLanguage.text(controller.preparation==NekoLanguage.text("Connecting…") ?
                       "If the TV asks for permission, choose Allow.":"Leave Neko open. You can keep watching here until the TV connects."))

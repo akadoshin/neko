@@ -140,7 +140,7 @@ enum NekoLanguage {
         "Watch together": "Ver juntos",
         "Open on the TV browser": "Abrir en el navegador de la TV",
         "Show reactions in TV browser": "Ver reacciones en el navegador de la TV",
-        "On this TV, open Internet and enter the address. Press OK if prompted.": "En este televisor, abre Internet y escribe la dirección. Pulsa OK si te lo pide.",
+        "Allow Neko if prompted. If the TV does not open automatically, enter this address in its browser.": "Si la TV pide permiso, elige Permitir. Si no se abre automáticamente, escribe esta dirección en su navegador.",
         "Stop": "Detener",
         "Nearby TVs": "Televisores cercanos",
         "Find TVs again": "Volver a buscar televisores",

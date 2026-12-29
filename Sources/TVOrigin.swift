@@ -29,7 +29,34 @@ final class TVOrigin:@unchecked Sendable {
         fileprivate var head=Data()
         fileprivate var tail=Data()
         fileprivate var base:Int64=0
-        fileprivate init(_ size:Int64,_ tag:String){self.size=size;self.tag=tag}
+        #if CHECKS
+        var prefixBytes:Int{head.count}
+        var suffixBytes:Int{tail.count}
+        #endif
+        init(_ size:Int64,_ tag:String){self.size=size;self.tag=tag}
+        // A two-byte probe and concurrent readers may overlap. Extend only
+        // contiguous data, never fill a gap with bytes from a later request.
+        mutating func insert(_ bytes:Data,at:Int64){
+            let limit=2*1024*1024
+            guard !bytes.isEmpty,at>=0,at<=size,bytes.count<=size-at else{return}
+            if head.count<limit,at<=Int64(head.count) {
+                let skip=head.count-Int(at)
+                if skip<bytes.count {
+                    head.append(bytes.dropFirst(skip).prefix(limit-head.count))
+                }
+            }
+            guard size-at<=Int64(limit) else{return}
+            let end=at+Int64(bytes.count)
+            if tail.isEmpty || end<base {
+                tail=bytes;base=at
+            }else if at<base {
+                let prefix=Int(base-at)
+                tail=bytes+tail.dropFirst(bytes.count-prefix)
+                base=at
+            }else if at<=base+Int64(tail.count) {
+                tail.append(bytes.dropFirst(tail.count-Int(at-base)))
+            }
+        }
     }
     private var index:Index?
     private let reused:Bool
@@ -40,15 +67,7 @@ final class TVOrigin:@unchecked Sendable {
         }
     }
     private func remember(_ bytes:Data,at:Int64){
-        guard let size=index?.size,!bytes.isEmpty else{return}
-        let limit=2*1024*1024
-        if let count=index?.head.count,count<limit,at==Int64(count) {
-            index?.head.append(bytes.prefix(limit-count))
-        }
-        if size-at<=Int64(limit),let base=index?.base,let count=index?.tail.count {
-            if count==0 || at<base {index?.tail=Data();index?.base=at}
-            if let offset=index?.base,let n=index?.tail.count,at==offset+Int64(n){index?.tail.append(bytes)}
-        }
+        index?.insert(bytes,at:at)
     }
 
     init(_ url:URL,reusing prior:Index?=nil) async throws {
@@ -152,14 +171,24 @@ final class TVOrigin:@unchecked Sendable {
         }else if !index.tail.isEmpty,offset>=index.base,offset<index.base+Int64(index.tail.count) {
             window=Data(index.tail.dropFirst(Int(offset-index.base)).prefix(part.count))
         }else{return false}
-        guard head || window.count==part.count || reused && window.count>=65536 else{return false}
+        guard head || window.count==part.count || window.count>=65536 else{return false}
         var header="HTTP/1.1 "+(range==nil ? "200 OK":"206 Partial Content")+"\r\nContent-Type: video/mp4\r\nAccept-Ranges: bytes\r\nContent-Length: \(part.count)\r\nConnection: close\r\nCache-Control: no-store\r\n"
         if range != nil {header+="Content-Range: bytes \(offset)-\(part.upperBound-1)/\(index.size)\r\n"}
         client.send(content:Data((header+"\r\n").utf8)+window,completion:.contentProcessed { [weak self] error in
             guard let self,!self.stopped,error==nil,!head,window.count<part.count else{client.cancel();return}
             let start=offset+Int64(window.count)
             let remaining="bytes=\(start)-\(part.upperBound-1)"
-            self.fetch(client,range:remaining,head:false,continuation:true)
+            if self.reused && offset==0 {
+                // A demuxer opens byte zero to read the index just before
+                // seeking. Don't race that seek with an abandoned origin GET.
+                client.receive(minimumIncompleteLength:1,maximumLength:1){ _,_,closed,error in
+                    if closed || error != nil {client.cancel()}
+                }
+                self.queue.asyncAfter(deadline:.now()+0.1){[weak self] in
+                    guard let self,!self.stopped,self.clients[ObjectIdentifier(client)] != nil else{return}
+                    self.fetch(client,range:remaining,head:false,continuation:true)
+                }
+            }else{self.fetch(client,range:remaining,head:false,continuation:true)}
         })
         return true
     }

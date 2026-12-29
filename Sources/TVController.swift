@@ -361,21 +361,18 @@ extension TVController {
         transmission=Task { [weak self,weak b] in
             guard let self,let b else{return}
             do {
-                var prepared=await warm?.value
+                if browserOutput {warm?.cancel();warm=nil}
+                let prepared=await warm?.value
                 try Task.checkCancellation()
                 if browserOutput {
-                    prepared?.worker.stop();prepared?.job.cancel();prepared=nil
                     guard TVEncoder.executable != nil,let base=Bundle.main.resourceURL else{throw TVFailure.unsupported}
                     let page=TVBrowser(root:base)
                     web=page
                     let address=try await page.open(tv)
                     try Task.checkCancellation()
                     receiverAddress=address
+                    page.present(on:tv,address:address)
                     preparation=NekoLanguage.text("Open on the TV browser")
-                    for _ in 0..<600 where !page.ready {try await Task.sleep(for:.milliseconds(250))}
-                    guard page.ready else{throw TVFailure.timedOut}
-                    receiverAddress=""
-                    preparation=NekoLanguage.text("Preparing playback…")
                 }
                 try Task.checkCancellation()
                 warm=nil
@@ -425,6 +422,12 @@ extension TVController {
                 }
                 try Task.checkCancellation()
                 media?.update=nil
+                if let web {
+                    preparation=NekoLanguage.text("Open on the TV browser")
+                    for _ in 0..<600 where !web.ready {try await Task.sleep(for:.milliseconds(250))}
+                    guard web.ready else{throw TVFailure.timedOut}
+                    receiverAddress=""
+                }
                 preparation=NekoLanguage.text("Connecting…");fraction=0
                 guard !b.wireless,let start=try await b.localTV("hold",id:token) as? Int else{throw TVFailure.changed}
                 try Task.checkCancellation()
@@ -449,13 +452,13 @@ extension TVController {
                     }
                 }
                 guard let file=encoder?.output ?? classic else{throw TVFailure.unsupported}
-                let server=try TVRelay(file:file,receiver:tv,progressive:encoder != nil,start:byte)
+                let server=try TVRelay(file:file,receiver:tv,progressive:encoder != nil && !(browserOutput && encoder?.complete==true),start:byte)
                 relay=server
                 let url=try await server.open()
                 try Task.checkCancellation()
                 stream=url
                 if let web {
-                    web.load(url,title:mediaTitle,duration:total-streamOffset)
+                    web.load(url,title:mediaTitle,duration:total-streamOffset,fragments:server)
                 }else{
                     try await tv.start(url,size:server.size,duration:total-streamOffset,title:mediaTitle,progressive:encoder != nil)
                 }
@@ -479,7 +482,7 @@ extension TVController {
         var deadline=Date().addingTimeInterval(40)
         var failures=0,lastSaved = -10
         while operation==token {
-            try await Task.sleep(for:.milliseconds(casting ? (inRoom ? 430:850):550))
+            try await Task.sleep(for:.milliseconds(casting ? (inRoom ? (web == nil ? 430:170):600):360))
             guard operation==token else{return}
             if switchingStream {deadline=Date().addingTimeInterval(40);continue}
             if pendingEpisode,instruction==nil {pendingEpisode=false;chapter(true,approved:true)}
@@ -569,7 +572,8 @@ extension TVController {
         guard operation==token,let browser else{return}
         let stamp=Date()
         let until=encoder==nil ? total:buffered
-        let data:[String:Any]=["seconds":position,"duration":total,"paused":stopped,"waiting":waiting,
+        let clock=web.map{Double(streamOffset)+$0.displayTime} ?? Double(position)
+        let data:[String:Any]=["seconds":clock,"duration":total,"paused":stopped,"waiting":waiting,
             "seeking":pendingTarget != nil,"ahead":max(0,until-position),"ended":ended,
             "commanded":instruction != nil || stamp<ignoreEchoUntil]
         let result=try? await browser.tvRoom("tick",id:token,data:data)
@@ -655,7 +659,7 @@ extension TVController {
                 try Task.checkCancellation()
                 let job=try TVMedia(),worker=TVEncoder(folder:job.folder,offset:0,browserOutput:web != nil)
                 try await worker.start(source:source,expected:expected)
-                let server=try TVRelay(file:worker.output,receiver:tv,progressive:true)
+                let server=try TVRelay(file:worker.output,receiver:tv,progressive:!worker.browserOutput || !worker.complete)
                 let url=try await server.open()
                 try Task.checkCancellation()
                 let length=Int(expected.rounded())
@@ -688,7 +692,7 @@ extension TVController {
         try Task.checkCancellation()
         if let web {
             guard web.media==owner else{throw TVFailure.changed}
-            web.load(url,title:title,duration:length)
+            web.load(url,title:title,duration:length,fragments:server)
             return
         }
         if !endOfEpisode {try await tv.drive(.stop,owner:owner)}
@@ -724,6 +728,12 @@ extension TVController {
             let token=self.operation
             defer {if self.operation==token {self.instruction=nil;self.pendingTarget=nil}}
             do {
+                if case .seek(let target)=command,let web=self.web,
+                   try await web.seek(target-self.streamOffset,owner:owner,paused:pauseAfter ?? self.stopped) {
+                    guard self.operation==token else{return}
+                    self.position=target;self.lastMotion=Date()
+                    return
+                }
                 if case .seek(let target)=command,let old=self.encoder,let source=old.source,let job=self.media {
                     var next:TVEncoder
                     let base:Int,byte:Int64
@@ -756,7 +766,7 @@ extension TVController {
                             byte=0;base=target
                         }
                     }
-                    let server=try TVRelay(file:next.output,receiver:tv,progressive:true,start:byte)
+                    let server=try TVRelay(file:next.output,receiver:tv,progressive:!next.browserOutput || !next.complete,start:byte)
                     let url=try await server.open()
                     try Task.checkCancellation()
                     guard self.operation==token else{return}
