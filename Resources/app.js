@@ -5527,7 +5527,7 @@
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{syncMotion();changeSlide?.()})
   post('ready')
   usage?.init(alertUser)
-  account=globalThis.NekoAccount?.connect({state,shelf,profilesChanged:()=>studio.brand?.(),
+  account=globalThis.NekoAccount?.connect({state,shelf,initialMember:studio.initialMember,profilesChanged:()=>studio.brand?.(),
     busy:()=>!!(player||channelSession||detail||settings||agent?.active||tasks?.active||collections.active()||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
     refresh:()=>{
       homeScope=''

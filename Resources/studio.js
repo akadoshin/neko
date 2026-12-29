@@ -1057,11 +1057,15 @@
     const presence=()=>globalThis.nekoMikaPresence
     const visible=()=>companion&&!!chatDialog&&!chatDialog.hidden
     const busy=()=>chatDialog?.classList.contains('thinking')
-    function identity(){
+    function identity(firstMember){
       const account=api.account?.()?.status
       return JSON.stringify([book.active,globalThis.profileBook?.active,globalThis.nekoSession,
-        account?.memberID,!!account?.locked,state.assistantAI,state.assistantCloud,state.rememberChat,
+        firstMember??account?.memberID,!!account?.locked,state.assistantAI,state.assistantCloud,state.rememberChat,
         state.learning,state.mikaAgent])
+    }
+    function initialMember(member){
+      const account=api.account?.()?.status
+      if(account&&!account.ready&&!account.locked&&!account.memberID&&owner===identity())owner=identity(member)
     }
     function mountChat(root,body){
       chatDialog=root
@@ -1885,7 +1889,7 @@
     }
     brand()
     return {brand,header,open,close,key,back,opinions,vote,flush,top:brain.top,profile,radar,knowledge,introduce,
-      minimize,endChat,resetChat,get chatOpen(){return visible()},
+      minimize,endChat,resetChat,initialMember,get chatOpen(){return visible()},
       get welcome(){return welcome},get active(){return !!layer||!!welcome}}
   }
   globalThis.NekoStudio={create}

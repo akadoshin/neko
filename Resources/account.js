@@ -382,6 +382,12 @@
             if(!checked||pendingSave||dirty)next=2800
             return result
           }
+          // A cold launch can open the assistant before this profile's first status arrives.
+          // An explicit link, switch, unlock or recovery must never adopt an existing chat.
+          if(action==='status'&&!info.ready&&!info.locked&&result.linked===true&&
+            !result.locked&&typeof result.memberID==='string'&&result.memberID){
+            api.initialMember?.(result.memberID)
+          }
           notify({linked:result.linked===true,locked:result.locked===true,household:result.household===true,cleanupPending:result.cleanupPending===true,
             sources:result.sources||[],memberID:result.memberID,updated:result.updated||0,ready:true})
           if(action==='cleanupKeys'){
