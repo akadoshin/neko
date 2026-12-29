@@ -86,7 +86,7 @@
         resize.observe(el)
       }
     }
-    function push({name,avatar,color,text,type,mine,reply,id,key}){
+    function push({name,avatar,color,text,type,mine,reply,id,key,returned,resumed,paused}){
       const reaction=type==='reaction'
       if(document.hidden||reaction&&!types.includes(text))return
       const label=mine?t('Tú','You'):name||t('En la sala','In the room')
@@ -113,7 +113,8 @@
         if(reply)tile.append(make('reply','span',t('A tu mensaje','To your message')))
         tile.setAttribute('aria-label',by.textContent+' · '+names[types.indexOf(text)]+(reply?t(' a tu mensaje',' to your message'):''))
       }else{
-        const copy=type==='chat'?text:type==='again'?t('¿Repetimos 10 s?','Replay 10 seconds?'):
+        const copy=returned?(resumed?t('Ya volví · Reanudamos','I’m back · Playing again'):t('Ya volví','I’m back')):
+          type==='away'&&paused?t('Ya vuelvo · En pausa','Be right back · Paused'):type==='chat'?text:type==='again'?t('¿Repetimos 10 s?','Replay 10 seconds?'):
           type==='scene'?t('Marcó esta escena','Marked this scene'):t('Ya vuelvo','Be right back')
         if(!copy)return
         const portrait=Number.isInteger(avatar)&&globalThis.NekoAvatars?.draw(avatar,color,43,true)
@@ -150,13 +151,139 @@
     }}
   }
 
+  // Sheets belong to the dock and stay within its usable area, including
+  // when a software keyboard shortens the room in landscape.
+  globalThis.NekoWatchMenu=({panel,options,phrases,more,quick,t,button})=>{
+    let view
+    function close(restore=false){
+      if(!view)return false
+      const {sheet,control,events}=view
+      view=null
+      events.abort()
+      sheet.remove()
+      control.setAttribute('aria-expanded','false')
+      if(restore)control.focus({preventScroll:true})
+      return true
+    }
+    for(const control of [more,quick])control.setAttribute('aria-expanded','false')
+    function toggle(control,items){
+      const previous=view?.control
+      close()
+      if(previous===control)return
+      const events=new AbortController(),sheet=make('sheet')
+      view={events,sheet,control}
+      const {signal}=events
+      const header=make('sheetHead')
+      header.append(make('sheetName','strong',control.getAttribute('aria-label')),
+        button('close',t('Cerrar','Close'),()=>close(true)))
+      sheet.setAttribute('role','group')
+      sheet.setAttribute('aria-label',control.getAttribute('aria-label'))
+      control.setAttribute('aria-expanded','true')
+      sheet.append(header,items)
+      sheet.classList.toggle('nwm-bottom',control===quick)
+      panel.append(sheet)
+      const outside=e=>{if(!sheet.contains(e.target)&&!control.contains(e.target))close()}
+      document.addEventListener('pointerdown',outside,{capture:true,signal})
+      document.addEventListener('focusin',outside,{capture:true,signal})
+      sheet.onkeydown=e=>{
+        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
+        if(['ArrowUp','ArrowDown'].includes(e.key)){
+          e.preventDefault()
+          const buttons=[...items.querySelectorAll('button:not([hidden]):enabled')]
+          const index=buttons.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)
+          buttons[(index+buttons.length)%buttons.length]?.focus()
+        }
+      }
+      items.onclick=e=>{
+        const b=e.target.closest('button')
+        if(b&&!b.hasAttribute('aria-pressed'))close(document.activeElement===b)
+      }
+      items.querySelector('button:not([hidden]):enabled')?.focus({preventScroll:true})
+    }
+    return {close,toggle}
+  }
+
   globalThis.NekoWatchMessages=({s,api,node,button,t,names,sticker,clock,post,show})=>{
-    const {chat,panel,log,greeting,update}=s.ui
+    const {chat,panel,log,greeting,update,field,form}=s.ui
     const feed=NekoWatchFloats({api,open:show})
     const entries=new Map(),unread=new Set()
     let arrival,picker,turn,received,initial=true
     const folded=()=>!s.expanded||document.body.classList.contains('mini')
     const from=id=>s.room.members.find(m=>m.id===id)
+    let selected,highlightTimer
+    const draft=make('draft')
+    const preview=make('preview','span')
+    const cancel=button('close',t('Cancelar respuesta','Cancel reply'),()=>{
+      cancelReply()
+      field.focus({preventScroll:true})
+    })
+    draft.hidden=true
+    draft.append(api.icon('reply',18),preview,cancel)
+    form.before(draft)
+    function describe(m){
+      if(m.type==='reaction')return names[types.indexOf(m.text)]
+      if(m.returned)return t('Ya volví','I’m back')
+      if(m.type==='away')return t('Ya vuelvo','Be right back')
+      if(m.type==='again')return t('¿Repetimos 10 s?','Replay 10 s?')
+      if(m.type==='scene')return t('Escena','Scene')+' · '+clock(m.at)
+      return m.text
+    }
+    function cancelReply(){
+      if(!selected)return false
+      selected=null
+      draft.hidden=true
+      preview.replaceChildren()
+      return true
+    }
+    function reply(entry){
+      if(!s.room.features?.reply||!entries.has(entry.key))return
+      close()
+      const m=entry.message
+      selected=m.key
+      preview.replaceChildren(make('recipient','bdi',t('Para ','To ')+m.name),make('snippet','bdi',describe(m)))
+      const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-15
+      draft.hidden=false
+      if(atEnd)log.scrollTop=log.scrollHeight
+      field.focus({preventScroll:true})
+    }
+    function link(entry){
+      const {quote,message}=entry
+      const original=entries.get(message.replyTo)
+      if(!original){
+        quote.disabled=true
+        quote.removeAttribute('aria-label')
+        delete quote.dataset.linked
+        quote.replaceChildren(make('snippet','span',t('Mensaje no disponible','Message unavailable')))
+        return
+      }
+      const source=original.message
+      quote.disabled=false
+      if(quote.dataset.linked&&quote.childElementCount>1)return
+      quote.dataset.linked='yes'
+      quote.setAttribute('aria-label',t('Ver mensaje original','View original message')+' · '+source.name+' · '+describe(source))
+      const caption=make('preview','span')
+      caption.append(make('recipient','bdi',source.name),make('snippet','bdi',describe(source)))
+      quote.replaceChildren(api.icon('reply',16),caption)
+    }
+    function latest(newMessages){
+      const text=newMessages?t('Mensajes nuevos','New messages'):t('Volver al final','Back to latest')
+      update.querySelector('span').textContent=text
+      update.setAttribute('aria-label',text)
+      update.hidden=false
+    }
+    function jumpTo(key){
+      const target=entries.get(key)?.row
+      if(!target)return
+      if(update.hidden&&target.offsetTop+target.offsetHeight<log.lastElementChild.offsetTop)latest(false)
+      log.scrollTop+=target.getBoundingClientRect().top-log.getBoundingClientRect().top-(log.clientHeight-target.offsetHeight)/2
+      if(log.scrollTop+log.clientHeight>=log.scrollHeight-10)update.hidden=true
+      log.querySelector('.nwm-highlight')?.classList.remove('nwm-highlight')
+      target.classList.add('nwm-highlight')
+      target.tabIndex=-1
+      target.focus({preventScroll:true})
+      clearTimeout(highlightTimer)
+      highlightTimer=setTimeout(()=>target.classList.remove('nwm-highlight'),1500)
+    }
     function badge(){
       clearTimeout(arrival)
       if(!unread.size){
@@ -171,7 +298,7 @@
       arrival=setTimeout(()=>chat.classList.remove('njw-arrival'),5000)
     }
     function signal(key){
-      if(!folded()){update.hidden=false;return}
+      if(!folded()){latest(true);return}
       unread.add(key)
     }
     function close(restore=false){
@@ -204,6 +331,11 @@
       const exit=button('close',t('Cerrar reacciones','Close reactions'),()=>close(true))
       const title=make('pickTitle','strong',t('Reaccionar','React'))
       list.append(title,exit,keys)
+      if(s.room.features?.reply){
+        const answer=button('reply',t('Responder','Reply'),()=>reply(entry),true)
+        answer.className='nwm-answer'
+        list.append(answer)
+      }
       for(const [i,value] of types.entries()){
         const selected=value===entry.selected
         const option=button('',selected?t('Quitar ','Remove ')+names[i]:names[i],()=>react(entry,value))
@@ -214,7 +346,12 @@
       }
       list.onkeydown=e=>{
         if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);return}
-        if(e.key==='Tab'){close(true);return}
+        if(e.key==='Tab'){
+          const buttons=[...list.querySelectorAll('button')]
+          const next=buttons.indexOf(e.target)+(e.shiftKey?-1:1)
+          if(!buttons[next]){e.preventDefault();close(true)}
+          return
+        }
         const index=[...keys.children].indexOf(e.target)
         const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6,Home:-index,End:types.length-index-1}[e.key]
         if(step==null||index<0)return
@@ -246,7 +383,8 @@
       const signature=reactions.map(x=>x.id+'='+x.text).join(',')
       if(entry.signature===signature)return
       if(!entry.trigger){
-        const trigger=button('heart',t('Reaccionar al mensaje de ','React to message from ')+m.name,()=>choose(entry))
+        const action=s.room.features?.reply?t('Reaccionar o responder a ','React or reply to '):t('Reaccionar al mensaje de ','React to message from ')
+        const trigger=button('heart',action+m.name,()=>choose(entry))
         trigger.className='nwm-add'
         trigger.append(api.icon('plus',12))
         trigger.setAttribute('aria-expanded','false')
@@ -287,11 +425,37 @@
     }
     function append(m,mine){
       const row=node('div','line'),tag=node('span','by'),content=make('content')
-      const entry={key:m.key,row,content,tag}
+      const entry={key:m.key,row,content,tag,message:m}
+      row.dataset.key=m.key
+      if(s.room.features?.reply){
+        // A horizontal gesture must not steal vertical scrolling or activate
+        // a scene seek on release. The same action is keyboard-accessible.
+        let start,swiped=false
+        row.addEventListener('touchstart',e=>{
+          swiped=false
+          start=e.touches.length===1&&!e.target.closest('button')?e.touches[0]:null
+        },{passive:true})
+        row.addEventListener('touchmove',e=>{
+          if(!start)return
+          const dx=e.touches[0].clientX-start.clientX,dy=e.touches[0].clientY-start.clientY
+          if(e.touches.length>1||Math.abs(dy)>22){start=null;swiped=false}
+          else swiped=(mine?-dx:dx)>52
+          row.classList.toggle('nwm-pull',swiped)
+        },{passive:true})
+        const stop=()=>{row.classList.remove('nwm-pull');swiped=false;start=null}
+        row.addEventListener('touchend',()=>{if(swiped)reply(entry);stop()})
+        row.addEventListener('touchcancel',stop)
+      }
       const author=node('bdi','',mine?t('Tú','You'):m.name)
       if(mine){author.title=m.name;row.classList.add('njw-mine')}
       tag.append(author,node('time','',clock(m.at)))
       row.append(tag,content)
+      if(m.replyTo){
+        const quote=button('',t('Ver mensaje original','View original message'),()=>jumpTo(m.replyTo))
+        quote.className='nwm-quote'
+        entry.quote=quote
+        content.before(quote)
+      }
       if(m.type==='reaction'){
         const image=sticker(m.text),stamp=node('span','stamp')
         image.setAttribute('role','img')
@@ -299,8 +463,14 @@
         image.removeAttribute('aria-hidden')
         stamp.append(image)
         content.append(stamp)
-      }else if(m.type==='chat'||m.type==='away'){
-        const line=node('p','',m.type==='chat'?m.text:t('Ya vuelvo','Be right back'))
+      }else if(m.type==='away'||m.returned){
+        const notice=make('break','span')
+        const action=m.returned?(m.resumed?t('Volví · Reanudamos','Back · Playing again'):t('Ya volví','I’m back')):
+          m.paused?t('Ya vuelvo · En pausa','Be right back · Paused'):t('Ya vuelvo','Be right back')
+        notice.append(NekoWatchBreakArt(m.returned?'wave':'tea',68),make('word','span',action))
+        content.append(notice)
+      }else if(m.type==='chat'){
+        const line=node('p','',m.text)
         line.dir='auto'
         content.append(line)
       }else{
@@ -318,13 +488,17 @@
       const messages=r.messages||[]
       if(messages===received&&turn===r.turn)return
       if(turn&&turn!==r.turn){
-        close();feed.clear()
+        close();feed.clear();cancelReply()
       }
       turn=r.turn
       const tail=log.scrollTop+log.clientHeight>=log.scrollHeight-15
       const pending=unread.size
       const keys=new Set(messages.map(m=>m.key))
       feed.retain(keys)
+      if(selected&&!keys.has(selected)){
+        cancelReply()
+        if(field.value)api.notice(t('El mensaje original ya no está. Tu texto sigue aquí.','The original is no longer available. Your draft is still here.'))
+      }
       for(const [key,entry] of entries){
         if(keys.has(key))continue
         if(picker&&picker.trigger===entry.trigger)close()
@@ -336,7 +510,7 @@
         const prior=!!m.turn&&m.turn!==turn,mine=m.id===r.me
         let entry=entries.get(m.key)
         if(!entry){
-          if(!prior&&!mine&&!s.companion&&m.at>(s.pulse?.seconds??r.seconds)+1.5){deferred=true;continue}
+          if(!prior&&!mine&&!s.companion&&m.type!=='away'&&!m.returned&&m.at>(s.pulse?.seconds??r.seconds)+1.5){deferred=true;continue}
           greeting.remove()
           entry=append(m,mine)
           if(!prior&&!initial){
@@ -357,6 +531,7 @@
         }
         if(r.features?.react)reactions(entry,m)
       }
+      for(const entry of entries.values())if(entry.quote)link(entry)
       if(pending!==unread.size)badge()
       if(!entries.size&&!greeting.parentNode)log.append(greeting)
       if(follow)log.scrollTop=log.scrollHeight
@@ -370,8 +545,8 @@
         update.hidden=true
       }
     }
-    return {render,expanded,mute(){if(s.muted)feed.clear()},destroy(){
-      close();clearTimeout(arrival);feed.destroy();entries.clear()
+    return {render,expanded,cancelReply,replyTo:()=>selected,mute(){if(s.muted)feed.clear()},destroy(){
+      close();cancelReply();clearTimeout(arrival);clearTimeout(highlightTimer);feed.destroy();entries.clear()
     }}
   }
 })()

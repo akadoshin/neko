@@ -345,7 +345,7 @@ test('Group messages remain ephemeral and episode changes require unanimous vote
 test('Ready players count down once with a shared deadline, independent of response cadence',t=>{
   const {a,b,c,advance,start,join,poll,control}=fixture(t)
   const room=start('group',[b,c],true)
-  assert.deepEqual(room.features,{change:true,react:true,countdown:true})
+  assert.deepEqual(room.features,{change:true,react:true,countdown:true,breaks:true,reply:true})
   assert.deepEqual(room.members.map(m=>m.avatar),[0,1,2])
   assert.equal(room.holding,'alone')
   join(b);join(c);poll(a);poll(b)
@@ -547,4 +547,240 @@ test('A TV on another device prevents an incompatible title from evicting the gu
   assert.equal(call(a,'vote',{yes:true,next:{...series,number:'4'}}).error,'receiver_busy')
   poll(b,{casting:false})
   assert.notEqual(request(a,'change',other).turn,turn)
+})
+
+test('A break pauses everyone, excludes the gap, and resumes once on the owner’s explicit return',t=>{
+  const {a,b,c,start,join,poll,request,control,call,advance,context}=fixture(t)
+  start('group');join(b);poll();poll(b);control('play')
+  advance(2100)
+  const before=poll(a,{since:0})
+  const paused=request(b,'control',{action:'away'})
+  const message=paused.messages.at(-1)
+  assert.equal(message.type,'away')
+  assert.equal(message.paused,true)
+  const key=message.key
+  const state=poll(a,{since:before.seq})
+  assert.equal(state.base,undefined)
+  assert.equal(state.paused,true)
+  assert.deepEqual(state.members[1].break,{key,paused:true,canResume:true})
+  assert.equal(state.members[1].away,false)
+  const tick=poll(a,{since:state.seq})
+  assert.equal(tick.base,state.seq)
+  assert.equal(tick.members,undefined)
+  assert.equal(call(c,'control',{action:'back',key,resume:true}).status,404)
+  assert.equal(call(a,'control',{action:'back',key,resume:true}).error,'break_unavailable')
+  assert.equal(call(b,'control',{action:'back',key,resume:'yes'}).status,400)
+  assert.equal(call(b,'control',{action:'back',key:uuid(),resume:true}).error,'break_unavailable')
+  advance(4500)
+  const waiting=poll(a)
+  assert.equal(waiting.seconds,before.seconds)
+  assert.deepEqual(waiting.progress.intervals,before.progress.intervals)
+  const returning={action:'back',key,resume:true,language:'en'}
+  const returned=request(b,'control',returning)
+  assert.equal(returned.members[1].break,undefined)
+  assert.equal(returned.paused,false)
+  assert.equal(returned.seconds,before.seconds)
+  assert.equal(returned.revision,paused.revision+1)
+  assert.equal(returned.messages.at(-1).returned,true)
+  assert.equal(returned.messages.at(-1).text,'I’m back')
+  assert.equal(returned.messages.at(-1).resumed,true)
+  assert.equal(call(b,'control',returning).status,409)
+  advance(1000)
+  const live=poll(a)
+  assert.equal(live.seconds,before.seconds+1)
+  assert.equal(live.messages.length,2)
+  assert.deepEqual(live.progress.intervals,[[10,before.seconds+1]])
+  assert.doesNotMatch(context(a).storage.sql.exec('SELECT body FROM watch_rooms')[0].body,new RegExp(key+'|resumed|returned|break|I’m back'))
+})
+
+test('A sofa companion can announce a break and return without controlling playback',t=>{
+  const {a,b,start,join,poll,request,control,advance}=fixture(t)
+  start();join(b);poll()
+  const live=control('play')
+  const away=request(b,'chat',{type:'away',paused:true,canResume:true})
+  const key=away.messages[0].key
+  assert.deepEqual(away.members[1].break,{key,paused:false,canResume:false})
+  assert.equal(away.revision,live.revision)
+  assert.equal(away.paused,false)
+  advance(1250)
+  assert.equal(poll().seconds,11.25)
+  const returned=request(b,'control',{action:'back',key,resume:true})
+  assert.equal(returned.revision,live.revision)
+  assert.equal(returned.paused,false)
+  assert.equal(returned.messages.at(-1).text,'Ya volví')
+  assert.equal(returned.messages.at(-1).resumed,false)
+  const pause=control('pause')
+  advance(310)
+  const again=request(b,'chat',{type:'away'})
+  assert.equal(again.paused,true)
+  assert.equal(again.revision,pause.revision)
+  const notice=request(b,'control',{action:'back',key:again.members[1].break.key,resume:true})
+  assert.equal(notice.paused,true)
+  assert.equal(notice.revision,pause.revision)
+  const old=control('away')
+  assert.equal(old.messages.at(-1).paused,false)
+  assert.equal(old.members[0].break.canResume,false)
+  assert.equal(control('back',{key:old.members[0].break.key,resume:true}).paused,true)
+  control('play')
+  const stop=request(b,'control',{action:'away'})
+  assert.equal(stop.members[1].break.canResume,true)
+  assert.equal(request(b,'control',{action:'back',key:stop.members[1].break.key,resume:false}).paused,true)
+  assert.equal(poll(a).messages.at(-1).resumed,false)
+})
+
+for(const reason of ['seek','pause','rate','play then pause','other break','switch device','buffering','disconnected','end','edition']){
+  test('A stale return cannot resume after '+reason,t=>{
+    const {a,b,start,join,poll,control,request,call,advance}=fixture(t)
+    start('group');join(b);poll();poll(b);control('play')
+    if(reason==='end')control('seek',{seconds:299})
+    const held=control('away'),key=held.members[0].break.key
+    assert.ok(held.members[0].break.canResume)
+    switch(reason){
+      case 'seek': request(b,'control',{action:'seek',seconds:70});break
+      case 'pause': request(b,'control',{action:'pause'});break
+      case 'rate': request(b,'control',{action:'rate',speed:1.25});break
+      case 'play then pause':
+        request(b,'control',{action:'play'})
+        request(b,'control',{action:'pause'});break
+      case 'other break':{
+        const other=request(b,'chat',{type:'away'})
+        assert.equal(other.members[0].break.canResume,false)
+        assert.equal(other.members[1].break.canResume,false)
+        request(b,'control',{action:'back',key:other.members[1].break.key,resume:true})
+        break
+      }
+      case 'switch device':
+        advance(5000);poll(a);advance(3500)
+        request(b,'join',{device:uuid()});break
+      case 'buffering':poll(b,{waiting:true});break
+      case 'disconnected':
+        advance(5000);poll(a);advance(3500);poll(b);break
+      case 'end':poll(b,{ended:true});break
+      case 'edition':poll(b,{duration:700});break
+    }
+    const current=poll(a)
+    assert.equal(current.members[0].break.canResume,false)
+    const returned=control('back',{key,resume:true})
+    assert.equal(returned.paused,true)
+    assert.equal(returned.revision,current.revision)
+    assert.equal(returned.members[0].break,undefined)
+    assert.equal(returned.messages.at(-1).resumed,false)
+    assert.equal(call(a,'control',{action:'back',key,resume:true}).error,'break_unavailable')
+  })
+}
+
+test('Break notifications survive chat eviction but never expire into a resume, a restart or a new turn',t=>{
+  const {a,b,start,join,poll,control,request,call,advance,context,hibernate}=fixture(t)
+  start();join(b);poll();control('play')
+  const initial=control('away'),key=initial.members[0].break.key
+  const row=()=>context(a).storage.sql.exec('SELECT body FROM watch_rooms')[0].body
+  assert.doesNotMatch(row(),new RegExp(key+'|canResume|break'))
+  for(let i=0;i<50;i++){
+    advance(310);request(b,'chat',{type:'scene'});poll(a)
+  }
+  const old=poll()
+  assert.equal(old.messages.length,48)
+  assert.equal(old.members[0].break.key,key)
+  assert.ok(!old.messages.some(m=>m.key===key))
+  assert.doesNotMatch(row(),new RegExp(key+'|canResume|break'))
+  advance(295000);poll(a);advance(295000)
+  assert.equal(poll().members[0].break,undefined)
+  assert.equal(call(a,'control',{action:'back',key,resume:true}).error,'break_unavailable')
+  poll(b);control('play')
+  const again=control('away').members[0].break.key
+  hibernate()
+  assert.equal(poll().members[0].break,undefined)
+  assert.equal(call(a,'control',{action:'back',key:again,resume:true}).error,'break_unavailable')
+  poll(b);control('play')
+  const last=control('away').members[0].break.key
+  const next=request(a,'change',{item:{...series,number:'4'},seconds:0})
+  assert.equal(next.members[0].break,undefined)
+  assert.equal(call(a,'control',{turn:next.turn,action:'back',key:last,resume:true}).error,'break_unavailable')
+  assert.equal(call(a,'control',{action:'back',key:last,resume:true}).error,'episode_changed')
+})
+
+test('A reply references one visible message by key, never a copied body or forged identity',t=>{
+  const {a,b,c,start,join,poll,call,request,advance,context,hibernate}=fixture(t)
+  start('group',[b,c]);join(b);join(c)
+  const target=request(b,'chat',{type:'chat',text:'A line just for this room'}).messages[0]
+  const reply={type:'chat',replyTo:target.key,text:'Right here',id:b,name:'Fake',returned:true,resumed:true}
+  assert.equal(call(a,'chat',{...reply,replyTo:uuid()}).error,'reply_unavailable')
+  assert.equal(call(a,'chat',{...reply,replyTo:{key:target.key}}).status,400)
+  assert.equal(call(a,'chat',{...reply,type:'scene'}).status,400)
+  const prior=poll(c,{since:0})
+  const result=request(a,'chat',reply).messages[1]
+  assert.equal(result.id,a)
+  assert.equal(result.replyTo,target.key)
+  assert.equal(result.text,reply.text)
+  assert.equal(result.returned,undefined)
+  assert.doesNotMatch(JSON.stringify(result),/A line just for this room|Fake/)
+  const refreshed=poll(c,{since:prior.seq})
+  assert.equal(refreshed.base,undefined)
+  assert.equal(refreshed.messages[1].replyTo,target.key)
+  request(b,'leave')
+  const after=poll(c)
+  assert.equal(after.messages.length,1)
+  assert.doesNotMatch(JSON.stringify(after),/A line just for this room/)
+  advance(310)
+  assert.equal(call(c,'chat',reply).error,'reply_unavailable')
+  const saved=context(a).storage.sql.exec('SELECT body FROM watch_rooms')[0].body
+  assert.doesNotMatch(saved,/Right here|A line just for this room|replyTo/)
+  hibernate()
+  assert.deepEqual(poll(c).messages,[])
+})
+
+test('A reply cannot reference an expired, evicted or legacy-hidden message',t=>{
+  const {a,b,c,start,join,call,request,poll,advance}=fixture(t)
+  start('group',[b,c]);join(b,true,true);join(c)
+  const key=request(a,'chat',{type:'scene'}).messages[0].key
+  const {turn}=request(a,'change',{item:{...series,number:'4'},seconds:0})
+  const reply={type:'chat',text:'Remember?',replyTo:key,turn}
+  assert.equal(call(c,'chat',reply).error,'reply_unavailable')
+  assert.equal(request(b,'chat',reply).messages[1].replyTo,key)
+  for(let i=0;i<48;i++){
+    advance(310);request(a,'chat',{type:'scene',turn})
+  }
+  assert.equal(call(b,'chat',reply).error,'reply_unavailable')
+  const last=poll(b,{turn}).messages.at(-1).key
+  // Keep the room live independently of chat expiry.
+  advance(300000);poll(a,{turn});advance(300000)
+  assert.equal(call(b,'chat',{...reply,replyTo:last}).error,'reply_unavailable')
+})
+
+test('Replayed sequences never duplicate a notice, grant another return or resume another break',t=>{
+  const {a,b,start,join,poll,call,control}=fixture(t)
+  start();join(b);poll();control('play')
+  const first=control('away',{seq:100})
+  const key=first.members[0].break.key
+  const replay=control('away',{seq:100})
+  assert.deepEqual(replay.messages,first.messages)
+  assert.equal(replay.members[0].break.key,key)
+  assert.equal(replay.revision,first.revision)
+  const answer=control('back',{key,resume:true,seq:101})
+  const replayed=control('back',{key,resume:true,seq:101})
+  assert.deepEqual(replayed.messages,answer.messages)
+  assert.equal(replayed.revision,answer.revision)
+  const second=control('away',{seq:102})
+  assert.notEqual(second.members[0].break.key,key)
+  assert.equal(call(a,'control',{action:'back',key,resume:true,seq:103}).error,'break_unavailable')
+  assert.equal(poll(b).paused,true)
+  assert.ok(control('back',{key:second.members[0].break.key,resume:true,seq:104}).messages.at(-1).resumed)
+})
+
+test('Returning during an intro cannot start playback early or bypass the countdown',t=>{
+  const {a,b,start,join,poll,control,advance}=fixture(t)
+  start('group',[b],true);join(b);poll();poll(b)
+  advance(700)
+  const waiting=control('away')
+  const {key,canResume}=waiting.members[0].break
+  assert.equal(canResume,false)
+  advance(3200)
+  const returned=control('back',{key,resume:true})
+  assert.equal(returned.paused,true)
+  assert.equal(returned.seconds,10)
+  assert.equal(returned.holding,'')
+  const next=control('play')
+  assert.equal(next.holding,'countdown')
+  assert.equal(next.countdownMs,3000)
+  assert.equal(poll(a).progress,null)
 })

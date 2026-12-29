@@ -431,6 +431,13 @@
             api.notice(t('Para cambiar de título, vuelvan de la TV al reproductor de Neko.','Switch back from TV to Neko to change titles.'))
             return
           }
+          if(['break_unavailable','reply_unavailable'].includes(result?.error)){
+            api.notice(result.error==='reply_unavailable'?t('Ese mensaje ya no está en el chat. Conservé tu texto.','That message expired. Your draft is still here.'):
+              t('El aviso ya terminó.','That break has already ended.'))
+            delete r.seq
+            nudge(s,0)
+            return
+          }
           if(result?.error==='episode_changed'){nudge(s,0);return}
           if(result?.error==='bad_watch'||result?.error==='rate_limited'){fail(result);return}
           s.offline=true
@@ -579,7 +586,7 @@
       phase.setAttribute('aria-live','polite')
       status.append(phase,timer)
       body.id='njw-room-controls'
-      const play=button('play',t('Reproducir','Play'),()=>post(s,'control',{action:s.room.paused?'play':'pause'}))
+      const play=button('play',t('Reproducir','Play'),()=>s.breaks.returning()?s.breaks.open(play):post(s,'control',{action:s.room.paused?'play':'pause'}))
       const chat=button('duo',t('Abrir chat y controles','Open chat and controls'),()=>expand(s,!s.expanded))
       chat.setAttribute('aria-controls',body.id)
       play.className='njw-play'
@@ -683,7 +690,7 @@
       },true)
       const mute=button('eye',t('Ocultar mensajes y reacciones flotantes','Hide floating messages and reactions'),()=>{
         s.muted=!s.muted;s.messages.mute()
-        mute.replaceChildren(api.icon(s.muted?'eyeOff':'eye',20))
+        mute.firstChild.replaceWith(api.icon(s.muted?'eyeOff':'eye',20))
         mute.setAttribute('aria-pressed',String(!s.muted))
         mute.title=s.muted?t('Mostrar mensajes y reacciones flotantes','Show floating messages and reactions'):t('Ocultar mensajes y reacciones flotantes','Hide floating messages and reactions')
         mute.setAttribute('aria-label',mute.title)
@@ -695,18 +702,25 @@
       })
       const seek=button('back10',t('Pedir repetir diez segundos','Ask to replay ten seconds'),()=>post(s,'chat',{type:'again'}))
       const scene=button('bookmark',t('Marcar escena en el chat','Mark this scene in chat'),()=>post(s,'chat',{type:'scene'}))
-      const away=button('pause',t('Pausar y avisar que vuelvo','Pause and tell everyone I’ll be right back'),()=>post(s,'control',{action:'away'}))
-      for(const [control,label] of [[away,t('Ya vuelvo','Be back')],[seek,t('Repetir','Replay')],
-        [scene,t('Marcar','Mark')],[mute,t('Efectos','Effects')],[credit,t('Historial','History')]]){
+      const away=button('',t('Ya vuelvo','Be right back'))
+      const more=button('more',t('Más opciones de sala','More room options'),()=>menu.toggle(more,options))
+      more.className='njw-more'
+      const options=node('div','options')
+      for(const [control,label] of [[away,t('Ya vuelvo','Be right back')],[seek,t('Repetir','Replay')],
+        [scene,t('Marcar','Mark')],[more,t('Más','More')]]){
         control.dataset.caption=label
         actions.append(control)
+      }
+      for(const [control,label] of [[mute,t('Avisos flotantes','Floating messages')],[credit,t('Guardar mi progreso','Save my progress')]]){
+        control.append(node('span','',label))
+        options.append(control)
       }
       if(!s.companion&&api.checkIn){
         const check=button('duoSleepy',t('Avisos de sueño','Sleep check-ins'),()=>api.checkIn.settings())
         check.className='njw-check-in'
-        check.dataset.caption=t('Sueño','Sleep')
+        check.append(node('span','',t('Avisos de sueño','Sleep check-ins')))
         check.setAttribute('aria-haspopup','dialog')
-        actions.append(check)
+        options.append(check)
       }
       mute.setAttribute('aria-pressed','true')
       const remote=node('div','remote'),slider=node('input'),elapsed=node('span'),total=node('span')
@@ -729,21 +743,61 @@
       field.maxLength=240;field.autocomplete='off';field.placeholder=t('Escribe al grupo…','Message the room…')
       field.enterKeyHint='send'
       field.setAttribute('aria-label',field.placeholder)
-      const send=button('right',t('Enviar','Send'),null)
+      const quick=button('bolt',t('Frases rápidas','Quick phrases'),()=>menu.toggle(quick,phrases))
+      quick.className='njw-quick'
+      const phrases=node('div','phrases')
+      for(const [image,es,en] of [
+        ['duoWow','¿Viste eso?','Did you see that?'],['duoLaugh','¡No puedo con esto!','I can’t stop laughing!'],
+        ['duoHeart','Me encanta ver esto contigo','I love watching this with you'],
+        ['duoHug','¿Vemos otro?','One more episode?'],['duoSleepy','¿Lo dejamos aquí?','Call it a night?']
+      ]){
+        const text=t(es,en)
+        phrases.append(button(image,text,()=>{
+          const result=[field.value.trim(),text].filter(Boolean).join(' ')
+          if(result.length>field.maxLength){api.notice(t('No cabe la frase completa.','The full phrase won’t fit.'));return}
+          menu.close()
+          field.value=result
+          field.oninput()
+          field.focus({preventScroll:true})
+          field.setSelectionRange(result.length,result.length)
+        },true))
+      }
+      const menu=NekoWatchMenu({panel,options,phrases,more,quick,t,button})
+      const send=button('sendChat',t('Enviar','Send'),null)
+      send.className='njw-send'
+      const length=node('span','remaining')
+      length.hidden=true
       send.type='submit';send.onclick=null
       send.disabled=true
-      field.oninput=()=>{send.disabled=!field.value.trim()}
-      form.append(field,send)
+      let sending=false
+      field.oninput=()=>{
+        length.hidden=field.value.length<200
+        length.textContent=String(field.maxLength-field.value.length)
+        send.disabled=sending||!field.value.trim()
+      }
+      // Keep the keyboard anchored until the tap lands. Blurring on pointerdown
+      // can move the composer out from under the pointer in WebKit.
+      form.onpointerdown=e=>{
+        if(e.button===0&&document.activeElement===field&&e.target.closest('button'))e.preventDefault()
+      }
+      form.append(quick,field,length,send)
       form.onsubmit=async e=>{
         e.preventDefault()
-        const text=field.value.trim()
-        if(!text||!validSession(s)||send.disabled)return
-        send.disabled=true
+        const text=field.value.trim(),replyTo=s.messages.replyTo()
+        if(!text||!validSession(s)||send.disabled||sending)return
+        sending=true
+        field.oninput()
+        form.setAttribute('aria-busy','true')
         try{
-          const delivered=await post(s,'chat',{type:'chat',text})
-          if(delivered&&field.value.trim()===text)field.value=''
+          const delivered=await post(s,'chat',{type:'chat',text,...(replyTo?{replyTo}:{})})
+          if(delivered&&field.value.trim()===text&&replyTo===s.messages.replyTo())field.value=''
+          if(delivered&&replyTo===s.messages.replyTo())s.messages.cancelReply()
           if(!delivered&&validSession(s)&&s.offline)retry()
-        }finally{send.disabled=!field.value.trim()}
+        }finally{
+          sending=false
+          form.removeAttribute('aria-busy')
+          field.oninput()
+        }
       }
       log.setAttribute('role','log')
       log.setAttribute('aria-label',t('Chat temporal','Temporary chat'))
@@ -754,15 +808,20 @@
       reason.hidden=true
       const update=button('down',t('Mensajes nuevos','New messages'),()=>{
         const focused=document.activeElement===update
-        log.scrollTop=log.scrollHeight;update.hidden=true
+        update.hidden=true;log.scrollTop=log.scrollHeight
         if(focused)field.focus({preventScroll:true})
       },true)
+      update.className='njw-latest'
       log.onscroll=()=>{if(log.scrollTop+log.clientHeight>=log.scrollHeight-10)update.hidden=true}
       update.hidden=true
-      body.append(title,roster)
+      const heading=node('div','heading'),identity=node('div','identity')
+      identity.append(title,roster)
+      heading.append(identity)
+      body.append(heading)
       if(s.companion)body.append(remote)
       const choices=node('div','choices-row')
-      choices.append(vote,pick)
+      choices.append(vote)
+      options.prepend(pick)
       body.append(actions,choices,reason,log,update,reactionBar,form)
       panel.append(bar,body)
       panel.setAttribute('aria-label',t('Sala compartida','Shared room'))
@@ -770,6 +829,7 @@
         e.stopPropagation()
         if(e.key==='Escape'&&!e.isComposing){
           e.preventDefault()
+          if(menu.close(true)||s.messages.cancelReply())return
           if(document.activeElement===field&&panel.classList.contains('njw-typing')){field.blur();return}
           expand(s,false);chat.focus({preventScroll:true})
         }
@@ -791,17 +851,19 @@
       for(const event of ['pointerenter','pointermove','pointerdown','focusin','keydown','focusout','pointerleave'])
         panel.addEventListener(event,wake)
       const playback=on=>{if(on!==playing){playing=on;wake()}}
-      const ui={panel,play,chat,wake,playback,stage,pick,move,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,reason,update,field,
+      const ui={panel,play,chat,wake,playback,stage,pick,move,menu,form,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,reason,update,field,
         slider,total,preview,cleanup:()=>{
         window.removeEventListener('resize',resize)
         window.removeEventListener('neko-mini',changedSize)
         window.visualViewport?.removeEventListener('resize',resize)
         window.visualViewport?.removeEventListener('scroll',resize)
         clearTimeout(idleTimer)
-        stage.destroy();s.messages.destroy()
+        document.body.style.removeProperty('--njw-visible')
+        menu.close();s.breaks.destroy();stage.destroy();s.messages.destroy()
         panel.remove()
       }}
       s.ui=ui
+      s.breaks=NekoWatchBreak({s,api,t,post,clock,trigger:away,button})
       s.messages=NekoWatchMessages({s,api,node,button,t,types,names,sticker,clock,post,show})
       document.body.append(panel)
       expand(s,s.expanded)
@@ -817,13 +879,17 @@
       document.body.classList.toggle('njw-expanded',open&&!s.companion)
       document.body.classList.toggle('njw-left',open&&!s.companion&&!!s.left)
       move.hidden=open&&(s.companion||innerWidth<740&&innerHeight>innerWidth)
-      panel.classList.toggle('njw-companion',s.companion)
+      panel.classList.toggle('njw-companion',!!s.companion)
       panel.style.left='';panel.style.top='';panel.style.right=''
       const viewport=window.visualViewport
-      const keyboard=open&&viewport&&document.activeElement===field?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0
+      const typing=open&&viewport&&document.activeElement===field&&Math.abs(viewport.scale-1)<.01
+      const keyboard=typing?Math.max(0,document.documentElement.clientHeight-viewport.height-viewport.offsetTop,innerHeight-viewport.height-viewport.offsetTop):0
       panel.style.setProperty('--njw-keyboard',keyboard+'px')
       panel.classList.toggle('njw-typing',keyboard>40)
-      if(keyboard>40)panel.style.setProperty('--njw-visible',viewport.height+'px')
+      // Use one measurement for both panes. The caption area at the bottom
+      // of the frame must remain visible when a quoted draft opens the keyboard.
+      if(keyboard>40)document.body.style.setProperty('--njw-visible',viewport.height+'px')
+      else document.body.style.removeProperty('--njw-visible')
       if(!open&&s.position){
         panel.style.right='auto'
         // The iPhone insets may themselves be max(env(...), ...), not pixels.
@@ -833,7 +899,7 @@
     }
     function expand(s,value){
       const u=s.ui
-      s.expanded=value;s.autoOpen=false;u.wake()
+      s.expanded=value;s.autoOpen=false;u.wake();u.menu.close()
       u.body.hidden=!value
       u.grip.tabIndex=value?-1:0
       if(value){
@@ -883,20 +949,31 @@
         u.title.replaceChildren(node('strong','',r.item.title))
         if(part(r.item))u.title.append(node('span','',part(r.item)))
       }
-      if(u.play.dataset.state!==String(r.paused)){
+      if((u.play.dataset.state!=='break'||!s.breaks.returning())&&u.play.dataset.state!==String(r.paused)){
         u.play.title=r.paused?t('Reproducir para todos','Play for everyone'):t('Pausar para todos','Pause for everyone')
         u.play.setAttribute('aria-label',u.play.title)
         u.play.replaceChildren(api.icon(r.paused?'play':'pause',20));u.play.dataset.state=String(r.paused)
       }
       u.play.disabled=s.offline||!r.duration||r.holding==='edition'||r.seconds>=r.duration
-      const roster=r.members.map(v=>[v.id,v.name,v.joined,v.away])
+      const roster=r.members.map(v=>[v.id,v.name,v.joined,v.away,v.avatar,v.break?.key])
       const signature=JSON.stringify(roster)
       if(s.roster!==signature){
         s.roster=signature
+        const partner=r.members.length===2&&r.members.find(v=>v.id!==r.me&&v.joined)
+        u.field.placeholder=partner&&partner.name.length<=12?
+          t('Mensaje para ','Message ')+partner.name+'…':r.members.length>2?t('Escribe al grupo…','Message the room…'):t('Escribe un mensaje…','Write a message…')
+        u.field.setAttribute('aria-label',u.field.placeholder)
         u.roster.replaceChildren(...r.members.map(v=>{
           const present=v.joined&&!v.away
-          const name=node('span',present?'present':'absent',v.name)
-          name.title=v.name+' · '+(present?t('En la sala','In the room'):v.joined?t('Reconectando','Reconnecting'):t('Invitación enviada','Invited'))
+          const name=node('span',present?'present':'absent')
+          const portrait=Number.isInteger(v.avatar)&&globalThis.NekoAvatars?.draw(v.avatar,v.color,24,true)
+          if(portrait){portrait.setAttribute('aria-hidden','true');name.append(portrait)}
+          name.append(node('bdi','',v.name))
+          if(v.break){
+            name.dataset.break='true'
+            name.append(NekoWatchBreakArt('cup',17))
+          }
+          name.title=v.name+' · '+(v.break?t('Vuelve pronto','Be right back'):present?t('En la sala','In the room'):v.joined?t('Reconectando','Reconnecting'):t('Invitación enviada','Invited'))
           name.setAttribute('aria-label',name.title)
           return name
         }))
@@ -921,6 +998,7 @@
       u.credit.setAttribute('aria-pressed',String(r.consent))
       u.credit.title=r.consent?t('Dejar de guardar mi avance','Stop saving my progress'):t('Guardar desde ahora','Save from now on')
       u.credit.setAttribute('aria-label',u.credit.title)
+      s.breaks.render()
       s.messages.render(r)
       // Preserve actionable connection guidance once the first chat hides the illustration.
       const explain=!u.greeting.parentNode&&(s.offline||!!reasons[r.holding])

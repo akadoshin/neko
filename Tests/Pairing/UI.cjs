@@ -36,7 +36,7 @@ async function page(browser,device,width,height){
   await p.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>')
   for(const file of ['Resources/app.css','Resources/journal.css','Resources/social.css','Resources/match-deck.css','Resources/presence.css',...(width<500?['iPhone/Web/phone.css','iPhone/Web/catalogMobile.css']:[])])await p.addStyleTag({content:read(file)})
   await p.evaluate(device=>{globalThis.nekoLanguage=device?'es':'en';globalThis.nekoPhone=!!device},device)
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','journal','account','devices','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watch','presence','match-catalog','match-deck','social','together'])await p.addScriptTag({content:read('Resources/'+file+'.js')})
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','journal','account','devices','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together'])await p.addScriptTag({content:read('Resources/'+file+'.js')})
   await p.evaluate(async(device)=>{
     globalThis.profileBook=JSON.parse((await bridge({action:'book'})).profileBook)
     globalThis.nekoSession='local'

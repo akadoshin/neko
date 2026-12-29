@@ -56,6 +56,26 @@ test('Worker accepts household and cross-account group members, isolates outside
     const updated=(await b.post('watch.poll',{room,turn})).state
     assert.deepEqual(updated.messages[0].reactions,[{id:a.id,text:'heart'}])
     assert.equal(updated.members[0].avatar,2)
+    assert.ok(updated.features.breaks&&updated.features.reply)
+    const replied=(await c.post('watch.chat',{room,turn,type:'chat',text:'That scene!',replyTo:key})).state
+    assert.equal(replied.messages.at(-1).replyTo,key)
+    await c.post('watch.control',play)
+    const paused=(await b.post('watch.control',{room,turn,action:'away'})).state
+    const owner=paused.members.find(v=>v.id===b.id)
+    assert.ok(paused.paused&&owner.break.canResume)
+    const back={room,turn,action:'back',key:owner.break.key,resume:true}
+    await a.post('watch.control',back,409)
+    const resumed=(await b.post('watch.control',back)).state
+    assert.equal(resumed.paused,false)
+    assert.equal(resumed.messages.at(-1).resumed,true)
+    assert.equal(resumed.members.find(v=>v.id===b.id).break,undefined)
+    const notice=(await a.post('watch.chat',{room,turn,type:'away'})).state
+    assert.equal(notice.paused,false)
+    assert.equal(notice.members[0].break.canResume,false)
+    await c.post('watch.control',{room,turn,action:'pause'})
+    const stopped=(await a.post('watch.control',{...back,key:notice.members[0].break.key})).state
+    assert.equal(stopped.paused,true)
+    assert.equal(stopped.messages.at(-1).resumed,false)
     const change={room,turn,item:{...item,slug:'another',number:'1'},seconds:0}
     await c.post('watch.change',change,400)
     const next=(await a.post('watch.change',change)).state

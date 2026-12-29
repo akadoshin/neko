@@ -27,11 +27,11 @@ async function play(browser,en,width){
     globalThis.nekoLanguage=en?'en':'es'
     globalThis.nekoPhone=mobile
   },{en,mobile})
-  for(const name of ['app','watch','watchStage','watchMessages','social','match-deck','presence','together']){
+  for(const name of ['app','watch','watchStage','watchMessages','watchBreak','social','match-deck','presence','together']){
     await page.addStyleTag({content:read('Resources/'+name+'.css')})
   }
   if(mobile)await page.addStyleTag({content:read('iPhone/Web/phone.css')})
-  for(const name of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watch','presence','match-catalog','match-deck','social','together']){
+  for(const name of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together']){
     await page.addScriptTag({content:read('Resources/'+name+'.js')})
   }
   await page.evaluate(en=>{

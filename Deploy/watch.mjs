@@ -3,7 +3,7 @@
 // Never persist connection channels or chat. After hibernation the clock freezes
 // at its last checkpoint until invited members come back.
 const minute=60000,day=1440*minute,timeout=8000,ttl=10*minute,introMs=3000
-const features=Object.freeze({change:true,react:true,countdown:true})
+const features=Object.freeze({change:true,react:true,countdown:true,breaks:true,reply:true})
 const rooms=new WeakSet(),uid=()=>crypto.randomUUID()
 const isID=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|www\.|wss?:/i.test(v)?v.trim():''
@@ -131,6 +131,28 @@ function blocked(r,now){
 function hold(r,now){
   return blocked(r,now)||(r.startAt>now?'countdown':'')
 }
+// A break belongs to this live member object only. Its return capability
+// never enters SQLite, and any later transport revision supersedes it.
+const breaks=new WeakMap()
+function activeBreak(m,now){
+  const current=breaks.get(m)
+  if(current?.expires>now)return current
+}
+function disableResume(r){
+  for(const v of r.members){
+    const current=breaks.get(v)
+    if(current)current.revision=null
+  }
+}
+function readyToResume(r,now){
+  return r.duration>r.seconds&&!r.intro&&!hold(r,now)&&!accepted(r).some(v=>v.ended)
+}
+function canResume(r,current,now){
+  return current.revision===r.revision&&r.paused&&readyToResume(r,now)
+}
+function visibleMessage(r,m,key,now){
+  return r.messages.find(msg=>msg.key===key&&msg.time>now-ttl&&(m.continuous||msg.turn===r.turn))
+}
 // The last ready decoder arms one absolute deadline. Polling must not move
 // it, and neither loading time nor the countdown should enter watch history.
 function arm(r,now){
@@ -187,6 +209,7 @@ function canReceive(r,item){
 function changeTurn(ctx,q,r,item,seconds){
   checkpoint(ctx,q,r)
   for(const v of r.members){
+    breaks.delete(v)
     // A skipped loading screen must not erase the last real viewing receipt
     // before slower devices can retrieve it.
     v.previous=v.consent?(progress(r,v)||v.previous||null):null
@@ -207,9 +230,10 @@ function view(ctx,r,m){
     revision:r.revision,seekRevision:m.seekRevision||0,holding:hold(r,ctx.now),
     progress:progress(r,m),previous:m.consent&&m.previous||null,next:r.next,
     members:r.members.map(v=>{
-      const profile=ctx.user(v.id)
+      const profile=ctx.user(v.id),current=activeBreak(v,ctx.now)
       return {id:v.id,name:profile?.name||'Neko',avatar:profile?.avatar,joined:!!v.device,ready:v.ready,
-        away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote}
+        away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote,
+        ...(current?{break:{key:current.key,paused:current.paused,canResume:canResume(r,current,ctx.now)}}:{})}
     }),
     // Older viewers treat every scene button and reaction as belonging to
     // the current episode. Never send them a previous episode's controls.
@@ -238,6 +262,7 @@ function response(ctx,r,m,p){
 function forget(ctx,q,r,m){
   expireInvites(ctx,r)
   if(m.id===r.host){destroy(ctx,q,r.id);return}
+  disableResume(r)
   r.members=r.members.filter(v=>v!==m)
   r.messages=r.messages.filter(msg=>msg.id!==m.id)
   for(const msg of r.messages)if(msg.reactions)msg.reactions=msg.reactions.filter(v=>v.id!==m.id)
@@ -357,7 +382,8 @@ export function watch(ctx,p){
       if(!r.paired&&accepted(r).length===1)ctx.note?.('watchPaired')
       r.paired=true
     }
-    if(m.device!==p.device)m.seq=0
+    disableResume(r)
+    if(m.device!==p.device){m.seq=0;breaks.delete(m)}
     snapshots.delete(m)
     advance(r,ctx.now)
     m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true;m.continuous=p.countdown===true
@@ -379,8 +405,19 @@ export function watch(ctx,p){
   }
   if(p.op==='watch.react'){
     if(!isID(p.key)||p.text!==''&&!reaction.has(p.text))return fail()
-    message=r.messages.find(msg=>msg.key===p.key&&msg.time>ctx.now-ttl&&(m.continuous||msg.turn===r.turn))
+    message=visibleMessage(r,m,p.key,ctx.now)
     if(!message)return fail()
+  }
+  if(p.op==='watch.chat'&&p.replyTo!==undefined){
+    if(p.type!=='chat'||!isID(p.replyTo))return fail()
+    if(!visibleMessage(r,m,p.replyTo,ctx.now))return fail('reply_unavailable',409)
+  }
+  const pauseAndNotify=p.op==='watch.control'&&p.action==='away'
+  const back=p.op==='watch.control'&&p.action==='back'
+  const current=activeBreak(m,ctx.now)
+  if(back){
+    if(!isID(p.key)||typeof p.resume!=='boolean')return fail()
+    if(current?.key!==p.key)return fail('break_unavailable',409)
   }
   const before=hold(r,ctx.now)
   // A player that could not start playback can stop the clock. A delayed
@@ -400,6 +437,7 @@ export function watch(ctx,p){
   if(m.seen+timeout<ctx.now){
     // Recover a slow first load, but never resume playback that had started
     // before the connection went away.
+    disableResume(r)
     if(!r.intro)r.paused=true
     dirty=true
   }
@@ -429,7 +467,9 @@ export function watch(ctx,p){
     m.consent=p.consent
     dirty=true
   }
-  if(p.op==='watch.control'){
+  const paused=pauseAndNotify&&!r.paused
+  const resumed=back&&p.resume&&!before&&canResume(r,current,ctx.now)
+  if(p.op==='watch.control'&&(!back||resumed)){
     const op=p.action
     if(op==='seek'&&seconds(p.seconds)&&r.duration&&p.seconds<=r.duration){
       r.seconds=p.seconds
@@ -441,19 +481,32 @@ export function watch(ctx,p){
         if(v.device&&v.syncSeek)v.seekRevision=r.revision+1
       }
       r.next=null
-    }else if(op==='play'&&r.duration&&r.seconds<r.duration)r.paused=false
+    }else if(resumed||op==='play'&&r.duration&&r.seconds<r.duration)r.paused=false
     else if(op==='pause'||op==='away')r.paused=true
     else if(op==='rate'&&[0.5,0.75,1,1.25,1.5,1.75,2].includes(p.speed))r.speed=p.speed
     else return fail()
     dirty=true;updateMarker=true;r.revision++
   }
-  if(p.op==='watch.chat'||p.op==='watch.control'&&p.action==='away'){
+  if(p.op==='watch.chat'||pauseAndNotify||back){
     if(m.posted&&ctx.now-m.posted<300&&p.op==='watch.chat')return fail('rate_limited',429)
-    const type=p.op==='watch.control'?'away':p.type
-    const text=type==='chat'?clean(p.text,240):type==='reaction'&&reaction.has(p.text)?p.text:''
+    const type=pauseAndNotify?'away':back?'chat':p.type
+    const text=back?(p.language==='en'?'I’m back':'Ya volví'):
+      type==='chat'?clean(p.text,240):type==='reaction'&&reaction.has(p.text)?p.text:''
     if(!['reaction','chat','again','scene','away'].includes(type)||(['reaction','chat'].includes(type)&&!text))return fail()
     m.posted=ctx.now
-    r.messages.push({id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,turn:r.turn,type,text})
+    const entry={id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,turn:r.turn,type,text}
+    if(type==='away'){
+      // A notice alone never takes ownership of someone else's pause.
+      const owns=paused&&!before&&readyToResume(r,ctx.now)&&!r.members.some(v=>activeBreak(v,ctx.now))
+      disableResume(r)
+      entry.paused=paused
+      breaks.set(m,{key:entry.key,paused,revision:owns?r.revision:null,expires:ctx.now+ttl})
+    }else if(back){
+      breaks.delete(m)
+      entry.returned=true
+      entry.resumed=resumed
+    }else if(p.replyTo)entry.replyTo=p.replyTo
+    r.messages.push(entry)
     if(type==='reaction')ctx.note?.('watchReaction')
     if(r.messages.length>48)r.messages.shift()
   }

@@ -166,7 +166,7 @@ struct PhoneTogether:View {
                         switch room.phase {
                         case .idle: begin
                         case .connecting,.waiting: invite
-                        case .paired: session
+                        case .paired: session(reader)
                         }
                     }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
                     .onGeometryChange(for:Bool.self) { proxy in
@@ -479,7 +479,7 @@ struct PhoneTogether:View {
             }
         }
     }
-    @ViewBuilder private var session:some View {
+    @ViewBuilder private func session(_ reader:ScrollViewProxy)->some View {
         HStack {
             DuoBadge().frame(width:71,height:48)
             VStack(alignment:.leading,spacing:2) {
@@ -526,10 +526,7 @@ struct PhoneTogether:View {
                     DuoNoteReactions(room:room,note:note)
                 }
                 VStack(alignment:.leading) {
-                    HStack {
-                        if let reaction=note.reaction {DuoArt(reaction:reaction).frame(width:29,height:29)}
-                        Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-                    }
+                    DuoMessageText(room:room,note:note){reader.scrollTo($0,anchor:.center)}
                     if let at=note.at,room.canReturn(to:note) {
                         Button {room.returnTo(note)} label:{
                             Label(String(format:NekoLanguage.text("Return to %d:%02d"),at/60,at%60),systemImage:"arrow.uturn.backward")
@@ -557,7 +554,9 @@ struct PhoneTogether:View {
                 Spacer(minLength:6)
                 Button(NekoLanguage.text("Sync"),systemImage:"arrow.triangle.2.circlepath"){room.resync()}
             }.buttonStyle(.borderless).font(.headline).frame(minHeight:44)
-            Button(NekoLanguage.text("Ask for a break")){room.takeBreak()}.frame(minHeight:44)
+            if room.partnerAway {
+                Label(NekoLanguage.text("Your partner stepped away"),systemImage:"cup.and.saucer.fill").font(.callout).foregroundStyle(.secondary)
+            }
         } else {
             Text(room.peerReady ? NekoLanguage.text("Your partner is ready") : NekoLanguage.text("Waiting for your partner…")).font(.callout)
             action(room.countdown>0 ? (NekoLanguage.isEnglish ? "Starting in \(room.countdown) · Cancel" : "Empieza en \(room.countdown) · Cancelar"):room.meReady ? NekoLanguage.text("Cancel"):NekoLanguage.text("I'm ready"),
@@ -567,10 +566,14 @@ struct PhoneTogether:View {
     private var conversation:some View {
         VStack(spacing:4) {
             DuoStickerPalette(room:room)
+            DuoDraftQuote(room:room)
             HStack {
-                field(.message,icon:"bubble.left") {
+                DuoBreakControl(room:room)
+                DuoMessageField(draft:$chat.message,active:focused == .message,focus:{focused=$0 ? .message:nil}) {
                     TextField(NekoLanguage.text("Message"),text:$chat.message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
+                        .focused($focused,equals:.message).frame(minHeight:44)
                         .onChange(of:chat.message) {_,text in if text.unicodeScalars.count>240 {chat.message=String(text.unicodeScalars.prefix(240))}}
+                        .onChange(of:room.replyingTo){_,id in if id != nil {focused = .message}}
                         .accessibilityIdentifier("neko.room.message")
                 }
                 Button(action:send) {Image(systemName:"paperplane.fill").frame(width:44,height:44)}

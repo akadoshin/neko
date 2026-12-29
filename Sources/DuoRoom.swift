@@ -120,6 +120,9 @@ struct DuoClock:Codable {
     var paused:Bool
     var force=false
     var commandID:UUID?
+    // The host echoes this only while the exact break pause still owns the clock.
+    // Older peers ignore it and can still use the regular transport controls.
+    var breakID:UUID?
     var valid:Bool {(0...86400).contains(seconds) && Self.rates.contains(speed)}
 }
 
@@ -142,6 +145,16 @@ enum DuoReaction:String,CaseIterable {
         }
     }
 }
+enum DuoBreakNotice:String {
+    case pause,away,back
+    var text:String {
+        switch self {
+        case .pause:return NekoLanguage.text("Let's take a break. Be right back.")
+        case .away:return NekoLanguage.text("Be right back")
+        case .back:return NekoLanguage.text("I'm back!")
+        }
+    }
+}
 struct DuoNote:Identifiable {
     let id:UUID
     let addressable:Bool
@@ -150,6 +163,8 @@ struct DuoNote:Identifiable {
     let reaction:DuoReaction?
     let at:Int?
     let ticket:UUID?
+    var replyTo:UUID?
+    var notice:DuoBreakNotice?
     var mineReply:DuoReaction?
     var peerReply:DuoReaction?
 }
@@ -165,6 +180,8 @@ private struct DuoPacket:Codable {
     var sentAt:Double?
     var noteID:UUID?
     var supportsReplies:Bool?
+    var replyTo:UUID?
+    var breakNotice:String?
     init(_ kind:Kind,ticket:UUID?=nil,movie:DuoMovie?=nil,clock:DuoClock?=nil,flag:Bool?=nil,seconds:Double?=nil,text:String?=nil,noteID:UUID?=nil){
         self.kind=kind;self.ticket=ticket;self.movie=movie;self.clock=clock;self.flag=flag;self.seconds=seconds;self.text=text
         self.noteID=noteID
@@ -264,6 +281,16 @@ struct DuoTransit {
     @Published private(set) var stalled=false
     @Published private(set) var peerWaiting=false
     @Published private(set) var messages=[DuoNote]()
+    @Published private(set) var replyingTo:UUID?
+    @Published private(set) var myBreak:UUID?
+    @Published private(set) var partnerAway=false
+    @Published private var confirmedBreak:UUID?
+    var breakScope:UUID? {active && matches && !ended && !advancing ? ticket:nil}
+    var canPauseForBreak:Bool {breakScope != nil && myBreak==nil && !(requested?.paused ?? paused)}
+    var canResumeBreak:Bool {
+        breakScope != nil && myBreak != nil && myBreak==confirmedBreak &&
+            paused && requested==nil && !partnerAway && !peerWaiting && !stalled
+    }
     @Published private(set) var supportsReplies=false
     private var partnerName=""
     @Published private(set) var latency:Int?
@@ -533,7 +560,7 @@ struct DuoTransit {
         stopLaunch()
         clearOffer()
         phase = .idle;invitation="";status=reason;latency=nil
-        host=false;remote=false;messages=[];muted=false;nextNumber=nil
+        host=false;remote=false;messages=[];replyingTo=nil;muted=false;nextNumber=nil
         supportsReplies=false;partnerName=""
         current=nil
         updateMode()
@@ -875,6 +902,7 @@ struct DuoTransit {
         apply(.init(seconds:sample.position,speed:sample.speed,paused:true))
     }
     private func resetSync(){
+        myBreak=nil;confirmedBreak=nil;partnerAway=false
         pending=nil
         recoveredAt=nil
         clearRefill()
@@ -937,6 +965,8 @@ struct DuoTransit {
     }
     private func setTarget(_ clock:DuoClock){
         target=clock;clockTime=now
+        let owner=clock.paused ? clock.breakID:nil
+        if confirmedBreak != owner {confirmedBreak=owner}
         if paused != clock.paused {paused=clock.paused}
     }
     private func timeline()->DuoClock {
@@ -992,9 +1022,25 @@ struct DuoTransit {
         if local {apply(state)}
         send(.init(.state,ticket:ticket,clock:state))
     }
-    private func command(_ clock:DuoClock){
+    private func command(_ clock:DuoClock,fromPeer:Bool=false){
         guard active,matches,clock.valid,clock.seconds<=(offer?.duration ?? 0)+3 else{return}
-        if host {setTarget(clock);broadcast(force:clock.force,local:true,reply:clock.commandID)}
+        if host {
+            var next=clock
+            if let owner=clock.breakID {
+                // Treat break controls as conditional pause/play, never as
+                // a seek or rate change. Reject stale replies with a fresh clock.
+                next=timeline()
+                let allowed=clock.paused ? !paused :
+                    (paused && confirmedBreak==owner && !stalled && !peerWaiting &&
+                        (fromPeer ? myBreak==nil : !partnerAway))
+                if allowed {
+                    next.paused=clock.paused
+                    next.breakID=clock.paused ? owner:nil
+                }
+            }
+            setTarget(next)
+            broadcast(force:next.force,local:true,reply:clock.commandID)
+        }
         else {
             var request=clock
             request.commandID=UUID()
@@ -1004,6 +1050,7 @@ struct DuoTransit {
     }
     func togglePlayback(){
         var clock=requested ?? timeline()
+        clock.breakID=nil
         clock.paused.toggle()
         command(clock)
     }
@@ -1021,17 +1068,56 @@ struct DuoTransit {
         let state=requested ?? target
         command(.init(seconds:Double(at),speed:state.speed,paused:state.paused,force:true))
     }
-    func takeBreak(){
-        guard active else{return}
-        if !(requested?.paused ?? paused) {togglePlayback()}
-        chat(NekoLanguage.text("Let's take a break. Be right back."))
+    func takeBreak(pause:Bool=true){
+        guard breakScope != nil,myBreak==nil else{return}
+        let shouldPause=pause && canPauseForBreak
+        let id=UUID()
+        myBreak=id
+        if shouldPause {
+            var clock=timeline()
+            clock.paused=true
+            clock.breakID=id
+            command(clock)
+        }
+        let notice:DuoBreakNotice=shouldPause ? .pause:.away
+        sendChat(notice.text,notice:notice)
     }
-    func chat(_ text:String){
+    func returnFromBreak(resume:Bool){
+        guard breakScope != nil,let id=myBreak else{return}
+        if resume && canResumeBreak {
+            var clock=timeline()
+            clock.paused=false
+            clock.breakID=id
+            command(clock)
+        }
+        myBreak=nil
+        sendChat(DuoBreakNotice.back.text,notice:.back)
+    }
+    func original(_ id:UUID?)->DuoNote? {
+        guard let id else{return nil}
+        return messages.first{$0.id==id && $0.addressable}
+    }
+    func beginReply(to note:DuoNote){
+        guard phase == .paired,supportsReplies,original(note.id) != nil else{return}
+        replyingTo=note.id
+    }
+    func cancelReply(){replyingTo=nil}
+    func chat(_ text:String){sendChat(text,notice:nil)}
+    private func sendChat(_ text:String,notice:DuoBreakNotice?){
         let value=duoText(text,limit:240)
         guard phase == .paired,!value.isEmpty else{return}
-        let stamp=active ? sample?.position:nil,id=UUID()
-        append(true,value,nil,stamp,proposal:ticket,id:id)
-        send(.init(.chat,ticket:ticket,seconds:stamp,text:value,noteID:id))
+        // Availability is immediate. A pause can otherwise leave the other
+        // viewer just short of the chat timestamp until playback resumes.
+        let stamp=active && notice==nil ? sample?.position:nil,id=UUID()
+        // A reference contains only the room-local ID. Never serialize a
+        // duplicate of a quote or send a preview before its scene is visible.
+        let reply=notice==nil ? replyingTo:nil
+        if reply != nil {cancelReply()}
+        append(true,value,nil,stamp,proposal:ticket,id:id,notice:notice,replyTo:reply)
+        var packet=DuoPacket(.chat,ticket:ticket,seconds:stamp,text:value,noteID:id)
+        packet.replyTo=reply
+        packet.breakNotice=notice?.rawValue
+        send(packet)
     }
     func react(_ reaction:DuoReaction){
         guard phase == .paired,now-lastReaction>=Self.reactionInterval else{return}
@@ -1047,13 +1133,16 @@ struct DuoTransit {
         // Send the resulting choice, never a toggle. A duplicate stays idempotent.
         send(.init(.noteReaction,ticket:ticket,seconds:active ? sample?.position:nil,text:value?.rawValue ?? "",noteID:note.id))
     }
-    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?,proposal:UUID?,id:UUID?){
+    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?,proposal:UUID?,id:UUID?,notice:DuoBreakNotice?=nil,replyTo:UUID?=nil){
         guard !text.isEmpty,!messages.contains(where:{$0.id==id}) else{return}
         // Chat spans the room. Scene links and animations belong to a single proposal.
         let sameProposal=proposal != nil && proposal==ticket
         let at=(sameProposal ? time:nil).flatMap { (0...(offer?.duration ?? 0)).contains($0) ? Int($0):nil }
-        let note=DuoNote(id:id ?? UUID(),addressable:id != nil,mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket)
-        if messages.count>=48 {messages.removeFirst()}
+        if !mine,sameProposal,breakScope != nil,let notice {partnerAway=notice != .back}
+        let note=DuoNote(id:id ?? UUID(),addressable:id != nil,mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket,replyTo:replyTo,notice:notice)
+        if messages.count>=48 {
+            if messages.removeFirst().id==replyingTo {cancelReply()}
+        }
         messages.append(note)
         showOverlay(mine,text,reaction,proposal:proposal)
         if !mine {notify?()}
@@ -1076,7 +1165,8 @@ struct DuoTransit {
     }
     private func showNote(_ p:DuoPacket){
         if p.kind == .chat,let text=p.text {
-            append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket,id:p.noteID)
+            let notice=p.breakNotice.flatMap(DuoBreakNotice.init(rawValue:))
+            append(false,notice?.text ?? duoText(text,limit:240),nil,p.seconds,proposal:p.ticket,id:p.noteID,notice:notice,replyTo:notice==nil && p.replyTo != p.noteID ? p.replyTo:nil)
         } else if p.kind == .reaction,let reaction=DuoReaction(rawValue:p.text ?? "") {
             append(false,reaction.label,reaction,p.seconds,proposal:p.ticket,id:p.noteID)
         } else if p.kind == .noteReaction,let text=p.text,let i=messages.firstIndex(where:{$0.id==p.noteID && $0.addressable}) {
@@ -1202,7 +1292,7 @@ struct DuoTransit {
                     apply(position)
                 }
             case .control:
-                if host,let state=p.clock {command(state)}
+                if host,let state=p.clock {command(state,fromPeer:true)}
             case .state:
                 if !host,active,matches,var state=p.clock {
                     if let request=requested,state.commandID != request.commandID {

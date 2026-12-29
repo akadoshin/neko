@@ -4528,6 +4528,8 @@
     $('#profile').setAttribute('aria-expanded','true')
   }
   function back() {
+    const breakCancel=document.querySelector('.nwb-dialog[open] .nwb-close')
+    if(breakCancel)return breakCancel.click()
     const pocket=document.querySelector('.npk-dialog[open]')
     if(pocket)return pocket.querySelector('.npk-back:not([hidden]),.npk-dismiss')?.click()
     if(globalThis.nekoTogether?.isOpen())return globalThis.nekoTogether.back()
@@ -5008,7 +5010,7 @@
     if (!path.includes($('#searchbox')) && !query.value)$('#searchbox').classList.remove('expanded')
   },true)
   window.addEventListener('keydown',e=>{
-    if (document.querySelector('dialog:is(.nj,.npk-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+    if (document.querySelector('dialog:is(.nj,.npk-dialog,.nwb-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
     if(e.key==='Escape') {

@@ -320,13 +320,78 @@ import Foundation
         try await until("The reply and chat appear together at the right scene") {
             guest.messages[0].peerReply == .fire && b.events("chat").last?["text"] as? String=="Future scene"
         }
+        host.beginReply(to:sent)
+        check(host.replyingTo==sent.id,"Only a visible message can be quoted")
+        host.cancelReply()
+        check(host.replyingTo==nil,"Cancel does not send a reply")
+        guest.beginReply(to:received)
+        guest.takeBreak(pause:false)
+        try await until("Notify-only break does not interrupt playback or lose a draft") {
+            host.partnerAway && guest.replyingTo==received.id && host.messages.last?.notice == .away &&
+                host.messages.last?.replyTo==nil && guest.playingTogether && host.playingTogether
+        }
+        let count=guest.messages.count
+        guest.takeBreak()
+        check(guest.messages.count==count && !guest.canResumeBreak,"A second break tap cannot claim the playback clock")
+        guest.returnFromBreak(resume:true)
+        try await until("Returning from a notice keeps playback unchanged") {
+            !host.partnerAway && host.messages.last?.notice == .back && host.playingTogether && guest.playingTogether
+        }
+        guest.chat("That scene!")
+        try await until("A quoted reply references the original on both screens, without copying its text") {
+            guest.replyingTo==nil && guest.messages.last?.replyTo==sent.id && host.messages.last?.replyTo==sent.id &&
+                host.messages.last?.text=="That scene!" && host.original(host.messages.last?.replyTo)?.text==sent.text
+        }
+        guest.chat(DuoBreakNotice.away.text)
+        try await until("Plain text cannot forge a status change"){host.messages.last?.text==DuoBreakNotice.away.text && !host.partnerAway}
+        host.takeBreak()
+        try await until("Host break ownership is acknowledged"){host.canResumeBreak && guest.partnerAway && guest.paused && !guest.canResumeBreak}
+        guest.takeBreak()
+        try await until("A second absence cannot take over or resume an existing pause"){
+            host.partnerAway && !host.canResumeBreak && !guest.canResumeBreak
+        }
+        guest.returnFromBreak(resume:true)
+        try await until("Only the first viewer can resume after both have returned"){
+            !host.partnerAway && host.canResumeBreak && host.paused && guest.paused
+        }
+        host.returnFromBreak(resume:true)
+        try await until("Host explicitly resumes for both viewers"){
+            guest.playingTogether && host.playingTogether && !guest.partnerAway && host.myBreak==nil
+        }
+        guest.takeBreak()
+        try await until("Guest break has a confirmed pause on both screens"){
+            host.paused && guest.canResumeBreak && host.partnerAway
+        }
+        guest.returnFromBreak(resume:true)
+        try await until("Guest can explicitly resume its own pause"){
+            host.playingTogether && guest.playingTogether && !host.partnerAway
+        }
+        guest.takeBreak()
+        try await until("Guest starts another pause"){host.paused && guest.canResumeBreak}
+        a.action("play",75)
+        a.action("pause",75,paused:true)
+        guest.returnFromBreak(resume:true)
+        try await until("Host rejects a stale guest resume after a new manual pause"){
+            !host.partnerAway && host.paused && guest.paused && !guest.canResumeBreak
+        }
+        host.takeBreak()
+        check(!host.canResumeBreak,"A break while already paused does not claim that pause")
+        host.returnFromBreak(resume:true)
+        try await until("A manual pause survives an availability notice and return"){
+            !guest.partnerAway && guest.messages.last?.notice == .back && host.paused && guest.paused
+        }
+        host.beginReply(to:sent)
         for index in 1...48 {host.chat("Test \(index)")}
         try await until("Both transcripts stay bounded after messages roll off") {
             guest.messages.last?.text=="Test 48" && guest.messages.count==48 && host.messages.count==48
         }
+        check(host.replyingTo==nil && host.original(sent.id)==nil,"Removing a message discards its reply preview")
         host.react(.heart,to:sent)
         check(host.messages.allSatisfy{$0.mineReply==nil},"A stale menu cannot react to an evicted message")
+        host.beginReply(to:host.messages.last!)
+        host.takeBreak()
         host.leave()
+        check(host.myBreak==nil && !host.partnerAway && host.replyingTo==nil,"Leaving clears away and reply state")
         check(!host.supportsReplies && host.messages.isEmpty,"Leaving clears capabilities and message reactions")
     }
 
@@ -740,6 +805,7 @@ import Foundation
             !host.active && !guest.active && !host.peerLoaded && !guest.matches &&
             !host.meReady && !guest.meReady && a.stopped == true
         }
+        check(guest.myBreak==nil && !host.partnerAway,"Changing the episode cancels a pending return")
         a.pulse(episode: "8")
         try await until("When changing the host, the previous proposal is withdrawn") {
             host.offer == nil && guest.offer == nil && !host.holding && !guest.holding

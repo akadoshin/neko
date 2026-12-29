@@ -85,6 +85,10 @@ On a friend’s episode, choose **Ask to join**. The host reviews your request i
 - **Watch together.** Choose **On this screen** for a local guest, **One screen** for a remote control or **Create a group** for up to four profiles. Each person can choose whether to save progress.
 - **Invite by private link.** Choose **Create private room**. Share the invitation privately or show the QR for the other person’s phone camera. To join manually, choose **Join by link or QR**, paste the link or a previous-format room code and confirm **Join room**. Opening the link alone never joins a room. Invitations last ten minutes.
 
+**Taking a break.** Choose **Be right back** to pause together or send the notice and let the video play. Closing the prompt sends nothing. Choose **I’m back** when you return. If your pause still applies, you can resume together or leave the video paused.
+
+**Chat.** Select the heart next to a message for reactions and replies. Select a quote to read the original without moving the video. The lightning bolt adds a phrase to your draft. Edit it before you send.
+
 See [Mac controls](MAC.md#watch-together), [iPhone controls](iPhone/README.md#watch-together), [shared data and progress](Backend.md#watch-together) and the [private relay](Relay/README.md).
 
 ## Support Neko

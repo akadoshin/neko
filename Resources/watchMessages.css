@@ -103,7 +103,7 @@ body:has(.nws-stage,dialog[open]) .nwm-feed{display:none}
 .nwm-votes button[aria-pressed=true]:before{background:#63ddc118;box-shadow:inset 0 0 0 1px #73dec868}
 .njw-line[aria-busy] :is(.nwm-add,.nwm-votes){opacity:.6;cursor:progress}
 .nwm-picker{
-  display:grid;grid-template-columns:1fr auto;align-items:center;position:absolute;left:8px;right:8px;
+  max-height:calc(100% - 12px);overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr auto;align-items:center;position:absolute;left:8px;right:8px;
   isolation:isolate;z-index:4;background:#24202d;color:var(--njw-cream);padding:2px 5px 6px;
   border-radius:15px 8px 15px 12px;border:1px solid #f7e6fc44;box-shadow:0 8px 26px #080509c9
 }
@@ -147,3 +147,60 @@ body.mini .nwm-author{font-size:11px}
 body.mini .nwm-feed .nwm-pop{--burst:36px;width:94px;padding:4px}
 body.mini .nwm-pop .nwm-author{padding:2px 6px}
 body.mini .nwm-pop .nwm-reply{display:none}
+
+/* Keep the two most frequent actions at hand. The rest stay in the dock. */
+.nwm-sheet {
+  position:absolute;isolation:isolate;z-index:5;left:10px;right:10px;top:50px;
+  overflow:auto;overscroll-behavior:contain;max-height:calc(100% - 60px);padding:6px 8px 9px;
+  border:1px solid #ffffff26;border-radius:17px 10px 17px 17px;color:var(--paper);
+  background:#242130;box-shadow:0 12px 36px #0b0715ad
+}
+.nwm-sheet:before {content:'';position:absolute;z-index:-1;inset:0 0 auto auto;pointer-events:none;width:100%;height:69px;
+  background:radial-gradient(#ffab965c 1px,transparent 1.3px) 0 0/6px 6px;mask-image:linear-gradient(213deg,#000,transparent 58%)}
+.nwm-sheet.nwm-bottom {bottom:calc(var(--sab,0px) + 68px);top:auto;border-radius:17px 17px 17px 8px;max-height:calc(100% - var(--sab,0px) - 82px)}
+.nwm-sheetHead {display:flex;gap:10px;align-items:center;justify-content:space-between;margin-left:10px}
+.nwm-sheetName {font:italic 900 21px/1.2 var(--neko-display);text-transform:uppercase;color:var(--njw-cream);text-shadow:1px 2px #141021}
+.nwm-sheet :is(.njw-options,.njw-phrases) button {width:100%;gap:12px;text-align:left;justify-content:flex-start;min-height:46px;padding:8px 10px;font-weight:590}
+.nwm-sheet :is(.njw-options,.njw-phrases) svg {flex:none;width:24px;height:24px}
+.nwm-sheet .njw-options svg {color:var(--peach)}
+.nwm-sheet .njw-options button[aria-pressed]::after {content:'';margin-left:auto;flex:none;width:31px;height:18px;border-radius:10px;background:radial-gradient(circle at 9px 50%,#ede6e6 5px,transparent 6px),#595364}
+.nwm-sheet .njw-options button[aria-pressed=true]::after {background:radial-gradient(circle at 22px 50%,#11352d 5px,transparent 6px),var(--mint)}
+.nwm-sheet .njw-options .njw-pick svg {color:var(--mint)}
+.nwm-sheet .njw-phrases svg {width:30px;height:30px}
+.nwm-sheet [hidden],.nwm-draft[hidden] {display:none}
+.njw-dock .nwm-answer {grid-column:1/-1;color:var(--mint);font-weight:660;border-top:1px solid #ffffff1a;border-radius:0;margin-top:6px;gap:8px}
+.nwm-draft,.njw-dock .njw-line .nwm-quote {display:flex;min-width:0;justify-content:flex-start;align-items:center;gap:8px;font-size:13px}
+.nwm-draft {flex:none;padding:0 2px 0 7px;color:var(--mint)}
+.nwm-draft>button {margin-left:auto}
+.njw-dock .njw-line .nwm-quote {flex:none;padding:6px 10px;text-align:left;max-width:calc(100% - 48px);color:var(--muted);background:#ffffff0b;border-radius:11px 11px 11px 3px;margin:0 0 4px}
+.njw-dock .njw-line.njw-mine .nwm-quote {border-radius:11px 11px 3px 11px}
+.nwm-preview {display:flex;flex-direction:column;min-width:0;gap:1px}
+.nwm-snippet,.nwm-recipient {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;text-align:start}
+.nwm-recipient {font-weight:680;color:var(--mint)}
+.nwm-snippet {color:var(--muted);font-weight:500}
+.nwm-preview svg,.nwm-quote svg,.nwm-draft svg {flex:none}
+.nwm-break {display:flex;align-items:center;gap:7px;color:var(--njw-cream);font-size:14px;font-weight:660}
+.nwm-break svg {height:auto}
+.njw-line {border-radius:10px;outline:none}
+.njw-line.nwm-highlight {background:#ffdf8721}
+.njw-line:has(.nwm-quote) .njw-by {margin-bottom:4px}
+.njw-line.nwm-pull {transform:translateX(9px)}
+.njw-line.njw-mine.nwm-pull {transform:translateX(-9px)}
+.njw-line.nwm-pull .nwm-content .nwm-add {color:var(--mint)}
+.njw-log {scrollbar-width:thin;scrollbar-color:#b2a6c644 transparent}
+.njw-line .njw-by {font-size:12px;line-height:1.2;margin-bottom:4px}
+.njw-line .njw-by time {letter-spacing:.01em;font-size:11px}
+.njw-dock .njw-form .njw-send {flex:none;min-width:40px}
+.njw-typing .nwm-sheet.nwm-bottom {bottom:52px;max-height:calc(100% - 56px)}
+.njw-dock.njw-typing:has(.nwm-draft:not([hidden])) .njw-bar {display:none}
+@media(hover:hover){
+  .nwm-sheet button:enabled:hover,.njw-dock .njw-line .nwm-quote:enabled:hover,.njw-form .njw-quick:hover,.njw-dock .nwm-answer:hover {background-color:#ffffff14}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) :is(.nwm-sheet,.nwm-draft,.nwm-break) {animation:njw-in .18s ease-out}
+  html:not(.still) .njw-line {transition:background-color .28s,transform .16s ease-out}
+}
+@media(max-height:450px){
+  .njw-dock.njw-wide .njw-actions {padding:0}
+  .njw-body:has(.nwm-draft:not([hidden])) .njw-actions {display:none}
+}
