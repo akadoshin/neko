@@ -1,4 +1,4 @@
-# Neko 10.22.0
+# Neko 10.22.1
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -60,7 +60,11 @@ Open **Profiles → My account & devices** or **Preferences → General → Acco
 
 Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
 
-Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+Open **Friends → My status** to go online, say you’re up for a show or share your current episode. Every session starts invisible on that device. You can still see friends who share with you. The number on the two cats counts these friends. A pink dot marks pending activity.
+
+Use **Share with** to select specific contacts. When playback is paused, private or excluded from history, **Share what I watch** shows only your online status. If nobody is sharing, you can still send an invitation or choose **Sparks** next to a name.
+
+On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
 - **Add a friend.** Copy your 10-character ID or open **My QR and link**. The other person chooses **Add a friend**, enters the ID or link and selects **Send request**. You decide whether to accept in **Activity**. Earlier one-use friend links work until used or expired.
 - **Share a link.** Anyone with a friend link sees the name and avatar you shared. Change your friend ID to invalidate the link. Sharing your short ID alone does not create a public preview.

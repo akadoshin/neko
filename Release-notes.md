@@ -1,3 +1,10 @@
+# Neko 10.22.1
+
+- **Friends** shows your current status above your friend ID. See how many friends are online, open Sparks from a contact, or send an invitation even when nobody shares their status. Each session still starts invisible.
+- **Neko TV on Mac** adds remote controls for episodes, reactions and voting on what plays next. Reactions load with the receiver so they do not compete with video requests.
+- **Privacy** updates the TV title and episode labels when you change the setting during playback. Friends can see when you're online without seeing a private title.
+- **Mac updates** If macOS cannot start the installer, quit Neko completely, reopen it from Applications and choose Neko → Check for Updates.
+
 # Neko 10.22.0
 
 - **Friends** can share online status, what they are watching and an invitation to join. Choose what to share per profile or stay invisible.

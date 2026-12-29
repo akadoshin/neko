@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.22.0
+# Neko for iPhone · 10.22.1
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
