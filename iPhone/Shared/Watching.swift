@@ -3,7 +3,7 @@ import AppIntents
 import Foundation
 
 enum PocketLink:String {
-    case mika, explore, resume, downloads, playing
+    case mika, explore, resume, downloads, playing, remote
     var url:URL {URL(string:"neko-pocket://" + rawValue)!}
     init?(url:URL) {
         guard let route = url.host.flatMap(PocketLink.init(rawValue:)), route.url.absoluteString == url.absoluteString else {return nil}
@@ -39,11 +39,22 @@ struct ToggleWatching:LiveActivityIntent {
     static let title:LocalizedStringResource = "Play or pause in Neko"
     static let isDiscoverable = false
     @Parameter(title:"Session") var session:String
-    @MainActor static var activate:((String)->Void)?
+    @MainActor static var activate:((String)async->Void)?
     init() {}
     init(session:String) {self.session=session}
     @MainActor func perform() async throws -> some IntentResult {
-        Self.activate?(session)
+        await Self.activate?(session)
+        return .result()
+    }
+}
+
+struct OpenRemoteIntent:AppIntent {
+    static let title:LocalizedStringResource="Open Neko TV remote"
+    static var openAppWhenRun:Bool{true}
+    @MainActor static var request:(()->Void)?
+    @MainActor static var pending=false
+    @MainActor func perform() async throws ->some IntentResult {
+        if let start=Self.request {start()}else{Self.pending=true}
         return .result()
     }
 }

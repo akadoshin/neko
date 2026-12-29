@@ -4102,6 +4102,8 @@
         if(tvBridge||player!==host||!globalThis.NekoTVRoom)return
         tvBridge=globalThis.nekoTVSession=NekoTVRoom(id,{
           available:remoteSafe,
+          pin:at=>remoteSafe&&journal?.pin(tvRecord,at),
+          record:()=>remoteSafe?{slug:tvRecord.slug,source:origin(tvRecord),number:String(tvRecord.number)}:null,
           chapters:()=>!solo&&remoteSafe?{next:tvRecord.next,previous:tvRecord.prev}:null,
           adjacent:target=>remoteSafe&&target.slug===tvRecord.slug&&origin(target)===origin(tvRecord)&&
             !!tvRecord.next&&String(target.number)===String(tvRecord.next)&&NekoPlatforms.safe(target),
@@ -5121,6 +5123,17 @@
     const allowed=item=>!!(item&&pathOK(item)&&item.slug.length<=180&&item.title&&
       ['jk','av','tio'].includes(item.source||'jk')&&!item.private&&!item.privateVideo&&!item.offline&&
       NekoPlatforms.safe(item)&&NekoTaste.allowed(item))
+    globalThis.nekoReceiveEpisode=async item=>{
+      if(!allowed(item)||player||channelSession||globalThis.nekoTVSession||
+          !/^\d{1,5}(?:\.\d{1,3})?$/.test(item.number)||!Number.isFinite(item.jumpTime)||
+          item.jumpTime<0||item.jumpTime>=86400)return false
+      await playItem(item)
+      for(let i=0;i<60;i++){
+        if(player&&roomItem&&sameShow(roomItem,item)&&String(roomItem.number)===item.number)return true
+        await new Promise(done=>setTimeout(done,150))
+      }
+      return false
+    }
     globalThis.nekoTogether=NekoTogether({
       state,shelf,account,allowed,completed,historyRecord,persist,icon,en:!!globalThis.NekoLocale?.english,
       poster:cover,notice:alertUser,pick:item=>playItem(item),detail:item=>details(item),playing:()=>roomItem,holding:()=>duoHolding,

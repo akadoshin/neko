@@ -5,6 +5,8 @@ import WidgetKit
     var body:some Widget {
         Pocket()
         WatchPanel()
+        RemoteButtonWidget()
+        if #available(iOS 18.0,*) {RemoteControlWidget()}
     }
 }
 
@@ -144,5 +146,29 @@ struct Pocket:Widget {
             .configurationDisplayName(NekoLanguage.text("One tap to resume"))
             .description(NekoLanguage.text("Resume your last episode or open your list. The medium widget also includes Mika, Explore and Downloads."))
             .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular])
+    }
+}
+
+private struct RemoteButtonWidget:Widget {
+    var body:some WidgetConfiguration {
+        StaticConfiguration(kind:"NekoTVRemote",provider:Schedule()){_ in
+            VStack(spacing:6){
+                Image(systemName:"av.remote.fill").font(.title2).foregroundStyle(Color.neko)
+                Text(NekoLanguage.isEnglish ? "TV remote":"Mando TV").font(.caption.bold()).lineLimit(1)
+            }.containerBackground(for:.widget){Lines()}.widgetURL(PocketLink.remote.url)
+        }
+        .configurationDisplayName(NekoLanguage.isEnglish ? "Neko TV remote":"Mando de Neko TV")
+        .supportedFamilies([.accessoryRectangular,.systemSmall])
+    }
+}
+
+@available(iOS 18.0,*)
+private struct RemoteControlWidget:ControlWidget {
+    var body:some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind:"NekoTVControl"){
+            ControlWidgetButton(action:OpenRemoteIntent()){
+                Label(NekoLanguage.isEnglish ? "Neko TV remote":"Mando de Neko TV",systemImage:"av.remote.fill")
+            }.tint(Color.neko)
+        }.displayName("Neko TV")
     }
 }

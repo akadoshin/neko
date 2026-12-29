@@ -24,6 +24,12 @@ private final class TVPanel:NSPanel {
 }
 
 @MainActor final class TVController:ObservableObject {
+    #if !CHECKS
+    weak var handset:Handset?
+    weak var pairedRoom:DuoRoom?
+    private var episodeToken=UUID()
+    private var remoteSticker: (String,Int,Date)?
+    #endif
     let output:TVWindow
     private(set) weak var browser:Browser?
     private(set) var panel:NSPanel?
@@ -595,7 +601,7 @@ extension TVController {
         let clock=web.map{Double(streamOffset)+$0.displayTime} ?? Double(position)
         let data:[String:Any]=["seconds":clock,"duration":total,"paused":stopped,"waiting":waiting,
             "seeking":pendingTarget != nil,"ahead":max(0,until-position),"ended":ended,
-            "display":web != nil,"commanded":instruction != nil || stamp<ignoreEchoUntil]
+            "display":true,"remote":true,"commanded":instruction != nil || stamp<ignoreEchoUntil]
         let result=try? await browser.tvRoom("tick",id:token,data:data)
         guard operation==token,stamp>lastTick else{return}
         guard let reply=result as? [String:Any] else{
@@ -652,6 +658,9 @@ extension TVController {
             panel["label"]=item?.label ?? ""
             web.controls=panel
         }
+        #if !CHECKS
+        offerRemote(reply,waiting:waiting,ended:ended)
+        #endif
         guard casting,instruction==nil,!ended else{return}
         // A shared screen has one player. Its check-in can pause or resume
         // that player without giving it a second room clock or seeking it.
@@ -701,6 +710,11 @@ extension TVController {
             guard !inRoom,page.controls["hasPrevious"] as? Bool==true else{return false}
             chapter(false)
         case .react(let name):
+            #if !CHECKS
+            if !inRoom,shareable,handset?.guestPresent==true {
+                return sendSticker(name)
+            }
+            #endif
             guard inRoom,page.controls["reactions"] as? Bool==true,
                   Date().timeIntervalSince(lastTVReaction)>0.65 else{return false}
             lastTVReaction=Date()
@@ -775,6 +789,9 @@ extension TVController {
                     else {web?.close()}
                     throw TVFailure.changed
                 }
+                #if !CHECKS
+                episodeToken=UUID()
+                #endif
                 stream=url;relay?.stop();relay=server
                 encoder?.stop();media?.cancel();media=job;encoder=worker
                 total=length;position=0;buffered=0;streamOffset=0;stopped=false
@@ -894,6 +911,10 @@ extension TVController {
     }
     func endCast(stop:Bool=true,resume:Bool=false){
         guard let token=operation else{return}
+        #if !CHECKS
+        handset?.finish()
+        episodeToken=UUID();remoteSticker=nil
+        #endif
         let last=casting ? position:-1
         operation=nil
         expiry?.cancel();expiry=nil;warm?.cancel();warm=nil
@@ -919,3 +940,118 @@ extension TVController {
         fraction=0;preparation=""
     }
 }
+
+#if !CHECKS
+@MainActor extension TVController {
+    func connectRemote(_ remote:Handset,duo:DuoRoom){
+        handset=remote;pairedRoom=duo
+        remote.operate={ [weak self] command in
+            guard let self else{return false}
+            return await self.operate(command)
+        }
+    }
+    private func offerRemote(_ reply:[String:Any],waiting:Bool,ended:Bool){
+        guard let handset,casting,let screen=destination?.name,let item=browser?.desk.television ?? browser?.desk.current,
+              shareable,total>0 else{handset?.finish();return}
+        let privateTitle=UserDefaults.standard.object(forKey:"showNekoTitles") as? Bool==false
+        let details=reply["display"] as? [String:Any]
+        var s=RemoteState(session:episodeToken,screen:String(screen.prefix(150)),
+            title:privateTitle ? "Neko":item.title,label:privateTitle ? "":item.label,
+            position:max(0,min(position,total)),duration:total,buffer:min(total,encoder==nil ? total:buffered),
+            paused:stopped || ended,waiting:waiting || partnerWaiting || changing)
+        s.next=item.next;s.previous=item.previous && !inRoom
+        s.overlay=web != nil;s.shared=inRoom;s.room=inRoom
+        s.canSave=true
+        if !privateTitle,let record=reply["record"] as? [String:String] {
+            s.slug=record["slug"];s.source=record["source"];s.number=record["number"]
+        }
+        if roomMode=="paired",let duo=pairedRoom {
+            s.canVote=pairStatus?() != nil
+            s.voted=pairStatus?()?.mine==true
+            s.messages=duo.messages.suffix(8).map{
+                RemoteLine(id:$0.id.uuidString,name:$0.mine ? "":handsetText("Pareja","Partner"),
+                    text:String($0.text.prefix(240)),mine:$0.mine,sticker:$0.reaction?.rawValue)
+            }
+        }else if roomMode=="watch" {
+            s.canVote=details?["canVote"] as? Bool==true
+            s.voted=details?["voted"] as? Bool==true
+            if let lines=reply["lines"],let data=try? JSONSerialization.data(withJSONObject:lines),
+               let notes=try? JSONDecoder().decode([RemoteLine].self,from:data){s.messages=notes}
+        }
+        if !inRoom {
+            web?.controls["reactions"]=handset.guestPresent
+            web?.together=handset.guestPresent || roomMode=="sofa"
+            if let (sticker,id,end)=remoteSticker,end>Date() {
+                web?.sticker=sticker;web?.stickerID=id
+                s.sticker=sticker;s.sequence=id
+            }
+        } else {s.sticker=reaction;s.sequence=reactionID}
+        handset.offer(s)
+    }
+    private func sendSticker(_ name:String)->Bool {
+        guard let web,Self.stickers.contains(name),Date().timeIntervalSince(lastTVReaction)>0.45 else{return false}
+        lastTVReaction=Date()
+        let id=Int.random(in:100000...99000000)
+        remoteSticker=(name,id,Date().addingTimeInterval(2.8))
+        web.sticker=name;web.stickerID=id
+        return true
+    }
+    private func operate(_ command:RemotePacket) async->Bool {
+        guard let token=operation,let browser,casting,shareable,episodeToken==command.session else{return false}
+        func input(_ kind:String,_ key:String="text") async->Bool {
+            let data=["type":kind,key:command.text ?? ""]
+            return (try? await browser.tvRoom("input",id:token,data:data) as? Bool)==true && token==operation
+        }
+        switch command.action {
+        case .chat:
+            guard let text=command.text,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return false}
+            if roomMode=="watch"{return await input("chat")}
+            guard roomMode=="paired",let duo=pairedRoom,duo.active else{return false}
+            duo.chat(text);return true
+        case .pin:return await input("pin")
+        case .react:
+            guard let name=command.text,let sticker=DuoReaction(rawValue:name) else{return false}
+            if roomMode=="watch"{return await input("reaction","value")}
+            if roomMode=="paired",let duo=pairedRoom,duo.active {
+                let id=duo.messages.last?.id
+                duo.react(sticker)
+                return duo.messages.last?.id != id
+            }
+            return sendSticker(name)
+        case .away:
+            if roomMode=="watch"{return await input("away")}
+            if roomMode=="paired",let duo=pairedRoom {duo.takeBreak();return true}
+            guard instruction==nil else{return false}
+            if !stopped {drive(.pause)}
+            return true
+        default:break
+        }
+        guard !changing,instruction==nil else{return false}
+        switch command.action {
+        case .play:
+            if endOfEpisode {
+                guard !inRoom else{return false}
+                drive(.seek(0),pauseAfter:false)
+            }else if !stopped {return true}else{drive(.play)}
+        case .pause:if !stopped {drive(.pause)}
+        case .seek:
+            guard let seconds=command.position,seconds>=0,seconds<total else{return false}
+            seek(seconds)
+        case .previous:
+            guard !inRoom,browser.desk.television?.previous==true else{return false}
+            chapter(false)
+        case .next:
+            guard browser.desk.television?.next==true else{return false}
+            if roomMode=="watch"{return await input("vote")}
+            if roomMode=="paired" {
+                guard let pair=pairStatus?() else{return false}
+                browser.onDuo?("tvContinue",!pair.mine)
+            }else {chapter(true)}
+        case .back:guard !inRoom else{return false};restore()
+        case .transfer,.stop:guard !inRoom else{return false};endCast();hide()
+        default:return false
+        }
+        return true
+    }
+}
+#endif

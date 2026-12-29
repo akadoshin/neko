@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "neko-remote",
+  "main": "remote.mjs",
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-09-18",
+  "routes": [{"pattern":"neko-remote.akadoshingames.co","custom_domain":true}],
+  "durable_objects":{"bindings":[{"name":"CHANNELS","class_name":"RemoteChannel"}]},
+  "migrations":[{"tag":"remote-1","new_sqlite_classes":["RemoteChannel"]}],
+  "ratelimits":[{"name":"CONNECT","namespace_id":"10918","simple":{"limit":60,"period":60}}]
+}

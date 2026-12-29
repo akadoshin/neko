@@ -438,9 +438,7 @@
       input.maxLength=80
       input.setAttribute('aria-label',uiText('Nombre de la escena'))
       const save=action(uiText('Guardar escena'),()=>{
-        state.journal.pins.unshift({row:reduced(row),time:instant,label:input.value.trim()||uiText('Escena')})
-        state.journal.pins.length=Math.min(300,state.journal.pins.length)
-        persist();d.close();api.notice(uiText('Escena guardada'))
+        if(pin(row,instant,input.value)){d.close();api.notice(uiText('Escena guardada'))}
       },'bookmark')
       save.classList.add('nj-primary')
       scene.onsubmit=e=>{e.preventDefault();save.click()}
@@ -541,7 +539,14 @@
         return {update,auto:()=>!offline&&enabled(row)}
       }}
     }
-    return {open,playback,auto:enabled}
+    function pin(row,time,label){
+      if(!safe(row)||!num(row.number)||!Number.isFinite(time)||time<0||time>=86400)return false
+      state.journal.pins.unshift({row:reduced(row),time:Math.floor(time),label:text(label,80)||uiText('Escena')})
+      state.journal.pins.length=Math.min(300,state.journal.pins.length)
+      persist()
+      return true
+    }
+    return {open,playback,pin,auto:enabled}
   }
   globalThis.NekoJournal=Object.freeze({connect,restore,subtitles,activeCue,yearStats,saga,tonight,snapshot,merge})
 })()

@@ -57,6 +57,8 @@ private struct PhoneScreen: View {
     @StateObject private var downloads = OfflineController()
     @StateObject private var duo = PhoneRooms()
     @StateObject private var watching = NowWatching()
+    @StateObject private var handset = Handset()
+    @State private var waitingForScan:URL?
     @StateObject private var updates = PhoneUpdates.make()
     @StateObject private var updateEntry = PhoneUpdateEntry()
     @State private var expiryNotice: PhoneSigningExpiry?
@@ -91,6 +93,12 @@ private struct PhoneScreen: View {
                 if browser.ready && browser.watching && duo.docked && !duo.showing {
                     PhoneRoomDock(room:duo.room,chat:duo.chat,open:duo.expand,hide:duo.hideDock)
                 }
+                if browser.ready && !browser.watching && browser.activeChannel==nil && !canShowNotice {
+                    HandsetBar(model:handset)
+                        .padding(.horizontal,12)
+                        .padding(.bottom,geometry.size.height<490 ? 6:67)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
+                }
                 if canShowNotice, let notice {
                     PhoneUpdateNotice(kind: notice, show: { updateEntry.showing = true }) {
                         switch notice {
@@ -119,6 +127,8 @@ private struct PhoneScreen: View {
             .onChange(of:browser.ready,initial:true) {_, ready in
                 if ready {
                     sync(geometry.safeAreaInsets)
+                    if OpenRemoteIntent.pending {OpenRemoteIntent.pending=false;handset.show()}
+                    if let url=waitingForScan {handset.open(url);waitingForScan=nil}
                     route()
                 }
             }
@@ -131,7 +141,9 @@ private struct PhoneScreen: View {
             downloads.attach(browser)
             duo.attach(browser)
             browser.attachHousehold(duo.room)
-            watching.attach(to:browser)
+            handset.attach(browser)
+            OpenRemoteIntent.request={ [weak handset] in handset?.show() }
+            watching.attach(to:browser,remote:handset)
             updateEntry.attach(to:browser)
             browser.onDisplay = {event in if case .open = event { chooseOutput = true } }
             browser.start()
@@ -145,6 +157,10 @@ private struct PhoneScreen: View {
             await updates.check(manual:false,english:NekoLanguage.isEnglish)
         }
         .onOpenURL {url in
+            if url.scheme=="neko-pocket",url.host=="controller" {
+                if browser.ready {handset.open(url)}else{waitingForScan=url}
+                return
+            }
             if browser.friendLink(url){return}
             guard let link=PocketLink(url:url) else {return}
             requested = link
@@ -170,6 +186,7 @@ private struct PhoneScreen: View {
         }
         .onChange(of:phase) { _,state in
             if state != .inactive {browser.onHouseholdVisibility?(state == .active)}
+            if state == .active {handset.foreground()}
             if state == .active && browser.watching {watching.refresh(browser.desk.current)}
             if state == .background {
                 Task {await Knowledge.shared.releaseVectors()}
@@ -193,6 +210,9 @@ private struct PhoneScreen: View {
             PhoneTogether(room:duo.room,chat:duo.chat,watching:browser.watching,minimize:duo.minimize)
                 .presentationDetents([.medium,.large],selection:$roomHeight)
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented:$handset.expanded){
+            HandsetPanel(model:handset).presentationDragIndicator(.visible)
         }
         .sheet(isPresented:$chooseOutput) {
             PhoneOutputSheet()
@@ -220,7 +240,7 @@ private struct PhoneScreen: View {
         case .explore:browser.command("browse")
         case .downloads:browser.command("downloads")
         case .resume:browser.command(browser.desk.resume == nil ? "saved" : "deskResume")
-        case .playing:break
+        case .playing,.remote:handset.show()
         }
     }
 

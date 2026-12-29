@@ -299,7 +299,8 @@ extension ExploreModel: CatalogPlanner {}
     var onHouseholdDismiss:((String)->Void)?
     #if !CHECKS
     var together:TogetherTransport?
-    var socialKeys:DuoCredentials?
+    var remoteChange:(()->Void)?
+    var socialKeys:DuoCredentials? {didSet{remoteChange?()}}
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {

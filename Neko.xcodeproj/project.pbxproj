@@ -45,6 +45,7 @@
 		346A7F3490C7660730B95859 /* social.js in Resources */ = {isa = PBXBuildFile; fileRef = 9AC43534DCD219B37FC29B58 /* social.js */; };
 		3734608D57FBB9C57706CA3F /* studioMobile.js in Resources */ = {isa = PBXBuildFile; fileRef = 9CE89EED20DF07B4709AC9E8 /* studioMobile.js */; };
 		3A72275AEEB28B63B5EAD7ED /* icons.js in Resources */ = {isa = PBXBuildFile; fileRef = 80129536E217A919DC643428 /* icons.js */; };
+		3D1E5AE6E0BFF6DC4D25F751 /* RemoteShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950BE584ACC611F2CE6DE3E0 /* RemoteShortcuts.swift */; };
 		3DC21F423515C582E91E5FE0 /* journal.css in Resources */ = {isa = PBXBuildFile; fileRef = 6FC29DE2C2AFA8D31B886891 /* journal.css */; };
 		4042D2352706E664124A83AE /* watchMessages.css in Resources */ = {isa = PBXBuildFile; fileRef = D8C8F0655532170B8405F69A /* watchMessages.css */; };
 		404B748BCF59797DEDB665F6 /* taste.js in Resources */ = {isa = PBXBuildFile; fileRef = 8877E82BB573C36071074D07 /* taste.js */; };
@@ -129,6 +130,7 @@
 		A8E3E9305F9E2E08D4AAAC21 /* editorial.css in Resources */ = {isa = PBXBuildFile; fileRef = EB3377445773B28EF411078E /* editorial.css */; };
 		AA69CF2164CEB0967620704E /* crunchy.css in Resources */ = {isa = PBXBuildFile; fileRef = 810D690386FB3A1BE5A95800 /* crunchy.css */; };
 		AA6A315F4584CF3527877347 /* watchBreak.js in Resources */ = {isa = PBXBuildFile; fileRef = 2DC32D48114F37B7D2A9EC2B /* watchBreak.js */; };
+		AAA0419FA263120BF6BFFF60 /* RemoteWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557805660DA9B59A6448B3CD /* RemoteWire.swift */; };
 		AAA7897403702EA5804F3021 /* colombia.js in Resources */ = {isa = PBXBuildFile; fileRef = E60297E379B085D39537FAB5 /* colombia.js */; };
 		AAFA0090A7F3D70AEA8E11D3 /* plot-words.js in Resources */ = {isa = PBXBuildFile; fileRef = 16F8F8E6F64805A2A2BF74D0 /* plot-words.js */; };
 		AB343ADC854978FD3D86DD39 /* discovery.css in Resources */ = {isa = PBXBuildFile; fileRef = B41DEB1BE307FB41DC2A54E4 /* discovery.css */; };
@@ -171,6 +173,7 @@
 		C854F6CBDCD16DFCF5D53C95 /* standby.js in Resources */ = {isa = PBXBuildFile; fileRef = F95DAD0BF37DF33B17A4E234 /* standby.js */; };
 		C8773319F0D63776428D2773 /* Knowledge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7EE0CE722BBA9C2A3791A0C /* Knowledge.swift */; };
 		C8C2E2BA6E4CEB1FF317A84F /* Marks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680ADE52F382710C6A175135 /* Marks.swift */; };
+		CAB182469C2797504649DEDA /* Handset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC6E31567A1728E215ADC0 /* Handset.swift */; };
 		CD28C9233EFC5AA45FC85606 /* remote.js in Resources */ = {isa = PBXBuildFile; fileRef = 781870674B3B1FB9048D328A /* remote.js */; };
 		CED45F0B547D47F99E407AEB /* embedded.css in Resources */ = {isa = PBXBuildFile; fileRef = BA3A275D6D82D3BCA48D3885 /* embedded.css */; };
 		CF1ADB83F670B2C614250D69 /* MyAnimeList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39864350CE0808398E244F6A /* MyAnimeList.swift */; };
@@ -197,6 +200,7 @@
 		E5AAD05B495FDCA5771EA627 /* tuning.js in Resources */ = {isa = PBXBuildFile; fileRef = 47E2D2BC514CDCCA93D47E73 /* tuning.js */; };
 		E5AE9737C67A08977F6E5588 /* DuoLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3458F9080D59A810B1C1FFD /* DuoLocal.swift */; };
 		E65A52B0B2D976EF20D6A58C /* player.js in Resources */ = {isa = PBXBuildFile; fileRef = 45B52CD7A5E7C2D1FBCBAAAB /* player.js */; };
+		E6DEB37D420655261F3FAFA9 /* HandsetPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15318965886E158CCB5C5375 /* HandsetPanel.swift */; };
 		E7605CA11C77665FDC60D16A /* watchStage.js in Resources */ = {isa = PBXBuildFile; fileRef = E3C3FEF58D59F96B144398A7 /* watchStage.js */; };
 		E84965A74D468F18C3ECAB90 /* ratings.js in Resources */ = {isa = PBXBuildFile; fileRef = 95B4358107696984FC4DCE60 /* ratings.js */; };
 		E858A33B6AC777AD98C2E79A /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
@@ -262,6 +266,7 @@
 		1003283954E570761910817D /* SecondOpinion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecondOpinion.swift; sourceTree = "<group>"; };
 		12E7E2B9E803FD69034D60BC /* story-tags.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-tags.js"; sourceTree = "<group>"; };
 		131E2CF95F7C7E9E9FBBCD5E /* guide.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = guide.js; sourceTree = "<group>"; };
+		15318965886E158CCB5C5375 /* HandsetPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsetPanel.swift; sourceTree = "<group>"; };
 		15467752A8D44F5CA4DD7AAA /* NekoMulti.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = NekoMulti.bin; sourceTree = "<group>"; };
 		16F8F8E6F64805A2A2BF74D0 /* plot-words.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "plot-words.js"; sourceTree = "<group>"; };
 		178C0843F74790B35C956722 /* stream.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = stream.css; sourceTree = "<group>"; };
@@ -312,6 +317,7 @@
 		50FFDAB3E73AC93E8B32DB0F /* phone.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = phone.css; sourceTree = "<group>"; };
 		5188D4F62310D1FE36B34DF9 /* account.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = account.js; sourceTree = "<group>"; };
 		530521482B8BB5CD818FDCED /* explore-index.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "explore-index.js"; sourceTree = "<group>"; };
+		557805660DA9B59A6448B3CD /* RemoteWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWire.swift; sourceTree = "<group>"; };
 		583D488FDE464ED368A0978D /* pocketJapanese.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = pocketJapanese.js; sourceTree = "<group>"; };
 		59A2AC202E9E19CDBF9E9A39 /* watch.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = watch.css; sourceTree = "<group>"; };
 		59C1FFDF76F904F984372635 /* DuoRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoRelay.swift; sourceTree = "<group>"; };
@@ -354,8 +360,10 @@
 		8F2D5AF547218C58DCF26C7C /* Usage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Usage.swift; sourceTree = "<group>"; };
 		8F8EF1E1DF253B17252482EC /* shared-progress.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "shared-progress.js"; sourceTree = "<group>"; };
 		8FC3ECD07DB86E2809386DC5 /* duo-cry.svg */ = {isa = PBXFileReference; path = "duo-cry.svg"; sourceTree = "<group>"; };
+		90DC6E31567A1728E215ADC0 /* Handset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Handset.swift; sourceTree = "<group>"; };
 		93F1B7468A1AA286907AF152 /* guard.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = guard.js; sourceTree = "<group>"; };
 		949A9566D3B371F56C080E22 /* presence.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = presence.css; sourceTree = "<group>"; };
+		950BE584ACC611F2CE6DE3E0 /* RemoteShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteShortcuts.swift; sourceTree = "<group>"; };
 		9592575EECD6FBB13F1634FD /* Source.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Source.swift; sourceTree = "<group>"; };
 		95B4358107696984FC4DCE60 /* ratings.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ratings.js; sourceTree = "<group>"; };
 		95D747E0333734C59BACD9BA /* base.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = base.js; sourceTree = "<group>"; };
@@ -733,6 +741,8 @@
 				CC569A3AC3B362EAF478F974 /* Editorial.swift */,
 				F78E67F45A2B296494AF16E5 /* ExploreModel.swift */,
 				9E3BC5AF077F1D0C5A0DE013 /* Glossary.swift */,
+				90DC6E31567A1728E215ADC0 /* Handset.swift */,
+				15318965886E158CCB5C5375 /* HandsetPanel.swift */,
 				064FEAE51E56A1B1FD1AB76E /* HomeModel.swift */,
 				D338CE308453AF5798C9299F /* IMDb.swift */,
 				D7EE0CE722BBA9C2A3791A0C /* Knowledge.swift */,
@@ -750,6 +760,7 @@
 				3F28A81D4164C69CFCAAF1E8 /* PocketRates.swift */,
 				C8D5D1A57D5407291831392E /* ProfileStore.swift */,
 				436DFE0B4621E4399A7043D8 /* Reception.swift */,
+				557805660DA9B59A6448B3CD /* RemoteWire.swift */,
 				CC8DD03B81AACB21D36745A4 /* ReviewSample.swift */,
 				4386BF2C3A5526D90107375B /* Rules.swift */,
 				1003283954E570761910817D /* SecondOpinion.swift */,
@@ -772,6 +783,7 @@
 				DC78C77989A90407ADB95909 /* PhoneTogether.swift */,
 				ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */,
 				D6C308C692CDD3966718D2C4 /* PhoneUpdateView.swift */,
+				950BE584ACC611F2CE6DE3E0 /* RemoteShortcuts.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -1081,6 +1093,8 @@
 				832CA9CF09B5F0183B5FC7D6 /* Editorial.swift in Sources */,
 				B0F8D95FB42BEC626A2AAD5C /* ExploreModel.swift in Sources */,
 				C79DAA8E28B9FAC08E28D0DC /* Glossary.swift in Sources */,
+				CAB182469C2797504649DEDA /* Handset.swift in Sources */,
+				E6DEB37D420655261F3FAFA9 /* HandsetPanel.swift in Sources */,
 				BF877931105006AA6A64415D /* HomeModel.swift in Sources */,
 				321AE1AFB374A9B2B1C8E049 /* IMDb.swift in Sources */,
 				C8773319F0D63776428D2773 /* Knowledge.swift in Sources */,
@@ -1105,6 +1119,8 @@
 				AB3FDD625570223C5EC9ADEF /* PocketRates.swift in Sources */,
 				B2A769CB6FB29F5DE241F9CF /* ProfileStore.swift in Sources */,
 				BFEFCD6652821F257BF9BAE7 /* Reception.swift in Sources */,
+				3D1E5AE6E0BFF6DC4D25F751 /* RemoteShortcuts.swift in Sources */,
+				AAA0419FA263120BF6BFFF60 /* RemoteWire.swift in Sources */,
 				0FDFC9306C66FE96ADE3C851 /* ReviewSample.swift in Sources */,
 				A0F340D2B3655503199D0148 /* Rules.swift in Sources */,
 				78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */,

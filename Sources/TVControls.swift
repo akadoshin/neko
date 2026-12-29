@@ -278,6 +278,14 @@ struct TVControls:View {
                 if let item=desk.television ?? desk.current {displayTitle(item,paused:controller.stopped)}
                 TVScrubber(controller:controller)
                 TVTransport(controller:controller,desk:desk).frame(maxWidth:.infinity)
+                #if !CHECKS
+                if controller.shareable,let handset=controller.handset {
+                    Button {controller.hide();handset.show()} label:{
+                        Label(handsetText("Mando del celular","Phone remote"),systemImage:"iphone.radiowaves.left.and.right")
+                            .frame(maxWidth:.infinity,minHeight:40).contentShape(Rectangle())
+                    }.buttonStyle(TVTap())
+                }
+                #endif
                 if controller.shareable {
                     Button {controller.openRoom()} label:{
                         HStack(spacing:9) {

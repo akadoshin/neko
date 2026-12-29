@@ -1072,6 +1072,21 @@
         votes:members.filter(m=>m.vote).length,count:members.length,
         react:!s.offline&&s.busy<=4}
     }
+    function tvLines(){
+      const s=current
+      if(!s||!validSession(s)||s.companion||!tvStatus().react)return []
+      return (s.room.messages||[]).filter(m=>(m.type==='chat'||m.type==='reaction')&&
+        (!m.turn||s.room.turn===m.turn)&&(m.id===s.room.me||m.at<=(s.pulse?.seconds??s.room.seconds)+1.5))
+        .slice(-8).map(m=>({id:String(m.key),mine:m.id===s.room.me,name:m.name,text:m.text,
+          ...(m.type==='reaction'?{sticker:m.text}:{})}))
+    }
+    async function tvChat(data){
+      const s=current
+      if(!s||!tvStatus().react)return false
+      if(data.type==='away')return (await post(s,'control',{action:'away'}))===true
+      if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return false
+      return (await post(s,'chat',{type:'chat',text:data.text.trim()}))===true
+    }
     async function tvReact(value){
       const s=current
       if(!types.includes(value)||!tvStatus().react)return false
@@ -1084,7 +1099,7 @@
       return {key:s.device,shared:s.room.mode==='sofa',
         ready:!s.preparing&&!s.offline&&!s.ended&&!s.room.holding&&s.room.members.some(m=>m.joined&&m.id!==s.room.me)}
     }
-    return {active,viewing,change,browse,ending,voteNext,tvStatus,tvReact,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    return {active,viewing,change,browse,ending,voteNext,tvStatus,tvReact,tvLines,tvChat,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

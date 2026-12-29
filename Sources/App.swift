@@ -23,6 +23,9 @@ import SwiftUI
     @AppStorage("showNekoTitles") private var titles=true
     @StateObject private var deskWindow=DeskWindow()
     @StateObject private var tv=TVController()
+    #if !CHECKS
+    @StateObject private var handset=Handset()
+    #endif
     @StateObject private var downloads=OfflineController()
     @StateObject private var duo=DuoRoom()
     @StateObject private var duoWindow=DuoWindow()
@@ -69,6 +72,9 @@ import SwiftUI
             Shell(b:b)
                 .safeAreaInset(edge:.bottom,spacing:0) {
                     if tv.casting && !b.watching {TVNowPlaying(controller:tv,desk:b.desk)}
+                    #if !CHECKS
+                    if !b.watching && !tv.casting {HandsetBar(model:handset)}
+                    #endif
                 }
                 .environment(\.locale, Locale(identifier: language))
                 #if NEKO_UPDATES
@@ -78,7 +84,9 @@ import SwiftUI
                 }
                 #endif
                 #if !CHECKS
-                .onOpenURL {url in b.friendLink(url)}
+                .sheet(isPresented:$handset.expanded){HandsetPanel(model:handset)}
+                .onOpenURL {url in if !handset.open(url){b.friendLink(url)}}
+                .onAppear {handset.attach(b);tv.connectRemote(handset,duo:duo)}
                 .onAppear { attachDuo();tv.attach(b);downloads.attach(b);deskWindow.show(showDesk,browser:b) }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in downloads.shutdown();tv.close();duo.leave();duoWindow.reset() }
                 .onReceive(NotificationCenter.default.publisher(for:NSWindow.willCloseNotification)) { note in
@@ -157,7 +165,14 @@ import SwiftUI
         }
         #if !CHECKS
         MenuBarExtra(isInserted:$showMenu) {
-            DeskControls(b:b,desk:b.desk,floating:false)
+            VStack(spacing:0){
+                if handset.hosting {
+                    Button {NSApp.activate(ignoringOtherApps:true);handset.show()}label:{
+                        Label(handsetText("Mando del celular","Phone remote"),systemImage:"iphone.radiowaves.left.and.right")
+                    }.buttonStyle(.plain).padding(.top,10)
+                }else{HandsetBar(model:handset)}
+                DeskControls(b:b,desk:b.desk,floating:false)
+            }
         } label: {
             MenuGlyph(desk:b.desk).id(language)
         }

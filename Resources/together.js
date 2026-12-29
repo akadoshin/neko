@@ -70,6 +70,8 @@
       if(env.available===false)return false
       if(data.type==='checkIn')return !pending&&!!room()?.checkIn?.respond(data.id,data.value)
       if(data.type==='room'){room()?.open();return true}
+      if(data.type==='pin')return !!last&&!pending&&!!env.pin?.(last.seconds)
+      if(data.type==='chat'||data.type==='away')return kind()==='watch'&&room()?.tvChat?.(data)
       if(!online())return false
       if(data.type==='reaction'){
         if(!last||pending||kind()!=='watch'||!globalThis.nekoIsSticker?.(data.value))return false
@@ -119,6 +121,10 @@
       if(sofaCommand){
         if(kind()!=='sofa'||d.ended||sample.paused===sofaCommand.paused||time>sofaCommand.until)sofaCommand=null
         else if(!d.seeking&&!d.commanded)reply.paused=sofaCommand.paused
+      }
+      if(d.remote){
+        reply.record=env.record?.()
+        if(kind()==='watch')reply.lines=room()?.tvLines?.()
       }
       if(d.display){
         const book=globalThis.profileBook
@@ -532,6 +538,7 @@
       tvMode:()=>watch.active()?'watch':paired?'paired':seat?'sofa':'solo',
       tvVote:remote=>watch.voteNext(remote),
       tvReact:value=>watch.tvReact(value),
+      tvLines:()=>watch.tvLines(),tvChat:data=>watch.tvChat(data),
       tvStatus:()=>{
         if(watch.active())return watch.tvStatus()
         const guest=seat&&(globalThis.profileBook?.profiles||[]).find(p=>p.id===seat.id)
