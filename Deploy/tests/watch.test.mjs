@@ -784,3 +784,23 @@ test('Returning during an intro cannot start playback early or bypass the countd
   assert.equal(next.countdownMs,3000)
   assert.equal(poll(a).progress,null)
 })
+
+test('A sleeping sofa remote does not stop the TV, replay a tap or earn credit while absent',t=>{
+  const {a,b,start,join,poll,advance,control}=fixture(t)
+  start('sofa');join(b);poll(a);control('play')
+  for(let i=0;i<4;i++){
+    advance(3000)
+    const room=poll(a)
+    assert.equal(room.holding,'')
+    assert.equal(room.paused,false)
+    assert.equal(room.seconds,13+3*i)
+  }
+  const returned=poll(b)
+  assert.equal(returned.paused,false)
+  assert.equal(returned.seconds,22)
+  assert.deepEqual(returned.progress.intervals,[[10,18]])
+  advance(1000)
+  assert.deepEqual(poll(b).progress.intervals,[[10,18],[22,23]])
+  advance(8500)
+  assert.equal(poll(b).holding,'away')
+})

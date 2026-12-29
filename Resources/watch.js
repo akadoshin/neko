@@ -1067,7 +1067,8 @@
       if(!s||!validSession(s)||s.preparing||s.companion)return {}
       const members=s.room.members.filter(m=>m.joined)
       const vote=s.ui?.vote
-      return {canVote:!!(vote&&!vote.hidden&&!vote.disabled&&!s.offline),
+      const entry=members.find(m=>m.id===s.room.me)?.break
+      return {onBreak:!!entry,resumeBreak:!!entry?.canResume,canVote:!!(vote&&!vote.hidden&&!vote.disabled&&!s.offline),
         voted:!!members.find(m=>m.id===s.room.me)?.vote,
         votes:members.filter(m=>m.vote).length,count:members.length,
         react:!s.offline&&s.busy<=4}
@@ -1083,7 +1084,10 @@
     async function tvChat(data){
       const s=current
       if(!s||!tvStatus().react)return false
-      if(data.type==='away')return (await post(s,'control',{action:'away'}))===true
+      const entry=s.room.members.find(m=>m.id===s.room.me)?.break
+      if(data.type==='returned')return !!entry&&(await post(s,'control',{action:'back',key:entry.key,
+        resume:!!entry.canResume&&data.text==='resume',language:api.en?'en':'es'}))===true
+      if(data.type==='away')return !entry&&(s.room.paused?await post(s,'chat',{type:'away'}):await post(s,'control',{action:'away'}))===true
       if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return false
       return (await post(s,'chat',{type:'chat',text:data.text.trim()}))===true
     }

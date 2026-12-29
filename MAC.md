@@ -76,6 +76,12 @@ To test an actual TV and an iPhone simulator together, run `Tests/TVBrowser/pair
 
 For local verification, run `Tests/TVStreaming/run.sh` and `Tests/TVBrowser/run.sh` with the build prerequisites and Playwright installed. Set `NEKO_WATCH_TV=1` when running `Tests/WatchUI.cjs` against a local test Worker to exercise phone commands and consent with a whole-second clock. Physical checks are opt-in. `Tests/TVControls/run.sh` requires `NEKO_TEST_TV` with the exact renderer name, `NEKO_TEST_DURATION` in seconds and `NEKO_CONVERTER` pointing to the Neko helper. Pass one approved test media URL on standard input. The test requires the selected TV to be idle and stops its own stream at the end.
 
+## Control the TV from another device
+
+Start a cast from Neko on the Mac. Open the same synced profile on the iPhone or another Mac and select the TV bar. The Mac stays responsible for playback. Browsing, closing the remote or losing the controller connection leaves the TV running. Keep the casting Mac awake. The controller needs internet access, even on the same Wi-Fi.
+
+For someone nearby, select **Phone remote** in the cast controls or menu bar. Show the temporary QR, have the other person open it in Neko and approve the request on the Mac. The QR expires in two minutes. Revoke the controller from this panel. This grants temporary playback controls and session chat. For individual progress and room chat, invite the second profile through Watch Together. Starting a private room closes temporary guest access.
+
 ## Watch Together
 
 Click the two cats on Home to open **Friends & Watch Together**. In the player, the same control opens **Watch together** first. You can switch to **Friends** without closing the player.

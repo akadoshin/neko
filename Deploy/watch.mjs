@@ -123,9 +123,12 @@ function member(id,device,at,consent,companion){
   return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,vote:false,intervals:[],position:0}
 }
 const accepted=r=>r.members.filter(m=>m.device)
+// A sofa companion controls the host player. Suspending its phone must not
+// stall the decoder, count unseen intervals or change a guest's consent.
+const drivesClock=(r,m)=>r.mode!=='sofa'||m.id===r.host
 function blocked(r,now){
   const joined=accepted(r)
-  return joined.length<2?'alone':joined.some(m=>m.seen+timeout<now)?'away':
+  return joined.length<2?'alone':joined.some(m=>drivesClock(r,m)&&m.seen+timeout<now)?'away':
     joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting||m.seekRevision)?'loading':''
 }
 function hold(r,now){
@@ -169,7 +172,7 @@ function add(m,a,b){
 }
 function advance(r,now){
   // Never credit a gap, a seek, a full pause or an unconfirmed connection.
-  const until=Math.min(now,...accepted(r).map(m=>m.seen+timeout))
+  const until=Math.min(now,...accepted(r).filter(m=>drivesClock(r,m)).map(m=>m.seen+timeout))
   if(r.intro&&r.startAt&&until>=r.startAt){
     r.at=Math.max(r.at,r.startAt)
     r.startAt=0
@@ -179,7 +182,8 @@ function advance(r,now){
     const before=r.seconds
     r.seconds=Math.min(r.duration,before+(until-r.at)*r.speed/1000)
     if(r.seconds>before)for(const m of accepted(r))if(m.consent&&!m.ended){
-      const end=Math.min(r.seconds,m.duration||r.duration)
+      const limit=drivesClock(r,m)?until:Math.min(until,m.seen+timeout)
+      const end=Math.min(r.seconds,m.duration||r.duration,before+Math.max(0,limit-r.at)*r.speed/1000)
       if(end>before)add(m,before,end)
     }
     if(r.seconds>=r.duration)r.paused=true
@@ -434,7 +438,7 @@ export function watch(ctx,p){
     return ok({left:true,progress:record})
   }
   let dirty=stopped||intro!==r.intro||r.saved+20000<=ctx.now,updateMarker=dirty
-  if(m.seen+timeout<ctx.now){
+  if(!companion&&m.seen+timeout<ctx.now){
     // Recover a slow first load, but never resume playback that had started
     // before the connection went away.
     disableResume(r)

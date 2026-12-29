@@ -49,6 +49,14 @@ Choose **Sync and recovery → Show private key** and save a private backup in a
 
 **Disconnect** unlinks the current profile and keeps local data. Deleting a local profile affects only its device. **Delete account** requires confirmation and erases all server libraries, the profile directory and pending invitations. Other devices retain their local copies and detect the deletion when they reconnect. If a device is lost, deleting the account from a trusted device and creating a new account with a new key revokes the old account’s access. This affects everyone in the household.
 
+## TV remote relay
+
+Deploy the separate Worker from `Deploy` with `npx wrangler deploy -c remote.jsonc`. The native clients use `wss://neko-remote.akadoshingames.co/v1`. A self-hosted build must update this endpoint and the custom domain together. The health route returns the protocol version. No media passes through the relay.
+
+A per-profile secret derives separate mailbox and encryption keys. A temporary QR carries a public key. An approved guest uses a distinct ephemeral key agreement. Each Durable Object relays binary packets to at most seven other open sockets. No message history is stored there. Clients validate freshness, reject duplicates and scope commands to an episode. Reconnecting controllers request current state instead of replaying taps.
+
+To check locally, start `npx wrangler dev -c remote.jsonc --port 8817` in `Deploy`. From the repository root run `node Deploy/tests/remote-wire.mjs` and `NEKO_REMOTE_URL=ws://127.0.0.1:8817/v1 Tests/Remote/run.sh` on macOS. The environment override is compiled into the test binary only.
+
 ## Watch Together
 
 Open the two cats for **Friends & Watch Together**. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.

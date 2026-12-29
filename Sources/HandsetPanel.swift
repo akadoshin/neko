@@ -155,7 +155,7 @@ struct HandsetPanel:View {
     private func stickers(_ s:RemoteState)->some View{
         VStack(alignment:.leading,spacing:8){
             Text(s.overlay ? tr("Reaccionar en la TV","React on TV"):tr("Reaccionar en la sala","React in the room")).font(.headline)
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:44,maximum:64),spacing:7)],spacing:4){
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(minimum:40,maximum:65),spacing:6),count:6),spacing:6){
                 ForEach(DuoReaction.allCases,id:\.rawValue){value in
                     Button{react(value)}label:{DuoArt(reaction:value).aspectRatio(1,contentMode:.fit).frame(minHeight:44)}
                         .accessibilityLabel(value.label).accessibilityIdentifier("remote."+value.rawValue)
@@ -173,6 +173,10 @@ struct HandsetPanel:View {
                         Text(line.mine ? tr("Tú","You"):line.name).font(.caption.bold()).foregroundStyle(line.mine ? mint:peach)
                         if let raw=line.sticker,let value=DuoReaction(rawValue:raw){DuoArt(reaction:value).frame(width:54,height:54).accessibilityLabel(value.label)}
                         else{Text(line.text).textSelection(.enabled)}
+                    }.padding(.vertical,10).padding(.horizontal,14)
+                     .background((line.mine ? mint:peach).opacity(0.09),in:Cut())
+                     .overlay(alignment:line.mine ? .bottomTrailing:.bottomLeading){
+                        Circle().fill(line.mine ? mint:peach).frame(width:5,height:5)
                     }
                     if !line.mine {Spacer(minLength:26)}
                 }
@@ -188,6 +192,20 @@ struct HandsetPanel:View {
                 model.submit(.chat,text:text){ok in if ok && draft==text{draft=""}}
             }.foregroundStyle(mint).disabled(!model.connected||draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
         }.padding(.horizontal,14).background(.white.opacity(0.08),in:Cut())
+    }
+    private func queue(_ s:RemoteState)->some View {
+        VStack(alignment:.leading,spacing:5){
+            Text(tr("Para después","Up next")).font(.headline)
+            if s.picks.isEmpty {
+                Text(tr("Abre una ficha y toca Añadir a la cola de la TV.","Open a title and tap Queue for this TV session.")).font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(s.picks){pick in
+                HStack {
+                    action(pick.title,"rectangle.stack"){model.details(pick)}
+                    if !s.guest {key(tr("Quitar","Remove"),"xmark"){model.discard(pick)}}
+                }
+            }
+        }
     }
     private func playback(_ s:RemoteState)->some View{
         VStack(spacing:8){
@@ -211,7 +229,13 @@ struct HandsetPanel:View {
                             else{Text(tr("Para mostrar reacciones elige Neko TV en el Mac.","Choose Neko TV on your Mac to show reactions.")).foregroundStyle(.secondary)}
                             VStack(spacing:1){
                                 if s.canSave{action(tr("Guardar escena","Save scene"),"bookmark"){model.submit(.pin)}}
-                                if s.canChat||s.shared {action(tr("Ya vuelvo","Be right back"),"cup.and.saucer"){model.submit(.away)}}
+                                if s.onBreak {
+                                    action(tr("Ya volví","I’m back"),"hand.wave"){model.submit(.returned)}
+                                    if s.resumeBreak {action(tr("Volver y reanudar","Return and resume"),"play.circle"){model.submit(.returned,text:"resume")}}
+                                }else if s.canChat||s.shared {action(tr("Ya vuelvo","Be right back"),"cup.and.saucer"){model.submit(.away)}}
+                                if s.canChat {action(tr("Compartir escena","Share scene"),"paperplane"){
+                                    model.submit(.chat,text:tr("Mira esta escena · ","Check this scene · ")+clock(s.position))
+                                }}
                                 action(tr("Preguntar a Mika","Ask Mika"),"sparkles"){model.mika()}
                                 if !s.guest && !s.shared {
                                     if s.slug != nil {action(tr("Continuar aquí","Continue here"),"play.rectangle.on.rectangle"){model.transfer()}}
@@ -220,12 +244,24 @@ struct HandsetPanel:View {
                                 }
                                 if s.guest {action(tr("Desconectar mando","Disconnect remote"),"xmark"){model.revoke()}}
                             }
+                            Divider()
+                            queue(s)
                         }
                     }.padding(.bottom,16)
                 }.onChange(of:s.messages.last?.id){_,_ in if chat {reader.scrollTo("end")}}
                 .onChange(of:chat){_,v in if v {reader.scrollTo("end")}}
             }
-            if chat && s.canChat {compose()}
+            if chat && s.canChat {
+                HStack {
+                    key(tr("Reproducir o pausar","Play or pause"),s.paused ? "play.fill":"pause.fill"){model.submit(s.paused ? .play:.pause)}
+                    Text(clock(s.position)).font(.caption.monospacedDigit())
+                    Spacer()
+                    ForEach([DuoReaction.heart,.laugh,.hug],id:\.rawValue){value in
+                        Button{react(value)}label:{DuoArt(reaction:value).frame(width:44,height:44)}.accessibilityLabel(value.label)
+                    }
+                }.disabled(!model.connected)
+                compose()
+            }
         }.onChange(of:s.sequence){_,_ in if let raw=s.sticker,let value=DuoReaction(rawValue:raw){animate(value)}}
             .onChange(of:s.session){_,_ in dragging=nil;draft="";chat=false}
             .confirmationDialog(tr("¿Detener la transmisión?","Stop casting?"),isPresented:$stop){
@@ -242,6 +278,13 @@ struct HandsetPanel:View {
             }
             if !model.notice.isEmpty {Text(model.notice).font(.callout).foregroundStyle(mint)}
             if let state=model.state {playback(state)}
+            if model.state==nil && !model.hosting && model.showHelp {
+                Spacer()
+                DuoArt(reaction:.sleepy).frame(height:94).frame(maxWidth:.infinity)
+                Text(tr("Aún no hay una TV conectada","No TV connected yet")).font(.title2.bold())
+                Text(tr("En el Mac, abre un episodio y selecciona tu TV. Usa el mismo perfil sincronizado o escanea el QR de Mando del celular.","On Mac, open an episode and choose your TV. Use the same synced profile or scan the Phone remote QR.")).foregroundStyle(.secondary)
+                Spacer()
+            }
             #if os(macOS)
             if model.hosting {HostPanel(model:model)}
             #endif
@@ -271,8 +314,17 @@ private struct HostPanel:View {
         ScrollView{
             VStack(alignment:.leading,spacing:14){
                 Text(model.paired ? tr("Abre Neko con este perfil en tu celular. Toca el nombre de la TV para controlarla.","Open Neko with this profile on your phone. Tap the TV name to control it."):tr("Puedes usar un mando temporal con Neko en el teléfono.","Use a temporary remote with Neko on your phone."))
+                ForEach(model.picks){pick in
+                    HStack{
+                        Button(pick.title){model.details(pick)}
+                        Spacer()
+                        Button{model.discard(pick)}label:{Image(systemName:"xmark")}.accessibilityLabel(tr("Quitar","Remove"))
+                    }
+                }
                 Divider()
-                if model.guestPresent {
+                if model.privateRoom {
+                    Text(tr("En Ver juntos, cada persona usa su propio perfil sincronizado como mando. El chat de la sala queda entre ustedes.","During Watch Together each person uses their own synced profile as a remote. Your chat stays private."))
+                } else if model.guestPresent {
                     Label(model.guestName,systemImage:"iphone.radiowaves.left.and.right").foregroundStyle(mint)
                     ForEach(model.conversation){m in Text(m.name+" · "+m.text).frame(maxWidth:.infinity,alignment:.leading)}
                     HStack{

@@ -73,7 +73,25 @@ private final class TVPanel:NSPanel {
     }
     private var transmission:Task<Void,Never>?
     private var instruction:Task<Void,Never>?
-    private var operation:UUID?
+    #if !CHECKS
+    private var previousScheduling:WKPreferences.InactiveSchedulingPolicy?
+    #endif
+    private var operation:UUID? {
+        didSet {
+            #if !CHECKS
+            // The TV owns the decoder, but the room clock still lives in WebKit.
+            // Restore the prior power policy as soon as the receiver is released.
+            guard let preferences=browser?.view.configuration.preferences else{return}
+            if operation != nil && oldValue==nil {
+                previousScheduling=preferences.inactiveSchedulingPolicy
+                preferences.inactiveSchedulingPolicy = .none
+            }else if operation==nil,let previousScheduling {
+                preferences.inactiveSchedulingPolicy=previousScheduling
+                self.previousScheduling=nil
+            }
+            #endif
+        }
+    }
     private var activity:NSObjectProtocol?
     private var encoder:TVEncoder?
     private var relay:TVRelay?
@@ -966,6 +984,7 @@ extension TVController {
             s.slug=record["slug"];s.source=record["source"];s.number=record["number"]
         }
         if roomMode=="paired",let duo=pairedRoom {
+            s.onBreak=duo.myBreak != nil;s.resumeBreak=duo.canResumeBreak
             s.canVote=pairStatus?() != nil
             s.voted=pairStatus?()?.mine==true
             s.messages=duo.messages.suffix(8).map{
@@ -973,6 +992,7 @@ extension TVController {
                     text:String($0.text.prefix(240)),mine:$0.mine,sticker:$0.reaction?.rawValue)
             }
         }else if roomMode=="watch" {
+            s.onBreak=details?["onBreak"] as? Bool==true;s.resumeBreak=details?["resumeBreak"] as? Bool==true
             s.canVote=details?["canVote"] as? Bool==true
             s.voted=details?["voted"] as? Bool==true
             if let lines=reply["lines"],let data=try? JSONSerialization.data(withJSONObject:lines),
@@ -1018,6 +1038,11 @@ extension TVController {
                 return duo.messages.last?.id != id
             }
             return sendSticker(name)
+        case .returned:
+            if roomMode=="watch"{return await input("returned")}
+            guard roomMode=="paired",let duo=pairedRoom,duo.myBreak != nil else{return false}
+            duo.returnFromBreak(resume:command.text=="resume" && duo.canResumeBreak)
+            return true
         case .away:
             if roomMode=="watch"{return await input("away")}
             if roomMode=="paired",let duo=pairedRoom {duo.takeBreak();return true}

@@ -71,7 +71,7 @@
       if(data.type==='checkIn')return !pending&&!!room()?.checkIn?.respond(data.id,data.value)
       if(data.type==='room'){room()?.open();return true}
       if(data.type==='pin')return !!last&&!pending&&!!env.pin?.(last.seconds)
-      if(data.type==='chat'||data.type==='away')return kind()==='watch'&&room()?.tvChat?.(data)
+      if(['chat','away','returned'].includes(data.type))return kind()==='watch'&&room()?.tvChat?.(data)
       if(!online())return false
       if(data.type==='reaction'){
         if(!last||pending||kind()!=='watch'||!globalThis.nekoIsSticker?.(data.value))return false
@@ -527,6 +527,9 @@
       if(document.hidden){track?.cut();if(!globalThis.nekoTVSession)checkIn.suspend()}
     })
     return {open,ending,following:()=>nativeFollow,guest:()=>nativeShared&&!nativeFollow,change:watch.change,
+      canQueue:item=>!!(current()&&env.allowed(item)),
+      queue:async item=>!!(current()&&env.allowed(item)&&(await send('queueForTV',{
+        title:item.title,source:item.source||'jk',slug:item.slug})).ok),
       checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()

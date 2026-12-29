@@ -31,6 +31,12 @@ Only the selected profile appears initially. Under **Profiles on this account**,
 
 Keep a private backup under **Sync and recovery → Show private key**. To restore access without a connected device, choose **Use a recovery key → See profiles**. Keychain protects the local key. If you lose the key and every connected device, the service cannot recover the account. Disconnecting preserves your local library. See [accounts and shared services](../Backend.md).
 
+## TV remote
+
+Open the casting profile and tap the TV bar, or use the TV remote widget, Shortcuts or Control Center on iOS 18 and later. A guest can scan the temporary QR shown by the Mac and wait for approval. The phone controls the active episode without opening another player.
+
+Tap a sticker to send a reaction. On Neko TV it appears over the video. Chat stays on the controllers. In a room the next button can vote when the episode is ready. Outside a room, the owner can bring an eligible episode to this device, return it to the Mac or stop the cast. The shared queue lasts for this session.
+
 ## Watch Together
 
 Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.

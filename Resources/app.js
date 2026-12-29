@@ -3064,6 +3064,18 @@
       if(item.surprise&&play)buttons.append(reroll||btn('action dark reroll',solo?uiText('Otro título'):uiText('Otra serie'),surprisePick,'shuffle',22))
       const save=saveButton(row)
       buttons.append(save)
+      if(globalThis.nekoHandsetActive&&globalThis.nekoTogether?.canQueue?.(row)){
+        const label=globalThis.NekoLocale?.english?'Queue for this TV session':'Añadir a la cola de la TV'
+        const button=btn('circle',label,async()=>{
+          button.disabled=true
+          const ok=await globalThis.nekoTogether?.queue?.(row)
+          button.disabled=false
+          const en=globalThis.NekoLocale?.english
+          alertUser(ok?(en?'Added to the TV queue':'En la cola de la TV'):
+            (en?'Check the connection or remove a title from the queue.':'Revisa la conexión o quita un título de la cola.'))
+        },'addList',21,false)
+        buttons.append(button)
+      }
       if(solo&&play&&seenAction&&remember(play)){
         const action=kind==='film'?(finished?uiText('Marcar como no vista'):uiText('Marcar como vista')):(finished?uiText('Marcar como no visto'):uiText('Marcar como visto'))
         const seen=btn('circle cinema-seen',action,()=>seenAction(play,!finished),finished?'check':'eye',21,false)
@@ -5123,6 +5135,9 @@
     const allowed=item=>!!(item&&pathOK(item)&&item.slug.length<=180&&item.title&&
       ['jk','av','tio'].includes(item.source||'jk')&&!item.private&&!item.privateVideo&&!item.offline&&
       NekoPlatforms.safe(item)&&NekoTaste.allowed(item))
+    globalThis.nekoOpenQueued=item=>{
+      if(allowed(item)&&!player&&!channelSession)details(item)
+    }
     globalThis.nekoReceiveEpisode=async item=>{
       if(!allowed(item)||player||channelSession||globalThis.nekoTVSession||
           !/^\d{1,5}(?:\.\d{1,3})?$/.test(item.number)||!Number.isFinite(item.jumpTime)||

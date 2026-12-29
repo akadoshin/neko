@@ -24,35 +24,59 @@ struct RemoteKey {
     }
 }
 
+// The QR identifies a mailbox and a host public key. Reading a photographed
+// QR cannot decrypt an approved controller's separate session.
+struct RemoteInvitation {
+    private let privateKey=Curve25519.KeyAgreement.PrivateKey()
+    var publicKey:Data{privateKey.publicKey.rawRepresentation}
+    func pair(with data:Data)throws->RemoteKey{
+        let peer=try Curve25519.KeyAgreement.PublicKey(rawRepresentation:data)
+        let secret=try privateKey.sharedSecretFromKeyAgreement(with:peer)
+        return RemoteKey(secret.hkdfDerivedSymmetricKey(using:SHA256.self,salt:Data("Neko.TV.1".utf8),
+            sharedInfo:Data("approved-guest".utf8),outputByteCount:32))
+    }
+}
 struct RemoteLine:Codable,Equatable,Identifiable {
     var id:String, name:String, text:String, mine:Bool, sticker:String?
+}
+struct RemotePick:Codable,Equatable,Identifiable {
+    let title:String,slug:String,source:String
+    var id:String{source+"/"+slug}
+    var valid:Bool{
+        !title.isEmpty && title.utf8.count<=175 && ["jk","av","tio"].contains(source)
+        && slug.range(of:"^[a-zA-Z0-9_-]{1,120}$",options:.regularExpression) != nil
+    }
 }
 struct RemoteState:Codable,Equatable {
     var session:UUID, screen:String, title:String, label:String
     var position:Int, duration:Int, buffer:Int, paused:Bool, waiting:Bool
     var next=false, previous=false, overlay=false, shared=false, voted=false, canVote=false
-    var guest=false, room=false, canSave=false, canChat=false
+    var guest=false, room=false, canSave=false, canChat=false, onBreak=false, resumeBreak=false
     var slug:String?, source:String?, number:String?, sticker:String?, sequence:Int?
     var messages=[RemoteLine]()
+    var picks=[RemotePick]()
     var valid:Bool {
         (1...86400).contains(duration) && (0...duration).contains(position) && (0...86400).contains(buffer)
-        && title.count<=160 && label.count<=160 && screen.count<=160 && messages.count<=12
+        && title.count<=160 && label.count<=160 && screen.count<=160 && messages.count<=12 && picks.count<=6 && picks.allSatisfy(\.valid)
     }
     var visitor:RemoteState {
         var s=self
         s.canSave=false;s.guest=true;s.slug=nil;s.source=nil;s.number=nil
         s.messages=[];s.room=false;s.canVote=false;s.next=false;s.previous=false
+        s.resumeBreak=false;s.onBreak=false;s.voted=false
         return s
     }
 }
 struct RemotePacket:Codable {
-    enum Op:String,Codable {case hello,state,done,ack,play,pause,seek,next,previous,react,chat,pin,away,back,transfer,stop,share}
+    enum Op:String,Codable {case discover,hello,state,done,ack,returned,enqueue,dequeue,play,pause,seek,next,previous,react,chat,pin,away,back,transfer,stop,share}
     var action:Op
     var sender:UUID
     var id=UUID()
     var sent=Date()
     var session:UUID?
     var state:RemoteState?
+    var publicKey:Data?
+    var pick:RemotePick?
     var reply:UUID?
     var text:String?
     var position:Int?

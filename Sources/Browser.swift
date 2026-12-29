@@ -300,6 +300,7 @@ extension ExploreModel: CatalogPlanner {}
     #if !CHECKS
     var together:TogetherTransport?
     var remoteChange:(()->Void)?
+    weak var handset:Handset?
     var socialKeys:DuoCredentials? {didSet{remoteChange?()}}
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
@@ -573,6 +574,12 @@ extension ExploreModel: CatalogPlanner {}
     func accountRequest(_ input: [String:Any]) async -> [String:Any] {
         guard ready, accepts(input) else { return AccountFailure.changed.result }
         #if !CHECKS
+        if input["action"] as? String=="queueForTV" {
+            guard let handset,let title=input["title"] as? String,let source=input["source"] as? String,
+                  let slug=input["slug"] as? String else{return ["ok":false]}
+            let choice=RemotePick(title:title,slug:slug,source:source)
+            return ["ok":await handset.enqueue(choice)]
+        }
         if input["action"] as? String=="friendOutput" {
             // Never let a web message copy arbitrary text or present an arbitrary URL.
             // A successful share request grants one short-lived, account-bound action.
