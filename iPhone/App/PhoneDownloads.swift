@@ -67,7 +67,7 @@ struct PhoneDownloads:View {
                         VStack(alignment:.leading,spacing:10) {
                             Image(systemName:"square.and.arrow.down.on.square.fill").font(.largeTitle).foregroundStyle(Color.neko)
                             Text(NekoLanguage.text("Watch offline")).font(.title3.bold())
-                            Text(NekoLanguage.text("Tap Download on a title or episode, or import an MP4, M4V or MOV file.")).foregroundStyle(.secondary)
+                            Text(NekoLanguage.text("Tap the download arrow on an episode or movie, or import an MP4, M4V or MOV file.")).foregroundStyle(.secondary)
                         }.padding(.vertical,10)
                     }
                     ForEach(shelf.clips) {clip in

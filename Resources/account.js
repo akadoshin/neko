@@ -21,6 +21,8 @@
     source:r.source||'jk',slug:r.slug,title:text(r.title,180),type:text(r.type,50),year:text(String(r.year||''),4),
     genres:genres(r.genres),studio:text(r.studio,120),themes:list(r.themes).map(t=>text(t,48)).filter(Boolean).slice(0,12),
     runtime:text(r.runtime,60),
+    ...(globalThis.NekoPremieres&&NekoPremieres.valid(r)&&(r.airAt||r.premiereDate||NekoTaste.upcoming(r))?
+      {...NekoPremieres.fields(r),...(NekoTaste.upcoming(r)?{status:'NOT_YET_RELEASED'}:{})}:{}),
     ...(['film','single','parts','series'].includes(r.presentation)?{presentation:r.presentation}:{}),
     ...(/^[1-9]\d{0,5}$/.test(r.total)?{total:String(r.total)}:{}),
     ...(['av','tio'].includes(r.source)&&/^[1-9]\d{0,9}$/.test(r.id)?{id:String(r.id)}:{})
@@ -55,6 +57,7 @@
         ?{pocketCurrency:state.pocketCurrency}:{}),
       genres:genres(state.genres),avoidGenres:genres(state.avoidGenres),
       likes:list(state.likes).filter(safe).map(show),dislikes:list(state.dislikes).filter(safe).map(show),
+      ...(globalThis.NekoPremieres&&Array.isArray(state.premieres)?{premieres:NekoPremieres.restore(state.premieres)}:{}),
       saved,exploreSaved:filters(state.exploreSaved),
       ...(taskSchema()&&Array.isArray(state.mikaTasks)?{mikaTasks:
         taskSchema().project(state.mikaTasks).filter(t=>remember||t.rule!=='handoff')}:{}),
@@ -92,6 +95,7 @@
       return {...value.shows[i],number,next,prev,seconds,duration,seenAt,completed,restart,dismissed,leftAt,engaged}
     })
     const clean=capture({...value,history,remember:true,learning:true,journal:{pins:value.pins,intros:value.intros}})
+    if('premieres' in value&&(!Array.isArray(value.premieres)||clean.premieres?.length!==value.premieres.length))throw invalid()
     if('mikaTasks' in value&&(!taskSchema()||!taskSchema().validTransfer(value.mikaTasks)))throw invalid()
     if(clean.history.length!==history.length||['saved','likes','dislikes','pins'].some(k=>clean[k].length!==value[k].length))throw invalid()
     if(value.collections&&(clean.collections.length!==value.collections.length||clean.collections.some((row,i)=>{
@@ -148,6 +152,12 @@
     pair('genres','avoidGenres',g=>g,64)
     pair('likes','dislikes',id,200)
     out.saved=join('saved',id)
+    if(globalThis.NekoPremieres&&(base.premieres||local.premieres||remote.premieres)){
+      const prior=base.premieres||[]
+      const merged=rows(prior,local.premieres??prior,remote.premieres??prior,id)
+      if(merged.length>40)throw error('limit',globalThis.NekoLocale?.english?'Remove a premiere alert before combining profiles.':'Quita un aviso de estreno antes de combinar perfiles.')
+      out.premieres=NekoPremieres.restore(merged)
+    }
     if(taskSchema()&&(base.mikaTasks||local.mikaTasks||remote.mikaTasks)){
       const prior=base.mikaTasks||[]
       const merged=rows(prior,local.mikaTasks??prior,remote.mikaTasks??prior,row=>row.id,taskSchema().resolve)
@@ -166,7 +176,7 @@
     return out
   }
   // Revision checks compare serialized snapshots, including optional field order.
-  const ordered=x=>({...capture({pocketCurrency:x.pocketCurrency,collections:x.collections?[]:undefined,mikaTasks:x.mikaTasks?[]:undefined}),...x})
+  const ordered=x=>({...capture({pocketCurrency:x.pocketCurrency,collections:x.collections?[]:undefined,premieres:x.premieres?[]:undefined,mikaTasks:x.mikaTasks?[]:undefined}),...x})
   function transaction(state,base,remote,first){
     const local=capture(state)
     // A device with paused history cannot read or acknowledge a sent playback position.
@@ -221,6 +231,7 @@
     const replacement=next.pocketCurrency?{pocketCurrency:next.pocketCurrency}:{}
     for(const k of ['preferredFormat','autoNext','prioritizeCR','genres','avoidGenres'])replacement[k]=next[k]
     for(const k of ['saved','likes','dislikes'])replacement[k]=overlay(state[k],next[k],id,safe)
+    if(globalThis.NekoPremieres&&next.premieres)replacement.premieres=NekoPremieres.restore(next.premieres)
     if(taskSchema()&&next.mikaTasks){
       replacement.mikaTasks=taskSchema().apply(state,next.mikaTasks)
       if(!replacement.mikaTasks.some(t=>t.rule==='handoff'&&t.id===state.mikaOutgoing))replacement.mikaOutgoing=''

@@ -92,7 +92,7 @@
 .backdrop .cinema .sheet-main:empty,.backdrop .cinema .sheet-main:has(>.cinema-body:empty) {display:none}
 .backdrop .cinema-body {padding:0}
 .backdrop .cinema-body .busy {min-height:92px}
-.backdrop .cinema .cinema-related {
+.backdrop .cinema-body .cinema-related {
   font-size:clamp(17px,1.55vw,23px);font-weight:700;letter-spacing:-.025em;
   display:flex;align-items:center;gap:10px;padding:22px 0 18px;border-top:1px solid var(--hairline);line-height:1.2
 }
@@ -142,3 +142,173 @@
   .backdrop .cinema-body .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.cinema-print,.cinema-track span,.cinema-seen svg{animation:none}}
+
+/* Admission print. Keep the artwork intact and let the paper follow the text size. */
+.backdrop .nprem-wait .detail-toolbar,.backdrop .nprem-wait .nt-routes .nt-start,
+.backdrop .nprem-wait .detail-meta .nd-year,.backdrop .nprem-wait .sheet-main:has(>.cinema-body:empty) {display:none}
+.backdrop .nprem-wait .detail-copy .actions {container:admission / inline-size}
+.backdrop .nprem-wait .detail-meta .nprem-badge {display:inline-flex;align-items:center;gap:6px;color:var(--nf-light,var(--accent))}
+.backdrop .nprem-wait .detail-meta .nprem-badge::before {margin-right:3px}
+.backdrop .nprem-wait .detail-meta .nprem-badge:first-child::before {display:none}
+.backdrop .nprem-wait .cinema-related {border:0;padding-top:12px}
+.nprem {
+  --stock:#fff0ce;--print-ink:#20172b;--stub:42px;--art:130px;
+  --tear:calc(100% - var(--stub));
+  position:relative;isolation:isolate;display:grid;align-items:center;
+  grid-template-columns:var(--art) minmax(0,1fr) var(--stub);grid-template-rows:auto auto;
+  flex:0 1 560px;min-width:0;max-width:100%;width:100%;
+  color:var(--print-ink);background:var(--stock);border-radius:5px;
+  mask:radial-gradient(circle at var(--tear) 0,transparent 7px,#000 7.8px),
+       radial-gradient(circle at var(--tear) 100%,transparent 7px,#000 7.8px);
+  mask-composite:intersect;line-height:1.1;
+}
+.nprem::before,.nprem::after {content:"";pointer-events:none;position:absolute}
+.nprem::before {inset:0;z-index:-1;opacity:.28;
+  background:radial-gradient(#7b522a99 .65px,transparent .8px) 0 0/4px 4px;
+  mask-image:linear-gradient(110deg,#000 13%,transparent 51%,transparent 71%,#000)}
+.nprem::after {top:8px;bottom:8px;left:var(--tear);width:1px;background:repeating-linear-gradient(#35253399 0 4px,transparent 4px 8px)}
+.nprem-print {
+  grid-area:1/1/3;align-self:stretch;position:relative;overflow:hidden;display:grid;place-items:center;
+  background:radial-gradient(circle,#24182b29 .8px,transparent 1px) 0 0/5px 5px,
+    linear-gradient(138deg,transparent 29%,#fff4 29% 35%,transparent 35% 40%,#fff3 40% 42%,transparent 42%),var(--accent);
+  clip-path:polygon(0 0,100% 0,calc(100% - 17px) 100%,0 100%);
+}
+.nprem-print .neko-avatar {position:absolute;left:3%;top:50%;width:87%;height:auto;transform:translateY(-58%) rotate(-7deg);overflow:visible}
+.nprem-print .neko-avatar>:not(.nv-cat) {display:none}
+.nprem-print strong {
+  position:absolute;bottom:10%;max-width:83%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  transform:translateX(-4px) rotate(-5deg);padding:3px 11px 4px;color:var(--stock);background:var(--print-ink);
+  font-size:14px;letter-spacing:-.02em;font-weight:850;clip-path:polygon(4% 0,100% 0,95% 90%,0 100%);
+}
+.nprem-dial {
+  position:absolute;top:50%;left:46%;translate:-50% -52%;width:120%;aspect-ratio:1;border-radius:50%;
+  background:repeating-conic-gradient(var(--print-ink) 0 1.4deg,transparent 1.4deg 10deg);
+  mask:radial-gradient(closest-side,transparent 74%,#000 75% 85%,transparent 86%);opacity:.6
+}
+.nprem-spark,.nprem-label::before {
+  display:inline-block;background:currentColor;clip-path:polygon(50% 0,64% 34%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 34%)
+}
+.nprem-spark {position:absolute;right:12%;top:11%;width:19px;height:23px;color:var(--stock)}
+.nprem-copy {grid-area:1/2;padding:14px 10px 9px 14px;min-width:0;align-self:end;color:inherit;text-align:left}
+.nprem button.nprem-copy {display:block;background:transparent;border-radius:4px}
+.nprem button.nprem-copy:is(:hover,:focus-visible) .nprem-label {color:#894036}
+.backdrop .sheet button.nprem-copy:focus-visible {outline:2px solid var(--print-ink);outline-offset:-4px}
+.nprem-label {display:flex;align-items:center;gap:5px;font-weight:850;text-transform:uppercase;letter-spacing:.11em;font-size:11px}
+.nprem-label::before {content:"";width:12px;height:13px}
+.nprem-date {display:block;margin:4px 0 5px;text-transform:uppercase;font:italic 900 clamp(30px,8.8cqw,51px)/.99 var(--neko-display);letter-spacing:-.016em;overflow-wrap:anywhere}
+.nprem[data-precision=year] .nprem-date {font-size:54px}
+.nprem[data-precision=time] .nprem-date {font-variant-numeric:tabular-nums;font-size:min(7.4cqw,44px)}
+.nprem[data-precision=aired] .nprem-date {font-size:min(6.6cqw,39px)}
+.nprem-note {display:block;font-size:13px;font-weight:550;line-height:1.27;color:#554552}
+.nprem-controls {grid-area:2/2;align-self:start;display:flex;align-items:stretch;margin:0 10px 14px 12px;justify-self:start;min-width:0}
+.nprem-controls button {
+  color:var(--stock);background:var(--print-ink);font-size:14px;font-weight:710;
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;
+}
+.nprem-controls .nprem-save {padding:6px 13px;min-width:0;border-radius:4px 0 0 4px}
+.nprem-controls .nprem-lists {width:44px;border-radius:0 4px 4px 0;box-shadow:inset 1px 0 #fff3}
+.nprem .nprem-lists[hidden] {display:none}
+.nprem-controls .glyph {flex-shrink:0}
+.nprem-controls .nprem-save .glyph {color:var(--accent)}
+.nprem-controls button:hover {background:#48334e}
+.backdrop .sheet .nprem-controls button:focus-visible {outline:2px solid var(--print-ink);outline-offset:2px;z-index:1}
+.nprem-saved .nprem-save {
+  border:2px solid currentColor;border-radius:3px;background:transparent;color:#204d48;
+  text-transform:uppercase;letter-spacing:.055em;transform:rotate(-3deg);font-weight:900;
+}
+.nprem-saved .nprem-save .glyph {color:inherit}
+.nprem-saved .nprem-save:hover {color:#153032;background:#15303212}
+.nprem-stub {grid-area:1/3/3;align-self:stretch;display:flex;align-items:center;flex-direction:column;gap:5px;padding:11px 0}
+.nprem-stub b {writing-mode:vertical-rl;transform:rotate(180deg);font:italic 900 17px/1 var(--neko-display);letter-spacing:.04em}
+.nprem-stub i {flex:1;width:57%;background:repeating-linear-gradient(currentColor 0 2px,transparent 2px 4px,currentColor 4px 7px,transparent 7px 9px,currentColor 9px 10px,transparent 10px 11px,currentColor 11px 12px,transparent 12px 15px)}
+@container admission (max-width:475px) {
+  .nprem {--stub:30px;--art:26cqw}
+  .nprem-copy {padding:12px 8px 9px}
+  .nprem-date {font-size:clamp(26px,8.6cqw,39px)}
+  .nprem[data-precision=year] .nprem-date {font-size:40px}
+  .nprem-label {font-size:10px}
+  .nprem-note {font-size:12px}
+  .nprem-print {clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+  .nprem-print strong {bottom:15%;font-size:12px;padding-inline:7px}
+  .nprem-controls {margin:0 7px 11px}
+  .nprem-controls .nprem-save {font-size:13px;gap:5px;padding:4px 8px}
+  .nprem-controls button {min-height:44px}
+  .nprem-spark {width:13px;height:17px;top:19%}
+}
+@container admission (max-width:335px) {
+  .nprem {--stub:24px;--art:23cqw}
+  .nprem-copy {padding-inline:5px}
+  .nprem-controls {margin-inline:4px}
+  .nprem-controls .nprem-save {padding-inline:6px}
+  .nprem:not(.nprem-saved) .nprem-save .glyph {display:none}
+  .nprem-date {font-size:8.3cqw}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .nprem {animation:npremTear .52s var(--ease) both}
+  html:not(.still) .nprem-saved .nprem-save {animation:npremSeal .38s var(--ease) both}
+  html:not(.still) .nprem:has(.nprem-save:is(:hover,:focus-visible)) .neko-avatar {--nv-action:.78s ease-in-out}
+  html:not(.still) .nprem-spark {animation:npremFlash 1.8s ease-in-out 2}
+  html:not(.still) .nprem-dial {animation:npremWind 4.5s steps(9) 1}
+  html:not(.still) .nprem-dial.nprem-final {
+    animation:none;opacity:1;
+    background:repeating-conic-gradient(var(--print-ink) 0 1.5deg,transparent 1.5deg 6deg),
+      conic-gradient(var(--stock) var(--hand),transparent var(--hand))
+  }
+  html:not(.still) .nprem-controls button {transition:background .16s}
+  @keyframes npremTear {0% {opacity:0;transform:translate(-18px,7px) rotate(-3deg)}65% {transform:translateX(3px) rotate(.4deg)}100% {opacity:1;transform:none}}
+  @keyframes npremSeal {0% {opacity:0;transform:scale(1.32) rotate(-10deg)}64% {transform:scale(.94) rotate(-3deg)}}
+  @keyframes npremFlash {45% {transform:scale(.55) rotate(35deg)}65% {transform:scale(1.25)}}
+  @keyframes npremWind {to {transform:rotate(90deg)}}
+}
+
+/* The bell and the bookmark are independent actions. */
+.nprem-controls .nprem-alert {
+  padding:5px 13px;border-radius:4px;margin-right:8px;
+}
+.nprem-controls .nprem-alert .glyph {color:var(--accent)}
+.nprem-controls .nprem-alert[aria-pressed=true] {background:#214d48}
+.nprem:not(.nprem-saved) .nprem-controls:has(.nprem-alert) .nprem-save,
+.nprem-controls:has(.nprem-alert) .nprem-lists {background:#2915370d;color:var(--print-ink)}
+.nprem-controls:has(.nprem-alert) .nprem-save .glyph {color:inherit}
+.nprem-controls:has(.nprem-alert) .nprem-lists {box-shadow:inset 1px 0 #2915372b}
+.nprem-controls:has(.nprem-alert) :is(.nprem-lists,.nprem-save):hover {background:#29153723}
+@container admission (max-width:530px) {
+  .nprem-controls:has(.nprem-alert) button {padding-inline:8px;min-width:44px}
+  .nprem-controls .nprem-alert {font-size:13px;gap:5px;margin-right:5px}
+  .nprem-controls:has(.nprem-alert) .nprem-save span {display:none}
+  .nprem-controls:has(.nprem-alert) .nprem-save .glyph {display:block}
+}
+@container admission (max-width:335px) {
+  .nprem-controls .nprem-alert {gap:3px;padding-inline:5px;font-size:12px;margin-right:3px}
+}
+.nprem-zone {margin:20px 0 26px}
+.nprem-device {margin:-4px var(--side) 7px;min-height:36px;color:var(--accent)}
+.nprem-zone .rail-head h2 {font:italic 900 clamp(21px,2vw,34px)/1.2 var(--neko-display);text-transform:uppercase}
+.nprem-zone .rail-head .arrow {min-height:36px}
+.nprem-zone[hidden],.nprem-zone .rail-nav[hidden] {display:none}
+.nprem-zone .rail-head h2 {display:flex;align-items:center;gap:10px}
+.nprem-zone .rail-head .glyph-year,.nprem-ready .nprem-open strong {color:var(--accent)}
+.nprem-strip {
+  display:flex;gap:14px;padding:5px var(--side);overflow-x:auto;scroll-padding-inline:var(--side);
+  scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-inline:contain;
+}
+.nprem-mini {
+  flex:0 0 min(332px,83vw);display:flex;align-items:center;position:relative;
+  background:radial-gradient(#faf2d710 .8px,transparent 1px) top right/5px 5px,
+    linear-gradient(112deg,#282530,#18171e);border-radius:5px;scroll-snap-align:start;
+  mask:radial-gradient(circle at calc(100% - 52px) 0,transparent 5px,#000 5.7px),
+       radial-gradient(circle at calc(100% - 52px) 100%,transparent 5px,#000 5.7px);
+  mask-composite:intersect
+}
+.nprem-mini .nprem-open {display:flex;flex:1;min-width:0;align-items:center;text-align:left;gap:13px;padding-right:10px}
+.nprem-open img {width:68px;aspect-ratio:2/3;flex:none;object-fit:cover}
+.nprem-open strong {display:block;color:#ffe7b7;font-size:13px;line-height:1.2;letter-spacing:.015em}
+.nprem-open b {font-size:15px;line-height:1.22;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nprem-mini .nprem-alert {display:grid;place-items:center;width:52px;align-self:stretch;border-left:1px dashed #fff3;color:var(--subtle)}
+.nprem-mini .nprem-alert[aria-pressed=true] {color:var(--accent)}
+.nprem-mini button:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.nprem-mini button:hover {background:#ffffff0a}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .nprem-alert[aria-pressed=true] .glyph {transform-origin:50% 12%;animation:npremRing .46s ease-out}
+  @keyframes npremRing {20%,60% {transform:rotate(-16deg)} 40% {transform:rotate(16deg)} 80% {transform:rotate(7deg)}}
+}

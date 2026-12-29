@@ -98,7 +98,7 @@
   guide('downloads',/\b(?:descargas|descargad[ao]s?|mis archivos|mis copias)\b/,'playback',
     [uiText('Abrir descargas')],[en?'Open Downloads next to Mika or press ⌘⇧D':'Abre Descargas junto a Mika o pulsa ⌘⇧D',uiText('Desde allí puedes reproducir las copias disponibles sin conexión')])
   guide('download',/\b(?:descarg(?:ar\w*|o|ue|a|ando)|sin (?:conexion|internet)|offline|guard\w* (?:el |un |este |ese )?(?:video|episodio|capitulo|archivo|anime|pelicula))\b/,'playback',
-    [uiText('Descargar'),uiText('Descargar vídeo actual')],[en?'Choose Download on the title page or an episode, then confirm. During playback, use ⌘⌥S':'Elige Descargar en la ficha o en un episodio y confirma. Durante la reproducción usa ⌘⌥S',uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
+    [uiText('Descargar'),uiText('Descargar vídeo actual')],[en?'Select the arrow on an episode or part. For a single video, choose Download below Play. During playback, use ⌘⌥S':'Pulsa la flecha del episodio o de la parte. Si hay un único vídeo sin episodios, elige Descargar debajo de los controles. Durante la reproducción usa ⌘⌥S',uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
   guide('resync',/\b(?:volver a sincronizar|resincroniz\w*|desincroniz\w*)\b/,'duo',
     [uiText('Volver a sincronizar')],[en?'While watching together, choose Sync again to align both devices':'Con la reproducción conjunta activa, elige Volver a sincronizar para alinear los dos dispositivos'])
   guide('joinRoom',/\b(?:unirme|me uno|entrar|entro|pegar|acept\w*)\b.*\b(?:sala|invitacion|codigo|ver juntos|duo)\b/,'duo',

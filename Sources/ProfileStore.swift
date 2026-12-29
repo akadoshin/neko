@@ -408,7 +408,7 @@ extension AvatarRecord {
             }
         }
         if wholeDevice || removed.contains("main") {
-            for key in ["saved","shelf2","shelfHL","shelfUnified","sofa.receipts","serverStats","compatibility","assistant"] {
+            for key in ["saved","shelf2","shelfHL","shelfUnified","premiereReceipts","sofa.receipts","serverStats","compatibility","assistant"] {
                 defaults.removeObject(forKey:key)
             }
         }

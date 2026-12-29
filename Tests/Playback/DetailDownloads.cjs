@@ -22,7 +22,7 @@ const setup=(phone,lang)=>{
   const html=read('Resources/shell.html').replace('{{css}}',()=>css.join('\n')).replaceAll('{{brand}}',()=>read('Resources/lockup.svg'))
     .replace("script-src 'none'","script-src 'unsafe-inline'").replace("connect-src 'self'","connect-src 'none'")
     .replace('{{images}}','').replace('{{frames}}',"'self' https://viewer.invalid").replace('</body>',()=>'<script>'+scripts.join('\n;\n')
-    .replace('  function details(item,','  globalThis.openDetail=details;globalThis.readHistory=()=>JSON.stringify(state.history);\n  function details(item,')+
+    .replace('  function details(item,','  globalThis.openDetail=details;globalThis.readHistory=()=>JSON.stringify(state.history);globalThis.enableSchedules=()=>state.ratingsOnline=true;\n  function details(item,')+
     ';globalThis.openExample=(name="serie")=>openDetail({...fake(name),runtime:"1 min"});globalThis.sent=messages;globalThis.errors=errors;</script></body>')
   return html
 }
@@ -59,26 +59,36 @@ async function run(browser,width,lang){
   const activate=selector=>phone?p.locator(selector).tap():p.locator(selector).click()
   const chapter=n=>'.nd-episode-download[data-number="'+n+'"]'
   const proposed=()=>p.evaluate(()=>sent.filter(m=>m.action==='detailDownload').map(m=>m.value))
-  const hero='.nd-title-download'
+  const single='.nt-routes .nd-video-download'
   try{
     await p.goto(origin+'/')
     await p.evaluate(()=>{
       const series=Catalog.openIndexed
-      Catalog.openIndexed=async item=>({...await series(item),runtime:'1 min',...(item.slug==='movie'?{type:'Película',total:1}:{})})
+      const editions={movie:{type:'Película',total:1},parts:{type:'Película',total:2},
+        special:{type:'OVA',total:1},premiere:{type:'Serie',total:1,status:'En emisión'}}
+      Catalog.openIndexed=async item=>({...await series(item),runtime:'1 min',...editions[item.slug]})
       const episodes=Catalog.episodes
-      Catalog.episodes=async(item,n)=>item.slug==='movie'?{total:1,pages:1,items:[{...item,number:'1'}]}:episodes(item,n)
+      Catalog.episodes=async(item,n)=>{
+        const total=editions[item.slug]?.total
+        if(!total)return episodes(item,n)
+        return {total,pages:1,items:Array.from({length:total},(_,i)=>({...item,number:String(i+1)}))}
+      }
       openExample()
     })
-    await p.waitForSelector(hero)
+    await p.waitForSelector(chapter(3))
     const history=await p.evaluate(()=>readHistory())
     const checkLayout=async name=>{
       assert(await p.locator('.detail-copy .actions').evaluate(node=>[...node.children,node].every(button=>
         button.scrollWidth<=button.clientWidth+1&&button.getBoundingClientRect().right<=innerWidth+1)),name+' controls overflow')
+      assert.equal(await p.locator('.detail-copy .actions .nd-download').count(),0)
+      assert(await p.locator('.nt-routes').evaluate(node=>[...node.children,node].every(button=>
+        button.scrollWidth<=button.clientWidth+1&&button.getBoundingClientRect().right<=innerWidth+1)),name+' secondary actions overflow')
       if(process.env.NEKO_DOWNLOAD_SCREENS)await p.screenshot({path:path.join(process.env.NEKO_DOWNLOAD_SCREENS,name+width+'.png')})
     }
     await checkLayout('series')
-    assert.equal(await p.getAttribute(hero,'data-number'),'3')
-    await activate(hero)
+    assert.equal(await p.locator(single).count(),0)
+    assert.match(await p.getAttribute(chapter(3),'aria-label'),/3/)
+    await activate(chapter(3))
     await p.waitForFunction(()=>sent.some(m=>m.action==='detailDownload'))
     const [proposal]=await proposed()
     assert.equal(proposal.number,'3')
@@ -96,10 +106,10 @@ async function run(browser,width,lang){
     await activate(chapter(8))
     assert.equal(await p.locator('iframe.neko-buffer').count(),0)
     await p.evaluate(()=>nekoOffline({kind:'jobs',jobs:[{source:'jk',slug:'serie',number:'3',status:'loading'}]}))
-    assert.equal(await p.getAttribute(hero,'data-status'),'loading')
+    assert.equal(await p.getAttribute(chapter(3),'data-status'),'loading')
     await p.evaluate(()=>nekoOffline({kind:'index',items:[{id:'clip',source:'jk',slug:'serie',number:'3',duration:42}]}))
-    assert.equal(await p.getAttribute(hero,'data-status'),'saved')
-    await activate(hero)
+    assert.equal(await p.getAttribute(chapter(3),'data-status'),'saved')
+    await activate(chapter(3))
     assert(await p.evaluate(()=>sent.some(m=>m.action==='downloads')))
     assert.equal((await proposed()).length,2)
     assert.equal(await p.evaluate(()=>readHistory()),history)
@@ -107,11 +117,26 @@ async function run(browser,width,lang){
     await p.waitForSelector('iframe.neko-buffer',{state:'attached'})
     await p.evaluate(()=>openExample('movie'))
     assert.equal(await p.locator('iframe.neko-buffer').count(),0)
-    await p.waitForSelector('.sheet.cinema '+hero)
+    await p.waitForSelector('.sheet.cinema '+single)
+    assert.equal(await p.locator('.sheet.cinema .nd-download').count(),1)
     await checkLayout('film')
-    await activate(hero)
+    await activate(single)
     await p.waitForFunction(()=>sent.filter(m=>m.action==='detailDownload').length===3)
     assert.equal((await proposed())[2].presentation,'film')
+    for(const status of ['loading','failed']){
+      await p.evaluate(status=>nekoOffline({kind:'jobs',jobs:[{source:'jk',slug:'movie',number:'1',status}]}),status)
+      assert.equal(await p.getAttribute(single,'data-status'),status)
+      await checkLayout(status)
+    }
+    for(const [slug,kind,count] of [['parts','parts',2],['special','single',0],['premiere','series',1]]){
+      await p.evaluate(slug=>openExample(slug),slug)
+      const sheet='.sheet[data-presentation="'+kind+'"]'
+      await p.waitForSelector(sheet+' '+(count?chapter(count):single))
+      assert.equal(await p.locator(sheet+' .nd-episode-download').count(),count)
+      assert.equal(await p.locator(sheet+' '+single).count(),count?0:1)
+      await checkLayout(slug)
+    }
+    assert.equal((await proposed()).length,3)
     const external=await p.evaluate(async()=>{
       const row={slug:'outside',number:'1',source:'av',type:'Serie',runtime:'1 min'}
       Catalog.episode=async()=>({...row,embeds:{SUB:[{url:'https://viewer.invalid/embed/scene'}]}})
@@ -120,11 +145,61 @@ async function run(browser,width,lang){
       return candidate?.url
     })
     assert.equal(external,origin+'/media.mp4')
+    await p.evaluate(()=>{
+      const upcoming={...fake('winter'),title:'Winter',genres:['Fantasía'],year:'',status:'Por estrenar',total:0}
+      Catalog.openIndexed=async()=>upcoming
+      Catalog.editions=async()=>[]
+      globalThis.rechecks=0
+      globalThis.alerts=[]
+      webkit.messageHandlers.premieres={postMessage:async packet=>{
+        alerts.push(packet)
+        return {permission:'allowed'}
+      }}
+      Catalog.episode=async()=>({...upcoming,number:'1'})
+      Catalog.episodes=async(row,page,refresh)=>{
+        if(refresh&&++rechecks>1)return {total:1,pages:1,items:[{...row,number:'1'}]}
+        return {total:0,pages:1,items:[]}
+      }
+      enableSchedules()
+      webkit.messageHandlers.platforms.postMessage=async()=>JSON.stringify({data:{Page:{media:[{
+        id:91,format:'TV',title:{romaji:upcoming.title},nextAiringEpisode:{episode:1,airingAt:Math.ceil(Date.now()/1000)+3}
+      }]}}})
+      openDetail(upcoming)
+    })
+    const pass='.nprem'
+    await p.waitForSelector(pass+'[data-precision=time]')
+    assert.equal(await p.locator('.nprem-wait .detail-toolbar:visible,.nprem-wait .nt-start:visible,.nprem-wait .nd-download').count(),0)
+    assert.equal(await p.locator('.nprem-print strong').innerText(),'Lina')
+    assert.match(await p.getAttribute('.nprem-save','aria-label'),lang==='es'?/Guardar/:/Save/i)
+    assert.equal(await p.evaluate(()=>alerts.some(m=>m.value==='enable')),false)
+    await activate('.nprem .nprem-alert')
+    await p.waitForSelector('.nprem .nprem-alert[aria-pressed=true]')
+    assert.equal(await p.evaluate(()=>alerts.filter(m=>m.value==='enable'&&m.profileID===profileBook.active).length),1)
+    assert.equal(await p.locator('.nprem-zone .nprem-mini').count(),1)
+    assert(await p.locator(pass).evaluate(node=>[node,...node.querySelectorAll('button,.nprem-date')].every(el=>el.scrollWidth<=el.clientWidth+1)))
+    await activate('.nprem-save')
+    await p.waitForSelector('.nprem-saved')
+    await activate('.nprem-copy')
+    assert.equal(await p.getAttribute(pass,'data-precision'),'day')
+    await activate('.nprem-copy')
+    await p.waitForSelector('.nprem [role=timer]')
+    await p.waitForSelector(pass+'[data-precision=aired]')
+    assert.equal(await p.evaluate(()=>rechecks),1)
+    assert.equal(await p.locator('.chapter').count(),0)
+    await activate('.nprem-copy')
+    await p.waitForSelector(chapter(1))
+    assert.equal(await p.locator('.nprem,.nprem-wait,.nprem-badge,.detail-status').count(),0)
+    assert.equal(await p.evaluate(()=>rechecks),2)
+    await p.waitForFunction(()=>alerts.some(m=>m.value==='ready:jk:winter'))
+    assert.equal(await p.locator('.nprem-ready').count(),1)
+    await p.evaluate(()=>nekoPremiereWake())
+    assert.equal(await p.evaluate(()=>alerts.filter(m=>m.value==='ready:jk:winter').length),1)
+    assert.equal(await p.evaluate(()=>readHistory()),history)
     assert.equal(await p.evaluate(()=>sent.some(m=>m.action==='screen'&&m.value==='player'||m.action==='automaticDownload')),false)
     assert.equal(await p.locator('.playerHost, iframe').count(),0)
     assert.deepEqual(failures,[])
     assert.deepEqual(await p.evaluate(()=>errors),[])
-    console.log('OK',width,lang,'episode selection, pending/cancel, protected, queue, saved, movie, history')
+    console.log('OK',width,lang,'episode selection, pending/cancel, protected, queue, saved, movie, parts, special, premiere pass, release, history')
   }catch(e){
     console.error('Failure at',width,lang,failures,await p.evaluate(()=>[globalThis.errors,document.querySelector('.detail-copy')?.innerText,document.querySelector('#notice')?.innerText,document.querySelector('.sheet-main')?.innerText.slice(0,70),globalThis.sent?.slice(-2).map(m=>m.action)]))
     throw e

@@ -39,6 +39,12 @@
     if(cache.size>56)cache.delete(cache.keys().next().value)
     return promise
   }
+  globalThis.invalidateEpisodes=(source,{id,slug},page)=>{
+    if(source==='jk'&&/^\d+$/.test(id)&&Number.isInteger(page)){
+      cache.delete(new URL('/ajax/episodes/'+id+'/'+page,location.origin).href)
+    }else if(source==='av'||source==='hl')cache.delete(source+':/media/'+slug)
+    else if(source==='tio')cache.delete('tio:/anime/'+slug)
+  }
   globalThis.invalidateTitle = title => {
     for(const key of cache.keys()){
       if(key.startsWith('av:')||key.startsWith('tio:')){

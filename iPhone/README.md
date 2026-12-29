@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.24.0
+# Neko for iPhone · 10.25.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -92,6 +92,10 @@ If Mika shows **Chat paused**, check the suggested action. A failed provider req
 
 If **Delete old keys** appears, use it to remove keys earlier versions stored for that profile. See [how Mika makes decisions](../Mika.md).
 
+## Premiere alerts
+
+Tap **Notify me** on the premiere pass and allow notifications. To use the same profile on another device, enable alerts there as well. Check **My upcoming premieres** on Home to manage each bell. iOS can delay or suspend background checks, particularly in Low Power Mode or after a force quit. Open Neko to check again.
+
 ## Widgets and playback
 
 If iOS stops the WebKit content process during playback, Neko can reopen Home. Tap **Resume** to return to the last confirmed position of a public episode on your profile. This requires history and solo playback. Join rooms or connect a screen again manually.
@@ -103,7 +107,7 @@ Tap the gear in the player, then [Neko Pocket](../README.md#neko-pocket) for yen
 - In **Playback → Timer**, schedule a pause after 15, 30, 45 or 60 minutes. Choose **At the end** to finish the current episode without starting the next. Timed pauses carry over across episodes. Closing the player cancels the timer. On integrated channels, tap the moon beside AirPlay. Channel playlists support timed pauses only.
 - Open **Cast** in the player. For compatible videos, choose **AirPlay** to select a receiver or switch back to your iPhone. Choose **iPhone output** and tap the AirPlay symbol to open the system picker for nearby displays and speakers.
 - Open **My List → Create list** to name a list and choose titles. Tap **Save** on a title to organize it. For a list with a friend, choose **Friends → Lists** and select their profile.
-- On a title page tap **Download** or tap the download arrow on an episode. Confirm the proposed file if available. Open **Downloads** beside Mika to manage it.
+- Tap the download arrow on an episode or part. For a standalone movie or special, tap **Download** below the playback controls. Confirm the proposed file if available. Open **Downloads** beside Mika to manage it.
 - Under **My list → Downloads**, import MP4, M4V or MOV files. External providers may restrict downloads, AirPlay or Picture in Picture. Open **Watch Together** to share controls and reactions. Both participants need their own access.
 - In player settings, open **Scenes and subtitles** to load SRT or WebVTT files from Files. Adjust the offset in tenths of a second. If progress tracking is enabled, you can bookmark a scene and set the end of the opening.
 - Under **My list → My journal → Sync**, import a Neko JSON profile. Review the summary before merging with the active profile.

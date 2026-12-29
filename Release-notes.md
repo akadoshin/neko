@@ -1,3 +1,11 @@
+# Neko 10.25.0
+
+- **Premiere passes** show the date or the countdown to the first scheduled broadcast in your time zone. Tap the clock to switch views. Save the pass to stamp it with your profile.
+- **Notify me** follows a public title independently of My List. Neko checks for a first episode or movie before sending a device alert. Availability may follow the original broadcast.
+- **My upcoming premieres** on Home brings saved and followed titles together. Manage the bell on the pass or on Home. Each profile has its own selection.
+- **Downloads** sit beside each episode or part. Standalone movies and specials have one download action below Play.
+- **Updates** use the existing Mac signing identity and Sparkle feed. The Mac build is locally signed and not notarized by Apple. The iPhone package still requires personal signing.
+
 # Neko 10.24.0
 
 - **Mika in the navigation bar** lets you keep browsing while you wait for an answer. Minimize the conversation and tap the avatar to return to your draft or pick up where you were reading. Reply notifications keep the message private.
