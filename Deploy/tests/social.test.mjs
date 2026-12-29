@@ -264,7 +264,14 @@ socialTest('Single use links, mutual consent and directed encrypted room accepta
   await b.call('marker',{...mark,seconds:1,at:mark.at-1})
   assert.equal((await a.call()).contacts[0].marker.seconds,130.3)
   await a.call('end',{peer:b.id})
-  await b.call('marker',mark,403)
+  const late=await b.call('marker',{...mark,seconds:199,at:Date.now()+1},403)
+  assert.equal(late.error,'forbidden')
+  await b.call('end',{peer:a.id})
+  for(const [p,peer] of [[a,b],[b,a]]){
+    const saved=(await p.call()).contacts.find(c=>c.id===peer.id).marker
+    assert.equal(saved.seconds,mark.seconds)
+    assert.equal(saved.at,mark.at)
+  }
   const second=await a.call('invite',{peer:b.id,box:box()})
   await a.call('dismiss',{id:second.id})
   await b.call('accept',{id:second.id},404)

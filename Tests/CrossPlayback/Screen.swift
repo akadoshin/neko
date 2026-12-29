@@ -128,8 +128,23 @@ final class TestWindow:NSWindow{
     @discardableResult func social(_ op:String,_ fields:JSON=[:])async throws->JSON{
         guard let keys=try account.duoCredentials(profile:"main")else{throw Failure("No credentials")}
         var req=fields;req["op"]=op
+        let closingMarker = op=="marker" && room.phase == .idle
         let r=await transport.request(req,keys:keys,profile:profile,current:{true})
+        // Either client can close the server-side write window first. Only a
+        // confirmed peer exit can explain a rejected final flush. Preserve the
+        // real response and let the host verify the server bookmark afterwards.
+        #if os(macOS)
+        let localExit="mac-exit",peerExit="phone-exit"
+        #else
+        let localExit="phone-exit",peerExit="mac-exit"
+        #endif
+        if closingMarker, r["error"] as? String=="forbidden",
+           let peer=fields["peer"] as? String, !peer.isEmpty,read(peerExit)==peer {
+            try put("late-marker")
+            return r
+        }
         guard r["ok"] as? Bool==true else{throw Failure(op+" "+(r["error"] as? String ?? "error"))}
+        if op=="end" {try put(localExit,own)}
         if let me=r["me"] as? JSON{own=me["id"] as? String ?? ""}
         return r
     }
