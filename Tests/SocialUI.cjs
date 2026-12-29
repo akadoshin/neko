@@ -61,7 +61,7 @@ async function page(browser,who,en,width){
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   assert.equal(await page.evaluate(async()=>(await document.fonts.load('italic 900 20px "Neko Display"')).length),1)
   await page.evaluate(en=>{globalThis.nekoLanguage=en?'en':'es'},en)
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','watch','presence','match-catalog','match-deck','social','together'])await page.addScriptTag({content:read('Resources/'+file+'.js')})
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watch','presence','match-catalog','match-deck','social','together'])await page.addScriptTag({content:read('Resources/'+file+'.js')})
   await page.evaluate(({name,en})=>{
     const item={title:'Orbit',year:'2020',source:'jk',slug:'orbit',runtime:'21 min',number:'2',genres:['Drama'],seconds:99,duration:1260,stream:'https://example.invalid'}
     const state={saved:[item],history:[item],remember:true,sharedBookmarks:[{profile:'other',item,seconds:17}]}

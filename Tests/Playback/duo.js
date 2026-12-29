@@ -218,6 +218,24 @@ async function testDuo(){
         for(const payload of [null,{},[],true])emit('neko-sync',payload)
         assert(!v.paused&&v.currentTime===0&&v.playbackRate===1&&!actions.length,'Malformed command accepted')
     })
+    await testInRoom('sleep settings appear during a session and resume is never a toggle',async({options,actions})=>{
+        let active=false,opened=0
+        options.checkIn=()=>({active:()=>active,settings:()=>opened++})
+        run({},options)
+        await ready('A')
+        q('.np-settings').click()
+        assert(q('.np-check-in').hidden,'Sleep controls appeared before a room existed')
+        q('.np-close').click()
+        active=true
+        q('.np-settings').click()
+        assert(!q('.np-check-in').hidden,'Missing sleep check-in button')
+        q('.np-check-in').click()
+        assert(opened===1&&q('.np-panel').hidden,'The interval editor must replace the settings panel')
+        emit('neko-transport','pause')
+        emit('neko-transport','play')
+        emit('neko-transport','play')
+        assert(!media().paused&&actions.map(a=>a.type).join()==='pause,play,play','A second resume paused the room')
+    })
     await testInRoom('local controls, keyboard and timer share intent only',async({options,actions})=>{
         run({},options)
         await ready('A')

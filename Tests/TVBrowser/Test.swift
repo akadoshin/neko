@@ -17,11 +17,29 @@ import Foundation
         guest.together=true
         guest.controls=["mode":"watch","reactions":true,"count":2,"avatar":3,"color":0,"hasNext":true,
                         "title":"Test show","label":"Episode 1","previous":"0.125","next":"2"]
+        let asking=TVBrowser.CheckIn(["id":123,"phase":"asking","seconds":43,"private":"ignored"])
+        let paused=TVBrowser.CheckIn(["id":123,"phase":"paused","seconds":0])
+        guard asking?.payload.count==4,asking?.accepts("here",id:123)==true,
+              asking?.accepts("resume",id:123)==false,asking?.accepts("pause",id:124)==false,
+              paused?.accepts("dismiss",id:123)==true,paused?.accepts("here",id:123)==false,
+              paused?.accepts("stop",id:123)==false,
+              TVBrowser.CheckIn(["id":true,"phase":"paused","seconds":0])==nil,
+              TVBrowser.CheckIn(["id":0,"phase":"asking","seconds":12])==nil,
+              TVBrowser.CheckIn(["id":1.2,"phase":"asking","seconds":10])==nil,
+              TVBrowser.CheckIn(["id":1,"phase":"asking","seconds":61])==nil,
+              TVBrowser.CheckIn(["id":1,"phase":"running","seconds":60])==nil else{throw TVFailure.response}
         var reactions=[String]()
-        guest.onInput={ input in
+        var answers=[TVBrowser.Input]()
+        guest.onInput={ [weak guest] input in
+            if case .checkIn = input {
+                answers.append(input)
+                guest?.checkIn=answers.count==1 ? paused:nil
+                return true
+            }
             guard case .react(let name)=input else{return false}
             reactions.append(name)
             titles=false
+            guest?.checkIn=asking
             return true
         }
         try url.write(to:folder.appendingPathComponent("url"),atomically:true,encoding:.utf8)
@@ -36,7 +54,9 @@ import Foundation
                 try guest.control(.pause,owner:address)
                 phase=1
             }else if phase==1,status=="PAUSED_PLAYBACK" {
-                if reactions.isEmpty {continue}
+                if reactions.isEmpty || answers.count<2 {continue}
+                guard answers==[.checkIn(id:123,value:"pause"),.checkIn(id:123,value:"resume")] else{throw TVFailure.response}
+                print("PASS Check-in, remote and pointer answers, stale action and phase validation")
                 guard reactions==["laugh"] else{throw TVFailure.response}
                 print("PASS Received one reaction selected with the TV arrow keys")
                 try await Task.sleep(for:.seconds(1))
@@ -61,7 +81,7 @@ import Foundation
                 phase=4
             }else if phase==4,status=="PLAYING",(position.second ?? 0)>=1 {
                 try await Task.sleep(for:.seconds(1))
-                guard reactions==["laugh"] else{throw TVFailure.response}
+                guard reactions==["laugh"],answers.count==2 else{throw TVFailure.response}
                 print("PASS Decoded video, sticker, pause, resume and episode replacement")
                 return
             }

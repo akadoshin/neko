@@ -624,6 +624,7 @@ extension TVController {
         if let web {
             let item=browser.desk.television ?? browser.desk.current
             let details=reply["display"] as? [String:Any] ?? [:]
+            web.checkIn=(inRoom || mode=="sofa") && !ended ? TVBrowser.CheckIn(details["checkIn"]):nil
             var panel=[String:Any]()
             for key in ["avatar","color","guest","guestColor","votes","count"] {
                 if let n=details[key] as? Int,(0...99).contains(n){panel[key]=n}
@@ -651,7 +652,13 @@ extension TVController {
             panel["label"]=item?.label ?? ""
             web.controls=panel
         }
-        guard casting,inRoom,instruction==nil,!ended else{return}
+        guard casting,instruction==nil,!ended else{return}
+        // A shared screen has one player. Its check-in can pause or resume
+        // that player without giving it a second room clock or seeking it.
+        if mode=="sofa",let pause=reply["paused"] as? Bool,pause != stopped {
+            drive(pause ? .pause:.play,fromRoom:true)
+        }
+        guard inRoom else{return}
         if let target=reply["seek"] as? Double,target.isFinite,target>=0,target<Double(total){
             drive(.seek(Int(target.rounded(.down))),fromRoom:true,pauseAfter:reply["paused"] as? Bool)
         }else if let pause=reply["paused"] as? Bool,pause != stopped,stamp>=ignoreEchoUntil.addingTimeInterval(-1.0) {
@@ -669,6 +676,9 @@ extension TVController {
             }
         }
         switch input {
+        case .checkIn(let id,let value):
+            guard inRoom || roomMode=="sofa",!endOfEpisode,page.checkIn?.accepts(value,id:id)==true else{return false}
+            room(["type":"checkIn","id":id,"value":value])
         case .play,.pause:
             guard !endOfEpisode else{return false}
             drive(input == .play ? .play:.pause)

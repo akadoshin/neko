@@ -35,7 +35,7 @@ targets:
       - path: iPhone/Web
         buildPhase: resources
       - path: Resources
-        excludes: ["Neko.icns", "Cast.html"]
+        excludes: ["Neko.icns", "Cast.html", "TVReceiver.html", "TVRemote.css", "TVRemote.js"]
         buildPhase: resources
       - path: Web/assets/barlow.woff2
         buildPhase: resources

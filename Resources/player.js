@@ -992,6 +992,17 @@
       panel.append(save);
     }
     const notes=api.journal?.mount({panel,player,seek:t=>seek(t,true),time:()=>video?.currentTime||0,duration,close:()=>openSettings(false,true),offline});
+    let checkButton;
+    if(api.checkIn){
+      const label=globalThis.NekoLocale?.english?'Sleep check-ins':'Avisos de sueño';
+      checkButton=btn('check-in',label,'duoSleepy',()=>{
+        openSettings(false,true);
+        api.checkIn()?.settings();
+      },22);
+      checkButton.setAttribute('aria-haspopup','dialog');
+      checkButton.append(node('span','',label),icon('right',15));
+      panel.append(checkButton);
+    }
     let autoRequested=false;
     panel.append(health, options);
     center.append(loading, buffering, bigPlay, message, flashBox);
@@ -1157,6 +1168,7 @@
       panel.hidden = !value;
       if (value) {
         settingsTrigger=trigger;
+        if(checkButton)checkButton.hidden=!api.checkIn()?.active();
         stopAdvance();
         paintMetrics(true);
         refreshSettings();
@@ -2376,6 +2388,10 @@
     watch(window, 'neko-transport', event=>{
       if(disposed||delegating||tvSession?.held)return;
       const command=event.detail;
+      if(command==='play'&&mode==='media'&&video){
+        setPaused(false,true);
+        return;
+      }
       if(command==='pause'){
         if(mode!=='media'&&mode!=='loading')return;
         setPaused(true,true);
@@ -2446,7 +2462,16 @@
       if (document.querySelector('dialog[open]:not(.np-outputs)')) return;
       const key = event.key.toLowerCase();
       const target = event.composedPath()[0];
-      if (target?.closest?.('.njw-dock,.njw-invite')) return;
+      if (target?.closest?.('.njw-dock,.njw-invite,.nci-overlay')) return;
+      if(key==='escape'&&!opened&&!output.opened){
+        const card=document.querySelector('.nci-overlay');
+        if(card){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if(!event.repeat)card.querySelector('.nci-back:not([hidden]),.nci-secondary')?.click();
+          return;
+        }
+      }
       if(tvSession?.held){
         if(key==='escape'){
           event.preventDefault();

@@ -36,7 +36,30 @@ import Security
     var stickerID=0
     enum Input:Equatable {
         case play,pause,seek(Int),previous,next,react(String),replay
+        case checkIn(id:Int,value:String)
     }
+    // The TV only sees the local viewer's current question, never preferences,
+    // profile identifiers or the other participants' answers.
+    struct CheckIn {
+        let id:Int,seconds:Int,phase:String,shared:Bool
+        init?(_ raw:Any?) {
+            guard let data=raw as? [String:Any],
+                  let key=data["id"] as? NSNumber,CFGetTypeID(key) != CFBooleanGetTypeID(),
+                  let id=key as? Int,(1...9_007_199_254_740_991).contains(id),
+                  let time=data["seconds"] as? NSNumber,CFGetTypeID(time) != CFBooleanGetTypeID(),
+                  let seconds=time as? Int,(0...60).contains(seconds),
+                  let phase=data["phase"] as? String,phase=="asking" || phase=="paused" else{return nil}
+            self.id=id;self.seconds=seconds;self.phase=phase
+            shared=data["shared"] as? Bool==true
+        }
+        var payload:[String:Any] {["id":id,"seconds":seconds,"phase":phase,"shared":shared]}
+        func accepts(_ choice:String,id:Int)->Bool {
+            guard self.id==id else{return false}
+            return phase=="paused" ? ["resume","dismiss"].contains(choice):
+                ["here","later","off","pause"].contains(choice)
+        }
+    }
+    var checkIn:CheckIn?
     static let stickers="heart laugh wow cry hug fire kiss blush sleepy nervous cool dizzy".split(separator:" ").map(String.init)
     var onInput:((Input)->Bool)?
     var controls=[String:Any]()
@@ -89,11 +112,11 @@ import Security
             await TVLaunch.open(tv,address)
         }
     }
-    func close(){onInput=nil;controls=[:];opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
+    func close(){onInput=nil;controls=[:];checkIn=nil;opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
     func load(_ url:String,title:String,duration:Int,playing:Bool=true,fragments:TVRelay?=nil){
         self.fragments=fragments
         media=url;caption=title;length=duration;autoplay=playing
-        serial=0;offset=0;controls=[:];feedbackCode=""
+        serial=0;offset=0;controls=[:];checkIn=nil;feedbackCode=""
         generation+=1;revision+=1;current=0;ahead=0;status="TRANSITIONING";waiting=true
         seekTarget=nil;seekRevision=0;acknowledged=0;low=0;high=0
         displayTime=0;width=0;painted=0;blocked=false;displayFrames=0
@@ -147,6 +170,10 @@ import Security
         case ("replay",0):command = .replay
         case ("seek",0..<(length+offset)):command = .seek(value)
         case ("react",Self.stickers.indices):command = .react(Self.stickers[value])
+        case let (action,id) where together && action.hasPrefix("checkIn-"):
+            let answer=String(action.dropFirst("checkIn-".count))
+            guard checkIn?.accepts(answer,id:id)==true else{serial=n;notify("unavailable");return}
+            command = .checkIn(id:id,value:answer)
         default:serial=n;notify("unavailable");return
         }
         serial=n
@@ -189,6 +216,7 @@ import Security
         // The setting may have changed since load() or the last room tick.
         let visible=showTitles()
         var panel=controls
+        panel["checkIn"]=together ? checkIn?.payload:nil
         if !visible {
             for key in ["title","label","next","previous"] {panel.removeValue(forKey:key)}
         }

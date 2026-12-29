@@ -101,6 +101,43 @@ time{font-size:2.48vh;font-variant-numeric:tabular-nums;text-shadow:0 1px .8vh #
 #tip{top:44%}
 #notice{top:18%;padding:1.3vh 1.4vw;background:#100e1ee8;border-radius:.8vh}
 #tip:empty,#notice:empty{display:none}
+/* Keep subtitles and the action at the center of the screen unobstructed. */
+.checking{cursor:auto}
+.checking #hud{visibility:hidden}
+.checking #notice{top:51%}
+#checkIn{
+  position:absolute;top:6%;left:5.4%;width:27.5em;max-width:89%;padding:1em 1.35em 1.25em;
+  border-radius:1.65em .7em 1.65em .7em;font-size:2.42vh;color:var(--paper);
+  background:radial-gradient(ellipse at left top,#493259ed,transparent 71%),#14101df5;
+  box-shadow:0 .45em 1.8em #0905156e,inset 0 0 0 1px #ffeace30;animation:rise .24s ease-out
+}
+#checkIn:before{content:'';position:absolute;top:0;left:0;width:55%;height:66%;border-top-left-radius:1.65em;
+  background:radial-gradient(#ffe4ef38 .04em,transparent .075em) 0 0/.39em .39em;
+  -webkit-mask-image:radial-gradient(ellipse at 25% 0,#000,transparent 72%);mask-image:radial-gradient(ellipse at 25% 0,#000,transparent 72%)}
+#checkIntro{position:relative;display:flex;align-items:center;margin-bottom:.8em}
+#checkArt{position:relative;width:4.9em;height:4.25em;flex-shrink:0;margin-right:.85em}
+#checkArt:before{content:'';width:3.2em;height:3.2em;border-radius:50%;position:absolute;left:.4em;bottom:.5em;
+  box-shadow:-.6em .45em #ffda85;transform:rotate(-24deg)}
+#checkArt:after{content:'✦';position:absolute;right:-.06em;top:.04em;color:#ffda85;font-size:1.22em;text-shadow:-3.6em .55em var(--paper)}
+#checkArt img{position:absolute;left:.52em;top:.15em;width:4.05em;transform:rotate(-7deg);animation:breathe 4s ease-in-out infinite}
+#checkTitle{margin:0 0 .12em;font:900 1.94em/1 Barlow,Impact,sans-serif;text-transform:uppercase;transform:skew(-7deg);letter-spacing:.009em;
+  text-shadow:.06em .09em #0f0c19}
+#checkDetail{font-size:.98em;font-weight:500;color:#e8e1f1}
+#checkTime{font-weight:800;color:#ffdf94;font-variant-numeric:tabular-nums}
+#checkChoices{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#checkChoices button{display:flex;align-items:center;justify-content:flex-start;flex:0 0 43%;white-space:nowrap;height:2.65em;
+  font-size:.96em;margin-top:.25em;font-weight:700;letter-spacing:-.018em;isolation:isolate;padding-left:.82em}
+#checkChoices button:nth-child(even){flex-basis:55%}
+#checkChoices svg{width:1.27em;height:1.27em;margin-right:.52em;color:#c8c2e6}
+#checkChoices button:before{content:'';position:absolute;top:0;bottom:0;left:0;right:0;z-index:-1;background:#fcf1ff0d;border-radius:.47em;transform:skew(-5deg)}
+#checkChoices button:focus,#checkChoices button:focus svg{color:var(--ink)}
+#checkChoices button:focus:before{background:var(--paper);box-shadow:0 .18em #110d18,.1em .36em var(--accent);transform:skew(-5deg) translateY(-.18em)}
+#checkChoices button:active{transform:scale(.97)}
+@media(max-aspect-ratio:4/5){
+  #checkIn{font-size:3.44vw;padding:1em 1.15em 1.25em}
+  #checkChoices button{height:3.2em;min-height:40px;padding-left:.62em}
+  #checkChoices svg{margin-right:.36em}
+}
 #badge{pointer-events:none;position:absolute;right:7vw;bottom:42vh;width:16vh;opacity:0}
 #badge.show{animation:spark 2.6s ease both}
 @keyframes spark{0%{opacity:0;transform:translateY(6vh) rotate(-12deg) scale(.65)}16%,77%{opacity:1;transform:rotate(7deg)}100%{opacity:0;transform:translateY(-4vh)}}

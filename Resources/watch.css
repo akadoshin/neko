@@ -166,6 +166,7 @@ body.njw-expanded.njw-left:not(.mini) .playerHost {left:var(--njw-width);width:a
 .njw-present::before {background:var(--mint)}
 .njw-absent::before {outline:1px solid var(--peach)}
 .njw-actions {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid #ffffff14;margin-top:7px}
+.njw-actions:has(.njw-check-in) {grid-template-columns:repeat(6,minmax(0,1fr));container-type:inline-size}
 .njw-actions button {
   position:relative;flex-direction:column;gap:5px;font-weight:600;min-width:0;color:var(--muted);height:60px;padding:0
 }
@@ -174,6 +175,12 @@ body.njw-expanded.njw-left:not(.mini) .playerHost {left:var(--njw-width);width:a
   background:var(--mint);clip-path:polygon(0% 47%,35% 67%,87% 0,100% 18%,40% 100%,0 74%)
 }
 .njw-actions button::after {content:attr(data-caption);font-size:12px;line-height:1.2;letter-spacing:-.015em}
+@container (max-width:340px) {
+  .njw-actions:has(.njw-check-in) button::after {font-size:11px;letter-spacing:-.03em}
+}
+@container (max-width:285px) {
+  .njw-actions:has(.njw-check-in) button::after {display:none}
+}
 .njw-actions button[aria-pressed=true] svg,.njw-body>button {color:var(--peach)}
 .njw-actions button[aria-pressed=false] {color:#aba9b7}
 .njw-reason {margin:0;padding:4px 6px;color:var(--peach);text-align:center;text-wrap:balance;font-size:13px}

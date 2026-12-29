@@ -155,6 +155,14 @@ extension Screen{
         }
         print(String(format:"PASS Released seek, actual presented frames at %.3fs / %.3fs",hostFrame.mediaTime,guestFrame.mediaTime))
         try await measure("post-buffer",scope:scope)
+        try await guest("checkIn")
+        try await until("The iPhone check-in pauses both screens"){x,y in
+            self.room.paused && x.paused && y.paused && self.drift(x,y)<0.4
+        }
+        try await guest("checkInResume")
+        try await until("Both screens resume from the check-in"){x,y in
+            self.room.playingTogether && x.running && y.running && self.drift(x,y)<0.4
+        }
         try await eval("exercise('undoSeek')")
         try await until("Backward seek from Mac"){x,y in
             x.running && y.running && x.seconds>=19 && x.seconds<22 && self.drift(x,y)<0.4

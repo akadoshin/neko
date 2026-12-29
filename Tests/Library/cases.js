@@ -552,6 +552,19 @@ try{
   const beforePreference=snapshots()
   const initialLatest=cardIds('.issue-latest')
   nekoCommand('settings')
+  click('#nf-tab-1')
+  const sleepLink='.nf-pane:not([hidden]) .nj-link[aria-haspopup=dialog]'
+  check('Playback offers check-ins before entering a room',!!q(sleepLink)?.offsetWidth,true)
+  for(const [previous,next] of [[45,0],[0,45]]){
+    click(sleepLink)
+    check('Sleep preferences restore '+previous+' without a session mute',
+      [q('.nci-editor[open] .nci-radio:checked')?.value,q('.nci-editor[open] .nci-mute')?.hidden],[String(previous),true])
+    click('.nci-editor[open] .nci-radio[value="'+next+'"]')
+    click('.nci-editor[open] .nci-primary')
+    await wait()
+    check('Check-in interval persists '+next+' on the active profile',[stored().checkInInterval,!!q('.nci-editor[open]')],[next,false])
+  }
+  click('#nf-tab-2')
   const priority='[data-key=prioritizeCR]'
   check('Regional priority starts enabled',q(priority)?.getAttribute('aria-checked'),'true')
   click(priority)

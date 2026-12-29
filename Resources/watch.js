@@ -676,6 +676,13 @@
         control.dataset.caption=label
         actions.append(control)
       }
+      if(!s.companion&&api.checkIn){
+        const check=button('duoSleepy',t('Avisos de sueño','Sleep check-ins'),()=>api.checkIn.settings())
+        check.className='njw-check-in'
+        check.dataset.caption=t('Sueño','Sleep')
+        check.setAttribute('aria-haspopup','dialog')
+        actions.append(check)
+      }
       mute.setAttribute('aria-pressed','true')
       const remote=node('div','remote'),slider=node('input'),elapsed=node('span'),total=node('span')
       slider.type='range';slider.min='0';slider.max='1';slider.step='1'
@@ -950,7 +957,14 @@
       if(!types.includes(value)||!tvStatus().react)return false
       return (await post(s,'chat',{type:'reaction',text:value}))===true
     }
-    return {active,voteNext,tvStatus,tvReact,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    // The device token outlives an episode turn but changes on every join.
+    function viewing(){
+      const s=current
+      if(!s||s.companion||!validSession(s))return null
+      return {key:s.device,shared:s.room.mode==='sofa',
+        ready:!s.preparing&&!s.offline&&!s.ended&&!s.room.holding&&s.room.members.some(m=>m.joined&&m.id!==s.room.me)}
+    }
+    return {active,viewing,voteNext,tvStatus,tvReact,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

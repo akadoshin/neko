@@ -57,6 +57,20 @@
     for(const event of ['input','change'])s.dispatchEvent(new Event(event))
   }
   globalThis.exercise=op=>{
+    if(op==='checkIn'){
+      // Age only the personal viewing clock. Neither the room nor the media
+      // receive synthetic positions. Exercise the real phone buttons.
+      const check=nekoTogether.checkIn,now=performance.now()
+      check.suspend()
+      for(let n=0;n<=2700;n+=3)
+        check.pulse({mode:'media',seconds:n,duration:3600,paused:false},record,now-(2700-n)*1000)
+      q('.nci-more').click()
+      q('.nci-extra .nci-choice').click()
+    }
+    if(op==='checkInResume'){
+      if(nekoTogether.checkIn.status()?.phase!=='paused')throw Error('Missing pause acknowledgement')
+      q('.nci-overlay .nci-primary').click()
+    }
     if(op==='toggle')q('.np-play').click()
     if(op==='pauseSeek'){q('.np-play').click();seek(12)}
     if(op==='seek')seek(12)

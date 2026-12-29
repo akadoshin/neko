@@ -23,6 +23,8 @@ The default input is a 150-second generated motion pattern with frame numbers, e
 
 ## What the results measure
 
+After buffer recovery the iPhone advances only its check-in clock using prior viewing samples. The test selects the pause and resume buttons in the check-in and verifies both real media clocks. To exercise automatic expiry with three WebKit players, set `NEKO_WATCH_CHECKIN=1` and `NEKO_WATCH_VIDEO` to a local 120-second H.264 MP4, then run `node Tests/WatchUI.cjs` against a local Worker. The test supplies the prior 15 minutes and waits through the actual one-minute response window.
+
 The server runs locally by default. Set `NEKO_CROSS_RELAY=managed` to route the encrypted playback controls through Neko's public WebSocket relay. The video, test accounts, invitations and profile storage still use the local fixture and Worker. The test sends a pause and a seek in the same JavaScript turn, before either client could receive an acknowledgement.
 
 - The local fixture supplies one episode record and the embed page. The player, room transport, progress tracker and account encryption are the app's own code. Both WebViews decode independent streams. The iPhone submits telemetry to the test driver through its simulator sandbox.

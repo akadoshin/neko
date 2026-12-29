@@ -42,6 +42,8 @@ Use **Friends → My status** to go online, say you’re up for a show or share 
 - **Choose your screens.** In **Watch together**, pick **On this screen** for a local guest. With **One screen**, a companion can use their phone as a remote for a Mac. Guests can choose whether to save progress. A group can include up to four profiles. Keep the apps open. Each remote player needs its own access to the episode.
 - **Private room.** Tap **Create private room** and choose **Share invitation**, **Copy invitation** or **Room QR code**. Send it privately. To join, open the link or scan the QR with Camera. To paste a link or an older room code, tap **Join by link or QR**. Check the address and tap **Join room**. The invitation expires in ten minutes. Opening a link alone grants no approval.
 
+- **Sleep check-ins.** Choose **Sleep** in the room or **Preferences → Playback → Sleep check-ins**. Pick 15, 30, 45, 60 or 90 minutes of shared playback, or **Never**. The default is 45 minutes per profile on this device. Confirm, ask again in 10 minutes or open more options to pause or mute this session. If the question goes unanswered for a minute of playback, Neko requests a room pause. A phone being used only as a remote does not ask separately.
+
 Read [what Neko stores for shared sessions](../Backend.md#watch-together).
 
 During playback, minimize the room to keep the video visible. Tap or drag the double chevron to move the controls between the top and bottom positions. The ellipsis opens six more reactions. Both devices need an updated app to display all twelve. Tap the chat button to read or write a message. Minimizing preserves your draft. The close button on the compact controls hides them without leaving the room. Leaving the room clears the draft.

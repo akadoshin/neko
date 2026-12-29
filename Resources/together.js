@@ -20,6 +20,7 @@
     const room=()=>globalThis.nekoTogether
     let closed=false,last=null,target=null,pending=null,finish=false,sticker='',sequence=0
     let issued=-Infinity,requested=-Infinity,lastControl=-Infinity,lastTime=-1,movedAt=-1
+    let sofaCommand=null
     const now=()=>performance.now()
     const kind=()=>env.available===false?'solo':room()?.tvMode?.()||'solo'
     const online=()=>['watch','paired'].includes(kind())
@@ -44,6 +45,7 @@
       pending=null
     }
     function clear(){
+      sofaCommand=null
       last=null;target=null;finish=false;issued=-Infinity;lastControl=-Infinity;lastTime=-1;movedAt=-1
       sticker='';sequence++
     }
@@ -66,6 +68,7 @@
     }
     function action(data){
       if(env.available===false)return false
+      if(data.type==='checkIn')return !pending&&!!room()?.checkIn?.respond(data.id,data.value)
       if(data.type==='room'){room()?.open();return true}
       if(!online())return false
       if(data.type==='reaction'){
@@ -113,6 +116,10 @@
       if(d.ended&&!finish){finish=true;room()?.ended()}
       if(!d.ended)finish=false
       const reply={mode:kind(),sticker,sequence,available:env.available!==false,waiting:!!target?.waiting}
+      if(sofaCommand){
+        if(kind()!=='sofa'||d.ended||sample.paused===sofaCommand.paused||time>sofaCommand.until)sofaCommand=null
+        else if(!d.seeking&&!d.commanded)reply.paused=sofaCommand.paused
+      }
       if(d.display){
         const book=globalThis.profileBook
         const user=book?.profiles?.find(p=>p.id===profile)
@@ -121,6 +128,8 @@
         const chapter=n=>/^\d{1,6}(?:\.\d{1,3})?$/.test(String(n))?String(n):''
         reply.display={avatar:index(user?.avatar),color:index(user?.color),
           previous:chapter(chapters?.previous),next:chapter(chapters?.next),...room()?.tvStatus?.()}
+        const prompt=kind()!=='solo'&&room()?.checkIn?.status()
+        if(prompt)reply.display.checkIn={id:prompt.id,phase:prompt.phase,seconds:prompt.seconds,shared:!!prompt.shared}
       }
       if(!online()||!target||pending||d.seeking||d.ended)return reply
       if(time-lastControl<650&&!target.force&&!target.waiting)return reply
@@ -137,6 +146,14 @@
       return reply
     }
     const bridge={id,advance,close,clear,commit(){clear();end(true)},cancel(){end(false)},
+      checkInTransport(paused){
+        if(!own()||pending||!last||finish||last.mode!=='media')return false
+        if(kind()==='sofa'){
+          sofaCommand={paused,until:now()+5000}
+          return true
+        }
+        return online()&&action({type:paused?'pause':'play'})
+      },
       receive(key,command,data){
         if(key!==id||!own())return null
         if(command==='tick')return tick(data)
@@ -153,6 +170,12 @@
     const current=()=>session===globalThis.nekoSession&&profileID===globalThis.profileBook?.active
     const local=()=>(globalThis.profileBook?.profiles||[]).filter(row=>row.id!==profileID)
     const progress=NekoSharedProgress.connect(env)
+    const checkIn=NekoCheckIn.connect({...env,current,transport:(paused,tv)=>{
+      if(tv)return globalThis.nekoTVSession?.checkInTransport?.(paused)===true
+      if(!env.playing())return false
+      window.dispatchEvent(new CustomEvent('neko-transport',{detail:paused?'pause':'play'}))
+      return true
+    }})
     let peer='',paired=false,seat=null,track=null,linked=false,locked=false,joining=false,queue=Promise.resolve()
     let trackItem=null,recording=false,lastShared=null,accepted=null
     let activeEpisode=null
@@ -263,7 +286,11 @@
       if(response==='invite')social.share(item)
       return response==='solo'
     }
-    function refresh(){document.body.classList.toggle('neko-duo',!!(watch.active()||paired))}
+    function refresh(){
+      document.body.classList.toggle('neko-duo',!!(watch.active()||paired))
+      const cloud=watch.viewing?.()
+      checkIn.session(seat||cloud?.key||(paired?'paired':null),!!(seat||cloud?.shared))
+    }
     async function play(item,seconds=0){
       if(!allowed(item)||!current())return false
       if(!same(env.playing(),item))await env.launch(item,Number.isFinite(seconds)?Math.max(0,seconds):0)
@@ -278,6 +305,7 @@
       if(!consent||!current())return
       if(!await play(item,seconds)){notice(t('No se pudo abrir el episodio.','Could not open this episode.'));return}
       seat={id,name:p.name,save:consent==='save'}
+      refresh()
       publish()
       notice(t('En esta pantalla con ','Sharing this screen with ')+p.name)
     }
@@ -286,12 +314,14 @@
       track=null;trackItem=null
     }
     function stop(switching=false){
+      checkIn.suspend()
       publish()
       flush()
       lastShared=null
       if(!switching){
         seat=null
         if(watch.active())watch.close()
+        checkIn.session(null)
       }
     }
     function room(e){
@@ -327,11 +357,15 @@
         lastShared={item,seconds:sample.seconds}
       }
       watch.pulse(sample)
+      const together=seat||(paired&&env.holding())||watch.viewing?.()?.ready
+      if(together&&(!document.hidden||sample.tv)&&same(item,sample)&&allowed(item)){
+        checkIn.pulse(sample,item)
+      }else checkIn.suspend()
       const visible=sample.mode==='media'&&sample.paused===false&&!sample.privateVideo&&state.remember&&
         !seat&&!peer&&!paired&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
       publish(visible?{item,canAsk:true,seconds:sample.seconds}:null)
       if(!seat&&!(paired&&env.holding())){track?.cut();return}
-      if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;return}
+      if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;refresh();return}
       if(trackItem&&(!same(trackItem,item)||recording!==!!state.remember))flush()
       if(!state.remember&&!seat?.save)return
       if(!track){
@@ -363,8 +397,10 @@
         const choice=await choose(guest.name,guest.save
           ?t('Este perfil guarda el avance de la sesión.','This profile is saving progress for this session.')
           :t('Estás viendo sin guardar el avance en este perfil.','You’re watching without saving progress to this profile.'),
-          [['end',t('Terminar sesión juntos','End shared session'),'viewers']],local().find(p=>p.id===guest.id))
-        if(choice==='end'&&seat===guest){flush();seat=null;notice(t('Sesión finalizada','Session ended'))}
+          [['reminders',t('Avisos de sueño','Sleep check-ins'),'duoSleepy'],
+            ['end',t('Terminar sesión juntos','End shared session'),'viewers']],local().find(p=>p.id===guest.id))
+        if(choice==='reminders'&&seat===guest)checkIn.settings()
+        if(choice==='end'&&seat===guest){flush();seat=null;refresh();notice(t('Sesión finalizada','Session ended'))}
         return
       }
       if(paired||peer)return env.native()
@@ -397,7 +433,7 @@
         input.click()
       })
     }
-    const api={...env,play,request,activity,local,sofa,showQR,scanQR,refresh:()=>{
+    const api={...env,play,request,activity,local,sofa,showQR,scanQR,checkIn,refresh:()=>{
       if(watch.active())publish()
       refresh();social.refresh()
     },progress,temporary:env.native,
@@ -449,9 +485,11 @@
       social.open(null,{tab:'code',prefill:value,review:value.length===32})
     }
     restore()
-    window.addEventListener('pagehide',()=>stop(),{once:true})
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)track?.cut()})
-    return {open,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
+    window.addEventListener('pagehide',()=>{stop();checkIn.destroy()},{once:true})
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){track?.cut();if(!globalThis.nekoTVSession)checkIn.suspend()}
+    })
+    return {open,checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
         accepted=null
@@ -467,6 +505,6 @@
         return guest?{guest:guest.avatar,guestColor:guest.color}:{}
       },
       control:info=>{if(info.type==='seek')track?.cut();if(watch.active()){watch.control(info);return true}return false},
-      ended:()=>{publish();track?.flush();if(watch.active())watch.ended()}}
+      ended:()=>{checkIn.suspend();publish();track?.flush();if(watch.active())watch.ended()}}
   }
 })()

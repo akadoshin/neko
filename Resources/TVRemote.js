@@ -11,6 +11,9 @@ var remote=(function(){
   var labels=en?['Love','Laugh','Wow','Tears','Hug','Fire','Kiss','Blush','Sleepy','Nervous','Cool','Dizzy']:
     ['Me encanta','Risa','Sorpresa','Lágrimas','Abrazo','Fuego','Beso','Sonrojo','Sueño','Nervios','Genial','Mareo']
   var shapes={
+    here:'<path d="m4 12 5 5L20 6"/>',
+    later:'<path d="M3 9a9 9 0 1 1 0 6M3 4v5h5M12 7v5l3 2"/>',
+    off:'<path d="M4 4 20 20M10 5c5-2 8 2 8 6l1 3M6 9v2c0 3-3 4-3 6h12M10 20q2 3 4 0"/>',
     play:'<path fill="currentColor" stroke="none" d="M7 3 22 12 4 21 3 20 5.4 4Z"/>',
     pause:'<path fill="currentColor" stroke="none" d="M6.5 4 12 3l-3 17-5.5 1zm9-1 5.5-1-3 17-5.5 1z"/>',
     back:'<path d="M3 9a9 9 0 1 1 0 6M3 4v5h5"/><path d="m7 11 2-1v5m4-5h3v5h-3z" stroke-width="1.45"/>',
@@ -203,6 +206,82 @@ var remote=(function(){
       transmit('react',n);open('');wake(900)
     }
   }
+  // The Mac owns both the active viewing timer and the shared pause. The
+  // receiver mirrors its countdown and returns one answer for this prompt.
+  var check=id('checkIn'),choices=id('checkChoices'),question='',answered='',questionID=0
+  var pausedCheck=false
+  function closeCheck(){
+    if(!question)return
+    check.hidden=true;question=''
+    scene.classList.remove('checking')
+    if(view==='playing'&&!quiet){
+      var previous=document.querySelector('#hud .key.focus')
+      if(previous)previous.focus()
+    }
+  }
+  function answer(choice){
+    if(!question||pending||model.changing)return
+    transmit('checkIn-'+choice,questionID)
+    answered=question
+    if(!pausedCheck&&(choice==='here'||choice==='later'||choice==='off'))hide()
+    closeCheck()
+  }
+  function choice(value,label,image){
+    var button=document.createElement('button')
+    button.type='button'
+    button.setAttribute('data-answer',value)
+    button.appendChild(icon(image||value))
+    button.appendChild(document.createTextNode(label))
+    button.onclick=function(){answer(value)}
+    choices.appendChild(button)
+  }
+  function checkUpdate(){
+    var info=model.checkIn
+    if(!info||!d.remote||!d.party||view!=='playing'||locked||drag!=null||pending||model.changing){
+      if(!info)answered=''
+      closeCheck();return
+    }
+    var stamp=info.id+'-'+info.phase
+    if(stamp===answered)return
+    if(stamp!==question){
+      if(panel)open('')
+      if(focus==='timeline')select('toggle')
+      question=stamp;questionID=info.id;pausedCheck=info.phase==='paused'
+      var shared=info.shared||model.mode==='sofa'
+      var title=pausedCheck?t('En pausa','On pause'):
+        t(shared?'¿Siguen despiertos?':'¿Sigues despierto?','Still awake?')
+      put(id('checkTitle'),title)
+      put(id('checkText'),pausedCheck?t('Seguimos cuando quieran.','Continue when you’re ready.'):
+        t(shared?'Pausa en':'La sala se pausa en',shared?'Pausing in':'Room pauses in'))
+      if(!id('checkArt').firstChild)id('checkArt').appendChild(art(8)) // duo-sleepy
+      choices.textContent=''
+      if(pausedCheck){
+        choice('resume',t('Reanudar','Resume'),'play')
+        choice('dismiss',t('Dejar en pausa','Stay paused'),'pause')
+      }else{
+        choice('here',t(shared?'Aquí estamos':'Sigo aquí',shared?'We’re here':'I’m here'))
+        choice('later',t('10 min más','10 more min'))
+        choice('pause',t(shared?'Pausar':'Pausar la sala',shared?'Pause':'Pause room'))
+        choice('off',t('Silenciar esta sesión','Mute for this session'))
+      }
+      put(id('checkTime'),pausedCheck?'':format(info.seconds))
+      scene.classList.add('checking');check.hidden=false
+      choices.firstChild.focus()
+    }
+    if(!pausedCheck)put(id('checkTime'),format(info.seconds))
+  }
+  function checkKey(code,shift){
+    var buttons=choices.children,count=buttons.length
+    var current=Math.max(0,Array.prototype.indexOf.call(buttons,document.activeElement))
+    if(code===27||code===8||code===10009)return answer(pausedCheck?'dismiss':'later')
+    if(code===13||code===32)return buttons[current].click()
+    if(code===415)return answer(pausedCheck?'resume':'here')
+    if(code===19)return answer(pausedCheck?'dismiss':'pause')
+    if(code===10252)return answer(pausedCheck?'resume':'pause')
+    var step=(code===38||code===40)&&count>2?2:1
+    if(code===37||code===38||shift)step=-step
+    buttons[(current+step+count)%count].focus()
+  }
   function pointer(e){
     var el=e.target
     while(el&&el!==document){
@@ -248,6 +327,12 @@ var remote=(function(){
     if(pointing&&drag==null)select('toggle')
   })
   document.addEventListener('mousemove',function(e){
+    if(question){
+      var button=e.target
+      while(button&&button.parentNode!==choices)button=button.parentNode
+      if(button&&button!==document.activeElement)button.focus()
+      return
+    }
     if(view!=='playing'&&view!=='finished'||drag!=null)return
     wake()
     var action=pointer(e)
@@ -255,6 +340,7 @@ var remote=(function(){
     if(action==='timeline')aim(e.clientX)
   })
   document.addEventListener('click',function(e){
+    if(question||check.contains(e.target))return
     if(view!=='playing'&&view!=='finished')return
     var action=pointer(e)
     e.preventDefault()
@@ -270,6 +356,7 @@ var remote=(function(){
     if(view!=='playing'&&view!=='finished')return
     var code=e.keyCode||({ArrowLeft:37,ArrowRight:39,ArrowUp:38,ArrowDown:40,Enter:13,Escape:27,Backspace:8,' ':32})[e.key]
     if([37,38,39,40,13,32,8,27,10009,415,19,10252,9].indexOf(code)<0)return
+    if(question){e.preventDefault();if(!e.repeat)checkKey(code,e.shiftKey);return}
     if((code===8||code===27||code===10009)&&!panel&&focus!=='timeline'&&quiet)return
     e.preventDefault()
     var hidden=quiet,now=Date.now()
@@ -381,6 +468,7 @@ var remote=(function(){
     if(pending&&receipt>=pending[0])pending=null
     if(lastNotice!==d.notice){
       lastNotice=d.notice
+      if(d.message)answered=''
       if(d.message)toast(d.message==='chapter'?t('El episodio no está disponible','Episode unavailable'):t('No se pudo hacer eso ahora','That didn’t work. Try again.'))
     }
     if(panel==='reactions'&&!model.reactions)open('')
@@ -403,14 +491,16 @@ var remote=(function(){
     }
     put(id('tip'),locked?t('Pulsa OK para reproducir','Press OK to play'):'')
     build()
+    checkUpdate()
   }
   people();stage('opening')
   return {
     update:update,
-    reset:function(){started=false;open('');pending=null;receipt=0;wake()},
+    reset:function(){started=false;answered='';closeCheck();open('');pending=null;receipt=0;wake()},
     attach:function(fields){if(pending)fields.push(pending[0],pending[1],pending[2])},
     pending:function(){return !!pending},
     disconnect:function(){
+      closeCheck();answered=''
       pending=null;model={};d={};put(id('tip'),'');put(id('notice'),'')
       put(heading,'');put(chapter,'');put(id('mode'),'');put(id('remaining'),'');people()
       id('badge').className='';stage('offline');build()

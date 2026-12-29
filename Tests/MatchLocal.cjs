@@ -31,7 +31,7 @@ async function play(browser,en,width){
     await page.addStyleTag({content:read('Resources/'+name+'.css')})
   }
   if(mobile)await page.addStyleTag({content:read('iPhone/Web/phone.css')})
-  for(const name of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','watch','presence','match-catalog','match-deck','social','together']){
+  for(const name of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watch','presence','match-catalog','match-deck','social','together']){
     await page.addScriptTag({content:read('Resources/'+name+'.js')})
   }
   await page.evaluate(en=>{

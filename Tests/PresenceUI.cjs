@@ -54,7 +54,7 @@ async function client(browser,who,width,en){
   if(mobile)for(const file of ['phone','catalogMobile','studioMobile','videoMobile'])await page.addStyleTag({content:resource('iPhone/Web/'+file+'.css').toString()})
   const font=resource('Web/assets/barlow.woff2').toString('base64')
   await page.addStyleTag({content:'@font-face{font-family:"Neko Display";font-weight:900;font-style:italic;src:url(data:font/woff2;base64,'+font+')}'})
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','watch','presence','match-catalog','match-deck','social','together']){
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watch','presence','match-catalog','match-deck','social','together']){
     await page.addScriptTag({content:resource('Resources/'+file+'.js').toString()})
   }
   await page.evaluate(async({en,name,avatar})=>{

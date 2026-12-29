@@ -175,7 +175,7 @@ function device(history=[],guestChoice='save'){
     NekoWatch:()=>({active:()=>false,pulse(){}})
   }
   vm.createContext(runtime)
-  for(const name of ['shared-progress','together'])
+  for(const name of ['shared-progress','checkIn','checkInUI','together'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../Resources/'+name+'.js'),'utf8'),runtime)
   const room=runtime.NekoTogether({
     state,completed:r=>!!r?.completed,allowed:r=>!!r&&r.source==='jk'&&!r.privateVideo,
@@ -377,4 +377,54 @@ test('A private video has no room commands or reactions, even with an unrelated 
   assert.equal(v.receive('local','tick',{duration:1200,seconds:10,paused:false}).mode,'solo')
   assert.equal(v.receive('local','tick',{duration:1200,seconds:-1,paused:false}),null)
   v.close(false)
+})
+
+test('One sofa check-in covers both profiles, including when the TV is the active screen',async()=>{
+  const d=device([],'visit')
+  d.state.remember=false
+  let screen
+  d.runtime.NekoCheckInUI=()=>({render:next=>screen=next,destroy(){}})
+  await d.api.sofa(item,'guest')
+  const {tick,receiver}=d.tv()
+  d.runtime.nekoTVSession=receiver
+  const sample=(seconds,paused=false)=>tick(seconds,{duration:4200,paused,display:true},3000)
+  const answer=(id,value)=>receiver.receive('tv','input',{type:'checkIn',id,value})
+  for(let n=0;n<2700;n+=3)sample(n)
+  const ask=sample(2700).display.checkIn
+  assert.equal(ask.phase,'asking')
+  assert.equal(ask.id,screen.id)
+  assert.ok(ask.shared)
+  assert.equal(answer(ask.id,'resume'),false)
+  assert.ok(answer(ask.id,'pause'))
+  assert.equal(answer(ask.id,'here'),false)
+  assert.equal(sample(2701).paused,true)
+  const paused=sample(2701,true).display.checkIn
+  assert.equal(paused.phase,'paused')
+  assert.ok(answer(paused.id,'resume'))
+  assert.equal(sample(2701,true).paused,false)
+  assert.equal(sample(2702).paused,undefined)
+  assert.equal(screen,null)
+  assert.equal(d.state.history.length,0)
+  assert.ok(!d.out.some(x=>x?.op==='localStore'))
+  receiver.close(false)
+})
+
+test('A paired TV requests the room clock once and cannot answer a previous check-in',()=>{
+  const d=device()
+  d.runtime.NekoCheckInUI=()=>({render(){},destroy(){}})
+  d.state.remember=false
+  d.pair()
+  const {tick,receiver,actions}=d.tv()
+  d.runtime.nekoTVSession=receiver
+  let prompt
+  for(let n=0;n<=2772;n+=3){
+    const reply=tick(n,{duration:4200,display:true},3000)
+    prompt??=reply.display.checkIn
+  }
+  assert.equal(prompt.shared,false)
+  assert.deepEqual(actions.map(x=>x.type),['pause'])
+  d.pair(false)
+  assert.equal(receiver.receive('tv','input',{type:'checkIn',id:prompt.id,value:'resume'}),false)
+  assert.deepEqual(actions.map(x=>x.type),['pause'])
+  receiver.close(false)
 })

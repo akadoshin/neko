@@ -22,7 +22,7 @@ async function player(){
   const runtime=vm.createContext({window,document,crypto:require('node:crypto').webcrypto,
     profileBook:{active:'owner'},setTimeout(){},clearTimeout(){},
     NekoWatch:a=>{api=a;return {active:()=>group,pulse(){},close(){group=false}}}})
-  for(const file of ['shared-progress','presence','social','together'])
+  for(const file of ['shared-progress','checkIn','checkInUI','presence','social','together'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../Resources/'+file+'.js'),'utf8'),runtime)
   const mount=runtime.NekoPresence
   runtime.NekoPresence=options=>(live=mount(options))

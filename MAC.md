@@ -82,6 +82,16 @@ Click the two cats on Home to open **Friends & Watch Together**. In the player, 
 
 Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
+### Sleep check-ins
+
+Open **Preferences → Playback → Sleep check-ins**, or choose **Sleep** in the expanded room. The player settings also offer **Sleep check-ins** during a shared session. Choose 15, 30, 45, 60 or 90 minutes, or **Never**. The default is 45 minutes. The interval belongs to the active profile on this device.
+
+Only advancing playback counts. Pausing, buffering or jumping forward does not spend the interval. The clock carries over to the next episode in the same session. **I’m here** starts a new interval. **10 more min** postpones the next question. The additional actions let you pause, mute just this session or turn off future check-ins. With keyboard focus on the video, press Tab to reach the prompt.
+
+After one minute of unanswered playback, Neko requests a normal room pause. Choose **Resume** or **Stay paused**. The room stays open and each profile keeps its existing history permissions. This is a reminder, not a sleep sensor. The app does not use the camera or microphone. Other participants receive the ordinary playback change, with no sleep status.
+
+Each independent screen answers for itself. People watching one screen share a single question, including when a phone serves as the remote. In the Neko TV browser, use the arrows and OK to answer on the TV. When sending video alone, answer in Neko on the playback device.
+
 ### Friends and shared lists
 
 - Your linked profile has a **10-character friend ID**. Click the ID to copy it or **My QR and link** to show the QR and copy the friend link. **Change my ID → Generate new ID** invalidates your old ID and its link. Existing friends, lists and requests remain.

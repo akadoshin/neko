@@ -4207,6 +4207,7 @@
         },
         duo:()=>globalThis.nekoTogether?globalThis.nekoTogether.open():post(player===host&&!handedOff&&playing&&!offline&&!channel(record)&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?'duoQuick':'duo'),
         duoAction:info=>{if(player===host&&playing&&!handedOff&&!globalThis.nekoTogether?.control(info))post('duoAction',info)},
+        checkIn:remoteSafe?()=>globalThis.nekoTogether?.checkIn:null,
         protectStream:busy=>{if(player===host&&!handedOff)post('playbackBusy',busy)},
         pulse:info=>{
           if(player!==host||!playing||handedOff||tvBridge)return
@@ -4434,6 +4435,14 @@
       }
     }
     const playback=[byKey('prefetch'),anime,byKey('autoNext'),adult,byKey('autoNextHL')]
+    if(globalThis.nekoTogether?.checkIn){
+      const english=globalThis.NekoLocale?.english
+      const check=btn('nj-link',english?'Sleep check-ins':'Avisos de sueño',()=>globalThis.nekoTogether.checkIn.settings(),'duoSleepy',23)
+      check.setAttribute('aria-haspopup','dialog')
+      check.querySelector('span').append(el('small','',english?'Watch Together · Pause if you don’t respond':'Ver juntos · Pausar si no respondes'))
+      check.append(icon('right',17))
+      playback.splice(1,0,check)
+    }
     const catalog=[byKey('ratingsOnline'),regionTitle,byKey('prioritizeCR'),choose,credit,...$$('.tmdb',settings)]
     const privacy=[byKey('strict'),byKey('remember'),byKey('rememberHL'),byKey('artwork'),clear,forget]
     if(usage)privacy.unshift(usage.privacy({el,btn,icon}))
@@ -4957,6 +4966,7 @@
   },true)
   document.addEventListener('pointerdown',e=>{
     const path=e.composedPath()
+    if(e.target.closest?.('.nci-editor,.nci-overlay'))return
     if(quickTarget&&!path.includes(quickTarget))closeQuick()
     if(selecting&&!path.includes(selecting.trigger))cancelPick()
     if (settings&&!path.includes(settings)&&!path.includes($('#profile')))cleanOverlays()
@@ -4964,7 +4974,7 @@
     if (!path.includes($('#searchbox')) && !query.value)$('#searchbox').classList.remove('expanded')
   },true)
   window.addEventListener('keydown',e=>{
-    if (document.querySelector('dialog:is(.nj,.nsx-social,.njw-prompt,.nt-confirm)[open]')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+    if (document.querySelector('dialog:is(.nj,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
     if(e.key==='Escape') {

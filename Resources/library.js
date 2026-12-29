@@ -49,6 +49,7 @@
       region:Object.hasOwn(CR.regions,original.region)?original.region:'CO',
       prioritizeCR:original.prioritizeCR!==false,
       prefetch:original.prefetch!==false,
+      checkInInterval:globalThis.NekoCheckIn?.normalize(original.checkInInterval),
       ratingsOnline:original.ratingsOnline!==false,
       autoNext:original.autoNext??(jk.autoNext!==false),
       autoNextHL:original.autoNextHL??(hl.autoNext===true),

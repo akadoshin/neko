@@ -14,11 +14,13 @@ let mediaServer
 // Optional timing runs use the same player for all three profiles. In mixed
 // mode the last phone gets an 819 kb/s link and a forced outage on a cold seek.
 const network=process.env.NEKO_WATCH_PROFILE
+const checkIns=process.env.NEKO_WATCH_CHECKIN==='1'
+if(checkIns&&(!process.env.NEKO_WATCH_VIDEO||network))throw Error('Use a 120 second NEKO_WATCH_VIDEO and no network preset for check-ins')
 if(network&&(!['mixed','good'].includes(network)||!process.env.NEKO_WATCH_VIDEO))throw Error('Use good or mixed with NEKO_WATCH_VIDEO')
 const frameHTML='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host" class="playerHost"></div>'
 async function serveVideo(file){
   const data=fs.readFileSync(file)
-  let stalled=network!=='good'
+  let stalled=!checkIns&&network!=='good'
   const held=new Set(),threshold=Math.floor(data.length*.32)
   const server=require('node:http').createServer((req,res)=>{
     const [route,query]=req.url.split('?')
@@ -109,25 +111,25 @@ async function setup(browser,id,phone=false,slow=false){
   else await page.route('**/*',route=>route.abort())
   await page.exposeFunction('sendSocial',fields=>send(id,fields))
   if(!mediaServer)await page.setContent(frameHTML)
-  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css']
+  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css','Resources/checkIn.css']
   if(phone)styles.push('iPhone/Web/phone.css','iPhone/Web/videoMobile.css')
   for(const css of styles)await page.addStyleTag({content:read(css)})
   const display=fs.readFileSync(path.resolve(__dirname,'../Web/assets/barlow.woff2')).toString('base64')
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch','together']
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','checkIn','checkInUI','watch','together']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
-  await page.evaluate(({phone,name,real,delay})=>{
+  await page.evaluate(({phone,name,real,delay,checkIns})=>{
     globalThis.nekoPhone=phone
     globalThis.nekoSession='test'
     globalThis.profileBook={active:name}
     globalThis.sessionItem={title:'Moonlight',number:'3',source:'jk',slug:'night'}
     // The real video fixture is a 75-second short. Publish its runtime so
     // playback validation can distinguish it from an unlabelled preview.
-    if(real)sessionItem.runtime='1 min'
+    if(real)sessionItem.runtime=checkIns?'2 min':'1 min'
     globalThis.messages=[]
     globalThis.videos=0
     globalThis.notices=[]
@@ -141,7 +143,7 @@ async function setup(browser,id,phone=false,slow=false){
     const progress=NekoSharedProgress.connect({state,shelf:{reset:rows=>{state.history=rows}},allowed:()=>true,
       completed:r=>!!r?.completed,historyRecord:r=>r,persist:()=>{}})
     globalThis.webkit={messageHandlers:{neko:{postMessage:()=>{}}}}
-    globalThis.watch=NekoWatch({
+    const env={
       request:async fields=>{
         const wait=()=>new Promise(resolve=>setTimeout(resolve,delay))
         if(delay)await wait()
@@ -173,9 +175,32 @@ async function setup(browser,id,phone=false,slow=false){
         if(!real&&video&&video.currentTime!==before)video.dispatchEvent(new Event('seeked'))
       },
       next:item=>({...item,number:String(Number(item.number)+1)})
-    })
+    }
+    if(checkIns){
+      // Run the application coordinator. Only the account channel, profile
+      // shelf and social navigation are supplied by the local fixture.
+      const mount=NekoWatch
+      globalThis.NekoWatch=api=>(globalThis.watch=mount(api))
+      globalThis.NekoSocial=()=>({start(){},refresh(){},close(){}})
+      webkit.messageHandlers.nekoAccount={postMessage:({body})=>body?.op==='localRead'?{ok:true,rows:[]}:env.request(body)}
+      globalThis.nekoTogether=NekoTogether({...env,state,completed:r=>!!r?.completed,historyRecord:r=>r,
+        shelf:{reset:rows=>{state.history=rows}},persist(){},holding:()=>false,launch:item=>{
+          videos++
+          current=item
+          run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>nekoTogether.control(a),
+            checkIn:()=>nekoTogether.checkIn,finished:()=>nekoTogether.ended(),
+            pulse:sample=>{globalThis.lastPulse=sample;nekoTogether.pulse({...item,...sample})}})
+        }})
+      // Supply only the previous 15 minutes of viewing. Nothing is fed to
+      // the video, room or history. The full response window runs in real time.
+      globalThis.previousViewing=()=>{
+        const now=performance.now(),check=nekoTogether.checkIn
+        check.suspend()
+        for(let n=0;n<=900;n+=3)check.pulse({mode:'media',seconds:n,duration:1500,paused:false},current,now-(900-n)*1000)
+      }
+    }else globalThis.watch=NekoWatch(env)
     globalThis.readInbox=async()=>watch.inbox((await sendSocial({op:'state'})).watch)
-  },{name:id.name,phone,real:!!mediaServer,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
+  },{name:id.name,phone,real:!!mediaServer,checkIns,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
   return page
 }
 async function snap(page,file){
@@ -204,6 +229,46 @@ const run=async()=>{
       await page.evaluate(()=>readInbox())
       await page.click('.njw-invite button:first-of-type')
       await accept(page,choice)
+    }
+    if(checkIns){
+      await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
+      await accept(a);await join(b);await join(c,2)
+      const pages=[a,b,c]
+      await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
+      await b.evaluate(()=>watch.show())
+      await b.click('.njw-check-in')
+      await b.click('.nci-step:has([value="15"])')
+      await b.click('.nci-editor .nci-primary')
+      await b.keyboard.press('Escape')
+      assert.equal(await b.evaluate(()=>testState.checkInInterval),15)
+      await a.click('.njw-bar button:first-of-type')
+      for(const p of pages)await p.waitForFunction(()=>media()?.currentTime>1&&framesDecoded>3)
+      await b.evaluate(()=>previousViewing())
+      await b.waitForSelector('.nci-overlay')
+      const started=Date.now()
+      await b.waitForFunction(()=>{
+        const video=document.querySelector('.playerHost').getBoundingClientRect()
+        const alert=document.querySelector('.nci-overlay')?.getBoundingClientRect()
+        return alert&&alert.top>=video.bottom-1&&alert.bottom<=innerHeight
+      })
+      await snap(b,'check-in-asking')
+      for(const p of [a,c])assert.equal(await p.locator('.nci-overlay').count(),0)
+      await b.waitForFunction(()=>nekoTogether.checkIn.status()?.phase==='paused',null,{timeout:85000})
+      assert.ok(Date.now()-started>58000)
+      for(const p of pages)await p.waitForFunction(()=>wire.at(-1).paused&&media().paused)
+      const times=await Promise.all(pages.map(p=>p.evaluate(()=>media().currentTime)))
+      console.log('Paused after',Math.round((Date.now()-started)/1000),'s at',times)
+      assert.ok(Math.max(...times)-Math.min(...times)<.8)
+      await snap(b,'check-in-paused')
+      await b.click('.nci-overlay .nci-primary')
+      for(const p of pages)await p.waitForFunction(at=>!media().paused&&media().currentTime>at+1,times[0])
+      for(const p of [a,b])assert.ok(await p.evaluate(()=>testState.sharedProgress?.length))
+      assert.equal(await c.evaluate(()=>testState.history.length),0)
+      await a.evaluate(()=>watch.close())
+      await b.waitForFunction(()=>!watch.active())
+      assert.deepEqual(failures,[])
+      console.log('OK · Check-in, room pause and resume with decoded frames, two profiles, a separate account and history opt-out')
+      return
     }
     if(network){
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
