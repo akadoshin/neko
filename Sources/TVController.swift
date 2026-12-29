@@ -1055,9 +1055,14 @@ extension TVController {
             return true
         case .away:
             if roomMode=="watch"{return await input("away")}
-            if roomMode=="paired",let duo=pairedRoom {duo.takeBreak();return true}
-            guard instruction==nil else{return false}
-            if !stopped {drive(.pause)}
+            let pause=command.text != "notify"
+            if roomMode=="paired" {
+                guard let duo=pairedRoom,duo.breakScope != nil,duo.myBreak==nil else{return false}
+                duo.takeBreak(pause:pause)
+                return true
+            }
+            guard !inRoom,handset?.guestPresent==true,!pause || instruction==nil else{return false}
+            if pause && !stopped {drive(.pause)}
             return true
         default:break
         }

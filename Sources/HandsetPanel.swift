@@ -68,6 +68,7 @@ struct HandsetPanel:View {
     @State private var burst:DuoReaction?
     @State private var flash=0
     @State private var stop=false
+    @State private var breakChoice=false
     @FocusState private var typing:Bool
     private func clock(_ n:Int)->String {
         n>=3600 ? String(format:"%d:%02d:%02d",n/3600,n/60%60,n%60):String(format:"%d:%02d",n/60,n%60)
@@ -207,6 +208,20 @@ struct HandsetPanel:View {
             }
         }
     }
+    private func breakButton(_ s:RemoteState)->some View {
+        action(tr("Ya vuelvo","Be right back"),"cup.and.saucer"){breakChoice=true}
+            .disabled(!model.connected)
+            .confirmationDialog(s.paused ? tr("Vídeo en pausa","Video paused"):tr("¿Pausamos el vídeo?","Pause the video?"),
+                                isPresented:$breakChoice,titleVisibility:.visible){
+                if !s.paused {
+                    Button(tr("Pausar y avisar","Pause and notify")){model.submit(.away,text:"pause")}
+                }
+                Button(s.paused ? tr("Avisar que ya vuelvo","Send a break notice"):tr("Que siga el vídeo","Keep playing")){
+                    model.submit(.away,text:"notify")
+                }
+                Button(tr("Cancelar","Cancel"),role:.cancel){}
+            }
+    }
     private func playback(_ s:RemoteState)->some View{
         VStack(spacing:8){
             if s.canChat {
@@ -232,7 +247,7 @@ struct HandsetPanel:View {
                                 if s.onBreak {
                                     action(tr("Ya volví","I’m back"),"hand.wave"){model.submit(.returned)}
                                     if s.resumeBreak {action(tr("Volver y reanudar","Return and resume"),"play.circle"){model.submit(.returned,text:"resume")}}
-                                }else if s.canChat||s.shared {action(tr("Ya vuelvo","Be right back"),"cup.and.saucer"){model.submit(.away)}}
+                                }else if s.canChat||s.shared {breakButton(s)}
                                 if s.canChat {action(tr("Compartir escena","Share scene"),"paperplane"){
                                     model.submit(.chat,text:tr("Mira esta escena · ","Check this scene · ")+clock(s.position))
                                 }}
@@ -263,7 +278,7 @@ struct HandsetPanel:View {
                 compose()
             }
         }.onChange(of:s.sequence){_,_ in if let raw=s.sticker,let value=DuoReaction(rawValue:raw){animate(value)}}
-            .onChange(of:s.session){_,_ in dragging=nil;draft="";chat=false}
+            .onChange(of:s.session){_,_ in dragging=nil;draft="";chat=false;breakChoice=false;stop=false}
             .confirmationDialog(tr("¿Detener la transmisión?","Stop casting?"),isPresented:$stop){
                 Button(tr("Detener","Stop"),role:.destructive){model.submit(.stop)}
             }

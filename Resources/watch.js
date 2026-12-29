@@ -1076,9 +1076,10 @@
     function tvLines(){
       const s=current
       if(!s||!validSession(s)||s.companion||!tvStatus().react)return []
-      return (s.room.messages||[]).filter(m=>(m.type==='chat'||m.type==='reaction')&&
-        (!m.turn||s.room.turn===m.turn)&&(m.id===s.room.me||m.at<=(s.pulse?.seconds??s.room.seconds)+1.5))
-        .slice(-8).map(m=>({id:String(m.key),mine:m.id===s.room.me,name:m.name,text:m.text,
+      return (s.room.messages||[]).filter(m=>(m.type==='chat'||m.type==='reaction'||m.type==='away')&&
+        (!m.turn||s.room.turn===m.turn)&&(m.id===s.room.me||m.type==='away'||m.returned||m.at<=(s.pulse?.seconds??s.room.seconds)+1.5))
+        .slice(-8).map(m=>({id:String(m.key),mine:m.id===s.room.me,name:m.name,
+          text:m.type==='away'?t('Ya vuelvo','Be right back'):m.returned?t('Ya volví','I’m back'):m.text,
           ...(m.type==='reaction'?{sticker:m.text}:{})}))
     }
     async function tvChat(data){
@@ -1087,7 +1088,7 @@
       const entry=s.room.members.find(m=>m.id===s.room.me)?.break
       if(data.type==='returned')return !!entry&&(await post(s,'control',{action:'back',key:entry.key,
         resume:!!entry.canResume&&data.text==='resume',language:api.en?'en':'es'}))===true
-      if(data.type==='away')return !entry&&(s.room.paused?await post(s,'chat',{type:'away'}):await post(s,'control',{action:'away'}))===true
+      if(data.type==='away')return !entry&&(s.room.paused||data.text==='notify'?await post(s,'chat',{type:'away'}):await post(s,'control',{action:'away'}))===true
       if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)return false
       return (await post(s,'chat',{type:'chat',text:data.text.trim()}))===true
     }

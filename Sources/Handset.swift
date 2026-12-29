@@ -290,14 +290,22 @@ func handsetText(_ es:String,_ en:String)->String {NekoLanguage.isEnglish ? en:e
         guard let active,let operate else{return false}
         if p.action == .enqueue,let pick=p.pick{return insert(pick)}
         if p.action == .dequeue,let pick=p.pick,!guest{discard(pick);return true}
-        if p.action == .chat && (guest || !active.room) {
-            guard accepted != nil,let text=p.text,!text.isEmpty else{return false}
+        if (p.action == .chat || p.action == .away) && !active.room {
+            guard let visitorID=accepted else{return false}
+            let text:String
+            if p.action == .away {
+                guard await operate(p),self.active?.session==p.session,accepted==visitorID else{return false}
+                text=handsetText("Ya vuelvo","Be right back")
+            }else{
+                guard let message=p.text,!message.isEmpty else{return false}
+                text=message
+            }
             localMessages.append(RemoteLine(id:p.id.uuidString,name:guest ? guestName:"Neko",text:text,mine:!guest,sticker:nil))
             localMessages=Array(localMessages.suffix(8))
             return true
         }
+        if guest && active.room {return false}
         if p.action == .react,let text=p.text {
-            if guest && active.room {return false}
             let now=Date()
             let hug=lastSticker.map{$0.2 != guest && now.timeIntervalSince($0.1)<1.1} ?? false
             lastSticker=(text,now,guest)

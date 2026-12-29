@@ -474,10 +474,14 @@ const run=async()=>{
           pulse:s=>watch.pulse({...sessionItem,...s}),
           end:()=>clearInterval(timer)
         })
-        let at=0,paused=true
+        let at=0,paused=true,commandUntil=0
         const timer=setInterval(()=>{
           if(!paused)at+=.43
-          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25,display:true,remote:true})
+          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25,display:true,remote:true,
+            commanded:performance.now()<commandUntil})
+          // As in TVController.drive, an acknowledged command is not a fresh
+          // physical remote input, even if the room changed in the meantime.
+          if(Number.isFinite(result.seek)||typeof result.paused==='boolean')commandUntil=performance.now()+2000
           if(Number.isFinite(result.seek))at=Math.floor(result.seek)
           if(typeof result.paused==='boolean')paused=result.paused
           globalThis.screenReport={at,paused,...result}
@@ -498,6 +502,18 @@ const run=async()=>{
       assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'chat',text:'Hello from the TV remote'})),true)
       await b.waitForFunction(()=>document.body.innerText.includes('Hello from the TV remote'))
       assert.equal(await a.evaluate(()=>JSON.stringify(screenReport.display).includes('Hello from the TV remote')),false)
+      const remoteBreak=(type,text)=>a.evaluate(data=>nekoTVSession.receive('renderer','input',data),{type,text})
+      await a.waitForTimeout(350)
+      assert.equal(await remoteBreak('away','notify'),true)
+      await a.waitForFunction(()=>screenReport.display.onBreak&&!screenReport.paused&&
+        screenReport.lines.some(line=>line.mine&&line.text==='Ya vuelvo'))
+      assert.equal(await a.evaluate(()=>screenReport.display.resumeBreak),false)
+      assert.equal(await remoteBreak('returned','resume'),true)
+      await a.waitForFunction(()=>!screenReport.display.onBreak&&!screenReport.paused)
+      assert.equal(await remoteBreak('away','pause'),true)
+      await a.waitForFunction(()=>screenReport.display.onBreak&&screenReport.display.resumeBreak&&screenReport.paused)
+      assert.equal(await remoteBreak('returned','resume'),true)
+      await a.waitForFunction(()=>!screenReport.display.onBreak&&!screenReport.paused)
       await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'pause'}))
       await b.waitForFunction(()=>wire.at(-1).paused)
       await b.evaluate(()=>watch.close())

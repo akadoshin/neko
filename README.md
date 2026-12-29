@@ -69,6 +69,10 @@ During playback, open **Playback settings → Neko Pocket** or press **B** on Ma
 
 Only the converter needs network access for updated rates. Frankfurter gets the same yen feed request for every currency. Amounts, manual rates, dates and glossary searches stay on the device. An explicit currency choice syncs with the linked profile.
 
+## Neko TV remote
+
+Start casting from Neko on Mac. Open the TV bar on an iPhone or another Mac using the same synced profile. A guest can use a temporary QR invitation after you approve it on the Mac. For separate viewing histories, invite a second profile through **Watch Together → One screen**. The casting Mac keeps playing when you close the remote. See [Mac controls](MAC.md#control-the-tv-from-another-device) and [iPhone controls](iPhone/README.md#tv-remote).
+
 ## Watch Together
 
 Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.

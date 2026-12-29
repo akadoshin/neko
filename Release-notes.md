@@ -1,9 +1,12 @@
 # Neko 10.22.1
 
-- **Friends** shows your current status above your friend ID. See how many friends are online, open Sparks from a contact, or send an invitation even when nobody shares their status. Each session still starts invisible.
-- **Neko TV on Mac** adds remote controls for episodes, reactions and voting on what plays next. Reactions load with the receiver so they do not compete with video requests.
-- **Privacy** updates the TV title and episode labels when you change the setting during playback. Friends can see when you're online without seeing a private title.
-- **Mac updates** If macOS cannot start the installer, quit Neko completely, reopen it from Applications and choose Neko → Check for Updates.
+- **Watch Together** keeps the room open across episodes. Choose whether to pause or keep playing when you step away. When you return, resume together if the original pause still applies.
+- **Chat** adds quoted replies, editable quick phrases and floating messages and reactions. Open a quote to find the original without seeking the video.
+- **Sleep check-ins** let you pick a reminder interval, snooze or turn reminders off. Unanswered check-ins pause shared playback.
+- **Neko TV** lets you use an iPhone or another Mac as a remote. Use the same synced profile or approve a temporary QR invitation on the casting Mac. Browse the queue, seek, change episodes and send reactions.
+- **Friends and Sparks** show shared activity and give you a faster way to invite friends, review your picks or try another round. Each session starts invisible.
+- **Neko Pocket** puts a yen converter, Japanese expressions, Tokyo time, a marathon planner, kanji numbers and a Japanese calendar in playback settings. Press B on Mac.
+- **Installation** keeps the same local Mac signing identity and signed Sparkle updates. Apple has not notarized this build. If macOS cannot launch the installer, quit Neko, reopen it from Applications and choose Neko → Check for Updates. The iPhone IPA requires personal signing.
 
 # Neko 10.22.0
 
