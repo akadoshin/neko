@@ -1,3 +1,11 @@
+# Neko 10.23.0
+
+- **Playback recovery** reloads Neko once if WebKit closes unexpectedly. Choose Resume to return to an interrupted public episode on the same profile when history is enabled. Rooms, casting and private playback stay closed.
+- **Buffering and seeking** keep the selected position while loading, ignore events from replaced viewers and check faster sources when a stream stops responding. Solo playback can recover from a tiny gap between buffered segments.
+- **Mika** can plan a session around your available time, adjust it as you watch and answer questions about a scene using verified episode information. Review tasks, reminders and proposed changes before sharing anything.
+- **Friends, lists and downloads** are easier to reach. Create personal lists, organize shared picks and download compatible episodes from the title page before starting playback.
+- **Updates** use the existing Mac signing identity and signed Sparkle feed. This Mac build is locally signed and has no Apple notarization. The iPhone app checks for updates and requires personal signing to install.
+
 # Neko 10.22.1
 
 - **Watch Together** keeps the room open across episodes. Choose whether to pause or keep playing when you step away. When you return, resume together if the original pause still applies.

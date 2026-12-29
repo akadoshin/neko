@@ -103,6 +103,14 @@ Measure frame timestamps separately from `currentTime`. Both can differ on a pen
 
 Press **I** in the player to see resolution, startup time, buffered playback time and stalls. The progress bar can show several buffered ranges. A gap means the player needs to fetch more data. The buffer value shows how long you can keep watching at the current speed.
 
+## Recovering from an interrupted player
+
+If WebKit terminates the content process after startup, the native host rebuilds the app with a fresh bridge session. A second loss within two minutes stops at the retry screen. A user action is required to open the episode again. A valid position in a public solo episode can survive in memory for the active profile when history is enabled. The recovery message carries the episode identity, profile ID, position and duration. It omits media URLs, room keys and titles. Recovery never joins a room or sends content back to a display.
+
+The player checks whether events still belong to the active frame tree. A replaced viewer cannot extend the startup deadline by repeatedly creating frames. The media guard batches changes to a given element, checks the current and pending sources, and still checks the live DOM for late overlays. A delay in receiving bytes can occur during normal playback. Neko checks playable time and actual motion before changing streams.
+
+Run `Tests/Desk/run.sh` for process loss and retry, `Tests/Library/run.sh` for profile isolation and explicit resume, and `Tests/MediaGate/run.sh` for real video and overlay checks. The [two-device tests](Tests/CrossPlayback/README.md) interrupt the HTTP stream for one device during a seek.
+
 ## Seeking ahead
 
 Neko groups rapid seeks into an unbuffered range. The controls show the requested position immediately. If playback stalls, Neko stops preloading and gives the current episode priority over automatic downloads. **Smooth playback** favors continuity. **Quality** gives higher-resolution routes more time.

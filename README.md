@@ -1,4 +1,4 @@
-# Neko 10.22.1
+# Neko 10.23.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
