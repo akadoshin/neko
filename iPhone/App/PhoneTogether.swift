@@ -127,6 +127,7 @@ struct PhoneRoomDock:View {
             .padding(6)
             .frame(maxWidth:wide ? 480:352)
             .background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:18))
+            .modifier(DuoDockVisibility(eligible:room.playingTogether && !chat.unread && drag==0))
             .padding(.horizontal,6)
             .frame(maxWidth:.infinity)
             .offset(y:inset+offset)
@@ -488,7 +489,9 @@ struct PhoneTogether:View {
             }
             Spacer(minLength:0)
             Button {room.muted.toggle()} label:{Image(systemName:room.muted ? "bell.slash":"bell").frame(width:44,height:44)}
-                .accessibilityLabel(room.muted ? NekoLanguage.text("Enable reactions"):NekoLanguage.text("Mute reactions"))
+                .accessibilityLabel(room.muted
+                    ? (NekoLanguage.isEnglish ? "Show messages and reactions on screen":"Mostrar mensajes y reacciones en pantalla")
+                    : (NekoLanguage.isEnglish ? "Hide messages and reactions on screen":"Ocultar mensajes y reacciones en pantalla"))
         }
         if room.advancing || room.ended {
             DuoNextWait(room:room)
@@ -512,13 +515,16 @@ struct PhoneTogether:View {
                 Text(verbatim:movie.displayTitle).font(.headline)
                 Text(movie.shareable ? NekoLanguage.text("The title and episode will be shared.") : NekoLanguage.text("The title stays private. Both of you must open the same file.")).font(.footnote)
                 action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
-            } else {Text(room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko to share it here."))}
+            } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko to share it here."))}
             Button(NekoLanguage.text("Pass the turn to my partner")){room.passTurn()}
-        } else {Text(room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing the video."))}
+        } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing the video."))}
         Divider()
         ForEach(room.messages.suffix(60)) {note in
-            HStack {
-                if note.mine {Spacer(minLength:24)}
+            HStack(spacing:5) {
+                if note.mine {
+                    Spacer(minLength:0)
+                    DuoNoteReactions(room:room,note:note)
+                }
                 VStack(alignment:.leading) {
                     HStack {
                         if let reaction=note.reaction {DuoArt(reaction:reaction).frame(width:29,height:29)}
@@ -536,7 +542,10 @@ struct PhoneTogether:View {
                         bottomTrailingRadius:note.mine ? 4:14,topTrailingRadius:14))
                     .accessibilityElement(children:.contain)
                     .accessibilityLabel(note.mine ? NekoLanguage.text("You"):NekoLanguage.text("Your partner"))
-                if !note.mine {Spacer(minLength:24)}
+                if !note.mine {
+                    DuoNoteReactions(room:room,note:note)
+                    Spacer(minLength:0)
+                }
             }.id(note.id)
         }
     }

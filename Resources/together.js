@@ -291,9 +291,9 @@
       const cloud=watch.viewing?.()
       checkIn.session(seat||cloud?.key||(paired?'paired':null),!!(seat||cloud?.shared))
     }
-    async function play(item,seconds=0){
+    async function play(item,seconds=0,reload=false){
       if(!allowed(item)||!current())return false
-      if(!same(env.playing(),item))await env.launch(item,Number.isFinite(seconds)?Math.max(0,seconds):0)
+      if(reload||!same(env.playing(),item))await env.launch(item,Number.isFinite(seconds)?Math.max(0,seconds):0)
       else if(seconds>0)api.sync({seconds,paused:false,speed:1,force:true})
       return same(env.playing(),item)
     }
@@ -313,18 +313,28 @@
       track?.cut()
       track=null;trackItem=null
     }
-    function stop(switching=false){
+    function stop(switching=false,browse=false){
       checkIn.suspend()
       publish()
       flush()
       lastShared=null
       if(!switching){
         seat=null
-        if(watch.active())watch.close()
+        if(watch.active()){
+          if(browse&&watch.browse())return
+          watch.close()
+        }
         checkIn.session(null)
       }
     }
+    let nativeStage,nativeFeed,nativeFollow=false,nativeActive=false,nativeShared=false
     function room(e){
+      if(paired&&(e.kind==='chat'||e.kind==='reaction')){
+        const name=e.mine?t('Tú','You'):e.name||t('Tu pareja','Partner')
+        nativeFeed??=NekoWatchFloats({api:{icon,en},open:env.native})
+        nativeFeed.push({type:e.kind,name,text:e.value||e.text,mine:e.mine,reply:e.reply,combo:e.combo})
+        return
+      }
       if(e.kind==='peer'){
         if(peer!==e.id){
           flush()
@@ -336,6 +346,16 @@
         if(paired&&!e.paired||seat&&e.paired)flush()
         else if(paired&&e.holding===false)track?.cut()
         paired=e.paired===true
+        nativeFollow=paired&&e.follow===true
+        nativeActive=paired&&e.active===true
+        nativeShared=paired&&e.continuing===true
+        if(!paired||!e.ticket){
+          nativeStage?.destroy();nativeStage=null
+          nativeFeed?.destroy();nativeFeed=null
+        }else if(e.countdown>0&&!globalThis.nekoTVSession){
+          nativeStage??=NekoWatchStage({en})
+          nativeStage.render({room:{turn:e.ticket,holding:'countdown'},countdownUntil:performance.now()+e.countdown*1000})
+        }else nativeStage?.render(e.active?{room:{turn:e.ticket,paused:false}}:null)
         if(paired){seat=null;if(watch.active())watch.close()}
       }
       if(peer||paired)publish()
@@ -389,6 +409,17 @@
         })
       }
       track.pulse(sample)
+    }
+    function ending(following){
+      if(watch.active())return watch.ending(following)
+      if(!nativeShared)return
+      if(!nativeFollow)return {icon:'duo',label:t('Abrir sala','Open room'),run:open,guest:true}
+      if(!following)return {
+        icon:'search',label:t('Elegir para los dos','Pick for both'),
+        run:()=>social.open(null,{tab:'choose',onPick:item=>{
+          if(current()&&nativeFollow&&nativeShared)env.pick(item)
+        }})
+      }
     }
     async function open(){
       if(watch.active())return watch.show()
@@ -489,13 +520,15 @@
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){track?.cut();if(!globalThis.nekoTVSession)checkIn.suspend()}
     })
-    return {open,checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
+    return {open,ending,following:()=>nativeFollow,guest:()=>nativeShared&&!nativeFollow,change:watch.change,
+      checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
         accepted=null
         return !!allowed
       },
       active:()=>!!(seat||watch.active()),tracking,
+      waitForRoom:()=>watch.active()||paired&&!nativeActive&&(nativeFollow||env.holding()),
       tvMode:()=>watch.active()?'watch':paired?'paired':seat?'sofa':'solo',
       tvVote:remote=>watch.voteNext(remote),
       tvReact:value=>watch.tvReact(value),

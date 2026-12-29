@@ -7,8 +7,8 @@
   addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
   const frameSource=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,'src')
   Object.defineProperty(HTMLIFrameElement.prototype,'src',{...frameSource,set(value){
-    if(this.matches('.np-episode')&&value==='https://jkanime.net/local/3/')
-      value='/episode'+location.search
+    const part=/^https:\/\/jkanime\.net\/local\/([34])\/$/.exec(value)?.[1]
+    if(this.matches('.np-episode')&&part)value='/episode'+location.search+'&part='+part
     frameSource.set.call(this,value)
   }})
   const media=()=>q('video',q('#video_box iframe',q('.np-episode')?.contentDocument)?.contentDocument)
@@ -18,7 +18,8 @@
   // The production player accepts an optional analytics client. Local
   // playback fixtures must run with telemetry disabled on both platforms.
   const usage=null
-  const record={title:'Neko playback test',slug:'local',source:'jk',number:'3'}
+  const record={title:'Neko playback test',slug:'local',source:'jk',number:'3',next:'4'}
+  const follow={...record,number:'4',next:'',prev:'3'}
   let roomItem=record,playing=null,player=null,dispose
   const origin=item=>item.source
   const same=(a,b)=>origin(a)===origin(b)&&a.slug===b.slug
@@ -26,30 +27,45 @@
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
   const state={prefetch:false},reserve={clear:()=>{}}
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
-  __DUO_IDENTITY__
-  const bridge={
-    __DUO_OUTPUT__
+  // Build an independent set of production callbacks on every mount. In
+  // particular, the host decides whether to follow only after joining.
+  function bindings(record,duoTransition=''){
+    const recovery=null,shared=false,together=globalThis.nekoTogether
+    __DUO_IDENTITY__
+    return {tvAttach,
+      __DUO_PAUSE__,
+      __DUO_OUTPUT__
+    }
   }
   __DUO_INPUT__
   const pathOK=row=>row.slug===record.slug
-  const Catalog={series:async()=>({...record}),episode:async()=>({...record})}
+  const Catalog={series:async()=>({...record}),episode:async(_,part)=>part==='4'?follow:record}
   const playItem=(item,recovery,fromStart,offline,transition)=>{
-    if(playing||item.number!=='3'||!fromStart||offline||recovery||transition!==duoTicket)throw Error('Unexpected episode transition')
-    startPlayback(true)
+    const localAdvance=!transition&&playing===record&&item.number==='4'
+    if(offline||recovery||(!localAdvance&&(!fromStart||transition!==duoTicket))||
+       item.slug!==record.slug||item.number!==(playing?'4':'3'))throw Error('Unexpected episode transition')
+    startPlayback(item.number==='4'?follow:record,transition)
   }
   __PROGRESS__
   globalThis.startTV=()=>{
     player=host
     playing=record
-    tvAttach('physical')
+    bindings(record).tvAttach('physical')
     globalThis.tvStatus=observation=>nekoTVSession.receive('physical','tick',observation)
     globalThis.tvAction=data=>nekoTVSession.receive('physical','input',data)
   }
-  globalThis.startPlayback=(startPaused=false)=>{
+  globalThis.startPlayback=(item=record,transition='')=>{
+    if(dispose){
+      dispose(false)
+      nekoTogether.stop(true)
+      ++duoLoad
+      duoIdentity=''
+    }
     player=host
-    playing=record
+    roomItem=playing=item
     globalThis.nekoRoutes=NekoRouting.book()
-    dispose=mountPlayer(host,record,{startPaused,icon:nekoIcon,resume:()=>0,autoplay:()=>false,progress:()=>{},back:()=>{},details:()=>{},...bridge})
+    dispose=mountPlayer(host,item,{icon:nekoIcon,resume:()=>0,autoplay:()=>false,progress:()=>{},back:()=>{},details:()=>{},
+      play:target=>playItem(target),finished:()=>nekoTogether.ended(),...bindings(item,transition)})
   }
   const seek=seconds=>{
     const s=q('.np-progress')
@@ -76,6 +92,8 @@
     if(op==='seek')seek(12)
     if(op==='stall')seek(52)
     if(op==='undoSeek')seek(19)
+    if(op==='ending')seek(media().duration-2)
+    if(op==='follow')q('.np-finale .np-primary').click()
     if(op==='drift')media().currentTime+=6
   }
   globalThis.captureFrame=()=>{
@@ -89,14 +107,15 @@
   globalThis.inspectPlayback=()=>{
     const v=media(),end=v?.buffered?.length?v.buffered.end(v.buffered.length-1):0
     if(v?.requestVideoFrameCallback&&v!==observing){
-      observing=v
-      const note=(_,frame)=>{presented++;mediaTime=frame.mediaTime;v.requestVideoFrameCallback(note)}
+      observing=v;presented=0;mediaTime=0
+      const note=(_,frame)=>{if(observing===v){presented++;mediaTime=frame.mediaTime;v.requestVideoFrameCallback(note)}}
       v.requestVideoFrameCallback(note)
     }
     return JSON.stringify({
       time:Date.now()/1000,ready:mode()==='media'&&v?.videoWidth===480&&v.videoHeight===270,
       frames:Math.max(presented,v?.getVideoPlaybackQuality?.().totalVideoFrames??0,v?.webkitDecodedFrameCount??0),
       presented,mediaTime,
+      part:playing?.number||'',countdown:q('.nws-digit')?.textContent||'',follow:v?.currentSrc?.includes('/follow.mp4')||false,
       paired:document.body.classList.contains('neko-duo'),holding:duoHolding,
       seconds:v?.currentTime??0,paused:v?.paused??true,rate:v?.playbackRate??1,
       end,waits:v?.dataset.waits|0,seeking:!!v?.seeking,state:v?.readyState??0,mode:mode()||'',

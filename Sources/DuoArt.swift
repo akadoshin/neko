@@ -173,6 +173,93 @@ struct DuoStickerButton:View {
     }
 }
 
+struct DuoNoteReactions:View {
+    @ObservedObject var room:DuoRoom
+    let note:DuoNote
+    @State private var choosing=false
+    @State private var hovering=false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    #if os(iOS)
+    private let size:CGFloat=44
+    #else
+    private let size:CGFloat=30
+    #endif
+    private var label:String {
+        NekoLanguage.isEnglish ? "React to message":"Reaccionar al mensaje"
+    }
+    private var summary:String {
+        let mine=note.mineReply.map{NekoLanguage.text("You")+" · "+$0.label}
+        let peer=note.peerReply.map{NekoLanguage.text("Your partner")+" · "+$0.label}
+        return [mine,peer].compactMap{$0}.joined(separator:", ")
+    }
+    var body:some View {
+        if room.supportsReplies && note.addressable {
+            Button {choosing.toggle()} label:{
+                ZStack {
+                    if note.mineReply==nil && note.peerReply==nil {
+                        Image(systemName:"face.smiling").font(.system(size:16,weight:.medium))
+                            .overlay(alignment:.topTrailing){
+                                Image(systemName:"plus.circle.fill").font(.system(size:10,weight:.bold))
+                                    .symbolRenderingMode(.palette).foregroundStyle(.black,.white).offset(x:5,y:-3)
+                            }.opacity(choosing || hovering ? 1:0.7)
+                    }
+                    if let peer=note.peerReply {
+                        DuoArt(reaction:peer).frame(width:23,height:23)
+                            .offset(x:note.mineReply==nil ? 0:-5,y:note.mineReply==nil ? 0:-5)
+                    }
+                    if let mine=note.mineReply {
+                        DuoArt(reaction:mine).frame(width:23,height:23)
+                            .background(Color.mint.opacity(0.24),in:Circle())
+                            .offset(x:note.peerReply==nil ? 0:5,y:note.peerReply==nil ? 0:5)
+                    }
+                }.scaleEffect(hovering && !reduce ? 1.08:1)
+                    .animation(reduce ? nil:.snappy(duration:0.22),value:note.peerReply)
+                    .animation(reduce ? nil:.snappy(duration:0.22),value:note.mineReply)
+                    .frame(width:size,height:size).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel(label).accessibilityValue(summary)
+                .help(summary.isEmpty ? label:summary)
+                .onHover {hovering=$0}
+                .popover(isPresented:$choosing) {
+                    picker.presentationCompactAdaptation(.popover)
+                }
+        }
+    }
+    private var picker:some View {
+        VStack(spacing:6){
+            LazyVGrid(columns:Array(repeating:GridItem(.fixed(44),spacing:4),count:4),spacing:4){
+                ForEach(DuoReaction.allCases,id:\.self){reaction in
+                    let selected=note.mineReply==reaction
+                    let action=selected ? (NekoLanguage.isEnglish ? "Remove ":"Quitar ")+reaction.label:reaction.label
+                    Button {
+                        choosing=false
+                        room.react(reaction,to:note)
+                    } label:{
+                        DuoArt(reaction:reaction).frame(width:34,height:34)
+                            .frame(width:44,height:44)
+                            .background(selected ? Color.mint.opacity(0.2):.clear,in:RoundedRectangle(cornerRadius:10))
+                            .overlay(alignment:.bottomTrailing){
+                                if selected {
+                                    Image(systemName:"checkmark.circle.fill").symbolRenderingMode(.palette)
+                                        .font(.system(size:13,weight:.bold)).foregroundStyle(.black,.mint)
+                                }
+                            }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(action).help(action)
+                }
+            }
+            if let mine=note.mineReply {
+                Button {
+                    choosing=false
+                    room.react(mine,to:note)
+                } label:{
+                    Label(NekoLanguage.isEnglish ? "Remove reaction":"Quitar reacción",systemImage:"minus.circle")
+                        .font(.callout).frame(maxWidth:.infinity,minHeight:size).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }.frame(width:188).padding(12)
+    }
+}
+
 struct DuoInvitationDestination:View {
     let room:DuoRoom
     let target:DuoInvitation
@@ -207,6 +294,36 @@ struct DuoInvitationExpiry:View {
         .font(.footnote.weight(.medium))
         #endif
         .accessibilityElement(children:.combine)
+    }
+}
+
+// Only the compact remote recedes. A pause, unread activity or an
+// accessibility preference brings back full contrast immediately.
+struct DuoDockVisibility:ViewModifier {
+    let eligible:Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityVoiceOverEnabled) private var spoken
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hover=false
+    @State private var idle=false
+    @State private var interaction=0
+    private var canDim:Bool {eligible && !hover && !solid && !spoken && contrast == .standard}
+    func body(content:Content)->some View {
+        let dimmed=canDim && idle
+        content
+            .opacity(dimmed ? 0.57:1)
+            .animation(still ? nil:.easeOut(duration:dimmed ? 0.6:0.12),value:dimmed)
+            .onHover {hover=$0}
+            #if os(iOS)
+            .simultaneousGesture(TapGesture().onEnded {interaction &+= 1})
+            #endif
+            .task(id:canDim ? interaction:nil) {
+                idle=false
+                guard canDim else{return}
+                do {try await Task.sleep(for:.milliseconds(3500))}catch{return}
+                idle=true
+            }
     }
 }
 

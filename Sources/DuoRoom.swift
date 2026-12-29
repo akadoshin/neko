@@ -143,15 +143,18 @@ enum DuoReaction:String,CaseIterable {
     }
 }
 struct DuoNote:Identifiable {
-    let id=UUID()
+    let id:UUID
+    let addressable:Bool
     let mine:Bool
     let text:String
     let reaction:DuoReaction?
     let at:Int?
     let ticket:UUID?
+    var mineReply:DuoReaction?
+    var peerReply:DuoReaction?
 }
 private struct DuoPacket:Codable {
-    enum Kind:String,Codable {case ping,pong,turn,offer,withdraw,loaded,ready,count,start,control,state,wait,resync,chat,reaction,consent,finished,advance,halt}
+    enum Kind:String,Codable {case ping,pong,turn,offer,withdraw,loaded,ready,count,start,control,state,wait,resync,chat,reaction,noteReaction,consent,finished,advance,halt}
     let kind:Kind
     var ticket:UUID?
     var movie:DuoMovie?
@@ -160,8 +163,11 @@ private struct DuoPacket:Codable {
     var seconds:Double?
     var text:String?
     var sentAt:Double?
-    init(_ kind:Kind,ticket:UUID?=nil,movie:DuoMovie?=nil,clock:DuoClock?=nil,flag:Bool?=nil,seconds:Double?=nil,text:String?=nil){
+    var noteID:UUID?
+    var supportsReplies:Bool?
+    init(_ kind:Kind,ticket:UUID?=nil,movie:DuoMovie?=nil,clock:DuoClock?=nil,flag:Bool?=nil,seconds:Double?=nil,text:String?=nil,noteID:UUID?=nil){
         self.kind=kind;self.ticket=ticket;self.movie=movie;self.clock=clock;self.flag=flag;self.seconds=seconds;self.text=text
+        self.noteID=noteID
     }
 }
 
@@ -214,6 +220,18 @@ struct DuoTransit {
         case host(String?), guest, opening(UUID)
     }
     @Published private var initialLaunch:Launch?
+    // A new pick can inherit the room only after both players actually
+    // started the last shared cut. Manual proposals remain opt-in.
+    private var sharedIdentity:String?
+    var continuing:Bool {sharedIdentity != nil}
+    var continuationHint:String {
+        if host {
+            return NekoLanguage.isEnglish ? "Pick another video. Both players will start together." :
+                "Elige otro vídeo. Los dos empezarán juntos."
+        }
+        return NekoLanguage.isEnglish ? "Your partner is choosing. Your player will wait for both of you." :
+            "Tu pareja está eligiendo. La reproducción esperará a que ambos estén listos."
+    }
     private var launchDeadline:Task<Void,Never>?
     private var inviteDeadline:Task<Void,Never>?
     private var incomingCode:String?
@@ -246,6 +264,8 @@ struct DuoTransit {
     @Published private(set) var stalled=false
     @Published private(set) var peerWaiting=false
     @Published private(set) var messages=[DuoNote]()
+    @Published private(set) var supportsReplies=false
+    private var partnerName=""
     @Published private(set) var latency:Int?
     @Published private(set) var nextNumber:String?
     @Published private(set) var marathon=false
@@ -304,7 +324,7 @@ struct DuoTransit {
     var holding:Bool {advancing || (matches && (active || meReady || host || joining))}
     var playingTogether:Bool {active && !paused && !peerWaiting && !stalled}
     var automatic:Bool {initialLaunch != nil}
-    var preparing:Bool {automatic && (sample?.waiting==true || sample?.seeking==true || refill != nil) && (host || matches)}
+    var preparing:Bool {automatic && sample != nil && !readyToStart && (host || matches)}
     var invitationHeading:String {
         if invitingProfile.isEmpty {
             return NekoLanguage.isEnglish ? "Your household is waiting" : "Te esperan en casa"
@@ -419,33 +439,43 @@ struct DuoTransit {
             self.updateMode()
         }
     }
+    private var readyToStart:Bool {
+        guard let sample else{return false}
+        guard !sample.waiting,!sample.seeking,refill==nil else{return false}
+        #if os(iOS)
+        // Paused WKWebView video may stay at HAVE_METADATA until the
+        // first play command. A real stall will still pause both clocks.
+        if sample.paused && sample.readyState==1 {return true}
+        #endif
+        return (sample.readyState ?? 2)>=2
+    }
     private func proposeFirstVideo(){
         guard case .host(let expected)=initialLaunch,host,let sample else{return}
         guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();return}
-        if phase != .paired || sample.waiting || sample.seeking || refill != nil {
+        if phase != .paired || !readyToStart {
             if expected==nil {initialLaunch = .host(sample.identity)}
             return
         }
         stopLaunch()
         guard current?.shareable==true,offer==nil else{return}
-        propose()
+        propose(continuing:sharedIdentity != nil)
         autoPrepared=true
         toggleReady()
     }
-    private func acceptFirstVideo(_ id:UUID){
+    private func acceptFirstVideo(_ id:UUID,previous:String?=nil){
         guard offer?.shareable==true,!wrongCut else{return}
         if matches,current?.shareable==true {
             armLaunch(.opening(id),seconds:90)
             readyFirstVideo()
         }
-        else if sample==nil,canOpen {
+        else if (sample==nil || sample?.identity==previous),canOpen {
             armLaunch(.opening(id),seconds:90)
-            openOffer()
+            openOffer(previous:previous)
         }
     }
     private func readyFirstVideo(){
         guard case .opening(let expected)=initialLaunch,expected==ticket,matches,
-              sample?.waiting==false,sample?.seeking==false,refill==nil else{return}
+              readyToStart else{return}
         stopLaunch()
         guard current?.shareable==true,!meReady else{return}
         autoPrepared=true
@@ -463,6 +493,7 @@ struct DuoTransit {
     }
     private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false,directed:Bool=false){
         guard phase == .idle else{return}
+        partnerName = !host && incomingCode==invite.text ? invitingProfile:""
         householdInvite(nil)
         householdStatus=""
         let channel=DuoLink(host:host,invitation:invite)
@@ -496,21 +527,26 @@ struct DuoTransit {
     }
     func leave(_ reason:String=""){
         guard phase != .idle else{status=reason;return}
+        sharedIdentity=nil
         link?.close();link=nil
         unpublish()
         stopLaunch()
         clearOffer()
         phase = .idle;invitation="";status=reason;latency=nil
         host=false;remote=false;messages=[];muted=false;nextNumber=nil
+        supportsReplies=false;partnerName=""
         current=nil
         updateMode()
         if !reason.isEmpty {notify?()}
     }
     private func updateMode(){
-        display?(["kind":"room","paired":phase == .paired,"holding":holding,"ticket":ticket?.uuidString ?? ""])
+        display?(["kind":"room","paired":phase == .paired,"holding":holding,"ticket":ticket?.uuidString ?? "",
+                  "follow":host && (continuing || automatic),"continuing":continuing,"countdown":countdown,"active":active])
     }
     private func send(_ packet:DuoPacket){
         var packet=packet
+        // Advertise in an existing packet so older peers can ignore the field.
+        if packet.kind == .ping || packet.kind == .pong {packet.supportsReplies=true}
         switch packet.kind {
         case .pong,.start,.state:packet.sentAt=now-joinedAt
         default:break
@@ -565,7 +601,9 @@ struct DuoTransit {
         if advancing {
             if mode=="loading" || (mode=="media" && next==nil) {return}
             guard let next,next.identity==incomingIdentity else {cancelAdvance();return}
+            let previous=sample
             sample=next;refresh()
+            observeRefill(after:previous)
             prepareNext()
             return
         }
@@ -597,6 +635,10 @@ struct DuoTransit {
         if case .host(.some)=initialLaunch,action=="screen" {stopLaunch()}
         guard phase == .paired else{proposeFirstVideo();return}
         refresh()
+        if host,sharedIdentity != nil,offer==nil,!automatic,let next,next.locator != nil,
+           previous?.identity != next.identity,d["duoFollow"] as? Bool == true {
+            armLaunch(.host(next.identity),seconds:90)
+        }
         proposeFirstVideo()
         if next != nil,!matches {
             if joining {joining=false}
@@ -604,7 +646,7 @@ struct DuoTransit {
         }
         if !matches {
             if wasMatching {
-                if host {withdraw()}
+                if host {withdraw(keepSession:true,finished:mode=="ended")}
                 else {
                     send(.init(.loaded,ticket:ticket,flag:false))
                     resetSync()
@@ -649,7 +691,7 @@ struct DuoTransit {
         if previous?.identity != sample?.identity {clearRefill();rangesSeen=false}
         guard let sample,let ahead=sample.ahead,sample.readyState != nil else{clearRefill();return}
         if ahead>=0.8*sample.speed {rangesSeen=true}
-        guard (active && !sample.paused) || automatic,!sample.seeking,!sample.waiting,
+        guard (active && !sample.paused) || automatic || advancing,!sample.seeking,!sample.waiting,
               ahead+0.05<min(0.8*sample.speed,sample.duration-sample.seconds) else{clearRefill();return}
         if refill != nil {
             if abs(sample.seconds-refillPoint)>0.2 {clearRefill()}
@@ -677,6 +719,7 @@ struct DuoTransit {
             guard let self,!Task.isCancelled else{return}
             self.refill=nil
             if self.active {_=self.updateWait(reloaded:false)}
+            else if self.advancing {self.prepareNext()}
             else if self.automatic {self.proposeFirstVideo();self.readyFirstVideo()}
         }
     }
@@ -752,6 +795,7 @@ struct DuoTransit {
     private func prepareNext(){
         guard advancing,let current else{return}
         guard current.shareable else{cancelAdvance();return}
+        guard readyToStart else{return}
         if host && offer==nil {
             offer=current
             send(.init(.offer,ticket:ticket,movie:current))
@@ -790,24 +834,28 @@ struct DuoTransit {
         guard phase == .paired,host,offer==nil else{return}
         stopLaunch()
         host=false
+        sharedIdentity=nil
+        updateMode()
         send(.init(.turn))
     }
-    func propose(){
+    func propose(continuing:Bool=false){
         guard phase == .paired,host,let current else{return}
+        if !continuing {sharedIdentity=nil}
         clearOffer()
         ticket=UUID();offer=current;status=""
         updateMode();hold()
-        send(.init(.offer,ticket:ticket,movie:current))
+        send(.init(.offer,ticket:ticket,movie:current,flag:continuing))
     }
-    func withdraw(){
+    func withdraw(keepSession:Bool=false,finished:Bool=false){
         guard host,offer != nil else{return}
-        send(.init(.withdraw,ticket:ticket))
+        if !keepSession {sharedIdentity=nil}
+        send(.init(.withdraw,ticket:ticket,flag:keepSession,text:finished ? "ended":nil))
         clearOffer()
     }
-    func openOffer(){
+    func openOffer(previous:String?=nil){
         guard !(joining && automatic),canOpen,let source=offer?.source,let slug=offer?.slug,let number=offer?.number,let ticket else{return}
         joining=true;status=""
-        display?(["kind":"open","source":source,"slug":slug,"number":number,"ticket":ticket.uuidString,"automatic":automatic])
+        display?(["kind":"open","source":source,"slug":slug,"number":number,"ticket":ticket.uuidString,"automatic":automatic,"previous":previous ?? ""])
     }
     func toggleReady(){
         guard matches,!active,recovery==nil else{return}
@@ -859,6 +907,7 @@ struct DuoTransit {
         if now-lastPing>2 {ping()}
         apply(start)
         countdown=3
+        updateMode()
         timer=Task { @MainActor [weak self] in
             for step in [2,1,0] {
                 do {try await Task.sleep(for:.seconds(1))}catch{return}
@@ -879,6 +928,7 @@ struct DuoTransit {
             if nextNumber==nil {marathon=false}
             clearAdvance()
         }
+        sharedIdentity=offer?.shareable == true ? sample?.identity:nil
         timer?.cancel();timer=nil;countdown=0;active=true;lastUpdate=now
         setTarget(clock)
         apply(clock)
@@ -979,44 +1029,69 @@ struct DuoTransit {
     func chat(_ text:String){
         let value=duoText(text,limit:240)
         guard phase == .paired,!value.isEmpty else{return}
-        let stamp=active ? sample?.position:nil
-        append(true,value,nil,stamp,proposal:ticket)
-        send(.init(.chat,ticket:ticket,seconds:stamp,text:value))
+        let stamp=active ? sample?.position:nil,id=UUID()
+        append(true,value,nil,stamp,proposal:ticket,id:id)
+        send(.init(.chat,ticket:ticket,seconds:stamp,text:value,noteID:id))
     }
     func react(_ reaction:DuoReaction){
         guard phase == .paired,now-lastReaction>=Self.reactionInterval else{return}
         lastReaction=now
-        let stamp=active ? sample?.position:nil
-        append(true,reaction.label,reaction,stamp,proposal:ticket)
-        send(.init(.reaction,ticket:ticket,seconds:stamp,text:reaction.rawValue))
+        let stamp=active ? sample?.position:nil,id=UUID()
+        append(true,reaction.label,reaction,stamp,proposal:ticket,id:id)
+        send(.init(.reaction,ticket:ticket,seconds:stamp,text:reaction.rawValue,noteID:id))
     }
-    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?,proposal:UUID?){
-        guard !text.isEmpty else{return}
+    func react(_ reaction:DuoReaction,to note:DuoNote){
+        guard phase == .paired,supportsReplies,let i=messages.firstIndex(where:{$0.id==note.id && $0.addressable}) else{return}
+        let value=messages[i].mineReply==reaction ? nil:reaction
+        messages[i].mineReply=value
+        // Send the resulting choice, never a toggle. A duplicate stays idempotent.
+        send(.init(.noteReaction,ticket:ticket,seconds:active ? sample?.position:nil,text:value?.rawValue ?? "",noteID:note.id))
+    }
+    private func append(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,_ time:Double?,proposal:UUID?,id:UUID?){
+        guard !text.isEmpty,!messages.contains(where:{$0.id==id}) else{return}
         // Chat spans the room. Scene links and animations belong to a single proposal.
         let sameProposal=proposal != nil && proposal==ticket
         let at=(sameProposal ? time:nil).flatMap { (0...(offer?.duration ?? 0)).contains($0) ? Int($0):nil }
-        let note=DuoNote(mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket)
+        let note=DuoNote(id:id ?? UUID(),addressable:id != nil,mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket)
         if messages.count>=48 {messages.removeFirst()}
         messages.append(note)
-        if let reaction,let ticket,let sample,sameProposal,!muted,matches,
-           mine || now-lastPeerAnimation>=Self.reactionInterval {
-            if !mine {lastPeerAnimation=now}
-            let combo=lastAnimated.map{$0.mine != mine && now-$0.time<1.4} ?? false
-            lastAnimated=combo ? nil:(mine,now)
-            display?(["kind":"reaction","value":reaction.rawValue,"identity":sample.identity,
-                      "ticket":ticket.uuidString,"combo":combo])
-        }
+        showOverlay(mine,text,reaction,proposal:proposal)
         if !mine {notify?()}
+    }
+    private func showOverlay(_ mine:Bool,_ text:String,_ reaction:DuoReaction?,proposal:UUID?,reply:Bool=false){
+        guard let ticket,ticket==proposal,let sample,!muted,matches else{return}
+        var event:[String:Any]=["identity":sample.identity,"ticket":ticket.uuidString,"mine":mine]
+        if !mine,!partnerName.isEmpty {event["name"]=partnerName}
+        if let reaction {
+            guard mine || now-lastPeerAnimation>=Self.reactionInterval else{return}
+            if !mine {lastPeerAnimation=now}
+            let combo = !reply && (lastAnimated.map{$0.mine != mine && now-$0.time<1.4} ?? false)
+            if !reply {lastAnimated=combo ? nil:(mine,now)}
+            event["kind"]="reaction";event["value"]=reaction.rawValue;event["combo"]=combo;event["reply"]=reply
+        } else {
+            guard !mine else{return}
+            event["kind"]="chat";event["text"]=text
+        }
+        display?(event)
     }
     private func showNote(_ p:DuoPacket){
         if p.kind == .chat,let text=p.text {
-            append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket)
+            append(false,duoText(text,limit:240),nil,p.seconds,proposal:p.ticket,id:p.noteID)
         } else if p.kind == .reaction,let reaction=DuoReaction(rawValue:p.text ?? "") {
-            append(false,reaction.label,reaction,p.seconds,proposal:p.ticket)
+            append(false,reaction.label,reaction,p.seconds,proposal:p.ticket,id:p.noteID)
+        } else if p.kind == .noteReaction,let text=p.text,let i=messages.firstIndex(where:{$0.id==p.noteID && $0.addressable}) {
+            let value=DuoReaction(rawValue:text)
+            guard text.isEmpty || value != nil,messages[i].peerReply != value else{return}
+            messages[i].peerReply=value
+            if messages[i].mine,let value {
+                if messages[i].ticket==p.ticket {showOverlay(false,"",value,proposal:p.ticket,reply:true)}
+                notify?()
+            }
         }
     }
     private func receive(_ bytes:Data){
         guard phase == .paired,let p=try? JSONDecoder().decode(DuoPacket.self,from:bytes) else{return}
+        if !supportsReplies,p.supportsReplies==true,(p.kind == .ping || p.kind == .pong) {supportsReplies=true}
         switch p.kind {
         case .ping:
             if let t=p.seconds {send(.init(.pong,seconds:t))}
@@ -1025,16 +1100,27 @@ struct DuoTransit {
                 outstandingPing=nil
                 if let ms=transit.observe(sent:lastPing,remote:p.sentAt,received:now) {latency=ms}
             }
-        case .chat,.reaction:
-            if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=p.seconds,
+        case .chat,.reaction,.noteReaction:
+            var note=p
+            if p.kind == .noteReaction {
+                guard supportsReplies,let id=p.noteID,let text=p.text,text.isEmpty || DuoReaction(rawValue:text) != nil else{return}
+                // A later choice after a rewind supersedes the old pending one.
+                deferredNotes.removeAll{$0.kind == .noteReaction && $0.noteID==id}
+                if let original=deferredNotes.first(where:{$0.noteID==id}) {
+                    note.seconds=max(original.seconds ?? 0,p.seconds ?? 0)
+                } else if !messages.contains(where:{$0.id==id && $0.addressable}) {return}
+            }
+            if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=note.seconds,
                at>sample.position+Self.spoilerWindow,at<=sample.duration {
                 if deferredNotes.count>=48 {deferredNotes.removeFirst()}
-                deferredNotes.append(p)
+                deferredNotes.append(note)
             } else {showNote(p)}
         case .turn:
             guard !host,offer==nil else{return}
             stopLaunch()
             host=true
+            sharedIdentity=nil
+            updateMode()
             notify?()
         case .offer:
             guard !host,let room=link?.invitation.room,let movie=p.movie,movie.consistent(in:room) else{return}
@@ -1049,11 +1135,13 @@ struct DuoTransit {
             guard let id=p.ticket,id != ticket else{return}
             let first:Bool
             if case .guest=initialLaunch {first=true} else {first=false}
+            let previous = p.flag==true && movie.shareable ? sharedIdentity:nil
+            sharedIdentity=nil
             clearOffer()
             offer=movie;ticket=id;peerLoaded=true
             updateMode()
             if matches {send(.init(.loaded,ticket:id,flag:true))}
-            if first {acceptFirstVideo(id)}
+            if first || previous != nil {acceptFirstVideo(id,previous:previous)}
             notify?()
         default:
             guard ticket != nil,p.ticket==ticket else{return}
@@ -1073,7 +1161,16 @@ struct DuoTransit {
                 advance(id)
             case .halt:cancelAdvance(notifyPeer:false)
             case .withdraw:
-                if !host {clearOffer()}
+                guard !host else{return}
+                if p.flag != true {sharedIdentity=nil}
+                // Let the last frame reach the finale before retiring the
+                // player. A normal hold here parks WebKit just shy of ended.
+                if p.text=="ended",active,matches,let sample,!sample.seeking,
+                   sample.duration-sample.position<=0.4 {
+                    apply(.init(seconds:sample.duration,speed:sample.speed,paused:true,force:true))
+                    active=false
+                }
+                clearOffer()
             case .loaded:
                 guard host,let loaded=p.flag else{return}
                 peerLoaded=loaded

@@ -1496,6 +1496,12 @@
     }
     function chooseTitle(r,p){
       if(!safe(r))return
+      if(frame.onPick){
+        const pick=frame.onPick
+        close()
+        pick(r)
+        return
+      }
       if(frame.tab==='add'){addItem(p,r);return}
       if(frame.local){
         const companion=localProfiles().find(x=>x.id===frame.local)
@@ -1511,6 +1517,7 @@
     function picker(p){
       const adding=frame.tab==='add'
       const chosen=r=>chooseTitle(r,p)
+      if(frame.onPick)scroller.append(heading(tr('Toda la sala empezará el vídeo contigo.','The room will start this video with you.')))
       if(!adding){
         const hint=p?tr('Descubre qué ver con ','Find a match with ')+friendName(p):
           frame.local?tr('Pásense el dispositivo y elijan en secreto.','Pass the device and pick in secret.'):
@@ -1522,7 +1529,7 @@
       labelOnly(search,search.placeholder)
       const results=div('results')
       const state=api.state()
-      const candidates=[source,api.playing(),...list(state.saved),...(state.remember===false?[]:list(state.history).slice(0,25))].filter(safe)
+      const candidates=[source,frame.onPick?null:api.playing(),...list(state.saved),...(state.remember===false?[]:list(state.history).slice(0,25))].filter(safe)
       const render=()=>{
         const query=normalize(search.value)
         const pool=query?[...candidates,...(globalThis.NekoExplore?.index()||[])]:candidates

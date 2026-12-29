@@ -2,7 +2,8 @@
 // The server orders controls. Players choose their own media and report readiness.
 // Never persist connection channels or chat. After hibernation the clock freezes
 // at its last checkpoint until invited members come back.
-const minute=60000,day=1440*minute,timeout=8000,ttl=10*minute
+const minute=60000,day=1440*minute,timeout=8000,ttl=10*minute,introMs=3000
+const features=Object.freeze({change:true,react:true,countdown:true})
 const rooms=new WeakSet(),uid=()=>crypto.randomUUID()
 const isID=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|www\.|wss?:/i.test(v)?v.trim():''
@@ -55,7 +56,7 @@ function expireInvites(ctx,r){
 function save(ctx,q,r){
   expireInvites(ctx,r)
   r.saved=ctx.now
-  const {messages,...data}=r
+  const {messages,chatRevision,startAt,...data}=r
   q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),ctx.now+ttl)
   ctx.ephemeral.set(cacheKey(r.id),r)
 }
@@ -122,10 +123,20 @@ function member(id,device,at,consent,companion){
   return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,vote:false,intervals:[],position:0}
 }
 const accepted=r=>r.members.filter(m=>m.device)
-function hold(r,now){
+function blocked(r,now){
   const joined=accepted(r)
   return joined.length<2?'alone':joined.some(m=>m.seen+timeout<now)?'away':
     joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting||m.seekRevision)?'loading':''
+}
+function hold(r,now){
+  return blocked(r,now)||(r.startAt>now?'countdown':'')
+}
+// The last ready decoder arms one absolute deadline. Polling must not move
+// it, and neither loading time nor the countdown should enter watch history.
+function arm(r,now){
+  if(!r.intro)return
+  if(r.paused||!r.duration||blocked(r,now))r.startAt=0
+  else if(!r.startAt)r.startAt=now+introMs
 }
 function add(m,a,b){
   const recent=m.intervals.at(-1)
@@ -137,7 +148,12 @@ function add(m,a,b){
 function advance(r,now){
   // Never credit a gap, a seek, a full pause or an unconfirmed connection.
   const until=Math.min(now,...accepted(r).map(m=>m.seen+timeout))
-  if(r.duration&&!r.paused&&!hold(r,r.at)&&until>r.at){
+  if(r.intro&&r.startAt&&until>=r.startAt){
+    r.at=Math.max(r.at,r.startAt)
+    r.startAt=0
+    r.intro=false
+  }else if(r.intro&&until<now)r.startAt=0
+  if(!r.intro&&r.duration&&!r.paused&&!blocked(r,r.at)&&until>r.at){
     const before=r.seconds
     r.seconds=Math.min(r.duration,before+(until-r.at)*r.speed/1000)
     if(r.seconds>before)for(const m of accepted(r))if(m.consent&&!m.ended){
@@ -163,13 +179,41 @@ function progress(r,m){
   if(!m.consent||!m.intervals.length)return null
   return {startedAt:r.started,room:r.id,recordId:r.turn,item:r.item,seconds:m.position,duration:r.duration,intervals:m.intervals}
 }
+// A paired TV can prepare the adjacent episode, but not an arbitrary title.
+function canReceive(r,item){
+  return accepted(r).every(v=>v.receiverNext==null||(
+    item.source===r.item.source&&item.slug===r.item.slug&&item.number===v.receiverNext))
+}
+function changeTurn(ctx,q,r,item,seconds){
+  checkpoint(ctx,q,r)
+  for(const v of r.members){
+    // A skipped loading screen must not erase the last real viewing receipt
+    // before slower devices can retrieve it.
+    v.previous=v.consent?(progress(r,v)||v.previous||null):null
+    v.ready=r.mode==='sofa'&&v.id!==r.host
+    v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0
+    v.waiting=false;v.mismatch=false
+    v.seekRevision=seconds&&v.device&&v.syncSeek?r.revision+1:0
+  }
+  r.item=item;r.next=null;r.seconds=seconds;r.duration=0;r.turn=uid();r.started=ctx.now
+  r.paused=false;r.intro=!!r.countdown;r.startAt=0;r.revision++
+  bump(ctx,r)
+  ctx.note?.('watchNext')
+}
 function view(ctx,r,m){
-  return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,
+  return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,features,
+    serverNow:ctx.now,countdownMs:Math.max(0,(r.startAt||0)-ctx.now),
     item:r.item,seconds:r.seconds,duration:r.duration,speed:r.speed,paused:r.paused,
     revision:r.revision,seekRevision:m.seekRevision||0,holding:hold(r,ctx.now),
-    progress:progress(r,m),previous:m.previous||null,next:r.next,
-    members:r.members.map(v=>({id:v.id,name:person(ctx,v.id),joined:!!v.device,ready:v.ready,away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote})),
-    messages:r.messages.filter(msg=>msg.time>ctx.now-ttl)}
+    progress:progress(r,m),previous:m.consent&&m.previous||null,next:r.next,
+    members:r.members.map(v=>{
+      const profile=ctx.user(v.id)
+      return {id:v.id,name:profile?.name||'Neko',avatar:profile?.avatar,joined:!!v.device,ready:v.ready,
+        away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote}
+    }),
+    // Older viewers treat every scene button and reaction as belonging to
+    // the current episode. Never send them a previous episode's controls.
+    messages:r.messages.filter(msg=>msg.time>ctx.now-ttl&&(m.continuous||msg.turn===r.turn))}
 }
 // Only a member's last acknowledged snapshot can be a delta base. The
 // snapshot belongs to the in-memory connection, never the SQLite room. A lost
@@ -181,15 +225,14 @@ function response(ctx,r,m,p){
     snapshots.delete(m)
     return ok({state})
   }
-  const {seconds,paused,revision,seekRevision,holding,progress,messages,previous,...header}=state
-  // Chat is append-only except for expiration, a departing member or a new
-  // turn. An unchanged first/last key and count imply the same window.
-  const signature=JSON.stringify([header,messages.length,messages[0]?.key,messages.at(-1)?.key])
+  const {seconds,paused,revision,seekRevision,holding,progress,messages,previous,serverNow,countdownMs,...header}=state
+  // Reactions can edit the middle of an otherwise unchanged chat window.
+  const signature=JSON.stringify([header,r.chatRevision,messages.length,messages[0]?.key,messages.at(-1)?.key])
   const prior=snapshots.get(m)
   snapshots.set(m,{seq:m.seq,device:m.device,signature})
   if(!prior||prior.seq!==p.since||prior.device!==m.device||prior.signature!==signature||
     p.turn!==r.turn)return ok({state:{...state,seq:m.seq}})
-  return ok({state:{room:r.id,turn:r.turn,seq:m.seq,base:p.since,seconds,paused,revision,seekRevision,holding,
+  return ok({state:{room:r.id,turn:r.turn,seq:m.seq,base:p.since,seconds,paused,revision,seekRevision,holding,serverNow,countdownMs,
     progress:progress&&{startedAt:r.started,seconds:m.position,intervals:m.intervals}}})
 }
 function forget(ctx,q,r,m){
@@ -197,10 +240,11 @@ function forget(ctx,q,r,m){
   if(m.id===r.host){destroy(ctx,q,r.id);return}
   r.members=r.members.filter(v=>v!==m)
   r.messages=r.messages.filter(msg=>msg.id!==m.id)
+  for(const msg of r.messages)if(msg.reactions)msg.reactions=msg.reactions.filter(v=>v.id!==m.id)
   ctx.bump(m.id)
   q('DELETE FROM watch_links WHERE profile=? AND room=?',m.id,r.id)
   if(r.members.length<2){destroy(ctx,q,r.id);return}
-  r.paused=true
+  r.paused=true;arm(r,ctx.now)
   save(ctx,q,r);bump(ctx,r)
 }
 export function watchRevoke(ctx,peer){
@@ -276,9 +320,11 @@ function start(ctx,q,p){
     if(!i&&active.some(r=>r.members.some(m=>m.id===key&&m.device&&m.seen+timeout>=ctx.now)))return fail('already_live',409)
     if(active.length>=8)return fail('room_limit',429)
   }
+  const countdown=p.countdown===true
   const r={id,host:ctx.id,mode:p.mode,item,created:ctx.now,started:ctx.now,turn:uid(),at:ctx.now,
-    seconds:p.seconds,duration:0,speed:1,revision:1,paused:true,messages:[],next:null,
+    seconds:p.seconds,duration:0,speed:1,revision:1,paused:!countdown,countdown,intro:countdown,messages:[],next:null,
     members:peers.map((key,i)=>member(key,i?null:p.device,i?0:ctx.now,!i&&p.consent===true,false))}
+  r.members[0].continuous=countdown
   for(const key of peers)q('INSERT INTO watch_links VALUES(?,?)',key,id)
   save(ctx,q,r);bump(ctx,r)
   ctx.note?.(r.mode==='sofa'?'watchSofa':'watchGroup')
@@ -314,8 +360,9 @@ export function watch(ctx,p){
     if(m.device!==p.device)m.seq=0
     snapshots.delete(m)
     advance(r,ctx.now)
-    m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true
-    m.ready=companion;m.waiting=false;m.syncSeek=false;m.seekRevision=0
+    m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true;m.continuous=p.countdown===true
+    m.ready=companion;m.waiting=false;m.syncSeek=false;m.seekRevision=0;m.receiverNext=null
+    arm(r,ctx.now)
     save(ctx,q,r);bump(ctx,r)
     return ok({state:view(ctx,r,m)})
   }
@@ -323,13 +370,25 @@ export function watch(ctx,p){
   if(p.op!=='watch.poll'&&p.op!=='watch.leave'&&p.turn!==r.turn)return fail('episode_changed',409)
   if(!Number.isSafeInteger(p.seq)||p.seq<1)return fail()
   if(p.seq<=(m.seq||0))return ok({state:view(ctx,r,m)})
-  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.leave','watch.consent'].includes(p.op))return fail()
+  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.react','watch.change','watch.leave','watch.consent'].includes(p.op))return fail()
+  let item,message
+  if(p.op==='watch.change'){
+    item=show(p.item)
+    if(!host||!item||!seconds(p.seconds))return fail()
+    if(!canReceive(r,item))return fail('receiver_busy',409)
+  }
+  if(p.op==='watch.react'){
+    if(!isID(p.key)||p.text!==''&&!reaction.has(p.text))return fail()
+    message=r.messages.find(msg=>msg.key===p.key&&msg.time>ctx.now-ttl&&(m.continuous||msg.turn===r.turn))
+    if(!message)return fail()
+  }
   const before=hold(r,ctx.now)
   // A player that could not start playback can stop the clock. A delayed
   // background pause must never override a newer transport command.
   const stopped=p.op==='watch.poll'&&!companion&&p.turn===r.turn&&
-    p.stopped===true&&!r.paused&&!before&&p.revision===r.revision
+    p.stopped===true&&!r.paused&&!before&&!r.intro&&p.revision===r.revision
   if(stopped){r.paused=true;r.revision++}
+  const intro=r.intro
   advance(r,ctx.now)
   if(p.op==='watch.leave'){
     checkpoint(ctx,q,r)
@@ -337,10 +396,11 @@ export function watch(ctx,p){
     forget(ctx,q,r,m)
     return ok({left:true,progress:record})
   }
-  let dirty=stopped||r.saved+20000<=ctx.now,updateMarker=dirty
+  let dirty=stopped||intro!==r.intro||r.saved+20000<=ctx.now,updateMarker=dirty
   if(m.seen+timeout<ctx.now){
-    // A rejoin never restarts a room that paused on loss of contact.
-    r.paused=true
+    // Recover a slow first load, but never resume playback that had started
+    // before the connection went away.
+    if(!r.intro)r.paused=true
     dirty=true
   }
   m.seen=ctx.now;m.seq=p.seq
@@ -354,6 +414,7 @@ export function watch(ctx,p){
       for(const peer of r.members)peer.mismatch=!!(r.duration&&peer.duration&&Math.abs(peer.duration-r.duration)>3)
     }
     if(typeof p.waiting==='boolean')m.waiting=p.waiting
+    if(typeof p.casting==='boolean')m.receiverNext=p.casting?(episode(p.receiverNext)?p.receiverNext:''):null
     if(p.syncSeek===true)m.syncSeek=true
     if(m.seekRevision&&p.seekReady===m.seekRevision&&m.ready&&!m.waiting)m.seekRevision=0
     if(p.ended&&r.duration>0&&r.seconds>=r.duration-3){
@@ -364,7 +425,7 @@ export function watch(ctx,p){
   }
   if(p.op==='watch.consent'){
     if(typeof p.consent!=='boolean')return fail()
-    if(!p.consent&&m.consent)checkpoint(ctx,q,r)
+    if(!p.consent&&m.consent){checkpoint(ctx,q,r);m.previous=null}
     m.consent=p.consent
     dirty=true
   }
@@ -392,9 +453,23 @@ export function watch(ctx,p){
     const text=type==='chat'?clean(p.text,240):type==='reaction'&&reaction.has(p.text)?p.text:''
     if(!['reaction','chat','again','scene','away'].includes(type)||(['reaction','chat'].includes(type)&&!text))return fail()
     m.posted=ctx.now
-    r.messages.push({id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,type,text})
+    r.messages.push({id:m.id,key:uid(),name:person(ctx,m.id),time:ctx.now,at:r.seconds,turn:r.turn,type,text})
     if(type==='reaction')ctx.note?.('watchReaction')
     if(r.messages.length>48)r.messages.shift()
+  }
+  if(message){
+    // Assign, never toggle. A retry after a lost acknowledgement is harmless.
+    // Membership limits this to four entries, all in the ephemeral chat.
+    const entries=message.reactions||[]
+    if((entries.find(v=>v.id===m.id)?.text||'')!==p.text){
+      const reactions=entries.filter(v=>v.id!==m.id)
+      if(p.text){
+        reactions.push({id:m.id,text:p.text})
+        ctx.note?.('watchReaction')
+      }
+      message.reactions=reactions
+      r.chatRevision=(r.chatRevision||0)+1
+    }
   }
   if(p.op==='watch.vote'){
     if(['movie','film','single'].includes(r.item.presentation)||!r.duration||r.seconds<r.duration-10||typeof p.yes!=='boolean')return fail()
@@ -402,24 +477,24 @@ export function watch(ctx,p){
       const next=show(p.next)
       if(!next||next.source!==r.item.source||next.slug!==r.item.slug||
         (r.item.next?next.number!==r.item.next:Number(next.number)<=Number(r.item.number)))return fail()
+      if(!canReceive(r,next))return fail('receiver_busy',409)
       r.next=next
     }
+    if(p.yes&&r.next&&!canReceive(r,r.next))return fail('receiver_busy',409)
     m.vote=p.yes
     dirty=true
   }
-  // A vote cast while another decoder is waiting remains valid. Commit it
-  // as soon as the final acknowledgement arrives.
-  if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)){
-    checkpoint(ctx,q,r)
-    for(const v of r.members)v.previous=progress(r,v)
-    r.item=r.next;r.next=null;r.seconds=0;r.duration=0;r.turn=uid();r.started=ctx.now;r.messages=[];r.paused=false;r.revision++
-    for(const v of r.members){
-      v.ready=r.mode==='sofa'&&v.id!==r.host
-      v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0;v.waiting=false;v.mismatch=false;v.seekRevision=0
-    }
-    dirty=true;bump(ctx,r)
-    ctx.note?.('watchNext')
+  if(item){
+    r.countdown=true
+    m.continuous=true
+    changeTurn(ctx,q,r,item,p.seconds)
+    dirty=true
+  }else if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)&&canReceive(r,r.next)){
+    // Commit a unanimous vote only after the final decoder acknowledgement.
+    changeTurn(ctx,q,r,r.next,0)
+    dirty=true
   }
+  arm(r,ctx.now)
   if(before!==hold(r,ctx.now))dirty=true
   if(updateMarker)checkpoint(ctx,q,r)
   if(dirty)save(ctx,q,r)

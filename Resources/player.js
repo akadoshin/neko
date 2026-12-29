@@ -1709,6 +1709,7 @@
     function setPaused(stop,local=false) {
       flushJump();
       if(local)duoAction(stop?'pause':'play',{paused:stop});
+      if(local&&!stop&&api.waitForRoom?.())return;
       keepPaused=stop;
       if(stop){
         if(video&&!video.paused)video.pause();
@@ -1796,6 +1797,7 @@
       if(!offline)api.discard?.();
       openSettings(false);
       const replay = () => {
+        if(api.sharedReplay?.())return;
         seek(0);
         setMode('media');
         player.focus({preventScroll:true});
@@ -1827,7 +1829,9 @@
       const series = node('p', 'series', item.title);
       series.title = item.title;
       if (series.textContent.length > 45) series.classList.add('np-long');
-      const row = actions(following ? uiText('Ver ahora') : offline ? uiText('Descargas') : credits ? uiText('Volver a la ficha') : uiText('Ver episodios'),
+      const group=!offline&&api.roomEnding?.(following);
+      const row = group ? actions(group.label,group.icon,group.run,
+        group.guest?'':uiText('Volver a ver'),'refresh',replay) : actions(following ? uiText('Ver ahora') : offline ? uiText('Descargas') : credits ? uiText('Volver a la ficha') : uiText('Ver episodios'),
         following ? 'play' : offline ? 'download' : credits ? 'cinema' : 'episodes',
         following ? ()=>playEpisode(following) : openDetails,
         parts ? uiText('Repetir parte') : uiText('Volver a ver'), 'refresh', replay);
@@ -2380,6 +2384,13 @@
       }
       if(mode!=='media')return;
       const target=clamp(seconds,duration());
+      // A paused room clock can arrive during the last partial frame. The
+      // normal drift tolerance must not leave this decoder short of ended.
+      if(stop&&seconds>=duration()&&video.currentTime>=duration()-.4&&!video.seeking){
+        if(!video.ended)video.currentTime=duration();
+        finish();
+        return;
+      }
       if(rate!==speed)setRate(rate);
       alignClock(target,stop,force);
       setPaused(stop);

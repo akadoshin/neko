@@ -1,0 +1,102 @@
+/* A three-beat cut-in between the picture and the transport controls. */
+.nws-stage{
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(ellipse at center,#131022da 0%,#161224ad 44%,#0b081442 95%);
+  color:#fff2d5;box-sizing:border-box
+}
+.nws-stage *{box-sizing:border-box;pointer-events:none}
+.nws-announcement{position:absolute;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.np-player:has(>.nws-stage)>.np-center :is(.np-big,.np-buffering,.np-loading){visibility:hidden}
+.np-player.np-adjusting>.nws-stage{visibility:hidden}
+.nws-arena{
+  --ink:#15111f;--sun:#ffda6d;--pink:#ff82a8;
+  position:relative;isolation:isolate;display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) 1em minmax(0,1fr);
+  width:100%;height:1em;line-height:1;
+  transform:rotate(-4deg)
+}
+.nws-arena:before{
+  content:'';position:absolute;z-index:-1;inset:-26% 4%;
+  background:radial-gradient(#ffc29180 .005em,transparent .006em) center/max(.027em,4px) max(.027em,4px);
+  mask-image:radial-gradient(ellipse,#000 18%,transparent 68%)
+}
+.nws-left,.nws-right{
+  display:flex;align-items:center;isolation:isolate;position:relative;
+  height:100%;min-width:0
+}
+.nws-left{--tone:#ff775b;--edge:#ffc782;--direction:-1;justify-content:end}
+.nws-right{--tone:#a193ff;--edge:#6deadb;--direction:1}
+.nws-trail{
+  position:absolute;inset:21% 0;z-index:-1;transform-origin:center;opacity:.97
+}
+.nws-right .nws-trail{transform:scale(-1,-1)}
+.nws-trail:before,.nws-trail:after{
+  content:'';position:absolute;right:-.17em;width:min(100%,2.1em);inset-block:0;
+  clip-path:polygon(0 24%,85% 7%,66% 4%,100% 0,84% 87%,46% 100%,53% 92%,7% 95%,40% 84%,0 81%,18% 77%,98% 28%,25% 53%,53% 35%);
+  background:linear-gradient(90deg,transparent 0%,var(--tone) 57%,var(--edge) 100%)
+}
+.nws-trail:after{
+  background:radial-gradient(#19101e99 .006em,transparent .008em) 55% 0/max(.029em,3px) max(.029em,3px);
+  mask-image:linear-gradient(90deg,transparent,#000 65%)
+}
+.nws-left:before,.nws-right:before{
+  content:'';position:absolute;z-index:-1;inset:12% 0;
+  background:linear-gradient(90deg,transparent,var(--edge));
+  clip-path:polygon(5% 21%,90% 8%,65% 16%,74% 17%,5% 21%,11% 86%,92% 77%,84% 83%,34% 88%,92% 87%,55% 91%,11% 86%)
+}
+.nws-right:before{transform:scale(-1,-1)}
+.nws-left:after,.nws-right:after{
+  content:'';position:absolute;right:.22em;top:.065em;width:.14em;aspect-ratio:1;
+  transform:rotate(8deg);background:var(--sun);
+  clip-path:polygon(50% 0,58% 30%,68% 41%,100% 50%,68% 59%,58% 70%,50% 100%,42% 70%,32% 59%,0 50%,32% 41%,42% 30%)
+}
+.nws-right:after{inset:auto auto .065em .22em}
+.nws-arena .neko-avatar{
+  position:relative;width:.52em;height:auto;border-radius:23%;
+  box-shadow:0 0 0 .012em #fff2d5,0 .03em 0 .02em var(--ink);
+  rotate:calc(var(--direction)*9deg)
+}
+.nws-left .neko-avatar:has(+.neko-avatar){width:.4em;margin-right:-.053em;top:-.078em}
+.nws-right .neko-avatar:has(+.neko-avatar){z-index:1}
+.nws-right .neko-avatar+.neko-avatar{width:.4em;margin-left:-.053em;top:.078em}
+.nws-cue{
+  position:absolute;top:-.97em;left:50%;translate:-50% 0;
+  padding:.13em .64em .2em;
+  color:var(--ink);background:var(--sun);white-space:nowrap;text-transform:uppercase;
+  font:italic 900 max(13px,.113em)/1 var(--neko-display,Impact,sans-serif);letter-spacing:.045em;
+  clip-path:polygon(5% 0,100% 4%,96% 95%,0 100%)
+}
+.nws-number{height:100%;position:relative;text-align:center;isolation:isolate}
+.nws-digit{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font:italic 900 1em/1 var(--neko-display,Impact,sans-serif);
+  font-variant-numeric:tabular-nums;letter-spacing:0;
+  -webkit-text-stroke:.037em var(--ink);paint-order:stroke fill;
+  text-shadow:.016em .034em var(--pink),.033em .052em var(--ink);
+}
+.nws-compact .nws-arena{transform:rotate(-2deg)}
+.nws-compact .nws-cue{display:none}
+/* A portrait room has only three rows of controls below the picture.
+   While everyone is ready, share the last row between the seek bar and
+   output controls so the number fits without covering either control. */
+@media(max-width:700px) and (min-height:476px) and (orientation:portrait){
+  body.njw-expanded:not(.mini) .np-player:has(>.nws-stage) .np-track{
+    grid-row:3;grid-column:1/-1;justify-self:start;width:calc(100% - 142px)
+  }
+  body.njw-expanded:not(.mini) .np-player:has(>.nws-stage) :is(.np-time,.np-duration){display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .nws-stage{animation:nws-fade .18s both}
+  html:not(.still) .nws-stage.nws-exit{animation:nws-clear .285s ease-out both}
+  html:not(.still) .nws-stage:not(.nws-exit) :is(.nws-left,.nws-right){animation:nws-cut .43s cubic-bezier(.13,.88,.28,1.19) both}
+  html:not(.still) .nws-stage .neko-avatar{--nv-action:.86s .28s ease-in-out}
+  html:not(.still) .nws-stage .nws-right .neko-avatar{--nv-action:.86s .52s ease-in-out}
+  html:not(.still) .nws-stage .nws-digit{animation:nws-beat .38s cubic-bezier(.16,.82,.23,1.14) both}
+  html:not(.still) .nws-exit .nws-arena{animation:nws-wipe .27s ease-in forwards}
+}
+@keyframes nws-fade{from{opacity:0}}
+@keyframes nws-cut{from{translate:calc(var(--direction)*.67em) 0;opacity:0}}
+@keyframes nws-beat{from{scale:1.32;opacity:.18;rotate:7deg}53%{scale:.95;opacity:1;rotate:-2deg}}
+@keyframes nws-clear{to{opacity:0}}
+@keyframes nws-wipe{to{scale:1.25;opacity:0}}
