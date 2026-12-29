@@ -64,13 +64,18 @@ def journey(args):
         step('correctscore',"qa.field('score','')","!d('.ne-apply').disabled")
         step('invalid',"qa.field('from',2025);qa.field('to',2010)",
              "d('.ne-apply').disabled && d('.ne-preview.error')",190)
-        step('panel',"qa.genre('Acción');qa.genre('Fantasía');qa.genre('Romance',2);"
-                     "qa.genre('Comedia',3);qa.dates();qa.field('maxEpisodes',26)",
-              "qa.open()",360,True)
+        step('panel',"qa.genre('Acción');qa.genre('Fantasía');qa.click('.ne-mode[data-mode=exclude]');"
+                     "qa.genre('Romance');qa.genre('Comedia',2);qa.dates();qa.field('maxEpisodes',26)",
+              "qa.open() && qa.all('.ne-panel [data-selection=include]').length===2 && "
+              "qa.all('.ne-panel [data-selection=exclude]').length===1 && d('.ne-panel [data-genre=Romance][aria-pressed=true]')",360,True)
         if width==860:
             step('lower',"qa.lower()",
                  "d('.ne-apply').getBoundingClientRect().bottom <= innerHeight + 1",275,True)
         step('all',apply,ready,800,True)
+        step('limited',"qa.input('.ne-query','zzq987')",
+             "d('.na-option[data-kind=widen]') && d('.ne-chip[data-kind=exclude]')")
+        step('erase',"qa.click('.ne-erase')",
+             "!d('.ne-query').value && !d('.na-option') && d('.ne-chip[data-kind=exclude]')")
         step('edit',opening,"qa.open()")
         step('any',"qa.click('.ne-match');"+apply,ready,800,True)
         step('save',"qa.click('.ne-save')","d('.ne-saved')")
@@ -90,6 +95,8 @@ def journey(args):
         step('top',"qa.click('.list-top')","d('#main').scrollTop<1")
         step('forget',"qa.click('.ne-forget')","!d('.ne-saved')")
         step('reset',clear,ready)
+        step('unlimited',"qa.input('.ne-query','Frieren')",
+             "d('.na-option[data-kind=search]') && !d('.na-option[data-kind=widen]')")
         step('title',"qa.search('Frieren')",hits+" && d('.grid .hit[data-slug*=frieren]')",850,True)
         step('typo',"qa.search('Freiren')","d('.ne-idea')?.innerText.includes('Frieren')",470,True)
         step('corrected',"qa.click('.ne-idea')",hits+" && d('.grid .hit[data-slug*=frieren]')",450)

@@ -25,6 +25,40 @@ test('JKAnime separates title ratings from likes',async()=>{
   for(const value of ['8,03','8.03','8.03 / 10'])assert.deepEqual((await jk(value)).rating,{score:8.03,scale:10})
   for(const value of ['','0','N/A','-3','-','11','4/5','9.4 votos','10.1'])assert.equal((await jk(value)).rating,undefined)
 })
+test('JKAnime hero pages keep each metadata term paired with its own definition and release',async()=>{
+  const term=(label,value)=>({...node(label),nextElementSibling:value?{...node(value),localName:'dd'}:node('Another term')})
+  const fields={
+    'meta[property="og:url"]':node('',{content:'https://jkanime.net/luna/'}),
+    'h1.anime-title':node('Luna'),'.anime-alt-title':node('Moon'),'.anime-synopsis':node('Una historia.'),
+    '#guardar-anime':node('',{'data-anime':'90'}),'.anime_info .anime-score-value':node('7.81'),
+    '.anime-meta-list dt':[term('Tipo','Serie'),term('Géneros','Accion, Fantasia'),term('Estudio','ABC'),
+      term('Año','2025'),term('Demografía'),term('Duración','24 min'),term('Estado','En emision'),term('Episodios','20')],
+    '#uep':node('',{href:'/luna/7/'})
+  }
+  globalThis.getText=async()=>node('',{},fields)
+  const info=await JKCatalog.series('luna')
+  assert.equal(info.id,'90')
+  assert.equal(info.title,'Luna')
+  assert.equal(info.originalTitle,'Moon')
+  assert.equal(info.summary,'Una historia.')
+  assert.equal(info.total,7)
+  assert.equal(info.year,'2025')
+  assert.equal(info.type,'Serie')
+  assert.equal(info.studio,'ABC')
+  assert.equal(info.duration,'24 min')
+  assert.equal(info.status,'En emisión')
+  assert.deepEqual(info.genres,['Acción','Fantasía'])
+  assert.deepEqual(info.rating,{score:7.81,scale:10})
+  fields['#uep']=node('',{href:'/luna-otra/32/'})
+  assert.equal((await JKCatalog.series('luna')).total,20)
+  fields['.anime-meta-list dt']=[term('Estado','Concluido')]
+  assert.equal((await JKCatalog.series('luna')).status,'Finalizado')
+  await assert.rejects(JKCatalog.series('otra'))
+  for(const content of ['https://other.invalid/luna/','https://jkanime.net/luna/3/']){
+    fields['meta[property="og:url"]']=node('',{content})
+    await assert.rejects(JKCatalog.series('luna'))
+  }
+})
 
 function payload(values){
   const row={title:'Luna',slug:'luna',id:91,synopsis:'Adultos trabajando en una empresa.',episodes:[],...values}

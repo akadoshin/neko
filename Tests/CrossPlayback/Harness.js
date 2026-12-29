@@ -26,6 +26,7 @@
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
   const state={prefetch:false},reserve={clear:()=>{}}
+  const syncHistory=true,remember=()=>progressState.remember
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   // Build an independent set of production callbacks on every mount. In
   // particular, the host decides whether to follow only after joining.

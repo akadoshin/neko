@@ -398,3 +398,69 @@ extension PhoneNavigationTests {
         #endif
     }
 }
+
+#if targetEnvironment(simulator)
+extension PhoneNavigationTests {
+    @MainActor func testFriendsListsAndDownloadsFromHome() throws {
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["-NekoUpdates.disabled", "YES", "-NekoLanguage", "es"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 25))
+        func tap(_ name: String) {
+            let button = web.buttons[name].firstMatch
+            XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 12), name)
+            button.tap()
+        }
+        func record(_ label: String) {
+            let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            image.name = label
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        let skip = web.buttons["Omitir"].firstMatch
+        // The initial catalog can finish after WebKit exposes navigation.
+        // Wait for the welcome sheet or the loaded Home screen first.
+        let ready = web.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En portada · ' OR label == 'Omitir' OR label == 'Reintentar'")).firstMatch
+        _ = ready.waitForExistence(timeout: 30)
+        if skip.waitForExistence(timeout: 7) {
+            tap("Omitir")
+            if !skip.waitForNonExistence(timeout: 3), skip.isHittable { skip.tap() }
+            XCTAssertTrue(skip.waitForNonExistence(timeout: 8))
+        }
+        record("Home")
+        tap("Amigos y Ver juntos")
+        let lists = web.switches["Listas"].firstMatch
+        XCTAssertTrue(lists.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        record("Friends")
+        lists.tap()
+        XCTAssertTrue(web.buttons["Conectar mi perfil"].firstMatch.waitForExistence(timeout: 8))
+        record("Shared lists")
+        let close = web.buttons["Cerrar"].firstMatch
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(lists.waitForNonExistence(timeout: 6))
+        tap("Descargas")
+        XCTAssertTrue(app.navigationBars["Descargas"].waitForExistence(timeout: 10))
+        app.buttons["Listo"].firstMatch.tap()
+        tap("Mi lista")
+        tap("Crear lista")
+        let name = web.textFields.firstMatch
+        XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        name.tap()
+        name.typeText("Para el domingo")
+        record("List editor")
+        tap("Crear lista")
+        XCTAssertTrue(web.buttons["Editar lista"].firstMatch.waitForExistence(timeout: 10))
+        record("My List")
+        tap("Editar lista")
+        tap("Eliminar lista")
+        tap("Eliminar")
+        XCTAssertTrue(web.buttons["Editar lista"].firstMatch.waitForNonExistence(timeout: 8))
+        tap("Listas compartidas")
+        XCTAssertTrue(lists.waitForExistence(timeout: 8))
+    }
+}
+#endif

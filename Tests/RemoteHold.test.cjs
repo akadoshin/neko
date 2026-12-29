@@ -47,7 +47,7 @@ function fixture({hostname='fixture.invalid',name='',initial=true}={}){
     NekoFrameGate:{allow:()=>true,allowed:()=>true,revoke(){}},
     nekoHosts:[hostname],location:{hostname,protocol:'https:'},
     setInterval:fn=>{timers.add(fn);return fn},clearInterval:fn=>timers.delete(fn),
-    performance:{now:()=>now},addEventListener(name,fn){if(name==='message')receive=fn}
+    performance:{now:()=>now},addEventListener(name,fn){if(name==='message')receive=fn;else events[name]=fn}
   })
   const cmd=(type,token='a',value,change={})=>receive({
     source:parent,origin:owner,data:{channel:'neko/control',type,token,value},...change
@@ -59,8 +59,23 @@ function fixture({hostname='fixture.invalid',name='',initial=true}={}){
     cmd('play')
     messages.length=0
   }
-  return {video,videos,Video,messages,cmd,tick,active,timers,insert,kicks:()=>kicks}
+  return {video,videos,Video,messages,cmd,tick,active,timers,insert,kicks:()=>kicks,
+    hide:persisted=>events.pagehide({persisted})}
 }
+
+test('Unloading cancels startup and ignores late controls, while a cached page can return',()=>{
+  const f=fixture()
+  f.cmd('hello')
+  assert.equal(f.timers.size,1)
+  f.hide(true)
+  assert.equal(f.timers.size,1)
+  f.hide(false)
+  const count=f.messages.length
+  f.cmd('hello','replacement')
+  f.video.emit('progress')
+  f.tick()
+  assert.deepEqual([f.messages.length,f.timers.size,f.video.plays],[count,0,0])
+})
 
 test('Normal remote startup still works and hold cancels pending startup',()=>{
   const first=fixture()

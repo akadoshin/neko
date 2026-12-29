@@ -199,7 +199,7 @@ private func timecode(_ seconds:Double)->String {
             Image(systemName:"film.stack").font(.system(size:40,weight:.medium)).foregroundStyle(mango)
                 .rotationEffect(.degrees(-9)).padding(.bottom,5).accessibilityHidden(true)
             Text(NekoLanguage.text("Your next offline session")).font(.system(size:18,weight:.bold,design:.rounded))
-            Text(NekoLanguage.text("Choose Download for offline viewing in player settings or import your own videos."))
+            Text(NekoLanguage.text("Choose Download on a title or episode, or import your own video."))
                 .lineSpacing(2).foregroundStyle(mist).frame(maxWidth:335).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
             Text("MP4   ·   M4V   ·   MOV").font(.system(size:11,weight:.bold,design:.monospaced)).foregroundStyle(mint)
         }.padding(.vertical,24).frame(maxWidth:.infinity)

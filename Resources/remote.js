@@ -54,11 +54,19 @@
     }catch{}
     return false
   }
+  // Metadata, progress and the gate may inspect the same URL several times
+  // per frame. Only the URL verdict is immutable. Recheck the DOM and both
+  // source strings on every call, including while a new src is loading.
+  const resourceChecks=new WeakMap()
   function placeholder(video){
     if(!video)return false
     if(typeof video.closest==='function'&&video.closest(adContainer))return true
     const current=video.currentSrc,pending=video.src
-    return unwantedURL(current)||pending!==current&&unwantedURL(pending)
+    const previous=resourceChecks.get(video)
+    if(previous&&previous.current===current&&previous.pending===pending)return previous.blocked
+    const blocked=unwantedURL(current)||pending!==current&&unwantedURL(pending)
+    if(typeof video==='object')resourceChecks.set(video,{current,pending,blocked})
+    return blocked
   }
   function mismatch(video,minDuration=0,maxDuration=36000){
     if(placeholder(video))return true
@@ -109,8 +117,8 @@
   if (!globalThis.nekoHosts?.includes(location.hostname))return
   const owner = 'https://jkanime.net'
   let media, active=false, style, lastTick=0, token=''
-  let held=false,awaitingPlay=false,startTimer
-  let preparing=false,tvStandby=false,position=0,observer
+  let held=false,awaitingPlay=false,unloaded=false,startTimer
+  let preparing=false,standbyRequest='',position=0,observer
   let minDuration=60,maxDuration=36000,seekId=0,pendingSeek=null,rejected=false,checkTimer
   const gate=globalThis.NekoFrameGate
   const wrong=video=>mismatch(video,minDuration,maxDuration)
@@ -146,6 +154,17 @@
     if(checkTimer!=null)clearTimeout(checkTimer)
     checkTimer=null
   }
+  addEventListener('pagehide',event=>{
+    if(event.persisted)return
+    unloaded=true
+    held=true
+    preparing=false
+    clearInterval(startTimer)
+    cancelCheck()
+    observer?.disconnect()
+    proposed=media=pendingSeek=null
+    token=''
+  })
   // Some players create the actual video element just after the preview.
   // Keep the preview’s duration and audio out of the main player.
   function discard(target){
@@ -174,7 +193,9 @@
     if(!target.paused)target.pause()
     if(!preparing||target!==media)return
     if(wrong(target)){discard(target);return}
-    if(target.preload!=='auto')target.preload='auto'
+    const preload=standbyRequest==='downloadSource'?'metadata':'auto'
+    if(target.preload!==preload)target.preload=preload
+    if(standbyRequest==='downloadSource')return
     if(target.readyState<1||!Number.isFinite(target.duration)||target.duration<=0||target.seeking)return
     const at=position<target.duration-.5?position:0
     // A viewer may align a seek to a keyframe. Do not repeat the seek on each seeked event.
@@ -258,7 +279,7 @@
     if (media.readyState<1 || !Number.isFinite(duration) || duration<=0) return
     // Keep the first offer immutable until approval. A second event from
     // another resource must not silently change what the parent approves.
-    if(!active&&!preparing)proposed??={media,src:media.currentSrc,attribute:media.getAttribute?.('src'),object:media.srcObject}
+    if(!active&&(!preparing||standbyRequest==='downloadSource'))proposed??={media,src:media.currentSrc,attribute:media.getAttribute?.('src'),object:media.srcObject}
     if(pendingSeek!==null){applySeek();return}
     const at=media.currentTime
     let buffered=at,ranges=[]
@@ -335,9 +356,9 @@
   }
   document.addEventListener('DOMContentLoaded',()=>send('ready'),{once:true})
   addEventListener('message',e=>{
-    if(e.source!==parent||e.origin!==owner||e.data?.channel!=='neko/control')return
+    if(unloaded||e.source!==parent||e.origin!==owner||e.data?.channel!=='neko/control')return
     const {type,value}=e.data
-    if(type==='hello'||type==='prepare'||type==='prepareTV') {
+    if(type==='hello'||type==='prepare'||type==='prepareTV'||type==='prepareDownload') {
       if(typeof e.data.token!=='string'||!e.data.token||token===e.data.token||retired.has(e.data.token))return
       if(type!=='hello'&&(token||!Number.isFinite(value)||value<0||value>36000))return
       if(startTimer)clearInterval(startTimer)
@@ -355,7 +376,7 @@
       if(active&&!held&&media)revoke(media)
       active=false
       held=false
-      tvStandby=type==='prepareTV'
+      standbyRequest=type==='prepareTV'?'tvSource':type==='prepareDownload'?'downloadSource':''
       preparing=type!=='hello'
       position=preparing?value:0
       if(!preparing){observer?.disconnect();observer=null}
@@ -387,9 +408,16 @@
       guard()
       return
     }
-    if(type==='tvSource'&&tvStandby&&preparing&&media?.muted&&media.paused&&!rejected&&!wrong(media)){
-      if(typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value))
-        send(type,{nonce:value,duration:media.duration,...current(media,true)})
+    if(standbyRequest&&type===standbyRequest&&preparing&&media?.muted&&media.paused&&!rejected&&!wrong(media)){
+      if(typeof value!=='string'||!/^[0-9a-f-]{36}$/.test(value))return
+      if(type==='downloadSource'){
+        if(!measured(media)||media.ended||proposed?.media!==media||proposed.src!==media.currentSrc||
+           proposed.attribute!==media.getAttribute?.('src')||proposed.object!==media.srcObject){
+          send('error')
+          return
+        }
+      }
+      send(type,{nonce:value,duration:media.duration,...current(media,type==='tvSource')})
       return
     }
     if(!media||preparing||rejected)return

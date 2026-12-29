@@ -274,8 +274,6 @@
 
   // Move the decade picker next to the year range, retaining its values and events.
   function adaptFilterPanel(panel){
-    const hint=panel.querySelector('.ne-hint span')
-    if(hint)hint.textContent=uiText('Un toque incluye')
     const decades=panel.querySelector('.ne-bottom .ne-decades')
     const years=panel.querySelector('[data-field=from]')?.closest('.ne-pair')
     if(decades&&years)years.after(decades)

@@ -38,6 +38,13 @@ let capacity = variable ? 480000 : speed
 const attachDelay = Number(process.env.ATTACH_MS || 0)
 assert(Number.isFinite(attachDelay) && attachDelay >= 0 && attachDelay <= 5000)
 const js = stages.map((f) => read('Resources/' + f + '.js')).join('\n;\n')
+// Match the app's document-start media checks in every nested frame.
+// Older baseline revisions predate the gate and must use their own scripts.
+const hasGate = rev === 'work' ||
+  cp.spawnSync('git', ['cat-file', '-e', rev + ':Resources/guard.js'], { cwd: base }).status === 0
+const frameScripts = (hasGate ? ['guard', 'remote'] : ['remote'])
+  .map((name) => read('Resources/' + name + '.js')).join('\n;\n')
+
 const css = ['app', 'player', 'source', 'stream', 'ink', 'cinema', 'advance']
   .map((f) => read('Resources/' + f + '.css'))
   .join('\n')
@@ -278,6 +285,7 @@ async function run(browser, lap) {
   log.length = 0
   errors.length = 0
   const p = await browser.newPage({ viewport: { width: 1024, height: 660 } })
+  await p.addInitScript({ content: 'if (window !== top) {\n' + frameScripts + '\n}' })
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 200))

@@ -53,7 +53,12 @@ async function page(browser,who,en,width){
   await page.exposeFunction('nativeQR',nativeQR)
   await page.exposeFunction('socialRequest',async body=>{
     if(body.op==='list'&&process.env.NEKO_DELAY_LIST)await new Promise(done=>setTimeout(done,600))
-    return call(who,body)
+    const result=await call(who,body)
+    if(who.legacySummary)for(const person of result.contacts||[]){
+      delete person.listSize
+      delete person.hasArchive
+    }
+    return result
   })
   await page.setContent('<!doctype html><html lang="'+(en?'en':'es')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="home"></main></body></html>')
   for(const file of ['Resources/app.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/social.css','Resources/match-deck.css','Resources/presence.css','Resources/together.css',...(width<500?['iPhone/Web/phone.css']:[])])await page.addStyleTag({content:read(file)})
@@ -136,6 +141,88 @@ async function checkRoomHover(p,label){
   await p.mouse.move(0,0)
 }
 const current=async p=>p.evaluate(async()=>{await social.refresh()})
+async function sharedShelves(mac,guest,mobile,a,b){
+  // Listing people, choosing a recipient and backing out must never add a title.
+  await click(mobile,'Lists')
+  await button(mobile,'Add a friend').waitFor()
+  await button(mobile,'My QR and link').waitFor()
+  await screenshot(mobile,'lists-empty')
+  await click(mobile,'Friends')
+  await click(mac,'Listas')
+  await click(mac,'Crear lista con Rayo')
+  await screenshot(mac,'create-list')
+  await click(mac,'Volver')
+  const me=(await call(a,{op:'state'})).me.id
+  const shared=()=>call(b,{op:'list',peer:me})
+  assert.deepEqual((await shared()).items,[])
+  await click(mac,'Crear lista con Rayo')
+  await click(mac,'Añadir Orbit')
+  await mac.locator('.nsx-shared').waitFor()
+  const first=await shared()
+  assert.equal(first.items.length,1)
+  assert(!('stream' in first.items[0])&&!('seconds' in first.items[0]))
+  await current(mac)
+  assert.match(await mac.locator('.nsx-status').innerText(),/Rayo/)
+  await click(mac,'Volver')
+  await button(mac,'Abrir lista con Rayo').waitFor()
+  // An old server hides unpinned previews. Unknown counts must never
+  // turn an existing list into a new one or hide its contents.
+  b.legacySummary=true
+  await guest.evaluate(()=>together.lists())
+  await current(guest)
+  await button(guest,'Open list with Yuki').waitFor()
+  assert.equal(await button(guest,'Start list with Yuki').count(),0)
+  b.legacySummary=false
+  await current(guest)
+  await guest.locator('.nsx-directoryRow').filter({hasText:'1 title'}).waitFor()
+  const base=guest.viewportSize()
+  for(const width of [320,375,600,620]){
+    await guest.setViewportSize({width,height:568})
+    await guest.evaluate(()=>document.documentElement.style.setProperty('--native-scale','1.35'))
+    const overflow=await guest.evaluate(async()=>{
+      await document.fonts.ready
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return [...document.querySelectorAll('.nsx-tab,.nsx-scroll,.nsx-social,.nsx-directoryRow')]
+        .filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>[n.className,n.clientWidth,n.scrollWidth])
+    })
+    assert.deepEqual(overflow,[],'Shared list overflow '+width+' '+JSON.stringify(overflow))
+  }
+  await guest.evaluate(()=>document.documentElement.style.removeProperty('--native-scale'))
+  await guest.setViewportSize(base)
+  await screenshot(guest,'lists-mobile')
+  await click(guest,'Add to list with Yuki')
+  await guest.locator('.nsx-results button:disabled').filter({hasText:'Orbit'}).waitFor()
+  await click(guest,'Back')
+  await guest.evaluate(()=>{setLink(false);together.lists({...item,slug:'comet',title:'Comet'})})
+  await click(guest,'Connect my profile')
+  await guest.evaluate(()=>setLink(true,true))
+  assert(await guest.locator('#account[open]').isVisible())
+  await guest.evaluate(()=>setLink(true))
+  await guest.locator('.nsx-social[data-page="lists"] .nsx-selected').filter({hasText:'Comet'}).waitFor()
+  await button(guest,'Add to list with Yuki').waitFor()
+  await screenshot(guest,'list-add-mobile')
+  assert.equal((await shared()).items.length,1)
+  await click(guest,'Add to list with Yuki')
+  await guest.locator('.nsx-shared').filter({hasText:'Comet'}).waitFor()
+  const second=await shared()
+  assert.equal(second.items.length,2)
+  await current(mac)
+  await click(mac,'Abrir lista con Rayo')
+  await mac.locator('.nsx-shared').filter({hasText:'Comet'}).waitFor()
+  await click(mac,'Añadir título')
+  assert(await mac.locator('.nsx-results button').filter({hasText:'Orbit'}).isDisabled())
+  await click(mac,'Volver')
+  await click(mac,'Volver')
+  for(const row of second.items)assert((await call(b,{op:'archive',peer:me,key:row.key,value:true})).ok)
+  await current(mac)
+  await click(mac,'Abrir lista con Rayo')
+  await button(mac,'Restaurar').first().waitFor()
+  await click(mac,'Volver')
+  for(const row of second.items)assert((await call(b,{op:'drop',peer:me,key:row.key})).ok)
+  await current(mac)
+  await button(mac,'Crear lista con Rayo').waitFor()
+  await click(mac,'Amigos')
+}
 // Two authenticated clients use the real list service. Keep the catalog
 // small and deterministic for a reproducible, cross-language gesture test.
 async function tryDeck(mac,mobile,a,c){
@@ -243,6 +330,11 @@ async function run(){
     await click(guest,'Just watch')
     await guest.waitForFunction(()=>together.active())
     assert.equal(await guest.evaluate(()=>launchAt),17)
+    await guest.evaluate(()=>together.people())
+    await click(guest,'Watch together')
+    await button(guest,'Sleep check-ins').waitFor()
+    await click(guest,'Cancel')
+    assert(await guest.evaluate(()=>together.active()&&!social.isOpen()))
     await guest.evaluate(()=>{together.stop();together.open()})
     await click(guest,'Invite household')
     assert.equal(await guest.evaluate(()=>household),true)
@@ -256,6 +348,7 @@ async function run(){
     await guest.evaluate(()=>together.open())
     await screenshot(guest,'rooms')
     await screenshot(mobile,'empty')
+    await sharedShelves(mac,guest,mobile,a,b)
     const initial=(await call(a,{op:'state'})).me.friendCode
     assert.match(initial,/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/)
     assert.notEqual((await call(b,{op:'state'})).me.friendCode,initial)
@@ -367,6 +460,9 @@ async function run(){
       assert(await p.evaluate(()=>new Set([...document.querySelectorAll('.nsx-head .nsx-tab')].map(n=>n.offsetTop)).size===1),'Friend tabs fit a single row')
       await p.setViewportSize({width,height})
     }
+    await click(mac,'Listas')
+    await screenshot(mac,'lists')
+    await click(mac,'Amigos')
     await tryDeck(mac,mobile,a,c)
     await mac.evaluate(()=>social.share(item))
     await mac.locator('.nsx-entry').filter({hasText:'Mochi'}).getByRole('button',{name:'Enviar ficha'}).click()
@@ -402,6 +498,10 @@ async function run(){
     await click(mac,'Reservar')
     await current(mac)
     assert.deepEqual(await mac.evaluate(()=>social.reserved(item)),['Mochi'])
+    await mobile.evaluate(()=>together.lists())
+    await current(mobile)
+    await click(mobile,'Open list with Yuki')
+    await mobile.locator('.nsx-shared').filter({hasText:'Orbit'}).waitFor()
     await click(mac,'Mika para dos')
     await mac.getByText('Los dos la eligieron').waitFor()
     await screenshot(mac,'picks')
@@ -442,6 +542,10 @@ async function run(){
     await mobile.waitForFunction(()=>sync.at(-1)?.paused===true)
     assert.equal((await call(c,{op:'state'})).watch.live.length,1)
     assert.equal((await call(b,{op:'state'})).watch.live.length,0)
+    await mac.evaluate(()=>together.people())
+    await click(mac,'Ver juntos')
+    await mac.locator('body.njw-expanded .njw-dock').waitFor()
+    assert(await mac.evaluate(()=>together.active()&&!social.isOpen()))
     await mobile.evaluate(()=>together.stop())
     await mac.evaluate(()=>together.stop())
     await mobile.evaluate(()=>together.open())
@@ -493,7 +597,7 @@ async function run(){
     await mac.evaluate(()=>setLink(true))
     assert.equal(await mac.locator('#nsx-add').count(),0)
     assert.deepEqual(errors,[])
-    console.log('Passed stable friend ID, rotation, onboarding handoff, '+(process.platform==='darwin'?'Core Image QR round trip, ':'')+'three profile sessions across two accounts, private votes, same-household isolation, invitations, schedule, local resume, group room and synchronized pause, local ranking, revocation and responsive layouts')
+    console.log('Passed stable friend ID, rotation, onboarding handoff, '+(process.platform==='darwin'?'Core Image QR round trip, ':'')+'three profile sessions across two accounts, shared list creation and discovery, private votes, same-household isolation, invitations, schedule, local resume, group room and synchronized pause, local ranking, revocation and responsive layouts')
   }finally{
     await browser.close()
     for(const token of accounts)await send(token,'account','DELETE')

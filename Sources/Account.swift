@@ -425,11 +425,12 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 
-    func mika(_ url:URL, auth:String, scope:String?, body:Data?) async throws -> (Int,Data) {
+    func mika(_ url:URL, auth:String, scope:String?, body:Data?, goalVersion:String?) async throws -> (Int,Data) {
         var request=URLRequest(url:url, timeoutInterval:24)
         request.httpMethod=body == nil ? "GET":"POST"
         request.setValue(auth,forHTTPHeaderField:"Authorization")
         request.setValue(scope,forHTTPHeaderField:"X-Neko-Scope")
+        request.setValue(goalVersion,forHTTPHeaderField:"X-Neko-Goal")
         request.setValue("application/json",forHTTPHeaderField:"Accept")
         request.setValue("no-store",forHTTPHeaderField:"Cache-Control")
         if let body {
@@ -924,7 +925,7 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         }
     }
 
-    func requestMika(_ body:Data?, profile:String) async throws -> (Int,Data) {
+    func requestMika(_ body:Data?, profile:String,goalVersion:String?=nil) async throws -> (Int,Data) {
         try Task.checkCancellation()
         let target=endpoint.deletingLastPathComponent().appendingPathComponent("mika")
         let url=body == nil ? target.appendingPathComponent("usage") : target
@@ -934,11 +935,11 @@ private final class AccountTransport: NSObject, URLSessionTaskDelegate {
         if let initial {
             // A revoked or unavailable linked account never becomes a guest implicitly.
             let key=try read(initial)
-            result=try await AccountTransport.shared.mika(url, auth:"Bearer "+key.token, scope:key.scope(initial.memberID), body:body)
+            result=try await AccountTransport.shared.mika(url, auth:"Bearer "+key.token, scope:key.scope(initial.memberID), body:body,goalVersion:goalVersion)
         } else {
             let key=try guestKey()
             result=try await AccountTransport.shared.mika(url, auth:"NekoGuest "+key.guest,
-                scope:key.scope(profile), body:body)
+                scope:key.scope(profile), body:body,goalVersion:goalVersion)
         }
         try Task.checkCancellation()
         guard binding(profile)==initial else {throw AccountFailure.changed}

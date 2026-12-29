@@ -389,6 +389,8 @@
   function mount(api){
     const {page,main,controls,state,current,initial,el,btn,icon,options}=api
     const id=api.profileID
+    const phone=!!globalThis.nekoPhone
+    const filterLabel=phone?(globalThis.NekoLocale?.english?'Filters':'Filtros'):uiText('Combinar filtros')
     let data,live=[],extra=[],filters=clean(initial),draft=null,scope='',seq=0,remote=0,dead=false,pending=false
     let frame=0,preview=0,beforeEdit=null
     const host=el('div','ne'),form=el('form','ne-form'),query=el('input','ne-query')
@@ -481,6 +483,21 @@
         b.title=uiText('Quitar ')+tag.text
         chosen.append(label(b,b.title))
       }
+      if(phone&&chosen.querySelectorAll('.ne-chip').length>3){
+        const extra=[...chosen.querySelectorAll('.ne-chip')].slice(2)
+        const disclose=btn('ne-extra','',()=>reveal(extra[0].hidden),'down',16)
+        function reveal(open){
+          for(const b of extra)b.hidden=!open
+          const text=open?(globalThis.NekoLocale?.english?'Show less':'Ver menos'):
+            '+'+extra.length+(globalThis.NekoLocale?.english?' filters':' filtros')
+          disclose.lastChild.textContent=text
+          disclose.setAttribute('aria-expanded',String(open))
+          label(disclose,text)
+          refresh()
+        }
+        chosen.append(disclose)
+        reveal(false)
+      }
       chosen.hidden=!chosen.childElementCount
     }
     function bookmarks(){
@@ -543,9 +560,10 @@
         if(!pool.length){say(uiText('No hay fichas disponibles para el sorteo.'));return}
         api.open(pool[Math.floor(Math.random()*pool.length)],shuffle)
       },'dice',21,false)
+      if(phone)shuffle.append(el('span','',globalThis.NekoLocale?.english?'Random':'Al azar'))
       quick.append(shuffle)
       if(index>=0){
-        const options=group.querySelectorAll('button')
+        const options=group.querySelectorAll('button:not([hidden])')
         ;(options[Math.min(index,options.length-1)]||toggle).focus({preventScroll:true})
       }else if(active===clear&&!on)toggle.focus({preventScroll:true})
       else if(active===save&&pinned)saved.querySelector('.ne-saved[aria-pressed=true]')?.focus({preventScroll:true})
@@ -567,7 +585,7 @@
       host.classList.remove('editing')
       toggle.setAttribute('aria-expanded','false')
       label(toggle,uiText('Combinar filtros'))
-      toggle.lastChild.textContent=uiText('Combinar filtros')
+      toggle.lastChild.textContent=filterLabel
       toggle.firstChild.replaceWith(icon('filter',19))
       if(beforeEdit){
         query.value=beforeEdit.text
@@ -588,12 +606,17 @@
       host.classList.add('editing')
       toggle.setAttribute('aria-expanded','true')
       label(toggle,uiText('Cerrar filtros'))
-      toggle.lastChild.textContent=uiText('Cerrar filtros')
+      toggle.lastChild.textContent=uiText(phone?'Cerrar':'Cerrar filtros')
       toggle.firstChild.replaceWith(icon('close',17))
       drawPanel()
+      if(phone&&innerHeight<480){
+        const top=document.getElementById('bar').getBoundingClientRect().bottom
+        main.scrollTop+=Math.max(0,panel.getBoundingClientRect().top-top-8)
+      }
       refresh()
     }
     const toggle=btn('ne-toggle',uiText('Combinar filtros'),()=>{if(draft){close();refresh()}else open()},'filter',19)
+    toggle.lastChild.textContent=filterLabel
     panel.id='ne-panel'
     toggle.setAttribute('aria-controls',panel.id)
     toggle.setAttribute('aria-expanded','false')
@@ -601,6 +624,11 @@
     interpretButton.title=uiText('Interpretar una frase y convertirla en filtros')
     const submit=btn('ne-go',uiText('Buscar en Explorar'),()=>{},'search',20,false)
     submit.type='submit'
+    const erase=btn('ne-erase',uiText('Borrar búsqueda'),()=>{
+      query.value=''
+      query.dispatchEvent(new Event('input',{bubbles:true}))
+      query.focus({preventScroll:true})
+    },'close',18,false)
     function mikaBusy(waiting){
       const text=waiting?uiText('Cancelar'):'Mika'
       if(waiting)interpretButton.setAttribute('aria-busy','true')
@@ -702,7 +730,7 @@
     function drawPanel(){
       panel.replaceChildren()
       const top=el('div','ne-editor'),left=el('div','ne-facets'),right=el('div','ne-fields')
-      const bottom=el('div','ne-bottom'),hint=el('div','ne-hint'),feedback=el('span','ne-preview')
+      const bottom=el('div','ne-bottom'),feedback=el('span','ne-preview')
       const cancel=btn('ne-cancel',uiText('Cancelar'),()=>{close();toggle.focus({preventScroll:true});refresh()},'close',15)
       const apply=btn('ne-apply',uiText('Aplicar'),()=>{
         if(!verify()){
@@ -765,26 +793,51 @@
       const genres=label(el('div','ne-tags'),uiText('Géneros'))
       genres.setAttribute('role','group')
       genres.onkeydown=steer
+      const modes=label(el('div','ne-modes'),uiText('Géneros'))
+      modes.setAttribute('role','group')
+      modes.onkeydown=steer
+      let mode='include'
+      const counts={}
+      function drawGenres(){
+        match.hidden=list(draft.include).length<2
+        for(const key of ['include','exclude']){
+          const n=list(draft[key]).length
+          const {button,text,name}=counts[key]
+          text.textContent=name+(n?' · '+n:'')
+          label(button,text.textContent)
+          signal(button,key===mode)
+        }
+        for(const b of genres.children){
+          const g=b.dataset.genre
+          const state=list(draft.include).includes(g)?'include':list(draft.exclude).includes(g)?'exclude':''
+          if(b.dataset.selection!==state){
+            b.dataset.selection=state
+            b.firstChild.replaceWith(icon(state==='include'?'check':state==='exclude'?'eyeOff':nekoGenreIcon(g),17))
+          }
+          signal(b,state===mode)
+          const action=state===mode?uiText('Quitar '):mode==='include'?uiText('Incluir '):uiText('Excluir ')
+          b.title=action+uiText(g)
+          label(b,uiText(g)+(state==='include'?uiText(' · incluido'):state==='exclude'?uiText(' · excluido'):''))
+        }
+      }
+      for(const [key,name,glyph] of [['include',uiText('Incluir'),'check'],['exclude',uiText('Excluir'),'eyeOff']]){
+        const button=btn('ne-mode',name,()=>{mode=key;drawGenres()},glyph,16)
+        button.dataset.mode=key
+        counts[key]={button,text:button.lastChild,name}
+        modes.append(button)
+      }
       for(const g of T.genres){
         const b=btn('ne-tag',uiText(g),event=>{
-          const include=list(draft.include),exclude=list(draft.exclude)
-          const mode=include.includes(g)?1:exclude.includes(g)?2:0
-          const next=event.shiftKey?(mode===2?0:2):(mode+1)%3
-          draft.include=next===1?[...include,g]:include.filter(x=>x!==g)
-          draft.exclude=next===2&&!exclude.includes(g)?[...exclude,g]:exclude.filter(x=>x!==g)
-          draw();update()
+          const target=event.shiftKey?'exclude':mode
+          const clear=list(draft[target]).includes(g)
+          for(const key of ['include','exclude'])draft[key]=list(draft[key]).filter(x=>x!==g)
+          if(!clear)draft[target].push(g)
+          drawGenres();update()
         },nekoGenreIcon(g),17)
-        function draw(){
-          const state=list(draft.include).includes(g)?'true':list(draft.exclude).includes(g)?'mixed':'false'
-          b.firstChild.replaceWith(icon(state==='true'?'check':state==='mixed'?'eyeOff':nekoGenreIcon(g),17))
-          b.dataset.genre=g
-          signal(b,state)
-          b.title=(state==='true'?uiText('Excluir '):state==='mixed'?uiText('Quitar exclusión de '):uiText('Incluir '))+uiText(g)+(state==='false'?uiText(' · Mayús + clic para excluir'):'')
-          label(b,uiText(g)+(state==='true'?uiText(' · incluido'):state==='mixed'?uiText(' · excluido'):''))
-        }
-        draw();genres.append(b)
+        b.dataset.genre=g
+        genres.append(b)
       }
-      hint.append(el('span','',uiText('Un clic incluye')),el('span','',uiText('Dos excluyen')),el('span','',uiText('Tres quitan el filtro')))
+      drawGenres()
       const topics=el('details','ne-topics')
       const summary=el('summary')
       summary.append(icon('related',17),el('strong','',uiText('Temas')),el('span','ne-counter'),icon('down',15))
@@ -804,7 +857,7 @@
       topics.open=!!draft.themes?.length
       topics.ontoggle=refresh
       topics.append(summary,tags)
-      left.append(title,hint,genres,topics)
+      left.append(title,modes,genres,topics)
       function dropdown(name,set,k,sym){
         const slot=el('div','ne-select')
         function draw(focus){
@@ -913,26 +966,39 @@
     const completion=api.autocomplete.bind(query,{
       local:true,anchor:form,disabled:()=>pending||!!draft,
       context:()=>{
-        const f=clean({...effective(),title:''})
+        const f=clean({...effective(),title:'',sort:''})
         const matches=has(f)?database().predicate(f):null
         const scoped=base().scope?new Set(live.map(key)):null
-        return {live:extra,accept:item=>(!scoped||scoped.has(key(item)))&&(!matches||matches(item))}
+        const accept=matches||scoped?item=>(!scoped||scoped.has(key(item)))&&(!matches||matches(item)):null
+        return {live:extra,accept}
       },
       literal:(text,force)=>search(false,force),
+      widen:text=>{
+        if(base().scope)api.replaceScope({title:text})
+        else change({title:text})
+      },
       filter:()=>search(true)
     })
     form.onsubmit=e=>{e.preventDefault();completion.submit()}
-    form.append(submit,query,interpretButton)
+    form.append(submit,query,erase,interpretButton)
     const line=el('div','ne-line')
-    line.append(form,toggle)
+    line.append(form)
     actions.append(save,clear)
-    heading.append(count,quick)
+    heading.append(count)
+    if(phone){
+      heading.append(toggle)
+      host.append(line,quick)
+    }else{
+      line.append(toggle)
+      heading.append(quick)
+      host.append(line)
+    }
     const tags=el('div','ne-summary')
     tags.append(chosen,actions)
     notice.setAttribute('role','status')
     count.setAttribute('role','status')
     panel.hidden=notice.hidden=count.hidden=true
-    host.append(line,notice,panel,tags,controls,saved,meta)
+    host.append(notice,panel,tags,controls,saved,meta)
     page.prepend(heading,host)
     const escape=e=>{
       if(e.key!=='Escape'||e.isComposing||e.keyCode===229||e.defaultPrevented||!api.foreground()||!draft&&!pending)return

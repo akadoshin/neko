@@ -98,7 +98,12 @@ globalThis.checkProfile=async function(){
   check('Local mode preserves draft without sending',
     [stored().assistantCloud,q('.ns-input').value,!!q('.ns-question'),q('.ns-disclosure button')?.textContent],
     [false,draft,false,'Activar chat'])
-  click('.ns-link[data-tab="profile"]')
+  click('.ns-chat-privacy')
+  check('Chat privacy opens the profile controls with keyboard focus and keeps the draft local',
+    [document.activeElement===q('.ns-controls h3'),q('.ns-controls h3').textContent,stored().conversation.length],
+    [true,'Mika y mi privacidad',0])
+  press('.ns-controls h3','Tab')
+  check('Tab from the privacy shortcut moves to the first setting',document.activeElement===q('.ns-flag[data-key="learning"]'),true)
   check('Disabling cloud hides quota and offers no API key settings',
     [q('.ns-quota')?.hidden,!!q('.ns-connect-api')],[true,false])
   click('.ns-flag[data-key="assistantCloud"]')
@@ -108,6 +113,7 @@ globalThis.checkProfile=async function(){
   check('Reactivating displays privacy notice before next send',
     [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,draft])
   click('.ns-prompts button')
+  check('The privacy jump cannot interrupt an active reply',q('.ns-chat-privacy').disabled,true)
   check('Mika shows a single live activity with readable progress',
     [['think','search'].includes(mood('.ns-wait')),!!q('.ns-thought')?.textContent,
      !!q('.ns-wait :is(.ns-sound,.glyph-loading)'),q('.ns-chat-head .ns-greet')?.disabled],
@@ -117,7 +123,7 @@ globalThis.checkProfile=async function(){
     [!!q('.ns-studio.thinking'),q('.ns-input').value,press('.ns-input','Enter')],[true,draft,false])
   await settled()
   check('The completed response releases the chat controls',
-    [!!q('.ns-wait'),q('.ns-chat-head .ns-greet')?.disabled],[false,false])
+    [!!q('.ns-wait'),q('.ns-chat-head .ns-greet')?.disabled,q('.ns-chat-privacy').disabled],[false,false,false])
   // This offline test harness has no provider bridge. It must never get a synthetic response.
   check('A missing provider cannot turn into a catalog answer',
     [q('.ns-answer')?.dataset.transient,!!q('.ns-route'),q('.ns-input').value,stored().conversation.length],

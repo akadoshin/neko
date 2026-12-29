@@ -32,9 +32,9 @@ struct HandsetBar:View {
             HStack(spacing:6){
                 Button{model.show()} label:{
                     HStack(spacing:11){
-                        DuoArt(reaction:s.sticker.flatMap(DuoReaction.init) ?? .cool).frame(width:42,height:42)
+                        DuoArt(reaction:(s.canReact ? s.sticker:nil).flatMap(DuoReaction.init) ?? .cool).frame(width:42,height:42)
                         VStack(alignment:.leading,spacing:3){
-                            Label(model.connected ? s.screen:tr("Reconectando…","Reconnecting…"),systemImage:"tv").font(.caption.bold()).foregroundStyle(mint)
+                            Label(model.connected ? s.screenName:tr("Reconectando…","Reconnecting…"),systemImage:"tv").font(.caption.bold()).foregroundStyle(mint)
                             Text(s.title).font(.subheadline.bold())
                         }.lineLimit(1)
                         Spacer(minLength:0)
@@ -62,6 +62,9 @@ struct HandsetBar:View {
 struct HandsetPanel:View {
     @ObservedObject var model:Handset
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var bodyHeight:CGFloat=382
+    @State private var headingHeight:CGFloat=48
     @State private var draft=""
     @State private var dragging:Double?
     @State private var chat=false
@@ -93,7 +96,7 @@ struct HandsetPanel:View {
                     .foregroundStyle(mint).font(.footnote.weight(.semibold))
             }
             Spacer(minLength:0)
-            DuoArt(reaction:burst ?? (s.paused ? .sleepy:.cool)).frame(width:78,height:78)
+            DuoArt(reaction:(s.canReact ? burst:nil) ?? (s.paused ? .sleepy:.cool)).frame(width:78,height:78)
                 .rotationEffect(.degrees(-7)).id(flash).transition(reduce ? .opacity:.scale(scale:0.4).combined(with:.opacity))
         }.padding(.vertical,14).padding(.horizontal,16)
         .background{ZStack{
@@ -124,7 +127,9 @@ struct HandsetPanel:View {
                 Text(clock(s.duration)).monospacedDigit()
             }.font(.caption).padding(.top,-7)
             HStack(spacing:0){
-                key(tr("Anterior","Previous"),"backward.end.fill"){model.submit(.previous)}.disabled(!s.previous).opacity(s.previous ? 1:0.25)
+                if s.previous || s.next {
+                    key(tr("Anterior","Previous"),"backward.end.fill"){model.submit(.previous)}.disabled(!s.previous).opacity(s.previous ? 1:0.25)
+                } else {Spacer()}
                 Spacer()
                 key(tr("Retroceder 10 segundos","Back 10 seconds"),"gobackward.10"){model.submit(.seek,position:max(0,s.position-10))}
                 Spacer()
@@ -135,8 +140,10 @@ struct HandsetPanel:View {
                 Spacer()
                 key(tr("Adelantar 10 segundos","Forward 10 seconds"),"goforward.10"){model.submit(.seek,position:min(maxTime,s.position+10))}
                 Spacer()
-                let enabled=s.next && (!s.shared || s.canVote)
-                key(s.shared ? tr("Votar por el siguiente","Vote for next"):tr("Siguiente","Next"),s.voted ? "checkmark":"forward.end.fill"){model.submit(.next)}.disabled(!enabled).opacity(enabled ? 1:0.25)
+                if s.previous || s.next {
+                    let enabled=s.next && (!s.shared || s.canVote)
+                    key(s.shared ? tr("Votar por el siguiente","Vote for next"):tr("Siguiente","Next"),s.voted ? "checkmark":"forward.end.fill"){model.submit(.next)}.disabled(!enabled).opacity(enabled ? 1:0.25)
+                } else {Spacer()}
             }
             if s.next && s.shared {
                 Text(s.voted ? tr("Votaste por el siguiente","Voted for next"):s.canVote ? tr("Pulsa siguiente para votar","Press next to vote"):tr("Podrán votar al final","Voting opens at the end")).font(.caption).foregroundStyle(mint)
@@ -149,6 +156,7 @@ struct HandsetPanel:View {
         }
     }
     private func animate(_ value:DuoReaction){
+        guard model.state?.canReact==true else{return}
         withAnimation(reduce ? nil:.spring(duration:0.32)){burst=value;flash+=1}
         let code=flash
         Task {try? await Task.sleep(for:.seconds(2));if flash==code {burst=nil}}
@@ -197,9 +205,6 @@ struct HandsetPanel:View {
     private func queue(_ s:RemoteState)->some View {
         VStack(alignment:.leading,spacing:5){
             Text(tr("Para después","Up next")).font(.headline)
-            if s.picks.isEmpty {
-                Text(tr("Abre una ficha y toca Añadir a la cola de la TV.","Open a title and tap Queue for this TV session.")).font(.footnote).foregroundStyle(.secondary)
-            }
             ForEach(s.picks){pick in
                 HStack {
                     action(pick.title,"rectangle.stack"){model.details(pick)}
@@ -222,12 +227,105 @@ struct HandsetPanel:View {
                 Button(tr("Cancelar","Cancel"),role:.cancel){}
             }
     }
+    // Keep episode tools separate from changing or ending the video output.
+    @ViewBuilder private func tools(_ s:RemoteState)->some View {
+        let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)):AnyLayout(HStackLayout(spacing:10))
+        layout {
+            if s.canSave {
+                Button{model.submit(.pin)}label:{
+                    HStack(spacing:10){
+                        Image(systemName:"bookmark.fill").font(.system(size:28,weight:.bold))
+                            .foregroundStyle(mint)
+                            .overlay{Image(systemName:"plus").font(.system(size:12,weight:.heavy)).foregroundStyle(night).offset(y:-3)}
+                            .rotationEffect(.degrees(-8)).frame(width:32,height:34).accessibilityHidden(true)
+                        Text(tr("Guardar escena","Save scene")).fixedSize(horizontal:false,vertical:true)
+                    }.frame(maxWidth:.infinity,minHeight:64,alignment:.leading)
+                    .padding(.horizontal,12).background(mint.opacity(0.095),in:Cut())
+                }.disabled(!model.connected).accessibilityIdentifier("remote.pin")
+            }
+            Button{model.mika()}label:{
+                HStack(spacing:10){
+                    #if os(iOS)
+                    Image("Mika").resizable().scaledToFit().frame(width:34,height:34)
+                        .rotationEffect(.degrees(-6)).accessibilityHidden(true)
+                    #else
+                    Image(systemName:"sparkles").font(.title2).foregroundStyle(.purple).frame(width:32)
+                    #endif
+                    Text(tr("Preguntar a Mika","Ask Mika")).fixedSize(horizontal:false,vertical:true)
+                }.frame(maxWidth:.infinity,minHeight:64,alignment:.leading)
+                .padding(.horizontal,12).background(Color(red:0.65,green:0.56,blue:1).opacity(0.14),in:Cut())
+            }.accessibilityIdentifier("remote.mika")
+        }.font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+    }
+    @ViewBuilder private func output(_ s:RemoteState)->some View {
+        if s.guest {
+            action(tr("Desconectar mando","Disconnect remote"),"xmark"){model.revoke()}
+        } else if !s.shared {
+            let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:4)):AnyLayout(HStackLayout(spacing:12))
+            layout {
+                if s.canTransfer {
+                    Menu {
+                        Button{model.transfer()}label:{
+                            #if os(iOS)
+                            Label(tr("Continuar aquí","Continue here"),systemImage:"iphone")
+                            #else
+                            Label(tr("Continuar aquí","Continue here"),systemImage:"desktopcomputer")
+                            #endif
+                        }
+                        Button{model.submit(.back)}label:{
+                            Label(tr("Volver al Mac","Return to Mac"),systemImage:"macbook")
+                        }
+                    } label:{
+                        HStack(spacing:8){
+                            Image(systemName:"airplayvideo")
+                            Text(tr("Cambiar pantalla","Switch screen"))
+                            Image(systemName:"chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
+                        }.frame(minHeight:46).contentShape(Rectangle())
+                    }.menuIndicator(.hidden).foregroundStyle(.white).accessibilityIdentifier("remote.output")
+                }else{
+                    Button{model.submit(.back)}label:{
+                        Label(tr("Volver al Mac","Return to Mac"),systemImage:"macbook").frame(minHeight:46)
+                    }
+                }
+                if !typeSize.isAccessibilitySize {Spacer(minLength:0)}
+                Button{stop=true}label:{
+                    HStack(spacing:7){
+                        Image(systemName:"stop.fill").font(.footnote)
+                        Text(tr("Detener","Stop"))
+                    }.frame(minHeight:46)
+                }.foregroundStyle(peach).accessibilityLabel(tr("Detener transmisión","Stop casting"))
+                    .accessibilityIdentifier("remote.stop")
+                    .confirmationDialog(tr("¿Detener la transmisión?","Stop casting?"),isPresented:$stop,titleVisibility:.visible){
+                        Button(tr("Detener transmisión","Stop casting"),role:.destructive){model.submit(.stop)}
+                        Button(tr("Cancelar","Cancel"),role:.cancel){}
+                    }
+            }.disabled(!model.connected).font(.subheadline.weight(.semibold)).padding(.horizontal,4)
+        }
+    }
+    @ViewBuilder private func socialActions(_ s:RemoteState)->some View {
+        if s.canChat {
+            if s.canReact {stickers(s)}
+            if s.onBreak {
+                action(tr("Ya volví","I’m back"),"hand.wave"){model.submit(.returned)}
+                if s.resumeBreak {action(tr("Volver y reanudar","Return and resume"),"play.circle"){model.submit(.returned,text:"resume")}}
+            }
+            let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:0)):AnyLayout(HStackLayout(spacing:10))
+            layout {
+                if !s.onBreak {breakButton(s)}
+                action(tr("Compartir escena","Share scene"),"paperplane"){
+                    model.submit(.chat,text:tr("Mira esta escena · ","Check this scene · ")+clock(s.position))
+                }.disabled(!model.connected)
+            }
+        }
+    }
     private func playback(_ s:RemoteState)->some View{
         VStack(spacing:8){
             if s.canChat {
                 HStack{
                     action(tr("Mando","Remote"),"av.remote"){chat=false;typing=false}.foregroundStyle(chat ? .secondary:mint)
+                        .accessibilityAddTraits(chat ? []:.isSelected)
                     action(tr("Conversación","Chat"),"bubble.left.and.bubble.right"){chat=true}.foregroundStyle(chat ? mint:.secondary)
+                        .accessibilityIdentifier("remote.chat").accessibilityAddTraits(chat ? .isSelected:[])
                 }
             }
             ScrollViewReader {reader in
@@ -239,30 +337,13 @@ struct HandsetPanel:View {
                         }else{
                             hero(s)
                             transport(s)
-                            Divider()
-                            if s.overlay || s.room {stickers(s)}
-                            else{Text(tr("Para mostrar reacciones elige Neko TV en el Mac.","Choose Neko TV on your Mac to show reactions.")).foregroundStyle(.secondary)}
-                            VStack(spacing:1){
-                                if s.canSave{action(tr("Guardar escena","Save scene"),"bookmark"){model.submit(.pin)}}
-                                if s.onBreak {
-                                    action(tr("Ya volví","I’m back"),"hand.wave"){model.submit(.returned)}
-                                    if s.resumeBreak {action(tr("Volver y reanudar","Return and resume"),"play.circle"){model.submit(.returned,text:"resume")}}
-                                }else if s.canChat||s.shared {breakButton(s)}
-                                if s.canChat {action(tr("Compartir escena","Share scene"),"paperplane"){
-                                    model.submit(.chat,text:tr("Mira esta escena · ","Check this scene · ")+clock(s.position))
-                                }}
-                                action(tr("Preguntar a Mika","Ask Mika"),"sparkles"){model.mika()}
-                                if !s.guest && !s.shared {
-                                    if s.slug != nil {action(tr("Continuar aquí","Continue here"),"play.rectangle.on.rectangle"){model.transfer()}}
-                                    action(tr("Volver al Mac","Return to Mac"),"macbook"){model.submit(.back)}
-                                    action(tr("Detener transmisión","Stop casting"),"stop.fill"){stop=true}.foregroundStyle(peach)
-                                }
-                                if s.guest {action(tr("Desconectar mando","Disconnect remote"),"xmark"){model.revoke()}}
-                            }
-                            Divider()
-                            queue(s)
+                            socialActions(s)
+                            tools(s)
+                            if !s.picks.isEmpty {queue(s)}
+                            output(s)
                         }
-                    }.padding(.bottom,16)
+                    }.padding(.bottom,8)
+                        .onGeometryChange(for:CGFloat.self){$0.size.height}action:{bodyHeight=$0.rounded(.up)}
                 }.onChange(of:s.messages.last?.id){_,_ in if chat {reader.scrollTo("end")}}
                 .onChange(of:chat){_,v in if v {reader.scrollTo("end")}}
             }
@@ -271,7 +352,7 @@ struct HandsetPanel:View {
                     key(tr("Reproducir o pausar","Play or pause"),s.paused ? "play.fill":"pause.fill"){model.submit(s.paused ? .play:.pause)}
                     Text(clock(s.position)).font(.caption.monospacedDigit())
                     Spacer()
-                    ForEach([DuoReaction.heart,.laugh,.hug],id:\.rawValue){value in
+                    ForEach(s.canReact ? [DuoReaction.heart,.laugh,.hug]:[],id:\.rawValue){value in
                         Button{react(value)}label:{DuoArt(reaction:value).frame(width:44,height:44)}.accessibilityLabel(value.label)
                     }
                 }.disabled(!model.connected)
@@ -279,19 +360,21 @@ struct HandsetPanel:View {
             }
         }.onChange(of:s.sequence){_,_ in if let raw=s.sticker,let value=DuoReaction(rawValue:raw){animate(value)}}
             .onChange(of:s.session){_,_ in dragging=nil;draft="";chat=false;breakChoice=false;stop=false}
-            .confirmationDialog(tr("¿Detener la transmisión?","Stop casting?"),isPresented:$stop){
-                Button(tr("Detener","Stop"),role:.destructive){model.submit(.stop)}
+            .onChange(of:s.canChat){_,enabled in
+                if !enabled {chat=false;draft="";typing=false;burst=nil;breakChoice=false}
             }
     }
     var body:some View{
         VStack(alignment:.leading,spacing:6){
-            HStack(spacing:10){
-                Image(systemName:"tv").foregroundStyle(peach)
-                Text(model.state?.screen ?? tr("Mando del celular","Phone remote")).font(.headline).lineLimit(2)
-                Spacer()
-                key(tr("Cerrar","Close"),"xmark"){model.expanded=false}
-            }
-            if !model.notice.isEmpty {Text(model.notice).font(.callout).foregroundStyle(mint)}
+            VStack(alignment:.leading,spacing:6){
+                HStack(spacing:10){
+                    Image(systemName:"tv").foregroundStyle(peach)
+                    Text(model.state?.screenName ?? tr("Mando del celular","Phone remote")).font(.headline).lineLimit(2)
+                    Spacer()
+                    key(tr("Cerrar","Close"),"xmark"){model.expanded=false}
+                }
+                if !model.notice.isEmpty {Text(model.notice).font(.callout).foregroundStyle(mint)}
+            }.onGeometryChange(for:CGFloat.self){$0.size.height}action:{headingHeight=$0.rounded(.up)}
             if let state=model.state {playback(state)}
             if model.state==nil && !model.hosting && model.showHelp {
                 Spacer()
@@ -308,6 +391,9 @@ struct HandsetPanel:View {
             .sensoryFeedback(.impact,trigger:flash)
             #if os(macOS)
             .frame(width:395,height:model.hosting ? 510:670)
+            #else
+            .presentationDetents(model.state?.canChat==false
+                ? [.height(headingHeight+bodyHeight+30),.large]:[.large])
             #endif
     }
 }

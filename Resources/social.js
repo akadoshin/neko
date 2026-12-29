@@ -51,7 +51,7 @@
   }
   // Use only shared information. No private likes, hidden votes, watched
   // episodes or personal explanations are sent to a model or a friend.
-  function tonight(items,budget,format,genre){
+  function tonight(items,budget,format,genre,limit=3){
     const shared=items.filter(r=>shareable(r)&&!r.archived)
     const votes=shared.filter(r=>r.match)
     const genres=[...new Set(votes.flatMap(r=>list(r.genres)))]
@@ -64,7 +64,7 @@
       return Number(!!r.match)*4+Number(!!r.reserved)*2+(order<0?0:1/(order+1))
     }
     return candidates.map(item=>({item,weight:weight(item),common:list(item.genres).find(g=>genres.includes(g))}))
-      .sort((a,b)=>b.weight-a.weight).slice(0,3)
+      .sort((a,b)=>b.weight-a.weight).slice(0,limit)
   }
 
   // The public route carries a revocable share handle, never a stable friend ID.
@@ -167,7 +167,17 @@
     const part=r=>!solo(r)&&episode(r.number)?tr('Episodio ','Episode ')+r.number:''
     const subtitle=r=>[part(r)||r.year,runtime(r)?runtime(r)+' min':'',list(r.genres).slice(0,2).map(genreName).join(' · ')].filter(Boolean).join(' · ')
     const titleRow=(item,sub=subtitle(item))=>div('line',cover(item),info(item.title,sub))
-    const account=(friendCode='')=>{close();api.account({friendCode})}
+    function account(friendCode=''){
+      // Keep only the selected public title during this profile's sign-in.
+      // Returning to the picker still requires an explicit recipient choice.
+      const owner=api.profile(),tab=frame?.tab
+      const item=source&&safe(source)?metadata(source,true):null
+      const returnTo=tab==='lists'||tab==='people'&&item?()=>{
+        if(api.profile()===owner&&api.isLinked()&&!api.isLocked?.())open(item,{tab})
+      }:undefined
+      close()
+      api.account({friendCode,returnTo})
+    }
     const detail=item=>{close();api.detail(item)}
     const inactive=()=>({contacts:[],blocked:[],requests:[],sent:[],inbox:[],watch:{}})
     const missing=tr('No se encontró esa edición. Abre su ficha y elige un episodio.','Could not find that edition. Open its details and choose an episode.')
@@ -175,7 +185,7 @@
     let data=inactive(),loaded=false,root=null,scroller=null,status=null,homeNode=null,banner=null,seen=''
     let scope=0,view=0,profile='',pollTimer,stack=[],frame=null
     let waiting=false,fault='',queue=Promise.resolve(),started=false,source=null
-    const lists=new Map()
+    const lists=new Map(),plans=new Map()
     const contact=id=>data.contacts.find(x=>x.id===id)
     const marker=id=>[contact(id)?.marker,...list(data.watch?.markers).filter(x=>x.peer===id)]
       .filter(x=>x&&safe(x.item)).sort((a,b)=>(b.at||0)-(a.at||0))[0]
@@ -285,8 +295,8 @@
           frame={tab:'people'};stack=[];paint()
         }else if(['visibility','audience'].includes(frame.tab)&&!live?.supported()){
           frame={tab:'people'};stack=[];paint()
-        }else if(!previous||['people','rooms','inbox'].includes(frame.tab)){
-          if(!response.unchanged||previousFault!==fault||newActivity)paint(true)
+        }else if(!previous||['people','rooms','lists','inbox'].includes(frame.tab)){
+          if(!response.unchanged||previousFault!==fault||newActivity&&frame.tab!=='lists')paint(true)
         }else if(frame.tab==='pair'&&newActivity&&response.unchanged){
           paint(true)
         }else if(['code','identity'].includes(frame.tab)&&previousCode!==data.me?.friendCode){
@@ -328,6 +338,7 @@
       const incoming=profile===api.profile()&&api.isLinked()&&frame?.tab==='code'&&frame.prefill?
         {tab:'code',prefill:frame.prefill,review:frame.review}:null
       scope++
+      plans.clear()
       live?.reset()
       waiting=false
       close()
@@ -514,20 +525,191 @@
       return safe(item)?data.contacts.filter(c=>list(c.reserved).some(r=>same(r,item))).map(c=>c.name):[]
     }
 
+    // Mika receives a projected shared list in this web view only. A friend's
+    // activity, the owner's progress and unconfirmed private votes never supply
+    // a shared start position. Only watch markers (both opted in) qualify.
+    const mikaReady=()=>api.profile()===profile&&globalThis.profileBook?.active===profile&&!api.isLocked?.()&&api.state()?.assistantAI!==false&&api.state()?.mikaAgent!==false
+    const onSofa=id=>typeof id==='string'&&id.startsWith('local:')
+    function mikaPeers(){
+      if(!mikaReady())return []
+      const peers=api.isLinked()?data.contacts.map(p=>({id:p.id,name:friendName(p)})):[]
+      const local=localProfiles()
+      for(const p of local){
+        const duplicate=local.some(v=>v.id!==p.id&&normalize(v.name)===normalize(p.name))
+        const name=duplicate?p.name+' · '+p.id.slice(-4):p.name
+        peers.push({id:'local:'+p.id,name:name+tr(' · Aquí',' · Here'),local:true})
+      }
+      return peers
+    }
+    function sharedMarks(id,snapshot=data){
+      if(!mikaReady()||api.state()?.remember===false)return []
+      const rows=onSofa(id)?[api.bookmark?.(id.slice(6))]:list(snapshot.watch?.markers).filter(m=>m.peer===id)
+      return rows.filter(m=>m&&safe(m.item)&&episode(m.item.number)&&Number.isFinite(m.seconds)&&m.seconds>0)
+        .sort((a,b)=>(b.at||0)-(a.at||0))
+    }
+    async function mikaPicks(id,options={}){
+      const owner=scope
+      if(!mikaPeers().some(p=>p.id===id))return []
+      const result=onSofa(id)?{ok:true,items:[]}:await request({op:'list',peer:id})
+      if(!result?.ok||owner!==scope||!mikaPeers().some(p=>p.id===id))return []
+      const rows=list(result.items).filter(safe)
+      // An explicitly reserved title can start a first shared viewing. Keep
+      // only its public metadata, never its private episode or resume point.
+      const explicit=options.reservation
+      if(safe(explicit)&&!rows.some(r=>rowKey(r)===rowKey(explicit)))rows.push(metadata(explicit))
+      const marks=sharedMarks(id)
+      for(const m of marks)if(!rows.some(r=>rowKey(r)===rowKey(m.item)))rows.push(m.item)
+      const canonical=value=>normalize(globalThis.NekoTaste?.genre(value)||value)
+      const include=list(options.include).map(canonical),exclude=list(options.exclude).map(canonical)
+      const candidates=rows.filter(r=>{
+        const genres=list(r.genres).map(canonical)
+        return include.every(g=>genres.includes(g))&&!exclude.some(g=>genres.includes(g))
+      })
+      const picks=tonight(candidates,0,options.format,options.genre,rows.length)
+      const selected=new Map()
+      const choices=[]
+      for(const {item} of picks){
+        const key=rowKey(item)
+        if(selected.has(key))continue
+        const m=marks.find(mark=>rowKey(mark.item)===key&&(!mark.item.year||!item.year||Number(mark.item.year)===Number(item.year)))
+        const checkpoint=m?{number:String(m.item.number),seconds:Math.floor(m.seconds)}:null
+        const duration=runtime(item)
+        if(options.minutes>0&&duration*60-(checkpoint?.seconds||0)>options.minutes*60)continue
+        const selection=Object.freeze({})
+        selected.set(key,selection)
+        choices.push({item:metadata(item),checkpoint,selection})
+      }
+      plans.set(id,{selected,revision:result.revision})
+      return choices
+    }
+    function mikaInvite(id,plan){
+      const queue=globalThis.NekoMikaWatch
+      const who=mikaPeers().find(p=>p.id===id)
+      const ready=()=>queue?.valid(plan,id)&&safe(plan.item)&&!api.nativeActive?.()&&!api.watch()?.active()&&
+        mikaPeers().some(p=>p.id===id&&p.name===who?.name)
+      if(!who||!ready())return false
+      const owner=scope,original=plans.get(id),marker=queue.checkpoint(plan)
+      const key=rowKey(plan.item)
+      const match=snapshot=>!marker||sharedMarks(id,snapshot).some(m=>rowKey(m.item)===key&&
+        (!m.item.year||!plan.item.year||Number(m.item.year)===Number(plan.item.year))&&
+        String(m.item.number)===marker.number&&Math.floor(m.seconds)===marker.seconds)
+      if(!match(data)||plan.selection&&original?.selected.get(key)!==plan.selection)return false
+      const start=plan.entries[0]
+      const last=plan.entries.at(-1).item
+      const estimate=(plan.estimated?'≈ ':'')+plan.used+' min'
+      const brief=(start.seconds?tr('Desde ','From ')+clock(start.seconds)+' · ':'')+estimate+
+        (plan.entries.length>1?tr(' · Hasta el episodio ',' · Through episode ')+last.number:'')
+      const approval={name:who.name,summary:brief,plan,
+        ready:async()=>{
+          if(scope!==owner||!ready()||original&&plans.get(id)!==original)return false
+          if(onSofa(id))return match(data)
+          const state=await request({op:'state'})
+          if(!state?.ok||!list(state.contacts).some(p=>p.id===id&&p.name===contact(id)?.name)||!match(state))return false
+          if(original?.selected.has(key)){
+            const fresh=await request({op:'list',peer:id})
+            if(!fresh?.ok||fresh.revision!==original.revision)return false
+          }
+          return scope===owner&&ready()&&(!original||plans.get(id)===original)
+        }}
+      if(who.local)api.sofa(plan.item,id.slice(6),start.seconds,approval)
+      else api.watch().start('group',[id],plan.item,start.seconds,approval)
+      return true
+    }
+
+    // A shared-list draft contains just the public title and one recipient.
+    // The title stays on this device until the final review button is pressed.
+    function mikaSave(id,item){
+      const person=contact(id)
+      if(waiting||!mikaReady()||!api.isLinked()||!person||!safe(item))return false
+      open(metadata(item),{tab:'review',peer:id,name:friendName(person),expires:Date.now()+10*60*1000})
+      return true
+    }
+    function reviewSave(person){
+      const review=frame,item=source,peer=person.id,owner=scope
+      const current=()=>scope===owner&&frame===review&&active()&&mikaReady()&&api.isLinked()&&
+        review.expires>Date.now()&&contact(peer)&&friendName(contact(peer))===review.name&&safe(item)
+      const expired=tr('La selección cambió. Vuelve a elegir el título y la persona.','Selection changed. Pick the title and person again.')
+      if(!current()){scroller.append(desc(expired));return}
+      scroller.append(avatarRow({...person,name:review.name},tr('Lista compartida','Shared list')),titleRow(item))
+      const snapshot=lists.get(peer)
+      if(!snapshot){
+        if(review.fault){
+          scroller.append(desc(review.fault),button(tr('Reintentar','Retry'),'refresh',()=>{review.fault='';paint(true)}))
+          return
+        }
+        scroller.append(desc(tr('Revisando la lista…','Checking the list…')))
+        if(!review.reading){
+          review.reading=true
+          request({op:'list',peer}).then(result=>{
+            review.reading=false
+            if(!current())return
+            if(result?.ok)lists.set(peer,result)
+            else review.fault=errorText(result||{})
+            paint(true)
+          })
+        }
+        return
+      }
+      const existing=rows=>list(rows).find(r=>NekoMatchCatalog.same(item,r))
+      const showList=row=>go({tab:'pair',peer,filter:row.archived?'archive':'all',listRequested:true},true)
+      const entry=existing(snapshot.items)
+      if(entry){
+        scroller.append(desc(entry.archived?tr('Ya está en el archivo compartido.','Already in the shared archive.'):
+          tr('Ya lo tienen en la lista.','Already on your list.')),
+          strip(button(tr('Ver lista','View list'),'library',()=>showList(entry),'primary')))
+        return
+      }
+      scroller.append(desc(tr('Solo se añade el título. Tu progreso no se incluye en la lista.',
+        'Only the title is added. Your progress stays off the list.')))
+      const confirm=()=>work(async()=>{
+        const check=await request({op:'state'})
+        if(frame!==review)return
+        if(!check?.ok){message(errorText(check||{}),true);return}
+        if(!current()||!list(check.contacts).some(p=>p.id===peer&&p.name===person.name)){
+          message(expired,true);return
+        }
+        const response=await request({op:'add',peer,item:metadata(item),revision:snapshot.revision})
+        // Adding a title is idempotent. After a timeout, reconcile with a read
+        // before presenting another action. Never repeat an uncertain write.
+        const result=response?.ok?response:current()?await request({op:'list',peer}):null
+        if(!current())return
+        if(!result?.ok){
+          message(tr('No pude comprobar el cambio. Revisa la lista antes de volver a intentarlo.',
+            'Could not verify the change. Check your list before trying again.'),true)
+          return
+        }
+        lists.set(peer,result)
+        const row=existing(result.items)
+        if(!row){paint(true);message(response?.ok?expired:errorText(response||{}),true);return}
+        showList(row)
+        frame.addedNotice=tr('En la lista con ','On your list with ')+review.name
+        message(frame.addedNotice)
+        setTimeout(()=>refresh(),0)
+      })
+      scroller.append(strip(button(tr('Cancelar','Cancel'),'close',close),
+        button(tr('Añadir a la lista compartida','Add to shared list'),'addList',confirm,'primary')))
+    }
+
+    function resumeRoom(){
+      if(!api.resumeRoom||!api.nativeActive?.()&&!api.watch()?.active?.())return false
+      close()
+      api.resumeRoom()
+      return true
+    }
     function paint(keep=false,restore=null){
       if(!root)return
       frame.controller?.destroy()
       delete frame.controller
       const prior=keep?position():restore
       const {tab,peer}=frame,p=contact(peer)
-      const sections={people:tr('Amigos','Friends'),rooms:tr('Ver juntos','Watch together'),inbox:tr('Actividad','Activity')}
+      const sections={people:tr('Amigos','Friends'),lists:tr('Listas','Lists'),rooms:tr('Ver juntos','Watch together'),inbox:tr('Actividad','Activity')}
       const title={...sections,
         visibility:tr('Mi estado','My status'),
         audience:tr('Compartir con','Share with'),
         code:tr('Añadir amigo','Add a friend'),identity:tr('Mi ID de amigo','My friend ID'),rotate:tr('Cambiar mi ID','Change my ID'),
         pair:p&&friendName(p),settings:tr('Opciones de amistad','Friend settings'),
         remove:frame.block?tr('Bloquear perfil','Block profile'):tr('Quitar vínculo','Remove connection'),watch:tr('Ver juntos','Watch together'),
-        add:tr('Añadir a nuestra lista','Add to our list'),schedule:tr('Proponer hora','Suggest a time'),
+        review:tr('Revisar título','Review title'),add:frame.create?tr('Crear lista compartida','Create shared list'):tr('Añadir a nuestra lista','Add to our list'),schedule:tr('Proponer hora','Suggest a time'),
         deck:tr('Flechazo','Sparks'),picks:tr('Mika para dos','Mika for two'),choose:tr('Elegir título','Choose a title')
       }[tab]
       const h=node('h2','',title||sections.people)
@@ -538,10 +720,11 @@
         h.className='nsx-sr'
         const tabs=div('tabs')
         tabs.setAttribute('role','group')
-        tabs.setAttribute('aria-label',tr('Amigos y salas','Friends and rooms'))
+        tabs.setAttribute('aria-label',tr('Amigos, listas y salas','Friends, lists and rooms'))
         for(const [id,label] of Object.entries(sections)){
           if(id==='inbox'&&!api.isLinked())continue
           const b=press(button(label,'',()=>{
+            if(id==='rooms'&&resumeRoom())return
             if(tab===id){refresh();return}
             stack=[]
             go({tab:id},true)
@@ -549,8 +732,9 @@
             // the server already agrees with the visible inbox version.
             if(id==='inbox')refresh(!!fault)
           },'tab'),tab===id)
+          if(id==='rooms')b.classList.add('nsx-roomTab')
           if(id==='inbox'&&count()){
-            b.append(node('span','count',count()+''))
+            b.append(node('span','count',count()>99?'99+':count()+''))
             b.setAttribute('aria-label',label+' · '+count())
           }
           tabs.append(b)
@@ -575,23 +759,26 @@
       root.replaceChildren(head)
       root.append(status,scroller)
       const locked=api.isLocked?.()
+      if(keep&&!locked&&frame.addedNotice)message(frame.addedNotice)
       const localChoice=!peer&&(tab==='choose'||tab==='deck')
       if(locked&&!localChoice)scroller.append(div('line',desc(errorText({error:'locked'})),
         button(tr('Mi cuenta','My account'),'shield',()=>account(frame.prefill),'route')))
       else if(!localChoice&&fault&&api.isLinked())scroller.append(div('line',desc(fault),button(tr('Reintentar','Retry'),'refresh',()=>refresh())))
       if(locked&&tab!=='rooms'&&!localChoice){
-        scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>go({tab:'rooms'},true),'route'))
+        scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>resumeRoom()||go({tab:'rooms'},true),'route'))
       }else if(peer&&!p)scroller.append(empty('user',tr('El vínculo ya no está disponible.','This link is no longer available.')))
       else switch(tab){
         case 'visibility':if(live?.supported())scroller.append(live.settings());else people();break
         case 'audience':if(live?.supported())scroller.append(live.audienceSettings());else people();break
         case 'people':people();break
+        case 'lists':sharedLists();break
         case 'rooms':rooms();break
         case 'identity':identity();break
         case 'rotate':rotate();break
         case 'inbox':inbox();break
         case 'code':codes();break
         case 'pair':pair(p);break
+        case 'review':reviewSave(p);break
         case 'deck':deck(p);break
         case 'settings':settings(p);break
         case 'remove':remove(p);break
@@ -621,8 +808,10 @@
       const duplicate=[...data.contacts,...data.requests].some(x=>x.id!==person.id&&normalize(x.name)===normalize(person.name))
       return duplicate?person.name+' · '+person.id.slice(-4).toUpperCase():person.name
     }
-    function linkedMessage(){
+    function linkedMessage(forLists=false){
       const card=div('intro',illustration(null,'duoHug'),
+        forLists?info(tr('Listas compartidas','Shared lists'),
+          tr('Conecta tu perfil para crear una lista con un amigo. Ambos podrán añadir títulos y elegir qué ver.','Connect your profile to start a list with a friend. Both of you can add titles and choose what to watch.')):
         info(tr('Tu perfil, tus amigos','Your profile, your friends'),
           tr('Conecta tu perfil para tener un ID de amigo y ver quién está en línea. Tú eliges si compartes tu estado.','Connect your profile to get a friend ID and see who’s online. You choose whether to share your status.')))
       scroller.append(card,strip(
@@ -647,12 +836,12 @@
       showSource()
       if(!api.isLinked()){
         linkedMessage()
-        scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>go({tab:'rooms'},true),'route'))
+        scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>resumeRoom()||go({tab:'rooms'},true),'route'))
         return
       }
       if(!loaded&&!fault){scroller.append(desc(tr('Buscando perfiles…','Finding profiles…')));return}
-      if(live?.supported())scroller.append(live.visibility())
-      else if(live&&loaded&&!fault){
+      if(!source&&live?.supported())scroller.append(live.visibility())
+      else if(!source&&live&&loaded&&!fault){
         const retry=button(tr('Reintentar','Retry'),'refresh',()=>refresh())
         retry.classList.add('nsx-retryStatus')
         scroller.append(div('line',desc(tr('Los estados no están disponibles ahora.','Live status is unavailable right now.')),retry))
@@ -660,7 +849,7 @@
       if(ownID()&&!source)scroller.append(profileID())
       pending()
       if(live?.incoming().length)scroller.append(live.invitations())
-      const headingRow=div('line',heading(tr('Mis contactos','My contacts')))
+      const headingRow=div('line',heading(source?tr('Compartir con','Share with'):tr('Mis contactos','My contacts')))
       if(source&&ownID())headingRow.append(mini(tr('Mi ID de amigo','My friend ID'),'code',()=>go({tab:'identity'})))
       headingRow.append(button(tr('Añadir amigo','Add a friend'),'addFriend',()=>go({tab:'code'}),'primary'))
       scroller.append(headingRow)
@@ -678,6 +867,91 @@
         }
         scroller.append(listBox)
       }
+    }
+    function sharedLists(){
+      if(!api.isLinked()){linkedMessage(true);return}
+      if(!loaded){
+        if(!fault)scroller.append(desc(tr('Buscando listas…','Finding lists…')))
+        return
+      }
+      const friends=data.contacts
+      const addFriend=button(tr('Añadir amigo','Add a friend'),'addFriend',()=>go({tab:'code'}),friends.length?'route':'primary')
+      if(!friends.length){
+        scroller.append(empty('duoHug',tr('Listas compartidas','Shared lists'),tr(
+          'Añade a un amigo o comparte tu enlace. Cuando acepte, podrán guardar títulos en una lista para los dos.',
+          'Add a friend or send your link. Once they accept, both of you can save titles to a shared list.')))
+        scroller.append(strip(addFriend,ownID()&&button(tr('Mi QR y enlace','My QR and link'),'code',()=>go({tab:'identity'}))))
+        pending()
+        if(data.requests.some(r=>r.outgoing))scroller.append(button(tr('Ver solicitudes enviadas','View sent requests'),'clock',()=>go({tab:'inbox'},true),'route'))
+        return
+      }
+      if(source)showSource()
+      else scroller.append(div('shelfIntro',illustration(null,'duoHug'),
+        info(tr('Listas compartidas','Shared lists'),tr(
+          'Una por amigo. Elige con quién y añade el primer título. Los dos podrán editarla.',
+          'One per friend. Pick someone and add the first title. Both of you can edit the list.'))))
+      // The directory carries only a compact summary. An older service may not
+      // include totals. Never infer an empty list from a missing pinned preview.
+      const rows=friends.map(person=>{
+        const items=lists.get(person.id)?.items
+        const active=items?items.filter(r=>!r.archived):null
+        const count=active?.length??person.listSize
+        const archived=items?items.length>count:person.hasArchive
+        const known=(active||list(person.preview)).filter(safe)
+        return {person,count,archived,known,empty:count===0&&!archived}
+      }).sort((a,b)=>Number(a.empty)-Number(b.empty)||Number(b.person.pinned)-Number(a.person.pinned)||a.person.name.localeCompare(b.person.name))
+      const directory=div('directory')
+      const render=()=>{
+        const query=normalize(frame.search)
+        let group=''
+        directory.replaceChildren()
+        for(const {person:p,count,archived,known,empty:blank} of rows){
+          const name=friendName(p),peer=p.id
+          if(query&&!normalize(name).includes(query))continue
+          const label=source?tr('¿Con quién lo guardas?','Who will you save it with?'):blank?tr('¿Con quién empiezas?','Who will you start with?'):tr('Tus listas','Your lists')
+          if(label!==group){directory.append(heading(label));group=label}
+          const stored=source&&known.some(r=>NekoMatchCatalog.same(r,source))
+          const context=count===0&&archived?tr('Ver archivo','View archive'):
+            count>0?count+(count===1?tr(' título',' title'):tr(' títulos',' titles')):
+            p.household?tr('Mi hogar','Household'):tr('Amigos','Friends')
+          const openList=()=>go({tab:'pair',peer,filter:count===0&&archived?'archive':'all'})
+          const pick=()=>go({tab:'add',peer,create:blank,fromLists:true})
+          const entry=button('','',blank&&!source?pick:openList,'person')
+          entry.append(portrait(p,45),info(name,stored?tr('Ya está en la lista','Already saved'):context))
+          if(known.length&&!source){
+            const covers=div('previews',...known.slice(0,3).map(cover))
+            covers.setAttribute('aria-hidden','true')
+            entry.append(covers)
+          }
+          const openLabel=tr('Abrir lista con ','Open list with ')+name
+          if(blank&&!source){
+            entry.append(div('startList',icon('addList',18),node('span','',tr('Crear lista','Start list'))))
+            labelOnly(entry,tr('Crear lista con ','Start list with ')+name,false)
+          }else{
+            entry.append(icon('right',15))
+            labelOnly(entry,openLabel,false)
+          }
+          entry.setAttribute('aria-description',context)
+          let add
+          if(!stored&&(!blank||source)){
+            add=button(source?tr('Añadir','Add'):tr('Añadir título','Add title'),'addList',
+              source?()=>addItem(p,source):pick,source?'primary':'route')
+            labelOnly(add,tr('Añadir a la lista con ','Add to list with ')+name,false)
+          }
+          directory.append(div('directoryRow',entry,add))
+        }
+        if(!group)directory.append(empty('search',tr('Sin coincidencias','No matches')))
+      }
+      if(rows.length>6){
+        const search=node('input','field')
+        search.type='search';search.maxLength=70;search.value=frame.search||''
+        search.placeholder=tr('Buscar por nombre','Find by name')
+        labelOnly(search,search.placeholder,false)
+        search.oninput=()=>{frame.search=search.value;render()}
+        scroller.append(div('catalogSearch',icon('search',19),search))
+      }
+      render()
+      scroller.append(directory,addFriend)
     }
     function isLive(){
       const live=api.playing()
@@ -908,7 +1182,7 @@
       name.dir='auto'
       const number=node('strong','',displayID(id))
       number.append(icon('copy',17))
-      own.append(illustration(me,null,61),div('codeText',name,number))
+      own.append(illustration(me,null,61),div('codeText',node('small','',tr('Mi ID de amigo','My friend ID')),name,number))
       labelOnly(own,tr('Copiar mi ID de amigo','Copy my friend ID')+' · '+displayID(id))
       const show=mini(tr('Mi QR y enlace','My QR and link'),'code',()=>go({tab:'identity'}))
       show.append(node('span','',tr('QR y enlace','QR & link')))
@@ -1277,11 +1551,30 @@
     function addItem(p,item){
       if(!safe(item))return
       writeList(p,'add',{item:metadata(item)},result=>{
-        const archived=result.items.find(r=>r.archived&&same(item,r))
-        if(frame.tab==='add')back()
-        else if(frame.tab==='people')go({tab:'pair',peer:p.id})
+        const row=result.items.find(r=>NekoMatchCatalog.same(item,r))
+        const archived=row?.archived
+        if(frame.fromLists||frame.tab==='people'||frame.tab==='lists'){
+          go({tab:'pair',peer:p.id,filter:archived?'archive':'all',listRequested:true},!!frame.fromLists)
+        }else if(frame.tab==='add'){
+          const parent=stack[stack.length-1]
+          if(parent?.tab==='pair')parent.filter=archived?'archive':'all'
+          back()
+        }
         else paint(true)
-        message(archived?tr('Ya está archivado. Puedes restaurarlo en Archivo.','Already archived. Restore it in Archive.'):tr('En la lista con ','On your list with ')+p.name)
+        if(frame.tab==='pair'){
+          const entry=row&&[...scroller.querySelectorAll('.nsx-shared')].find(n=>n.dataset.key===row.key)
+          entry?.scrollIntoView({block:'nearest'})
+        }
+        const saved=archived?tr('Ya está archivado. Puedes restaurarlo en Archivo.','Already archived. Restore it in Archive.'):tr('En la lista con ','On your list with ')+friendName(p)
+        // A successful write triggers an immediate state refresh. Keep the
+        // confirmation in its original view across that repaint only.
+        const current=frame
+        current.addedNotice=saved
+        message(saved)
+        setTimeout(()=>{
+          delete current.addedNotice
+          if(current===frame&&status.textContent===saved)message('')
+        },3600)
       })
     }
     function sendTitle(p){
@@ -1309,7 +1602,7 @@
       const filter=frame.filter||'all'
       const rows=all.filter(r=>filter==='archive'?r.archived:!r.archived&&(filter==='reserved'?r.reserved:filter==='matches'?r.match:true))
       const selected=source&&rows.find(r=>!r.archived&&same(r,source))
-      if(source&&!selected){
+      if(source&&!selected&&!rows.some(r=>r.archived&&same(r,source))){
         const inList=all.some(r=>same(r,source)&&!r.archived)
         scroller.append(div('entry',titleRow(source),strip(button(tr('Invitar','Invite'),'duo',()=>goWatch(p),'primary'),
           !inList&&button(tr('Añadir','Add'),'addList',()=>addItem(p,source)),
@@ -1366,6 +1659,7 @@
         buttons.append(more)
         const line=div('entry',title,buttons)
         line.classList.add('nsx-shared')
+        line.dataset.key=r.key
         if(frame.tools===r.key){
           const extras=strip()
           if(selected===r)extras.append(button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)))
@@ -1517,6 +1811,8 @@
     function picker(p){
       const adding=frame.tab==='add'
       const chosen=r=>chooseTitle(r,p)
+      if(adding&&p)scroller.append(div('recipientHint',portrait(p,40),info(
+        tr('Con ','With ')+friendName(p),tr('El título que elijas se guardará para ambos.','The title you choose will be saved for both of you.'))))
       if(frame.onPick)scroller.append(heading(tr('Toda la sala empezará el vídeo contigo.','The room will start this video with you.')))
       if(!adding){
         const hint=p?tr('Descubre qué ver con ','Find a match with ')+friendName(p):
@@ -1532,7 +1828,8 @@
       const candidates=[source,frame.onPick?null:api.playing(),...list(state.saved),...(state.remember===false?[]:list(state.history).slice(0,25))].filter(safe)
       const render=()=>{
         const query=normalize(search.value)
-        const pool=query?[...candidates,...(globalThis.NekoExplore?.index()||[])]:candidates
+        const recommend=adding&&!query&&!candidates.length
+        const pool=query||recommend?[...candidates,...(globalThis.NekoExplore?.index()||[])]:candidates
         const keys=new Set(),rows=[]
         for(const r of pool){
           if(query&&![r.title,...list(r.aliases)].some(t=>normalize(t).includes(query)))continue
@@ -1541,10 +1838,13 @@
           if(rows.length>=24)break
         }
         results.replaceChildren()
-        if(!query&&rows.length)results.append(heading(tr('De tu biblioteca','From your library')))
+        if(!query&&rows.length)results.append(heading(recommend?tr('Del catálogo','From the catalog'):tr('De tu biblioteca','From your library')))
         for(const r of rows){
+          const exists=adding&&p&&list(lists.get(p.id)?.items||p.preview).some(i=>!i.archived&&NekoMatchCatalog.same(i,r))
           const choose=button('','',()=>chosen(r),'person')
-          choose.append(cover(r),info(r.title,subtitle(r)),icon(adding?'plus':'right',18))
+          choose.append(cover(r),info(r.title,exists?tr('Ya está en la lista','Already saved'):subtitle(r)),icon(exists?'inList':adding?'plus':'right',18))
+          if(exists)choose.disabled=true
+          if(adding&&!exists)labelOnly(choose,tr('Añadir ','Add ')+r.title,false)
           results.append(choose)
         }
         if(!rows.length)results.append(empty('search',query?tr('Sin resultados','No results'):tr('Busca una serie o película','Look up a show or movie')))
@@ -1554,6 +1854,15 @@
       render()
       const searchBox=div('catalogSearch',icon('search',19),search)
       scroller.append(searchBox,results)
+      // Only read a full list once its owner is selected. Keep the current
+      // search text, focus and keyboard while existing entries are marked.
+      if(adding&&p&&!frame.create&&!lists.has(p.id)){
+        request({op:'list',peer:p.id}).then(result=>{
+          if(!result?.ok||!search.isConnected||!contact(p.id))return
+          lists.set(p.id,result)
+          render()
+        })
+      }
       if(matchMedia('(hover:hover) and (pointer:fine)').matches)queueMicrotask(()=>{
         if(search.isConnected&&document.activeElement?.id==='nsx-heading')search.focus({preventScroll:true})
       })
@@ -1666,7 +1975,7 @@
       }
     }
     return {
-      open,start,changed,home,refresh,back,close,isOpen:active,reserved,hasPeer:id=>!!contact(id),
+      open,start,changed,home,refresh,back,close,isOpen:active,reserved,mikaPeers,mikaPicks,mikaInvite,mikaSave,hasPeer:id=>!!contact(id),
       canPublish:item=>!!live&&safe(item)&&!item.blocked,
       activityChanged:()=>live?.activityChanged(),
       share:item=>{if(safe(item))open(item,{tab:'people'})}

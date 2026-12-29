@@ -33,7 +33,8 @@ private final class OffscreenWindow:NSWindow {
                 }
                 let js=try ["mock.js",path+"catalog.js",path+"routing.js",path+"icons.js",path+"cinema.js",path+"advance.js",path+"standby.js",path+"pocketCore.js",path+"pocketJapanese.js",path+"pocketArt.js",path+"pocket.js",path+"player.js",path+"platforms.js",path+"journal.js","cases.js","buffer.js","mini.js","duo.js","outputs.js","downloads.js"].map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                     .replacingOccurrences(of:"__NEKO_DOWNLOAD__",with:fragment("download:request=>","progress:(_,seconds,duration)=>"))
-                    .replacingOccurrences(of:"__NEKO_TOOLS__",with:fragment("const el =","const settle =")+fragment("const btn =","const isHL ="))
+                    .replacingOccurrences(of:"__NEKO_TOOLS__",with:fragment("const el =","const settle =")+fragment("const btn =","const isHL =") +
+                        fragment("const official = item","const identity = item")+fragment("function offerDownload(","function detailDownloads("))
                 let embed=try String(contentsOfFile:path+"embedded.css",encoding:.utf8)
                 let cfg=WKWebViewConfiguration()
                 cfg.websiteDataStore = .nonPersistent()

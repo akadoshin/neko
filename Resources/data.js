@@ -16,6 +16,7 @@
   const labels = new Map([
     ['Accion', 'Acción'], ['Fantasia', 'Fantasía'], ['Historico', 'Histórico'],
     ['Musica', 'Música'], ['Psicologico', 'Psicológico'], ['En emision', 'En emisión'],
+    ['Concluido', 'Finalizado'], ['Concluida', 'Finalizada'],
     ['Pelicula', 'Película'], ['Peliculas', 'Películas'], ['Por Estrenar', 'Por estrenar'],
     ['Ovas', 'OVAs'], ['Onas', 'ONAs'], ['Sin genero', 'Todos los géneros'],
     ['Sin año', 'Todos los años'], ['Sin tipo', 'Todos los tipos'], ['Ninguno', 'Todos los estados']
@@ -38,8 +39,8 @@
       return ''
     }
   }
-  const reference = link => {
-    const href = attr(link, 'href')
+  const reference = link => referenceURL(attr(link, 'href'))
+  const referenceURL = href => {
     if (!href || href.startsWith('#')) return {}
     try {
       const url = new URL(href, root)
@@ -159,27 +160,37 @@
   async function series(slug) {
     if (!validSlug(slug)) throw new Error('Serie no válida.')
     const doc = await get('/' + slug + '/')
+    const canonical = attr(doc.querySelector('meta[property="og:url"]'), 'content')
+    const target = referenceURL(canonical)
+    if (canonical && (target.slug !== slug || target.number)) throw new Error('La ficha corresponde a otra edición.')
     const fields = new Map()
+    const key = label => label.normalize('NFD').replace(/[\u0300-\u036f:]/g, '').trim().toLowerCase()
     for (const row of all(doc.querySelector('.anime_data'), 'li')) {
       const label = text(row, 'span')
-      const key = label.normalize('NFD').replace(/[\u0300-\u036f:]/g, '').trim().toLowerCase()
-      fields.set(key, text(row).slice(label.length).trim())
+      fields.set(key(label), text(row).slice(label.length).trim())
     }
+    // Older cached pages use a flat list. Current pages pair each term with a
+    // definition. Do not let a missing definition shift the remaining metadata.
+    for (const term of all(doc, '.anime-meta-list dt')) {
+      const definition = term.nextElementSibling
+      if (definition?.localName === 'dd') fields.set(key(text(term)), text(definition))
+    }
+    const latest = reference(doc.querySelector('#uep'))
     const details = item({
-      slug, id: animeID(doc), title: text(doc, '.anime_info h3'),
+      slug, id: animeID(doc), title: text(doc, 'h1.anime-title') || text(doc, '.anime_info h3'),
       poster: attr(doc.querySelector('.anime_pic img'), 'src') || metaImage(doc),
-      summary: text(doc, '.anime_info p.scroll'), type: fields.get('tipo') || '',
-      status: fields.get('estado') || '', year: year(fields.get('emitido') || fields.get('estreno') || fields.get('temporada') || ''),
+      summary: text(doc, '.anime-synopsis') || text(doc, '.anime_info p.scroll'), type: fields.get('tipo') || '',
+      status: fields.get('estado') || '', year: year(fields.get('ano') || fields.get('emitido') || fields.get('estreno') || fields.get('temporada') || ''),
       genres: (fields.get('generos') || '').split(/\s*,\s*/).filter(Boolean).map(label),
       duration: /\d/.test(fields.get('duracion')) ? fields.get('duracion') : '',
       studio: fields.get('studios') || fields.get('estudio') || '',
-      total: Number(reference(doc.querySelector('#uep')).number) || parseInt(fields.get('episodios'), 10) || 0
+      total: (latest.slug === slug && Number(latest.number)) || parseInt(fields.get('episodios'), 10) || 0
     })
     if (!details?.id) throw new Error('No se pudo leer la ficha de la serie.')
-    const score=fields.get('puntuacion')?.match(/^(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*\/\s*10)?$/)?.[1]
+    const score=(text(doc,'.anime_info .anime-score-value')||fields.get('puntuacion'))?.match(/^(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*\/\s*10)?$/)?.[1]
     const value=Number(score?.replace(',','.'))
     if(value>=1&&value<=10)details.rating={score:value,scale:10}
-    const alt=text(doc,'.anime_info h3 + span')
+    const alt=text(doc,'.anime-alt-title')||text(doc,'.anime_info h3 + span')
     if(alt&&alt!==details.title&&alt.length<=220)details.originalTitle=alt
     const related = all(doc, '#aditional ~ a').map(link => {
       const ref = reference(link)

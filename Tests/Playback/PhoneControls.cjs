@@ -26,7 +26,8 @@ function install() {
     window.dispatchEvent(new CustomEvent('nekoSleep',{detail:{minutes,deadline:Date.now()+minutes*60000}}))
   }}}}
   globalThis.routes = 0
-  globalThis.optionsForPhone = {duo:()=>{},download:()=>{},cast:()=>routes++,airVideo:video=>{
+  globalThis.shortcuts = []
+  globalThis.optionsForPhone = {duo:()=>shortcuts.push('room'),download:()=>shortcuts.push('save'),cast:()=>routes++,airVideo:video=>{
     mockOutput(video)
     Object.defineProperties(video,{
       webkitSupportsPresentationMode:{value:mode=>mode==='picture-in-picture'},
@@ -54,6 +55,50 @@ async function test(browser,width,height) {
     await p.setContent(html)
     await p.waitForSelector('.np-player[data-mode=media]')
     const tap = selector=>p.locator(selector).tap()
+    if (width > height) await p.evaluate(()=>{
+      for (const [edge,inset] of [['sal',54],['sar',54],['sab',21]]) {
+        document.documentElement.style.setProperty('--native-'+edge,inset+'px')
+      }
+    })
+    const links = p.locator('.np-mobile-links button')
+    assert.equal(await links.count(),2)
+    await p.evaluate(()=>media().play())
+    if(height > width){
+      assert.equal(await links.first().isVisible(),false)
+      for(const state of ['duo-unread','neko-duo']){
+        await p.evaluate(state=>document.body.classList.add(state),state)
+        assert.ok(await links.first().isVisible())
+        assert.equal(await links.last().isVisible(),false)
+        await p.evaluate(state=>document.body.classList.remove(state),state)
+      }
+    }
+    await p.evaluate(()=>media().pause())
+    if(width>height){
+      assert.equal(await p.locator('.np-center .np-big').isVisible(),false)
+      assert.ok(await p.locator('.np-controls .np-play').isVisible())
+    }
+    const sizes = await links.evaluateAll(actions=>actions.map(b=>{
+      const r=b.getBoundingClientRect()
+      return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&b.scrollWidth<=b.clientWidth+1
+    }))
+    assert.deepEqual(sizes,[true,true])
+    if(height > width) assert.deepEqual(await links.allInnerTexts(),['Ver juntos','Descargar'])
+    await tap('.np-mobile-links .np-outside-duo')
+    await tap('.np-mobile-links .np-save')
+    assert.deepEqual(await p.evaluate(()=>shortcuts),['room','save'])
+    const shortcut = width>700?['.np-quality','priority']:width>=375&&width<height?['.np-rate','speed']:null
+    if(shortcut){
+      const [trigger,group] = shortcut
+      await tap(trigger)
+      const selected = p.locator('[data-group='+group+'] [aria-pressed=true]')
+      assert.ok(await selected.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return document.activeElement===button&&r.top>=q('.np-panel-head').getBoundingClientRect().bottom-1&&
+          r.bottom<=q('.np-panel').getBoundingClientRect().bottom+1
+      }),'Quick setting hidden at '+width+'×'+height)
+      await p.keyboard.press('Escape')
+      assert.ok(await p.locator(trigger).evaluate(button=>document.activeElement===button))
+    }
     await tap('.np-cast')
     assert.equal(await p.locator('.np-cast').getAttribute('aria-keyshortcuts'),null)
     const fits=await p.locator('.np-outputs').evaluate(box=>{
@@ -80,6 +125,13 @@ async function test(browser,width,height) {
     })
     const show = async()=>{
       await tap('.np-settings')
+      const fits = await p.locator('.np-panel').evaluate(el=>{
+        const r=el.getBoundingClientRect(),landscape=innerWidth>innerHeight
+        return r.top>=0&&r.bottom<=innerHeight-(landscape?21:0)+1&&
+          r.left>=(landscape?54:0)&&r.right<=innerWidth-(landscape?54:0)+1&&
+          (!landscape||el.querySelector('[data-group=priority]').getBoundingClientRect().bottom<=r.bottom)
+      })
+      assert.ok(fits,'Settings outside the usable area at '+width+'×'+height)
       await tap('.np-phone-timer summary')
       const layout = await p.locator('.np-phone-timer').evaluate(el=>{
         const buttons=[...el.querySelectorAll('button')]
@@ -110,6 +162,15 @@ async function test(browser,width,height) {
     await p.evaluate(()=>media().pause())
     for (let i=0;i<2;i++) await p.touchscreen.tap(Math.round(width*.84),Math.round(height*.46))
     assert.deepEqual(await p.evaluate(()=>[media().paused,media().currentTime]),[true,10])
+    await p.evaluate(()=>{
+      media().play()
+      q('.np-player').classList.add('np-idle')
+      media().dispatchEvent(new Event('waiting'))
+      tick(4700)
+    })
+    assert.equal(await p.locator('.np-player.np-idle').count(),0,'Long waits hid touch controls')
+    await tap('.np-forward')
+    await p.waitForFunction(()=>media().currentTime===20)
     assert.deepEqual(await p.evaluate(()=>errors),[])
     assert.deepEqual(failures,[])
     console.log('OK',width,height,'timer, recovery, cancellation, floating player and paused seeking')

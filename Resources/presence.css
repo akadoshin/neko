@@ -24,7 +24,7 @@
   .nsx-social .nsx-peerActions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0}
   .nsx-social .nsx-peerActions>button{min-height:44px;padding-inline:2px;gap:5px}
   .nsx-social .nlv-visibility{padding:9px;gap:8px}
-  .nlv-visibility>.nlv-value{max-width:36%}
+  .nlv-visibility>.nlv-value{flex-shrink:0;max-width:36%;overflow-wrap:normal;text-wrap:balance}
 }
 @media(hover:hover) and (pointer:fine){
   .nsx-social .nlv-visibility:hover{background-color:#332943;filter:brightness(1.12)}

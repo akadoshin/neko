@@ -24,7 +24,11 @@ struct PhoneDownloads:View {
                 if let proposal=controller.proposal {
                     Section(NekoLanguage.text("Save on this iPhone")) {
                         Text(name(proposal.clip)).bold()
-                        if visible(proposal.clip), let host=proposal.url.host {Text(host).font(.footnote).foregroundStyle(.secondary)}
+                        if visible(proposal.clip) {
+                            Text([proposal.clip.label,proposal.clip.height>0 ? "\(proposal.clip.height)p":"",proposal.url.host ?? ""]
+                                .filter{!$0.isEmpty}.joined(separator:" · ")).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Text(NekoLanguage.text("Only save authorized videos. Keep Neko open until the download finishes.")).font(.footnote).foregroundStyle(.secondary)
                         Button(NekoLanguage.text("Download video")) {controller.download()}
                         Button(NekoLanguage.text("Cancel"),role:.cancel) {controller.dismissProposal()}
                     }
@@ -36,7 +40,7 @@ struct PhoneDownloads:View {
                     Section(NekoLanguage.text("Transfers")) {
                         ForEach(shelf.jobs) {job in
                             VStack(alignment:.leading,spacing:10) {
-                                Text(name(job.clip)).bold()
+                                Text([name(job.clip),visible(job.clip) ? job.clip.label:""].filter{!$0.isEmpty}.joined(separator:" · ")).bold()
                                 if let fraction=job.progress {ProgressView(value:fraction)}
                                 else if job.state == .loading && !job.held {
                                     NekoLoading(NekoLanguage.text(job.url.isFileURL ? "Importing":"Downloading"),size:19)
@@ -63,7 +67,7 @@ struct PhoneDownloads:View {
                         VStack(alignment:.leading,spacing:10) {
                             Image(systemName:"square.and.arrow.down.on.square.fill").font(.largeTitle).foregroundStyle(Color.neko)
                             Text(NekoLanguage.text("Watch offline")).font(.title3.bold())
-                            Text(NekoLanguage.text("Save a compatible video from the player or import MP4, M4V and MOV files.")).foregroundStyle(.secondary)
+                            Text(NekoLanguage.text("Tap Download on a title or episode, or import an MP4, M4V or MOV file.")).foregroundStyle(.secondary)
                         }.padding(.vertical,10)
                     }
                     ForEach(shelf.clips) {clip in

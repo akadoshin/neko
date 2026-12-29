@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers'
 import {address} from './vault.mjs'
 import {json,method,readJSON} from './wire.mjs'
 import {infer,inputReserve,prepare} from './inference.mjs'
+import {withGoalVersion} from './goals.mjs'
 import {Ledger} from './ledger.mjs'
 import {periods,inferenceRoutes,limits,model} from './costs.mjs'
 import {countEvent} from './ops-events.mjs'
@@ -90,7 +91,7 @@ async function requestModel(ctx,env,user,prepared){
     }catch(e){code=e.code||'response';usage=e.usage}
     const retry=retryable.has(code)
     const choices=predictions.filter(c=>c.provider!==provider)
-    const malformed=prepared.task==='dialogue'&&code==='malformed'&&!!usage
+    const malformed=code==='malformed'&&!!usage
     const next=attempt===0&&(retry&&!usage||malformed)&&choices.length&&Date.now()-start<=5500?
       {user,choices,estimate,malformed}:null
     grant=await meter(env).finish(grant.ticket,usage||null,!!code,retry?(code==='denied'?600:60):0,next)
@@ -111,7 +112,7 @@ export class MikaRoom extends DurableObject{
   }
   async answer(user,hash,prepared){
     for(const [key,entry] of this.recent)if(entry.until<=now())this.recent.delete(key)
-    const reusable=prepared.task!=='dialogue'
+    const reusable=prepared.task!=='dialogue'&&!(prepared.task==='episode'&&prepared.fields.question)
     const hit=reusable&&this.recent.get(hash)
     const running=this.jobs.get(hash)
     // Cache hits and duplicate callers skip reserve. Explicit pauses and zero
@@ -164,7 +165,10 @@ export async function mika(request,env,ip,readOnly,ctx){
   if(!(await env.MIKA_BURST.limit({key:actor})).success)return response({error:'rate',retryAfter:60})
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return json({error:'invalid'},415)
   let prepared
-  try{prepared=prepare(await readJSON(request,16384))}
+  try{
+    const raw=await readJSON(request,16384)
+    prepared=prepare(withGoalVersion(raw,request.headers.get('X-Neko-Goal')))
+  }
   catch(e){
     // No task or prompt is trusted at this point. Count only the rejection.
     countEvent(ctx,env,'aiInvalid')

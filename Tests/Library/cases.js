@@ -161,8 +161,82 @@ async function checkOffline(){
 }
 
 const socialButton=label=>[...document.querySelectorAll('.nsx-social button')].find(b=>b.getAttribute('aria-label')===label)
+async function checkCollections(){
+  const title='Fin de semana'
+  const field='.nc-dialog[open] .nc-name',done='.nc-dialog[open] footer .nc-primary'
+  const setName=value=>{
+    q(field).value=value
+    q(field).dispatchEvent(new Event('input'))
+  }
+  const before=snapshots()
+  click('.nc-create')
+  setName('   ')
+  check('Blank list names cannot be submitted',q(done).disabled,true)
+  setName('  '+title+'  ')
+  const pickerSearch=q('.nc-dialog[open] .nc-search input')
+  pickerSearch.value='no matching title available'
+  pickerSearch.dispatchEvent(new Event('input'))
+  check('The list picker can be cleared without losing its name',!!q('.nc-entries .nc-explain'),true)
+  click('.nc-dialog[open] .nf-clear')
+  check('Clearing restores focus and the original name',[pickerSearch.value,document.activeElement===pickerSearch,q(field).value],['',true,'  '+title+'  '])
+  const first='.nc-dialog[open] .nc-entries .nc-option'
+  click(first)
+  click(done)
+  const current=()=>stored().collections
+  const group=current()[0]
+  check('Select an existing bookmark and create a named list in one step',
+    [group.name,group.keys.length,q('.nc-switcher').textContent,before.saved.length],[title,1,title,stored().saved.length])
+  const input=q('.nf-search input')
+  check('The count belongs to the current collection',q('.nf-byline span').textContent,'1 título')
+  input.value='no matching title available'
+  input.dispatchEvent(new Event('input'))
+  check('Filter count is visible and scoped to this list',q('.nf-byline span').textContent,'0 de 1 título')
+  click('.nf-search .nf-clear')
+  check('Clearing a filter keeps the selected collection and restores the count',
+    [input.value,document.activeElement===input,q('.nf-byline span').textContent,q('.nc-switcher').textContent],['',true,'1 título',title])
+  click('.nc-create')
+  setName('FIN DE SEMANA')
+  check('A duplicate list name offers feedback',[q(done).disabled,q(field).getAttribute('aria-invalid')],[true,'true'])
+  nekoCommand('back')
+  click('.nc-group>.nc-action:last-child')
+  setName('Viernes')
+  click(done)
+  check('Rename preserves membership and identity',current(),[{...group,name:'Viernes'}])
+  click('.nc-switcher')
+  click('.nc-dialog[open] .nc-option')
+  check('All saved titles are available again',q('.nc-switcher').textContent,'Todo lo guardado')
+  click('.tile:has(.hit[data-slug=anilist-1]) .nc-organize')
+  click('.nc-dialog[open] footer .nc-action')
+  check('Removing a grouped title requires confirmation',!!q('.nc-dialog[open] .nc-danger'),true)
+  nekoCommand('back')
+  check('Cancel preserves the list and favorites',[current()[0].keys,snapshots()],[group.keys,before])
+  click('.nc-switcher')
+  click('.nc-dialog[open] .nc-option:nth-child(2)')
+  click('.nc-group>.nc-action:last-child')
+  click('.nc-dialog[open] footer .nc-action')
+  click('.nc-dialog[open] .nc-danger')
+  check('Delete only removes the group, never the saved titles or progress',[current(),snapshots()],[[],before])
+  click('.nc-create')
+  setName('Noche de cine')
+  click(done)
+  check('Creating an empty list reveals Add titles without a covering toast',
+    [!!q('#nc-confirmation'),!!q('#notice.visible'),q('.favorites .status button')?.textContent], [true,false,'Añadir títulos'])
+  check('An empty collection puts its own action before secondary library tools',
+    !!q('.favorites .status + .nc-commands .nc-create.nc-action'),true)
+  click('.favorites .status button')
+  check('Add titles edits the new collection',q(field).value,'Noche de cine')
+  click('.nc-dialog[open] footer .nc-action')
+  click('.nc-dialog[open] .nc-danger')
+  click('.nc-shared')
+  check('Shared list action opens the corresponding social tab',socialButton('Listas')?.getAttribute('aria-pressed'),'true')
+  socialButton('Cerrar').click()
+  await wait()
+}
 async function checkUnlinkedFriends(){
   const start=messages.length
+  check('Friends is a visible named primary destination',q('#bar nav [data-social-open] span')?.textContent,'Amigos')
+  click('.nav-downloads')
+  check('Downloads opens from Home without starting a player',messages.at(-1).action,'downloads')
   click('[data-social-open]')
   check('A separate installation can open Friends before linking a profile',
     [nekoTogether.isOpen(),socialButton('Amigos')?.getAttribute('aria-pressed'),!!socialButton('Conectar mi perfil'),
@@ -398,6 +472,33 @@ try{
   await wait()
   nekoCommand('back')
   await checkOffline()
+  const book=globalThis.profileBook
+  globalThis.profileBook={active:'recovering'}
+  const recovered=(changes={})=>window.dispatchEvent(new CustomEvent('neko-recovered',{detail:{
+    profileId:'recovering',source:'jk',slug:'tercera',number:'3',seconds:337,duration:600,...changes
+  }}))
+  const recoverButton=()=>q('#notice.visible .nc-now')
+  recovered({profileId:'other'})
+  recovered({source:'hl'})
+  recovered({seconds:Infinity})
+  recovered({slug:'../other'})
+  check('Only this profile can recover a valid public position',!!recoverButton(),false)
+  recovered()
+  check('A restored shell offers a choice without autoplay',[!!played,recoverButton()?.textContent],[false,'Reanudar'])
+  globalThis.profileBook.active='other'
+  recoverButton()?.click()
+  check('Switching profiles revokes a pending resume',!!played,false)
+  globalThis.profileBook.active='recovering'
+  recovered()
+  recoverButton()?.click()
+  await wait()
+  check('Resume uses the interrupted episode and latest pulse, ahead of disk history',
+    [played?.item.slug,played?.item.number,played?.api.resume(played.item)],['tercera','3',337])
+  recovered()
+  check('An old recovery cannot interrupt playback',!!recoverButton(),false)
+  nekoCommand('back')
+  globalThis.profileBook=book
+  await wait()
   click('.resumeZone .hit[data-slug=tercera]')
   check('Resume supplies the saved position',played.api.resume(played.item),331)
   const control=played.api
@@ -412,6 +513,7 @@ try{
   check('Neko bridge requests the floating player',messages.at(-1).action,'mini')
   control.pulse({seconds:331,duration:600,speed:1,mode:'media',paused:false})
   const now=messages.at(-1)
+  check('Eligible solo playback offers recovery',now.value.canRecover,true)
   control.cast()
   check('Screen picker requests exclude video data',[messages.at(-1).action,messages.at(-1).value],['cast',''])
   control.airplay(true,true)
@@ -471,6 +573,7 @@ try{
 
   await checkDuoInvitations()
   nekoCommand('saved')
+  await checkCollections()
   const copy={id:'test',source:'jk',slug:'serie',number:'3'}
   nekoOffline({kind:'index',items:[copy,null,{...copy,id:''},{...copy,slug:'../video'},{...copy,number:3}],prefer:false})
   check('My List counts valid index entries only',q('.nf-downloads strong')?.textContent,'Descargas · 1')
@@ -546,7 +649,7 @@ try{
   check('Search finds E22 among 18 episodes',q('.chapter.jumped')?.dataset.number,'22')
   entered('.ep-search','17')
   await wait()
-  check('Search rejects absent numbers',q('#notice').textContent.includes('no aparece'),true)
+  check('Search rejects absent numbers next to the input',[q('.ep-error').textContent.includes('no aparece'),q('.ep-search').getAttribute('aria-invalid'),q('.chapter.jumped')?.dataset.number],[true,'true','22'])
   nekoCommand('back')
   submit('https://jkanime.net/lenta/2/')
   press('#query','Escape')
@@ -780,6 +883,9 @@ try{
   check('External series use their own Crunchyroll addresses',officialVisits().at(-1),['provider',remoteURL])
   check('Links never create watched episodes, saved entries or local playback',[snapshots(),!!played],[beforeRemote,false])
   click('.sheet .save')
+  check('The list picker waits for confirmation and keeps private saves separate from sharing',
+    [!!q('.nc-dialog[open]'),!!q('.nc-dialog .nc-share'),snapshots()],[true,false,beforeRemote])
+  click('.nc-dialog[open] .nc-primary')
   const externalBookmark=stored().saved.find(row=>row.title===remoteTitle)
   check('My List accepts series without local episodes',externalBookmark?.source,'official')
   nekoCommand('back')

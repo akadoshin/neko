@@ -297,10 +297,15 @@ socialTest('Collaborative list revisions protect concurrent votes, ordering, pri
   await connect(a,b)
   const left=(op,fields={},status)=>a.call(op,{peer:b.id,...fields},status)
   const right=(op,fields={},status)=>b.call(op,{peer:a.id,...fields},status)
+  assert.equal((await a.call()).contacts[0].listSize,0)
   await left('add',{item:{...title,privateVideo:true}},400)
   await left('add',{item:{...title,adult:true}},400)
   await left('add',{item:{...title,source:'ht'}},400)
   const first=await left('add',{item:title})
+  const unpinned=(await b.call()).contacts[0]
+  assert.equal(unpinned.listSize,1)
+  assert.deepEqual(unpinned.preview,[])
+  assert.equal(unpinned.hasArchive,false)
   const key=first.items[0].key
   const alternate=await right('add',{item:{...title,source:'av',slug:'alternate'}})
   assert.equal(alternate.items.length,1)
@@ -318,6 +323,7 @@ socialTest('Collaborative list revisions protect concurrent votes, ordering, pri
   const second=await left('add',{item:{...title,source:'av',slug:'movie',presentation:'film'}})
   assert.equal(second.items.length,2)
   const last=second.items[1].key
+  assert.equal((await b.call()).contacts[0].listSize,2)
   await right('move',{key:last,before:key,revision:1},409)
   const change={key:last,before:key,revision:second.revision}
   const writes=await Promise.all([right('move',change,null),left('move',change,null)])
@@ -326,7 +332,11 @@ socialTest('Collaborative list revisions protect concurrent votes, ordering, pri
   assert.equal(moved.items[0].key,last)
   const archive=await left('archive',{key:last,value:true})
   assert(archive.items[0].archived)
+  assert.equal((await b.call()).contacts[0].listSize,1)
   await left('drop',{key})
+  const archived=(await a.call()).contacts[0]
+  assert.equal(archived.listSize,0)
+  assert.equal(archived.hasArchive,true)
   await right('reserve',{key,value:false},409)
   const retry=await right('add',{item:title})
   assert.notEqual(retry.items[1].key,key)
@@ -338,6 +348,8 @@ socialTest('Collaborative list revisions protect concurrent votes, ordering, pri
   assert.deepEqual((await right('list')).items,[])
   assert.equal((await a.call()).contacts[0].pinned,false)
   assert.equal((await b.call()).contacts[0].pinned,false)
+  assert.equal((await b.call()).contacts[0].listSize,0)
+  assert.equal((await b.call()).contacts[0].hasArchive,false)
   await left('block')
   await right('list',{},403)
   await b.call('request',{code:(await a.call('code')).code},400)
@@ -366,6 +378,7 @@ socialTest('Catalog sparks are private until both profiles agree, and reset with
   const chosen=await left('spark',pick)
   assert.deepEqual(chosen.items,[])
   assert.equal(chosen.privateChange,undefined)
+  assert.equal((await b.call()).contacts[0].listSize,0)
   assert.deepEqual(chosen.sparks,[{source:'jk',slug:'test-story',title:'Horizon',year:'2026',
     presentation:'series',genres:['Adventure','Fantasy'],id:'123'}])
   const updated=await a.call()

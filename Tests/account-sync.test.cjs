@@ -1,6 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 require('../Resources/taste.js')
 require('../Resources/explore.js')
+require('../Resources/library.js')
 require('../Resources/account.js')
 const A=globalThis.NekoAccount
 const show=slug=>({slug,title:'Título '+slug,genres:['Acción','Drama'],source:'jk'})
@@ -127,6 +128,44 @@ async function device(state,remote,config={}){
   await tick()
   return {account,env,calls,get base(){return base},fire:async()=>{timer?.();await tick()}}
 }
+test('Two linked devices merge an offline list rename and independent edits without another upload at rest',async()=>{
+  const initial=NekoLibrary.collections.create('Weekend')
+  initial.keys=['jk:a','jk:b']
+  const mac=local({saved:[show('a'),show('b')],collections:[initial],pocketCurrency:'COP'})
+  const phone=local({collections:[]}),remote={rev:0,value:null}
+  const a=await device(mac,remote),b=await device(phone,remote)
+  await a.fire()
+  await b.fire()
+  assert.deepEqual(phone.collections,mac.collections)
+  assert.equal(remote.rev,1)
+  mac.collections[0].name='Monday'
+  mac.collections[0].keys.shift()
+  mac.saved.push(show('c'))
+  mac.collections[0].keys.push('jk:c')
+  a.account.changed()
+  phone.saved.push(show('d'))
+  phone.collections[0].keys.push('jk:d')
+  b.account.changed()
+  await b.fire()
+  await a.fire()
+  await b.account.run('sync')
+  assert.deepEqual(phone.collections,mac.collections)
+  assert.equal(phone.collections[0].name,'Monday')
+  assert.deepEqual(phone.collections[0].keys.slice().sort(),['jk:b','jk:c','jk:d'])
+  assert.equal(remote.rev,3)
+  await a.account.run('sync')
+  await b.account.run('sync')
+  assert.equal(remote.rev,3)
+  phone.collections=[]
+  b.account.changed()
+  await b.fire()
+  await a.account.run('sync')
+  assert.deepEqual(mac.collections,[])
+  assert.deepEqual(mac.saved.map(id).sort(),['a','b','c','d'])
+  assert.equal(remote.rev,4)
+  a.account.stop()
+  b.account.stop()
+})
 test('Locked startup keeps the link and local edits, and resumes sync only after an explicit successful unlock',async()=>{
   const state=local(),remote={rev:0,value:null}
   const denial={ok:false,code:'locked',message:'Keychain access paused'}

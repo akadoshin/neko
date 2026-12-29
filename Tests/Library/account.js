@@ -33,12 +33,17 @@ async function runAll(){
   optIn()
   await wait()
   check('Returning to a connected profile does not fetch a quota',quota()==='idle'&&!count('usage')&&!q('.ns-sync-paused'))
+  const devices=q('.ns-cover .ns-account-link')
+  check('Account and devices is visible on the active profile when synchronization resumes',
+    devices?.offsetWidth>0&&devices.getAttribute('aria-label')===devices.textContent)
   access.locked=access.denied=true
   lookup()
   lookup()
   await wait()
   check('A locked quota check requests no interactive access or duplicate reads',
     quota()==='locked'&&count('usage')===1&&count('unlock')===2&&q('.ns-sync-paused'))
+  check('Pausing sync updates the same control without losing the account destination',
+    devices===q('.ns-sync-paused')&&devices.getAttribute('aria-label')===devices.textContent)
   lookup()
   await wait()
   check('Declining from the quota panel does not retry or erase the linked profile',

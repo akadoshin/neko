@@ -1,4 +1,4 @@
-# Neko 10.22.1 for Mac
+# Neko 10.23.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 
@@ -36,6 +36,7 @@ Each approved device has access to the entire account, including profiles you le
 
 ## Playback and profile safeguards
 
+- **If the player closes unexpectedly**, Neko can reopen Home and offer **Resume** for a public episode you watched on your own with history enabled. If you were watching together, rejoin the room manually. After another interruption within two minutes, use **Retry** and choose an episode from Continue Watching.
 - **Progress by profile.** Neko keeps the 200 most recent records and compacts older entries by sharing metadata within each edition. When resuming, it looks up the episode number and verifies the title's identity. If a profile's library reaches 6,000,000 bytes, Neko warns you and keeps the last valid copy. Avoid saving with an older version, which recognizes only the recent records. This change cannot recover entries discarded before the update.
 - **Clear progress** includes activity from personal files even if you've never streamed an episode. Videos and favorites stay in place. Each profile owns its files and indexes.
 - **Switching streams.** If a source fails while an episode is paused, the player tries to preserve the position and pause state when switching to another copy. The channel viewer does the same when it can control the episode.
@@ -44,9 +45,11 @@ Each approved device has access to the entire account, including profiles you le
 
 ## Downloads and personal files
 
+Select **Download** on a title page to save the movie or the episode indicated on the button. For a different episode, click its download arrow. This checks for a compatible direct file without opening the player or marking the episode as watched. Confirm the proposed download or cancel the check by pressing the button again.
+
 In the player, press **⌥⌘S** or choose **Settings → Download for offline viewing**. A download arrow also appears in the top bar when available. Check the title and the copy you're watching before confirming. Neko saves the file as supplied by the source. External tracks and subtitle overlays may be missing.
 
-Open **My List → Downloads** or press **⌘⇧D** to see videos saved by the active profile. My List keeps your favorites separately.
+Open the download arrow next to Mika, choose **My List → Downloads** or press **⌘⇧D** to see videos saved by the active profile. My List keeps your favorites separately.
 
 - **Import** copies your own MP4, M4V and MOV files. **From link** accepts a direct HTTPS URL for a video you're authorized to download. **Save As…** exports a copy to a folder you choose. Deleting the download leaves the imported original and exported copies untouched.
 - Each profile can queue 25 jobs, with one transfer active at a time. Keep the app open until the queue finishes. You can close the panel and keep watching. Pausing a transfer keeps the connection open for as long as the server allows. Retrying starts from scratch. Quitting Neko discards pending jobs and their links.
@@ -84,7 +87,7 @@ For someone nearby, select **Phone remote** in the cast controls or menu bar. Sh
 
 ## Watch Together
 
-Click the two cats on Home to open **Friends & Watch Together**. In the player, the same control opens **Watch together** first. You can switch to **Friends** without closing the player.
+Click **Friends** beside **My List** to find contacts, shared lists, rooms and activity. In the player, the same control opens **Watch together** first. You can switch to **Friends** without closing the player.
 
 Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
@@ -142,6 +145,10 @@ The **Playback** menu controls the Mac accessories. While watching, press **⌘�
 Control tests are in `Tests/Desk/run.sh`, `Tests/Playback/run.sh` and `Tests/Channels/run.sh`. The `Tests/Window/run.sh` harness uses FFmpeg with libx264 to create a temporary synthetic video and check that it keeps playing while you resize the window. Tests avoid real profiles and providers.
 
 ## Getting around Neko
+
+Open **My List → Create list** to organize your saved titles. Select the current list name to switch lists, then choose **Edit list** to rename it, change the selection or delete it. A title can belong to several lists. Removing a title from My List will also remove it from your personal lists after confirmation.
+
+**Shared lists** opens your shared space with each friend. Saving to a personal list never sends a title to a friend. To share a single title from its details, choose **Send title**.
 
 **My List** includes search within the profile, sorting by title or year, and filters for movies, in-progress titles and titles you haven't started. Progress categories depend on the history you choose to keep. To show everything again, select All and clear the search text. Escape clears an active field. Arrow keys move through cover rows. Home and End take you to either end.
 

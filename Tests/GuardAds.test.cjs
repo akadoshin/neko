@@ -54,9 +54,24 @@ function frame({crossOrigin=false,main=false}={}){
   remote.runInNewContext(scope)
   return {Video,Audio:Media,gate:scope.NekoFrameGate,attrs,
     dispatch:(key,target)=>events[key]?.forEach(handler=>handler({target})),
+    batch:records=>observers.forEach(fn=>fn(records)),
     insert:node=>observers.forEach(fn=>fn([{type:'childList',addedNodes:[node],target:document}])),
     update:(target,attributeName)=>observers.forEach(fn=>fn([{type:'attributes',target,attributeName}]))}
 }
+
+test('A burst of DOM changes inspects each video once and catches the next source immediately',()=>{
+  const f=frame(),video=new f.Video()
+  let checks=0
+  video.closest=()=>{checks++;return null}
+  assert(f.gate.allow(video))
+  checks=0
+  f.batch(Array.from({length:200},()=>({type:'attributes',target:video,attributeName:'style'})))
+  assert.equal(checks,1)
+  video.src='https://cdn.invalid/ads/ad.mp4'
+  f.update(video,'src')
+  silent(video)
+  assert(!f.gate.allow(video))
+})
 
 function silent(media,paused=true){
   assert.equal(media.muted,true)

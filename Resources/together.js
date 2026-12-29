@@ -303,13 +303,24 @@
       else if(seconds>0)api.sync({seconds,paused:false,speed:1,force:true})
       return same(env.playing(),item)
     }
-    async function sofa(item,id,seconds=0){
+    async function sofa(item,id,seconds=0,approval=null){
       const p=local().find(r=>r.id===id)
       if(!p||seat||paired||peer||watch.active()||!allowed(item))return
-      const consent=await choose(p.name,t('¿Quieres guardar el avance de esta sesión en tu perfil?','Save your progress for this session to your profile?'),
+      const preview=approval?item.title+(item.presentation==='film'||item.presentation==='single'?'':t(' · Episodio ',' · Episode ')+item.number)+' · '+approval.summary+'. ':''
+      const consent=await choose(p.name,preview+t('¿Quieres guardar el avance de esta sesión en tu perfil?','Save your progress for this session to your profile?'),
         [['save',t('Guardar mi avance','Save my progress'),'bookmark'],['visit',t('Solo acompañar','Just watch'),'cinema']],p)
       if(!consent||!current())return
-      if(!await play(item,seconds)){notice(t('No se pudo abrir el episodio.','Could not open this episode.'));return}
+      if(!approval)globalThis.NekoMikaWatch?.clear()
+      if(approval&&(!await approval.ready()||!globalThis.NekoMikaWatch?.start(approval.plan,'local:'+id))){
+        notice(t('El plan cambió. Revísalo de nuevo.','The plan changed. Review it again.'))
+        return
+      }
+      if(!await play(item,seconds,!!approval)){
+        if(approval)globalThis.NekoMikaWatch?.clear()
+        notice(t('No se pudo abrir el episodio.','Could not open this episode.'))
+        return
+      }
+      if(!current()||!local().some(row=>row.id===id))return
       seat={id,name:p.name,save:consent==='save'}
       refresh()
       publish()
@@ -325,6 +336,7 @@
       flush()
       lastShared=null
       if(!switching){
+        if(seat)globalThis.NekoMikaWatch?.clear()
         seat=null
         if(watch.active()){
           if(browse&&watch.browse())return
@@ -349,6 +361,7 @@
         peer=e.id||''
         if(!peer)accepted=null
       }else if(e.kind==='room'){
+        if(paired!==!!e.paired)globalThis.NekoMikaWatch?.clear()
         if(paired&&!e.paired||seat&&e.paired)flush()
         else if(paired&&e.holding===false)track?.cut()
         paired=e.paired===true
@@ -391,7 +404,11 @@
         !seat&&!peer&&!paired&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
       publish(visible?{item,canAsk:true,seconds:sample.seconds}:null)
       if(!seat&&!(paired&&env.holding())){track?.cut();return}
-      if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;refresh();return}
+      if(!allowed(item)||!same(item,sample)||sample.privateVideo){
+        flush()
+        if(seat)globalThis.NekoMikaWatch?.clear()
+        seat=null;refresh();return
+      }
       if(trackItem&&(!same(trackItem,item)||recording!==!!state.remember))flush()
       if(!state.remember&&!seat?.save)return
       if(!track){
@@ -437,7 +454,7 @@
           [['reminders',t('Avisos de sueño','Sleep check-ins'),'duoSleepy'],
             ['end',t('Terminar sesión juntos','End shared session'),'viewers']],local().find(p=>p.id===guest.id))
         if(choice==='reminders'&&seat===guest)checkIn.settings()
-        if(choice==='end'&&seat===guest){flush();seat=null;refresh();notice(t('Sesión finalizada','Session ended'))}
+        if(choice==='end'&&seat===guest){flush();globalThis.NekoMikaWatch?.clear();seat=null;refresh();notice(t('Sesión finalizada','Session ended'))}
         return
       }
       if(paired||peer)return env.native()
@@ -476,7 +493,7 @@
     },progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
       outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
-      state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code}={})=>{
+      state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code,returnTo}={})=>{
         const panel=env.settings()
         if(panel&&account){
           const resume=()=>{
@@ -484,6 +501,7 @@
             release()
             panel.close()
             if(code)friendCode(code)
+            else if(returnTo)returnTo()
             else social.open(null,{tab:'people'})
           }
           let unsubscribe
@@ -491,7 +509,7 @@
           panel.addEventListener('close',release,{once:true})
           unsubscribe=account.subscribe(()=>queueMicrotask(resume))
         }
-      },watch:()=>watch,social:()=>social,
+      },watch:()=>watch,social:()=>social,resumeRoom:open,
       bookmark:id=>state.remember&&state.sharedBookmarks?.find(r=>r.profile===id&&allowed(r.item)),
       canUndo:()=>!!(state.remember&&state.sharedProgress?.length&&!track&&!watch.active()),
       undoLast:async()=>{
@@ -509,6 +527,7 @@
     account?.subscribe(s=>{
       const paused=locked
       locked=!!(s.linked&&s.locked)
+      if(locked&&!paused||linked&&!s.linked)globalThis.NekoMikaWatch?.clear()
       if(linked===!!s.linked){
         if(paused!==locked)social.refresh()
         return
@@ -527,10 +546,14 @@
       if(document.hidden){track?.cut();if(!globalThis.nekoTVSession)checkIn.suspend()}
     })
     return {open,ending,following:()=>nativeFollow,guest:()=>nativeShared&&!nativeFollow,change:watch.change,
+      mikaPeers:social.mikaPeers,mikaPicks:social.mikaPicks,mikaInvite:social.mikaInvite,
+      mikaSave:social.mikaSave,mikaHost:watch.host,
       canQueue:item=>!!(current()&&env.allowed(item)),
       queue:async item=>!!(current()&&env.allowed(item)&&(await send('queueForTV',{
         title:item.title,source:item.source||'jk',slug:item.slug})).ok),
-      checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
+      checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),
+      rooms:(item=null)=>seat||paired||peer||watch.active()?open():social.open(item,{tab:'rooms'}),
+      lists:(item=null)=>social.open(item,{tab:'lists'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
         const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
         accepted=null

@@ -1,0 +1,39 @@
+.nmt-dialog .nc-body {padding-top:14px;padding-bottom:16px}
+.nmt-dialog .nc-body p {font-size:14px;line-height:1.45;margin:0;overflow-wrap:anywhere;color:#c5c4cd}
+.nmt-dialog .nmt-title {display:block;font-size:18px;line-height:1.26;margin:0 0 8px;overflow-wrap:anywhere}
+.nmt-dialog :is(.nmt-control,.nmt-add,.nmt-controls) {display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.nmt-dialog .nmt-control {position:relative;justify-content:space-between;min-height:48px;font-size:15px;line-height:1.3}
+.nmt-dialog .nmt-control span {min-width:96px;flex:1;overflow-wrap:anywhere}
+.nmt-dialog .nmt-control :is(select,input) {font:inherit;font-size:16px;max-width:100%;border:1px solid #ffffff28;
+  border-radius:7px;color:var(--paper);background:#242530;min-height:42px;padding:4px 9px}
+.nmt-dialog .nmt-control input {width:134px;font-variant-numeric:tabular-nums}
+.nmt-dialog .nmt-control select {appearance:none;min-width:134px;padding-right:33px;cursor:pointer}
+.nmt-dialog .nmt-control>.glyph {position:absolute;right:10px;bottom:16px;pointer-events:none;color:var(--nf-light)}
+.nmt-dialog .nmt-error {padding:6px var(--nc-space);color:#ff99a5;font-size:14px;line-height:1.35}
+.nmt-dialog .nmt-control input:invalid {border-color:#ff999c}
+.nmt-dialog .nmt-control :is(select,input):focus {outline:2px solid var(--accent);outline-offset:1px}
+.nmt-dialog .nmt-genres summary {color:var(--nf-light);padding:12px 0;cursor:pointer;min-height:44px}
+.nmt-dialog .nc-body p.nmt-summary {color:var(--paper);font-weight:680;margin-top:6px}
+.nmt-dialog .nc-body p.nmt-origin {font-size:13px;margin-top:8px}
+.nmt-dialog .nc-body p.nmt-help {margin-bottom:12px}
+.nmt-dialog :is(.nmt-add,.nmt-controls) button {min-height:44px;white-space:normal;text-align:left;height:auto;padding:2px 0}
+.nmt-dialog .nmt-add {margin:4px 0 10px;display:grid;grid-template-columns:1fr 1fr}
+.nmt-dialog .nmt-add button {justify-content:flex-start}
+.nmt-dialog .nmt-add button:last-child {grid-column:1/-1}
+.nmt-dialog .nmt-row {padding:12px 0 0;border-top:1px solid #ffffff19}
+.nmt-dialog .nmt-row strong {font-size:16px;line-height:1.25}
+.nmt-dialog .nmt-row small {display:block;color:var(--nf-light);font-size:13px;margin-top:3px}
+.nmt-dialog .nmt-controls .nmt-danger {color:#ff99a5}
+.nmt-dialog .nmt-controls {gap:2px 12px;margin:3px 0}
+.nmt-dialog .nmt-controls button {font-size:13px;gap:5px}
+.nmt-dialog .nmt-controls button:last-child {margin-left:auto}
+.nmt-dialog button:disabled {opacity:.56}
+.nmt-dialog.nmt-short {max-height:calc(var(--nc-height) - 12px);overflow:auto}
+.nmt-dialog.nmt-short .nc-body {flex:none;overflow:visible}
+@media(max-width:365px),(max-height:430px){
+  .nmt-dialog .nmt-control {font-size:14px}
+  .nmt-dialog .nmt-control :is(select,input) {min-height:44px}
+  .nmt-dialog header h2 {font-size:19px;overflow-wrap:anywhere}
+  .nmt-dialog :is(header,footer) {padding-block:6px;gap:7px}
+}
+@media(max-width:365px){.nmt-dialog .nmt-add {grid-template-columns:1fr}}

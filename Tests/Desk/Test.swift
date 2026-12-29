@@ -103,7 +103,69 @@ enum Checks {
         check(PlaybackDesk.Item(["title":String(repeating:"x",count:1025)])==nil,"Text limit on the bar")
         let corrupt=PlaybackDesk.Item(["title":"Ejemplo","seconds":Double.nan,"speed":-22,"duration":Double.infinity])
         check(corrupt?.seconds==0 && corrupt?.duration==0 && corrupt?.speed==1,"Ignore Invalid Times")
+        try await checkRecovery(b, item:test)
         print("Panel tests passed",total)
+    }
+
+    static func checkRecovery(_ b:Browser, item:[String:Any]) async throws {
+        func script(_ body:String) async throws -> Any? {
+            try await b.view.callAsyncJavaScript(body,arguments:[:],in:nil,contentWorld:b.world)
+        }
+        func awaitReady() async throws {
+            for _ in 0..<80 where !b.ready && b.error==nil {try await settle()}
+            check(b.ready && !b.watching && b.error==nil,"Fresh shell ready without autoplay")
+        }
+        let episode = item.merging(["source":"jk","slug":"public-show","number":"7","privateVideo":false,
+                                    "canRecover":true,"url":"https://invalid.example/secret"]) { _, new in new }
+        let profile = b.libraryProfile
+        let oldSession = try await script("return nekoSession") as? String ?? ""
+        b.handle("persist",value:#"{"remember":true,"history":[{"seconds":350}],"saved":[]}"#)
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:episode)
+        var seeking=episode
+        seeking["seconds"]=900
+        seeking["seeking"]=true
+        b.handle("pulse",value:seeking)
+        b.setSleep(15)
+        var reset = false
+        b.onDuo = { action,_ in if action == "reset" {reset=true} }
+        b.webViewWebContentProcessDidTerminate(b.view)
+        check(!b.ready && !b.watching && b.desk.current==nil && b.desk.sleep==0 && reset,"Loss tears down native playback and room")
+        check(!oldSession.isEmpty && !b.accepts(["session":oldSession,"profileID":profile]),"Lost document credentials retired")
+        try await awaitReady()
+        let restored = try await script("return initialState.history[0].seconds")
+        check(restored as? Int == 350,"Reload preserves the last persisted progress")
+        let hints = try await script("return recovered") as? [[String:Any]] ?? []
+        check(hints.count==1 && hints[0].count==6 && hints[0]["profileId"] as? String==profile &&
+              hints[0]["slug"] as? String=="public-show" && hints[0]["seconds"] as? Int==356 &&
+              hints[0]["duration"] as? Int==1461 && hints[0]["source"] as? String=="jk" &&
+              hints[0]["number"] as? String=="7","In-flight seek only offers the last settled position of the same public episode")
+        b.webViewWebContentProcessDidTerminate(b.view)
+        try await settle()
+        check(!b.ready && b.error != nil,"Rapid second loss requires explicit retry")
+        b.start(force:true)
+        try await awaitReady()
+        let retry = try await script("return recovered.length")
+        check(retry as? Int==0,"A manual retry never replays an old recovery offer")
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:episode)
+        var hidden=seeking
+        hidden["privateVideo"]=true
+        b.handle("pulse",value:hidden)
+        b.webViewWebContentProcessDidTerminate(b.view)
+        try await awaitReady()
+        let count = try await script("return recovered.length")
+        check(count as? Int==0,"A private pulse clears the previous public offer")
+        b.start(force:true)
+        try await awaitReady()
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:episode)
+        seeking["number"]="8"
+        b.handle("pulse",value:seeking)
+        b.webViewWebContentProcessDidTerminate(b.view)
+        try await awaitReady()
+        let changed = try await script("return recovered.length")
+        check(changed as? Int==0,"A different episode cannot inherit a pending seek checkpoint")
     }
     static func main(){
         let app=NSApplication.shared

@@ -58,7 +58,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","detailDownload","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -150,11 +150,16 @@ extension ExploreModel: CatalogPlanner {}
                     Task {await Knowledge.shared.releaseVectors();replyHandler("{}",nil)}
                     return
                 }
-                guard !browser.watching, input.utf8.count<=60000 else { replyHandler("{}",nil);return }
+                let player=browser.watching
+                guard input.utf8.count<=60000, !player || browser.canCheckEpisode(input) else {replyHandler("{}",nil);return}
                 Task {
-                    guard browser.ready,!browser.watching,browser.accepts(object) else {replyHandler("{}",nil);return}
+                    @MainActor func current() -> Bool {
+                        browser.ready && browser.watching==player && browser.accepts(object) &&
+                            (!player || browser.canCheckEpisode(input))
+                    }
+                    guard current() else {replyHandler("{}",nil);return}
                     let response=try? await Knowledge.shared.handle(input)
-                    guard browser.ready,!browser.watching,browser.accepts(object) else {replyHandler("{}",nil);return}
+                    guard current() else {replyHandler("{}",nil);return}
                     replyHandler(response ?? "{}",nil)
                 }
             } else if message.name == "secondOpinion" {
@@ -448,6 +453,7 @@ extension ExploreModel: CatalogPlanner {}
             arguments:["stamp":session,"packet":info],in:nil,in:world,completionHandler:nil)
     }
     private func resetPlayback(clearResume:Bool=false) {
+        playbackCheckpoint = nil
         onDisplay?(.stop)
         offline.revoke()
         onOffline?("stopped",nil)
@@ -521,6 +527,7 @@ extension ExploreModel: CatalogPlanner {}
         planningAllowed = allowed
         homeLearning = learning
         homeRemember = remember
+        if !remember { playbackCheckpoint = nil; pendingRecovery = nil }
     }
     #if !CHECKS
     fileprivate let usage: UsageMeter
@@ -653,13 +660,30 @@ extension ExploreModel: CatalogPlanner {}
         return result
     }
     #endif
+    // During playback only a single, local edition check may reach the index.
+    // Keep embeddings, recommendations and broad searches suspended.
+    fileprivate func canCheckEpisode(_ input:String) -> Bool {
+        guard activeChannel==nil,externalAllowed,homeRemember,ratingsOnline,input.utf8.count<=2048,
+              let fields=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
+              fields.count==5,fields["op"] as? String=="facts",fields["metric"] as? String=="year",
+              fields["format"] as? String=="series",fields["origin"] as? String=="all",
+              let names=fields["names"] as? [String],names.count==1,(1...180).contains(names[0].utf16.count)
+        else {return false}
+        return true
+    }
     #if !CHECKS && !OPINION_TESTS
     fileprivate func requestMika(_ input:String,stamp:[String:Any]) async -> String {
         guard let window=view.window else {return "{}"}
+        let player=watching
+        if player {
+            guard homeRemember,ratingsOnline,input.utf8.count<=4096,
+                  let request=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any],
+                  request["mode"] as? String=="recap" else {return "{}"}
+        }
         let generation=SecondOpinion.generation
         func current() -> Bool {
             !Task.isCancelled && generation==SecondOpinion.generation && view.window===window &&
-              ready && externalAllowed && !watching && activeChannel==nil && accepts(stamp)
+              ready && externalAllowed && watching==player && activeChannel==nil && accepts(stamp)
         }
         guard current() else {return "{}"}
         let answer=await SecondOpinion.managed(input,profile:profiles.id,account:account,allowRecap:homeRemember && ratingsOnline)
@@ -705,9 +729,44 @@ extension ExploreModel: CatalogPlanner {}
     private var booting = false
     private var startupNavigation: WKNavigation?
     private var startupTimer: Task<Void, Never>?
+    private var lastRecovery: ContinuousClock.Instant?
+    private var playbackCheckpoint: PlaybackCheckpoint?
+    private var pendingRecovery: PlaybackCheckpoint?
+
+    // Only a public episode identifier and position can cross document lifetimes.
+    // Never retain a media URL, the original pulse, a title or room credentials.
+    private struct PlaybackCheckpoint {
+        let profileID: String
+        let packet: [String:Any]
+
+        init?(_ value: Any?, item: PlaybackDesk.Item?, profileID: String, previous: PlaybackCheckpoint?) {
+            guard let item, item.mode == "media", item.seconds >= 2, item.seconds < item.duration,
+                  let pulse = value as? [String:Any], pulse["canRecover"] as? Bool == true,
+                  pulse["privateVideo"] as? Bool == false,
+                  let source = pulse["source"] as? String, ["jk","av","tio"].contains(source),
+                  let slug = pulse["slug"] as? String, slug.utf8.count <= 180,
+                  slug.range(of:#"\A[A-Za-z0-9_.-]+\z"#,options:.regularExpression) != nil,
+                  slug.range(of:"[a-zA-Z0-9]",options:.regularExpression) != nil,
+                  let number = pulse["number"] as? String,
+                  number.range(of:#"\A[0-9]{1,6}(\.[0-9]{1,3})?\z"#,options:.regularExpression) != nil else { return nil }
+            // The decoder can report the target before it has actually reached it.
+            if pulse["seeking"] as? Bool == true {
+                guard let previous, previous.profileID == profileID,
+                      previous.packet["source"] as? String == source,
+                      previous.packet["slug"] as? String == slug,
+                      previous.packet["number"] as? String == number else { return nil }
+                self = previous
+                return
+            }
+            self.profileID = profileID
+            packet = ["profileId":profileID,"source":source,"slug":slug,"number":number,
+                      "seconds":item.seconds,"duration":item.duration]
+        }
+    }
     private let channel = Channel()
     private let pathMonitor = NWPathMonitor()
     private var limitPrefetch = false
+    private var taskWifi = false
     private var frameRules: Rules?
     var strict = true
     let world = WKContentWorld.defaultClient
@@ -805,10 +864,12 @@ extension ExploreModel: CatalogPlanner {}
         // currentPath may report offline until the first update.
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let limited = path.isConstrained || path.isExpensive || path.status == .unsatisfied
+            let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi) && !limited
             MainActor.assumeIsolated {
-                guard let self, self.limitPrefetch != limited else { return }
+                guard let self, self.limitPrefetch != limited || self.taskWifi != wifi else { return }
+                if self.limitPrefetch != limited { self.onOffline?("networkLimit",limited) }
                 self.limitPrefetch = limited
-                self.onOffline?("networkLimit",limited)
+                self.taskWifi = wifi
                 self.syncNetworkPolicy()
             }
         }
@@ -820,10 +881,11 @@ extension ExploreModel: CatalogPlanner {}
     private func syncNetworkPolicy() {
         guard ready else { return }
         view.callAsyncJavaScript("""
-            if (globalThis.nekoSession !== session || globalThis.nekoLimitPrefetch === limited) return;
+            if (globalThis.nekoSession !== session || (globalThis.nekoLimitPrefetch === limited && globalThis.nekoTaskWifi === wifi)) return;
             globalThis.nekoLimitPrefetch = limited;
+            globalThis.nekoTaskWifi = wifi;
             window.dispatchEvent(new Event('neko-network-policy'));
-            """, arguments:["session":session,"limited":limitPrefetch], in:nil, in:world, completionHandler:nil)
+            """, arguments:["session":session,"limited":limitPrefetch,"wifi":taskWifi], in:nil, in:world, completionHandler:nil)
     }
 
     private func endStartup(_ issue: String? = nil) {
@@ -834,6 +896,7 @@ extension ExploreModel: CatalogPlanner {}
         ready = issue == nil
         error = issue
         if issue != nil {
+            pendingRecovery = nil
             SecondOpinion.cancel()
             Companion.cancel()
             cancelPlans()
@@ -846,6 +909,12 @@ extension ExploreModel: CatalogPlanner {}
 
     func start(force:Bool = false) {
         guard (!ready || force), !configuring else { return }
+        if force { lastRecovery = nil }
+        startDocument(force:force, recovery:nil)
+    }
+
+    private func startDocument(force:Bool, recovery:PlaybackCheckpoint?) {
+        pendingRecovery = recovery
         configuring = true
         SecondOpinion.cancel()
         Companion.cancel()
@@ -897,8 +966,8 @@ extension ExploreModel: CatalogPlanner {}
                 helper = "globalThis.testing=true;\n" + helper
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
-                let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css","collections.css","mikaTasks.css","mikaAgent.css"].map(Assets.read).joined(separator:"\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","collections.js","mikaGoals.js","mikaWatch.js","mikaTasks.js","mikaAgent.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -927,6 +996,7 @@ extension ExploreModel: CatalogPlanner {}
                   globalThis.nekoEditorial = JSON.parse(\(String(decoding:try JSONEncoder().encode(editorial),as:UTF8.self)));
                   globalThis.nekoSession = "\(session)";
                   globalThis.nekoLimitPrefetch = \(limitPrefetch);
+                  globalThis.nekoTaskWifi = \(taskWifi);
                   globalThis.profileBook = JSON.parse(\(String(decoding:try JSONEncoder().encode(profiles.snapshot()), as:UTF8.self)));
                   globalThis.companionStatus = "\(Companion.status)";
                   globalThis.initialState = JSON.parse(\(String(decoding:try JSONEncoder().encode(shelf),as:UTF8.self)));
@@ -1017,6 +1087,8 @@ extension ExploreModel: CatalogPlanner {}
               let shelf = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else { return false }
         if clear {
             guard (shelf["history"] as? [Any])?.isEmpty == true, shelf["saved"] is [Any], shelf["progressV1"] == nil else { return false }
+            playbackCheckpoint = nil
+            pendingRecovery = nil
             cancelPlans()
             SecondOpinion.reset()
             profiles.clearArchivedProgress()
@@ -1038,6 +1110,15 @@ extension ExploreModel: CatalogPlanner {}
             usage.start()
             syncUsage()
             #endif
+            if let hint = pendingRecovery {
+                pendingRecovery = nil
+                if homeRemember, !watching, activeChannel == nil, pendingLink == nil, profiles.id == hint.profileID {
+                    view.callAsyncJavaScript("""
+                        if (globalThis.nekoSession === stamp && globalThis.profileBook?.active === packet.profileId)
+                            window.dispatchEvent(new CustomEvent('neko-recovered',{detail:packet}));
+                        """,arguments:["stamp":session,"packet":hint.packet],in:nil,in:world,completionHandler:nil)
+                }
+            }
             presentPendingLink()
             onOffline?("networkLimit",limitPrefetch)
             onOffline?("sync",nil)
@@ -1066,6 +1147,12 @@ extension ExploreModel: CatalogPlanner {}
             if ready && watching && activeChannel==nil && !limitPrefetch { onOffline?(action,value) }
         case "download":
             if ready && watching && activeChannel==nil {onOffline?(action,value)}
+        case "detailDownload":
+            // Catalog requests can only open an explicit confirmation for a measured edition.
+            guard ready,!watching,!configuring,activeChannel==nil,let details=value as? [String:Any],
+                  details["reason"] as? String == "direct",let seconds=details["expectedSeconds"] as? Double,
+                  seconds.isFinite,seconds>0,seconds<=36000 else{return}
+            onOffline?("download",details)
         case "cast": if ready && watching {onDisplay?(.open)}
         #if os(macOS)
         case "tvPulse":
@@ -1094,6 +1181,8 @@ extension ExploreModel: CatalogPlanner {}
             guard ready,watching,activeChannel==nil else{return}
             let wasPlayable=desk.current?.mode=="media"
             desk.current=PlaybackDesk.Item(value)
+            playbackCheckpoint = homeRemember ? PlaybackCheckpoint(value,item:desk.current,profileID:profiles.id,
+                                                                   previous:playbackCheckpoint) : nil
             #if os(macOS)
             if !wasPlayable,desk.current?.mode=="media",!limitPrefetch {onTVIntent?(false)}
             #endif
@@ -1111,7 +1200,10 @@ extension ExploreModel: CatalogPlanner {}
         case "sleepDone":
             if desk.sleep == -1 {setSleep(0)}
         case "screen":
+            playbackCheckpoint = nil
+            let wasWatching=watching
             watching = activeChannel != nil || (value as? String) == "player"
+            if wasWatching && !watching {SecondOpinion.cancel()}
             if !watching && desk.television != nil {
                 // The television remains the room's active player while browsing.
                 resetWireless();setMini(false);desk.current=nil
@@ -1254,7 +1346,18 @@ extension ExploreModel: CatalogPlanner {}
         endStartup(NekoLanguage.text("Couldn't open Neko."))
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        endStartup(NekoLanguage.text("The app stopped responding."))
+        guard webView === view, ready || startupNavigation != nil else { return }
+        let now = ContinuousClock.now
+        // A crash while booting or immediately after a restore requires explicit retry.
+        guard ready, !configuring, lastRecovery.map({ now - $0 >= .seconds(120) }) ?? true else {
+            endStartup(NekoLanguage.text("The app stopped responding."))
+            return
+        }
+        lastRecovery = now
+        let mayResume = watching && homeRemember && activeChannel == nil && !presenting && !wireless && desk.television == nil
+        // Rebuild the trusted shell with a fresh bridge session. Never reload a provider,
+        // auto-play, rejoin a room, or clear the profile's settings during recovery.
+        startDocument(force:false, recovery:mayResume ? playbackCheckpoint : nil)
     }
 }
 

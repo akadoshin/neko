@@ -224,7 +224,8 @@ export class SocialList extends DurableObject{
     const preview=active.sort((a,b)=>Number(b.match)-Number(a.match)).slice(0,6)
     const reserved=active.filter(row=>row.reserved).map(({source,slug})=>({source,slug}))
     return ok({revision:list.revision,items:visible.map((row,i)=>({...row,vote:entries[i].votes.includes(id)})),
-      sparkInvites:true,sparks:list.sparks[id]||[],privateChange:change.privateChange,summary:{preview,reserved}})
+      sparkInvites:true,sparks:list.sparks[id]||[],privateChange:change.privateChange,
+      summary:{preview,reserved,listSize:active.length,hasArchive:active.length<visible.length}})
   }
 }
 
@@ -477,9 +478,12 @@ export class SocialDirectory extends DurableObject{
       'SELECT p.*,t.summary,t.marker,f.pinned,f.muted FROM ties t JOIN people p ON p.id=CASE WHEN t.a=? THEN t.b ELSE t.a END '+
       'LEFT JOIN prefs f ON f.owner=? AND f.peer=p.id WHERE t.a=? OR t.b=? ORDER BY f.pinned DESC,p.name COLLATE NOCASE,p.id',
       id,id,id,id).map(p=>{
-        const {reserved=[],preview=[]}=p.summary?JSON.parse(p.summary):{}
+        // Retain the existing pinned-only preview policy. These counts cover
+        // shared rows only. Private votes and pending sparks never change them.
+        // Legacy summaries lack a total, and their previews are capped at six.
+        const {reserved=[],preview=[],listSize,hasArchive}=p.summary?JSON.parse(p.summary):{listSize:0}
         return {...project(p),publicKey:p.publicKey,household:p.house===me.house,pinned:!!p.pinned,muted:!!p.muted,reserved,
-          preview:p.pinned?preview:[],marker:p.marker?JSON.parse(p.marker):null}
+          listSize,hasArchive:!!hasArchive,preview:p.pinned?preview:[],marker:p.marker?JSON.parse(p.marker):null}
       })
     const blocked=this.rows('SELECT p.id,p.name,p.avatar FROM prefs f JOIN people p ON p.id=f.peer WHERE f.owner=? AND f.blocked=1',id)
     const requests=this.rows(

@@ -105,7 +105,27 @@ struct OfflineJob:Identifiable {
     let directory:URL
     let profile:String
     @Published private(set) var clips=[OfflineClip]()
-    @Published private(set) var jobs=[OfflineJob]()
+    @Published private(set) var jobs=[OfflineJob]() {
+        didSet {
+            // The native panel handles byte-level progress. Update catalog
+            // controls only when membership or transfer state changes.
+            if !jobs.elementsEqual(oldValue,by:{$0.id==$1.id && $0.state==$1.state}) {onJobsChange?()}
+        }
+    }
+    var onJobsChange:(()->Void)?
+    var jobIndex:[[String:String]] {
+        jobs.compactMap {job in
+            guard job.clip.source != "local" else{return nil}
+            let status:String
+            switch job.state {
+            case .loading:status="loading"
+            case .queued:status="queued"
+            case .paused:status="paused"
+            case .failed:status="failed"
+            }
+            return ["source":job.clip.source,"slug":job.clip.slug,"number":job.clip.number,"status":status]
+        }
+    }
     @Published private(set) var preferLocal=false
     @Published var notice=""
     @Published var current:UUID?
@@ -435,6 +455,7 @@ struct OfflineJob:Identifiable {
             notice=""
         } else {stopPlaying()}
         suspended=true
+        onJobsChange=nil
         for job in jobs {cancel(job.id)}
         onChange=nil
     }

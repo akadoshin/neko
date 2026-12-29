@@ -3,6 +3,13 @@ globalThis.profileBook={active:'girasol',profiles:[
   {id:'girasol',name:'Lina',avatar:3,color:1}
 ]}
 globalThis.companionStatus='available'
+globalThis.nekoAnalyticsChoice='ask'
+const usageRequests=[]
+webkit.messageHandlers.nekoUsage={postMessage:async({value})=>{
+  usageRequests.push(value)
+  if(value==='off')globalThis.nekoAnalyticsChoice='off'
+  return globalThis.nekoAnalyticsChoice
+}}
 const unexpected=[]
 for(const name of ['homePlan','companion','secondOpinion','trends']){
   webkit.messageHandlers[name]={postMessage:({value})=>{

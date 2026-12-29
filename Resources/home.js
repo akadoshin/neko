@@ -170,7 +170,8 @@
     const item=row.item,genres=tagsOf(item),themes=topicsOf(item)
     const tags=unique([...profile.genres,...analysis.genres.map(g=>g.name)]).filter(g=>genres.includes(g))
     const shared=analysis.topics.filter(t=>themes.includes(t))
-    const reference=analysis.seeds.slice(0,12).map(seed=>{
+    const related=seed=>seed&&siblings(seed)!==siblings(item)&&seed.title!==item.title
+    const reference=analysis.seeds.slice(0,12).filter(related).map(seed=>{
       const overlaps=tags.filter(g=>S.genres(seed).includes(g))
       const topic=T.subjects(seed).filter(t=>themes.includes(t))
       const studio=item.studio&&item.studio===seed.studio
@@ -178,7 +179,7 @@
       return {seed,score,overlaps,topic,studio}
     }).sort((a,b)=>b.score-a.score)[0]
     let reason=row.reason,link=''
-    if(row.catalogSeed){
+    if(related(row.catalogSeed)){
       link=row.catalogSeed.title
       reason=uiText('Afinidad con «')+link+'»'
     }else if(reference?.score>=2&&reference.seed.title.length<=52){
@@ -281,14 +282,14 @@
     }
     return {ranked,choices:choices.slice(0,16),preferred:primary.map(r=>r.item)}
   }
-  function prepare({state,home,regional=[],trends=[],recent=[],decorate=r=>r,starters,scope='',previous=new Set()}){
+  function prepare({state,home,excludeItem,regional=[],trends=[],recent=[],decorate=r=>r,starters,scope='',previous=new Set()}){
     state={genres:[],avoidGenres:[],preferredFormat:'any',...state}
     const enrich=r=>decorate(starters===undefined?combine(r,archive().get(id(r))):r)
     const {profile,analysis}=signals(state,enrich)
     const excluded=T.createMatcher().index(profile.dislikes)
     const barred=new Set(profile.dislikes.map(siblings))
     const pending=unfinished(profile)
-    const visible=r=>!excluded.has(r)&&!barred.has(siblings(r))&&
+    const visible=r=>!excludeItem?.(r)&&!excluded.has(r)&&!barred.has(siblings(r))&&
       (!profile.avoidGenres.length||permitted(state,enrich(r)))
     const available=!!(analysis.genres.length||analysis.topics.length||analysis.studios.length||profile.preferredFormat!=='any')
     const cold=()=>{

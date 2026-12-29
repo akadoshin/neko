@@ -222,6 +222,218 @@ async function testBuffer(){
     await ready('B')
     assert(clicks.join()==='B','Empty startup never recovered')
   })
+  await test('A verified faster copy can recover a silent startup before the generic timeout',async()=>{
+    run({A:[1080,2],B:[720,3]},{stuck:'A'})
+    await ensure(()=>media()?.dataset.host==='A','Missing the original source')
+    tick(6100)
+    assert(!clicks.length,'Normal startup interrupted')
+    tick(3200)
+    await ready('B')
+    assert(clicks.join()==='B','A dead source continued to block playback')
+  })
+  await test('Replacement frames cannot extend a silent startup forever',async()=>{
+    run({},{onlyNativeA:true,stuck:'A'})
+    await ensure(()=>media()?.dataset.host==='A','Missing the original source')
+    tick(23000)
+    const parent=q('.np-episode').contentDocument
+    const stale=media()
+    q('#video_box',parent).replaceChildren(parent.createElement('iframe'))
+    stale.dispatchEvent(new Event('error'))
+    assert(mode()==='loading','An obsolete element failed a newer stream')
+    tick(100)
+    assert(mode()==='loading','Timed out before the startup limit')
+    tick(5100)
+    assert(mode()==='error','Nested navigation restarted the deadline')
+  })
+  await test('An earlier sibling iframe cannot displace the actual player',async()=>{
+    run();await ready('A')
+    const original=media(),parent=q('.np-episode').contentDocument
+    const other=parent.createElement('iframe')
+    q('#video_box',parent).prepend(other)
+    setupMedia(other,'unrelated')
+    tick(500)
+    assert(!original.paused&&original.hasAttribute('data-neko-media')&&q('video',other.contentDocument).paused,'Unrelated media promoted')
+  })
+  await test('An interrupted seek retains the requested target despite stale decoder position',async()=>{
+    run();await ready('A')
+    const v=coldSeek(619)
+    v.currentTime=23
+    v.buffered={length:2,start:i=>i?618:0,end:i=>i?619.15:24}
+    v.dispatchEvent(new Event('progress'))
+    tick(1600)
+    fail()
+    await ready('B')
+    assert(media().currentTime===619,'Incoming bytes were mistaken for a completed seek')
+  })
+  await test('A small timestamp discontinuity is crossed only once, after a sustained freeze',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=5
+    v.buffered={length:2,start:i=>i?5.12:0,end:i=>i?9:5}
+    const writes=countWrites(v)
+    v.dispatchEvent(new Event('waiting'))
+    tick(860)
+    assert(!writes.length,'A short stall forced a seek')
+    tick(900)
+    assert(writes.length===1&&writes[0]>5.12&&writes[0]<5.16,'Missing correction inside the next range')
+    v.currentTime=5
+    tick(2200)
+    assert(writes.length===2&&!clicks.length,'Repeated a correction without new frames')
+  })
+  await test('No automatic skips through missing data, an empty next segment, or shared playback',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=5
+    const writes=countWrites(v)
+    v.dispatchEvent(new Event('waiting'))
+    for(const [start,end] of [[5.8,13],[5.12,5.2],[5,9]]){
+      v.buffered={length:2,start:i=>i?start:0,end:i=>i?end:5}
+      tick(1800)
+    }
+    document.body.classList.add('neko-duo')
+    try{
+      v.buffered={length:2,start:i=>i?5.12:0,end:i=>i?13:5}
+      tick(300)
+      assert(!writes.length&&!clicks.length,'Skipped unverified content or changed the room timeline')
+    }finally{document.body.classList.remove('neko-duo')}
+  })
+  await test('Resumed motion clears stale waits at HAVE_CURRENT_DATA and late waits respect pause',async()=>{
+    run();await ready('A')
+    const v=media()
+    const stalled=()=>q('.np-player').classList.contains('np-wait')
+    v.readyState=2
+    v.dispatchEvent(new Event('waiting'))
+    await ensure(stalled,'Missing waiting state')
+    v.currentTime=.04;v.dispatchEvent(new Event('timeupdate'))
+    assert(stalled(),'A single frame cleared a real stall')
+    v.currentTime=.27;v.dispatchEvent(new Event('timeupdate'))
+    assert(!stalled(),'The loading indicator covered moving video')
+    v.pause()
+    v.dispatchEvent(new Event('waiting'))
+    await delay(410)
+    assert(v.paused&&!stalled(),'A late wait covered paused playback')
+  })
+  await test('A dropped seek is retried once and a stale playhead cannot reverse the clock',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    let position=112
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>position,set:t=>writes.push(t)})
+    change(68)
+    position=113
+    v.dispatchEvent(new Event('timeupdate'))
+    assert(+q('.np-progress').value===68,'A stale position undid a pending rewind')
+    tick(800)
+    assert(writes.length===1,'Duplicated a pending seek')
+    tick(1000);tick(2300)
+    assert(writes.join()==='68,68','Dropped request was not retried exactly once')
+    position=68
+    v.dispatchEvent(new Event('seeked'))
+    position=68.3
+    v.dispatchEvent(new Event('timeupdate'))
+    assert(Math.abs(+q('.np-progress').value-68.3)<.11&&!clicks.length,'Did not resume the decoder clock')
+  })
+  await test('A repeated tap advances from the requested frame and does not restart active network requests',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>5,set:t=>{writes.push(t);v.seeking=true}})
+    q('.np-forward').click()
+    tick(2400)
+    assert(writes.join()==='15'&&+q('.np-progress').value===15,'Seek started twice or jumped back')
+    q('.np-forward').click()
+    tick(2600)
+    assert(writes.join()==='15,25'&&+q('.np-progress').value===25,'Second tap lost the pending destination')
+    fail()
+    await ready('B')
+    assert(media().currentTime===25,'A buffered but unacknowledged seek lost its target')
+  })
+  await test('A decoder refusing to seek restores the real timeline after a bounded retry',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>5,set:t=>writes.push(t)})
+    change(100)
+    tick(1800);tick(2600);tick(3900)
+    assert(writes.join()==='100,100'&&+q('.np-progress').value===5&&!clicks.length,'Seek retry loop or stuck cursor')
+  })
+  await test('Resume keeps the saved checkpoint while a decoder reports stale frames',async()=>{
+    const reports=[]
+    run({},{resume:34,report:at=>reports.push(at),airVideo:v=>{
+      if(seen.length)return
+      let position=0
+      Object.defineProperty(v,'currentTime',{configurable:true,get:()=>position,set:()=>{v.seeking=true}})
+      v.lateFrame=()=>{position=1;v.dispatchEvent(new Event('timeupdate'))}
+    }})
+    await ready('A')
+    media().lateFrame()
+    media().pause()
+    assert(+q('.np-progress').value===34&&!reports.includes(1),'A late frame displaced the saved checkpoint')
+    fail()
+    await ready('B')
+    assert(media().currentTime===34,'Lost the saved position on recovery')
+  })
+  await test('A near-edge tap uses the next progress event instead of canceling an almost ready range',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=3
+    v.buffered.end=()=>10
+    const writes=countWrites(v)
+    q('.np-forward').click()
+    assert(+q('.np-progress').value===13&&!writes.length,'Near tap failed to update the pending clock')
+    v.buffered.end=()=>13.5
+    v.dispatchEvent(new Event('progress'))
+    assert(writes.join()==='13','A newly buffered tap waited for another timer')
+    await delay(370)
+    assert(writes.length===1,'The old timer replayed a completed jump')
+  })
+  await test('A growing neighboring range protects both known and cold forward seeks',async()=>{
+    for(const routes of [{},{A:[1080,1],B:[720,2]}]){
+      run(routes);await ready('A')
+      const v=media()
+      v.currentTime=3
+      v.buffered.end=()=>10
+      coldSeek(13)
+      for(let i=1;i<=9;i++){
+        v.buffered.end=()=>10+i*.25
+        v.dispatchEvent(new Event('progress'))
+        tick(1000)
+      }
+      assert(!clicks.length&&media()===v,'Switched while the original range was about to reach the target')
+      v.buffered.end=()=>15
+      v.seeking=false
+      v.dispatchEvent(new Event('seeked'))
+      v.currentTime=13.4
+      v.dispatchEvent(new Event('timeupdate'))
+      assert(+q('.np-progress').value>13&&!clicks.length,'Decoder never resumed at the target')
+    }
+  })
+  await test('A stationary neighbor or a growing distant range cannot extend the seek deadline',async()=>{
+    for(const target of [13,100]){
+      run();await ready('A')
+      const v=media()
+      v.currentTime=3
+      v.buffered.end=()=>10
+      coldSeek(target)
+      tick(7200)
+      if(target===100)v.buffered.end=()=>11
+      v.dispatchEvent(new Event('progress'))
+      tick(1100)
+      await ready('B')
+      assert(media().currentTime===target,'Unrelated data blocked recovery or lost the target')
+    }
+  })
+  await test('An adjacent trickle has its own hard timeout',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=3
+    v.buffered.end=()=>10
+    coldSeek(13)
+    for(let i=1;i<=13;i++){
+      v.buffered.end=()=>10+i*.06
+      v.dispatchEvent(new Event('progress'))
+      tick(1000)
+    }
+    await ready('B')
+    assert(media().currentTime===13&&clicks.join()==='B','An endless trickle prevented recovery')
+  })
   async function interruptRepeatedly(track,base=201){
     for(let i=0;i<4;i++){
       track.currentTime=base+i

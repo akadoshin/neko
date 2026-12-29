@@ -20,8 +20,20 @@ import Foundation
         precondition(host.mailbox==visitor.mailbox && stranger.mailbox != host.mailbox)
         var s=RemoteState(session:first,screen:"Living room",title:"Test",label:"Episode",
             position:10,duration:130,buffer:30,paused:false,waiting:false)
-        s.onBreak=true;s.resumeBreak=true;s.room=true;s.next=true;s.previous=true;s.canSave=true;s.canVote=true
-        s.slug="series";s.messages=[RemoteLine(id:"one",name:"A",text:"Private",mine:false,sticker:nil)]
+        s.overlay=true
+        precondition(!s.canReact && !s.canTransfer)
+        s.screen="[TV] Living room"
+        precondition(s.screenName=="Living room")
+        s.slug="series";s.source="jk";s.number="1"
+        precondition(s.canTransfer)
+        s.canChat=true
+        precondition(s.canReact && s.visitor.canReact && !s.visitor.canTransfer)
+        s.overlay=false
+        precondition(!s.canReact)
+        s.shared=true;s.room=true
+        precondition(s.canReact && !s.canTransfer)
+        s.onBreak=true;s.resumeBreak=true;s.next=true;s.previous=true;s.canSave=true;s.canVote=true
+        s.messages=[RemoteLine(id:"one",name:"A",text:"Private",mine:false,sticker:nil)]
         precondition(s.valid && s.visitor.guest && s.visitor.messages.isEmpty && !s.visitor.canSave &&
                     !s.visitor.onBreak && !s.visitor.resumeBreak && !s.visitor.canVote && !s.visitor.previous && !s.visitor.next && s.visitor.slug==nil)
         s.position=999

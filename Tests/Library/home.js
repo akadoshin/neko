@@ -20,6 +20,19 @@ async function runAll(){
     return [...titles.map(title=>records.find(r=>r.title===title)?.slug),...slugs]
   }
   try{
+    const invite=q('.nu-invite'),live=q('.nu-invite .nu-live'),more=q('.nu-invite summary')
+    check('Content precedes the analytics invitation',invite.previousElementSibling.matches('.rail,.resumeZone')&&
+      !!(q('.resumeZone').compareDocumentPosition(invite)&Node.DOCUMENT_POSITION_FOLLOWING))
+    check('The live option starts collapsed and off',!live.offsetHeight&&!live.querySelector('input').checked)
+    more.click()
+    check('Analytics details reveal the optional live count',live.offsetHeight>0)
+    live.click()
+    more.click()
+    check('Collapsing details never conceals an opt-in or submits it',live.offsetHeight>0&&!usageRequests.length)
+    live.click()
+    q('.nu-invite [data-usage=off]').click()
+    await pause()
+    check('Declining dismisses the invitation without sending any activity',!q('.nu-invite')&&usageRequests.join()==='off')
     check('Active profiles receive personalized picks without AI',current()==='Para Lina'&&q('.homepage').dataset.engine==='local'&&q('.nh-shelf'),scopes())
     check('Visible explanations identify local affinity and support VoiceOver',
       !!why()?.textContent.trim()&&why().getAttribute('aria-label')===why().title&&why().title.startsWith('Afinidad con tu perfil'),why()?.title)

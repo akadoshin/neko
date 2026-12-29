@@ -228,7 +228,7 @@ func handsetText(_ es:String,_ en:String)->String {NekoLanguage.isEnglish ? en:e
             visitor.send(RemotePacket(action:.done,sender:device,session:active.session))
         }
         visitor.close();invitation=nil;accepted=nil;requested=nil;guestName="";guestPresent=false
-        localMessages=[]
+        localMessages=[];lastSticker=nil
         if visiting {visiting=false;reset();hello(owner)}
     }
     @discardableResult func open(_ url:URL)->Bool {
@@ -305,7 +305,8 @@ func handsetText(_ es:String,_ en:String)->String {NekoLanguage.isEnglish ? en:e
             return true
         }
         if guest && active.room {return false}
-        if p.action == .react,let text=p.text {
+        if p.action == .react {
+            guard active.canReact,active.room || guestPresent,let text=p.text else{return false}
             let now=Date()
             let hug=lastSticker.map{$0.2 != guest && now.timeIntervalSince($0.1)<1.1} ?? false
             lastSticker=(text,now,guest)
@@ -325,7 +326,7 @@ func handsetText(_ es:String,_ en:String)->String {NekoLanguage.isEnglish ? en:e
         else {resumeOpen=true;showHelp=true;expanded=true;hello(client)}
     }
     func submit(_ op:RemotePacket.Op,text:String?=nil,position:Int?=nil,pick:RemotePick?=nil,completion:((Bool)->Void)?=nil){
-        guard let state,connected,pending.count<6 else{completion?(false);return}
+        guard let state,connected,pending.count<6,op != .react || state.canReact else{completion?(false);return}
         let packet=RemotePacket(action:op,sender:device,session:state.session,pick:pick,text:text,position:position)
         let callback:(Bool)->Void={ [weak self] ok in
             if !ok {self?.alert(handsetText("No se confirmó la acción","Action not confirmed"))}
@@ -340,7 +341,7 @@ func handsetText(_ es:String,_ en:String)->String {NekoLanguage.isEnglish ? en:e
         }
     }
     func transfer(){
-        guard let state,!state.guest,!state.shared,let slug=state.slug,let source=state.source,let number=state.number,
+        guard let state,state.canTransfer,let slug=state.slug,let source=state.source,let number=state.number,
               let browser,!browser.watching else{return}
         let profile=self.profile
         let item:[String:Any]=["source":source,"slug":slug,"title":state.title,"number":number,"jumpTime":state.position]

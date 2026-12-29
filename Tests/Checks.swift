@@ -237,9 +237,9 @@ import WebKit
         await until("document.querySelector('.ne-toggle[aria-expanded=true]') && document.querySelectorAll('.ne-panel .ne-select .dropdown').length===4 && document.querySelector('.ne-panel .ne-apply')?.offsetWidth>0","Open Combined Filter Panel")
         await click(".ne-panel [data-genre='Acción']")
         await click(".ne-panel [data-genre='Fantasía']")
+        await click(".ne-panel .ne-mode[data-mode=exclude]")
         await click(".ne-panel [data-genre='Romance']")
-        await click(".ne-panel [data-genre='Romance']")
-        await until("document.querySelectorAll('.ne-panel [data-genre][aria-pressed=true]').length===2 && document.querySelector('.ne-panel [data-genre=Romance][aria-pressed=mixed]') && !document.querySelector('.ne-apply').disabled","Two required genres and one excluded")
+        await until("document.querySelectorAll('.ne-panel [data-selection=include]').length===2 && document.querySelector('.ne-panel [data-genre=Romance][data-selection=exclude][aria-pressed=true]') && !document.querySelector('.ne-apply').disabled","Two required genres and one excluded")
         await click(".ne-panel .ne-apply")
         await until("""
             (()=>{

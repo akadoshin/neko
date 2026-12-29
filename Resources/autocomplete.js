@@ -220,7 +220,13 @@
         if(semantic.length)result.push({kind:'story',title:uiText('Ver coincidencias por trama'),symbol:'related'})
         else if(m.status!=='pending')result.push({kind:'ask',title:uiText('Preguntar a Mika'),label:uiText('Buscar con más pistas en el chat'),symbol:'mascot'})
       }
-      result.push({kind:'search',title:uiText('Buscar «')+text+'»',symbol:'search'})
+      const narrow=!!m.data.accept&&!!active.widen
+      const en=globalThis.NekoLocale?.english
+      result.push({kind:'search',title:uiText('Buscar «')+text+'»',symbol:'search',
+        label:narrow?(en?'With the current filters':'Con los filtros actuales'):''})
+      if(narrow&&!rows.length&&!semantic.length&&spec.mode==='title'&&m.status!=='pending'){
+        result.push({kind:'widen',title:en?'Search without filters':'Buscar sin filtros',symbol:'filter'})
+      }
       return result
     }
     function optionName(option){
@@ -486,6 +492,8 @@
       if(o.item){
         close()
         api.open(o.item,binding.input)
+      }else if(o.kind==='widen'){
+        close();binding.widen(text)
       }else if(o.kind==='ask'){
         close();api.ask(text)
       }else submit(binding,o.kind)

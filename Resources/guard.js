@@ -8,7 +8,10 @@
   try{
     let frame=window
     while(frame.parent!==top)frame=frame.parent
-    outer=frame.frameElement
+    // WebKit reports a blocked frame access even inside a try block. A
+    // third-party viewer cannot inspect our element and uses the bridge.
+    const owner=window.location?.ancestorOrigins?.[0]
+    if(frame!==window||!owner||owner===window.location.origin)outer=frame.frameElement
   }catch{}
   const staged=()=>outer?.hasAttribute('data-neko-standby')
   const hidden=new WeakMap(),tracked=new WeakSet()
@@ -197,24 +200,29 @@
   const inspect=e=>check(e.target)
   for(const name of ['loadstart','emptied','loadedmetadata','durationchange','play','playing','volumechange','canplay','timeupdate','ended','progress','pause','seeking'])
     document.addEventListener(name,inspect,true)
-  function scan(node){
-    if(node instanceof HTMLMediaElement)check(node)
-    else if(node.nodeType===1)node.querySelectorAll('video,audio').forEach(check)
-  }
   const observer=new MutationObserver(records=>{
-    let review=false
+    // Watchers run before paint. Inspect each changed element once per
+    // delivery, even if a viewer writes a burst of styles and attributes.
+    const dirty=new Set()
     for(const record of records){
       const node=record.target
       if(record.type==='childList'){
-        for(const added of record.addedNodes)scan(added)
-        if(grant&&(!grant.media.isConnected||node===grant.media))review=true
-      }else if(node instanceof HTMLMediaElement)check(node)
-      else if(grant&&record.attributeName!=='style'&&(node.parentElement===grant.media||node.contains(grant.media)))review=true
+        for(const added of record.addedNodes){
+          if(added instanceof HTMLMediaElement)dirty.add(added)
+          else if(added.nodeType===1&&added.childElementCount!==0)
+            for(const media of added.querySelectorAll('video,audio'))dirty.add(media)
+        }
+        if(grant&&(!grant.media.isConnected||node===grant.media))dirty.add(grant.media)
+      }else if(node instanceof HTMLMediaElement)dirty.add(node)
+      else if(grant&&record.attributeName!=='style'&&(node.parentElement===grant.media||node.contains(grant.media)))dirty.add(grant.media)
     }
-    if(review&&grant)check(grant.media)
+    for(const media of dirty)check(media)
   })
   observer.observe(document,{childList:true,subtree:true,attributes:true,
     attributeFilter:['autoplay','src','poster','style','class','data-ad-slot','data-ad','data-ad-playing','data-ad-break','data-ad-video']})
   document.querySelectorAll('video,audio').forEach(check)
-  addEventListener('pagehide',()=>{if(grant)revoke(grant.media)})
+  addEventListener('pagehide',event=>{
+    if(!event.persisted)observer.disconnect?.()
+    if(grant)revoke(grant.media)
+  })
 })()
