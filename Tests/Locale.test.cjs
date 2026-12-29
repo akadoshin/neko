@@ -6,7 +6,7 @@ const path=require('node:path')
 const read=name=>fs.readFileSync(path.join(__dirname,'../Resources',name+'.js'),'utf8')
 function app(language,choice=language){
   const app=vm.createContext({nekoLanguage:language,nekoLanguageChoice:choice,Intl,URL,TextEncoder,TextDecoder})
-  for(const file of ['locale','platforms','catalog','cinema','taste','signals','scenes','explore-index','explore','facts','scoreboard','guide']){
+  for(const file of ['locale','platforms','catalog','cinema','mika-policy','taste','signals','scenes','explore-index','explore','facts','scoreboard','guide']){
     vm.runInContext(read(file),app,{filename:file+'.js'})
   }
   return app

@@ -1,3 +1,12 @@
+# Neko 10.22.0
+
+- **Friends** can share online status, what they are watching and an invitation to join. Choose what to share per profile or stay invisible.
+- **Watch Together** adds a swipe deck for picking a title together, tighter synchronization after buffering and TV playback with reactions.
+- **Mika** checks clues against catalog evidence and uses follow-up details to narrow the search. Chat shows where the answer came from.
+- **Playback** checks more streams before showing video and rejects suspiciously short clips. The TV remote can seek inside the buffer.
+- **Updates** now check hourly while the Mac app is running and when returning to iPhone after an hour. On Mac, automatic installation normally happens when you quit.
+- **Installation** keeps the existing local Mac certificate and signed Sparkle updates. Apple has not notarized the Mac app. The iPhone IPA requires personal signing.
+
 # Neko 10.21.0
 
 - **Direct TV playback on Mac** lets you choose a compatible TV on the local network and keep browsing while it plays. Keep Neko running on the Mac.

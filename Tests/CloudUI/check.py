@@ -10,8 +10,8 @@ def fail(stage):
     raise SystemExit(1)
 def run():
     p=argparse.ArgumentParser()
-    p.add_argument('--live',action='append',choices=['status','both','compact','chat','routing','recap'],
-        help='status only checks quota. Other options may consume analyses. Repeat --live to reuse the build.')
+    p.add_argument('--live',action='append',choices=['status','both','compact','chat','routing','clues','holdout','recap'],
+        help='status only checks quota. holdout submits four public questions. Other options may consume analyses. Repeat --live to reuse the build.')
     p.add_argument('--shots',type=Path)
     opt=p.parse_args()
     modes=list(dict.fromkeys(opt.live or ['preflight']))
@@ -48,7 +48,7 @@ def run():
             target=shots/mode if len(modes)>1 else shots
             target.mkdir(exist_ok=True)
             print(json.dumps({'mode':mode,'status':'starting','helper':True}),flush=True)
-            r=subprocess.run([str(binary),mode,str(target)],env=base,cwd=tmp,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=225)
+            r=subprocess.run([str(binary),mode,str(target)],env=base,cwd=tmp,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=380 if mode=="holdout" else 225)
             result=None
             for line in r.stdout.splitlines():
                 if not line.startswith(b'UI_RESULT '):continue

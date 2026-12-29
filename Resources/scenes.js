@@ -588,7 +588,8 @@
       items.forEach((row,i)=>{
         const card=make(row,''),chosen=!turn.unmatched&&i===picked
         if(chosen)card.classList.add('mk-selected')
-        const tag=badge(chosen?'glint':'deck',chosen?uiText('Mika recomienda'):uiText('Opción ')+(i+1),'mk-label')
+        const choice=turn.routing?.answerSource==='provider'?uiText('Mika recomienda'):uiText('Cumple el criterio')
+        const tag=badge(chosen?'glint':'deck',chosen?choice:uiText('Opción ')+(i+1),'mk-label')
         const facts=el('dl','mk-facts')
         for(const [name,value] of details){
           const field=el('div','mk-field')
@@ -693,7 +694,11 @@
         const card=make(row,reason)
         if(!i){
           if(kind==='trending')spotlight(card,'flame',uiText('Para empezar'))
-          if(kind==='recommend')spotlight(card,'glint',turn.plan?.profileOnly?uiText('Para ti'):uiText('Mi elección'))
+          if(kind==='recommend'){
+            const label=turn.plan?.profileOnly?uiText('Para ti'):
+              turn.routing?.answerSource==='provider'?uiText('Mi elección'):uiText('Del catálogo de Neko')
+            spotlight(card,'glint',label)
+          }
           if(kind==='similar')spotlight(card,'related',uiText('En la misma línea'))
           if(kind==='focus'){
             card.classList.add('mk-inspect')

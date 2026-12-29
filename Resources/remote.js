@@ -6,18 +6,59 @@
   for(const name of ['encrypted','webkitneedkey']){
     document.addEventListener(name,e=>protectedMedia.add(e.target),true)
   }
-  // Both the remote viewer and accessible JK pages may contain
-  // several video elements. Inspect only the selected resource.
-  const adContainer='[data-ad-slot],.ima-ad-container,.vjs-ima3-ad-container,.jw-ad-media,.ad-video,.video-ad,video[data-ad="true"]'
+  // Check the resource in use and any direct src being attached. Do not
+  // scan alternate <source> nodes, opaque tokens, or unrelated query URLs.
+  const adContainer=[
+    '[data-ad-slot]','[data-ad-playing="true"]','[data-ad-break="true"]','video[data-ad="true"]',
+    'video[data-ad="1"]','video[data-ad-video="true"]','.ima-ad-container','.vjs-ima3-ad-container',
+    '.vjs-ad-playing video.vjs-tech','.jw-ad-media','.jw-flag-ads video.jw-video',
+    '.ad-video','.video-ad','.video-ads','.ad-player','.vast-ad','.dplayer-video-ad'
+  ].join(',')
   const mainPlayer='video.dplayer-video-current,video.vjs-tech,video.jw-video,video[data-neko-media]'
-  const sample=/(?:^|\/)(?:(?:pre|post|mid)[_-]?roll|ad[_-]?video|placeholder|sample|demo|preview)(?:[._-]\d{2,4}p?)?\.(?:mp4|m4v|webm|m3u8|mpd|mov)$|(?:^|\/)big[\s._-]*buck[\s._-]*bunny(?:[./_-]|$)/i
+  const deniedHosts=new Set(globalThis.nekoBlockedDomains||[])
+  const adHost=/^(?:ads|adserver|adservice|admedia|adserver-video|video-ads)\d*\./
+  const adSegment=/^(?:(?:pre|post|mid)[_-]?roll|ads?[_-]?(?:video|media|break|slot)|video[_-]?ads?|advertisements?|adverts?|anuncios?|publicidad|vast|vmap)(?:$|[._-])/i
+  const adFile=/^(?:ads?|adv)\d*(?:[._-]\d+(?:p|s|sec)?)*\.(?:mp4|m4v|webm|m3u8?|mpd|mov|ts|m4s|html?)$/i
+  const sample=/^(?:(?:placeholder|sample|demo|dummy|preview|test[_-]video|blank)(?:[._-]\d{2,4}p?)?\.(?:mp4|m4v|webm|m3u8|mpd|mov)$|big[\s._-]*buck[\s._-]*bunny(?:[._-]|$))/i
+  function blockedHost(host){
+    host=host.replace(/\.$/,'')
+    if(adHost.test(host))return true
+    for(const part of host.split('.')){
+      if(deniedHosts.has(host))return true
+      host=host.slice(part.length+1)
+    }
+    return false
+  }
+  function unwantedURL(value){
+    if(typeof value!=='string'||!value)return false
+    try{
+      const url=new URL(value,'https://invalid.local/')
+      if(url.protocol==='blob:')return url.origin!=='null'&&blockedHost(new URL(url.origin).hostname)
+      if(!['https:','http:'].includes(url.protocol))return false
+      if(blockedHost(url.hostname))return true
+      let path=url.pathname
+      for(let i=0;i<2&&path.includes('%');i++){
+        try{path=decodeURIComponent(path)}catch{break}
+      }
+      for(const segment of path.split('/')){
+        if(/^ads$/i.test(segment)||adSegment.test(segment)||adFile.test(segment)||sample.test(segment))return true
+      }
+      // Some players expose an anonymous endpoint. Only consider explicit
+      // resource type tags, never switches enabling an ad-supported player.
+      if(!url.search)return false
+      for(const [key,value] of url.searchParams){
+        if(/^is[_-]?(?:ad|advertisement)$/i.test(key)&&/^(?:1|true)$/i.test(value))return true
+        if(/^(?:(?:content|media|video)[_-]?)?type$/i.test(key)&&
+          /^(?:ads?|advertisement|(?:pre|mid|post)[_-]?roll|vast|vmap)$/i.test(value))return true
+      }
+    }catch{}
+    return false
+  }
   function placeholder(video){
     if(!video)return false
     if(typeof video.closest==='function'&&video.closest(adContainer))return true
-    const src=video.currentSrc
-    if(typeof src!=='string'||!src||src.startsWith('blob:')||src.startsWith('data:'))return false
-    const path=src.split(/[?#]/,1)[0]
-    try{return sample.test(decodeURIComponent(path))}catch{return sample.test(path)}
+    const current=video.currentSrc,pending=video.src
+    return unwantedURL(current)||pending!==current&&unwantedURL(pending)
   }
   function mismatch(video,minDuration=0,maxDuration=36000){
     if(placeholder(video))return true
@@ -37,12 +78,13 @@
     // Keep a failed candidate so the error can be reported in time.
     return best||videos[0]
   }
-  globalThis.NekoMediaCheck=Object.freeze({placeholder,mismatch,choose})
+  globalThis.NekoMediaCheck=Object.freeze({unwantedURL,placeholder,mismatch,choose})
   const unavailable=reason=>({url:'',reason,height:0})
   const checked=({url,reason,height},forTV=false)=>{
     if(reason!=='direct')return unavailable(['waiting','format','protected'].includes(reason)?reason:'proxy')
     try{
       if(typeof url!=='string'||url.length>8192||/[\s\\#]/.test(url))return unavailable('format')
+      if(unwantedURL(url))return unavailable('format')
       const src=new URL(url)
       const edge=forTV&&src.port==='183'&&src.hostname.endsWith('.mp4upload.com')&&/\.mp4$/i.test(src.pathname)
       if(src.protocol!=='https:'||src.username||src.password||(src.port&&!edge)||src.pathname==='/')return unavailable('format')
@@ -70,7 +112,29 @@
   let held=false,awaitingPlay=false,startTimer
   let preparing=false,tvStandby=false,position=0,observer
   let minDuration=60,maxDuration=36000,seekId=0,pendingSeek=null,rejected=false,checkTimer
+  const gate=globalThis.NekoFrameGate
   const wrong=video=>mismatch(video,minDuration,maxDuration)
+  const measured=video=>video?.isConnected&&!video.error&&video.readyState>=1&&
+    Number.isFinite(video.duration)&&video.duration>0&&!wrong(video)
+  let proposed=null
+  // A grant belongs to one resource. A reused tag cannot inherit its
+  // controls, audio or progress, even if both resources have similar lengths.
+  function revoke(target){
+    gate?.revoke(target)
+    if(!target.muted)target.muted=true
+    if(!target.paused)target.pause()
+  }
+  function invalidate(target){
+    if(held||rejected||target!==media)return
+    rejected=true
+    cancelCheck()
+    clearInterval(startTimer)
+    revoke(target)
+    send('error',{reason:'mismatch'})
+  }
+  function changed(){
+    return active&&!gate?.allowed(media)
+  }
   const candidate=()=>choose(document,minDuration,maxDuration)
   const early=window.name==='neko-standby'||['www.mp4upload.com','www.yourupload.com'].includes(location.hostname)
   const retired=new Set()
@@ -85,8 +149,8 @@
   // Some players create the actual video element just after the preview.
   // Keep the preview’s duration and audio out of the main player.
   function discard(target){
-    if(!target.muted)target.muted=true
-    if(!target.paused)target.pause()
+    if(target===media&&active&&!held){invalidate(target);return}
+    revoke(target)
     if(held||!token||rejected||checkTimer!=null||media!==target)return
     checkTimer=setTimeout(()=>{
       checkTimer=null
@@ -181,6 +245,7 @@
   }
   const describe = type=>{
     if (held || rejected || !media || !media.isConnected || !token) return
+    if(changed()){invalidate(media);return}
     if(wrong(media)){discard(media);return}
     cancelCheck()
     if (media.error?.code>=2 && (type==='error'||type==='timeupdate')) {
@@ -191,6 +256,9 @@
     if(type==='timeupdate')lastTick=performance.now()
     const duration=media.duration
     if (media.readyState<1 || !Number.isFinite(duration) || duration<=0) return
+    // Keep the first offer immutable until approval. A second event from
+    // another resource must not silently change what the parent approves.
+    if(!active&&!preparing)proposed??={media,src:media.currentSrc,attribute:media.getAttribute?.('src'),object:media.srcObject}
     if(pendingSeek!==null){applySeek();return}
     const at=media.currentTime
     let buffered=at,ranges=[]
@@ -227,11 +295,13 @@
       if(!e.target.paused)e.target.pause()
       return
     }
+    if(rejected){revoke(e.target);return}
+    if(active&&media&&(!media.isConnected||changed())){invalidate(media);return}
     if(!media||!media.isConnected)attach(candidate()||e.target)
     else if(media!==e.target&&!active&&(name==='playing'||name==='loadedmetadata'||name==='canplay')){
       attach(candidate()||e.target)
     }
-    if(media!==e.target&&wrong(e.target)&&!e.target.paused)discard(e.target)
+    if(media!==e.target&&!e.target.paused)revoke(e.target)
     if(media===e.target)describe(name)
   },true)
   if(early)guard()
@@ -245,14 +315,19 @@
       if(current)attach(current)
       if(current&&wrong(current)){discard(current);return}
       const kickoff=document.querySelector('.jw-display-icon-container .jw-icon-display,.jw-display-icon-container,.vjs-big-play-button,.plyr__control--overlaid,.jw-icon-playback')
-      if(current&&!current.paused){
+      if(measured(current)){
         clearInterval(startTimer)
+        describe('loadedmetadata')
         return
       }
-      if (current?.currentSrc && (current.readyState>=1||tries>=4) && current.paused) {
-        clearInterval(startTimer)
-        current.play().catch(()=>{})
-      } else if (!usedButton && tries>=3 && kickoff && !current?.currentSrc){
+      if(current?.currentSrc){
+        if(current.preload!=='auto')current.preload='auto'
+        // Some embeds defer even metadata until a play request.
+        if(tries===4&&current.paused){
+          current.muted=true
+          current.play().catch(()=>{})
+        }
+      }else if(!usedButton&&tries>=3&&kickoff&&!kickoff.closest?.(adContainer)){
         usedButton=true
         kickoff.click()
       }
@@ -269,12 +344,16 @@
       if(token)retired.add(token)
       cancelCheck()
       rejected=false
+      proposed=null
       seekId=0
       pendingSeek=null
       minDuration=Number.isFinite(e.data.minDuration)&&e.data.minDuration>=1&&e.data.minDuration<=36000?e.data.minDuration:60
       maxDuration=Number.isFinite(e.data.maxDuration)&&e.data.maxDuration>=minDuration&&e.data.maxDuration<=36000?e.data.maxDuration:36000
       token=e.data.token
       const resuming=held||awaitingPlay||preparing
+      const wasActive=active
+      if(active&&!held&&media)revoke(media)
+      active=false
       held=false
       tvStandby=type==='prepareTV'
       preparing=type!=='hello'
@@ -282,7 +361,7 @@
       if(!preparing){observer?.disconnect();observer=null}
       const current=resuming&&media?.isConnected&&!wrong(media)?media:candidate()
       if(current)attach(current)
-      awaitingPlay=resuming&&active
+      awaitingPlay=resuming&&wasActive
       if((location.hostname==='www.yourupload.com'&&document.title==='Content Restricted')||
          (location.hostname==='ok.ru'&&document.body?.innerText?.trim()==='Автор данного видео не найден или заблокирован')){
         send('error')
@@ -291,7 +370,7 @@
       send('connected')
       if(preparing)guard()
       else for(const video of document.querySelectorAll?.('video')||[]){
-        if(video!==media&&!video.paused&&wrong(video))discard(video)
+        if(video!==media&&!video.paused)revoke(video)
       }
       lastTick=-Infinity
       describe('timeupdate')
@@ -301,6 +380,7 @@
     if (held || e.data.token!==token || !token)return
     if(type==='hold'){
       held=true
+      if(media)revoke(media)
       cancelCheck()
       preparing=false
       if(startTimer)clearInterval(startTimer)
@@ -313,8 +393,14 @@
       return
     }
     if(!media||preparing||rejected)return
+    if(changed()){invalidate(media);return}
     if(wrong(media)){discard(media);return}
     if(type==='skin'&&typeof value==='string'&&value.length<4096){
+      if(!measured(media)||media.ended||proposed?.media!==media||proposed.src!==media.currentSrc||
+        proposed.attribute!==media.getAttribute?.('src')||proposed.object!==media.srcObject||!gate?.allow(media,invalidate)){
+        invalidate(media)
+        return
+      }
       style?.remove()
       style=document.createElement('style')
       style.textContent=value
@@ -322,6 +408,8 @@
       media.controls=false
       ;(document.head || document.documentElement).append(style)
       active=true
+      clearInterval(startTimer)
+      describe('screened')
       return
     }
     if(!active)return

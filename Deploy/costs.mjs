@@ -1,3 +1,5 @@
+import policy from '../Resources/mika-policy.js'
+
 // USD per million tokens expressed in thousandths. All ledger amounts use
 // integer microdollars; rounding and a 15% cushion always favor the ceiling.
 const engines=Object.freeze({
@@ -34,12 +36,57 @@ export function routes(task,complex,keys){
     engine:k,maxTokens:task==='identify'?160:task==='editorial'?220:task==='episode'?300:task==='dialogue'||k==='mini'?480:340
   }))
 }
+
+// The app sends context, not a model choice. A broad intent hint, a long
+// description or a row of cards alone says little about the work required.
+const reasoning=/\b(?:por que|why|anal[iy][sz]\w*|razona\w*|reasoning|explain how(?! to\b)|explica\w* como|en profundidad|in depth|subtexto?|paralel\w*|parallels?|cronolog\w*|chronolog\w*|watch order|orden (?:para|de) ver|pros y contras|pros and cons|implicacion\w*|implications?|hipotesis|hypothes[ie]s|interpret\w*|simbolismo|symbolism|metafor\w*|metaphor\w*)\b/
+const interpretation=/\b(?:simboliz\w*|symboli[sz]\w*|que representa\b|what (?:role|does .{1,60} represent)|significa para ti|significado de|(?:explica\w*|explain) (?:la |el |the )?(?:importancia|papel|impacto|influencia|efecto|importance|impact|role|meaning|significance)|(?:como|how) (?:afect\w*|influ\w*|does .{1,60} (?:explore|depict|use|portray|influence|shape)))\b/
+const comparison=/\b(?:compar[aeio]\w*|contrast\w*|diferenci\w*|differences?|versus|vs)\b/
+const narrative=/\b(?:tema\w*|themes?|story|plot|argumentos?|trama\w*|estilo\w*|styles?|narrativ\w*|arcos?|arcs?|personajes?|characters?|desarrollo|development|tono|tone|ritmo|pacing|(?:los|sus) finales|(?:del|el|su) final|endings?|lecturas?|simbol\w*|symbol\w*|filosof\w*|philosoph\w*|perspectiv\w*)\b/
+const measurements=/\b(?:episod\w*|capitulos?|temporadas?|seasons?|duracion|runtime|minutes?|minutos?|longer|shorter|cort[ao]s?|larg[ao]s?|notas?|puntajes?|puntuaci\w*|calific\w*|scores?|rated|ratings?|years?|anos?|fechas?|dates?|estreno\w*|released?)\b/
+
+// Select the response schema only. Pricing is independent of the kind of
+// clue, how it was spelled and whether this is the first or a later turn.
+export function clueRequest({task,fields}){
+  if(task!=='dialogue'||!fields.question||!['identify','discover','auto'].includes(fields.hint))return
+  const followUp=/^(?:otra pista|another clue)\s*:\s*\S/iu.test(fields.question)
+  const words=fields.question.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  if(!followUp){
+    if(/\b(?:como se llama|what is the name of) (?:el |la |the )?(?:protagonista|personaje|autor|director|estudio|villano|cancion|actor|main character|character|author|song|studio|villain) (?:de|del|en|of|from|in)\b/.test(words))return
+    // A remembered scene can stand on its own, without asking for the title.
+    // Do not turn an open discovery request into a forced identification.
+    const remembered=fields.hint==='discover'&&fields.evidence?.length>0&&
+      /\b(?:recuerdo|me acuerdo|remember|eran?|habia|tenian?|llevaban?|used to|was|were|had)\b/.test(words)&&
+      !/\b(?:recomien\w*|quiero|sugier\w*|similar|recommend|suggest|i want)\b/.test(words)
+    if(fields.hint!=='identify'&&!policy.titleRequest(words)&&!remembered)return
+    if(/^(?:que es|what is) (?:un |una |an? )?\w+$/.test(words))return
+  }
+  return {followUp}
+}
+
 export function difficult({task,fields}){
-  if(task!=='reason'&&task!=='dialogue')return false
-  const words=String(fields.question).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
-  if(task==='dialogue'&&(['analysis','compare'].includes(fields.hint)||
-    /\b(?:anali[sz]\w*|analys\w*|razona\w*|reasoning|diferencias?|differences?|versus|vs|por que|why|en profundidad|in depth|subtexto?|paralel\w*|parallels?|cronolog\w*|chronolog\w*|watch order|orden (?:para|de) ver|pros y contras|pros and cons|implicacion\w*|implications?)\b/.test(words)||
-    (words.match(/\b(?:pero|excepto|salvo|sin|menos de|mas de|con|entre|ademas|but|except|without|under|over|with|between|also)\b/g)||[]).length>=2))return true
-  return fields.evidence?.length>1||words.length>170||
-    /\b(hipotesis|contrast\w*|compar\w*|argument\w*|simbol\w*|filosof\w*|metafor\w*|interpret\w*|perspectivas|perspectives|hypothes[ie]s|symbol\w*|philosoph\w*|metaphor\w*)\b/.test(words)
+  if(task!=='reason'&&task!=='dialogue'||!fields.question)return false
+  const words=fields.question.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b(?:sin|without) spoilers?\b/g,'').trim()
+  if(reasoning.test(words)||interpretation.test(words))return true
+  const compares=comparison.test(words)
+  const aboutStory=narrative.test(words)
+  if(aboutStory&&(compares||/\b(?:how (?:does|did)|significa\w*|meaning)\b/.test(words)))return true
+
+  // Distinct requirements, not repeated connective words, warrant synthesis.
+  const constraints=new Set(words.match(/\b(?:excepto|salvo|sin|menos de|mas de|except|without|under|over|less than|more than)\b/g))
+  if(constraints.size>=2||constraints.size&&/\b(?:con|with|pero|but)\b/.test(words))return true
+  if(measurements.test(words))return false
+  if(aboutStory&&/\b(?:how|como|which|cual\w*)\b/.test(words))return true
+  if(/\bcontrast\w*\b/.test(words))return true
+  return fields.evidence?.length>1&&(/\b(?:which one|cual)(?: de (?:las|los) dos)?$/.test(words)||
+    /\b(?:elige|escoge|prefier\w*|choose|prefer|better|mejor)\b/.test(words))
+}
+
+export function inferenceRoutes(prepared,keys){
+  const choices=routes(prepared.task,difficult(prepared),keys)
+  // A private turn only needs one short line and fixed structured fields.
+  // Apply the same ceiling to the reservation and to either provider.
+  return prepared.task==='dialogue'&&prepared.fields.question===''?
+    choices.map(choice=>({...choice,maxTokens:160})):choices
 }

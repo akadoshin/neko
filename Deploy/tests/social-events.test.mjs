@@ -125,6 +125,43 @@ test('Shared list counters deduplicate repeated adds and votes',async t=>{
   await check({sharedAdd:1,sharedMatch:1})
 })
 
+test('Pending sparks emit no counters and a racing retry records a single shared match',async t=>{
+  const {ctx,env,check}=fixture(t)
+  const list=new SocialList(ctx,env)
+  const vote=(id,value)=>list.apply('a','b',id,{op:'spark',item:{title:'Test',source:'jk',slug:'test'},value})
+  for(const value of [true,true,false,false,true])vote('a',value)
+  await check({})
+  for(const id of ['b','b','a'])vote(id,true)
+  await check({sharedAdd:1,sharedMatch:1})
+  list.clear()
+  assert.equal(vote('a',true).status,403)
+  assert(!ctx.storage.kv.has('list'))
+})
+
+test('Public capacity and legacy metadata protect pending and existing picks',async t=>{
+  const {ctx,env}=fixture(t)
+  const list=new SocialList(ctx,env)
+  const item=i=>({title:'Test '+i,source:'jk',slug:'test-'+i})
+  const act=(id,op,data)=>list.apply('a','b',id,{op,...data})
+  const spark=(id,i)=>act(id,'spark',{value:true,item:item(i)})
+  spark('a',100)
+  for(let i=0;i<100;i++)act('b','add',{item:item(i)})
+  const full=spark('b',100)
+  assert.equal(full.error,'limit')
+  assert.deepEqual(spark('b',101),full)
+  assert.equal(act('a','list').sparks.length,1)
+  assert.equal(act('b','list').sparks.length,0)
+  const [first,legacy]=ctx.storage.kv.get('list').items
+  legacy.item.genres=['+18']
+  assert.equal(act('a','vote',{key:legacy.key,value:true}).error,'invalid_item')
+  assert.equal(spark('a',1).error,'invalid_item')
+  act('b','drop',{key:first.key})
+  const match=spark('b',100)
+  assert.equal(match.items.length,100)
+  assert(match.items.at(-1).match)
+  assert.equal(act('a','list').sparks.length,0)
+})
+
 test('Retries, revocation and repeated alarms do not overcount household invitations or accounts',async t=>{
   const {ctx,env,check}=fixture(t)
   const vault=new ProfileVault(ctx,env)
@@ -179,4 +216,170 @@ test('Community stock counts connected household members without exposing identi
   assert.deepEqual(dir.population(),{...counts,liveRooms:0,liveMembers:0,roomInvites:1})
   await dir.dispatch('home','two',{name:'private B',avatar:0,op:'watch.join',device:crypto.randomUUID(),room:state.room})
   assert.deepEqual(dir.population(),{...counts,liveRooms:1,liveMembers:2,roomInvites:0})
+})
+
+test('Round invitations expire independently and never count as watching or sharing',async t=>{
+  const {ctx,env,db,check}=fixture(t)
+  const dir=new SocialDirectory(ctx,env)
+  const call=(scope,op='state',fields={})=>dir.dispatch('house',scope,{name:scope,avatar:2,op,...fields})
+  const a=(await call('A')).me,b=(await call('B')).me
+  const fields={peer:b.id,day:Math.floor(Date.now()/86_400_000),format:'movie',round:0}
+  const first=await call('A','sparkInvite',fields)
+  assert.equal((await call('A','sparkInvite',fields)).id,first.id)
+  await call('B','dismiss',{id:first.id})
+  await call('A','sparkInvite',fields)
+  assert.equal(dir.population().invitations,0)
+  assert.equal(db.prepare('SELECT until FROM ties WHERE a=? OR b=?').get(a.id,a.id).until,0)
+  db.exec("UPDATE letters SET expires=0 WHERE kind='sparkInvite'")
+  await dir.alarm()
+  assert.deepEqual((await call('A')).sent,[])
+  assert.deepEqual((await call('B')).inbox,[])
+  await check({})
+})
+
+async function liveDirectory(t){
+  const {ctx,env,db,check}=fixture(t)
+  const dir=new SocialDirectory(ctx,env)
+  const call=(scope,op='state',fields={})=>dir.dispatch('private',scope,{name:scope,avatar:2,op,...fields})
+  const host=(await call('Host')).me,guest=(await call('Guest')).me
+  const device=crypto.randomUUID(),item={source:'jk',slug:'untold',title:'Untold',number:'12'}
+  const pulse=(data={})=>call('Host','presence',{activity:{status:'watching',canAsk:true,item,device,...data}})
+  const read=async(scope='Guest',fields={})=>(await call(scope,'state',fields)).presence
+  const ask=token=>call('Guest','joinAsk',{peer:host.id,token})
+  return {db,check,dir,ctx,env,call,host,guest,device,item,pulse,read,ask}
+}
+
+test('Renewing a device extends presence but never extends a request or restores a stale grant',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()})
+  const {pulse,ask,read,device,call,item,guest,host,check}=await liveDirectory(t)
+  await pulse()
+  const [{token,ttl}]=(await read()).people
+  assert.equal(ttl,75000)
+  const id=(await ask(token)).presence.outgoing[0].id
+  const grant={mode:'group',peers:[guest.id],item,seconds:0,device:crypto.randomUUID(),joinRequest:{id,device}}
+  t.mock.timers.tick(60000)
+  assert.equal((await read()).people[0].ttl,15000)
+  await pulse()
+  assert.equal((await ask(token)).presence.outgoing[0].id,id)
+  t.mock.timers.tick(59000)
+  const pending=(await read('Host',{device})).incoming
+  assert.deepEqual(pending,[{id,from:guest.id,ttl:1000}])
+  t.mock.timers.tick(1000)
+  assert.deepEqual((await read('Host',{device})).incoming,[])
+  assert.equal((await call('Host','watch.start',grant)).error,'room_unavailable')
+  assert.equal((await ask(token)).status,404)
+  const renewed=(await read()).people[0]
+  assert.equal(renewed.id,host.id)
+  assert.notEqual(renewed.token,token)
+  await ask(renewed.token)
+  t.mock.timers.tick(15000)
+  assert.deepEqual(await read(),{canSelect:true,people:[],incoming:[],outgoing:[]})
+  await pulse()
+  assert.equal((await ask(renewed.token)).status,404)
+  await check({})
+})
+
+test('A cold directory restores the friendship without the episode, request, device or token',async t=>{
+  const {pulse,read,ask,db,ctx,env,host,device,item}=await liveDirectory(t)
+  await pulse()
+  const [{token}]=(await read()).people
+  const [{id}]=(await ask(token)).presence.outgoing
+  for(const {name} of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()){
+    const serialized=JSON.stringify(db.prepare('SELECT * FROM "'+name+'"').all())
+    for(const value of [device,item.slug,item.title,token,id])assert.equal(serialized.includes(value),false,name)
+  }
+  const restarted=new SocialDirectory(ctx,env)
+  const snapshot=await restarted.dispatch('private','Guest',{name:'Guest',avatar:2,op:'state'})
+  assert.equal(snapshot.contacts[0].id,host.id)
+  assert.deepEqual(snapshot.presence,{canSelect:true,people:[],incoming:[],outgoing:[]})
+})
+
+test('Only bounded, shareable episode metadata can replace live activity',async t=>{
+  const {pulse,read,call,device,item}=await liveDirectory(t)
+  for(const fields of [{privateVideo:true},{private:true},{hidden:true},{blocked:true},{local:true},{offline:true},
+    {adult:true},{isAdult:true},{genres:['+18']},{genres:['Hentai']},{source:'hl'},{source:'ht'},{slug:'../path'},
+    {title:'https://private.invalid/'},{number:'bad'},{number:''},{number:null},{title:'test\u202evalue'}]){
+    await pulse()
+    assert.equal((await pulse({item:{...item,...fields}})).status,400)
+    assert.deepEqual((await read()).people,[])
+  }
+  const sibling=crypto.randomUUID()
+  assert.equal((await pulse({device:'invalid'})).status,400)
+  assert.equal((await call('Host','state',{device,activity:{status:'available',device:sibling}})).status,400)
+  assert.equal((await call('Host','state',{activity:{status:'unknown',device}})).status,400)
+  assert.equal((await pulse({canAsk:'yes'})).status,200)
+  assert.equal((await read()).people[0].canAsk,false)
+  const clients=Array.from({length:4},()=>crypto.randomUUID())
+  for(const other of clients.slice(0,3))assert.equal((await pulse({device:other,status:'online'})).status,200)
+  assert.equal((await pulse({device:clients[3]})).status,429)
+  await pulse({status:'hidden'})
+  assert.equal((await pulse({device:clients[3],status:'available'})).status,200)
+  const [online]=(await read()).people
+  assert.equal(online.status,'available')
+  assert.equal(online.item,undefined)
+  assert.equal(online.canAsk,false)
+})
+
+test('Out-of-order state and presence cannot restore a hidden episode or prolong a lease',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()})
+  const {pulse,read,ask,item}=await liveDirectory(t)
+  for(const seq of [0,-1,1.5,'4',null,Number.MAX_SAFE_INTEGER+1])assert.equal((await pulse({seq})).status,400)
+  await pulse({status:'hidden',seq:2})
+  await pulse({seq:1})
+  await pulse()
+  assert.deepEqual((await read()).people,[])
+  await pulse({seq:3})
+  const [{token}]=(await read()).people
+  await ask(token)
+  await pulse({seq:5,item:{...item,number:'13'}})
+  await pulse({seq:4})
+  assert.equal((await read()).people[0].item.number,'13')
+  assert.deepEqual((await read()).outgoing,[])
+  await pulse({seq:6,item:{...item,privateVideo:true}})
+  await pulse({seq:5})
+  assert.deepEqual((await read()).people,[])
+  await pulse({seq:7,status:'online'})
+  t.mock.timers.tick(70000)
+  await pulse({seq:7,status:'online'})
+  assert.equal((await read()).people[0].ttl,5000)
+  t.mock.timers.tick(5000)
+  assert.deepEqual((await read()).people,[])
+})
+
+test('A selected audience is a bounded, volatile set, never an implied public broadcast',async t=>{
+  const {pulse,read,guest,host,db,device,call,ask}=await liveDirectory(t)
+  const sibling=(await call('Sibling')).me
+  const stranger=crypto.randomUUID()
+  const selected=[guest.id,sibling.id,stranger]
+  const result=await pulse({audience:selected})
+  assert.deepEqual(result.presence,{canSelect:true,people:[],incoming:[],outgoing:[]})
+  const [{token}]=(await read()).people
+  const [{id}]=(await ask(token)).presence.outgoing
+  await pulse({audience:[sibling.id,guest.id]})
+  assert.equal((await read()).people[0].token,token)
+  assert.equal((await read('Host',{device})).incoming[0].id,id)
+  const full=[guest.id,...Array.from({length:54},()=>crypto.randomUUID())]
+  assert.equal((await pulse({audience:full})).status,200)
+  assert.equal((await read()).people[0].id,host.id)
+  assert.deepEqual((await read('Sibling')).people,[])
+  for(const {name} of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()){
+    const serialized=JSON.stringify(db.prepare('SELECT * FROM "'+name+'"').all())
+    assert.equal(serialized.includes('audience'),false,name)
+    assert.equal(serialized.includes(stranger),false,name)
+  }
+  for(const audience of [[],[stranger],[host.id]]){
+    assert.equal((await pulse({audience})).status,200)
+    assert.deepEqual((await read()).people,[])
+  }
+  for(const audience of [null,'everyone',{},[null],['invalid'],[...full,stranger],[guest.id,guest.id]]){
+    await pulse()
+    assert.equal((await pulse({audience})).status,400)
+    assert.deepEqual((await read()).people,[])
+  }
+  await pulse({audience:[guest.id],seq:2})
+  await pulse({seq:1})
+  assert.deepEqual((await read('Sibling')).people,[])
+  await pulse({seq:3,status:'available',audience:[sibling.id]})
+  assert.deepEqual((await read()).people,[])
+  assert.equal((await read('Sibling')).people[0].status,'available')
 })

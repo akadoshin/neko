@@ -15,12 +15,16 @@
   const mode=()=>q('.np-player')?.dataset.mode
   const host=q('#host'),handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
   const channelSession=null,studio={active:false,welcome:false},channel=()=>false
+  // The production player accepts an optional analytics client. Local
+  // playback fixtures must run with telemetry disabled on both platforms.
+  const usage=null
   const record={title:'Neko playback test',slug:'local',source:'jk',number:'3'}
-  let playing=null,player=null,dispose
+  let roomItem=record,playing=null,player=null,dispose
   const origin=item=>item.source
+  const same=(a,b)=>origin(a)===origin(b)&&a.slug===b.slug
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
-  const reserve={clear:()=>{}}
+  const state={prefetch:false},usage=globalThis.NekoUsage,reserve={clear:()=>{}}
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   __DUO_IDENTITY__
   const bridge={
@@ -34,6 +38,13 @@
     startPlayback(true)
   }
   __PROGRESS__
+  globalThis.startTV=()=>{
+    player=host
+    playing=record
+    tvAttach('physical')
+    globalThis.tvStatus=observation=>nekoTVSession.receive('physical','tick',observation)
+    globalThis.tvAction=data=>nekoTVSession.receive('physical','input',data)
+  }
   globalThis.startPlayback=(startPaused=false)=>{
     player=host
     playing=record

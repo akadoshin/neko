@@ -4,6 +4,15 @@ The official app connects to the shared service on first launch. People who inst
 
 The optional top-level `language` parameter of a Mika request accepts `en` or `es`. Omitting it uses Spanish and retains compatibility with existing clients. The validated value controls the response language and separates cached results. Public title names, theme identifiers and verbatim quotations remain unchanged. Both languages draw from the same account and service budgets.
 
+## Screening and privacy
+
+1. The [shared policy](../Resources/mika-policy.js) checks the current text before the app looks up references or converts a private request into a fixed intent. An explicit block ends the turn locally. Login tokens, links and contact fields are checked separately from topic rules.
+2. Eligible Apple devices can classify an ambiguous request with [SystemLanguageModel.default](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel). The model receives the current text without history or profile fields. Only a fixed decision is accepted. The model cannot write the answer, modify the message or select a provider. A refusal, unsafe decision or clear topic mismatch stops submission. A private decision allows only a supported private introduction. Cold starts are limited to a 1.1-second inference wait. Low power, high thermal load, an occupied model, unavailability, unknown decisions and timeouts leave the deterministic checks in place.
+3. The native bridge validates the request. The Worker independently validates all fields, including synopsis, metadata and evidence, before asking the global ledger for a reservation. The Worker does not trust client model decisions. A rejected payload can affect the edge burst limit and the aggregate `aiInvalid` count. It consumes no analysis allowance. Do not log prompts or add raw decision text to operational events.
+4. Public requests reach a managed provider. Private requests transmit a fixed hint with blank text and empty evidence. The server builds a short prompt with a 160-token output ceiling for both the first attempt and failover. The app supplies the private results locally. Completed dialogue is never reused as another answer.
+
+Keep the shared policy in the build context for both the Apple apps and Wrangler. The scope check applies only to inbound questions. Applying it to generated title fragments could discard valid titles and trigger unnecessary retries.
+
 ## Conversation
 
 Use `POST /v1/mika` with `mode` set to `dialogue`. Each new turn requires a provider. The optional `provider` value is `mika`. Only the service chooses the model. Keep the existing authorization and profile scope headers.
@@ -50,17 +59,42 @@ A temporary access or availability error may trigger **one** retry with the othe
 
 The budget covers calls made through this service at the configured rates. It cannot guarantee a ceiling on the provider's invoice. Taxes, hosting, direct calls from other tools and other projects that use the same accounts are outside its scope. Use dedicated projects and keys for this deployment whenever possible. Review rates and invoices when models change. During the launch month, the ledger set aside an additional US$0.25 for the isolated tests on December 27, 2026. This one-time reservation does not measure their actual cost.
 
+## Identifying an anime
+
+For a public title search the provider chooses identification, clarification or refusal using a structured schema. An identification names one work, explains the fit and quotes a phrase from the current question. The service checks that the quote occurs in the question and that the answer names the proposal. A claim of catalog support requires a supplied title. A provider may also propose an independent title, even when the shortlist is nonempty. A clarification asks for a distinguishing detail without nominating a work. A refusal stops the request. The service never converts uncertainty into a title.
+
+The public response has the same fields as other dialogue turns. Neither client receives the assessment fields. The service checks structure and textual support. The client makes the final catalog match, including edition checks. These checks cannot establish the truth of every generated sentence. See [Mika's identification flow](../Mika.md#identifying-a-title-from-memory).
+
 ## Model selection
 
 The server controls the destination, models, instructions, length and schema. It ignores the client's legacy provider field for routing. The service rejects client-supplied URLs, keys, tools, system instructions and model choices. Responses pass structural and content checks before delivery.
 
 | Task | First choice | Input and output in USD per million tokens |
 | --- | --- | --- |
-| Answer a direct question, identify a title from clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
+| Answer a direct question, match straightforward plot clues or explain a concept | Claude Haiku 5.5 | 0.10 and 0.50 |
 | Generate editorial metadata or summarize an episode | GPT‑6 Luna | 0.10 and 0.50 |
-| Compare multiple titles or interpret a complex question | GPT‑5.4 mini | 0.75 and 4.50 |
+| Interpret complex questions, compare narrative features or combine constraints | GPT‑5.4 mini | 0.75 and 4.50 |
+
+The [router](costs.mjs) evaluates the validated question for interpretation, comparisons and constraints. The identification schema is independent of pricing. An approximate spelling, a follow-up marker, a client hint, message length or number of cards alone cannot select the more expensive model. Straightforward lookups use the lower-cost route. Interpretations and multi-part decisions retain the reasoning route when budget permits.
+
+This follows [OpenAI’s cost guidance](https://developers.openai.com/api/docs/guides/cost-optimization) on reducing calls, input and output. Admission assumes full input price. [OpenAI prefix caching](https://developers.openai.com/api/docs/guides/prompt-caching) and [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) depend on model, length and repeat traffic. Do not pad requests or share personalized answers across users to chase cache hits. [Cloudflare rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) are an edge abuse control. The shared transactional ledger enforces spending limits.
 
 The service stops selecting mini at 80% of the daily budget, 85% of the monthly budget or the user's limit for complex analyses. Haiku and Luna can substitute for each other when a provider is unavailable. The maximum output ranges from 160 to 480 tokens depending on the task. Check [configured rates](costs.mjs), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT‑5.4 mini](https://openai.com/index/introducing-gpt-5-4-mini-and-nano/) and [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing). Before switching models, update the client's response contract and test both platforms.
+
+### Verification
+
+Run from the repository root.
+
+```sh
+node --test Tests/{MikaPreflight,MikaRouting,MikaIdentification,IdentificationEvidence}.test.cjs Deploy/tests/{costs,dialogue,identification,mika-controls,ledger}.test.mjs
+Tests/SecondOpinion.command
+NEKO_PREFLIGHT_LIVE=1 Tests/Companion.command
+python3 Tests/CloudUI/check.py
+```
+
+To check three real turns in the Mac app, run `python3 Tests/CloudUI/check.py --live clues --shots <new-directory>`. Use `--live holdout` for four separate public questions, including an ambiguous request. Both suites consume metered analyses against the published service. Each turn needs a fresh managed receipt from the native bridge. The tests compare the actual proposal, visible wording, provenance and rendered card against independently declared expectations. These prompts and expected aliases are test inputs only. A failed assertion, quota error or missing receipt is not a passing run. Review the screenshots for factual quality.
+
+The local model check needs a compatible Mac with Apple Intelligence enabled. The routing corpus measures dispatch and validation without paid calls. `Tests/MikaLive.command --live` makes five metered requests to the published endpoint. A test of the published endpoint does not exercise undeployed Worker changes.
 
 ## Data and isolation
 

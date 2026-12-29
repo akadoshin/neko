@@ -159,9 +159,6 @@ body.watching #notice {
   max-width:100%;font-size:11px;line-height:1.25;letter-spacing:.04em;
   overflow:hidden;white-space:nowrap;padding:3px 9px 3px 6px;gap:4px;
 }
-.playerHost .np-player[data-mode=external] .np-episode {
-  top:var(--np-headroom);height:calc(100% - var(--np-headroom) - var(--sab));
-}
 .playerHost .np-player .np-top .np-details {padding:0}
 .np-player .np-audio::before,
 .playerHost .np-player :is(.np-top .np-details span,.np-volume,
@@ -279,8 +276,8 @@ body.duo-unread .np-player .np-top .np-settings::after {
   .np-player .np-panel .np-route-summary {font-size:12px;gap:5px}
   .np-player .np-panel .np-route-summary span {gap:4px;white-space:nowrap}
   .np-player .np-group[data-group=priority] .np-choice .glyph {display:none}
-  .np-player[data-mode=external] .np-title {display:none}
-  .playerHost .np-player[data-mode=external] .np-top {gap:0;justify-content:space-between}
+  .np-player[data-mode=loading][data-connected] .np-title {display:none}
+  .playerHost .np-player[data-mode=loading][data-connected] .np-top {gap:0;justify-content:space-between}
   .np-player .np-message .np-actions {flex-direction:column;align-items:stretch}
   .np-player .np-message .np-finale .np-actions {width:100%}
   .np-player .np-message .np-finale .np-series {font-size:clamp(26px,7.4vw,34px);-webkit-line-clamp:4}

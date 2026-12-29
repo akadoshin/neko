@@ -89,7 +89,8 @@ async function testDuo(){
     })
     await testInRoom('compatible playback without unsupported controls',async({options,panels,actions,pulses})=>{
         run({},{...options,hl:true,source:'ht',connectedOnly:'A',info:{next:'4',prev:'2'}})
-        await ensure(()=>mode()==='external','Compatible mode failed to start')
+        await ensure(()=>mode()==='loading'&&q('.np-player').dataset.connected==='yes','Missing gated viewer')
+        assert(!q('.np-episode').dataset.verified&&q('.np-episode').inert,'Exposed viewer controls')
         const entry=q('.np-outside-duo')
         assert(entry.offsetWidth&&entry.getBoundingClientRect().right<=innerWidth,'Missing button in compatible mode')
         entry.click()
@@ -131,6 +132,29 @@ async function testDuo(){
             sync(12140)
             assert(fits,'Bar overflow at '+(info.presentation||'serie')+' ('+full.right+' of '+innerWidth+')')
         }
+    })
+    await testInRoom('iPhone keeps 1x and only corrects clock drift in buffered video',async({options,actions})=>{
+        run({},options)
+        await ready('A')
+        const before=globalThis.nekoPhone
+        try{
+            globalThis.nekoPhone=true
+            const v=media()
+            v.currentTime=12
+            sync(12.15)
+            assert(v.currentTime===12&&v.playbackRate===1,'Small clock error restarted the decoder')
+            v.buffered.end=()=>12.4
+            sync(12.45)
+            assert(v.currentTime===12&&v.playbackRate===1,'Clock correction requested unbuffered video')
+            v.buffered.end=()=>20
+            sync(12.45)
+            assert(v.currentTime>=12.45&&v.currentTime<=12.65&&v.playbackRate===1,'Buffered catch-up did not preserve normal speed')
+            const corrected=v.currentTime
+            sync(corrected+.48)
+            assert(v.currentTime===corrected,'Second update interrupted the local correction')
+            sync(9,{paused:true,force:true})
+            assert(v.currentTime===9&&v.paused&&!actions.length,'Explicit user seek was changed or echoed')
+        }finally{globalThis.nekoPhone=before}
     })
     await testInRoom('drift, pause, speed and forced correction without echo',async({options,actions,pulses})=>{
         run({},options)

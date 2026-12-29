@@ -141,6 +141,7 @@ struct PhoneTogether:View {
     let watching:Bool
     let minimize:()->Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var join=false
     @State private var advanced=false
     @State private var remote=false
@@ -222,7 +223,13 @@ struct PhoneTogether:View {
                 join=true;advanced=false;code=value
                 room.joinPreview=nil
             }
+            .task(id:copied) {
+                guard copied else{return}
+                do {try await Task.sleep(for:.seconds(2))}catch{return}
+                copied=false
+            }
             .onChange(of:room.phase) {_,next in
+                focused=nil
                 copied=false
                 if next != .idle {code="";address=""}
                 if next == .idle {advanced=false;join=false;remote=false}
@@ -248,7 +255,7 @@ struct PhoneTogether:View {
                 }
             }
             HStack(spacing:20) {
-                mode(NekoLanguage.isEnglish ? "Together" : "En pareja",joining:false)
+                mode(room.hasHouseholdInvite ? (NekoLanguage.isEnglish ? "Invitation":"Invitación") : (NekoLanguage.isEnglish ? "Create":"Crear"),joining:false)
                 mode(NekoLanguage.text("Join"),joining:true)
             }
             .frame(maxWidth:.infinity,alignment:.leading)
@@ -257,11 +264,12 @@ struct PhoneTogether:View {
             .accessibilityLabel(NekoLanguage.text("Room"))
             if join {
                 if let target=preview {
-                    Label(room.destination(target),systemImage:"lock.fill")
-                        .font(.headline).foregroundStyle(Color.neko).fixedSize(horizontal:false,vertical:true)
+                    DuoInvitationDestination(room:room,target:target).foregroundStyle(Color.neko)
                     Text(room.invitationAdvice).font(.callout).foregroundStyle(.secondary)
-                    Button(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación"){code=""}
-                        .frame(minHeight:44)
+                    Button {code=""} label:{
+                        Label(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación",systemImage:"arrow.triangle.2.circlepath")
+                            .font(.callout.bold()).frame(minHeight:44)
+                    }
                 } else {
                     HStack(spacing:6) {
                         field(.invitation,icon:"ticket.fill") {
@@ -273,7 +281,13 @@ struct PhoneTogether:View {
                         PasteButton(payloadType:String.self) {values in code=values.first ?? ""}
                             .labelStyle(.iconOnly).controlSize(.large).accessibilityLabel(NekoLanguage.text("Paste invitation"))
                     }
-                    Text(code.isEmpty ? (NekoLanguage.isEnglish ? "Paste the invitation or scan the room QR with Camera. Valid for 10 minutes." : "Pega la invitación o escanea el QR con Cámara. Dura 10 minutos.") : NekoLanguage.text("Check the code. It may be incomplete or expired.")).foregroundStyle(.secondary)
+                    if code.isEmpty {
+                        Text(NekoLanguage.isEnglish ? "Paste the invitation or scan the room QR with Camera. Valid for 10 minutes." : "Pega la invitación o escanea el QR con Cámara. Dura 10 minutos.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Label(NekoLanguage.text("Check the code. It may be incomplete or expired."),systemImage:"exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(Color.neko).fixedSize(horizontal:false,vertical:true)
+                    }
                 }
                 action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code.trimmingCharacters(in:.whitespacesAndNewlines))}
                     .disabled(preview==nil)
@@ -360,7 +374,9 @@ struct PhoneTogether:View {
     private func mode(_ title:String,joining:Bool) -> some View {
         let selected=join == joining
         return Button {
-            withAnimation(reduce ? nil : .easeOut(duration:0.19)) {join=joining}
+            guard join != joining else{return}
+            focused=nil
+            withAnimation(reduce ? nil : .easeOut(duration:0.19)) {join=joining;code=""}
         } label:{
             Text(title).font(.headline.weight(.bold))
                 .fixedSize(horizontal:false,vertical:true)
@@ -412,46 +428,65 @@ struct PhoneTogether:View {
             if room.invitation.isEmpty {
                 NekoLoading(NekoLanguage.text("Connecting to the room…"))
             } else {
-                DuoBadge().frame(width:112,height:74)
-                if !room.householdStatus.isEmpty {
-                    Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(Color.neko)
-                        .font(.headline)
-                } else {Text(NekoLanguage.text("Invite your partner")).font(.title2.bold())}
+                let heading=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)) : AnyLayout(HStackLayout(spacing:14))
+                heading {
+                    DuoBadge().frame(width:86,height:58)
+                    if !room.householdStatus.isEmpty {
+                        Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(Color.neko)
+                            .font(.headline).fixedSize(horizontal:false,vertical:true)
+                    } else {
+                        Text(NekoLanguage.text("Invite your partner")).font(.title2.bold())
+                            .fixedSize(horizontal:false,vertical:true)
+                    }
+                }
                 if room.automatic {Text(room.launchHint).font(.callout)}
                 Text(room.sharingHint)
                     .font(.callout).foregroundStyle(.secondary)
-                HStack {
-                    DuoRoomQR(link:room.roomLink)
-                    ShareLink(item:room.roomLink) {
-                    Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up").frame(maxWidth:.infinity,minHeight:40)
-                    }.buttonStyle(PhoneInkAction())
+                ShareLink(item:room.roomLink) {
+                    Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up")
+                        .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,minHeight:40)
+                }.buttonStyle(PhoneInkAction())
+                HStack(spacing:12) {
+                    Button {
+                        guard let link=DuoInvitation.parse(room.invitation) else{return}
+                        UIPasteboard.general.setItems([["public.utf8-plain-text":room.roomLink]],options:[
+                            .localOnly:true,.expirationDate:Date(timeIntervalSince1970:Double(link.expires))
+                        ])
+                        copied=true
+                    } label:{
+                        Label(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado") : NekoLanguage.text("Copy invitation"),
+                              systemImage:copied ? "checkmark" : "doc.on.doc")
+                            .font(.callout.bold()).fixedSize(horizontal:false,vertical:true)
+                            .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(copied ? Color.mint : Color.primary)
+                    Divider().frame(height:26)
+                    DuoRoomQR(link:room.roomLink).id(room.roomLink)
                 }
-                Button {
-                    guard let link=DuoInvitation.parse(room.invitation) else{return}
-                    UIPasteboard.general.setItems([["public.utf8-plain-text":room.roomLink]],options:[
-                        .localOnly:true,.expirationDate:Date(timeIntervalSince1970:Double(link.expires))
-                    ])
-                    copied=true
-                } label:{
-                    Label(copied ? NekoLanguage.text("Copied · Copy again") : NekoLanguage.text("Copy invitation"),
-                          systemImage:copied ? "checkmark" : "doc.on.doc").frame(maxWidth:.infinity,minHeight:44)
-                }
+                Divider()
+            }
+            let footer=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:6)) : AnyLayout(HStackLayout(spacing:6))
+            footer {
                 if let link=DuoInvitation.parse(room.invitation) {
-                    HStack {
-                        Text(NekoLanguage.text("Invitation expires in"))
-                        Text(Date(timeIntervalSince1970:Double(link.expires)),style:.timer).monospacedDigit()
-                    }.font(.footnote).foregroundStyle(.secondary)
+                    DuoInvitationExpiry(expires:link.expires).foregroundStyle(.secondary)
+                    if !typeSize.isAccessibilitySize {Spacer(minLength:0)}
+                }
+                Button(role:.destructive){room.leave()} label:{
+                    Text(NekoLanguage.text("Cancel")).font(.callout.weight(.medium))
+                        .fixedSize(horizontal:false,vertical:true).frame(minHeight:44)
                 }
             }
-            Button(NekoLanguage.text("Cancel"),role:.destructive){room.leave()}
         }
     }
     @ViewBuilder private var session:some View {
         HStack {
             DuoBadge().frame(width:71,height:48)
-            Text(room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")).foregroundStyle(.mint).bold()
-            if let latency=room.latency {Text("\(latency) ms").font(.caption).foregroundStyle(.secondary)}
-            Spacer()
+            VStack(alignment:.leading,spacing:2) {
+                Text(room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network"))
+                    .foregroundStyle(.mint).bold().fixedSize(horizontal:false,vertical:true)
+                if let latency=room.latency {Text("\(latency) ms").font(.caption).monospacedDigit().foregroundStyle(.secondary)}
+            }
+            Spacer(minLength:0)
             Button {room.muted.toggle()} label:{Image(systemName:room.muted ? "bell.slash":"bell").frame(width:44,height:44)}
                 .accessibilityLabel(room.muted ? NekoLanguage.text("Enable reactions"):NekoLanguage.text("Mute reactions"))
         }
@@ -487,12 +522,20 @@ struct PhoneTogether:View {
                 VStack(alignment:.leading) {
                     HStack {
                         if let reaction=note.reaction {DuoArt(reaction:reaction).frame(width:29,height:29)}
-                        Text(verbatim:note.text)
+                        Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
                     }
                     if let at=note.at,room.canReturn(to:note) {
-                        Button(String(format:NekoLanguage.text("Return to %d:%02d"),at/60,at%60)){room.returnTo(note)}.font(.footnote)
+                        Button {room.returnTo(note)} label:{
+                            Label(String(format:NekoLanguage.text("Return to %d:%02d"),at/60,at%60),systemImage:"arrow.uturn.backward")
+                                .font(.footnote.weight(.semibold)).monospacedDigit().frame(minHeight:44)
+                        }.foregroundStyle(.mint)
                     }
-                }.padding(12).background(note.mine ? Color.neko.opacity(0.19) : Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:14))
+                }.padding(.horizontal,12).padding(.vertical,9)
+                    .background(note.mine ? Color.neko.opacity(0.19) : Color.white.opacity(0.08),in:UnevenRoundedRectangle(
+                        topLeadingRadius:14,bottomLeadingRadius:note.mine ? 14:4,
+                        bottomTrailingRadius:note.mine ? 4:14,topTrailingRadius:14))
+                    .accessibilityElement(children:.contain)
+                    .accessibilityLabel(note.mine ? NekoLanguage.text("You"):NekoLanguage.text("Your partner"))
                 if !note.mine {Spacer(minLength:24)}
             }.id(note.id)
         }
@@ -518,7 +561,7 @@ struct PhoneTogether:View {
             HStack {
                 field(.message,icon:"bubble.left") {
                     TextField(NekoLanguage.text("Message"),text:$chat.message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
-                        .onChange(of:chat.message) {_,text in if text.count>240 {chat.message=String(text.prefix(240))}}
+                        .onChange(of:chat.message) {_,text in if text.unicodeScalars.count>240 {chat.message=String(text.unicodeScalars.prefix(240))}}
                         .accessibilityIdentifier("neko.room.message")
                 }
                 Button(action:send) {Image(systemName:"paperplane.fill").frame(width:44,height:44)}
@@ -527,7 +570,7 @@ struct PhoneTogether:View {
         }.padding(.horizontal,16).padding(.bottom,6)
     }
     private func send(){
-        guard room.phase == .paired else {return}
+        guard room.phase == .paired,!chat.message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {return}
         room.chat(chat.message)
         chat.message=""
     }

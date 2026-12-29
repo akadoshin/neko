@@ -23,6 +23,16 @@ test('Full movie length cannot serve as each part minimum',()=>{
   assert(!NekoStandby.wrong(media(240),NekoStandby.bounds({...episode,number:'1151.5'})))
   assert(!NekoStandby.wrong(media(35),NekoStandby.bounds({presentation:'single',runtime:'1 min',number:1})))
 })
+test('Unknown durations need usable metadata and a plausible runtime, including on standby',()=>{
+  const unknown=NekoStandby.bounds({number:1})
+  for(const length of [0,NaN,Infinity,6,15,30,45,60,90]){
+    assert.equal(NekoStandby.measured(media(length),unknown),false)
+  }
+  assert.equal(NekoStandby.measured(media(1350),unknown),true)
+  assert.equal(NekoStandby.measured({...media(1350),readyState:0},unknown),false)
+  assert.equal(NekoStandby.measured(media(45),NekoStandby.bounds({number:1,runtime:'1 min'})),true)
+  assert.equal(NekoStandby.measured(media(95),NekoStandby.bounds({number:1,presentation:'parts'})),true)
+})
 test('Pages with incorrect slugs or numbers are rejected before reading metadata',()=>{
   const wrong=path=>NekoStandby.wrongEpisode({URL:'https://jkanime.net/'+path},episode)
   assert.equal(wrong('one-piece/1151/?play=1'),false)

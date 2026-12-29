@@ -30,8 +30,12 @@
 .nsx-social .nsx-status{padding:12px var(--nsx-space);background:#131317;color:var(--nsx-mint);overflow-wrap:anywhere}
 .nsx-social .nsx-status.nsx-error{color:#ffb3b6}
 .nsx-social button,.nsx-banner button,.nsx-home button{font-weight:670;line-height:1.25;min-height:44px;border-radius:9px}
-.nsx-social button:hover,.nsx-home button:hover,.nsx-banner button:hover{background:#ffffff09}
-.nsx-social button:active,.nsx-banner button:active{transform:scale(.98)}
+/* Only tint plain controls. Illustrated buttons own their background layers. */
+@media (hover:hover) and (pointer:fine){
+  :where(.nsx-social,.nsx-home,.nsx-banner) button:where(:enabled:hover){background-color:#ffffff09}
+  .nsx-social .nsx-search:enabled:hover{border-color:var(--nsx-accent)}
+  .nsx-social .nsx-resume:enabled:hover{background-color:#60d7c710}
+}
 .nsx-social button:focus-visible,.nsx-home button:focus-visible,.nsx-banner button:focus-visible,.nsx-social summary:focus-visible{outline:2px solid var(--nsx-accent);outline-offset:-2px}
 .nsx-social .nsx-mini,.nsx-banner .nsx-mini{display:grid;place-items:center;width:44px;min-height:44px;flex:none;color:var(--nsx-dim)}
 .nsx-social .nsx-mini:hover{color:var(--nsx-paper)}
@@ -52,12 +56,12 @@
   border:1px solid #ffffff26;background:#0e0e14;color:var(--nsx-paper);
   font:540 1rem/1.35 -apple-system,sans-serif;border-radius:9px
 }
-.nsx-social .nsx-field:focus{outline:none;border-color:var(--nsx-accent)}
+.nsx-social .nsx-field:focus{outline:2px solid var(--nsx-accent);outline-offset:-2px;border-color:transparent}
 .nsx-social .nsx-search{gap:12px;color:var(--nsx-dim)}
 
 .nsx-social .nsx-tabs{gap:6px;flex:none;flex-wrap:wrap;border-bottom:1px solid var(--nsx-rule)}
 .nsx-social>.nsx-tabs{padding:0 calc(var(--nsx-space) - 9px)}
-.nsx-tabs .nsx-tab{position:relative;border-radius:0;flex:none;color:var(--nsx-dim);background:none;min-height:47px}
+.nsx-tabs .nsx-tab{position:relative;border-radius:0;flex:none;color:var(--nsx-dim);min-height:47px}
 .nsx-tabs .nsx-tab[aria-pressed=true]{color:var(--nsx-paper)}
 .nsx-tabs .nsx-tab[aria-pressed=true]::after{
   content:"";position:absolute;inset:auto 6px -3px;height:7px;
@@ -136,8 +140,7 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   .nsx-social .nsx-scroll>.nsx-primary{display:flex;margin-inline:auto}
 }
 @media(max-width:390px){
-  .nsx-social .nsx-line>.nsx-action{max-width:38%;flex-shrink:1}
-  .nsx-social .nsx-line>.nsx-action .glyph-duo{display:none}
+  .nsx-social .nsx-line>.nsx-action{max-width:41%;flex-shrink:1;gap:3px;text-align:center}
   .nsx-social .nsx-person>.neko-avatar{width:34px;height:34px}
 }
 /* The header is a single navigation row. Secondary sheets keep their title
@@ -149,7 +152,7 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social .nsx-head .nsx-tab{flex:0 1 auto;min-width:0;overflow-wrap:normal;padding:7px 11px;min-height:44px;
   font:italic 900 1.52rem/1.04 var(--neko-display,system-ui);text-transform:uppercase}
 .nsx-social .nsx-head .nsx-tab[aria-pressed=true]{color:var(--nsx-accent)}
-.nsx-social:not(:is([data-page="settings"],[data-page="pair"],[data-page="remove"])) .nsx-head>h2{
+.nsx-social:not([data-page="pair"]) .nsx-head>h2{
   font:italic 900 clamp(24px,5.8vw,32px)/1 var(--neko-display,system-ui);letter-spacing:-.012em;text-transform:uppercase}
 .nsx-social .nsx-head .nsx-tab[aria-pressed=true]::after{bottom:-5px}
 .nsx-social .nsx-count{color:var(--nsx-accent);font-weight:800;font-size:.85rem}
@@ -169,11 +172,14 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   font:italic 900 clamp(22px,5vw,30px)/1 var(--neko-display,system-ui);text-transform:uppercase
 }
 .nsx-social .nsx-launch>span{flex:1}
-.nsx-social .nsx-launch:hover{filter:brightness(1.07)}
+.nsx-social :is(.nsx-launch,.nsx-primary):focus-visible{outline-color:var(--nsx-ink);outline-offset:-4px}
+@media (hover:hover) and (pointer:fine){
+  .nsx-social .nsx-launch:enabled:hover{background-color:#ffa25c}
+}
+.nsx-social .nsx-launch:enabled:active{background-color:#fa773f}
 .nsx-social .nsx-launch>.nsx-art{--print:#ffdb62;flex:none;width:clamp(88px,23vw,146px);min-height:78px;align-self:stretch}
 .nsx-social .nsx-launch .nsx-bubble svg{width:83%;height:68px;overflow:visible}
 .nsx-roomTools>.nsx-route{background:#ffffff09;border-radius:6px;justify-content:center}
-.nsx-roomTools>.nsx-route:hover{background:#ffffff15}
 .nsx-social .nsx-pending{display:flex;gap:12px;width:100%;align-items:center;padding-block:9px;color:var(--nsx-accent)}
 .nsx-social .nsx-pending .nsx-info strong{color:var(--nsx-mint)}
 .nsx-social .nsx-pending .neko-avatar{border-radius:9px;transform:rotate(-3deg)}
@@ -181,12 +187,9 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social .nsx-roster .nsx-entry{padding:9px 0}
 .nsx-social .nsx-roster .nsx-entry:last-child{padding-bottom:0}
 .nsx-social .nsx-roster .nsx-person{gap:12px}
-.nsx-social .nsx-roster .nsx-person .nsx-info small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nsx-social .nsx-roster .nsx-person .nsx-info strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nsx-social .nsx-roster .nsx-person:hover .nsx-info strong{color:var(--nsx-mint)}
-.nsx-social .nsx-roster .nsx-person:hover .neko-avatar{transform:rotate(3deg)}
 .nsx-social .nsx-roster .nsx-line>.nsx-action{background:none;padding-inline:7px}
-.nsx-social .nsx-roster .nsx-line>.nsx-action:hover{background:#ffffff12}
 .nsx-social .nsx-roster .nsx-mini:not([aria-pressed=true]) .glyph{fill:none;stroke:currentColor;stroke-width:1.75}
 .nsx-social .nsx-roster .nsx-mini:not([aria-pressed=true]) path{fill:transparent;stroke:currentColor;stroke-width:1.65}
 .nsx-social .nsx-fieldTitle{display:block;font-size:1.05rem;font-weight:700;letter-spacing:-.025em}
@@ -198,7 +201,6 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-recipient small{font-size:.92rem;color:var(--nsx-dim)}
 .nsx-social .nsx-recipient:not([hidden])~.nsx-desc{max-width:36ch;margin-inline:auto;text-align:center}
 .nsx-social .nsx-recipient:not([hidden])~:is(.nsx-primary,.nsx-route){display:flex;margin-inline:auto}
-.nsx-social .nsx-recipient:not([hidden])~.nsx-section,.nsx-social .nsx-recipient:not([hidden])~.nsx-section~*{display:none}
 .nsx-social .nsx-idSheet{display:grid;justify-items:center;gap:14px;text-align:center;padding:4px 0 14px;border-bottom:1px solid var(--nsx-rule)}
 /* The same artwork works as a cover, a ticket stub and a small illustration.
    The avatar stays independent of the screen print and of the scannable area. */
@@ -295,13 +297,14 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   .nsx-holder .neko-avatar+.nsx-bubble{top:3px;left:calc(50% + 18px);scale:.88}
   .nsx-social .nsx-qr{width:min(192px,90%,max(154px,27dvh))}
   .nsx-social .nsx-roster .nsx-person{gap:9px}
-  .nsx-social .nsx-roomTools{grid-template-columns:1fr}
+  .nsx-social .nsx-roomTools{grid-template-columns:minmax(0,1fr)}
   .nsx-social .nsx-intro{flex-direction:column;text-align:center;gap:7px}
   .nsx-intro+.nsx-buttons{justify-content:center}
 }
 @media(max-width:405px){
   .nsx-social.nsx-top .nsx-head>.glyph-duo{display:none}
   .nsx-social .nsx-line>.nsx-section{font-size:1.02rem}
+  .nsx-social .nsx-own .nsx-route{max-width:51%;font-size:.88rem;padding-inline:3px}
 }
 @media(max-width:367px){
   .nsx-social.nsx-top .nsx-head{padding-inline:6px 3px;gap:1px}
@@ -315,13 +318,193 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   62%{transform:scale(1.05) rotate(-2deg)}
 }
 @media(prefers-reduced-motion:no-preference){
+  html:not(.still) :is(.nsx-social,.nsx-banner) button:enabled:active{transform:scale(.98)}
   html:not(.still) .nsx-arrive .nsx-art>:is(.neko-avatar,.nsx-bubble){animation:nsx-stamp .38s var(--ease,ease)}
   html:not(.still) .nsx-arrive .nsx-spark::before,html:not(.still) .nsx-arrive .nsx-spark::after{animation:nsx-glint .55s .15s backwards}
   @keyframes nsx-glint{from{transform:scale(0) rotate(-50deg)}65%{transform:scale(1.4) rotate(10deg)}}
   html:not(.still) .nsx-arrive .neko-avatar+.nsx-bubble{animation-delay:.09s;animation-fill-mode:backwards}
-  html:not(.still) .nsx-social :is(.nsx-roster .neko-avatar,.nsx-art>.neko-avatar,.nsx-launch .nsx-bubble,.nsx-passport .glyph){
+  html:not(.still) .nsx-social :is(.nsx-roster .neko-avatar,.nsx-art>.neko-avatar,.nsx-launch .nsx-bubble,.nsx-launch>.glyph-right,.nsx-passport .glyph){
     transition:transform .25s var(--ease,ease),color .2s}
   html:not(.still) .nsx-social .nsx-passport>.nsx-mini:hover svg{transform:rotate(-5deg) scale(1.07)}
-  html:not(.still) .nsx-social :is(.nsx-myCode:hover .neko-avatar,.nsx-launch:hover .nsx-bubble){transform:rotate(3deg) scale(1.06)}
+  @media (hover:hover) and (pointer:fine){
+    html:not(.still) .nsx-social .nsx-myCode:hover .neko-avatar{transform:rotate(3deg) scale(1.06)}
+    html:not(.still) .nsx-social .nsx-launch:enabled:hover .nsx-bubble{transform:rotate(-2deg) scale(1.04)}
+    html:not(.still) .nsx-social .nsx-launch:enabled:hover>.glyph-right{transform:translateX(3px)}
+  }
 }
 @media(prefers-reduced-motion:reduce){.nsx-social[open],.nsx-banner{animation:none}}
+
+/* Room tools and navigation share the same ink and paper treatment as the friend pass. */
+.nsx-social .nsx-head>h2{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.nsx-social .nsx-head>h2:focus{outline:none}
+.nsx-social .nsx-head>.neko-avatar{border-radius:8px;transform:rotate(-3deg)}
+.nsx-social[data-page=pair] .nsx-head>h2{display:block;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:440px){
+  .nsx-social[data-page=pair] .nsx-head{gap:6px;padding-inline:12px 5px}
+  .nsx-social[data-page=pair] .nsx-head>.glyph-duo{display:none}
+}
+.nsx-social .nsx-head .nsx-tab{white-space:nowrap}
+.nsx-social .nsx-info strong,.nsx-social .nsx-info small,.nsx-social .nsx-route span{overflow-wrap:anywhere}
+.nsx-social .nsx-line,.nsx-social button>span,.nsx-social .nsx-local>summary{min-width:0}
+.nsx-social .nsx-select,.nsx-social .nsx-person{min-width:0}
+.nsx-social .nsx-person>.neko-avatar,.nsx-social .nsx-line>.neko-avatar{flex-shrink:0}
+.nsx-social .nsx-roster .nsx-person>.glyph-right{opacity:.64;width:12px}
+.nsx-social .nsx-roster .nsx-entry>.nsx-buttons{padding-left:56px}
+.nsx-social .nsx-selected>.nsx-route{flex:none}
+.nsx-social .nsx-search>.glyph-right{margin-left:auto}
+.nsx-social .nsx-roomTools{gap:8px}
+.nsx-social .nsx-roomTools>.nsx-route{justify-content:flex-start;min-height:48px;padding:8px 13px;gap:11px;background-color:#ffffff0a}
+.nsx-social .nsx-roomTools>.nsx-route::after{
+  content:"";width:8px;height:8px;margin:0 3px 0 auto;flex:none;
+  border:solid var(--nsx-dim);border-width:2px 2px 0 0;transform:rotate(45deg) skew(-4deg,-4deg)
+}
+.nsx-social .nsx-roomTools>.nsx-route>.glyph{width:24px;height:24px}
+.nsx-social .nsx-roomTools>.nsx-whole{grid-column:1/-1}
+.nsx-social .nsx-local{margin-top:16px;border-top:1px solid var(--nsx-rule);padding-bottom:2px}
+.nsx-social .nsx-local>summary{min-height:50px}
+.nsx-social .nsx-local>summary>.glyph:first-child{color:var(--nsx-accent)}
+.nsx-social .nsx-local[open]{padding-bottom:12px}
+.nsx-social .nsx-local .nsx-resume{margin-top:6px}
+.nsx-social .nsx-resume .nsx-poster{width:39px}
+.nsx-social .nsx-poster:not(:has(img)){
+  background:radial-gradient(#fff2 1px,transparent 1.25px) 0 0/6px 6px,linear-gradient(155deg,#36303e,#24212d);
+  color:var(--nsx-cream)
+}
+.nsx-social .nsx-poster>.glyph{transform:rotate(-8deg);filter:drop-shadow(1px 2px var(--nsx-ink))}
+.nsx-social .nsx-catalogSearch,.nsx-social .nsx-date{position:relative;display:flex;align-items:center}
+.nsx-social :is(.nsx-catalogSearch,.nsx-date)>.glyph{position:absolute;left:13px;color:var(--nsx-dim)}
+.nsx-social :is(.nsx-catalogSearch,.nsx-date)>.nsx-field{padding-inline-start:44px;height:48px}
+.nsx-social :is(.nsx-catalogSearch,.nsx-date):focus-within>.glyph{color:var(--nsx-accent)}
+.nsx-social .nsx-results>.nsx-section{margin-bottom:6px}
+.nsx-social .nsx-results>.nsx-person{border-radius:0}
+.nsx-social .nsx-results>.nsx-person+.nsx-person{border-top:1px solid var(--nsx-rule)}
+.nsx-social .nsx-own{border-top:1px solid var(--nsx-rule);padding-top:8px;margin-top:18px}
+.nsx-social .nsx-own>.nsx-desc{margin-top:10px;font-size:.88rem}
+.nsx-social .nsx-own .nsx-line{margin-bottom:6px}
+.nsx-social .nsx-recipient:not([hidden])~.nsx-own{display:none}
+.nsx-social .nsx-request{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.nsx-social .nsx-request .nsx-buttons{gap:6px}
+.nsx-social .nsx-options{display:grid;grid-template-columns:minmax(0,1fr)}
+.nsx-social .nsx-options+.nsx-options{padding-top:10px;border-top:1px dashed #ffffff30}
+.nsx-social .nsx-option{display:flex;align-items:center;gap:14px;padding:11px 8px;text-align:left;min-height:52px}
+.nsx-social .nsx-option>.glyph:first-child{width:22px;height:22px;color:var(--nsx-accent)}
+.nsx-social .nsx-option[aria-checked=true]>.glyph:first-child{color:#ffdb72}
+.nsx-social .nsx-switch{
+  display:flex;align-items:center;flex:none;width:42px;height:24px;padding:3px;color:var(--nsx-ink);
+  border-radius:5px 5px 10px 5px;background:#50505e;transition:background-color .16s
+}
+.nsx-social .nsx-switch .glyph{width:18px;height:18px;background:var(--nsx-paper);padding:2px;border-radius:3px 3px 7px 3px}
+.nsx-social [aria-checked=true]>.nsx-switch{background:var(--nsx-mint)}
+.nsx-social [aria-checked=true]>.nsx-switch .glyph{transform:translateX(18px);background:var(--nsx-ink);color:var(--nsx-mint)}
+.nsx-social .nsx-primary:disabled{color:#c4c3cb;background:#35353f;opacity:1;filter:none}
+.nsx-social .nsx-option>.glyph-right{color:var(--nsx-muted)}
+.nsx-social .nsx-option.nsx-critical :is(.glyph:first-child,strong){color:#ff9ea8}
+.nsx-social[data-page=remove] .nsx-buttons{margin-top:16px;justify-content:flex-end;gap:9px}
+.nsx-social[data-page=remove] .nsx-danger{background-color:#ffacb6;color:#32121b;border-radius:6px 6px 14px 6px}
+.nsx-social[data-page=remove] .nsx-danger:focus-visible{outline-color:var(--nsx-ink);outline-offset:-4px}
+.nsx-social .nsx-times{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;margin-top:0}
+.nsx-social .nsx-times .nsx-route{padding:4px;color:var(--nsx-accent)}
+.nsx-social .nsx-times+.nsx-desc{margin:0 0 14px 3px}
+.nsx-social .nsx-date{margin-top:7px}
+.nsx-social[data-page=schedule] .nsx-fieldTitle{margin-top:16px;padding-top:13px;border-top:1px solid var(--nsx-rule)}
+
+/* Leave full-size labels and all of the artwork visible on narrow screens. */
+.nsx-social .nsx-note{display:flex;align-items:flex-start;gap:8px}
+.nsx-social .nsx-note>.glyph{color:var(--nsx-dim);margin-top:2px}
+.nsx-social .nsx-note>.nsx-desc{font-size:.89rem}
+.nsx-social .nsx-groupConfirm{display:flex;align-items:center;gap:16px;flex:none;padding:11px var(--nsx-space);background:#1e1e25;border-top:1px solid var(--nsx-rule)}
+.nsx-social .nsx-groupConfirm>.nsx-primary{flex:1;font-size:1.04rem}
+.nsx-social .nsx-groupConfirm>.nsx-primary>.glyph-duo{width:29px;height:24px}
+.nsx-social .nsx-guests{display:flex;gap:7px;align-items:center;font:italic 900 1.48rem/1 var(--neko-display);color:var(--nsx-accent);font-variant-numeric:tabular-nums}
+.nsx-social .nsx-guestsList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr));gap:8px}
+.nsx-social .nsx-guestsList .nsx-person{
+  gap:10px;overflow-wrap:anywhere;min-height:54px;padding:8px 12px 8px 10px;
+  background-color:#ffffff07;box-shadow:inset 0 0 0 1px #ffffff20;border-radius:6px 6px 14px 6px
+}
+.nsx-social .nsx-guestsList .nsx-person>.glyph{color:var(--nsx-muted)}
+.nsx-social .nsx-guestsList .nsx-person[aria-pressed=true]{
+  color:var(--nsx-paper);box-shadow:inset 0 0 0 1px #6ae9d086;
+  background:linear-gradient(110deg,#202e30 60%,transparent),radial-gradient(#6ae9d037 .9px,transparent 1px) right/5px 5px,#193031
+}
+.nsx-social .nsx-guestsList .nsx-person[aria-pressed=true]>.glyph{color:var(--nsx-mint)}
+.nsx-social .nsx-guestsList .nsx-person[aria-pressed=true]:focus-visible{outline-color:var(--nsx-cream)}
+.nsx-social .nsx-inviteActions{display:grid;gap:12px;padding-top:3px;grid-template-columns:minmax(0,1fr)}
+.nsx-social .nsx-inviteActions>.nsx-primary{font-size:1.05rem;min-height:48px;gap:10px}
+.nsx-social .nsx-inviteActions>.nsx-primary>.glyph-duo{width:31px;height:28px}
+.nsx-social .nsx-inviteActions>.nsx-buttons{justify-content:center;gap:10px}
+.nsx-social .nsx-inviteActions .nsx-action{background:none}
+.nsx-social .nsx-inviteActions .nsx-action>.glyph{color:var(--nsx-accent)}
+.nsx-social .nsx-modes,.nsx-social .nsx-listFilters{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0}
+.nsx-social :is(.nsx-modes,.nsx-listFilters)>.nsx-tab{min-width:0;padding-inline:3px;overflow-wrap:normal;line-height:1.2}
+.nsx-social .nsx-modes .nsx-tab[aria-pressed=true]>.glyph{color:var(--nsx-accent)}
+.nsx-social .nsx-modes .glyph-duo{width:28px;height:25px}
+.nsx-social .nsx-flags,.nsx-social .nsx-reason{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px;color:var(--nsx-mint);font-size:.86rem;line-height:1.2}
+.nsx-social .nsx-flag{display:flex;align-items:center;gap:5px}
+.nsx-social .nsx-reason{flex-wrap:nowrap}
+.nsx-social .nsx-reason>span{overflow-wrap:anywhere}
+.nsx-social .nsx-shared{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.nsx-social .nsx-shared>.nsx-buttons{gap:4px}
+.nsx-social .nsx-shared .nsx-buttons>.nsx-mini[aria-expanded=true]{color:var(--nsx-accent);background-color:#ffffff0e}
+.nsx-social .nsx-tools{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;padding:10px 0 0 6px;border-top:1px dashed var(--nsx-rule)}
+.nsx-social .nsx-tools .nsx-desc{font-size:.87rem}
+.nsx-social .nsx-pick{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+.nsx-social .nsx-pick .nsx-number{font:italic 900 2rem/1 var(--neko-display);letter-spacing:.01em}
+.nsx-social .nsx-pick .nsx-poster{width:54px}
+.nsx-social .nsx-roster .nsx-person .nsx-info small{white-space:normal;overflow-wrap:anywhere}
+
+@media (hover:hover) and (pointer:fine){
+  .nsx-social :is(.nsx-option,.nsx-roomTools>.nsx-route,.nsx-roster .nsx-line>.nsx-action,.nsx-inviteActions .nsx-action,.nsx-inputRow .nsx-mini):enabled:hover{background-color:#ffffff14}
+  .nsx-social :is(.nsx-person,.nsx-option):enabled:hover>.glyph-right{color:var(--nsx-accent)}
+  .nsx-social .nsx-danger:enabled:hover{background-color:#ff9ea817}
+  .nsx-social[data-page=remove] .nsx-danger:enabled:hover{background-color:#ffc5cb}
+  .nsx-social .nsx-guestsList .nsx-person:enabled:hover{box-shadow:inset 0 0 0 1px var(--nsx-paper)}
+  .nsx-social .nsx-times .nsx-route:hover{text-decoration:underline;text-underline-offset:4px}
+}
+@media(max-width:600px),(max-height:510px){
+  .nsx-social .nsx-request,.nsx-social .nsx-shared{grid-template-columns:minmax(0,1fr)}
+  .nsx-social .nsx-roster .nsx-entry>.nsx-buttons{padding-left:0}
+  .nsx-social .nsx-selected>.nsx-route{max-width:36%}
+  .nsx-social .nsx-roster .nsx-person>.glyph-right{display:none}
+  .nsx-social .nsx-options .nsx-option{gap:10px}
+  .nsx-social .nsx-shared>.nsx-buttons{flex-wrap:nowrap}
+  .nsx-social .nsx-shared>.nsx-buttons>.nsx-action{padding-inline:6px;gap:5px;overflow-wrap:normal;line-height:1.15;flex:1 1 auto;align-self:stretch}
+  .nsx-social[data-page=pair] .nsx-scroll>.nsx-buttons{flex-wrap:nowrap}
+  .nsx-social[data-page=pair] .nsx-scroll>.nsx-buttons>button{flex:1 1 auto;min-width:0;align-self:stretch;padding-inline:4px;gap:4px;overflow-wrap:normal}
+  .nsx-social .nsx-shared .nsx-flag{font-size:.84rem}
+  .nsx-social .nsx-shared>.nsx-buttons>.nsx-mini{width:44px}
+  .nsx-social .nsx-shared .nsx-person{gap:12px}
+  .nsx-social .nsx-pick{grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+  .nsx-social .nsx-pick>.nsx-action{grid-column:2}
+  .nsx-social .nsx-times{gap:0 5px}
+  .nsx-social .nsx-times .nsx-route{font-size:.88rem}
+  .nsx-social .nsx-inviteActions>.nsx-buttons{gap:0}
+  .nsx-social .nsx-modes .nsx-tab{flex-direction:column;gap:3px;padding-block:6px 8px;font-size:.87rem}
+  .nsx-social .nsx-modes .nsx-tab>.glyph{height:22px}
+  .nsx-social .nsx-listFilters{grid-template-columns:1.25fr .8fr 1.25fr .95fr}
+  .nsx-social .nsx-listFilters .nsx-tab{font-size:clamp(12px,3.75vw,14px);padding-inline:1px}
+  .nsx-social .nsx-scroll>.nsx-primary{width:100%}
+  .nsx-social :is(.nsx-field,.nsx-select>.nsx-field){font-size:max(16px,1rem)}
+  .nsx-social .nsx-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nsx-social .nsx-filters .nsx-select:last-child{grid-column:1/-1}
+}
+@media(max-width:370px){
+  .nsx-social .nsx-request .nsx-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .nsx-social .nsx-request .nsx-buttons>:only-child,.nsx-social .nsx-request .nsx-buttons>:nth-child(3){grid-column:1/-1}
+  .nsx-social .nsx-shared>.nsx-buttons>.nsx-action{gap:4px;font-size:.85rem;padding:5px 2px}
+  .nsx-social[data-page=pair] .nsx-scroll>.nsx-buttons>button{flex-direction:column;padding-block:6px;font-size:.83rem}
+  .nsx-social .nsx-selected>.nsx-route>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .nsx-social .nsx-selected>.nsx-route{justify-content:center;width:44px}
+  .nsx-social .nsx-times .nsx-route{padding-inline:2px}
+  .nsx-social .nsx-times{justify-content:space-between}
+}
+@media (prefers-reduced-motion:no-preference){
+  html:not(.still) .nsx-social .nsx-scroll.nsx-arrive{animation:nsx-appear .18s var(--ease)}
+  html:not(.still) .nsx-social .nsx-tools{animation:nsx-appear .16s var(--ease)}
+  html:not(.still) .nsx-social .nsx-switch .glyph{transition:transform .17s var(--ease)}
+  @keyframes nsx-appear{from{opacity:.25;transform:translateY(4px)}}
+  @media(hover:hover) and (pointer:fine){
+    html:not(.still) .nsx-social :is(.nsx-option,.nsx-person,.nsx-search)>.glyph-right{transition:transform .18s var(--ease),color .18s}
+    html:not(.still) .nsx-social :is(.nsx-option,.nsx-person,.nsx-search):hover>.glyph-right{transform:translateX(2px)}
+    html:not(.still) .nsx-social .nsx-roster .nsx-person:hover .neko-avatar{transform:rotate(3deg)}
+  }
+}

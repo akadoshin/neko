@@ -12,6 +12,126 @@
     if(['film','series','parts','single'].includes(item.presentation))out.presentation=item.presentation
     return out
   }
+  // The receiver is a playback endpoint, not another participant. It reports
+  // observations to the existing room. Only the room may set its shared clock.
+  globalThis.NekoTVRoom=function(id,env){
+    const session=globalThis.nekoSession,profile=globalThis.profileBook?.active
+    const own=()=>!closed&&session===globalThis.nekoSession&&profile===globalThis.profileBook?.active
+    const room=()=>globalThis.nekoTogether
+    let closed=false,last=null,target=null,pending=null,finish=false,sticker='',sequence=0
+    let issued=-Infinity,requested=-Infinity,lastControl=-Infinity,lastTime=-1,movedAt=-1
+    const now=()=>performance.now()
+    const kind=()=>env.available===false?'solo':room()?.tvMode?.()||'solo'
+    const online=()=>['watch','paired'].includes(kind())
+    const sync=e=>{
+      const d=e.detail
+      if(!own()||!online()||!Number.isFinite(d?.seconds)||d.seconds<0||typeof d.paused!=='boolean')return
+      target={seconds:d.seconds,paused:d.paused,force:d.force===true,waiting:!!d.waiting,time:now()}
+      if(d.speed!==1&&now()-requested>3000){
+        requested=now()
+        env.control({type:'rate',speed:1,seconds:last?.seconds||0,paused:!!last?.paused})
+      }
+    }
+    const reaction=e=>{
+      if(own()&&online()&&globalThis.nekoIsSticker?.(e.detail)){sticker=e.detail;sequence++}
+    }
+    window.addEventListener('neko-sync',sync)
+    window.addEventListener('neko-duo-reaction',reaction)
+    function end(result){
+      if(!pending)return
+      clearTimeout(pending.timer)
+      pending.resolve(result)
+      pending=null
+    }
+    function clear(){
+      last=null;target=null;finish=false;issued=-Infinity;lastControl=-Infinity;lastTime=-1;movedAt=-1
+      sticker='';sequence++
+    }
+    function close(resume){
+      if(closed)return
+      const current=own()
+      closed=true
+      end(false)
+      window.removeEventListener('neko-sync',sync)
+      window.removeEventListener('neko-duo-reaction',reaction)
+      if(globalThis.nekoTVSession===bridge)delete globalThis.nekoTVSession
+      if(current)env.end(resume)
+    }
+    function advance(item){
+      if(!own()||!online()||pending||!env.adjacent(item))return Promise.resolve(false)
+      return new Promise(resolve=>{
+        pending={resolve,timer:setTimeout(()=>end(false),65000)}
+        env.change(id)
+      })
+    }
+    function action(data){
+      if(env.available===false)return false
+      if(data.type==='room'){room()?.open();return true}
+      if(!online())return false
+      if(data.type==='next'||data.type==='previous'){
+        if(data.type==='next'&&kind()==='watch')room().tvVote()
+        else room()?.open()
+        return true
+      }
+      if(!last||pending)return true
+      if(!['play','pause','seek'].includes(data.type))return false
+      const seconds=data.type==='seek'?data.seconds:last.seconds
+      if(!Number.isFinite(seconds)||seconds<0||seconds>last.duration)return true
+      // Ignore a stale room snapshot while the host acknowledges this input.
+      target=null
+      lastControl=now()
+      env.control({type:data.type,seconds,speed:1,paused:data.type==='seek'?last.paused:data.type==='pause'})
+      return true
+    }
+    function tick(d){
+      if(!Number.isFinite(d.seconds)||!Number.isFinite(d.duration)||d.duration<=0||
+        d.seconds<0||d.seconds>d.duration+1||typeof d.paused!=='boolean')return null
+      const time=now(),elapsed=last?(time-last.time)/1000:0
+      if(!online()){target=null;sticker=''}
+      if(lastTime!==d.seconds||d.paused||d.seeking||movedAt<0){lastTime=d.seconds;movedAt=time}
+      const waiting=!!d.waiting||(!d.paused&&!d.ended&&time-movedAt>2700)
+      const sample={mode:d.ended?'ended':'media',tv:true,paused:d.paused||!!d.ended,
+        seconds:Math.min(d.seconds,d.duration),duration:d.duration,speed:1,
+        seeking:!!d.seeking,waiting,readyState:waiting?2:4,ahead:Math.max(0,d.ahead||0)}
+      const previous=last
+      last={...sample,time}
+      // Respect the physical remote without echoing our own corrections.
+      if(previous&&online()&&!d.commanded&&!waiting&&!pending&&!d.seeking&&!d.ended&&
+          !previous.waiting&&!previous.seeking&&elapsed<2.5&&time-lastControl>950){
+        if(previous.paused!==sample.paused&&(!target||target.paused!==sample.paused)){
+          action({type:sample.paused?'pause':'play'})
+        }else if(Math.abs(sample.seconds-previous.seconds)>elapsed+2){
+          action({type:'seek',seconds:sample.seconds})
+        }
+      }
+      env.pulse(sample)
+      if(d.ended&&!finish){finish=true;room()?.ended()}
+      if(!d.ended)finish=false
+      const reply={mode:kind(),sticker,sequence,available:env.available!==false,waiting:!!target?.waiting}
+      if(!online()||!target||pending||d.seeking||d.ended)return reply
+      if(time-lastControl<650&&!target.force&&!target.waiting)return reply
+      // A host can go several seconds between broadcasts. Never seek back
+      // to an expired running timestamp after the receiver starts moving.
+      const age=Math.max(0,(time-target.time)/1000)
+      if(!target.paused&&!target.force&&age>2.5&&!sample.paused)return reply
+      const drift=target.seconds+(target.paused?0:Math.min(1.25,age))-sample.seconds
+      if(Math.abs(drift)>(target.force?1.05:2.4)&&time-issued>2200){
+        reply.seek=Math.max(0,Math.min(sample.duration-1,target.seconds))
+        reply.paused=target.paused
+        issued=time;target.force=false
+      }else if(target.paused!==sample.paused&&(!waiting||target.paused))reply.paused=target.paused
+      return reply
+    }
+    const bridge={id,advance,close,clear,commit(){clear();end(true)},cancel(){end(false)},
+      receive(key,command,data){
+        if(key!==id||!own())return null
+        if(command==='tick')return tick(data)
+        if(command==='input')return action(data)
+        if(command==='pending')return !!pending
+        return null
+      }}
+    return bridge
+  }
   globalThis.NekoTogether=env=>{
     const {state,shelf,allowed,notice,icon,en,account}=env
     const t=(es,eng)=>en?eng:es
@@ -21,6 +141,18 @@
     const progress=NekoSharedProgress.connect(env)
     let peer='',paired=false,seat=null,track=null,linked=false,locked=false,joining=false,queue=Promise.resolve()
     let trackItem=null,recording=false,lastShared=null,accepted=null
+    let activeEpisode=null
+    const activity=()=>{
+      const item=env.playing()
+      if(!activeEpisode||!same(activeEpisode.item,item)||!current()||!social.canPublish?.(item)||!state.remember||
+        seat||paired||peer||watch.active())return null
+      return activeEpisode
+    }
+    function publish(next=null){
+      const transition=next?!same(activeEpisode?.item,next.item):!!activeEpisode
+      activeEpisode=next
+      if(transition)social.activityChanged?.()
+    }
     async function send(action,fields){
       try{
         if(current()){
@@ -62,20 +194,46 @@
       const dialog=document.createElement('dialog')
       dialog.className='nt-confirm'
       const heading=document.createElement('h2'),copy=document.createElement('p')
-      heading.id='nt-question';heading.textContent=title;copy.textContent=body
+      // Announce the decision without preselecting a guest's consent.
+      heading.id='nt-question';heading.tabIndex=-1;heading.autofocus=true
+      copy.id='nt-context';copy.textContent=body
       dialog.setAttribute('aria-labelledby',heading.id)
-      const avatar=person&&globalThis.NekoAvatars?.draw(person.avatar,person.color,66)
-      if(avatar){
-        const tone=globalThis.NekoAvatars.colors[person.color]
+      dialog.setAttribute('aria-describedby',copy.id)
+      const header=document.createElement('header'),art=document.createElement('div')
+      art.className='nt-stamp'
+      art.setAttribute('aria-hidden','true')
+      const avatar=person&&globalThis.NekoAvatars?.draw(person.avatar,person.color,56)
+      if(person){
+        const tone=globalThis.NekoAvatars?.colors[person.color]
         if(tone)dialog.style.setProperty('--print',tone)
-        heading.dir='auto'
+        const label=document.createElement('small')
+        label.textContent=t('En esta pantalla','On this screen')
+        const name=document.createElement('bdi')
+        name.textContent=title
+        heading.append(label,name)
+      }else heading.textContent=title
+      art.append(avatar||icon('duo',72))
+      const cancel=document.createElement('button')
+      cancel.type='button';cancel.className='nt-cancel';cancel.title=t('Cancelar','Cancel')
+      cancel.setAttribute('aria-label',cancel.title)
+      cancel.append(icon('close',19))
+      cancel.onclick=()=>dialog.close('')
+      header.append(art,heading,cancel)
+      const actions=document.createElement('div')
+      actions.className='nt-decisions'
+      for(const [value,label,glyph] of options){
+        const b=document.createElement('button'),caption=document.createElement('span')
+        b.type='button';caption.textContent=label;b.onclick=()=>dialog.close(value)
+        b.append(icon(glyph,21),caption)
+        actions.append(b)
       }
-      dialog.append(avatar||icon('duo',94),heading,copy)
-      for(const [value,label] of options.concat([['',t('Cancelar','Cancel')]])){
-        const b=document.createElement('button')
-        b.type='button';b.textContent=label;b.onclick=()=>dialog.close(value)
-        dialog.append(b)
-      }
+      dialog.append(header,copy,actions)
+      dialog.addEventListener('keydown',e=>e.stopPropagation())
+      dialog.addEventListener('click',e=>{
+        if(e.target!==dialog)return
+        const bounds=dialog.getBoundingClientRect()
+        if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)dialog.close('')
+      })
       document.body.append(dialog)
       return new Promise(resolve=>{
         dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue)}
@@ -86,8 +244,8 @@
       const names=social.reserved(item)
       if(!names.length)return true
       const response=await choose(t('Reservado para ver juntos','Saved to watch together'),
-        t('Lo planeaste con ','You planned this with ')+names.join(', ')+'.',
-        [['invite',t('Invitar ahora','Invite now')],['solo',t('Ver por mi cuenta','Watch on my own')]])
+        t('Lo planeaste con ','You planned this with ')+new Intl.ListFormat(en?'en':'es').format(names)+'.',
+        [['invite',t('Invitar ahora','Invite now'),'viewers'],['solo',t('Ver por mi cuenta','Watch on my own'),'user']])
       if(response==='invite')social.share(item)
       return response==='solo'
     }
@@ -101,11 +259,12 @@
     async function sofa(item,id,seconds=0){
       const p=local().find(r=>r.id===id)
       if(!p||seat||paired||peer||watch.active()||!allowed(item))return
-      const consent=await choose(p.name,t('¿Quieres guardar en tu perfil lo que veamos desde ahora?','Save what we watch from now on to your profile?'),
-        [['save',t('Guardar mi avance','Save my progress')],['visit',t('Solo acompañar','Just watch')]],p)
+      const consent=await choose(p.name,t('¿Quieres guardar el avance de esta sesión en tu perfil?','Save your progress for this session to your profile?'),
+        [['save',t('Guardar mi avance','Save my progress'),'bookmark'],['visit',t('Solo acompañar','Just watch'),'cinema']],p)
       if(!consent||!current())return
       if(!await play(item,seconds)){notice(t('No se pudo abrir el episodio.','Could not open this episode.'));return}
       seat={id,name:p.name,save:consent==='save'}
+      publish()
       notice(t('En esta pantalla con ','Sharing this screen with ')+p.name)
     }
     function flush(){
@@ -113,6 +272,7 @@
       track=null;trackItem=null
     }
     function stop(switching=false){
+      publish()
       flush()
       lastShared=null
       if(!switching){
@@ -134,6 +294,7 @@
         paired=e.paired===true
         if(paired){seat=null;if(watch.active())watch.close()}
       }
+      if(peer||paired)publish()
       refresh()
     }
     // A closing player can report one last solo position after its room
@@ -152,6 +313,9 @@
         lastShared={item,seconds:sample.seconds}
       }
       watch.pulse(sample)
+      const visible=sample.mode==='media'&&sample.paused===false&&!sample.privateVideo&&state.remember&&
+        !seat&&!peer&&!paired&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
+      publish(visible?{item,canAsk:true,seconds:sample.seconds}:null)
       if(!seat&&!(paired&&env.holding())){track?.cut();return}
       if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;return}
       if(trackItem&&(!same(trackItem,item)||recording!==!!state.remember))flush()
@@ -182,8 +346,10 @@
       if(watch.active())return watch.show()
       if(seat){
         const guest=seat
-        const choice=await choose(guest.name,t('Compartiendo esta pantalla.','Sharing this screen.'),
-          [['end',t('Terminar sesión juntos','End shared session')]],local().find(p=>p.id===guest.id))
+        const choice=await choose(guest.name,guest.save
+          ?t('Este perfil guarda el avance de la sesión.','This profile is saving progress for this session.')
+          :t('Estás viendo sin guardar el avance en este perfil.','You’re watching without saving progress to this profile.'),
+          [['end',t('Terminar sesión juntos','End shared session'),'viewers']],local().find(p=>p.id===guest.id))
         if(choice==='end'&&seat===guest){flush();seat=null;notice(t('Sesión finalizada','Session ended'))}
         return
       }
@@ -217,7 +383,10 @@
         input.click()
       })
     }
-    const api={...env,play,request,local,sofa,showQR,scanQR,refresh:()=>{refresh();social.refresh()},progress,temporary:env.native,
+    const api={...env,play,request,activity,local,sofa,showQR,scanQR,refresh:()=>{
+      if(watch.active())publish()
+      refresh();social.refresh()
+    },progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
       outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
       state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code}={})=>{
@@ -241,7 +410,7 @@
       undoLast:async()=>{
         const row=state.sharedProgress?.at(-1)
         if(!row||!await choose(t('Deshacer mi avance','Undo my progress'),row.item.title,
-          [['undo',t('Deshacer solo en mi perfil','Undo for my profile only')]]))return
+          [['undo',t('Deshacer solo en mi perfil','Undo for my profile only'),'history']]))return
         notice(progress({undo:true,recordId:row.id})?t('Registro deshecho.','Entry undone.'):
           t('Se conservó tu avance posterior.','Kept your newer progress.'))
       },
@@ -275,7 +444,9 @@
         return !!allowed
       },
       active:()=>!!(seat||watch.active()),tracking,
+      tvMode:()=>watch.active()?'watch':paired?'paired':seat?'sofa':'solo',
+      tvVote:()=>watch.voteNext(),
       control:info=>{if(info.type==='seek')track?.cut();if(watch.active()){watch.control(info);return true}return false},
-      ended:()=>{track?.flush();if(watch.active())watch.ended()}}
+      ended:()=>{publish();track?.flush();if(watch.active())watch.ended()}}
   }
 })()

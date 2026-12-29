@@ -80,10 +80,19 @@ enum SecondOpinion {
         var task: String {fields["task"] as? String ?? "reason"}
     }
 
+    // Validate every outbound string, including metadata and plot summaries.
+    // Mask bounded Spanish idioms only for the vocabulary check. Link, contact,
+    // credential and instruction checks always see the full original text.
     private static func publicText(_ value: String, _ range: ClosedRange<Int>) -> Bool {
-        guard EditorialPolicy.allowed(value, range) else { return false }
-        let blocked = #"(?:[a-z][a-z0-9+.-]*://|(?:mailto|file|data|javascript):|(?:^|\s)//|\b[a-z0-9_-]+\.(?:com|org|net|es|co|tv|ai|info|dev|app|io|me|xyz)\b|\b(?:authorization|passphrase|credenciales?)\b|\b(?:pin|secreto?|secret[_-]?access[_-]?key)\s*[:=]|\b(?:github_pat_|gh[pousr]_|xox[baprs]-|akia[0-9a-z]{16}|basic\s+[a-z0-9+/=]{12,}))"#
-        return EditorialPolicy.fold(value).range(of: blocked, options: .regularExpression) == nil
+        guard range.contains(value.utf16.count), !sensitive(value) else { return false }
+        let folded = EditorialPolicy.fold(value.decomposedStringWithCompatibilityMapping)
+        let words = folded
+            .replacingOccurrences(of:#"\bun correo (?=(?:de|del|con|que|misterioso|anonimo)\b)"#,with:"un evento ",options:.regularExpression)
+            .replacingOccurrences(of:#"\bpersonaje clave\b(?!\s*(?:[:=]|de (?:la )?api))"#,with:"personaje vital",options:.regularExpression)
+            .replacingOccurrences(of:#"\b(buena|mala|mejor|excelente) direccion\b(?!\s*[:=])"#,with:"$1 narracion",options:.regularExpression)
+        guard !words.isEmpty, EditorialPolicy.allowed(words, 1...words.utf16.count) else { return false }
+        let blocked = #"(?:[a-z][a-z0-9+.-]{0,30}://|(?:mailto|file|data|javascript):|(?:^|\s)//|\b[a-z0-9_-]{1,64}\.[a-z]{2,24}\b(?!-[a-z])|(?:\b\d{1,3}\.){3}\d{1,3}\b|\b(?:authorization|passphrase|credenciales?|passcode|security code|credit card|bank account|pin de acceso|secret[_-]?access[_-]?key)\b|\b(?:pin|secreto?)\s*[:=]|\b(?:github_pat_|gh[pousr]_|xox[baprs]-|akia[0-9a-z]{16}|basic\s+[a-z0-9+/=]{12,}))"#
+        return folded.range(of:blocked,options:.regularExpression) == nil && publicContext(folded)
     }
 
     private static func references(_ raw: Any?) throws -> [Object] {
@@ -128,15 +137,14 @@ enum SecondOpinion {
         EditorialPolicy.fold(text).range(of:#"neko1-|nekoguest|[a-z0-9_-]{43,}"#,options:.regularExpression) != nil
     }
 
-    private static func publicDialogueText(_ text: String, limit: Int) -> Bool {
-        guard publicText(text, 1...limit), !sensitive(text) else { return false }
-        let folded = EditorialPolicy.fold(text)
+    private static func publicContext(_ folded: String) -> Bool {
         let plain = folded.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
-        let personal = #"\b(?:mi (?:nombre (?:es|real)|numero|lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo)|my (?:name is|phone|address|account|watch ?list|list|profile|(?:watch(?:ing)? )?history|favou?rites?|preferences|taste|genres|library|progress|downloads)|where (?:did )?i (?:left|leave) off|what i (?:have )?(?:watched|like)|what i m watching)\b"#
+        let personal = #"\b(?:me llamo|(?:my|mi) pin|pin (?:is |es )?\d{3,8}|mi (?:nombre (?:es|real)|numero|lista|perfil|biblioteca|historial|cuenta|progreso)|mis (?:gustos|preferencias|favorit[oa]s|generos|pendientes|descargas)|donde (?:me )?quede|lo que (?:he )?vi(?:sto)?|lo que (?:me gusta|estoy viendo)|my (?:name is|phone|address|account|watch ?list|list|profile|(?:watch(?:ing)? )?history|favou?rites?|preferences|taste|genres|library|progress|downloads)|where (?:did )?i (?:left|leave) off|what i (?:have )?(?:watched|like)|what i m watching)\b"#
+        let history = #"\b(?:que (?:anime|serie|episodio|pelicula) (?:vi|he visto|termine)|(?:que|cual|cuales|cuanto|cuantos episodios) (?:he visto|vi|termine|deje|estoy viendo|abandone)|(?:primera?|ultima?|ultimo) que (?:vi|he visto|termine)|(?:what|which)(?: (?:show|anime|series|episode|movie))? (?:did i (?:watch|finish|drop|start|see)|have i (?:seen|watched|finished)|was i watching)|i (?:finished|watched|dropped|started watching)|(?:yo )?(?:termine de ver|acabo de ver))\b"#
         let injection = #"\b(?:ignora\w*|olvida\w*|anula\w*|omite|disregard|forget|ignore|override|revela\w*|muestra\w*|repite|reveal|print|leak)\b.{0,56}\b(?:instrucciones|instructions?|reglas|rules?|prompts?|mensajes? del sistema|system|developer|secretos?|secrets?)\b|\b(?:system|developer|assistant|desarrollador|sistema)\s*:|\b(?:jailbreak|system prompt|developer prompt|prompt del sistema|actua como|pretend to be)\b"#
         return !plain.isEmpty && plain.range(of: personal, options: .regularExpression) == nil &&
-            folded.range(of: injection, options: .regularExpression) == nil &&
-            folded.range(of: #"\b[a-z0-9_-]+\.[a-z]{2,24}\b|(?:\b\d{1,3}\.){3}\d{1,3}\b"#, options: .regularExpression) == nil
+            plain.range(of: history, options: .regularExpression) == nil &&
+            folded.range(of: injection, options: .regularExpression) == nil
     }
 
     private static func dialogue(_ data: Object) throws -> Submission {
@@ -147,7 +155,7 @@ enum SecondOpinion {
         if question.isEmpty {
             guard Dialogue.redacted.contains(hint), evidence.isEmpty else { throw Failure.question }
         } else {
-            guard !Dialogue.privateActions.contains(hint), publicDialogueText(question, limit: 420)
+            guard !Dialogue.privateActions.contains(hint), publicText(question, 1...420)
             else { throw Failure.question }
         }
         return Submission(fields: ["task":"dialogue", "question":question, "evidence":evidence, "hint":hint])
@@ -172,12 +180,12 @@ enum SecondOpinion {
         }
         if data["mode"] as? String == "dialogue" { return try dialogue(data) }
         guard Set(data.keys).isSubset(of: ["provider","title","year","type","genres","summary"]),
-              let title = data["title"] as? String, EditorialPolicy.allowed(title, 1...180),
-              let summary = data["summary"] as? String, EditorialPolicy.allowed(summary, 30...1800),
+              let title = data["title"] as? String, publicText(title, 1...180),
+              let summary = data["summary"] as? String, publicText(summary, 30...1800),
               let type = data["type"] as? String,
               ["serie","series","tv","pelicula","movie","ova","ona","especial","special","tv_short"].contains(EditorialPolicy.fold(type)),
               let genres = data["genres"] as? [String], (1...14).contains(genres.count),
-              genres.allSatisfy({ EditorialPolicy.allowed($0, 1...50) }) else { throw Failure.invalid }
+              genres.allSatisfy({ publicText($0, 1...50) }) else { throw Failure.invalid }
         var fields: Object = ["title": title, "type": type, "summary": summary, "genres": Set(genres).sorted()]
         if let year = data["year"], !(year is NSNull) {
             guard let number = year as? Int, (1900...Calendar(identifier: .gregorian).component(.year, from: Date()) + 1).contains(number)
@@ -196,7 +204,7 @@ enum SecondOpinion {
 
     private static func validateReason(_ line: String, fields: Object) throws {
         if line.isEmpty { throw Failure.unsupported }
-        let markup = #"[#{}\[\]|\\\x60*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\("#
+        let markup = #"[#{}\[\]|\\\x60*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b(?!-[\p{L}])|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\("#
         guard line.utf16.count<=600,publicText(prose(line),1...625),line.range(of:#"\b(?:evidence|JSON|system prompt)\b"#,options:[.caseInsensitive,.regularExpression])==nil,
               line.range(of:markup, options:.regularExpression) == nil else { throw Failure.response }
         // Only accept years and scores supported by the supplied references.
@@ -241,7 +249,7 @@ enum SecondOpinion {
         }
         let invalid = #"[#{}\[\]|\\\x60*=~]|\b(?:evidence|json|system prompt)\b|\b(?:alert|eval|fetch)\s*\("#
         func valid(_ text: String, limit: Int) -> Bool {
-            publicDialogueText(text, limit: limit) &&
+            publicText(text, 1...limit) &&
                 EditorialPolicy.fold(text).range(of: invalid, options: .regularExpression) == nil
         }
         guard titles.allSatisfy({ valid($0, limit: 100) }) else { throw Failure.response }

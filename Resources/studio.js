@@ -861,7 +861,7 @@
         controls.append(b)
       }
       flag('learning',uiText('Aprender de mi actividad'),uiText('Usa Mi lista, lo que terminas y los inicios que dejas pendientes. Al apagarlo se borran las señales de abandono.'))
-      flag('assistantAI',uiText('Usar IA en Mika'),uiText('Activa la personalización y permite el chat en línea. Apple Intelligence puede ayudar con el inicio y la búsqueda en este dispositivo.'))
+      flag('assistantAI',uiText('Usar IA en Mika'),uiText('Activa la personalización y el chat. Apple Intelligence puede revisar preguntas en este dispositivo y ayudar con el inicio y la búsqueda.'))
       flag('assistantCloud',uiText('Chat y análisis en línea'),uiText('Mika consulta a OpenAI o Anthropic con tu pregunta y fichas públicas. Para acciones privadas, solo envía el tipo de acción.'))
       const usage=el('div','ns-quota')
       const meter=el('div','ns-ink-meter')
@@ -1122,6 +1122,9 @@
       input=el('input','ns-input')
       input.placeholder=chatEnabled()?uiText('¿Qué te gustaría ver?'):uiText('Buscar en el catálogo')
       input.addEventListener('focus',attention)
+      input.addEventListener('input',()=>{
+        if(chatEnabled()&&globalThis.companionStatus==='available')call('companion','prewarmPreflight').catch(()=>{})
+      },{once:true})
       input.addEventListener('blur',attention)
       input.addEventListener('input',attention)
       input.setAttribute('aria-label',uiText('Preguntar a Mika'))
@@ -1232,7 +1235,7 @@
       turn.dataset.orchestrated=String(!!t.orchestrated)
       const signature=el('div','ns-speaker')
       const meta=el('small','ns-context',({recap:uiText('Sin spoilers'),guide:uiText('Guía de Neko'),identify:uiText('Por tus pistas'),facts:uiText('Datos de la ficha'),ratings:uiText('Valoraciones'),compare:uiText('Cara a cara'),related:uiText('En la misma línea'),save:uiText('Mi lista'),profile:uiText('Para ti'),focus:uiText('Tu elección'),
-        saved:uiText('Mi lista'),continue:uiText('Retomar'),trending:uiText('En tendencia'),taste:uiText('Tus gustos'),similar:uiText('Para descubrir')})[t.route]||'')
+        history:uiText('Historial'),saved:uiText('Mi lista'),continue:uiText('Retomar'),trending:uiText('En tendencia'),taste:uiText('Tus gustos'),similar:uiText('Para descubrir')})[t.route]||'')
       if(!t.routing)signature.title=t.engine==='apple'?uiText('Interpretado con Apple Intelligence'):uiText('Selección por datos del catálogo')
       const speaker=mika(30,fresh?replyMood(t):'idle')
       speaker.dataset.quiet=''
@@ -1257,13 +1260,15 @@
       const route=t.routing
       if(route){
         const dialogue=route.status==='dialogue'
+        if(dialogue&&route.answerSource)turn.dataset.answerSource=route.answerSource
+        if(dialogue&&route.match)turn.dataset.match=route.match
         const remote=!!route.version&&(!dialogue||route.managed===true)&&(route.used==='openai'||route.used==='anthropic')
         const apple=route.status==='ok'
         const name=remote?(route.used==='openai'?'OpenAI':'Anthropic'):apple?'Apple Intelligence':uiText('Solo catálogo')
         const info=el('div','ns-route-info')
         const model=remote?name+' · '+route.version:''
         const explanation=routeExplanation(route,remote)
-        const trace=({reviewed:uiText('Contrasté las obras candidatas con tu descripción usando el modelo local.'),converged:uiText('La propuesta del modelo coincide con el significado de la sinopsis.'),translated:uiText('Encontré una coincidencia al consultar sinopsis en inglés.'),supported:uiText('Las pistas del catálogo respaldan la propuesta del modelo.'),index:uiText('La coincidencia proviene del índice local.'),uncertain:uiText('No había suficientes pistas para identificar una obra.')})[route.match]
+        const trace=({reviewed:uiText('Contrasté las obras candidatas con tu descripción usando el modelo local.'),converged:uiText('La propuesta del modelo coincide con el significado de la sinopsis.'),translated:uiText('Encontré una coincidencia al consultar sinopsis en inglés.'),supported:uiText('Las pistas del catálogo respaldan la propuesta del modelo.'),index:uiText('La coincidencia proviene del índice local.'),unverified:uiText('No se mostró la propuesta del modelo porque faltaba confirmación.'),uncertain:uiText('No había suficientes pistas para identificar una obra.')})[route.match]
         const source=({guide:uiText('Usé los ajustes disponibles en esta versión de Neko.'),identify:trace||uiText('Contrasté tu descripción con las pistas, los títulos y las ediciones del índice local.'),facts:uiText('Los datos proceden del índice de Neko.'),ratings:uiText('Neko calculó las notas con las fuentes indicadas.'),continue:uiText('Usé el progreso guardado en este perfil.'),saved:uiText('Consulté tu lista.'),search:uiText('Busqué las fichas en el catálogo.')})[t.route]
         let outcome=''
         if(!remote)outcome=NekoMika.cloudMessage(route.cloud)
@@ -1272,12 +1277,16 @@
         else if(!dialogue)outcome=uiText('Mika usó tu pregunta y las referencias públicas disponibles.')
         info.append(el('strong','',model||(apple?'Apple Intelligence':uiText('Mika · Catálogo'))),el('span','',[explanation,source,route.cross?uiText('También comparé el significado de tus pistas con las sinopsis mediante un índice multilingüe local.'):'',t.premises?.length?uiText('Consulté la sinopsis de ')+t.premises.join(uiText(' y '))+'.':'',outcome].filter(Boolean).join(' ')))
         info.hidden=true
-        const toggle=btn('ns-route',name,()=>{
+        const origin=dialogue&&route.answerSource
+        const caption=origin==='catalog'?uiText('Datos de Neko'):origin==='mixed'?name+' + Neko':name
+        if(origin==='catalog')info.append(el('span','',uiText('El modelo participó en la consulta. Neko generó el texto que ves.')))
+        if(origin==='mixed')info.append(el('span','',uiText('La respuesta combina texto del modelo y datos de Neko.')))
+        const toggle=btn('ns-route',caption,()=>{
           info.hidden=!info.hidden
           toggle.setAttribute('aria-expanded',String(!info.hidden))
         },remote?'glint':'signal',14)
         toggle.setAttribute('aria-expanded','false')
-        toggle.setAttribute('aria-label',(model||name)+uiText(' · Cómo respondió Mika'))
+        toggle.setAttribute('aria-label',caption+uiText(' · Cómo respondió Mika'))
         toggle.title=model||uiText('Cómo respondió Mika')
         turn.dataset.inference=route.used||route.status
         if(remote)Object.assign(turn.dataset,{managed:String(route.managed===true),model:route.version,cached:String(route.cached===true),redacted:String(route.redacted===true)})
@@ -1365,10 +1374,10 @@
         turn.append(next)
       }else if(t.items.length&&t.route!=='recap'){
         const next=el('div','mk-follow')
-        const selected=t.layout==='compare'&&t.selected?t.selected:0
-        const item=t.items[selected]?.item||t.items[0].item
         if(t.layout==='focus'||t.layout==='compare'||t.items.length===1&&t.plan?.intent==='search'){
-          if(item.source!=='official'&&T.allowed(item)&&NekoRadar.insight){
+          // A comparison without a winner has no single title to analyze.
+          const item=t.layout==='compare'?(t.unmatched?null:t.items[t.selected]?.item):t.items[0].item
+          if(item&&item.source!=='official'&&T.allowed(item)&&NekoRadar.insight){
             insight=NekoRadar.insight({el,icon,item,resolve:()=>brain.detail(item),call,line:turn,state,radar,chat:true})
             if(insight)next.append(insight.node)
           }
@@ -1425,9 +1434,16 @@
       failed.dataset.transient='true'
       failed.dataset.engine='unavailable'
       const speaker=el('div','ns-speaker')
-      speaker.append(mika(30,'oops'),el('strong','','Mika'),el('small','ns-context',uiText('Chat en pausa')))
+      const edit=['invalid','offTopic','unsafe','unsupported'].includes(code)
+      speaker.append(mika(30,edit?'curious':'oops'),el('strong','','Mika'),el('small','ns-context',edit?uiText('Ajustar pregunta'):uiText('Chat en pausa')))
       const actions=el('div','mk-follow')
-      if(code==='locked'||code==='quota'){
+      if(edit){
+        actions.append(btn('ns-quiet',uiText('Editar pregunta'),()=>{
+          input.value=message
+          input.focus()
+          input.select()
+        },'nib',15))
+      }else if(code==='locked'||code==='quota'){
         actions.append(btn('ns-quiet',uiText('Cupo de Mika'),()=>{
           go('profile')
           pane.querySelector('.ns-quota-action')?.focus()
@@ -1439,7 +1455,7 @@
       }
       const catalog=btn('ns-quiet',uiText('Solo catálogo'),()=>setChatEnabled(false),'library',15)
       catalog.title=uiText('Desactivar los análisis en línea para este perfil')
-      actions.append(catalog)
+      if(!edit)actions.append(catalog)
       failed.append(speaker,el('p','',t.answer),actions)
       feed.append(failed)
     }

@@ -1,3 +1,23 @@
+# Playback verification
+
+## Embedded video checks
+
+Neko keeps provider frames hidden and muted while it measures the candidate and compares the episode and available runtime metadata. This adds a wait for metadata and, on remote viewers, acknowledgement of the selected resource. There is no extra fixed delay on valid playback. A different resource needs a fresh approval even if it reuses the same video element. Neko can try another source using the previous playback position.
+
+During playback the isolated WebKit script keeps the path to the selected video visible, including intermediate viewer frames. It suppresses sibling elements, overlays on ancestors, dialogs and provider posters. Neko draws its controls and subtitles in the outer document. Style changes on a single node are handled without polling the entire document.
+
+The checks cannot identify artwork or promotional segments encoded into the program itself. Dedicated official channel players run separately. Missing catalog runtimes can also make unusual short episodes hard to distinguish from previews.
+
+Run these offline checks from the repository root on an Apple silicon Mac with Xcode, Node, Python 3 and FFmpeg with libx264.
+
+```sh
+Tests/MediaFilters/run.sh
+Tests/MediaGate/run.sh
+Tests/Playback/run.sh
+```
+
+Set `NEKO_GATE_SHOTS` to an absolute output directory to keep WebKit snapshots from the media gate test. A generated video has a green upper-right area and border. The fixture adds magenta overlays in two nested frames and checks the green area and the app control before injection, after injection and after a seek.
+
 # Playback in Neko 10.13
 
 ## What changes with the connection

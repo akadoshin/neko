@@ -173,27 +173,81 @@ struct DuoStickerButton:View {
     }
 }
 
+struct DuoInvitationDestination:View {
+    let room:DuoRoom
+    let target:DuoInvitation
+    var body:some View {
+        let destination=room.destination(target)
+        let custom=destination==target.address
+        let name=target.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")
+        VStack(alignment:.leading,spacing:4){
+            Label(custom ? name:destination,systemImage:target.remote ? "lock.fill":"wifi")
+                .font(.headline).fixedSize(horizontal:false,vertical:true)
+            if custom {
+                Text(verbatim:destination).font(.callout.monospaced()).foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal:false,vertical:true).textSelection(.enabled)
+            }
+        }
+    }
+}
+
+struct DuoInvitationExpiry:View {
+    let expires:Int
+    var body:some View {
+        let end=Date(timeIntervalSince1970:Double(expires))
+        HStack(spacing:6){
+            Image(systemName:"timer").accessibilityHidden(true)
+            Text(NekoLanguage.text("Invitation expires in")).fixedSize(horizontal:false,vertical:true)
+            Text(timerInterval:min(Date.now,end)...end,countsDown:true)
+                .monospacedDigit().fixedSize().foregroundStyle(.primary)
+        }
+        #if os(macOS)
+        .font(.system(size:12,weight:.medium))
+        #else
+        .font(.footnote.weight(.medium))
+        #endif
+        .accessibilityElement(children:.combine)
+    }
+}
+
 struct DuoStickerPalette:View {
     @ObservedObject var room:DuoRoom
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var page=0
 
     var body:some View {
-        let size=6
+        #if os(iOS)
+        ViewThatFits(in:.horizontal) {
+            palette(size:6).frame(minWidth:308)
+            palette(size:4)
+        }
+        #else
+        palette(size:6)
+        #endif
+    }
+
+    private func palette(size:Int)->some View {
         let pages=(DuoReaction.allCases.count+size-1)/size
-        let next=(page+1)%pages
-        let label=next==0 ? NekoLanguage.text("Previous reactions"):NekoLanguage.text("More reactions")
-        HStack(spacing:0){
-            ForEach(Array(DuoReaction.allCases.dropFirst(page*size).prefix(size)),id:\.self){value in
-                DuoStickerButton(room:room,reaction:value)
-                    .transition(.opacity)
+        let current=page%pages
+        let next=(current+1)%pages
+        let back=pages==2 && next==0
+        let label=back ? NekoLanguage.text("Previous reactions"):NekoLanguage.text("More reactions")
+        return HStack(spacing:0){
+            ForEach(Array(DuoReaction.allCases.dropFirst(current*size).prefix(size)),id:\.self){value in
+                DuoStickerButton(room:room,reaction:value).transition(.opacity)
             }
             if pages>1 {
                 Button {withAnimation(reduce ? nil:.easeOut(duration:0.14)){page=next}} label:{
-                    Image(systemName:next==0 ? "chevron.backward":"ellipsis")
-                        .font(.system(size:16,weight:.bold))
-                        .frame(width:44,height:44).contentShape(Rectangle())
+                    VStack(spacing:5) {
+                        Image(systemName:back ? "chevron.backward":"chevron.forward").font(.system(size:13,weight:.bold))
+                        HStack(spacing:3) {
+                            ForEach(0..<pages,id:\.self){ i in
+                                Circle().fill(.primary.opacity(i==current ? 1:0.32)).frame(width:4,height:4)
+                            }
+                        }
+                    }.frame(width:44,height:44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(label).help(label)
+                    .accessibilityValue(NekoLanguage.isEnglish ? "Page \(current+1) of \(pages)" : "Página \(current+1) de \(pages)")
             }
         }
     }

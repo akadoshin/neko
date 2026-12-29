@@ -84,6 +84,10 @@ extension Screen{
         guard let contact=(try await social("state")["contacts"] as? [JSON])?.first(where:{$0["id"] as? String==peer}),
               let pub=contact["publicKey"] as? String else{throw Failure("No contact")}
         try check(contact["household"] as? Bool == (scope=="household"),"Authenticated "+scope+" profiles")
+        if let folder=ProcessInfo.processInfo.environment["NEKO_TV_PAIR"] {
+            try await television(URL(fileURLWithPath:folder),peer:peer,key:pub)
+            return
+        }
         try await eval("startPlayback()")
         for _ in 0..<160{
             let (snapshot,_)=try await snapshot()

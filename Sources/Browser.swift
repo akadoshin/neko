@@ -41,7 +41,7 @@ extension ExploreModel: CatalogPlanner {}
             if fields["mode"] == nil { return .localTool } // Onboarding preferences.
             switch fields["mode"] as? String {
             case "route", "present", "consensus": return .director
-            case "editorial", "perspective", "measurement", "describePlot", "verifyPlot", "expandPlot": return .localTool
+            case "preflight", "editorial", "perspective", "measurement", "describePlot", "verifyPlot", "expandPlot": return .localTool
             default: return nil
             }
         }
@@ -58,7 +58,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -198,10 +198,10 @@ extension ExploreModel: CatalogPlanner {}
             } else if input == "stop" {
                 Companion.cancel()
                 replyHandler("{}",nil)
-            } else if input == "prewarm" {
+            } else if input == "prewarm" || input == "prewarmPreflight" {
                 if !browser.watching && browser.activeChannel == nil {
-                    browser.cancelPlans()
-                    Companion.prewarm()
+                    if input == "prewarm" { browser.cancelPlans() }
+                    Companion.prewarm(screening:input == "prewarmPreflight")
                 }
                 replyHandler("{}",nil)
             } else if input == "status" {
@@ -308,8 +308,17 @@ extension ExploreModel: CatalogPlanner {}
     var onDisplay:((DisplayEvent)->Void)?
     var onTVScreenChange:((UUID?)->Void)?
     #if os(macOS)
+    var onTVEvent:((UUID,[String:Any]?)->Void)?
     var onTVIntent:((Bool)->Void)?
     var onTVCommand:((String)->Bool)?
+    func tvRoom(_ action:String,id:UUID,data:[String:Any]=[:]) async throws ->Any? {
+        guard ready,activeChannel==nil,watching || desk.television != nil else{return nil}
+        return try await view.callAsyncJavaScript("""
+            if(globalThis.nekoSession!==stamp)return null;
+            return globalThis.nekoTVSession?.receive(id,action,data) ?? null;
+            """,arguments:["stamp":session,"id":id.uuidString,"action":action,"data":data],
+            in:nil,contentWorld:world)
+    }
     func localTV(_ action:String,id:UUID,seconds:Int=0) async throws ->Any? {
         guard ready,activeChannel==nil,watching || ["release","resume","sync","next","previous","commit","cancelChapter"].contains(action) else{return nil}
         return try await view.callAsyncJavaScript("""
@@ -678,6 +687,7 @@ extension ExploreModel: CatalogPlanner {}
     private let channel = Channel()
     private let pathMonitor = NWPathMonitor()
     private var limitPrefetch = false
+    private var frameRules: Rules?
     var strict = true
     let world = WKContentWorld.defaultClient
 
@@ -836,7 +846,9 @@ extension ExploreModel: CatalogPlanner {}
                     let store = view.configuration.websiteDataStore
                     await store.removeData(ofTypes:WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince:.distantPast)
                 }
-                let rules = try await Rules.read().compile(strict:strict)
+                let policy = try Rules.read()
+                let rules = try await policy.compile(strict:strict)
+                frameRules = policy
                 let controller = view.configuration.userContentController
                 controller.removeAllContentRuleLists()
                 controller.add(rules)
@@ -857,13 +869,14 @@ extension ExploreModel: CatalogPlanner {}
                 let hosts = String(decoding:try JSONEncoder().encode(Source.hosts), as:UTF8.self)
                 controller.addUserScript(WKUserScript(source:try Assets.read("guard.js"),injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 controller.addUserScript(WKUserScript(source:embed,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
-                var helper = try "globalThis.nekoHosts=\(hosts);\n" + Assets.read("remote.js")
+                let blocked = String(decoding:try JSONEncoder().encode(policy.dominiosBloqueados), as:UTF8.self)
+                var helper = try "globalThis.nekoHosts=\(hosts);globalThis.nekoBlockedDomains=Object.freeze(\(blocked));\n" + Assets.read("remote.js")
                 #if CHECKS
                 helper = "globalThis.testing=true;\n" + helper
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
-                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","together.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","match-deck.css","presence.css","together.css"].map(Assets.read).joined(separator:"\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
@@ -1033,6 +1046,13 @@ extension ExploreModel: CatalogPlanner {}
             if ready && watching && activeChannel==nil {onOffline?(action,value)}
         case "cast": if ready && watching {onDisplay?(.open)}
         #if os(macOS)
+        case "tvPulse":
+            if ready,activeChannel==nil,let event=value as? [String:Any],let key=event["id"] as? String,
+               let id=UUID(uuidString:key),let sample=event["sample"] as? [String:Any],sample["tv"] as? Bool==true {
+                onTVEvent?(id,sample)
+            }
+        case "tvAdvance":
+            if ready,activeChannel==nil,let key=value as? String,let id=UUID(uuidString:key) {onTVEvent?(id,nil)}
         case "tvIntent":
             if ready,watching,activeChannel==nil,!limitPrefetch {onTVIntent?(true)}
         #endif
@@ -1071,8 +1091,8 @@ extension ExploreModel: CatalogPlanner {}
         case "screen":
             watching = activeChannel != nil || (value as? String) == "player"
             if !watching && desk.television != nil {
+                // The television remains the room's active player while browsing.
                 resetWireless();setMini(false);desk.current=nil
-                onDuo?("screen",nil)
             }else if !watching { resetPlayback() }
             else if activeChannel==nil {onTVScreenChange?(nil);resetWireless();desk.current=nil;onDuo?("screen",nil)}
             if watching { cancelPlans();Companion.cancel();SecondOpinion.cancel();Task { await Knowledge.shared.releaseVectors() } }
@@ -1184,12 +1204,18 @@ extension ExploreModel: CatalogPlanner {}
         let schemeOK = ["https","about","blob","data"].contains(target.scheme)
         let comments = target.path.lowercased().contains("comentario") || target.host == "login.jkanime.net"
         let parentOK = !action.sourceFrame.isMainFrame || Source.permits(target) || target.scheme == "about"
-        decisionHandler(schemeOK && !comments && parentOK ? .allow:.cancel)
+        // An embedded link may operate its own player, but a click anywhere
+        // on that player must not turn the frame into an external landing page.
+        let linkOK = action.navigationType != .linkActivated || Source.permits(target)
+            || action.sourceFrame.securityOrigin.host == target.host
+        let blocked = frameRules?.blocksFrame(target) == true
+        decisionHandler(schemeOK && !comments && parentOK && linkOK && !blocked ? .allow:.cancel)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        decisionHandler(response.canShowMIMEType ? .allow:.cancel)
+        let blocked = response.response.url.map { frameRules?.blocksFrame($0) == true } ?? false
+        decisionHandler(response.canShowMIMEType && !blocked ? .allow:.cancel)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

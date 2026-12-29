@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="{{language}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neko TV</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b12;color:#fff8ec;font-family:system-ui,sans-serif;overflow:hidden}
+video{display:block;width:100vw;height:100vh;object-fit:contain;background:#000}
+#hud{position:absolute;bottom:0;left:0;right:0;padding:8vh 6vw 6vh;background:linear-gradient(transparent,#070714e6);transition:opacity .25s}
+#brand{display:inline-block;transform:skew(-9deg);font-weight:900;color:#6be6d2;letter-spacing:.1em;margin-right:1em}
+#top{font-size:2.4vh;font-weight:bold;color:#ffe6b2}h1{font-size:4.3vh;margin:.6vh 0 1.5vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#track{height:.48vh;background:#ffffff50}#fill{height:100%;background:#6be6d2;width:0}
+#badge{position:absolute;right:7vw;bottom:24vh;width:16vh;opacity:0}
+#badge.show{animation:spark 2.6s ease both}
+@keyframes spark{0%{opacity:0;transform:translateY(6vh) rotate(-12deg) scale(.65)}16%,77%{opacity:1;transform:rotate(7deg)}100%{opacity:0;transform:translateY(-4vh)}}
+#tip{position:absolute;left:10%;right:10%;top:42%;text-align:center;font-size:3.6vh;font-weight:750;text-shadow:0 2px 12px #000}
+@media(prefers-reduced-motion:reduce){#badge.show{animation:none;opacity:1}#hud{transition:none}}
+</style>
+<video playsinline></video>
+<div id="hud"><div id="top"><span id="brand">NEKO</span><span id="state"></span></div><h1></h1><div id="track"><div id="fill"></div></div></div>
+<img id="badge" alt=""><div id="tip" role="status"></div>
+<script>
+(function(){
+'use strict'
+var key='{{session}}',en=document.documentElement.lang==='en',v=document.querySelector('video')
+function id(x){return document.getElementById(x)}
+var version=0,rev=0,sticker='',showUntil=0,lost=0,locked=false,timeout,ack=0,painted=0,fast=false
+function text(es,english){return en?english:es}
+function play(){
+  var n=version,p=v.play()
+  if(p)p.catch(function(error){if(n===version&&error.name==='NotAllowedError')locked=true})
+}
+function input(e){
+  var code=e.keyCode
+  if(!version||([13,32,415,19,10252].indexOf(code)<0&&e.type!=='click'))return
+  e.preventDefault()
+  if(locked||v.paused||code===415){locked=false;play()}else v.pause()
+  var full=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen
+  if(full&&!document.fullscreenElement&&!document.webkitFullscreenElement){
+    var promise=full.call(document.documentElement)
+    if(promise&&promise.catch)promise.catch(function(){})
+  }
+  showUntil=Date.now()+2300
+}
+document.addEventListener('keydown',input)
+document.addEventListener('click',input)
+var disposeMedia=function(){},intent=false,usingBuffer=false
+function loadMedia(d){
+  disposeMedia()
+  var src,objectURL,sb,request,timer,closed=false,offset=0,retries=0
+  function stop(){
+    closed=true
+    clearTimeout(timer)
+    if(request)request.abort()
+    if(objectURL)URL.revokeObjectURL(objectURL)
+  }
+  disposeMedia=stop
+  function nativeVideo(){
+    if(closed)return
+    stop()
+    usingBuffer=false
+    v.src=d.url
+    v.load()
+    if(intent)play()
+  }
+  if(!d.fragments||!window.MediaSource||!MediaSource.isTypeSupported)return nativeVideo()
+  // Some TV demuxers jump straight to the final fragment when opening
+  // a growing MP4 as a regular file. Feed the decoder in order instead.
+  function codecs(data){
+    var a=new Uint8Array(data),video='',audio=false
+    for(var i=0;i<Math.min(a.length-8,65536);i++){
+      if(a[i]===97&&a[i+1]===118&&a[i+2]===99&&a[i+3]===67&&!video){
+        video='avc1.'
+        for(var j=5;j<8;j++)video+=('0'+a[i+j].toString(16)).slice(-2)
+      }
+      if(a[i]===109&&a[i+1]===112&&a[i+2]===52&&a[i+3]===97)audio=true
+    }
+    return 'video/mp4; codecs="'+video+(audio?',mp4a.40.2':'')+'"'
+  }
+  function later(ms){clearTimeout(timer);timer=setTimeout(read,ms)}
+  function retry(){if(!closed){if(++retries>3)nativeVideo();else later(150*retries)}}
+  function read(){
+    if(closed||src.readyState!=='open'||(sb&&sb.updating))return
+    if(sb&&sb.buffered.length){
+      var head=sb.buffered.start(0),tail=sb.buffered.end(sb.buffered.length-1)
+      if(v.currentTime-head>44){
+        try{sb.remove(0,v.currentTime-28);return}catch(e){}
+      }
+      if(tail-v.currentTime>60){later(350);return}
+    }
+    request=new XMLHttpRequest()
+    request.open('GET',key+'media/'+d.version+'/'+offset)
+    request.responseType='arraybuffer'
+    request.timeout=4500
+    request.onerror=request.ontimeout=retry
+    request.onload=function(){
+      if(closed||src.readyState!=='open')return
+      if(request.status!==200)return retry()
+      retries=0
+      var data=request.response
+      if(!data||!data.byteLength){
+        if(request.getResponseHeader('Content-Type')==='application/x-neko-end'){
+          try{src.endOfStream()}catch(e){nativeVideo()}
+        }else later(115)
+        return
+      }
+      try{
+        if(!sb){
+          var type=codecs(data)
+          if(!MediaSource.isTypeSupported(type))return nativeVideo()
+          sb=src.addSourceBuffer(type)
+          sb.addEventListener('updateend',read)
+          sb.addEventListener('error',nativeVideo)
+        }
+        sb.appendBuffer(data)
+        offset+=data.byteLength
+      }catch(e){
+        if(e.name==='QuotaExceededError'&&sb&&sb.buffered.length){
+          if(v.currentTime-sb.buffered.start(0)>12){
+            try{sb.remove(0,v.currentTime-8);return}catch(ignore){}
+          }
+          later(390)
+        }else nativeVideo()
+      }
+    }
+    request.send()
+  }
+  try{
+    usingBuffer=true
+    src=new MediaSource()
+    src.addEventListener('sourceopen',read)
+    objectURL=URL.createObjectURL(src)
+    v.src=objectURL
+    v.load()
+  }catch(e){nativeVideo()}
+}
+function update(d){
+  intent=d.play
+  if(d.version!==version){
+    version=d.version;ack=0;painted=0
+    locked=false
+    loadMedia(d)
+    showUntil=Date.now()+4200
+    document.querySelector('h1').textContent=d.title
+  }
+  fast=d.party||d.jump>=0
+  if(d.jump>=0&&d.seek!==ack&&v.readyState>=1){
+    // Muxed AAC can put the video keyframe a fraction of a frame
+    // after the whole second. Some TV decoders snap to the previous GOP.
+    var at=d.jump+(usingBuffer&&d.jump>0?0.06:0)
+    try{v.currentTime=at;ack=d.seek;showUntil=Date.now()+1600}catch(e){}
+  }
+  if(d.revision!==rev){
+    rev=d.revision
+    if(d.play&&v.paused)play()
+    else if(!d.play)v.pause()
+  }
+  var state=d.waiting?text('Sincronizando…','Syncing…'):v.paused?text('En pausa','Paused'):''
+  id('state').textContent=(d.party?text('Ver juntos','Watch together')+(state?'  /  ':''):'')+state
+  id('hud').style.opacity=(!version||state||showUntil>Date.now())?'1':'0'
+  id('fill').style.width=(100*Math.min(1,v.currentTime/(d.length||1)))+'%'
+  id('tip').textContent=locked?text('Pulsa OK para reproducir','Press OK to play'):
+      !version||v.readyState<2?text('Preparando el vídeo…','Preparing video…'):''
+  if(!d.sticker&&sticker){id('badge').className='';sticker='';painted=0}
+  if(d.sticker&&d.sticker!==sticker){
+    sticker=d.sticker
+    var badge=id('badge')
+    badge.className=''
+    var expected=sticker
+    badge.onload=function(){
+      badge.className='show'
+      clearTimeout(timeout)
+      timeout=setTimeout(function(){badge.className=''},2700)
+      requestAnimationFrame(function(){requestAnimationFrame(function(){
+        if(sticker===expected&&badge.naturalWidth&&badge.getBoundingClientRect().width>0&&!document.hidden)painted=+expected
+      })})
+    }
+    badge.src=key+'sticker/'+sticker
+  }
+}
+function poll(){
+  var status=v.error?'error':v.ended?'ended':v.readyState<2?'idle':v.paused?'paused':'playing'
+  var ahead=0
+  for(var i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime+.1)ahead=Math.max(ahead,Math.floor(v.buffered.end(i)-v.currentTime))
+  var lo=0,hi=0
+  for(var j=0;j<v.seekable.length;j++){
+    if(v.seekable.start(j)<=v.currentTime+.2&&v.currentTime<=v.seekable.end(j)+.2){
+      lo=Math.ceil(v.seekable.start(j));hi=Math.floor(v.seekable.end(j))
+    }
+  }
+  // Progressive MP4 can have buffered frames before the browser knows
+  // its full duration. Try them only with an acknowledged position change.
+  if(hi<=lo){
+    for(var k=0;k<v.buffered.length;k++){
+      if(v.buffered.start(k)<=v.currentTime+.2&&v.currentTime<=v.buffered.end(k)+.2){
+        lo=Math.ceil(v.buffered.start(k));hi=Math.floor(v.buffered.end(k))
+      }
+    }
+  }
+  var frames=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality().totalVideoFrames:v.webkitDecodedFrameCount
+  var fields=[version,Math.floor(v.currentTime||0),ahead,status,(v.seeking||v.readyState<3||locked)?1:0,
+    Math.floor((v.currentTime||0)*1000),lo,Math.max(lo,Math.min(86400,hi)),ack,painted,v.videoWidth||0,frames||0,locked?1:0]
+  var xhr=new XMLHttpRequest()
+  xhr.open('GET',key+'status/'+fields.join('/'))
+  xhr.timeout=1800
+  xhr.onloadend=function(){
+    if(xhr.status===200){lost=0;update(JSON.parse(xhr.responseText))}
+    else if(++lost>=5){
+      disposeMedia();v.pause();v.removeAttribute('src');v.load()
+      id('hud').style.opacity='0'
+      id('tip').textContent=text('La conexión con Neko terminó','Neko disconnected')
+      return
+    }
+    setTimeout(poll,fast?145:280)
+  }
+  xhr.send()
+}
+poll()
+})()
+</script>
+</html>

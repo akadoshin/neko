@@ -23,6 +23,9 @@ globalThis.nekoCommand=key=>received.push([key])
 globalThis.nekoDuo=packet=>globalThis.duoTest=packet
 window.webkit.messageHandlers.neko.postMessage({action:'ready'})
 JS
-xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/TVControls/Test.swift Sources/{NekoLanguage,TVOrigin,TVEncoder,TVRenderer,TVRelay,TVMedia,OfflineTransfer,TVController,TVControls,TVWindow,Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,NekoLoading,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
+if [[ -n "${NEKO_TEST_TV:-}" ]];then
+    cp Resources/together.js Resources/shared-progress.js "$root/Resources/"
+fi
+xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macos14.0 -D CHECKS Tests/TVControls/Test.swift Sources/{NekoLanguage,TVOrigin,TVEncoder,TVRenderer,TVRelay,TVBrowser,TVMedia,OfflineTransfer,TVController,TVControls,TVWindow,Desk,Editorial,Atlas,Knowledge,PlotVectors,Multilingual,StoryModel,HomeModel,ExploreModel,SettingHelp,Glossary,Availability,OfflineScheme,NekoLoading,Browser,Channels,FloatingWindow,Interface,ProfileStore,Companion,CloudPanel,SecondOpinion,Platforms,IMDb,MyAnimeList,ProviderView,Rules,Source}.swift -o "$root/MacOS/Neko"
 codesign --sign - --force "$base/Neko.app"
 "$root/MacOS/Neko"

@@ -314,8 +314,8 @@
   const timeLimit=q=>bounds(q).minutes
   // Remote searches require an explicit title. Never use an open-ended request as a query.
   const modelProse=value=>text(value).replace(/\b(diferencia|distinción|elemento|papel|aspecto|punto|idea|tema|parte|factor|rasgo|momento|es|son|resulta|pieza|rol|dato|concepto) clave\b(?!\s*(?:de (?:la )?api|[:=]))/gi,'$1 central').replace(/\bla clave (?:está|estaba|reside) en\b/gi,'el centro está en')
-  const privateMessage=value=>/\b(?:contrasena|correo|telefono|celular|direccion|usuario|identificacion|tarjeta|password|documento|domicilio|clave|codigo de acceso|me llamo|mi nombre es|email|token|codigo de seguridad|cuenta bancaria|my name is|my phone|my address|my account|passphrase|security code|credit card|bank account)\b/.test(plain(value).replace(/\bun correo (?:de|del|con|que|misterioso|anonimo)\b/g,''))||
-    /@|https?:\/\/|(?:\d[\s.-]*){7}|\b(?:neko1-[a-z0-9_-]{12,}|nekoguest\s+\S+|sk-[a-z0-9_-]{12,}|sess-[a-z0-9_-]{12,}|bearer\s+\S+|(?:neko_)?(?:openai|anthropic)_api_key\b|(?:api|secret|private)[_ -]?key\s*[=:])/i.test(text(value))
+  const policy=globalThis.NekoMikaPolicy??require('./mika-policy.js')
+  const privateMessage=value=>policy.sensitive(text(value))
   function identificationFormat(input){
     const q=plain(input)
     return /\b(?:peli(?:cula)?|filme?|movie|largometraje)\b/.test(q)?'movie':/\b(?:serie|show|temporadas?)\b/.test(q)?'series':'any'

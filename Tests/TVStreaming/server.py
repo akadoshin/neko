@@ -20,6 +20,7 @@ class Episode(http.server.BaseHTTPRequestHandler):
             return
         self.send_response(206)
         self.send_header("Content-Type", "video/mp4")
+        self.send_header("ETag", '"media"')
         self.send_header("Content-Range", f"bytes {begin}-{end}/{total}")
         self.send_header("Content-Length", str(end - begin + 1))
         self.end_headers()

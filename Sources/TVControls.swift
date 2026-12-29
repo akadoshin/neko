@@ -184,9 +184,15 @@ struct TVControls:View {
                         choice(tv.name,NekoLanguage.text("Play video and audio without sharing your screen"),
                                "tv.and.hifispeaker.fill",aqua){controller.transmit(tv)}
                             .disabled(controller.busy).accessibilityIdentifier("neko.tv.receiver")
+                        Button {controller.transmit(tv,browserOutput:true)} label:{
+                            Label(NekoLanguage.text("Show reactions in TV browser"),systemImage:"sparkles.tv")
+                                .font(.system(size:13,weight:.semibold)).foregroundStyle(aqua)
+                                .frame(maxWidth:.infinity,minHeight:29)
+                        }.buttonStyle(.plain).accessibilityIdentifier("neko.tv.webReceiver")
+                            .disabled(controller.busy)
                     }
                 }
-            }.frame(height:min(122,CGFloat(controller.receivers.count*64-6)))
+            }.frame(height:min(156,CGFloat(controller.receivers.count*99-6)))
         } else if !controller.searching {
             info(NekoLanguage.text("No TVs found. Check Wi-Fi and Local Network access."))
         }
@@ -203,9 +209,15 @@ struct TVControls:View {
                     Text(NekoLanguage.text(controller.movingChapter ? "Preparing episode…":"Seeking…"))
                         .font(.caption.bold()).foregroundStyle(aqua)
                 }
+                if controller.shareable {
+                    action(NekoLanguage.text(controller.roomLabel),"person.2.fill",aqua){controller.openRoom()}
+                }
                 info(NekoLanguage.text("Keep Neko open on your Mac while watching."))
-                action(NekoLanguage.text("Return to Mac"),"macbook",aqua){controller.restore()}
-                action(NekoLanguage.text("Stop casting"),"stop.fill",nil){controller.endCast();controller.hide()}
+                HStack(spacing:8){
+                    action(NekoLanguage.text("Return to Mac"),"macbook",nil){controller.restore()}
+                    action(NekoLanguage.text("Stop"),"stop.fill",nil){controller.endCast();controller.hide()}
+                        .accessibilityLabel(NekoLanguage.text("Stop casting"))
+                }
             } else {
                 HStack {
                     Text(controller.preparation).font(.headline)
@@ -215,8 +227,14 @@ struct TVControls:View {
                 if controller.fraction>0 {
                     ProgressView(value:controller.fraction).progressViewStyle(.linear)
                 }
-                info(NekoLanguage.text(controller.preparation==NekoLanguage.text("Connecting…") ?
+                if !controller.receiverAddress.isEmpty {
+                    Text(verbatim:controller.receiverAddress).font(.title3.monospaced().bold()).foregroundStyle(aqua)
+                        .lineLimit(1).minimumScaleFactor(0.72).textSelection(.enabled)
+                    info(NekoLanguage.text("Allow Neko if prompted. If the TV does not open automatically, enter this address in its browser."))
+                }else{
+                    info(NekoLanguage.text(controller.preparation==NekoLanguage.text("Connecting…") ?
                       "If the TV asks for permission, choose Allow.":"Leave Neko open. You can keep watching here until the TV connects."))
+                }
                 action(NekoLanguage.text("Cancel"),"xmark",nil){controller.endCast()}
             }
         }.padding(.vertical,8)
@@ -378,7 +396,7 @@ private struct TVTransport:View {
     }
     var body:some View {
         HStack(spacing:7){
-            if desk.television?.previous==true {
+            if desk.television?.previous==true && !controller.inRoom {
                 key("backward.end.fill","Previous episode"){controller.chapter(false)}
             }
             key("gobackward.10","Back 10 seconds"){controller.adjust(-10)}
@@ -387,7 +405,7 @@ private struct TVTransport:View {
             }
             key("goforward.10","Forward 10 seconds"){controller.adjust(10)}
             if desk.television?.next==true {
-                key("forward.end.fill","Next episode"){controller.chapter(true)}
+                key("forward.end.fill",controller.inRoom ? (controller.roomMode=="watch" ? "Vote for the next episode":"Open watch party"):"Next episode"){controller.chapter(true)}
             }
         }.disabled(controller.changing)
     }
@@ -416,6 +434,19 @@ struct TVNowPlaying:View {
     }
     private var output:some View {
         HStack(spacing:6) {
+            if controller.shareable {
+                Button {controller.openRoom()} label:{
+                    Group {
+                        if !controller.reaction.isEmpty,let file=Bundle.main.url(forResource:"duo-"+controller.reaction,withExtension:"svg"),
+                           let sticker=NSImage(contentsOf:file) {
+                            Image(nsImage:sticker).resizable().scaledToFit().frame(width:32,height:32)
+                        }else{
+                            Image(systemName:controller.partnerWaiting && controller.inRoom ? "hourglass":"person.2.fill")
+                                .foregroundStyle(controller.roomMode=="solo" ? Color.white:aqua)
+                        }
+                    }.frame(width:36,height:36)
+                }.help(NekoLanguage.text(controller.roomLabel)).accessibilityLabel(NekoLanguage.text(controller.roomLabel))
+            }
             Button {controller.restore()} label:{Image(systemName:"macbook").frame(width:36,height:36)}
                 .help(NekoLanguage.text("Return to Mac")).accessibilityLabel(NekoLanguage.text("Return to Mac"))
             Button {controller.endCast();controller.hide()} label:{Image(systemName:"stop.fill").frame(width:36,height:36)}
@@ -429,7 +460,7 @@ struct TVNowPlaying:View {
                 HStack(spacing:12) {
                     details.frame(minWidth:202)
                     TVTransport(controller:controller,desk:desk)
-                    output.frame(minWidth:102,maxWidth:.infinity,alignment:.trailing)
+                    output.frame(minWidth:controller.shareable ? 137:102,maxWidth:.infinity,alignment:.trailing)
                 }
                 VStack(spacing:5) {
                     HStack {details;output}

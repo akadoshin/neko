@@ -111,7 +111,8 @@ async function probe(root, signer, from, to) {
       NSPrincipalClass: 'NSApplication', LSMinimumSystemVersion: '14.0', LSUIElement: true,
       NSAppTransportSecurity: {NSAllowsLocalNetworking: true},
       SUFeedURL: url, SUPublicEDKey: pub, SUEnableAutomaticChecks: true, SUAutomaticallyUpdate: true,
-      SUScheduledCheckInterval: 21600, SUEnableSystemProfiling: false, SUVerifyUpdateBeforeExtraction: true,
+      SUScheduledCheckInterval: 3600, SUScheduledImpatientCheckInterval: 7200,
+      SUEnableSystemProfiling: false, SUVerifyUpdateBeforeExtraction: true,
       SURequireSignedFeed: true, SURequireFeedBundleIdentifier: true, SUSignedFeedFailureExpirationInterval: 0
     }
     run('plutil', ['-convert', 'xml1', '-o', join(contents, 'Info.plist'), '-'], JSON.stringify(info))

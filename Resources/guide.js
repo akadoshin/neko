@@ -72,7 +72,7 @@
   guide('rememberChat',/\b(?:conversacion|conversaciones|chat|mensajes)\b/,'profile',
     [uiText('Mika y mi privacidad'),uiText('Guardar conversación')],[uiText('Conservación del chat entre sesiones'),uiText('Hasta 12 intercambios por perfil. Al desactivar se elimina la copia guardada. Papelera para borrar solo este chat')],'rememberChat')
   guide('assistantAI',/\b(?:ia|inteligencia artificial|apple intelligence|modelo local)\b/,'profile',
-    [uiText('Mika y mi privacidad'),uiText('Usar IA en Mika')],[uiText('Apple Intelligence puede ayudar con el inicio y la búsqueda. El chat usa OpenAI o Anthropic y requiere activar también los análisis en línea'),uiText('Catálogo disponible con la IA desactivada')],'assistantAI')
+    [uiText('Mika y mi privacidad'),uiText('Usar IA en Mika')],[uiText('Apple Intelligence puede revisar preguntas en el dispositivo y ayudar con el inicio y la búsqueda. Para recibir respuestas de OpenAI o Anthropic, activa también los análisis en línea'),uiText('Catálogo disponible con la IA desactivada')],'assistantAI')
 
   guide('appLanguage',/\b(?:idioma de (?:neko|la (?:aplicacion|app|interfaz))|neko (?:al|a|en) (?:ingles|espanol))\b/,'settings',
     [uiText('Idioma de la app')],[uiText('Elige español, inglés o el idioma del sistema en Preferencias')])

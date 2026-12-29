@@ -1,8 +1,8 @@
-# Mika in Neko 10.21.0
+# Mika in Neko 10.22.0
 
 Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
-Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic interprets the turn and supplies the conversational answer. Apple Intelligence can assist with Home, onboarding and lightweight analysis outside chat. The device still selects the right tools, applies profile settings and verifies catalog facts.
+Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic interprets the turn and supplies the conversational answer. Apple Intelligence can screen an ambiguous request on the device. It also assists with Home, onboarding and search. The device still selects the right tools, applies profile settings and verifies catalog facts.
 
 Mika uses the selected app language for new replies. The original question is retained in the conversation. Local searches resolve English and Spanish filters to the same catalog values. The local title index covers exact names and aliases, even when the network is unavailable. Titles, third-party summaries and past messages keep their original wording.
 
@@ -11,6 +11,14 @@ Mika uses the selected app language for new replies. The original question is re
 No registration or personal API key is required. New profiles enable **Chat and online analysis** by default. Select **Catalog only** in the chat notice or change **My profile → Mika and my privacy → Chat and online analysis** at any time. Existing opt-outs remain in force until you explicitly enable chat. The catalog remains available. To disable local AI features as well, turn off **Use AI in Mika**.
 
 The chat shows the actual provider. Open its label for the model version and source details. Old conversations keep their original labels. When the service is unreachable, paused, out of quota or unable to validate a reply, the app offers recovery and preserves the typed draft. A failed turn stays out of history. Neko never falls back to Apple Intelligence for a chat reply.
+
+### Before a message is sent
+
+Neko checks for credentials, contact information, attempts to change Mika’s instructions, repeated noise and clearly unrelated requests. On supported devices a local Apple model can classify an ambiguous question. It receives only the current text. Clear anime clues, Neko help, short titles and recognized follow-ups usually skip that step.
+
+If Neko stops a request, **Edit question** keeps the text ready to change. Blocked turns do not use your online allowance or enter chat history. If the local model is unavailable or too slow, the app and server still check the message. Filters can miss personal details or misunderstand a question. Leave secrets and identifying details out of chat.
+
+For questions such as “What did I watch yesterday?”, Neko sends just a fixed action with no titles or dates. The result comes from the active profile’s saved progress. It reflects the last recorded activity per episode, so rewatching an episode can change which day it appears under.
 
 ### Data that leaves the device
 
@@ -91,16 +99,14 @@ The local selection stays in place when AI is off, the Mac is in Low Power Mode 
 2. **Inference.** The client constructs one bounded `dialogue` request. The native bridge checks permission and content before sending. The service chooses a model under the shared spending cap. A cross-provider retry can recover certain service failures and malformed results. The service and native client independently check the response, and the UI reads the actual provider and version from the validated receipt.
 3. **Tool selection.** `Director.swift` chooses a route based on the request, structured indicators and available references. My list actions require an explicit instruction. Settings buttons only open the relevant panel.
 4. **Resolution.** Separate modules handle measurable questions, discovery, interpretation and actions. Each gathers its own evidence and preserves edition IDs. Incompatible years and formats are excluded. Reception data and progress have distinct controls.
-5. **Presentation.** `NekoService` returns a view type. `scenes.js` and `guide.js` select the web interface's built-in components, and `studio.js` binds actions to the active profile. The app constructs interactive controls, links and images. The model cannot supply executable HTML.
+5. **Presentation.** `NekoService` returns a view type. `scenes.js` and `guide.js` select built-in components, and `studio.js` binds actions to the active profile. The app constructs interactive controls, links and images. The model cannot supply executable HTML. The dialogue receipt records which provider participated. A separate `answerSource` field records whether the displayed prose came from the provider, a Neko tool, or both. A comparison can present several options without declaring a winner.
 
 ## Identifying a title from memory
 
-The system makes four separate decisions.
-
-1. **Intent.** The model distinguishes scene descriptions from requests for recommendations. The provider sees the current question. The device can combine it with earlier clues from this thread for local retrieval.
-2. **Retrieval.** The app checks candidate titles, aliases, terms, themes, Spanish sentence vectors and multilingual vectors. Plot data loads on demand. Both vector indexes are released with the semantic cache.
-3. **Verification.** The candidate must agree with catalog evidence before Mika can show an interactive card. The app checks editions, conflicting signals, format and sequels. A tentative answer may be text only.
-4. **Answer.** The app revalidates the card against facts in Neko's index or the supplemental editions dataset, including year, type and cross-references. Playback searches accept only verified names. When the proposal and indexes agree, documented terms can support a question that helps you recognize the title. Checking terms reduces invented details but cannot verify every sentence. Explanations of concepts and settings draw on the glossary and readable configuration. The model cannot change settings through these answers.
+1. **Remember the search on the device.** A follow-up can add a scene, an approximate name or an edition, even after a previous answer. The current search keeps the initial premise and at most three recent clues. Rejecting a suggestion removes that edition from subsequent matches. Changing topics or profiles breaks the chain. Switching from catalog-only mode to online access also starts a fresh search. The previous answer is never a source.
+2. **Find public evidence before asking the model.** The app ranks public titles, aliases and distinctive synopsis terms by document frequency. A spelling fragment can refine a plot match. If a public title search has no lexical candidates, the Spanish and multilingual indexes can supply candidates with independent plot or topic support. Matching studios and shared titles can connect related adaptations. The app labels borrowed evidence separately and checks explicit years and formats.
+3. **Consult a provider.** For an eligible online turn Mika sends the current public question and up to four public records. The records may describe alternate titles, synopsis terms and related adaptations. A continuation carries a short localized marker. Earlier chat text, selections from private lists and the model's past guesses stay out of the request. A search can proceed with zero candidates.
+4. **Verify the answer.** In managed chat, the provider nominates the work or asks a question. Its proposed names must belong to a single eligible edition and its text must name that work. An independent proposal outside the shortlist also needs support from the catalog and plot index. On success, Neko displays the provider's wording with a verified card. A clarification keeps its wording without a card. A conflict or missing evidence produces an explicitly local notice without a substitute. A verified title does not establish the accuracy of every sentence or guarantee playback.
 
 For local inference components and datasets, see [sentence vectors](Tools/PlotVectors.md), [multilingual vectors](Tools/Multilingual.md), [vocabularies](Tools/StoryTerms.md) and [supplemental editions](Tools/StorySupplement.md). Licenses are in `Resources/NekoIndex.LICENSE` and `Resources/NekoMulti.LICENSE`. The supplement improves recognition and adds information for named titles. It leaves the original SQLite rankings unchanged and grants no additional playback rights.
 
@@ -110,7 +116,7 @@ A refusal ends the operation without a second provider. Catalog mode still suppo
 
 | Goal | Evidence and checks | When data is missing |
 | --- | --- | --- |
-| Identify | `identify.js` weighs plot terms and themes, rejects contradictions and checks proposals against the reference index. | Ask for another clue or show different editions when justified. |
+| Identify | The provider proposes a work. `identify.js` checks the evidence, aliases, edition and rejected matches. | Preserve a clarification or show a verification notice. |
 | Measure | `facts.js` separates the unit, range, year, scope and references. The SQLite index supplies the values. | State the limit and avoid made-up numbers. |
 | Recommend | `taste.js` applies exclusions and required filters before ranking. Matches from the catalog and index compete with familiar works. | Explain conflicting constraints or the lack of results. |
 | Compare ratings | `scoreboard.js` retains the target. `reception.js` matches editions and sources. `Consensus.swift` uses hundredths and avoids double-counting signals. | Identify the missing source. A score for an entire series never transfers automatically to one season. |

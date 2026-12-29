@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','facts','identify','mika','curator'])require('../Resources/'+f+'.js')
+for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','facts','clues-data','clues','plot-words','explore-index','identify','mika','curator'])require('../Resources/'+f+'.js')
 const {plan,clues,evidence,record,mentioned}=NekoMika
 const items=NekoStarters.rows()
 const literal='¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?'
@@ -294,12 +294,14 @@ test('Managed answers survive history hydration without reclassification as Appl
 })
 test('Every public scenario reaches the managed boundary exactly once even when Apple is available',async t=>{
   require('../Resources/guide.js')
+  const policy=require('../Resources/mika-policy.js')
   const {prepare}=await import('../Deploy/inference.mjs')
+  const {clueRequest}=await import('../Deploy/costs.mjs')
   const old=globalThis.companionStatus
   globalThis.companionStatus='available'
   t.after(()=>{globalThis.companionStatus=old})
   const questions=new Set()
-  let total=0
+  let total=0,focused=0,withEvidence=0
   for(const suite of ['help','clues','dialogue','discover','measurements','reviews','titles']){
     for(const {q} of require('./MikaScenarios/sets/'+suite+'.json')){
       questions.add(q)
@@ -318,13 +320,21 @@ test('Every public scenario reaches the managed boundary exactly once even when 
       assert.deepEqual(calls.map(([key])=>key),['secondOpinion'],q)
       const input=calls[0][1]
       assert.equal(input.mode,'dialogue')
-      assert.ok(input.question===q||input.question==='',q)
-      assert.doesNotThrow(()=>prepare(input),q)
+      const clean=['identify','discover'].includes(input.hint)?policy.clue(q):q
+      assert.ok(input.question===clean||input.question==='',q)
+      const request=prepare(input)
+      if(clueRequest(request)){
+        assert.equal(suite,'clues',q)
+        if(input.evidence.length)withEvidence++
+        ++focused
+      }
       assert.equal(turn.transient,true,q)
       assert.equal(turn.routing.used,undefined,q)
       ++total
     }
   }
-  t.diagnostic(questions.size+' unique questions, '+total+' managed submissions, no model output simulated')
+  t.diagnostic(questions.size+' unique questions, '+total+' managed submissions, '+focused+' specialized clue requests, '+withEvidence+' with public evidence, no model output simulated')
+  assert.ok(focused>=120)
+  assert.ok(withEvidence>=105)
   assert.ok(total>=500)
 })

@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.21.0
+# Neko for iPhone · 10.22.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -6,7 +6,7 @@ Choose English or Spanish on the welcome screen or in **Preferences → General 
 
 ## Updates
 
-Starting in 10.10.0 (build 15), Neko checks for releases when you open or return to the app. It reuses a successful check for six hours and waits 15 minutes before retrying a failed check. Notices wait until you finish watching and close other panels. Tap a notice for instructions, a 24-hour reminder or **Skip this build**. Dismissing the notice also postpones it for 24 hours. A newer build can still appear.
+Starting in 10.10.0 (build 15), Neko checks for releases when you open or return to the app. As of 10.22.0 it reuses a successful check for one hour and waits 15 minutes before retrying a failed check. Notices wait until you finish watching and close other panels. Tap a notice for instructions, a 24-hour reminder or **Skip this build**. Dismissing the notice also postpones it for 24 hours. A newer build can still appear.
 
 Open **Preferences → General → Neko updates** to turn automatic checks off on this iPhone. **Check now** works even if you turned checks off or skipped a build. The check reads [public release metadata](https://neko.akadoshingames.co/updates/iphone.json) without sending profiles, account keys or viewing history.
 
@@ -34,6 +34,8 @@ Keep a private backup under **Sync and recovery → Show private key**. To resto
 ## Watch Together
 
 Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
+
+Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
 - **Add a friend.** Enter a friend ID or paste a link. Scan a QR with Camera, or use **Read a QR code** to load an image. Older one-use friend codes work until used or expired. If prompted, **Connect and continue** brings you back to review the request. Tap **Send request**. The other person chooses **Accept** or **Decline** in **Activity**.
 - **Pick something together.** Tap a name for **Our list**. Vote with **Watch today**, reserve a title or ask **Mika for two**. Pin a friend with the star to resume together from Home. Tap the gear for **Contact options**, including **Suggest a time** and **Mute invitations**.

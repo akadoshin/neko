@@ -3,7 +3,7 @@ import {address} from './vault.mjs'
 import {json,method,readJSON} from './wire.mjs'
 import {infer,inputReserve,prepare} from './inference.mjs'
 import {Ledger} from './ledger.mjs'
-import {periods,routes,limits,model,difficult} from './costs.mjs'
+import {periods,inferenceRoutes,limits,model} from './costs.mjs'
 import {countEvent} from './ops-events.mjs'
 import {mikaEvents} from './mika-events.mjs'
 
@@ -74,7 +74,7 @@ export class MikaBudget extends DurableObject{
 const retryable=new Set(['denied','quota','unavailable'])
 async function requestModel(ctx,env,user,prepared){
   const keys=credentials(env)
-  const predictions=routes(prepared.task,difficult(prepared),keys).map(c=>({...c,provider:model(c.engine).provider}))
+  const predictions=inferenceRoutes(prepared,keys).map(c=>({...c,provider:model(c.engine).provider}))
   const estimate=inputReserve(prepared)
   if(estimate>24000||estimate<1)return {error:'invalid'}
   const start=Date.now()
@@ -165,7 +165,11 @@ export async function mika(request,env,ip,readOnly,ctx){
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return json({error:'invalid'},415)
   let prepared
   try{prepared=prepare(await readJSON(request,16384))}
-  catch(e){return json({error:'invalid'},e instanceof RangeError?413:400)}
+  catch(e){
+    // No task or prompt is trusted at this point. Count only the rejection.
+    countEvent(ctx,env,'aiInvalid')
+    return json({error:'invalid'},e instanceof RangeError?413:400)
+  }
   // Count one logical result per validated request, even when calls coalesce.
   // Provider attempts and the quota endpoint have separate accounting.
   try{

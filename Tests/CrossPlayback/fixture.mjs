@@ -25,7 +25,7 @@ const harness=source('Tests/CrossPlayback/Harness.js')
   .replace('__DUO_OUTPUT__',()=>fragment('duo:()=>','finished:'))
   .replace('__DUO_INPUT__',()=>fragment('globalThis.nekoDuo=','globalThis.nekoCommand='))
   .replace('__PROGRESS__',()=>source('Tests/CrossPlayback/Progress.js'))
-const scripts=['catalog','platforms','routing','icons','cinema','advance','standby','player','taste','account','shared-progress','social','watch','together']
+const scripts=['catalog','platforms','routing','icons','cinema','advance','standby','player','mika-policy','taste','account','shared-progress','watch','presence','match-catalog','match-deck','social','together']
 const bundle=['globalThis.testing=true;globalThis.nekoPhone=location.search==="?phone"',...scripts.map(s=>source('Resources/'+s+'.js')),harness].join('\n;\n')
 new Function(bundle)
 
@@ -40,12 +40,15 @@ const server=createServer((req,res)=>{
     <link rel="stylesheet" href="/player.css"></head><body class="watching"><div id="host"></div>
     <script src="/player.js"></script></body></html>`)
   if(url.pathname==='/player.js')return send(bundle,'text/javascript')
-  if(url.pathname==='/player.css')return send(source('Resources/player.css'),'text/css')
-  if(url.pathname==='/episode')return send(`<!doctype html><body>
+  if(url.pathname==='/player.css')return send(['player','social','match-deck','presence'].map(file=>source('Resources/'+file+'.css')).join('\n'),'text/css')
+  // The test shell loads the production frame guard before either local
+  // subframe creates media. Without it the player must reject the stream.
+  if(url.pathname==='/guard.js')return send(source('Resources/guard.js'),'text/javascript')
+  if(url.pathname==='/episode')return send(`<!doctype html><script src="/guard.js"></script><body>
     <select id="deflang"><option value="1">Sub</option></select>
     <button class="servers mode_normal lg_1 active">A</button>
     <div id="video_box"><iframe allow="autoplay" class="player_conte" src="/stream?${tag}"></iframe></div></body>`)
-  if(url.pathname==='/stream')return send(`<!doctype html><body>
+  if(url.pathname==='/stream')return send(`<!doctype html><script src="/guard.js"></script><body>
     <video muted playsinline preload="auto" onwaiting="this.dataset.waits=(this.dataset.waits|0)+1" src="/video.mp4?${tag}"></video></body>`)
   if(url.pathname!=='/video.mp4'){res.writeHead(404);return res.end()}
   const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'')

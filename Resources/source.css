@@ -15,7 +15,7 @@
 .discreet :is([data-source=hl],[data-source=ht]) .chapter-image:before {position:absolute;content:attr(data-number);font:900 clamp(27px,4vw,70px)/1 "Avenir Next Condensed";color:#fffc}
 .discreet :is([data-source=hl],[data-source=ht]) .panels {display:none}
 .sheet .source-mark {display:inline-flex;gap:6px;align-items:center}
-.np-player:not([data-mode=external]) .np-top :is(.np-outside-next,.np-outside-prev,.np-outside-full) {display:none}
+.np-player:not([data-mode=loading][data-connected]) .np-top :is(.np-outside-next,.np-outside-prev,.np-outside-full) {display:none}
 @media(max-width:1010px){.np-player:is([data-source=hl],[data-source=ht]) .np-top{gap:7px}.np-player:is([data-source=hl],[data-source=ht]) .np-top .np-details span {display:none}.np-player:is([data-source=hl],[data-source=ht]) .np-top .np-details{padding:0}}
 .edition-strip {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 14px;animation:detailEnter .26s var(--ease)}
 .edition-strip[hidden],.chapter[hidden] {display:none!important}

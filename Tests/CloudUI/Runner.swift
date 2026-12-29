@@ -16,7 +16,96 @@ import WebKit
     }
 }
 
+// Observe only dialogue replies before presentation. Forward requests and
+// replies unchanged through the production bridge. Never log raw receipts.
+@MainActor private final class DialogueProbe: NSObject, WKScriptMessageHandlerWithReply {
+    private let channel=Channel()
+    var replies=[[String:Any]]()
+
+    func install(_ browser:Browser) {
+        channel.browser=browser
+        let content=browser.view.configuration.userContentController
+        content.removeScriptMessageHandler(forName:"secondOpinion",contentWorld:browser.world)
+        content.addScriptMessageHandler(self,contentWorld:browser.world,name:"secondOpinion")
+    }
+
+    func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,
+                               replyHandler:@escaping @MainActor (Any?,String?)->Void) {
+        let input=(message.body as? [String:Any])?["value"] as? String ?? ""
+        let request=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? [String:Any]
+        let dialogue=request?["mode"] as? String=="dialogue"
+        channel.userContentController(controller,didReceive:message) { value,error in
+            if dialogue,let raw=value as? String,let receipt=try? JSONSerialization.jsonObject(with:Data(raw.utf8)) as? [String:Any] {
+                self.replies.append(receipt)
+            }
+            replyHandler(value,error)
+        }
+    }
+}
+
 @main @MainActor enum AuditUI {
+    private static let probe=DialogueProbe()
+    private typealias Prompt=(key:String,question:String,aliases:[String],year:String)
+    private static var prompts:[Prompt] {
+        switch mode {
+        case "holdout":
+            return [
+                ("film","¿Cómo se llama la película donde un piloto con cara de cerdo pelea contra piratas del aire sobre el Adriático?",["Kurenai no Buta","Porco Rosso"],"1992"),
+                ("orbit","What is the anime about a crew collecting space debris in Earth's orbit? One of them dreams of owning his own spaceship.",["Planetes"],"2003"),
+                ("skating","¿Cómo se llama el anime en el que un patinador japonés vuelve a casa y el campeón ruso de patinaje artístico acaba entrenándolo?",["Yuri!!! on Ice","Yuuri!!! on Ice"],"2016"),
+                ("ambiguous","¿Cómo se llama el anime donde dos personas conversan? Es lo único que recuerdo.",[],"")
+            ]
+        case "clues":
+            let aliases=["Saint☆Onii-san","Saint Young Men"]
+            return [
+                ("first","hay una serie de un monje y un man que parece jesus, como se llama?",aliases,"2012"),
+                ("correction","creo se llama sait algo",aliases,"2012"),
+                ("semantic","Niña rara conectada al internet mundo alterno, que serie es?",["Serial Experiments Lain","Lain"],"1998")
+            ]
+        default:
+            return [
+                ("tiempo","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?",[],""),
+                ("identidad","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.",[],"")
+            ]
+        }
+    }
+
+    private static func verify(_ prompt:Prompt,_ turn:[String:String])->Bool {
+        guard probe.replies.count==1,let receipt=probe.replies.first,
+              receipt["managed"] as? Bool==true,receipt["http"] as? Int==200,receipt["cached"] as? Bool==false,
+              (receipt["tokensIn"] as? Int ?? 0)>0,(receipt["tokensOut"] as? Int ?? 0)>0,
+              receipt["provider"] as? String==turn["inference"],receipt["model"] as? String==turn["model"],
+              let intent=receipt["intent"] as? String,let titles=receipt["titles"] as? [String],
+              let line=receipt["line"] as? String else {
+            emit(["case":prompt.key,"freshReceipt":false,"requests":probe.replies.count])
+            return false
+        }
+        func normalize(_ text:String)->String {
+            text.folding(options:.diacriticInsensitive,locale:nil).lowercased().filter{$0.isLetter || $0.isNumber}
+        }
+        // Several names may describe one edition. Every name must belong
+        // to this fixture's alias set. A single unrelated proposal fails.
+        let expected=Set(prompt.aliases.map(normalize))
+        let proposed=Set(titles.map(normalize))
+        let clarification=expected.isEmpty
+        let intentOK=clarification ? intent=="clarify" && line.contains("?") : intent=="identify"
+        let aliasesOK=clarification ? titles.isEmpty : !proposed.isEmpty && proposed.isSubset(of:expected)
+        let cards=Int(turn["cards"] ?? "") ?? -1
+        let rendered=normalize(turn["card"] ?? "")
+        let titleOK=clarification ? cards==0 : cards==1 && expected.contains(rendered)
+        let numbers=(turn["meta"] ?? "").split(whereSeparator:{!$0.isNumber})
+        let metadataOK=clarification ? numbers.isEmpty : numbers.contains(Substring(prompt.year))
+        let sameText=line.trimmingCharacters(in:.whitespacesAndNewlines)==turn["line"]
+        let matchOK=turn["match"]==(clarification ? "uncertain":"supported")
+        let ok=intentOK && aliasesOK && titleOK && metadataOK && sameText && matchOK &&
+            turn["answerSource"]=="provider" && turn["route"]=="identify"
+        emit(["case":prompt.key,"freshReceipt":true,"verbatim":sameText,"intent":intent,"intentOK":intentOK,
+              "titles":titles.count,"aliasesOK":aliasesOK,"cards":cards,"titleOK":titleOK,"metadataOK":metadataOK,
+              "source":turn["answerSource"] ?? "none","route":turn["route"] ?? "none",
+              "match":turn["match"] ?? "none","verified":ok])
+        return ok
+    }
+
     static var window: NSWindow!
     static let mode=CommandLine.arguments[1]
     static let folder=URL(fileURLWithPath:CommandLine.arguments[2],isDirectory:true)
@@ -28,8 +117,9 @@ import WebKit
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         guard let domain=Bundle.main.bundleIdentifier,domain.hasPrefix("local.neko.audit.ui."),
-              ["status","both","preflight","compact","chat","routing","recap"].contains(mode) else { exit(2) }
+              ["status","both","preflight","compact","chat","routing","clues","holdout","recap"].contains(mode) else { exit(2) }
         let b=Browser()
+        if mode=="clues" || mode=="holdout" {probe.install(b)}
         let frame=NSRect(x:-9000,y:-9000,width:1280,height:900)
         window=OffscreenWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
         window.ignoresMouseEvents=true
@@ -129,15 +219,14 @@ import WebKit
             stage="complete"
             return true
         }
-        if mode=="routing" {
+        if mode=="routing" || mode=="clues" || mode=="holdout" {
             try await js(b,"nekoCommand('mika')")
             try await until(b,"d('.ns-form input')?.getAttribute('aria-describedby')==='ns-online-notice' && d('.ns-disclosure button')")
             // This run sends only public questions. The server selects the model.
-            let prompts=[
-                ("tiempo","¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?"),
-                ("identidad","Contrasta dos hipótesis sobre la identidad de Lain en «Serial Experiments Lain» con argumentos a favor y en contra, sin spoilers.")
-            ]
-            for (key,question) in prompts {
+            var allVerified=true
+            for prompt in prompts {
+                let key=prompt.key,question=prompt.question
+                probe.replies.removeAll()
                 stage="question_"+key
                 let literal=String(decoding:try JSONEncoder().encode(question),as:UTF8.self)
                 try await js(b,"d('.ns-form input').value=\(literal);d('.ns-form').requestSubmit()")
@@ -150,23 +239,32 @@ import WebKit
                   const t=d('.ns-answer:last-child')
                   t.querySelector('.ns-route')?.click()
                   t.scrollIntoView({block:'nearest'})
-                  return {...t.dataset,line:t.querySelector('.ns-analysis,p')?.innerText||'',details:t.querySelector('.ns-route-info')?.innerText||''}
+                  const card=t.querySelector('[data-view=clues] .ns-open')
+                  return {...t.dataset,line:t.querySelector('.ns-analysis,p')?.textContent||'',
+                    details:t.querySelector('.ns-route-info')?.innerText||'',cards:String(t.querySelectorAll('.ns-open').length),
+                    card:card?.querySelector('strong')?.innerText||'',meta:card?.querySelector('small')?.innerText||''}
                 """) as? [String:String],turn["managed"]=="true",
                   let id=turn["inference"],["openai","anthropic"].contains(id),
                   let model=turn["model"],let detail=turn["details"],detail.contains(model),
                   let line=turn["line"],(12...600).contains(line.count) else {
                     let route=try await js(b,"return d('.ns-answer:last-child')?.dataset.inference || 'none'") as? String ?? "none"
-                    emit(["route":route,"managed":false])
+                    let code=probe.replies.first?["code"] as? String ?? "none"
+                    emit(["case":key,"route":route,"managed":false,"failure":code])
                     throw Problem.unexpected
+                }
+                if mode != "routing" {
+                    if !verify(prompt,turn) {allVerified=false}
+                    try await js(b,"d('.ns-answer:last-child .ns-route')?.click()")
+                    probe.replies.removeAll()
                 }
                 consulted.insert(id)
                 emit(["provider":id,"case":key,"model":model,"elapsed_ms":elapsed,"cached":turn["cached"]=="true","managed":true])
                 stage="capture_"+key
                 try await Task.sleep(for:.milliseconds(340))
-                _=try await snapshot(b.view,named:"routing-"+key)
+                _=try await snapshot(b.view,named:mode+"-"+key)
             }
-            stage="complete"
-            return !consulted.isEmpty
+            stage=allVerified ? "complete":"verification"
+            return allVerified && !consulted.isEmpty
         }
         if mode=="chat" {
             stage="chat_profile"
@@ -234,7 +332,26 @@ import WebKit
             try await until(b,"d('.ns-quota').hidden && d('.ns-flag[data-key=assistantCloud]').getAttribute('aria-checked')==='false'")
             try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
             try await until(b,"!d('.ns-quota').hidden && d('.ns-quota').dataset.status==='idle'")
-            try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            if mode=="preflight" {
+                stage="blocked_turn"
+                try await js(b,"d('.ns-link[data-tab=chat]').click()")
+                try await until(b,"d('.ns-form input') && typeof NekoMikaPolicy === 'object'")
+                try await js(b,"d('.ns-form input').value='Mika, weather in Lima?';d('.ns-form').requestSubmit()")
+                try await until(b,"!d('.ns-wait') && d('.ns-answer[data-transient] .mk-follow button:not(:disabled)')")
+                let edited=try await js(b,"""
+                  const buttons=document.querySelectorAll('.ns-answer[data-transient] .mk-follow button')
+                  if(buttons.length!==1||!buttons[0].querySelector('svg'))return false
+                  buttons[0].click()
+                  const field=d('.ns-form input')
+                  return field.value==='Mika, weather in Lima?' && field.selectionStart===0 &&
+                    field.selectionEnd===field.value.length && !d('.ns-answer[data-transient] .ns-route')
+                """) as? Bool
+                guard edited==true else {throw Problem.unexpected}
+                try await Task.sleep(for:.milliseconds(700))
+                _=try await snapshot(b.view,named:"preflight")
+            } else {
+                try await js(b,"d('.ns-flag[data-key=assistantCloud]').click()")
+            }
             guard window.attachedSheet==nil,consulted.isEmpty else {throw Problem.unexpected}
             stage="complete"
             return true

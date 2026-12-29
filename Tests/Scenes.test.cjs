@@ -160,6 +160,16 @@ test('Comparisons retain options and highlight only the chosen one',()=>{
     assert.deepEqual(scene({items:options,layout:'compare'}).made,options.map(x=>x.item))
   }
 })
+test('Catalog decisions are never labeled as model choices',()=>{
+  const local={items,routing:{answerSource:'catalog'}}
+  const comparison=scene({...local,layout:'compare',selected:1})
+  assert.match(comparison.cards[1].textContent,/Cumple el criterio/)
+  assert.doesNotMatch(comparison.root.textContent,/Mika recomienda/)
+  const list={...local,plan:{intent:'recommend'}}
+  assert.match(scene(list).cards[0].textContent,/Del catálogo de Neko/)
+  assert.doesNotMatch(scene(list).root.textContent,/Mi elección/)
+  assert.match(scene({...list,routing:{answerSource:'provider'}}).cards[0].textContent,/Mi elección/)
+})
 test('Timing charts distinguish episodes, movies, limits and incomplete cards',()=>{
   const before=JSON.stringify(items)
   const {root,cards}=scene({plan:{minutes:90},items})

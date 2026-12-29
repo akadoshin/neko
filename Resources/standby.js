@@ -13,14 +13,19 @@
     const split=kind==='parts'||!Number.isInteger(Number(row.number))
     // Intros and credits vary by edition. Reject only large discrepancies
     // and avoid imposing a published runtime cap on specials.
-    const floor=!split&&expected>=8?Math.min(900,Math.floor(expected*30)):0
-    const short=expected>0&&expected<=2||kind==='single'||split
-    return {minDuration:floor||(short?1:60),maxDuration:36000}
+    const floor=!split&&expected>0?Math.min(900,Math.floor(expected*30)):0
+    // Unknown duration is not proof of a short. Require more than a
+    // typical ad break unless the catalog actually indicates a short.
+    return {minDuration:floor||(split?60:120),maxDuration:36000}
   }
   function wrong(media,limits){
     if(globalThis.NekoMediaCheck)return NekoMediaCheck.mismatch(media,limits.minDuration,limits.maxDuration)
     const d=media?.duration
     return media?.readyState>=1&&Number.isFinite(d)&&d>0&&(d<limits.minDuration||d>limits.maxDuration)
+  }
+  function measured(media,limits){
+    return media?.readyState>=1&&Number.isFinite(media.duration)&&media.duration>0&&
+      !media.error&&!media.ended&&!wrong(media,limits)
   }
   function choose(doc,limits){
     if(globalThis.NekoMediaCheck)return NekoMediaCheck.choose(doc,limits.minDuration,limits.maxDuration)
@@ -175,7 +180,7 @@
           retry()
           return
         }
-        if(!Number.isFinite(info.duration)||info.duration<s.limits.minDuration||!Number.isFinite(info.currentTime))return
+        if(!measured(info,s.limits)||!Number.isFinite(info.currentTime)){t.ahead=0;return}
         if(!info.muted||!info.paused){abandon(s);return}
         t.ahead=info.readyState>=3&&!info.seeking&&Math.abs(info.currentTime-s.at)<1.5&&
           Number.isFinite(info.buffered)&&info.buffered<=info.duration+.5?info.buffered-info.currentTime:0
@@ -299,7 +304,7 @@
       if(!attached(t))return false
       if(t.remote)return enough(t.ahead)
       const media=t.media
-      return !!(media&&!wrong(media,slot.limits)&&media.paused&&media.muted&&!media.seeking&&
+      return !!(media&&measured(media,slot.limits)&&media.paused&&media.muted&&!media.seeking&&
         media.readyState>=3&&enough(NekoRouting.ahead(media))&&Math.abs(media.currentTime-slot.at)<1.5)
     }
     // The plan remains useful for playback even if there is no room for
@@ -427,5 +432,5 @@
       document.body.append(frame)
     })
   }
-  globalThis.NekoStandby={create,servers,candidates,display,bounds,wrong,choose,wrongEpisode,tvEdition}
+  globalThis.NekoStandby={create,servers,candidates,display,bounds,wrong,measured,choose,wrongEpisode,tvEdition}
 })()

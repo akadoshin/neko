@@ -41,7 +41,7 @@ import WebKit
         for mode in ["route","present","consensus"] {
             check(target(#"{"mode":"\#(mode)"}"#) == .director,"Use deterministic director for " + mode)
         }
-        for mode in ["editorial","perspective","measurement","describePlot","verifyPlot","expandPlot"] {
+        for mode in ["preflight","editorial","perspective","measurement","describePlot","verifyPlot","expandPlot"] {
             check(target(#"{"mode":"\#(mode)"}"#) == .localTool,"Keep local analysis for " + mode)
         }
         check(target(#"{"message":"Drama"}"#) == .localTool,"Keep preference onboarding on device")

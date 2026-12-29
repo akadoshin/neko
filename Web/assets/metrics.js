@@ -32,11 +32,33 @@
     }
   }
 
-  // A fixed page vocabulary keeps campaign strings, fragment IDs and filenames out of the payload.
+  // Public placements only. Never pass through arbitrary referral strings or invitation IDs.
+  const placements=new Map([
+    ['yt',['youtube','social']],['ig',['instagram','social']],['tt',['tiktok','social']],
+    ['dev',['devto','referral']],['hn',['hackernews','referral']],['gh',['github','referral']],
+    ['rd',['reddit','social']],['dc',['discord','social']],['community',['community','referral']]
+  ])
+  function campaign(){
+    const query=new URLSearchParams(location.search)
+    const codes=query.getAll('via')
+    if(codes.length!==1)return {}
+    // Instagram appends these fields when visitors open a profile link. Only
+    // accept this exact combination. Never forward the fields or click ID.
+    const tags=[...query.keys()].filter(key=>/^utm_/i.test(key))
+    if(tags.length&&!(codes[0]==='ig-profile'&&tags.length===3&&
+      query.get('utm_source')==='ig'&&query.get('utm_medium')==='social'&&
+      query.get('utm_content')==='link_in_bio'))return {}
+    const match=/^([a-z]+)-(duo|mika|sync|source|profile)$/.exec(codes[0])
+    const slot=match&&placements.get(match[1])
+    if(!slot)return {}
+    return {campaign_source:slot[0],campaign_medium:slot[1],campaign_name:'neko_launch',campaign_content:match[2]}
+  }
+
+  // Fixed page paths keep raw queries, fragment IDs and filenames out of the payload.
   function page(){
     const english=language()==='en'
     const path=project?(english?'/en/project':'/proyecto'):(english?'/en/':'/')
-    return {page_location:location.origin+path,page_title:project?'Neko | Project':'Neko',page_referrer:'',site_language:language()}
+    return {page_location:location.origin+path,page_title:project?'Neko | Project':'Neko',page_referrer:'',site_language:language(),...campaign()}
   }
   function gtag(){window.dataLayer.push(arguments)}
   function track(name,fields={}){
@@ -136,8 +158,8 @@
     title.textContent=locked?t('Tu navegador pidió privacidad','Your browser requested privacy'):
       enabled?t('Estadísticas activadas','Analytics enabled'):t('¿Nos ayudas a mejorar Neko?','Help us improve Neko?')
     description.textContent=locked?t('Respetamos tu señal de privacidad. Google Analytics está desactivado. ','We respect your privacy signal. Google Analytics is off. '):
-      t('Con tu permiso, Google Analytics usa cookies para medir visitas y clics de descarga en esta web. Sin publicidad. ',
-        'With your permission, Google Analytics uses cookies to measure visits and download clicks on this site. No ads. ')
+      t('Con tu permiso, Google Analytics usa cookies para medir visitas, campañas y clics de descarga. Sin publicidad. ',
+        'With your permission, Google Analytics uses cookies to measure visits, campaigns and download clicks. No ads. ')
     privacy.href=project?'#privacidad':t('/proyecto#privacidad','/en/project#privacidad')
     privacy.textContent=t('Privacidad','Privacy')
     accept.hidden=locked

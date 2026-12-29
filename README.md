@@ -1,4 +1,4 @@
-# Neko 10.21.0
+# Neko 10.22.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -31,7 +31,7 @@ Follow the [interactive iPhone guide](https://neko.akadoshingames.co/en/#iphone)
 
 ## Keeping Neko current
 
-If you have version 10.9.3 or earlier, quit Neko and replace the app in Applications once. Starting in 10.10.0, the Mac release checks for signed updates every six hours while running. It normally installs them when you quit. Use **Neko → Check for Updates…** or change **Automatic Updates** in the same menu. Developer builds keep their own code. On iPhone, open **Preferences → General → Neko updates** for the latest build and installation options.
+If you have version 10.9.3 or earlier, quit Neko and replace the app in Applications once. While running, Mac releases check for signed updates hourly as of 10.22.0. Versions 10.10.0 through 10.21.0 check every six hours. It normally installs them when you quit. Use **Neko → Check for Updates…** or change **Automatic Updates** in the same menu. Developer builds keep their own code. On iPhone, open **Preferences → General → Neko updates** for the latest build and installation options.
 
 See [release and recovery instructions](Updates.md) for publishing, security and platform limits.
 
@@ -60,6 +60,8 @@ Open **Profiles → My account & devices** or **Preferences → General → Acco
 
 Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
 
+Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+
 - **Add a friend.** Copy your 10-character ID or open **My QR and link**. The other person chooses **Add a friend**, enters the ID or link and selects **Send request**. You decide whether to accept in **Activity**. Earlier one-use friend links work until used or expired.
 - **Share a link.** Anyone with a friend link sees the name and avatar you shared. Change your friend ID to invalidate the link. Sharing your short ID alone does not create a public preview.
 - **Choose what to watch.** Open a friend’s shared list to vote, reserve a series or get suggestions from **Mika for two**. Use the star to pin the list to Home. From a title, send its details or invite someone to watch.
@@ -76,7 +78,7 @@ Support development with a [one-time coffee on GitHub Sponsors](https://github.c
 
 Ask Mika to identify an anime from a scene without signing up or configuring API keys. Chat and online analysis are on by default. To turn them off, go to **My profile → Mika and my privacy → Chat and online analysis**. The local catalog stays available.
 
-Every eligible chat turn uses OpenAI or Anthropic through Neko’s server. It receives the current question and relevant public metadata over TLS. For private actions it receives only the action type. Tap the provider label for the actual model. If the service is unavailable, retry or use the catalog. Apple Intelligence supports lighter tasks outside chat. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
+Every eligible chat turn uses OpenAI or Anthropic through Neko’s server. It receives the current question and relevant public metadata over TLS. For private actions it receives only the action type. Tap the provider label for the actual model. If the service is unavailable, retry or use the catalog. Apple Intelligence can screen ambiguous questions locally and assist with Home and search. The app never includes credentials, earlier conversations or viewing history in model inputs. Keep personal details out of your questions.
 
 Guests get up to **8 analyses per installation per day**. A linked account gets up to **40 per day** across all profiles and devices. Quotas reset at midnight in Colombia. See [how Mika works](Mika.md) and the [service operations guide](Deploy/Mika.md).
 

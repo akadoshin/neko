@@ -7,7 +7,7 @@
 
   const mediaStyle = [
     'html, body, body *:has(video[data-neko-media]) { position:fixed!important; inset:0!important; width:100vw!important; height:100vh!important; min-width:0!important; min-height:0!important; max-width:none!important; max-height:none!important; transform:none!important; padding:0!important; margin:0!important; border:0!important; overflow:hidden!important; background:#000!important; display:block!important; opacity:1!important; visibility:visible!important }',
-    'body *:not(:has(video[data-neko-media])):not(video[data-neko-media]):not(source):not(track) { visibility:hidden!important; pointer-events:none!important }',
+    'body *:not(:has(video[data-neko-media])):not(video[data-neko-media]):not(source):not(track) { visibility:hidden!important; opacity:0!important; clip-path:inset(100%)!important; pointer-events:none!important }',
     'body *::after, body *::before, video[data-neko-media]::-webkit-media-controls { display:none!important }',
     'video[data-neko-media] { display:block!important; position:fixed!important; inset:0!important; width:100%!important; height:100%!important; max-width:none!important; max-height:none!important; border:0!important; background:#000!important; object-fit:contain!important; transform:none!important; visibility:visible!important; opacity:1!important; z-index:2147483647!important }'
   ].join('\n');
@@ -278,7 +278,9 @@
     const saveLabel=offline?uiText('Abrir descargas'):uiText('Descargar para ver sin conexión');
     const staged=offline?null:api.transport;
     const limits=offline?null:NekoStandby.bounds(item,api.owner);
-    const wrong=media=>!offline&&NekoStandby.wrong(media,limits);
+    const gateFor=media=>media?.ownerDocument?.defaultView?.NekoFrameGate;
+    const wrong=media=>!offline&&(NekoStandby.wrong(media,limits)||
+      media&&media===video&&gateFor(media)?.allowed(media)===false);
     let invalid=false,changingFrom=null;
     const rejectedMedia=new WeakSet();
     if(staged)NekoStandby.display(staged);
@@ -287,7 +289,9 @@
     player.tabIndex = -1;
     player.setAttribute('aria-label',offline?uiText('Reproductor sin conexión'):uiText('Reproductor'));
     const frame = staged?.frame||node(offline?'video':'iframe', 'episode');
-    frame.inert = false;
+    // The iframe is a decoder, never a surface for links or provider controls.
+    frame.inert = !offline;
+    delete frame.dataset.verified;
     if(!offline)frame.allow = 'autoplay; fullscreen; picture-in-picture';
     frame.tabIndex = -1;
     const poster = node('img', 'poster');
@@ -314,6 +318,7 @@
     const mini=()=>document.body.classList.contains('mini');
     const together=()=>document.body.classList.contains('neko-duo');
     let lastPulse=null, bufferingMedia=false, protectedStream, holdUntil=0, holdTimer, refillPoint=null;
+    let lastPhoneAlign=-Infinity;
     let slowSeekTimer=0, rateTimer=0, initialSync=null, pausedTarget=null, settleUntil=0;
     // Clock corrections are temporary. Never persist a fraction as the user's
     // chosen speed, send it as a control, or carry it across media changes.
@@ -339,21 +344,31 @@
         // An echoed seek can otherwise restart the same range request while
         // WebKit is still decoding the first frame at the requested position.
         if(offset>.075&&(!video.seeking||force&&offset>.35)){
+          // A new timeline invalidates the correction cooldown for the old one.
+          lastPhoneAlign=-Infinity;
           seek(target);
           if(!stop&&offset>=1.15)settleUntil=performance.now()+2500;
         }
         else if(stop&&video.seeking&&offset>.075)pausedTarget=target;
         return;
       }
-      // Decoder wake-up time varies after a large alignment. A single local
-      // adjustment can recover that time without starting another range read.
-      if(offset>.4&&performance.now()<settleUntil&&!video.paused&&!video.seeking&&
+      // Changing the audio rate can stall iOS playback long enough to
+      // amplify small clock errors. Keep 1x and align within a loaded
+      // range. Budget at most half the observed lag for decoder wake-up,
+      // bounded by the deadband, and never overshoot the end of the buffer.
+      const phone=globalThis.nekoPhone&&speed===1&&!externalSource;
+      const now=performance.now();
+      const catchUp=phone&&offset>.2&&now-lastPhoneAlign>2500;
+      const lead=catchUp&&delta>0?Math.min(.2,delta/2):0;
+      if((catchUp||!phone&&offset>.4&&now<settleUntil)&&!video.paused&&!video.seeking&&
          !bufferingMedia&&video.readyState>=3&&
-         metrics.ahead(video,Math.min(video.currentTime,target))>=offset+.2*speed){
+         metrics.ahead(video,Math.min(video.currentTime,target))>=offset+lead+.2*speed){
         normalRate();
-        seek(target);
+        if(phone)lastPhoneAlign=now;
+        seek(target+lead);
         return;
       }
+      if(phone){normalRate();return}
       // Switching out of 1x can itself stall WebKit's audio pipeline. Use a
       // wider entry threshold than the exit threshold to avoid repeated ramps.
       if(video.paused||video.seeking||bufferingMedia||video.readyState<3||offset<(rateTimer ? .075 : .2)){
@@ -374,7 +389,7 @@
       },240);
     }
     function pulse(immediate=false){
-      if(disposed||!mode||(!api.pulse&&!api.protectStream))return;
+      if(disposed||tvSession?.held||!mode||(!api.pulse&&!api.protectStream))return;
       const now=performance.now(),total=duration();
       const stopped=mode==='ended'||mode==='error'||!video||!!(video.paused||video.ended);
       const seconds=Number.isFinite(video?.currentTime)?video.currentTime:resume;
@@ -454,7 +469,7 @@
     }
     const requested=offline?'':item.preferredLanguage||router.trackFor(item.source);
     let variant=Math.max(0,variants.findIndex(row=>row.lang===requested));
-    let selectedServer=0, origin='', generation='', adapter=null, embedded=false;
+    let selectedServer=0, origin='', generation='', adapter=null, embedded=false, screening=false;
     const sendControl=(type,value,extra)=>{
       if(!disposed && origin)frame.contentWindow?.postMessage({channel:'neko/control',token:generation,type,value,
         ...(type==='hello'?limits:extra)},origin);
@@ -487,14 +502,18 @@
       tvRequest=null;
       req.search?.abort();
       clearTimeout(req.timer);
-      if(req.early&&!disposed&&!delegating&&!together()&&!output.active&&candidate?.reason==='direct'&&
+      if(together()&&candidate?.expected&&duration()&&Math.abs(candidate.expected-duration())>3){
+        req.resolve(null);
+        return;
+      }
+      if(req.early&&!disposed&&!delegating&&!output.active&&candidate?.reason==='direct'&&
          req.generation===generation&&!invalid&&candidate.expected>checkpoint){
         tvSession={id:req.id,early:true,total:candidate.expected,held:false};
         req.resolve({...candidate,seconds:Math.floor(checkpoint)});
         return;
       }
       if(disposed||delegating||invalid||mode!=='media'||!video||video!==req.element||
-         generation!==req.generation||!duration()||wrong(video)||together()||
+         generation!==req.generation||!duration()||wrong(video)||
          !['direct','library'].includes(candidate?.reason)){
         req.resolve(null);
         return;
@@ -507,7 +526,7 @@
       if(action==='warm'&&(globalThis.nekoLimitPrefetch||!NekoRouting.canPrefetch()||mode!=='media'))return null;
       if(action==='source'||action==='warm'){
         const early=!offline&&api.tvLinks&&!invalid&&['loading','error'].includes(mode)?startupDuration():0;
-        if(tvRequest||tvSession?.held||disposed||delegating||(!early&&(mode!=='media'||!video))||together()||output.active)return null;
+        if(tvRequest||tvSession?.held||disposed||delegating||(!early&&(mode!=='media'||!video))||output.active)return null;
         return new Promise(resolve=>{
           const nonce=crypto.randomUUID();
           tvRequest={id,nonce,resolve,generation,element:video,early,timer:setTimeout(()=>finishTV(null),2800)};
@@ -526,13 +545,13 @@
       if(action==='browse'){
         if(!tvSession?.held||disposed)return false;
         const detached=tvSession;
-        let total=detached.total,proposed=null;
+        let total=detached.total,proposed=null,closed=false;
         const language=externalSource?variants[variant]?.lang:jkTrack(available().language?.selectedOptions[0]);
         tvSession=null;
         // The element can be disposed. Only this profile's progress and resume
         // callbacks remain addressable, with the native session identifier.
         const detachedControl=(command,key,seconds)=>{
-          if(key!==detached.id)return null;
+          if(closed||key!==detached.id)return null;
           if(command==='next'||command==='previous'){
             return api.tvChapter?.(command,language,total).then(result=>{proposed=result;return result})??null;
           }
@@ -547,8 +566,10 @@
             else api.progress(item,Math.min(seconds,total),total);
           }
           if(command!=='sync'){
+            closed=true;
             if(globalThis.nekoTVControl===detachedControl)delete globalThis.nekoTVControl;
             api.cancelTVSearch?.();
+            api.tvRelease?.(key,command==='resume');
             api.tvDone?.(command==='resume',seconds);
           }
           return true;
@@ -558,11 +579,18 @@
       }
       if(tvSession?.id!==id)return null;
       const session=tvSession;
+      if(action==='hold'&&session.held)return null;
+      if(action==='hold'){
+        if(!session.early&&(disposed||delegating||invalid||mode!=='media'||!video||video!==session.element||generation!==session.generation||!duration()))return null;
+        if(together()&&!session.early&&Math.abs(session.total-duration())>3)return null;
+        api.tvAttach?.(id);
+      }
       if(action==='release'||action==='resume'){
         tvSession=null;
+        if(session.held)api.tvRelease?.(id,action==='resume');
         player.classList.remove('np-tv-remote');
       }
-      if(session.early&&!disposed&&!delegating&&!together()&&!output.active){
+      if(session.early&&!disposed&&!delegating&&!output.active){
         if(action==='hold'){
           session.wasPlaying=!!video&&!video.paused;
           session.held=true;
@@ -579,7 +607,7 @@
         return true;
       }
       if(disposed||delegating||invalid||mode!=='media'||!video||video!==session.element||
-         generation!==session.generation||!duration()||together())return null;
+         generation!==session.generation||!duration())return null;
       if(action==='hold'){
         session.wasPlaying=!video.paused;
         session.held=true;
@@ -626,7 +654,6 @@
       const notify=reason=>!automatic&&api.download({url:'',reason,height:0});
       if(offline)return notify('library');
       if(invalid||wrong(video))return notify('waiting');
-      if(mode==='external')return notify('proxy');
       if(mode!=='media'||!video)return notify('waiting');
       if(externalSource){
         if(!origin||!generation||adapter!==video)return notify('proxy');
@@ -646,7 +673,7 @@
     function remoteLoad() {
       const entry=variants[variant]?.entries[selectedServer];
       if (!entry) {failed();return}
-      embedded=false;
+      embedded=screening=false;
       adapter=null;
       origin=new URL(entry.url).origin;
       generation=crypto.randomUUID();
@@ -720,14 +747,24 @@
           return;
         }
         if(info.type==='error'){if(info.reason==='mismatch')rejectMovie();else failed();return}
-        if(!['play','pause','playing','timeupdate','progress','canplay','loadedmetadata','durationchange','waiting','seeking','seeked','volumechange','ended'].includes(info.type))return;
+        if(!['screened','play','pause','playing','timeupdate','progress','canplay','loadedmetadata','durationchange','waiting','seeking','seeked','volumechange','ended'].includes(info.type))return;
         if(![info.duration,info.currentTime,info.volume,info.readyState,info.buffered].every(Number.isFinite) ||
           info.duration<=0||info.currentTime<0||info.currentTime>info.duration+1)return;
         if(mode==='error'||mode==='ended'||invalid)return;
         if(wrong(info)){rejectMovie();return}
         if(info.duration<limits.minDuration||info.duration>limits.maxDuration)return;
         if(!adapter){
-          if(info.ended||!(info.type==='playing'||info.currentTime>0||info.readyState>=2||resume>0&&info.readyState>=1))return;
+          if(info.ended||info.readyState<1)return;
+          // Do not reveal the embed on load, a connection or even its first
+          // playing event. Wait for the isolated viewer to confirm the skin
+          // and the exact media grant for this frame generation.
+          if(!screening){
+            if(info.type==='screened')return;
+            screening=true;
+            sendControl('skin',mediaStyle);
+            return;
+          }
+          if(info.type!=='screened')return;
           adapter=proxy(info);
           bind(adapter);
           player.focus({preventScroll:true});
@@ -991,7 +1028,7 @@
       if (value !== 'media') stopAdvance();
       player.dataset.mode = value;
       output.check();
-      frame.tabIndex = mode === 'external' ? 0 : -1;
+      frame.tabIndex = -1;
       if (mode !== 'media') player.classList.remove('np-wait');
       showUI();
     }
@@ -1051,7 +1088,7 @@
       const restore=restoreFocus || panel.contains(document.activeElement);
       top.inert=value;
       center.inert=value;
-      frame.inert=value;
+      frame.inert=!offline||value;
       bottom.inert=value;
       panel.hidden = !value;
       if (value) {
@@ -1103,7 +1140,7 @@
       buffer.title=uiText('Tiempo disponible a ')+decimal(speed)+uiText('× sin recibir más datos');
       cuts.textContent=attempt.loading?'—':String(attempt.cuts);
       cuts.title=uiText('Tiempo en espera · ')+seconds(s.wait);
-      health.hidden=mode==='external';
+      health.hidden=false;
     }
     function endAttempt(fail=false){
       if(completed||!currentKey)return;
@@ -1146,7 +1183,7 @@
       return true;
     }
     function recover(provenOnly=false,budget=Infinity,untried=false){
-      if(disposed||mode==='error'||mode==='ended'||mode==='external'||opened||!currentKey)return false;
+      if(disposed||mode==='error'||mode==='ended'||opened||!currentKey)return false;
       if(document.hidden||navigator.onLine===false)return false;
       const minHeight=Number.isFinite(budget)&&router.priority==='quality'?metrics.heightOf(video):0;
       // On the first session, if loading stalls without data, try only another
@@ -1580,6 +1617,7 @@
     function requestPlay() {
       const target = video;
       if (!target || disposed) return;
+      if(wrong(target)){rejectMovie(target);return}
       keepPaused=false;
       if (target.ended) target.currentTime = 0;
       setWaiting(true);
@@ -1668,6 +1706,7 @@
 
     function finish() {
       if (disposed || !video || mode === 'ended') return;
+      if(wrong(video)){rejectMovie(video);return}
       attempt.pause();
       endAttempt();
       report(true);
@@ -1724,6 +1763,7 @@
     function rejectMovie(media){
       if(disposed||delegating||invalid||mode==='error')return;
       invalid=true;
+      delete frame.dataset.verified;
       if(media)rejectedMedia.add(media);
       if(currentKey){
         router.reject(currentKey,item);
@@ -1731,7 +1771,11 @@
         completed=true;
       }
       if(video)unbind();
-      if(media&&!media.paused)media.pause();
+      if(media&&!externalSource){
+        gateFor(media)?.revoke(media);
+        if(!media.muted)media.muted=true;
+        if(!media.paused)media.pause();
+      }
       failed();
     }
     function failed() {
@@ -1780,6 +1824,7 @@
         const id=tvSession.id;
         tvSession=null;
         player.classList.remove('np-tv-remote');
+        api.tvRelease?.(id,false);
         api.tvClosed?.(id);
       }
       normalRate();
@@ -1798,6 +1843,7 @@
       setWaiting(false);
       mediaEvents?.abort();
       output.release();
+      delete frame.dataset.verified;
       mediaCSS?.remove();
       mediaCSS = null;
       mediaEvents = null;
@@ -1806,7 +1852,10 @@
         resume=checkpoint;
         video.pause();
         if(offline){video.removeAttribute('src');video.load()}
-        else if(!externalSource)video.removeAttribute('data-neko-media');
+        else if(!externalSource){
+          gateFor(video)?.revoke(video);
+          video.removeAttribute('data-neko-media');
+        }
       }
       clearJump();
       explicitSeek=null;
@@ -1825,8 +1874,10 @@
       unbind(true);
       video = media;
       const doc = video.ownerDocument;
-      if(externalSource)sendControl('skin',mediaStyle);
-      else if(!offline){
+      if(!offline&&!externalSource){
+        if(!gateFor(media)?.allow(media,target=>{
+          if(target===video&&!disposed)rejectMovie(target);
+        })){rejectMovie(media);return}
         mediaCSS = doc.createElement('style');
         mediaCSS.textContent = mediaStyle;
         video.setAttribute('data-neko-media', '');
@@ -1835,12 +1886,17 @@
         video.playsInline = true;
         if(metrics.canPrefetch()&&video.preload!=='auto')video.preload='auto';
       }
+      if(!offline)frame.dataset.verified='yes';
       video.volume = volume;
       video.muted = muted;
       video.playbackRate = speed;
       mediaEvents = new AbortController();
       output.bind(media,mediaEvents.signal);
-      const on = (name, fn) => media.addEventListener(name, fn, {signal: mediaEvents.signal});
+      const on = (name, fn) => media.addEventListener(name, event=>{
+        if(media!==video||invalid)return;
+        if(wrong(media)){rejectMovie(media);return}
+        fn(event);
+      }, {signal: mediaEvents.signal});
       let lastTime=media.currentTime;
       const prepare = () => {
         if(media!==video||!duration())return;
@@ -1967,8 +2023,6 @@
       }else if (!video.paused && video.readyState >= 3) playing();
       else {
         setWaiting(true);
-        const kickoff = !offline&&doc?.querySelector('.vjs-big-play-button,.plyr__control--overlaid,[data-plyr="play"],.jw-icon-playback');
-        if (video.paused && kickoff) kickoff.click();
         if (video.paused) requestPlay();
         retryTimer = setTimeout(() => {
           if (video === media && media.paused && !media.error && mode === 'loading') gestureStart();
@@ -2062,6 +2116,10 @@
       const options={capture:true,signal:lifecycle.signal};
       doc.addEventListener('loadstart',probe,options);
       doc.addEventListener('loadedmetadata',probe,options);
+      doc.addEventListener('error',event=>{
+        if(video||disposed||delegating||mode!=='loading'||event.target?.tagName!=='VIDEO')return;
+        if(doc.defaultView?.frameElement?.isConnected&&NekoStandby.choose(doc,limits)===event.target)failed();
+      },options);
     }
     function checkFrame() {
       if (offline||disposed||delegating||mode==='error') return;
@@ -2130,7 +2188,15 @@
         }else if(movie&&(movie.ownerDocument.readyState!=='loading'||movie.readyState)){
           changingFrom=null;
           if(wrong(movie)){rejectMovie(movie);return}
-          if(movie!==video)bind(movie);
+          if(movie!==video){
+            if(movie.error){failed();return}
+            if(NekoStandby.measured(movie,limits))bind(movie);
+            else{
+              watchStartup(movie.ownerDocument);
+              if(!movie.muted)movie.muted=true;
+              if(movie.preload!=='auto')movie.preload='auto';
+            }
+          }
         }
         else if (external && attempt.elapsed>2.5&&!opened){
           failed();
@@ -2227,7 +2293,7 @@
       if(!disposed&&!delegating)output.open();
     });
     watch(window,'neko-sync',event=>{
-      if(disposed||delegating||dragging||!video||!duration()||!together())return;
+      if(disposed||delegating||tvSession?.held||dragging||!video||!duration()||!together())return;
       const {seconds,paused:stop,speed:rate,force}=event.detail||{};
       if(!Number.isFinite(seconds)||seconds<0||typeof stop!=='boolean'||
          typeof force!=='boolean'||!rates.includes(rate))return;
@@ -2263,7 +2329,6 @@
       if(externalSource && origin && !disposed && !embedded && mode==='loading') {
         embedded=true;
         sendControl('hello');
-        if(item.source==='ht')setMode('external');
       }
       checkFrame();
     });
@@ -2327,7 +2392,6 @@
       }
       if (target?.isContentEditable || target?.matches?.('textarea, select, input:not([type=range])')) return;
       if(key==='i'&&!event.repeat){event.preventDefault();openSettings(!opened,true);return}
-      if(mode==='external'&&key==='f'){event.preventDefault();fullscreen();return}
       const keys = [' ', 'k', 'm', 'f', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'j', 'l'];
       if (key === 'tab') {
         if(opened) {
@@ -2411,7 +2475,7 @@
       if (disposed) return false;
       endAttempt();
       let transport=null,position=0;
-      if(retain&&!offline&&pendingJump===null&&!output.active&&mode==='media'&&started&&!delegating&&video&&!video.ended&&!video.seeking&&
+      if(retain&&!offline&&!invalid&&!wrong(video)&&pendingJump===null&&!output.active&&mode==='media'&&started&&!delegating&&video&&!video.ended&&!video.seeking&&
          video.currentTime>=2&&duration()-video.currentTime>12&&!document.hidden&&!video.error&&!deferredError){
         position=video.currentTime;
         const remote=externalSource&&adapter===video?{lang:variants[variant].lang,url:frame.src}:null;
