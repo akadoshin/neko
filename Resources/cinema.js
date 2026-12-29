@@ -115,8 +115,10 @@
     const date=local?.day?local:remote?.month?remote:local||remote
     const next=media?.nextAiringEpisode
     // Episode two and later never establish the premiere of this edition.
-    if(next?.episode!==1||!Number.isSafeInteger(next.airingAt)||next.airingAt<=0)return date
-    const at=next.airingAt*1000
+    // A pass reopened from Home may already have a confirmed first broadcast.
+    // Revalidate the cached instant against the current edition and release date.
+    const at=next==null?show.airAt:next.episode===1&&Number.isSafeInteger(next.airingAt)?next.airingAt*1000:null
+    if(!Number.isSafeInteger(at)||at<=0)return date
     const when=new Date(at)
     if(!Number.isFinite(+when)||when.getUTCFullYear()<1900||when.getUTCFullYear()>2099)return date
     // A calendar date in the source region can fall on an adjacent UTC day.
@@ -265,6 +267,7 @@
     function update(media){
       scheduled=premiereTime(row,media)
       if(scheduled?.at)row.airAt=scheduled.at
+      else delete row.airAt
       checked=scheduled?.at<=Date.now()
       render()
     }

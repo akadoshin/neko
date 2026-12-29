@@ -56,6 +56,14 @@
       return Object.values(player.embeds||{}).some(list=>Array.isArray(list)&&list.some(entry=>entry?.url))
     return !!player.id
   }
+  const sameEdition=(a,b)=>key(a)===key(b)&&(!a.id||!b.id||String(a.id)===String(b.id))&&
+    (!a.year||!b.year||String(a.year)===String(b.year))
+  function restoreSchedule(show,rows){
+    const previous=rows.find(r=>sameEdition(r,show)&&r.airAt)
+    if(!previous)return
+    const at=NekoCinema.premiereTime({...show,airAt:previous.airAt})?.at
+    if(at)show.airAt=at
+  }
   function connect({state,persist,el,btn,icon,pic,cover,notice,open,busy,checking,available}){
     const session=globalThis.nekoSession,profileID=globalThis.profileBook?.active
     const live=()=>session===globalThis.nekoSession&&profileID===globalThis.profileBook?.active
@@ -244,10 +252,28 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void wake()})
     window.addEventListener('online',scan)
     return {action,render,wake,scan,
+      restoreSchedule:show=>restoreSchedule(show,[...state.premieres,...saved()]),
+      updateSchedule(show){
+        if(!live())return
+        let changed=false
+        for(const row of [...state.premieres,...saved()]){
+          if(!sameEdition(row,show))continue
+          const date=fields(show).premiereDate||row.premiereDate
+          if(row.airAt===show.airAt&&date===row.premiereDate)continue
+          if(date)row.premiereDate=date
+          if(show.airAt)row.airAt=show.airAt
+          else delete row.airAt
+          changed=true
+        }
+        if(changed){
+          due.delete(key(show))
+          persist();render();void native('sync');void scan()
+        }
+      },
       observe(show,page){
         const row=queue().find(r=>key(r)===key(show))
         if(row&&!receipts[key(row)]&&page?.items?.some(r=>+r.number===1))void probe(row,show,page)
       }}
   }
-  globalThis.NekoPremieres={fields,restore,valid,verify,connect,schedule,caption}
+  globalThis.NekoPremieres={fields,restore,valid,verify,connect,schedule,caption,restoreSchedule}
 })()

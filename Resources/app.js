@@ -3627,15 +3627,21 @@
           block.classList.toggle('episodes',!waiting&&!cinema.solo(kind))
           if(waiting){
             modal.refreshPremiere=()=>active()&&loadFirst(true)
+            premieres?.restoreSchedule(picked)
             const view=premiere=cinema.premierePass({
               el,btn,icon,profile:studio.profile(),row:picked,alert:premieres?.action(picked),
               isSaved:()=>saved(picked),save:()=>toggle(picked),manage:()=>collections.choose(picked),
               check:()=>{if(active()&&premiere===view)return loadFirst(true)}
             })
+            premieres?.updateSchedule(picked)
             if(state.ratingsOnline&&!isHL(show)&&!channel(show)&&NekoPlatforms.safe(show)){
               const live=()=>available()&&premiere===view&&state.ratingsOnline
               discover(show).then(entries=>live()&&cinema.premiereMedia(show,entries,providerData))
-                .then(match=>{if(match&&live())view.update(match)}).catch(()=>{})
+                .then(match=>{
+                  if(!match||!live())return
+                  view.update(match)
+                  premieres?.updateSchedule(picked)
+                }).catch(()=>{})
             }
           }else{
             modal.refreshPremiere=null

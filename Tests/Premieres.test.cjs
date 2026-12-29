@@ -55,3 +55,16 @@ test('Partial dates never count down to an estimated time',()=>{
   assert.match(caption({...row,airAt:at},at),/Esperando/)
   assert.doesNotMatch(caption(row,now),/Emisión/)
 })
+test('Opening a pass reuses only a compatible broadcast and live corrections win',()=>{
+  const airAt=Date.UTC(2031,0,4,15)
+  const followed={...row,airAt}
+  const opened={...row}
+  NekoPremieres.restoreSchedule(opened,[followed])
+  assert.deepEqual(NekoCinema.premiereTime(opened),{at:airAt})
+  assert.deepEqual(NekoCinema.premiereTime(opened,{nextAiringEpisode:{episode:1,airingAt:airAt/1000+60}}),{at:airAt+60000})
+  for(const edit of [{id:'121'},{source:'tio'},{slug:'other'},{year:'2032'},{premiereDate:'2031-01-07'}]){
+    const other={...row,...edit}
+    NekoPremieres.restoreSchedule(other,[followed])
+    assert.equal(other.airAt,undefined)
+  }
+})
