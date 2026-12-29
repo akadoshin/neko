@@ -455,6 +455,7 @@
           s.align=false;s.rateChanged=false
         }
         render(s)
+        return true
       }).catch(()=>{if(validSession(s))retry()}).finally(()=>{
         s.busy--
         if(s.busy===0&&validSession(s))schedule(s)
@@ -926,13 +927,30 @@
       u.reason.hidden=!explain
       if(explain&&u.reason.textContent!==hint)u.reason.textContent=hint
     }
-    function voteNext(){
-      if(!current||current.preparing)return
+    function voteNext(remote=false){
+      if(!current||current.preparing)return false
       const vote=current.ui?.vote
-      if(vote&&!vote.disabled&&!vote.hidden)vote.click()
-      show()
+      const enabled=!!(vote&&!vote.disabled&&!vote.hidden&&!current.offline)
+      if(enabled)vote.click()
+      if(!remote)show()
+      return enabled
     }
-    return {active,voteNext,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    function tvStatus(){
+      const s=current
+      if(!s||!validSession(s)||s.preparing||s.companion)return {}
+      const members=s.room.members.filter(m=>m.joined)
+      const vote=s.ui?.vote
+      return {canVote:!!(vote&&!vote.hidden&&!vote.disabled&&!s.offline),
+        voted:!!members.find(m=>m.id===s.room.me)?.vote,
+        votes:members.filter(m=>m.vote).length,count:members.length,
+        react:!s.offline&&s.busy<=4}
+    }
+    async function tvReact(value){
+      const s=current
+      if(!types.includes(value)||!tvStatus().react)return false
+      return (await post(s,'chat',{type:'reaction',text:value}))===true
+    }
+    return {active,voteNext,tvStatus,tvReact,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

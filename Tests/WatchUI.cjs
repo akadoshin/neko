@@ -250,7 +250,7 @@ const run=async()=>{
     if(process.env.NEKO_WATCH_TV){
       await a.evaluate(()=>{
         globalThis.testingTV=true
-        globalThis.nekoTogether={tvMode:()=>watch.active()?'watch':'solo',tvVote:()=>watch.voteNext()}
+        globalThis.nekoTogether={tvMode:()=>watch.active()?'watch':'solo',tvVote:r=>watch.voteNext(r),tvReact:name=>watch.tvReact(name),tvStatus:()=>watch.tvStatus()}
         globalThis.nekoIsSticker=s=>typeof s==='string'
         const host=globalThis.nekoTVSession=NekoTVRoom('renderer',{
           control:d=>watch.control(d),
@@ -260,7 +260,7 @@ const run=async()=>{
         let at=0,paused=true
         const timer=setInterval(()=>{
           if(!paused)at+=.43
-          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25})
+          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25,display:true})
           if(Number.isFinite(result.seek))at=Math.floor(result.seek)
           if(typeof result.paused==='boolean')paused=result.paused
           globalThis.screenReport={at,paused,...result}
@@ -271,7 +271,10 @@ const run=async()=>{
       await b.click('.njw-bar button:first-of-type')
       await a.waitForFunction(()=>screenReport.at>17&&!screenReport.paused)
       await b.click('.njw-palette button:first-child')
-      await a.waitForFunction(()=>!!screenReport.sticker)
+      await a.waitForFunction(()=>!!screenReport.sticker&&screenReport.display.react)
+      assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'reaction',value:'invalid'})),false)
+      assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'reaction',value:'hug'})),true)
+      await b.waitForFunction(()=>document.querySelector('.njw-stamp [aria-label="Hug"]'))
       await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'pause'}))
       await b.waitForFunction(()=>wire.at(-1).paused)
       await b.evaluate(()=>watch.close())

@@ -543,6 +543,14 @@ struct DuoTransit {
         }
         if action=="duoError" {stopLaunch();joining=false;status=NekoLanguage.text("Couldn't open this. Find the same episode in Neko.");updateMode();return}
         let d=value as? [String:Any] ?? [:]
+        if action=="tvContinue" {
+            if active,matches,let requested=value as? Bool {setMarathon(requested)}
+            return
+        }
+        if action=="tvReaction" {
+            if active,matches,let name=value as? String,let sticker=DuoReaction(rawValue:name){react(sticker)}
+            return
+        }
         if action=="duoAction" {
             guard active, !ended, matches,let seconds=d["seconds"] as? Double,let speed=d["speed"] as? Double,
                   d["paused"] is Bool,let type=d["type"] as? String,["rate","seek","pause","play"].contains(type) else{return}

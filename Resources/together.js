@@ -68,6 +68,11 @@
       if(env.available===false)return false
       if(data.type==='room'){room()?.open();return true}
       if(!online())return false
+      if(data.type==='reaction'){
+        if(!last||pending||kind()!=='watch'||!globalThis.nekoIsSticker?.(data.value))return false
+        return room()?.tvReact?.(data.value)??false
+      }
+      if(data.type==='vote')return !pending&&kind()==='watch'&&!!room()?.tvVote?.(true)
       if(data.type==='next'||data.type==='previous'){
         if(data.type==='next'&&kind()==='watch')room().tvVote()
         else room()?.open()
@@ -108,6 +113,15 @@
       if(d.ended&&!finish){finish=true;room()?.ended()}
       if(!d.ended)finish=false
       const reply={mode:kind(),sticker,sequence,available:env.available!==false,waiting:!!target?.waiting}
+      if(d.display){
+        const book=globalThis.profileBook
+        const user=book?.profiles?.find(p=>p.id===profile)
+        const index=n=>Number.isInteger(n)?n:-1
+        const chapters=env.chapters?.()
+        const chapter=n=>/^\d{1,6}(?:\.\d{1,2})?$/.test(String(n))?String(n):''
+        reply.display={avatar:index(user?.avatar),color:index(user?.color),
+          previous:chapter(chapters?.previous),next:chapter(chapters?.next),...room()?.tvStatus?.()}
+      }
       if(!online()||!target||pending||d.seeking||d.ended)return reply
       if(time-lastControl<650&&!target.force&&!target.waiting)return reply
       // A host can go several seconds between broadcasts. Never seek back
@@ -445,7 +459,13 @@
       },
       active:()=>!!(seat||watch.active()),tracking,
       tvMode:()=>watch.active()?'watch':paired?'paired':seat?'sofa':'solo',
-      tvVote:()=>watch.voteNext(),
+      tvVote:remote=>watch.voteNext(remote),
+      tvReact:value=>watch.tvReact(value),
+      tvStatus:()=>{
+        if(watch.active())return watch.tvStatus()
+        const guest=seat&&(globalThis.profileBook?.profiles||[]).find(p=>p.id===seat.id)
+        return guest?{guest:guest.avatar,guestColor:guest.color}:{}
+      },
       control:info=>{if(info.type==='seek')track?.cut();if(watch.active()){watch.control(info);return true}return false},
       ended:()=>{publish();track?.flush();if(watch.active())watch.ended()}}
   }

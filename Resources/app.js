@@ -4089,6 +4089,7 @@
         if(tvBridge||player!==host||!globalThis.NekoTVRoom)return
         tvBridge=globalThis.nekoTVSession=NekoTVRoom(id,{
           available:remoteSafe,
+          chapters:()=>!solo&&remoteSafe?{next:tvRecord.next,previous:tvRecord.prev}:null,
           adjacent:target=>remoteSafe&&target.slug===tvRecord.slug&&origin(target)===origin(tvRecord)&&
             !!tvRecord.next&&String(target.number)===String(tvRecord.next)&&NekoPlatforms.safe(target),
           change:id=>post('tvAdvance',id),

@@ -49,6 +49,8 @@ private final class TVPanel:NSPanel {
     @Published private(set) var partnerWaiting=false
     @Published private(set) var reaction=""
     @Published private(set) var shareable=false
+    var pairStatus:(()->(mine:Bool,peer:Bool)?)?
+    private var lastTVReaction=Date.distantPast
     private var reactionID=0
     private var clearReaction:Task<Void,Never>?
     private var ignoreEchoUntil=Date.distantPast
@@ -368,6 +370,10 @@ extension TVController {
                     guard TVEncoder.executable != nil,let base=Bundle.main.resourceURL else{throw TVFailure.unsupported}
                     let page=TVBrowser(root:base)
                     web=page
+                    page.onInput={ [weak self,weak page] input in
+                        guard let self,let page,self.web===page,self.operation==token else{return false}
+                        return self.remote(input,token:token,page:page)
+                    }
                     let address=try await page.open(tv)
                     try Task.checkCancellation()
                     receiverAddress=address
@@ -459,6 +465,7 @@ extension TVController {
                 stream=url
                 if let web {
                     web.load(url,title:mediaTitle,duration:total-streamOffset,fragments:server)
+                    web.offset=streamOffset
                 }else{
                     try await tv.start(url,size:server.size,duration:total-streamOffset,title:mediaTitle,progressive:encoder != nil)
                 }
@@ -523,10 +530,19 @@ extension TVController {
             if stream != url || switchingStream || (instruction != nil && !movingChapter) {continue}
             if point.url != url && !point.url.isEmpty {throw TVFailure.changed}
             if casting && ["STOPPED","NO_MEDIA_PRESENT"].contains(state){
-                if position>=total-4 {
+                if position>=total-4 || (web != nil && (point.second ?? 0)+streamOffset>=total-3) {
                     position=total;stopped=true
-                    if !endOfEpisode {endOfEpisode=true;await tick(token,ended:true)}
-                    if movingChapter || (inRoom && Date()<deadline) {continue}
+                    if !endOfEpisode {
+                        endOfEpisode=true
+                        if web != nil {deadline=Date().addingTimeInterval(100)}
+                        _=try? await browser?.localTV("sync",id:token,seconds:total)
+                        guard operation==token else{return}
+                        await tick(token,ended:true)
+                    }else if web != nil && !movingChapter {
+                        await tick(token,ended:true)
+                    }
+                    guard operation==token else{return}
+                    if movingChapter || ((web != nil || inRoom) && Date()<deadline) {continue}
                 }
                 endCast(stop:false);hide();return
             }
@@ -549,6 +565,7 @@ extension TVController {
                     continue
                 }
             }
+            endOfEpisode=false
             stopped=state=="PAUSED_PLAYBACK"
             let previousPosition=position
             if let at=point.second {position=min(total,at+streamOffset)}
@@ -575,7 +592,7 @@ extension TVController {
         let clock=web.map{Double(streamOffset)+$0.displayTime} ?? Double(position)
         let data:[String:Any]=["seconds":clock,"duration":total,"paused":stopped,"waiting":waiting,
             "seeking":pendingTarget != nil,"ahead":max(0,until-position),"ended":ended,
-            "commanded":instruction != nil || stamp<ignoreEchoUntil]
+            "display":web != nil,"commanded":instruction != nil || stamp<ignoreEchoUntil]
         let result=try? await browser.tvRoom("tick",id:token,data:data)
         guard operation==token,stamp>lastTick else{return}
         guard let reply=result as? [String:Any] else{
@@ -601,6 +618,39 @@ extension TVController {
         web?.together=mode != "solo"
         web?.sticker=reaction
         web?.stickerID=reactionID
+        if let web {
+            let item=browser.desk.television ?? browser.desk.current
+            let labels=UserDefaults.standard.object(forKey:"showNekoTitles") as? Bool != false
+            let details=reply["display"] as? [String:Any] ?? [:]
+            var panel=[String:Any]()
+            for key in ["avatar","color","guest","guestColor","votes","count"] {
+                if let n=details[key] as? Int,(0...99).contains(n){panel[key]=n}
+            }
+            panel["mode"]=mode
+            panel["changing"]=movingChapter || pendingTarget != nil
+            panel["vote"]=mode=="watch" && details["canVote"] as? Bool==true
+            panel["voted"]=details["voted"] as? Bool==true
+            if mode=="paired",let pair=pairStatus?() {
+                panel["vote"]=true
+                panel["voted"]=pair.mine
+                panel["votes"]=(pair.mine ? 1:0)+(pair.peer ? 1:0)
+                panel["count"]=2
+            }
+            panel["reactions"]=mode=="paired" || (mode=="watch" && details["react"] as? Bool==true)
+            let series=shareable && item != nil
+            panel["hasNext"]=series && item?.next==true
+            panel["hasPrevious"]=series && !inRoom && item?.previous==true
+            if labels {
+                for k in ["next","previous"] {
+                    if let number=details[k] as? String,number.utf8.count<=10,number.allSatisfy({$0.isNumber || $0=="."}){
+                        panel[k]=number
+                    }
+                }
+                panel["title"]=item?.title ?? ""
+                panel["label"]=item?.label ?? ""
+            }
+            web.controls=panel
+        }
         guard casting,inRoom,instruction==nil,!ended else{return}
         if let target=reply["seek"] as? Double,target.isFinite,target>=0,target<Double(total){
             drive(.seek(Int(target.rounded(.down))),fromRoom:true,pauseAfter:reply["paused"] as? Bool)
@@ -608,7 +658,47 @@ extension TVController {
             drive(pause ? .pause:.play,fromRoom:true)
         }
     }
-    static let stickers=Set("heart laugh wow cry hug fire kiss blush sleepy nervous cool dizzy".split(separator:" ").map(String.init))
+    static let stickers=Set(TVBrowser.stickers)
+    private func remote(_ input:TVBrowser.Input,token:UUID,page:TVBrowser)->Bool {
+        guard casting,let b=browser,let owner=stream,owner==page.media,!changing,instruction==nil else{return false}
+        func room(_ data:[String:Any]) {
+            Task { [weak self,weak b,weak page] in
+                guard let self,let b,let page,operation==token,web===page,stream==owner else{return}
+                let accepted=try? await b.tvRoom("input",id:token,data:data) as? Bool
+                if operation==token,web===page,stream==owner,accepted != true {page.notify("unavailable")}
+            }
+        }
+        switch input {
+        case .play,.pause:
+            guard !endOfEpisode else{return false}
+            drive(input == .play ? .play:.pause)
+        case .seek(let seconds):
+            guard (0..<total).contains(seconds),!endOfEpisode else{return false}
+            seek(seconds)
+        case .replay:
+            guard !inRoom,endOfEpisode else{return false}
+            drive(.seek(0),pauseAfter:false)
+        case .next:
+            guard page.controls["hasNext"] as? Bool==true else{return false}
+            if inRoom {
+                guard page.controls["vote"] as? Bool==true else{return false}
+                if roomMode=="paired" {
+                    guard let pair=pairStatus?() else{return false}
+                    b.onDuo?("tvContinue",!pair.mine)
+                }else {room(["type":"vote"])}
+            }else {chapter(true)}
+        case .previous:
+            guard !inRoom,page.controls["hasPrevious"] as? Bool==true else{return false}
+            chapter(false)
+        case .react(let name):
+            guard inRoom,page.controls["reactions"] as? Bool==true,
+                  Date().timeIntervalSince(lastTVReaction)>0.65 else{return false}
+            lastTVReaction=Date()
+            if roomMode=="paired" {b.onDuo?("tvReaction",name)}
+            else {room(["type":"reaction","value":name])}
+        }
+        return true
+    }
     var roomLabel:String {
         if partnerWaiting && inRoom {return "Waiting for both screens…"}
         switch roomMode {
@@ -683,6 +773,7 @@ extension TVController {
             }catch{
                 guard operation==token else{return}
                 _=try? await b.localTV("cancelChapter",id:token)
+                web?.notify("chapter")
                 message=NekoLanguage.text("No compatible copy of that episode was found.")
                 show()
             }
@@ -773,6 +864,7 @@ extension TVController {
                     try await self.replace(tv,from:owner,to:url,server:server,length:self.total-base,title:self.mediaTitle)
                     self.stream=url;self.relay?.stop();self.relay=server
                     if old !== next {old.stop();self.encoder=next;self.buffered=base}
+                    self.web?.offset=base
                     self.streamOffset=base;self.position=base
                     self.lastMotion=Date()
                     self.ignoreEchoUntil=Date().addingTimeInterval(2)
@@ -787,7 +879,7 @@ extension TVController {
                 else {try await tv.drive(command,owner:owner)}
             }
             catch TVFailure.changed {if self.stream==owner {self.endCast(stop:false)}}
-            catch {if self.stream==owner {self.message=NekoLanguage.text("The TV did not accept this control.")}}
+            catch {if self.stream==owner {self.web?.notify("unavailable");self.message=NekoLanguage.text("The TV did not accept this control.")}}
         }
     }
     func endCast(stop:Bool=true,resume:Bool=false){

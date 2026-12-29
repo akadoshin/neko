@@ -34,15 +34,36 @@ import Security
     private(set) var waiting=true
     var sticker=""
     var stickerID=0
+    enum Input:Equatable {
+        case play,pause,seek(Int),previous,next,react(String),replay
+    }
+    static let stickers="heart laugh wow cry hug fire kiss blush sleepy nervous cool dizzy".split(separator:" ").map(String.init)
+    var onInput:((Input)->Bool)?
+    var controls=[String:Any]()
+    var offset=0
+    private var serial=0,feedback=0
+    private var feedbackCode=""
+    func notify(_ code:String){feedback+=1;feedbackCode=code}
     var together=false
     var partnerWaiting=false
     var ready:Bool {Date().timeIntervalSince(lastReport)<6}
     init(root:URL){self.root=root}
     func open(_ tv:TVRenderer) async throws ->String {
         let file=root.appendingPathComponent("TVReceiver.html")
-        let html=try String(contentsOf:file,encoding:.utf8)
-        document=Data(html.replacingOccurrences(of:"{{session}}",with:key)
-                          .replacingOccurrences(of:"{{language}}",with:NekoLanguage.current).utf8)
+        var html=try String(contentsOf:file,encoding:.utf8)
+        func resource(_ name:String)throws ->String{
+            try String(contentsOf:root.appendingPathComponent(name),encoding:.utf8)
+        }
+        // An interrupted connection must still leave a working, branded screen.
+        // The TV receives only the bundled artwork, never any account records.
+        let font=root.appendingPathComponent("barlow.woff2")
+        let barlow=(try? Data(contentsOf:font)) ?? (try? Data(contentsOf:root.deletingLastPathComponent().appendingPathComponent("Web/assets/barlow.woff2")))
+        let fields=["{{session}}":key,"{{language}}":NekoLanguage.current,
+                    "{{style}}":try resource("TVRemote.css"),"{{controls}}":try resource("TVRemote.js"),
+                    "{{avatars}}":try resource("avatars.js"),"{{font}}":barlow?.base64EncodedString() ?? "",
+                    "{{mark}}":try Data(contentsOf:root.appendingPathComponent("mark.svg")).base64EncodedString()]
+        for (name,value) in fields {html=html.replacingOccurrences(of:name,with:value)}
+        document=Data(html.utf8)
         let relay=try TVRelay(file:file,receiver:tv,page:{[weak self] path in await self?.request(path)})
         listener=relay
         let url=try await relay.open()
@@ -59,10 +80,11 @@ import Security
             await TVLaunch.open(tv,address)
         }
     }
-    func close(){opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
+    func close(){onInput=nil;controls=[:];opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
     func load(_ url:String,title:String,duration:Int,playing:Bool=true,fragments:TVRelay?=nil){
         self.fragments=fragments
         media=url;caption=title;length=duration;autoplay=playing
+        serial=0;offset=0;controls=[:];feedbackCode=""
         generation+=1;revision+=1;current=0;ahead=0;status="TRANSITIONING";waiting=true
         seekTarget=nil;seekRevision=0;acknowledged=0;low=0;high=0
         displayTime=0;width=0;painted=0;blocked=false;displayFrames=0
@@ -102,6 +124,25 @@ import Security
         }
         revision+=1
     }
+    // A command travels with the next clock report. A retry can repeat its
+    // sequence number, but it cannot repeat a vote, seek or reaction.
+    private func apply(_ parts:[Substring]){
+        guard parts.count==17,let n=Int(parts[14]),n>0,n<=2147483647,n==serial+1,
+              let value=Int(parts[16]) else{return}
+        let command:Input
+        switch (parts[15],value) {
+        case ("play",0):command = .play
+        case ("pause",0):command = .pause
+        case ("next",0):command = .next
+        case ("previous",0):command = .previous
+        case ("replay",0):command = .replay
+        case ("seek",0..<(length+offset)):command = .seek(value)
+        case ("react",Self.stickers.indices):command = .react(Self.stickers[value])
+        default:serial=n;notify("unavailable");return
+        }
+        serial=n
+        if onInput?(command) != true {notify("unavailable")}
+    }
     private func request(_ path:String) async ->(String,Data)? {
         guard listener != nil else{return nil}
         if path=="/"{pageOpened=true;opener?.cancel();opener=nil;return ("text/html; charset=utf-8",document)}
@@ -117,7 +158,11 @@ import Security
            let data=try? Data(contentsOf:root.appendingPathComponent("duo-"+sticker+".svg")){
             return ("image/svg+xml",data)
         }
-        guard parts.count==14,parts[0]=="status",let version=Int(parts[1]),
+        if parts.count==2,parts[0]=="art",let i=Int(parts[1]),Self.stickers.indices.contains(i),
+           let data=try? Data(contentsOf:root.appendingPathComponent("duo-"+Self.stickers[i]+".svg")){
+            return ("image/svg+xml",data)
+        }
+        guard (parts.count==14 || parts.count==17),parts[0]=="status",let version=Int(parts[1]),
               let ms=Int(parts[6]),(0...86401000).contains(ms),
               let start=Int(parts[7]),let end=Int(parts[8]),start>=0,start<=end,end<=86401,
               let ack=Int(parts[9]),let stamp=Int(parts[10]),let w=Int(parts[11]),(0...8192).contains(w),
@@ -139,8 +184,10 @@ import Security
             case "error":status="ERROR"
             default:break
             }
+            apply(parts)
         }
         let payload:[String:Any]=["version":generation,"revision":revision,"play":autoplay,"url":media,"fragments":fragments != nil,
+            "console":controls,"offset":offset,"remote":onInput != nil,"receipt":serial,"notice":feedback,"message":feedbackCode,
             "jump":seekTarget ?? -1,"seek":seekRevision,
             "title":caption,"length":length,"party":together,"waiting":partnerWaiting,
             "sticker":sticker.isEmpty ? "":String(stickerID)]

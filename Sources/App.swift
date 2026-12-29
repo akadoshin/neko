@@ -37,6 +37,11 @@ import SwiftUI
         #if !CHECKS
         b.attachHousehold(duo)
         #endif
+        tv.pairStatus={ [weak duo] in
+            guard let duo,duo.active,duo.matches,!duo.advancing,!duo.ended,
+                  let number=duo.nextNumber else{return nil}
+            return (duo.marathon,duo.peerNext==number)
+        }
         duo.display={ [weak b] packet in b?.duoEvent(packet) }
         duo.notify={ [weak b, weak duoWindow] in
             duoWindow?.alert()

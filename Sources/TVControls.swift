@@ -181,14 +181,14 @@ struct TVControls:View {
             ScrollView {
                 VStack(spacing:6) {
                     ForEach(controller.receivers){tv in
-                        choice(tv.name,NekoLanguage.text("Play video and audio without sharing your screen"),
-                               "tv.and.hifispeaker.fill",aqua){controller.transmit(tv)}
-                            .disabled(controller.busy).accessibilityIdentifier("neko.tv.receiver")
-                        Button {controller.transmit(tv,browserOutput:true)} label:{
-                            Label(NekoLanguage.text("Show reactions in TV browser"),systemImage:"sparkles.tv")
+                        choice(tv.name,NekoLanguage.text("Neko TV · Remote, episodes and reactions"),
+                               "sparkles.tv",aqua){controller.transmit(tv,browserOutput:true)}
+                            .disabled(controller.busy).accessibilityIdentifier("neko.tv.webReceiver")
+                        Button {controller.transmit(tv)} label:{
+                            Label(NekoLanguage.text("Video and audio only"),systemImage:"tv.and.hifispeaker.fill")
                                 .font(.system(size:13,weight:.semibold)).foregroundStyle(aqua)
                                 .frame(maxWidth:.infinity,minHeight:29)
-                        }.buttonStyle(.plain).accessibilityIdentifier("neko.tv.webReceiver")
+                        }.buttonStyle(.plain).accessibilityIdentifier("neko.tv.receiver")
                             .disabled(controller.busy)
                     }
                 }
