@@ -153,9 +153,11 @@ private final class TVPanel:NSPanel {
             let root=TVControls(controller:self,output:output,b:b,desk:b.desk)
                 .fixedSize()
                 .background(GeometryReader {g in
-                    Color.clear.onChange(of:g.size,initial:true){[weak self,weak w] _,size in
+                    Color.clear.onChange(of:g.size,initial:true){[weak self,weak w] _,_ in
                         DispatchQueue.main.async {
-                            if self?.panel === w {self?.size(size)}
+                            // A route change may already have replaced the device list.
+                            // Measure the current host instead of replaying stale geometry.
+                            if let w,self?.panel === w,let host=w.contentView {self?.size(host.fittingSize)}
                         }
                     }
                 })
@@ -200,7 +202,7 @@ private final class TVPanel:NSPanel {
         panel?.orderOut(nil)
     }
     func collapse(){
-        if output.active {compact.toggle()} else {hide()}
+        if output.active || casting {compact.toggle()} else {hide()}
     }
     func restore(){
         transition?.cancel();transition=nil;busy=false
@@ -254,6 +256,7 @@ private final class TVPanel:NSPanel {
                 return
             }
             b.presentationChanged(true)
+            if let host=self.panel?.contentView {self.size(host.fittingSize)}
             self.place(on:self.controlScreen)
             self.panel?.makeKeyAndOrderFront(nil)
         }
@@ -902,7 +905,7 @@ extension TVController {
             Task {try? await tv.drive(.stop,owner:owner)}
         }
         Task { [weak browser] in _=try? await browser?.localTV(resume && last>=0 ? "resume":"release",id:token,seconds:last) }
-        stream=nil;destination=nil;casting=false;stopped=false;position=0;total=0
+        stream=nil;destination=nil;compact=false;casting=false;stopped=false;position=0;total=0
         fraction=0;preparation=""
     }
 }

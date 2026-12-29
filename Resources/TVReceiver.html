@@ -33,11 +33,20 @@
       <div id="people"><div id="mode"></div><div id="faces"></div></div>
     </header>
     <main>
-      <div id="meta"><span id="chapter"></span><span id="state"></span></div>
+      <div id="meta"><span id="chapter"></span><span id="state"></span><span id="remaining"></span></div>
       <h1></h1>
-      <div id="timeline"><time id="time"></time><button id="track" type="button" data-action="timeline"><i id="loaded"></i><i id="fill"></i><b id="thumb"></b></button><time id="duration"></time></div>
+      <div id="timeline">
+        <time id="time"></time>
+        <button id="track" type="button" data-action="timeline" role="slider" aria-valuemin="0" tabindex="-1">
+          <i id="loaded"></i><i id="fill"></i><b id="thumb"></b>
+          <span id="cursor" hidden><span id="preview"></span></span>
+        </button>
+        <time id="duration"></time>
+      </div>
       <nav id="commands"></nav>
-      <section id="drawer" hidden><div id="drawer-title"></div><div id="options"></div></section>
+      <section id="drawer" aria-labelledby="drawer-title" hidden>
+        <div id="drawer-title"></div><div id="options"></div>
+      </section>
     </main>
   </div>
   <div id="notice" role="status"></div>

@@ -814,48 +814,128 @@ body.duo-unread .np-player :is(.np-duo,.np-outside-duo)::after {
   background:#ff92ab;box-shadow:0 0 0 2px #291827,0 0 9px #ff92ab99;
 }
 
+/* Device routes use the OS picker. The local TV connection has its own remote. */
+.np-player .np-cast-label {display:none}
+@media(min-width:1050px) {
+  body:not(.mini) .np-player .np-top .np-cast {padding-inline:13px;font-size:14px}
+  body:not(.mini) .np-player .np-cast-label {display:block}
+}
 .np-player .np-cast:is(:hover,:focus-visible,[aria-expanded=true]) svg {transform:translateY(-1px) rotate(-4deg)}
 .np-player .np-cast .flick {fill:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-top .np-cast {color:var(--np-ink);background:var(--np-accent);border-color:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-cast .flick {fill:var(--np-ink)}
+:is(body.neko-tv .np-player,.np-player.np-air-output) .np-top .np-cast {
+  color:#121925;background:#70ebcf;border-color:transparent;text-shadow:none
+}
+:is(body.neko-tv .np-player,.np-player.np-air-output) .np-cast .flick {fill:currentColor}
+.np-player .np-receiver-art {
+  display:block;position:relative;flex:none;width:1.52em;height:1em;font-size:40px;
+  transform:rotate(-6deg);color:var(--np-cream);margin-right:.26em
+}
+.np-receiver-glass {
+  display:grid;place-items:center;position:absolute;inset:0 0 .11em;
+  border:.076em solid currentColor;background:radial-gradient(#fff2 .018em,transparent .022em) 0 0/.11em .11em,#231b30;
+  border-radius:.14em;box-shadow:.065em .065em 0 #120d1b
+}
+.np-receiver-glass:after {content:"";position:absolute;width:42%;height:.11em;bottom:-.21em;background:currentColor}
+.np-receiver-glass svg {width:.62em;height:.62em;color:#ff855c}
+.np-receiver-art i {
+  position:absolute;right:-12%;top:-13%;width:.19em;height:.19em;
+  border:solid currentColor;border-width:.06em .06em 0 0;border-radius:0 100% 0 0
+}
+.np-receiver-art i:last-child {width:.34em;height:.34em;top:-28%;right:-22%}
 .np-player .np-outputs {
-  --cast-gap:13px; position:fixed;inset:clamp(86px,11.8vh,118px) var(--np-pad) auto auto;
-  width:min(375px,calc(100% - 2 * var(--np-pad)));max-width:none;max-height:calc(100vh - 118px);
-  margin:0;padding:var(--cast-gap);border:1px solid #ffffff30;border-radius:14px;
-  color:var(--np-cream);font:inherit;overscroll-behavior:contain;
-  box-shadow:0 14px 32px #0008;
-  background:linear-gradient(128deg,#2a2228 0%,#19181e 55%);
+  --np-route:#ff986e;
+  position:fixed;inset:clamp(86px,11.8vh,118px) var(--np-pad) auto auto;
+  width:min(374px,calc(100% - 2 * var(--np-pad)));max-width:none;max-height:calc(100vh - 118px);
+  margin:0;padding:0 10px 9px;overflow:auto;overscroll-behavior:contain;
+  border:1px solid #fff2;border-radius:12px 12px 26px 12px;background:#17151f;
+  color:var(--np-cream);font:inherit;box-shadow:0 18px 38px #03020988
 }
-.np-player .np-outputs[open] {display:grid;gap:7px;animation:np-show-outputs .18s var(--np-ease) both}
-@keyframes np-show-outputs {from {opacity:0;transform:translateY(-9px) scale(.98)}to {opacity:1;transform:translateY(0) scale(1)}}
-.np-player .np-outputs::backdrop {background:#08080b73}
-.np-player .np-output-header {display:flex;align-items:center;justify-content:space-between;padding-left:7px;gap:6px}
-.np-output-header strong {font:800 21px/1.2 -apple-system;letter-spacing:-.025em}
+.np-player .np-outputs[data-route=active] {--np-route:#70ebcf}
+.np-player .np-outputs[open] {display:grid;animation:np-show-outputs .23s var(--np-ease) both}
+@keyframes np-show-outputs {from {opacity:0;transform:translateY(-8px) scale(.986)}}
+.np-player .np-outputs::backdrop {background:#08080b55}
+.np-player .np-output-header {
+  display:flex;align-items:center;padding:20px 13px 16px 19px;gap:18px;margin:0 -10px 8px;
+  background:linear-gradient(108deg,#37253699,transparent 68%),
+    radial-gradient(#fff5cf23 1px,transparent 1.2px) 0 0/6px 6px,#282331;
+  border-bottom:1px solid #fff1
+}
+.np-output-header strong {flex:1;min-width:0;font:italic 900 29px/1.04 var(--neko-display);text-transform:uppercase;text-shadow:2px 3px #100d18}
+.np-player .np-output-close {background:#100e1970;border-radius:50%}
+.np-output-header .np-receiver-art i {color:var(--np-route)}
 .np-player .np-outputs button:not(.np-output-close) {
-  min-width:0;gap:13px;justify-content:flex-start;text-align:left;padding:10px 13px;
-  border-radius:10px;height:auto;background:#ffffff0d
+  min-width:0;gap:15px;justify-content:flex-start;text-align:left;padding:14px;
+  border-radius:7px 7px 18px 7px;height:auto;
 }
-.np-player .np-outputs button:first-of-type:not(.np-output-close) {background:color-mix(in srgb,var(--np-accent) 12%,#18171d)}
+.np-player .np-outputs button.np-airplay {background:#25212f}
 .np-player .np-outputs button:not(.np-output-close):is(:hover,:focus-visible) {
-  background:color-mix(in srgb,var(--np-accent) 11%,#25232a);
-  color:var(--np-cream)
+  background:color-mix(in srgb,var(--np-route) 11%,#25232a);color:var(--np-cream)
 }
-.np-player .np-outputs button:focus-visible {outline-offset:-2px}
+.np-player .np-outputs button:focus-visible {outline:2px solid var(--np-route);outline-offset:-2px}
 .np-player .np-outputs button:is(:hover,:focus-visible) .glyph-right {transform:translateX(2px)}
-.np-player .np-outputs button span {display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
-.np-player .np-outputs button strong {font:740 16px/1.2 -apple-system}
-.np-player .np-outputs button small {font:500 13px/1.35 -apple-system;color:#d1cbd4}
-.np-player .np-outputs button:not(.np-output-close) svg:first-child {color:var(--np-amber)}
-.np-player .np-outputs button .glyph-right {opacity:.74}
+.np-player .np-outputs .np-output-copy {display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.np-player .np-outputs button strong {font:740 16px/1.2 -apple-system,BlinkMacSystemFont,sans-serif}
+.np-player .np-outputs button small {font:500 13px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;color:#d1cbd4}
+.np-player .np-outputs .np-airplay svg:first-child {color:var(--np-route)}
+.np-player .np-outputs[data-route=error] .np-airplay small {color:#ffb399}
+.np-player .np-outputs[data-route=active] .np-airplay strong {color:var(--np-route)}
+.np-player .np-outputs[data-route=ready] .np-airplay small:before {
+  content:"";display:inline-block;margin-right:.45em;width:.55em;height:.55em;
+  border-radius:50%;background:#70ebcf;vertical-align:.06em
+}
+.np-player .np-outputs button .glyph-right {opacity:.72}
 body.mini .np-player:has(.np-outputs[open]) :is(.np-top,.np-bottom,.np-title) {opacity:0;pointer-events:none}
-body.mini .np-player .np-outputs {inset:auto var(--np-pad) auto auto;top:max(28px,calc(50vh - 100px));max-height:calc(100vh - 32px)}
+body.mini .np-player .np-outputs {inset:28px var(--np-pad) 4px auto;margin-block:auto;height:fit-content;max-height:calc(100vh - 32px)}
 @media(max-height:320px){
-  .np-player .np-outputs {--cast-gap:6px;gap:4px;border-radius:10px}
-  .np-output-header strong {font-size:16px}
+  .np-player .np-outputs {padding-bottom:3px;border-radius:10px}
+  .np-player .np-output-header {gap:12px;padding:3px 10px 2px 15px;margin-bottom:2px}
+  .np-player .np-output-header strong {font-size:18px}
+  .np-player .np-output-header .np-receiver-art {font-size:19px}
   .np-player .np-outputs .np-output-close {min-width:28px;height:28px}
   .np-player .np-outputs button:not(.np-output-close) {padding:5px 8px;gap:10px}
   .np-player .np-outputs button strong {font-size:13px}
   .np-player .np-outputs button small {font-size:11px}
-  .np-player .np-outputs button span {gap:1px}
+  .np-player .np-outputs .np-output-copy {gap:1px}
 }
 
+.np-player.np-tv-remote > :is(.np-top,.np-bottom,.np-center,.np-countdown,.np-panel) {display:none!important}
+.np-player .np-handoff {
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;overflow:auto;text-align:center;gap:13px;padding:24px;
+  background:radial-gradient(ellipse at 50% 30%,#3f2a40b8,#161323d9 58%,#100f19ed);
+  isolation:isolate;--screen:#ff9467
+}
+.np-handoff.np-connected {--screen:#70ebcf}
+.np-handoff:before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(#ffe8d326 1px,transparent 1.35px) center/7px 7px;
+  mask-image:radial-gradient(ellipse 34% 40% at 50% 30%,black 20%,transparent)
+}
+.np-player .np-handoff .np-receiver-art {font-size:clamp(65px,12vh,125px);margin:0 0 12px}
+.np-handoff .np-receiver-art i {color:var(--screen)}
+.np-player .np-handoff h2 {
+  font:italic 900 clamp(32px,5vw,68px)/1.04 var(--neko-display);
+  color:#fff0d7;text-transform:uppercase;text-shadow:3px 4px #100d18
+}
+.np-player .np-handoff p {font-size:clamp(16px,1.3vw,20px);max-width:41ch;color:#e6deeb;text-wrap:balance}
+.np-player .np-handoff .np-actions {padding-top:8px}
+.np-player .np-handoff .np-actions .np-primary {background:var(--screen);color:#17131b}
+@media(max-height:460px),(max-width:560px){
+  .np-player .np-handoff {gap:6px;padding:20px 9px 6px}
+  .np-player .np-handoff .np-receiver-art {font-size:40px;margin-bottom:4px}
+  .np-player .np-handoff h2 {font-size:clamp(21px,5vw,32px)}
+  .np-player .np-handoff p {font-size:14px}
+  .np-player .np-handoff .np-actions {gap:6px;padding-top:4px}
+  .np-player .np-handoff .np-actions button {min-height:36px;height:auto;padding:7px 10px;font-size:14px}
+}
+@media(max-height:240px){.np-player .np-handoff p {display:none}}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .np-player .np-receiver-art i {animation:np-send .95s .12s ease-out 2}
+  html:not(.still) .np-player .np-receiver-art i:last-child {animation-delay:.32s}
+  html:not(.still) .np-player .np-handoff:not(.np-connected) i {animation-iteration-count:infinite}
+  @keyframes np-send {0%,100%{opacity:1}55%{opacity:.22}}
+}
+@media(prefers-reduced-motion:reduce){
+  .np-player .np-outputs[open] {animation:none}
+  .np-player .np-outputs button svg,.np-player .np-cast svg {transition:none}
+}

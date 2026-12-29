@@ -60,7 +60,16 @@ async function testOutputs(){
         assert(source?.reason==='direct'&&source.expected>0,'Media was not handed to the native picker')
         assert(invoke('hold','other')===null,'Another request can pause the player')
         assert(Number.isFinite(invoke('hold','one'))&&media().paused,'The Mac should pause before sending')
-        assert(invoke('sync','one',29)&&invoke('release','one',33),'Missing progress callback')
+        assert(q('.np-handoff .np-primary')===document.activeElement&&!q('.np-handoff.np-connected'),'Premature connection or missing remote focus')
+        assert(!q('.np-top').offsetWidth&&!q('.np-bottom').offsetWidth&&!q('.np-big').offsetWidth,'Local controls remained active')
+        const before=media().currentTime
+        window.dispatchEvent(new KeyboardEvent('keydown',{key:'l'}))
+        window.dispatchEvent(new CustomEvent('neko-transport',{detail:'forward'}))
+        assert(media().currentTime===before,'A local shortcut changed the TV handoff position')
+        q('.np-handoff .np-primary').click()
+        assert(calls.length===2&&!open(),'TV handoff did not open the native remote')
+        assert(invoke('sync','one',29)&&q('.np-handoff.np-connected'),'Missing transfer confirmation')
+        assert(invoke('release','one',33)&&!q('.np-handoff')&&q('.np-bottom').offsetWidth,'Local player was not restored')
         assert(media().currentTime===33&&invoke('release','one',9)===null,'Replayed TV callback')
         show()
         assert(open(),'AirPlay disappeared from the native route')
@@ -255,6 +264,27 @@ async function testOutputs(){
         r.state='disconnected'
         r.dispatchEvent(new Event('disconnect'))
         assert(JSON.stringify(states)==='[[false,true],[true,true],[false,true]]','The receiver’s status was lost')
+    })
+    await test('Casting · an old route prompt cannot change a reopened picker',async()=>{
+        let finish,requests=0
+        setup({airVideo:v=>{
+            mockOutput(v)
+            v.webkitShowPlaybackTargetPicker=null
+            v.remote=Object.assign(new EventTarget(),{state:'disconnected',prompt:()=>{
+                requests++
+                return new Promise(resolve=>{finish=resolve})
+            }})
+        }})
+        await ready('A')
+        show()
+        q('.np-airplay').click()
+        q('.np-airplay').click()
+        assert(requests===1&&q('.np-airplay').getAttribute('aria-busy')==='true','Duplicate target prompt')
+        q('.np-output-close').click()
+        show()
+        finish()
+        await delay(5)
+        assert(open()&&!q('.np-airplay').hasAttribute('aria-busy'),'An old prompt dismissed the new selector')
     })
     await test('Casting · message and external viewers only open the panel',async()=>{
         for(const external of [true,false]){

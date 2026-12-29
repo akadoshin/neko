@@ -77,6 +77,12 @@ enum Checks {
         tv.previewRoom("watch")
         check(tv.inRoom && tv.roomLabel=="Open watch party","A casting room is accessible from the remote")
         try await size("tvPlayback")
+        tv.collapse()
+        try await size("tvMini")
+        check(tv.compact && tv.casting && tv.panel!.frame.height<=84,"Compact TV remote keeps the current receiver connected")
+        tv.collapse()
+        try await size("tvExpanded")
+        check(!tv.compact && tv.casting && tv.panel!.frame.height>84,"Expand the TV remote without a new session")
         b.desk.television=PlaybackDesk.Item(pulse)
         tv.buffered=729;tv.position=390
         for width in [420,720,1080] {

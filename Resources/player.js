@@ -129,11 +129,25 @@
     return link(media.currentSrc||media.src) || [...media.querySelectorAll('source[src]')].some(s=>link(s.src));
   }
 
+  // Use the same illustrated receiver in the device picker and TV handoff.
+  function receiverArt(icon){
+    const screen=node('span','receiver-art');
+    screen.setAttribute('aria-hidden','true');
+    const glass=node('span','receiver-glass');
+    glass.append(icon('mascot',38));
+    screen.append(glass,node('i'),node('i'));
+    return screen;
+  }
+
   function outputPicker({api,btn,icon,player,watch,showUI}){
-    const label=uiText('Transmitir (⌘⇧T)');
+    const phone=globalThis.nekoPhone;
+    const en=globalThis.NekoLocale?.english;
+    const label=uiText(phone?'Transmitir':'Transmitir (⌘⇧T)');
     const onTV=()=>document.body.classList.contains('neko-tv');
     const trigger=btn('cast',label,'sendScreen',()=>(onTV()||api.nativeCast)?api.cast?.():open(),23);
-    trigger.setAttribute('aria-keyshortcuts','Meta+Shift+T');
+    const triggerLabel=node('span','cast-label');
+    trigger.append(triggerLabel);
+    if(!phone)trigger.setAttribute('aria-keyshortcuts','Meta+Shift+T');
     trigger.setAttribute('aria-haspopup','dialog');
     trigger.hidden=!api.cast;
     if(api.nativeCast){
@@ -149,10 +163,10 @@
     trigger.setAttribute('aria-expanded','false');
     const header=node('div','output-header');
     const heading=node('strong','',uiText('Transmitir'));
-    header.append(heading,btn('output-close',uiText('Cerrar destinos'),'close',()=>close(),18));
+    header.append(receiverArt(icon),heading,btn('output-close',uiText('Cerrar destinos'),'close',()=>close(),18));
     const makeOption=(cls,title,glyph,action,hint)=>{
       const option=btn(cls,title,glyph,action,26);
-      const description=node('span');
+      const description=node('span','output-copy');
       description.append(node('strong','',title),node('small','',hint));
       option.removeAttribute('aria-label');
       option.removeAttribute('title');
@@ -162,7 +176,7 @@
     const send=makeOption('airplay','AirPlay','airScreen',choose,uiText('Elegir un dispositivo compatible'));
     const destination=send.querySelector('small');
     destination.setAttribute('role','status');
-    const native=makeOption('outputs-more',uiText('Más pantallas'),'platforms',()=>{
+    const native=makeOption('outputs-more',uiText('Más pantallas'),phone?'volume':'platforms',()=>{
       close();
       api.cast?.();
     },uiText('Abrir las opciones de Neko'));
@@ -170,16 +184,20 @@
     native.append(icon('right',14));
     box.append(header,send,native);
     player.append(box);
-    let media=null, active=false, compatible=false, availability=null;
+    let media=null, active=false, compatible=false, availability=null,attempt=0;
 
     function updateStatus(){
+      box.dataset.route=active?'active':availability==='available'?'ready':'idle';
       destination.textContent=active?(globalThis.nekoPhone?uiText('Elige este iPhone para volver'):uiText('Elige este Mac para volver')):
         availability==='available'?uiText('Hay receptores disponibles'):
-        availability==='not-available'?uiText('No se detectan receptores'):uiText('Elegir un dispositivo compatible');
+        availability==='not-available'?(en?'No TVs found. Check Wi-Fi.':'No se detecta una TV. Revisa el wifi.'):uiText('Elegir un dispositivo compatible');
       send.querySelector('strong').textContent=active?uiText('AirPlay en uso'):'AirPlay';
     }
     function updateLabel(){
-      trigger.title=onTV()?uiText('Mando de reproducción (⌘⇧T)'):active?uiText('Cambiar destino de AirPlay (⌘⇧T)'):label;
+      const remote=onTV();
+      triggerLabel.textContent=remote?(en?'Remote':'Mando'):active?'AirPlay':uiText('Transmitir');
+      trigger.title=remote?uiText('Mando de reproducción (⌘⇧T)'):active?
+        (phone?(en?'Change AirPlay destination':'Cambiar destino de AirPlay'):uiText('Cambiar destino de AirPlay (⌘⇧T)')):label;
       trigger.setAttribute('aria-label',trigger.title);
     }
     updateLabel();
@@ -217,6 +235,8 @@
     }
     function close(){
       if(!box.open)return;
+      attempt++;
+      send.removeAttribute('aria-busy');
       media?.removeEventListener('webkitplaybacktargetavailabilitychanged',availabilityChanged);
       box.close();
       trigger.setAttribute('aria-expanded','false');
@@ -238,19 +258,25 @@
     }
     function choose(){
       const current=media;
-      if(!box.open || !current)return;
+      if(!box.open || !current || send.hasAttribute('aria-busy'))return;
       if(!active && !canRouteMedia(current)){close();api.cast?.();return}
+      const ticket=++attempt;
+      updateStatus();
       const rejected=error=>{
-        if(media!==current || !box.open)return;
-        if(error?.name==='NotAllowedError'){close();return}
-        destination.textContent=uiText('No se pudo conectar. Prueba Más pantallas.');
+        if(ticket!==attempt || media!==current || !box.open)return;
+        send.removeAttribute('aria-busy');
+        if(['NotAllowedError','AbortError'].includes(error?.name)){close();return}
+        box.dataset.route='error';
+        destination.textContent=phone?(en?'Couldn’t connect. Try iPhone output.':'No se pudo conectar. Prueba Salida del iPhone.'):
+          uiText('No se pudo conectar. Prueba Más pantallas.');
       };
       // Send the request during the same user gesture.
       try{
         if(typeof current.webkitShowPlaybackTargetPicker==='function'){
           current.webkitShowPlaybackTargetPicker();
         }else{
-          current.remote.prompt().then(()=>{if(media===current)close()},rejected);
+          send.setAttribute('aria-busy','true');
+          current.remote.prompt().then(()=>{if(ticket===attempt&&media===current)close()},rejected);
         }
       }catch(error){rejected(error)}
     }
@@ -588,12 +614,13 @@
       if(action==='release'||action==='resume'){
         tvSession=null;
         if(session.held)api.tvRelease?.(id,action==='resume');
-        player.classList.remove('np-tv-remote');
+        setHandoff(false);
       }
       if(session.early&&!disposed&&!delegating&&!output.active){
         if(action==='hold'){
           session.wasPlaying=!!video&&!video.paused;
           session.held=true;
+          setHandoff(true);
           setPaused(true);
           return Math.floor(checkpoint);
         }
@@ -611,12 +638,13 @@
       if(action==='hold'){
         session.wasPlaying=!video.paused;
         session.held=true;
-        player.classList.add('np-tv-remote');
+        setHandoff(true);
         setPaused(true);
         return Math.max(0,Math.floor(video.currentTime));
       }
       if(!session.held)return null;
       if(action==='sync'&&Number.isFinite(at)&&at>=0&&at<=duration()+1){
+        confirmHandoff();
         checkpoint=lastProgress=Math.min(at,duration());
         api.progress(item,checkpoint,duration());
       }
@@ -996,6 +1024,42 @@
     });
     player.append(poster, shade, center, top, bottom, stickers, panel);
     if(!staged)host.replaceChildren(player);
+
+    // The local decoder is parked during a TV handoff. Only the native
+    // remote owns transport until that session is released.
+    let handoff;
+    function setHandoff(held){
+      player.classList.toggle('np-tv-remote',held);
+      if(!held){
+        const restore=handoff?.contains(document.activeElement);
+        handoff?.remove();
+        handoff=null;
+        if(restore&&!disposed)output.trigger.focus({preventScroll:true});
+        return;
+      }
+      output.close();
+      if(opened)openSettings(false);
+      stopAdvance();
+      showUI();
+      const en=globalThis.NekoLocale?.english;
+      handoff=node('section','handoff');
+      handoff.setAttribute('aria-label','Neko TV');
+      const title=node('h2','',en?'Connecting to TV…':'Conectando con la TV…');
+      title.setAttribute('role','status');
+      const text=node('p','',en?'You can browse while Neko sends the video.':'Puedes explorar el catálogo mientras Neko envía el vídeo.');
+      const choices=actions(en?'Open remote':'Abrir mando','sendScreen',()=>api.cast?.(),
+        en?'Browse':'Explorar','catalog',()=>api.back());
+      handoff.append(receiverArt(icon),title,text,choices);
+      player.append(handoff);
+      choices.firstElementChild.focus({preventScroll:true});
+    }
+    function confirmHandoff(){
+      if(!handoff||handoff.classList.contains('np-connected'))return;
+      handoff.classList.add('np-connected');
+      handoff.querySelector('h2').textContent=globalThis.NekoLocale?.english?'On your TV':'En tu TV';
+      handoff.querySelector('p').textContent=globalThis.NekoLocale?.english?
+        'Open the remote to control playback or return to this Mac.':'Con el mando puedes controlar el vídeo o volver a este Mac.';
+    }
 
     function showUI() {
       if (disposed) return;
@@ -1673,7 +1737,7 @@
       stopAdvance();
     }
     function trackNext(){
-      if(!video||!started||standalone||!item.next||cancelled||!api.autoplay()||document.hidden||dragging||mode!=='media'){
+      if(tvSession?.held||!video||!started||standalone||!item.next||cancelled||!api.autoplay()||document.hidden||dragging||mode!=='media'){
         suspendPrefetch();
         stopAdvance();
         return;
@@ -1823,7 +1887,7 @@
       if(tvSession&&(!binding||!tvSession.early)) {
         const id=tvSession.id;
         tvSession=null;
-        player.classList.remove('np-tv-remote');
+        setHandoff(false);
         api.tvRelease?.(id,false);
         api.tvClosed?.(id);
       }
@@ -2289,6 +2353,7 @@
     watch(window,'neko-download',download);
     watch(window,'neko-cast',()=>{
       if(disposed||delegating||!api.cast||output.opened)return;
+      if(tvSession?.held){api.cast();return}
       if(opened)openSettings(false);
       if(!disposed&&!delegating)output.open();
     });
@@ -2309,7 +2374,7 @@
       if(stop)pulse();
     });
     watch(window, 'neko-transport', event=>{
-      if(disposed||delegating)return;
+      if(disposed||delegating||tvSession?.held)return;
       const command=event.detail;
       if(command==='pause'){
         if(mode!=='media'&&mode!=='loading')return;
@@ -2382,6 +2447,14 @@
       const key = event.key.toLowerCase();
       const target = event.composedPath()[0];
       if (target?.closest?.('.njw-dock,.njw-invite')) return;
+      if(tvSession?.held){
+        if(key==='escape'){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if(!event.repeat)api.back();
+        }
+        return;
+      }
       if(output.opened){
         if(key==='escape'){
           event.preventDefault();

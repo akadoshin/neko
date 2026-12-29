@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.resolve(__dirname,'../..',file),'utf8'
 const styles = JSON.parse(read('Tests/Playback/Test.swift').match(/let css=try (\[.*?\]).map/)[1])
 const css = [...styles.map(file=>'Resources/'+file),'Resources/journal.css',
   ...['phone','catalogMobile','studioMobile','videoMobile'].map(name=>'iPhone/Web/'+name+'.css')].map(read).join('\n')
-const source = ['Tests/Playback/mock.js',...['catalog','routing','icons','cinema','advance','standby','player']
+const source = ['Tests/Playback/mock.js','Tests/Playback/outputs.js',...['catalog','routing','icons','cinema','advance','standby','player']
   .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
 
 function install() {
@@ -25,7 +25,9 @@ function install() {
     }
     window.dispatchEvent(new CustomEvent('nekoSleep',{detail:{minutes,deadline:Date.now()+minutes*60000}}))
   }}}}
-  globalThis.optionsForPhone = {duo:()=>{},download:()=>{},airVideo:video=>{
+  globalThis.routes = 0
+  globalThis.optionsForPhone = {duo:()=>{},download:()=>{},cast:()=>routes++,airVideo:video=>{
+    mockOutput(video)
     Object.defineProperties(video,{
       webkitSupportsPresentationMode:{value:mode=>mode==='picture-in-picture'},
       webkitPresentationMode:{value:'inline',writable:true},
@@ -45,12 +47,37 @@ async function test(browser,width,height) {
     p.on('pageerror',e=>failures.push(e.message))
     p.setDefaultTimeout(2800)
     await p.route('**/*',r=>r.abort())
+    await p.addInitScript({content:read('Resources/guard.js')})
     const html = '<!doctype html><html class="still"><head><meta charset="utf-8"><style>'+css+
       '</style></head><body class="watching"><div class="playerHost" id="host"></div><script>'+
       source+';('+install.toString()+')()</script></body></html>'
     await p.setContent(html)
     await p.waitForSelector('.np-player[data-mode=media]')
     const tap = selector=>p.locator(selector).tap()
+    await tap('.np-cast')
+    assert.equal(await p.locator('.np-cast').getAttribute('aria-keyshortcuts'),null)
+    const fits=await p.locator('.np-outputs').evaluate(box=>{
+      const r=box.getBoundingClientRect()
+      return box.open&&r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5&&
+        box.scrollWidth<=box.clientWidth+1&&box.scrollHeight<=box.clientHeight+1&&
+        [...box.querySelectorAll('button')].every(b=>b.offsetHeight>=44&&b.offsetWidth>=44&&b.scrollWidth<=b.clientWidth+1)
+    })
+    assert.ok(fits,'AirPlay layout at '+width+'×'+height)
+    await tap('.np-airplay')
+    assert.equal(await p.evaluate(()=>media().requests),1)
+    await p.evaluate(()=>{
+      media().webkitCurrentPlaybackTargetIsWireless=true
+      media().dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
+    })
+    await tap('.np-cast')
+    assert.equal(await p.locator('.np-outputs').getAttribute('data-route'),'active')
+    assert.match(await p.textContent('.np-airplay small'),/iPhone/)
+    await tap('.np-outputs-more')
+    assert.equal(await p.evaluate(()=>routes),1)
+    await p.evaluate(()=>{
+      media().webkitCurrentPlaybackTargetIsWireless=false
+      media().dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
+    })
     const show = async()=>{
       await tap('.np-settings')
       await tap('.np-phone-timer summary')

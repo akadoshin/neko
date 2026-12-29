@@ -4,11 +4,15 @@ var remote=(function(){
   var t=text,scene=id('scene'),bar=id('commands'),drawer=id('drawer'),options=id('options')
   var view='opening',panel='',index=0,focus='toggle',items=[],model={},d={},signature='',faces='',hero=''
   var started=false,pending=null,receipt=0,lastNotice=0,preview=null,noticeTimer,hold=0,lastKey=0,quiet=false
+  var track=id('track'),cursor=id('cursor'),pointing=false,drag=null,manualHide=false
+  var heading=document.querySelector('h1'),chapter=id('chapter')
+  track.setAttribute('aria-label',t('Posición del vídeo','Video position'))
+  bar.setAttribute('aria-label',t('Controles de reproducción','Playback controls'))
   var labels=en?['Love','Laugh','Wow','Tears','Hug','Fire','Kiss','Blush','Sleepy','Nervous','Cool','Dizzy']:
     ['Me encanta','Risa','Sorpresa','Lágrimas','Abrazo','Fuego','Beso','Sonrojo','Sueño','Nervios','Genial','Mareo']
   var shapes={
-    play:'<path fill="currentColor" stroke="none" d="M7 3 22 12 7 21 5 20V4Z"/>',
-    pause:'<path fill="currentColor" stroke="none" d="M5 4h5v16H5zm9 0h5v16h-5z"/>',
+    play:'<path fill="currentColor" stroke="none" d="M7 3 22 12 4 21 3 20 5.4 4Z"/>',
+    pause:'<path fill="currentColor" stroke="none" d="M6.5 4 12 3l-3 17-5.5 1zm9-1 5.5-1-3 17-5.5 1z"/>',
     back:'<path d="M3 9a9 9 0 1 1 0 6M3 4v5h5"/><path d="m7 11 2-1v5m4-5h3v5h-3z" stroke-width="1.45"/>',
     skip:'<path d="M21 9a9 9 0 1 0 0 6m0-11v5h-5"/><path d="m7 11 2-1v5m4-5h3v5h-3z" stroke-width="1.45"/>',
     next:'<path fill="currentColor" stroke="none" d="M3 5 16 12 3 19ZM18 4h3l-1 16h-3z"/>',
@@ -54,7 +58,12 @@ var remote=(function(){
   }
   function wake(ms){
     showUntil=Date.now()+(ms||4700)
-    quiet=false;scene.classList.remove('quiet')
+    manualHide=false;quiet=false;scene.classList.remove('quiet')
+  }
+  function hide(){
+    if(focus!=='toggle')select('toggle')
+    quiet=true
+    scene.classList.add('quiet')
   }
   function paint(){
     var list=panel?options:bar
@@ -64,14 +73,17 @@ var remote=(function(){
       buttons[i].classList.toggle('focus',on)
       buttons[i].tabIndex=on?0:-1
     }
-    id('track').classList.toggle('focus',focus==='timeline')
+    track.classList.toggle('focus',focus==='timeline')
+    track.tabIndex=focus==='timeline'?0:-1
     if(panel==='reactions')put(id('selected'),labels[index]||'')
   }
   function select(action){
-    if(action!=='timeline')preview=null
+    var timeline=focus==='timeline'||action==='timeline'
+    if(action!=='timeline'){preview=null;pointing=false;cursor.hidden=true}
     focus=action
     if(action.indexOf('react-')===0)index=Number(action.slice(6))
     paint()
+    if(timeline&&view==='playing')refreshClock()
   }
   function add(host,action,label,image,cls,small){
     var b=document.createElement('button')
@@ -81,9 +93,14 @@ var remote=(function(){
     if(small){
       var sub=document.createElement('small'),title=document.createElement('strong')
       put(sub,small);put(title,label);b.appendChild(sub);b.appendChild(title)
+      b.appendChild(icon(action==='current'?(v.paused?'pause':'play'):'next'))
+      if(action==='current')b.setAttribute('aria-current','true')
     }else{
       if(image)b.appendChild(typeof image==='number'?art(image-1):icon(image))
-      if(b.classList.contains('wide'))b.appendChild(document.createTextNode(label))
+      if(b.classList.contains('wide')){
+        var text=document.createElement('span')
+        put(text,label);b.appendChild(text)
+      }
     }
     host.appendChild(b);items.push(action)
     return b
@@ -106,15 +123,16 @@ var remote=(function(){
     if(view==='opening'||view==='offline')return
     if(panel){
       var title=id('drawer-title')
+      drawer.setAttribute('data-panel',panel)
       put(title,panel==='reactions'?t('Reacciones','Reactions'):t('Episodios','Episodes'))
       var current=document.createElement('span');current.id='selected';title.appendChild(current)
       if(panel==='reactions'){
         for(var i=0;i<labels.length;i++)add(options,'react-'+i,labels[i],i+1,'sticker')
       }else{
-        if(model.hasPrevious)add(options,'previous',episode(model.previous)||t('Anterior','Previous'),null,'episode',t('Anterior','Previous'))
+        if(model.hasPrevious)add(options,'previous',episode(model.previous)||t('Anterior','Previous'),null,'episode',model.previous?t('Anterior','Previous'):t('Reproducir','Play'))
         add(options,'current',model.label||t('En pantalla','On screen'),null,'episode',t('Volver al vídeo','Back to video'))
         if(model.hasNext){
-          var next=add(options,'next',episode(model.next)||t('Siguiente','Next'),null,'episode',canNext()?nextName():model.mode==='watch'?t('Voten en los últimos 10 s','Vote in the last 10s'):t('Continuación en pareja','Watch together'))
+          var next=add(options,'next',episode(model.next)||t('Siguiente','Next'),null,'episode',canNext()?(model.next||model.vote?nextName():t('Reproducir','Play')):model.mode==='watch'?t('Voten en los últimos 10 s','Vote in the last 10s'):t('Continuación en pareja','Watch together'))
           if(!canNext())next.setAttribute('aria-disabled','true')
         }
       }
@@ -140,7 +158,7 @@ var remote=(function(){
   }
   function open(which){
     if(panel!==which)signature=''
-    panel=which;preview=null
+    panel=which;preview=null;cursor.hidden=true;pointing=false;drag=null
     focus=panel==='episodes'?'current':panel?'react-'+index:'toggle'
     wake();build()
   }
@@ -193,11 +211,48 @@ var remote=(function(){
     }
     return ''
   }
+  // A preview never writes to the room clock. Commit only on OK or release.
+  function aim(x){
+    var r=track.getBoundingClientRect(),total=d.length+d.offset
+    if(!r.width||!total)return
+    pointing=true
+    preview=Math.max(0,Math.min(total-1,Math.round((x-r.left)*total/r.width)))
+    refreshClock()
+  }
+  // A captured pointer owns this gesture, including the click the browser can
+  // produce after pointerup. A cancelled drag must never seek on that click.
+  var captured=false,cancelled=false
+  track.addEventListener('pointerdown',function(e){
+    if(e.isPrimary){captured=false;cancelled=false}
+    if(!track.setPointerCapture||e.button!==0||!e.isPrimary||locked)return
+    try{track.setPointerCapture(e.pointerId)}catch(ignore){return}
+    drag=e.pointerId;captured=true
+    wake();select('timeline');aim(e.clientX)
+  })
+  track.addEventListener('pointermove',function(e){
+    if(drag===e.pointerId&&!cancelled){wake();aim(e.clientX)}
+  })
+  track.addEventListener('pointerup',function(e){
+    if(drag!==e.pointerId)return
+    drag=null
+    if(cancelled)return
+    aim(e.clientX)
+    activate('timeline')
+  })
+  function cancelDrag(e){
+    if(drag===e.pointerId){drag=null;select('toggle')}
+  }
+  track.addEventListener('pointercancel',cancelDrag)
+  track.addEventListener('lostpointercapture',cancelDrag)
+  track.addEventListener('mouseleave',function(){
+    if(pointing&&drag==null)select('toggle')
+  })
   document.addEventListener('mousemove',function(e){
-    if(view!=='playing'&&view!=='finished')return
+    if(view!=='playing'&&view!=='finished'||drag!=null)return
     wake()
     var action=pointer(e)
     if(action&&action!==focus)select(action)
+    if(action==='timeline')aim(e.clientX)
   })
   document.addEventListener('click',function(e){
     if(view!=='playing'&&view!=='finished')return
@@ -206,8 +261,8 @@ var remote=(function(){
     if(locked){activate('toggle');return}
     if(!action){if(panel)open('');else wake();return}
     if(action==='timeline'&&e.detail){
-      var r=id('track').getBoundingClientRect()
-      preview=(e.clientX-r.left)/r.width*(d.length+d.offset)
+      if(captured){captured=false;return}
+      aim(e.clientX)
     }
     activate(action)
   })
@@ -220,10 +275,24 @@ var remote=(function(){
     var hidden=quiet,now=Date.now()
     if(e.repeat&&([37,39].indexOf(code)<0||now-lastKey<115))return
     lastKey=now;wake()
+    if(drag!=null){
+      if(code===27||code===8||code===10009){cancelled=true;select('toggle')}
+      return
+    }
+    pointing=false
+    if(code===9){
+      var order=panel||view!=='playing'?items:['timeline'].concat(items)
+      if(order.length){
+        var to=order[(order.indexOf(focus)+(e.shiftKey?-1:1)+order.length)%order.length]
+        select(to)
+        document.querySelector('[data-action="'+to+'"]').focus()
+      }
+      return
+    }
     if(code===27||code===8||code===10009){
       if(panel)open('')
       else if(focus==='timeline')select('toggle')
-      else showUntil=0
+      else if(view==='playing'){manualHide=true;hide()}
       return
     }
     if(locked){activate('toggle');return}
@@ -249,20 +318,39 @@ var remote=(function(){
     if(items.length)select(items[(items.indexOf(focus)+direction+items.length)%items.length])
   })
   function refreshClock(){
-    var at=preview==null?d.offset+(v.currentTime||0):preview
-    var total=d.length+d.offset
-    if(!total)return
-    var end=0
-    for(var i=0;i<v.buffered.length;i++)end=Math.max(end,v.buffered.end(i))
-    var progress=Math.min(100,at/total*100)+'%'
+    var current=d.offset+(v.currentTime||0),total=d.length+d.offset
+    if(!total||panel)return
+    var pos=preview==null?current:preview
+    var progress=Math.min(100,current/total*100)+'%',end=0
+    // A seek can leave disjoint ranges. Only display contiguous data ahead.
+    for(var i=0;i<v.buffered.length;i++){
+      if(v.buffered.start(i)<=v.currentTime+.1&&v.buffered.end(i)>=v.currentTime)
+        end=d.offset+v.buffered.end(i)
+    }
     id('fill').style.width=progress;id('thumb').style.left=progress
-    id('loaded').style.width=Math.min(100,(d.offset+end)/total*100)+'%'
-    put(id('time'),format(at));put(id('duration'),format(total))
-    id('track').setAttribute('aria-label',t('Ir a ','Go to ')+format(at))
-    if(focus==='timeline')put(id('state'),t('←  →  Elige un punto   ·   OK para saltar','←  →  Pick a time   ·   OK to seek'))
+    id('loaded').style.width=Math.min(100,end/total*100)+'%'
+    put(id('time'),format(current));put(id('duration'),format(total))
+    track.setAttribute('aria-valuemax',total)
+    track.setAttribute('aria-valuenow',Math.min(total,Math.round(pos)))
+    track.setAttribute('aria-valuetext',format(pos)+t(' de ',' of ')+format(total))
+    cursor.hidden=preview==null
+    if(preview!=null){
+      var percent=100*preview/total
+      cursor.style.left=percent+'%'
+      var bubble=id('preview')
+      put(bubble,format(pos))
+      bubble.style.transform='translateX(-'+(percent<6?0:percent>94?100:50)+'%)'
+    }
+    put(id('remaining'),preview==null&&v.paused&&!locked?
+        t('Quedan ','')+format(Math.max(0,total-current))+t('',' left'):'')
+    var status=model.changing?t('Cargando…','Loading…'):d.waiting?t('Sincronizando…','Syncing…'):v.paused?t('En pausa','Paused'):''
+    if(focus==='timeline')status=pointing?t('Elige un punto','Choose a point'):
+      t('←  →  Avanzar o retroceder   ·   OK para saltar','←  →  Seek   ·   OK to confirm')
+    put(id('state'),status)
   }
   function stage(name){
     if(view!==name){
+      drag=null;pointing=false;cursor.hidden=true
       scene.classList.remove(view);view=name;scene.classList.add(name)
       panel='';preview=null;signature='';hero='';focus='toggle';wake()
     }
@@ -301,18 +389,17 @@ var remote=(function(){
     if(version&&v.readyState>=2)started=true
     stage(finished()?'finished':!started&&!locked?'opening':'playing')
     scene.classList.toggle('party',!!d.party)
+    var name=model.title||String(d.title||'Neko').replace(/^Neko\s*·\s*/,'')
+    put(heading,view==='playing'?name:'')
+    put(chapter,view==='playing'?model.label||'':'')
     if(view==='playing'){
-      var name=model.title||String(d.title||'Neko').replace(/^Neko\s*·\s*/,'')
-      put(document.querySelector('h1'),name)
-      put(id('chapter'),model.label||'')
-      var status=model.changing?t('Cargando…','Loading…'):d.waiting?t('Sincronizando…','Syncing…'):v.paused?t('En pausa','Paused'):''
-      if(focus!=='timeline')put(id('state'),status)
+      scene.classList.toggle('paused',v.paused&&!locked)
       put(id('mode'),d.party?t('Ver juntos','Watch together')+(model.count?'  ·  '+model.count:''):'')
       refreshClock()
-      if(showUntil<Date.now()&&!locked&&!model.changing&&!d.waiting&&!v.paused){
+      if(showUntil<Date.now()&&drag==null&&!locked&&!model.changing&&!d.waiting&&!v.paused){
         if(panel)open('')
-        else{if(focus!=='toggle')select('toggle');quiet=true;scene.classList.add('quiet')}
-      }else if(quiet&&(locked||v.paused||d.waiting||model.changing))wake()
+        else hide()
+      }else if(quiet&&(locked||v.paused&&!manualHide||d.waiting||model.changing))wake()
     }
     put(id('tip'),locked?t('Pulsa OK para reproducir','Press OK to play'):'')
     build()
@@ -325,6 +412,7 @@ var remote=(function(){
     pending:function(){return !!pending},
     disconnect:function(){
       pending=null;model={};d={};put(id('tip'),'');put(id('notice'),'')
+      put(heading,'');put(chapter,'');put(id('mode'),'');put(id('remaining'),'');people()
       id('badge').className='';stage('offline');build()
     }
   }

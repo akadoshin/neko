@@ -195,12 +195,7 @@ private struct PhoneScreen: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented:$chooseOutput) {
-            VStack(spacing:14) {
-                Text("AirPlay").font(.title2.bold())
-                Text(NekoLanguage.text("Tap the icon to choose a nearby display or speaker."))
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                PhoneOutput().frame(width:60,height:60)
-            }.padding().presentationDetents([.height(248)]).presentationDragIndicator(.visible)
+            PhoneOutputSheet()
         }
         .fullScreenCover(item:provider) { request in
             if let video=ChannelVideo(request.url) {
@@ -244,12 +239,80 @@ private struct PhoneScreen: View {
     }
 }
 
+private struct PhoneOutputSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+
+    private let paper = Color(red:1, green:0.95, blue:0.88)
+    private let english = NekoLanguage.isEnglish
+
+    private var screen: some View {
+        Image("Logo").resizable().scaledToFit().frame(width:26,height:26)
+            .frame(width:58,height:35)
+            .background(Color("Ink"),in:RoundedRectangle(cornerRadius:5))
+            .overlay { RoundedRectangle(cornerRadius:5).stroke(paper,lineWidth:2.5) }
+            .overlay(alignment:.bottom) { Rectangle().fill(paper).frame(width:24,height:4).offset(y:6) }
+            .overlay(alignment:.topTrailing) {
+                ForEach(0..<2,id:\.self) { index in
+                    let size:CGFloat = index==0 ? 13:24
+                    Circle().trim(from:0.75,to:1).stroke(Color.neko,style:StrokeStyle(lineWidth:2.5,lineCap:.round))
+                        .frame(width:size,height:size).offset(x:size/2+1,y:-size/2)
+                        .opacity(visible || reduceMotion ? 1:0)
+                        .animation(reduceMotion ? nil:.easeOut(duration:0.26).delay(0.12 * Double(index+1)),value:visible)
+                }
+            }
+            .rotationEffect(.degrees(-6)).padding(.trailing,14)
+            .accessibilityHidden(true)
+    }
+    var body: some View {
+        ScrollView {
+            VStack(spacing:18) {
+                HStack(spacing:14) {
+                    if !textSize.isAccessibilitySize {screen}
+                    Text("AirPlay").font(.title.bold().italic()).fontWidth(.compressed)
+                        .textCase(.uppercase).foregroundStyle(paper).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength:0)
+                    Button {dismiss()} label:{
+                        Image(systemName:"xmark").font(.headline)
+                            .frame(width:44,height:44).background(.black.opacity(0.26),in:Circle())
+                    }.foregroundStyle(paper).accessibilityLabel(english ? "Close":"Cerrar")
+                }
+                .padding(.leading,22).padding(.trailing,14).padding(.top,24).padding(.bottom,14)
+                .background {
+                    Canvas { context,size in
+                        var dots=Path()
+                        for x in stride(from:0.0,to:size.width,by:6) {
+                            for y in stride(from:0.0,to:size.height,by:6) {
+                                dots.addEllipse(in:CGRect(x:x,y:y,width:2,height:2))
+                            }
+                        }
+                        context.fill(dots,with:.color(paper.opacity(0.12)))
+                    }.background(Color(red:0.17,green:0.14,blue:0.2))
+                }
+                // Keep the real system control visible and directly tappable.
+                PhoneOutput().frame(width:62,height:58)
+                    .background(Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:15))
+                Text(NekoLanguage.text("Tap the icon to choose a nearby display or speaker."))
+                    .font(.body.weight(.medium)).foregroundStyle(paper)
+                    .multilineTextAlignment(.center).frame(maxWidth:320).padding(.horizontal,24)
+            }.padding(.bottom,16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationBackground(Color("Ink"))
+        .presentationDetents(textSize.isAccessibilitySize ? [.large]:[.height(268),.large])
+        .presentationDragIndicator(.visible)
+        .onAppear {visible=true}
+    }
+}
+
 struct PhoneOutput:UIViewRepresentable {
     func makeUIView(context:Context) -> AVRoutePickerView {
         let view=AVRoutePickerView()
         view.prioritizesVideoDevices=true
         view.tintColor = .white
-        view.activeTintColor = UIColor(Color.neko)
+        view.activeTintColor = UIColor(red:0.44,green:0.92,blue:0.81,alpha:1)
         return view
     }
     func updateUIView(_ uiView:AVRoutePickerView,context:Context) {}
