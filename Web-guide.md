@@ -34,6 +34,10 @@ On Apple devices, visible first navigations attempt the registered Neko scheme. 
 
 ## Optional website analytics
 
+Use public links like `/?via=yt-duo#juntos` and `/en/?via=ig-mika#mika`. Choose one source from `yt`, `ig`, `tt`, `gh`, `dev`, `hn`, `rd`, `dc` or `community` and one topic from `duo`, `mika`, `sync`, `source` or `profile`. The site ignores duplicate, unknown or UTM-mixed codes. The only exception is the exact set of tags Instagram adds to `via=ig-profile` links (`utm_source=ig`, `utm_medium=social`, `utm_content=link_in_bio`). The analytics payload excludes these tags and click IDs. Never use personal identifiers or private invitation links for campaigns.
+
+After opt-in, filter GA4 traffic acquisition for `neko_launch` and compare source, medium and manual ad content for `page_view` and `download_click`. The site reads the current page's code without storing it or linking it to app telemetry. GA4 has its own session attribution rules. Clicks can repeat and do not prove installation.
+
 The app uses its own opt-in service and [private report](Insights.md). Website consent cannot enable it. Keep the operator report outside the web assets and release archives.
 
 The production build selects the Neko stream only for its exact HTTPS origin. Forks need their own GA4 property and public measurement ID. Disable enhanced measurement on the web stream. Consent and event configuration must run before tag initialization to prevent automatic page views with query strings. The stream receives a fixed page path without query, fragment or referring address. Do not place credentials or Measurement Protocol secrets in the site.

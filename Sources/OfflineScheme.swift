@@ -56,6 +56,34 @@ import Darwin
             return result
         }
     }
+    #if os(macOS)
+    func snapshotForTV(to destination:URL) async throws {
+        guard let source,source.type=="video/mp4",source.size<=8<<30 else{throw URLError(.cannotOpenFile)}
+        // APFS clones the already-open video without a second full copy.
+        let cloned=await Task.detached(priority:.userInitiated) {
+            fclonefileat(source.fd,AT_FDCWD,destination.path,0)==0
+        }.value
+        try Task.checkCancellation()
+        guard self.source===source else{throw CancellationError()}
+        if cloned {return}
+        let available=try destination.deletingLastPathComponent().resourceValues(forKeys:[.volumeAvailableCapacityKey])
+        guard Int64(available.volumeAvailableCapacity ?? 0)>source.size+(512<<20) else{throw CocoaError(.fileWriteOutOfSpace)}
+        let handle=try await Task.detached(priority:.userInitiated) {
+            let output=Darwin.open(destination.path,O_CREAT|O_EXCL|O_WRONLY|O_CLOEXEC|O_NOFOLLOW,0o600)
+            guard output>=0 else{throw URLError(.cannotCreateFile)}
+            return FileHandle(fileDescriptor:output,closeOnDealloc:true)
+        }.value
+        defer {try? handle.close()}
+        var offset:Int64=0
+        while offset<source.size {
+            try Task.checkCancellation()
+            guard self.source===source else{throw CancellationError()}
+            let block=try await source.read(offset:offset,count:Int(min(1<<20,source.size-offset)))
+            try await Task.detached(priority:.utility){try handle.write(contentsOf:block)}.value
+            offset+=Int64(block.count)
+        }
+    }
+    #endif
     func grant(_ file:URL)->URL? {
         revoke()
         guard let item=SourceFile(file),let url=URL(string:"\(Self.scheme)://video/\(UUID().uuidString.lowercased()).\(file.pathExtension.lowercased())") else{return nil}
@@ -74,7 +102,7 @@ import Darwin
         }
     }
 
-    static func interval(_ range:String?,size:Int64)->Range<Int64>? {
+    nonisolated static func interval(_ range:String?,size:Int64)->Range<Int64>? {
         guard size>0 else{return nil}
         guard let range else{return 0..<size}
         guard range.utf8.count<=64,range.lowercased().hasPrefix("bytes=") else{return nil}

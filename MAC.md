@@ -66,6 +66,8 @@ During playback, click the Cast icon or press **⌘⇧T**. You can also cast fro
 
 Click the two cats on Home to open **Friends & Watch Together**. In the player, the same control opens **Watch together** first. You can switch to **Friends** without closing the player.
 
+Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+
 ### Friends and shared lists
 
 - Your linked profile has a **10-character friend ID**. Click the ID to copy it or **My QR and link** to show the QR and copy the friend link. **Change my ID → Generate new ID** invalidates your old ID and its link. Existing friends, lists and requests remain.

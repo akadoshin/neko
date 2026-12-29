@@ -15,7 +15,7 @@ async function test(browser,engine){
     const request=route.request(),url=new URL(request.url())
     if(url.origin===origin){
       if(url.pathname==='/config.js')return route.fulfill({contentType:'text/javascript',body:'window.NEKO_SITE='+JSON.stringify(config)})
-      const file=path.join(web,url.pathname==='/'?'index.html':url.pathname)
+      const file=path.join(web,url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname)
       if(fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file})
       return route.fulfill({status:404})
     }
@@ -37,7 +37,7 @@ async function test(browser,engine){
   const deny=page.locator('[data-analytics=deny]')
   const settings=page.locator('[data-privacy]')
   const waitForPage=p=>p.waitForFunction(()=>window.dataLayer?.some(a=>a[1]==='page_view'))
-  const address=origin+'/?lang=es&user=private-query#private-fragment'
+  const address=origin+'/?lang=es&via=yt-duo&user=private-query#private-fragment'
   await page.goto(address,{referer:'https://private-referrer.example/private'})
   assert.equal(await allow.innerText(),'Aceptar')
   await page.locator('[data-lang=en]').click()
@@ -69,6 +69,10 @@ async function test(browser,engine){
   assert(commands.findIndex(a=>a[0]==='config')<commands.findIndex(a=>a[0]==='js'),
     'A stream with automatic initialization must receive privacy settings before the js event')
   assert.equal(params.page_referrer,'')
+  assert.equal(params.campaign_source,'youtube')
+  assert.equal(params.campaign_medium,'social')
+  assert.equal(params.campaign_name,'neko_launch')
+  assert.equal(params.campaign_content,'duo')
   assert.deepEqual((await events()).map(a=>a[1]),['page_view'])
   await page.evaluate(()=>{
     document.addEventListener('click',e=>e.preventDefault(),{capture:true})
@@ -79,6 +83,10 @@ async function test(browser,engine){
   const log=await events()
   assert.deepEqual(log.map(a=>a[1]),['page_view','download_click','gallery_open','install_guide_open','repository_click','support_click'])
   assert.equal(log[1][2].download_type,'mac')
+  for(const [,name,fields] of log){
+    assert.equal(fields.campaign_source,'youtube',name)
+    assert.equal(fields.campaign_content,'duo',name)
+  }
   assert.equal(log[1][2].page_location,origin+'/en/')
   assert(!/private-|\.zip|\?|#|github/.test(JSON.stringify(await actions())))
   await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()))
@@ -86,6 +94,7 @@ async function test(browser,engine){
   await second.goto(origin+'/proyecto.html?lang=es')
   await waitForPage(second)
   assert.equal(await second.evaluate(()=>window.dataLayer.find(a=>a[1]==='page_view')[2].page_location),origin+'/proyecto')
+  assert.equal(await second.evaluate(()=>window.dataLayer.find(a=>a[1]==='page_view')[2].campaign_name),undefined)
   await page.evaluate(()=>{document.cookie='neko_ga=1;path=/';document.cookie='neko_ga_12345ABCDE=2;path=/';document.cookie='other=3;path=/'})
   await settings.click()
   await deny.click()
@@ -111,6 +120,34 @@ async function test(browser,engine){
     assert(await settings.isHidden())
   }
   assert.equal(tagRequests,2)
+  config={website:origin,measurementId}
+  for(const [query,source,medium,topic] of [
+    ['via=tt-mika','tiktok','social','mika'],['via=ig-sync','instagram','social','sync'],
+    ['via=ig-profile','instagram','social','profile'],
+    ['via=ig-profile&utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=private-click','instagram','social','profile'],
+    ['utm_medium=social&utm_content=link_in_bio&via=ig-profile&utm_source=ig','instagram','social','profile'],
+    ['via=ig-profile&utm_source=ig&utm_medium=social&utm_content=link_in_bio&utm_campaign=private-campaign'],
+    ['via=ig-profile&utm_source=ig&utm_medium=social&utm_content=link_in_bio&utm_source=ig'],
+    ['via=ig-profile&utm_source=ig&utm_medium=social&utm_content=private-bio'],
+    ['via=yt-profile&utm_source=ig&utm_medium=social&utm_content=link_in_bio'],
+    ['via=ig-profile&utm_source=ig&utm_content=link_in_bio'],
+    ['via=dev-source','devto','referral','source'],['via=community-profile','community','referral','profile'],
+    ['via=yt-duo&via=ig-sync'],['via=tt-mika&utm_source=private-data'],
+    ['via=private-duo'],['via=ig-private'],['via=constructor-duo'],['via=gh-source%0A']
+  ]){
+    await page.goto(origin+'/?'+query)
+    await waitForPage(page)
+    const [[,,fields]]=await events()
+    assert.equal(fields.campaign_source,source,query)
+    assert.equal(fields.campaign_medium,medium,query)
+    assert.equal(fields.campaign_content,topic,query)
+    assert.equal(fields.campaign_name,source?'neko_launch':undefined,query)
+    assert(!/private-|via=|utm_|link_in_bio|fbclid|[?#]/.test(JSON.stringify(await actions())))
+  }
+  const beforeFriend=tagRequests
+  await page.goto(origin+'/?via=yt-duo#friend/PRIVATE123')
+  assert.equal(tagRequests,beforeFriend)
+  assert.deepEqual(await actions(),[])
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
   await context.close()

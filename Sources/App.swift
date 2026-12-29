@@ -62,10 +62,13 @@ import SwiftUI
         let language = NekoLanguage.resolve(languageChoice)
         Window("Neko", id:"neko") {
             Shell(b:b)
+                .safeAreaInset(edge:.bottom,spacing:0) {
+                    if tv.casting && !b.watching {TVNowPlaying(controller:tv,desk:b.desk)}
+                }
                 .environment(\.locale, Locale(identifier: language))
                 #if NEKO_UPDATES
                 .onAppear { updates.start() }
-                .onChange(of: b.watching || duo.active || b.presenting || b.wireless, initial: true) { _, busy in
+                .onChange(of: b.watching || duo.active || b.presenting || b.wireless || tv.casting, initial: true) { _, busy in
                     updates.setBusy(busy)
                 }
                 #endif
@@ -94,17 +97,17 @@ import SwiftUI
                 Button(NekoLanguage.text("Download current video", language:language)){b.command("download")}
                     .keyboardShortcut("s",modifiers:[.command,.option]).disabled(!b.watching)
                 Divider()
-                Button(b.presenting || b.wireless ? NekoLanguage.text("Playback controls", language:language):NekoLanguage.text("Cast to another screen", language:language)){b.command("cast")}
-                    .keyboardShortcut("t",modifiers:[.command,.shift]).disabled(!b.watching)
-                if b.presenting {
+                Button(b.presenting || b.wireless || tv.casting ? NekoLanguage.text("Playback controls", language:language):NekoLanguage.text("Cast to another screen", language:language)){b.command("cast")}
+                    .keyboardShortcut("t",modifiers:[.command,.shift]).disabled(!b.watching && !tv.casting)
+                if b.presenting || tv.casting {
                     Button(NekoLanguage.text("Return to Mac", language:language)){tv.restore()}
                         .keyboardShortcut("t",modifiers:[.command,.option])
                 }
                 Button(b.mini ? NekoLanguage.text("Return to normal window", language:language) : NekoLanguage.text("Mini player", language:language)) { b.command("mini") }
                     .keyboardShortcut("m", modifiers:[.command,.shift]).disabled(!b.watching)
-                Button(NekoLanguage.text("Play or pause", language:language)) { b.command("toggle") }.disabled(!b.watching)
-                Button(NekoLanguage.text("Back 10 s", language:language)) { b.command("rewind") }.disabled(!b.watching)
-                Button(NekoLanguage.text("Forward 10 s", language:language)) { b.command("forward") }.disabled(!b.watching)
+                Button(NekoLanguage.text("Play or pause", language:language)) { b.command("toggle") }.disabled(!b.watching && !tv.casting)
+                Button(NekoLanguage.text("Back 10 s", language:language)) { b.command("rewind") }.disabled(!b.watching && !tv.casting)
+                Button(NekoLanguage.text("Forward 10 s", language:language)) { b.command("forward") }.disabled(!b.watching && !tv.casting)
                 Divider()
                 SleepOptions(b:b,desk:b.desk)
                 Divider()

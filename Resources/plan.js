@@ -114,7 +114,34 @@
         })
       }
     }
-    return {canRetry,preferOther,take,created}
+    // Read the verified episode pool without consuming the player's failover order.
+    async function tvLinks(track,signal,activeURL){
+      if(!track||!last||signal.aborted)return []
+      const until=Date.now()+5500
+      const links=()=>{
+        const current=new Set(activeURL?[activeURL]:[])
+        const choices=[]
+        for(const ep of ready){
+          if(!ep.embeds?.[track])continue
+          for(const link of NekoRouting.entries(ep.source,track,ep.embeds[track])){
+            if(!NekoRouting.preferredHost(link.host)||current.has(link.url)||nekoRoutes.rejected(link.key,ep))continue
+            current.add(link.url)
+            choices.push({...link,series:ep.slug,native:true})
+          }
+        }
+        return choices.length?nekoRoutes.automatic(choices,item).slice(0,2):[]
+      }
+      while(pending&&!signal.aborted&&Date.now()<until&&!links().length){
+        await new Promise(resolve=>{
+          const wake=()=>{clearTimeout(timer);waiting.delete(wake);signal.removeEventListener('abort',wake);resolve()}
+          const timer=setTimeout(wake,Math.max(1,until-Date.now()))
+          waiting.add(wake)
+          signal.addEventListener('abort',wake,{once:true})
+        })
+      }
+      return signal.aborted?[]:links()
+    }
+    return {canRetry,preferOther,take,created,tvLinks}
   }
   function remove(key){
     const entry=cache.get(key)

@@ -43,6 +43,25 @@ function setup(catalog={}){
   return {scope,plan:scope.NekoPlan,stats,router:scope.NekoRouting,measure,advance,alarms,network:scope.navigator}
 }
 
+test('TV considers only matched episodes and audio tracks without consuming the playback fallback',async()=>{
+  let publish
+  const {plan,advance}=setup({backups:()=>new Promise(resolve=>{publish=resolve})})
+  const p=plan.open(jk)
+  const selection=p.take()
+  await advance(1000)
+  const primary=await selection
+  const controller=new AbortController()
+  const candidates=p.tvLinks('SUB',controller.signal)
+  publish([dub,sub,{...sub,number:'2'}])
+  const links=await candidates
+  assert.equal(primary.source,'jk')
+  assert.deepEqual(Array.from(links,x=>x.host),[hostB])
+  assert.equal((await p.tvLinks('LAT',controller.signal)).length,0)
+  controller.abort()
+  assert.equal((await p.tvLinks('SUB',controller.signal)).length,0)
+  assert.equal((await p.take('SUB')).source,'tio')
+})
+
 test('Quality gets more startup time than Smoothness without blocking ready episodes',async()=>{
   for(const [priority,grace] of [['smooth',110],['auto',480],['quality',950]]){
     const {plan,stats,advance,alarms}=setup({backups:pending})

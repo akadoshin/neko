@@ -1,6 +1,69 @@
 import XCTest
 
 final class PhoneNavigationTests: XCTestCase {
+    #if targetEnvironment(simulator)
+    @MainActor func testSparks() throws {
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-NekoUpdates.disabled", "YES", "-NekoLanguage", "es"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 25))
+        func tap(_ name: String) {
+            let control = web.buttons[name].firstMatch
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 12), name)
+            // Send a sustained touch across multiple display frames. Verify
+            // each transition before interacting with the next web control.
+            control.press(forDuration: 0.15)
+        }
+        func capture(_ name: String) {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        let skip = web.buttons["Omitir"].firstMatch
+        if skip.waitForExistence(timeout: 7) {
+            XCTAssertTrue(skip.wait(for: \.isHittable, toEqual: true, timeout: 12))
+            // The launch curtain can cover the web view during a cold start.
+            skip.tap()
+            if !skip.waitForNonExistence(timeout: 3), skip.isHittable {
+                skip.tap()
+            }
+            XCTAssertTrue(skip.waitForNonExistence(timeout: 8))
+        }
+        tap("Amigos y Ver juntos")
+        let rooms = web.switches["Ver juntos"].firstMatch
+        XCTAssertTrue(rooms.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        rooms.press(forDuration: 0.15)
+        XCTAssertTrue(web.buttons["Elegir qué ver"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rooms.value as? String, "1")
+        capture("Sparks navigation")
+        tap("Elegir qué ver")
+        tap("Flechazo")
+        let pass = web.buttons["Paso"].firstMatch
+        XCTAssertTrue(pass.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        capture("Sparks portrait")
+        let start = web.coordinate(withNormalizedOffset: CGVector(dx: 0.73, dy: 0.4))
+        let end = web.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.4))
+        start.press(forDuration: 0.06, thenDragTo: end)
+        let undo = web.buttons["Deshacer"].firstMatch
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        undo.press(forDuration: 0.15)
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: false, timeout: 6))
+        device.orientation = .landscapeLeft
+        XCTAssertTrue(pass.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        capture("Sparks landscape")
+        tap("Sobre este título")
+        tap("Volver a la carta")
+        tap("Elegir")
+        XCTAssertTrue(web.buttons["Crear sala privada"].firstMatch.waitForExistence(timeout: 10))
+    }
+    #endif
+
     @MainActor func testNavigationAndRotation() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("El recorrido automático usa un perfil de prueba en el simulador.")

@@ -150,15 +150,20 @@ test('The wall clock bounds playback at different speeds and a flush does not du
 
 // Run the production room coordinator and progress recorder together. Only the
 // platform bridge, player clock and confirmation surface are supplied here.
-function device(history=[]){
+function device(history=[],guestChoice='save'){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const state={remember:true,history}
   let api,wall=0,holding=false,playing={...item,next:'4',poster:'private.jpg',url:'private.mp4'}
   const out=[],listeners={}
   const runtime={
     document:{addEventListener(name,fn){listeners[name]=fn},body:{classList:{toggle(){}},append(){}},createElement(){
-      return {children:[],setAttribute(){},append(...rows){this.children.push(...rows)},
-        close(value){this.returnValue=value;this.onclose()},remove(){},showModal(){this.children.find(n=>n?.onclick).onclick()}}
+      return {children:[],setAttribute(){},addEventListener(){},append(...rows){this.children.push(...rows)},
+        close(value){this.returnValue=value;this.onclose()},remove(){},showModal(){
+          const [header,,choices]=this.children
+          assert.equal(header.children.find(n=>n?.autofocus)?.id,'nt-question')
+          if(guestChoice==='cancel')header.children.find(n=>n?.onclick).onclick()
+          else choices.children[guestChoice==='save'?0:1].onclick()
+        }}
     }},
     window:{addEventListener(){},webkit:{messageHandlers:{nekoAccount:{postMessage:async message=>{
       out.push(message.body)
@@ -242,6 +247,16 @@ test('Local guest consent saves the guest even if the host opted out and leaves 
   assert.equal(d.state.history.length,0)
   assert.ok(!JSON.stringify(stores).includes('private.'))
 })
+for(const decision of ['cancel','visit']){
+  test('Local guests leave no saved progress on '+decision,async()=>{
+    const d=device([],decision)
+    await d.api.sofa(item,'guest')
+    d.pulse(5);d.pulse(6);d.pulse(7,{paused:true})
+    d.room.stop()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert(!d.out.some(r=>r.op==='localStore'))
+  })
+}
 test('A rewind after the credits can resume inside observed footage but not at an unobserved cursor',()=>{
   const v=viewer()
   const row=receipt('pair',[[40,52],[95,100]])

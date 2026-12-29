@@ -17,6 +17,36 @@ struct Rules: Decodable {
         try JSONDecoder().decode(Rules.self, from: Data(Assets.read("filters.json").utf8))
     }
 
+    // WebKit filters also cover media playlists, segment requests and ad
+    // decisions fetched with XHR. Limit path checks to the URL before the
+    // query so a signed episode URL may contain any embedded return URL.
+    private static let adFilters: [String] = {
+        let authority = "^https?://"
+        let path = authority + "[^/?#]+/([^?#]*/)?"
+        let hosts = ["ads", "adserver", "adservice", "admedia", "adserver-video", "video-ads"]
+        let markers = ["ads", "adverts?", "advertisements?", "ads?[-_]?video", "ads?[-_]?media",
+                       "ads?[-_]?break", "ads?[-_]?slot",
+                       "video[-_]?ads?", "pre[-_]?roll", "mid[-_]?roll", "post[-_]?roll",
+                       "vast", "vmap", "publicidad", "anuncios?"]
+        let files = ["mp4", "m4v", "mov", "webm", "m3u8?", "mpd", "m4s", "ts"]
+        return hosts.map { authority + "([^/?#]+[.])?" + $0 + "[0-9]*[.]" }
+            + markers.map { path + $0 + "([._-][0-9]+[ps]?)*([./?#].*)?$" }
+            + files.map { path + "ads?[0-9]*([._-][0-9]+[ps]?)*[.]" + $0 + "([?#].*)?$" }
+    }()
+
+    // A document can change destinations after an HTTP redirect. Check both
+    // the requested and final URLs, including percent-encoded path components.
+    private static let framePattern = try? NSRegularExpression(
+        pattern:adFilters.joined(separator:"|"), options:.caseInsensitive)
+    func blocksFrame(_ url: URL) -> Bool {
+        guard let scheme=url.scheme?.lowercased(), ["https","http"].contains(scheme) else { return false }
+        guard let raw=url.host, url.user==nil, url.password==nil else { return true }
+        let host=raw.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"."))
+        if dominiosBloqueados.contains(where:{host==$0 || host.hasSuffix("."+$0)}) { return true }
+        let value=scheme+"://"+host+url.path(percentEncoded:false)+"?"
+        return Self.framePattern?.firstMatch(in:value,range:NSRange(value.startIndex...,in:value)) != nil
+    }
+
     func encoded(strict: Bool) throws -> String {
         typealias Rule = [String: Any]
         var list = [Rule]()
@@ -37,7 +67,12 @@ struct Rules: Decodable {
         }
         list.append(["trigger": ["url-filter": "^https://([^/]+[.])?jkanime[.]net/.*comentario"], "action": ["type": "block"]])
         for domain in dominiosBloqueados {
-            let pattern = "^https?://([^/]+[.])?" + domain.replacingOccurrences(of: ".", with: "[.]") + "[:/]"
+            let pattern = "^https?://([^/]+[.])?" + domain.replacingOccurrences(of: ".", with: "[.]") + "[.]?[:/]"
+            list.append(["trigger": ["url-filter": pattern], "action": ["type": "block"]])
+        }
+        // Keep these after the script allowlist in both modes. A permitted
+        // player host can also serve its own pre-roll and mid-roll inventory.
+        for pattern in Self.adFilters {
             list.append(["trigger": ["url-filter": pattern], "action": ["type": "block"]])
         }
         list.append(["trigger": ["url-filter": ".*"], "action": ["type": "css-display-none", "selector": ocultar.joined(separator: ", ")]])

@@ -47,6 +47,39 @@ async function testBuffer(){
     await ready('B')
     assert(v.paused,'Sample still audible')
   })
+  await test('An opaque replacement cannot finish a real episode, alter progress or win a download',async()=>{
+    const progress=[],downloads=[]
+    run({},{autoplay:true,info:{runtime:'24 min',next:'4'},report:at=>progress.push(at),
+      download:r=>downloads.push(r),airVideo:v=>Object.defineProperty(v,'currentSrc',{
+        value:'https://cdn.invalid/episode.mp4',writable:true})})
+    await ready('A')
+    const v=media()
+    v.currentTime=462
+    v.dispatchEvent(new Event('timeupdate'))
+    v.currentSrc='https://cdn.invalid/other-file.mp4'
+    v.currentTime=3
+    v.ended=true
+    window.dispatchEvent(new Event('neko-download'))
+    v.dispatchEvent(new Event('ended'))
+    await ready('B')
+    assert(v.paused&&v.muted&&!config.dest&&!progress.includes(3)&&!downloads.some(r=>r.url),'Unverified resource was used')
+    assert(media().currentTime===462&&clicks.join()==='B','Recovery lost the last verified position')
+  })
+  await test('Startup waits for duration even if an embedded video starts early',async()=>{
+    const plays=[]
+    run({},{stuck:'A',airVideo:v=>v.addEventListener('play',()=>plays.push(v.duration))})
+    await ensure(()=>!!media(),'No initial candidate')
+    const v=media()
+    v.duration=NaN
+    v.dispatchEvent(new Event('playing'))
+    await delay(190)
+    assert(!plays.length&&v.muted&&mode()==='loading'&&!q('.np-episode').hasAttribute('data-verified'),'Premature playback')
+    v.readyState=1
+    v.duration=30
+    v.dispatchEvent(new Event('loadedmetadata'))
+    await ready('B')
+    assert(plays.join()==='1410'&&v.paused,'Short advertisement started')
+  })
   await test('Coalesce six unbuffered seeks at the latest point',async()=>{
     run();await ready('A')
     const v=media()

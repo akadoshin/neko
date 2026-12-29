@@ -20,6 +20,16 @@
   }
   const $ = (s, root = document) => root.querySelector(s)
   const all = (s, root = document) => [...root.querySelectorAll(s)]
+  const sceneChoices = all('.handoff-options [data-scene]')
+  for (const button of sceneChoices) {
+    button.addEventListener('click',()=>{
+      for (const item of sceneChoices) {
+        item.setAttribute('aria-pressed',String(item===button))
+        document.getElementById(item.getAttribute('aria-controls')).hidden=item!==button
+      }
+      $('.handoff-art').dataset.device=button.dataset.scene
+    })
+  }
   const storageKey = 'neko.site.language'
   const valid = code => code === 'en' || code === 'es'
   const routeLocale = document.documentElement.dataset.siteLang

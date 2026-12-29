@@ -6,7 +6,7 @@ const script=new vm.Script(fs.readFileSync(require.resolve('../../Resources/remo
 const origin='https://jkanime.net',nonce='dad9fb3b-7610-42ac-bc48-feede4f4d012'
 const address='https://media.invalid/p.mp4?expires=231'
 
-function fixture(){
+function fixture({gate=true}={}){
   let receive,restricted=false
   const messages=[],events={},checks=new Set()
   const parent={postMessage(data,to){
@@ -32,6 +32,7 @@ function fixture(){
     head:{append(){}}
   }
   const scope={window:{name:''},parent,top:parent,document,HTMLVideoElement:Video,URL,
+    NekoFrameGate:gate?{allow:()=>true,allowed:()=>true,revoke(){}}:undefined,
     nekoHosts:['fixture.invalid'],location:{hostname:'fixture.invalid',protocol:'https:'},
     setInterval(){return 1},clearInterval(){},performance:{now:()=>400},
     setTimeout(fn){checks.add(fn);return fn},clearTimeout(fn){checks.delete(fn)},
@@ -64,12 +65,44 @@ test('Viewers respond only to active origins, parents, generations and requests'
   f.ask()
   assert.equal(f.messages.filter(m=>m.type==='download').length,1)
 })
+test('Visibility requires a gate and the same measured resource throughout approval',()=>{
+  for(const scenario of ['no gate','new resource','pending source','no metadata','new object']){
+    const f=fixture({gate:scenario!=='no gate'})
+    if(scenario==='no metadata')f.video.readyState=0
+    f.cmd('hello')
+    if(scenario==='new resource')f.video.currentSrc='https://media.invalid/other.mp4'
+    if(scenario==='pending source')f.video.getAttribute=key=>key==='src'?'other.mp4':''
+    if(scenario==='new object')f.video.srcObject={}
+    f.events.canplay({target:f.video})
+    f.cmd('skin','video{}')
+    f.cmd('muted',false)
+    f.ask()
+    assert.equal(f.messages.at(-1).type,'error',scenario)
+    assert.equal(f.messages.some(m=>m.type==='screened'||m.type==='download'),false,scenario)
+    assert.equal(f.video.muted,true)
+    assert.equal(f.video.paused,true)
+  }
+})
 test('Preloaded viewers withhold links even on request',()=>{
   const f=fixture()
   f.cmd('prepare',5)
   f.cmd('skin','video{}')
   f.ask()
+  f.cmd('tvSource',nonce)
   assert.ok(f.messages.every(m=>m.type!=='download'&&m.url===undefined))
+})
+test('A TV-specific standby checks output permissions and returns the measured runtime',()=>{
+  for(const disabled of [false,true]){
+    const f=fixture()
+    f.video.disableRemotePlayback=disabled
+    f.cmd('prepareTV',0)
+    f.cmd('tvSource',nonce)
+    const result=f.messages.at(-1)
+    assert.equal(result.type,'tvSource')
+    assert.equal(result.duration,1200)
+    assert.equal(result.reason,disabled?'protected':'direct')
+    assert.equal(result.url,disabled?'':address)
+  }
 })
 test('Viewer rejections omit video addresses and metadata',()=>{
   for (const [reason,configure] of [
@@ -168,7 +201,7 @@ test('Resource changes on the same tag trigger validation before completion or d
   f.events.ended({target:f.video})
   f.ask()
   f.check()
-  assert.deepEqual(f.messages.map(m=>m.type),['connected','timeupdate','error'])
+  assert.deepEqual(f.messages.map(m=>m.type),['connected','timeupdate','screened','error'])
   assert.equal(f.messages.some(m=>m.url),false)
 })
 test('Seeks preserve disjoint ranges and discard stale commands without repeating frames',()=>{
@@ -222,4 +255,31 @@ test('Seeks during reload retain the latest destination until metadata arrives',
   assert.equal(f.video.currentTime,24)
   f.events.seeked({target:f.video})
   assert.equal(f.messages.at(-1).seekId,2)
+})
+
+test('TV handoff uses a dedicated capability for the current HTTPS media edge',()=>{
+  const f=fixture()
+  f.activate()
+  function request(){
+    f.cmd('tvSource',nonce)
+    const result=f.messages.at(-1)
+    assert.equal(result.type,'tvSource')
+    assert.equal(result.nonce,nonce)
+    return result
+  }
+  f.video.currentSrc='https://a3.mp4upload.com:183/watch/episode.mp4'
+  assert.equal(request().reason,'direct')
+  assert.equal(f.ask().reason,'format')
+  for(const url of ['file:///clip.mp4','https://edge.mp4upload.com.invalid:183/file.mp4',
+    'https://edge.mp4upload.com:183/file.m3u8','https://localhost:183/file.mp4',
+    'https://edge.mp4upload.com:184/file.mp4']){
+    f.video.currentSrc=url
+    assert.equal(request().reason,'format')
+  }
+  f.video.currentSrc=address
+  f.video.disableRemotePlayback=true
+  assert.equal(request().reason,'protected')
+  f.video.disableRemotePlayback=false
+  f.deny()
+  assert.equal(request().reason,'protected')
 })

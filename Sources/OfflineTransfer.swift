@@ -49,7 +49,7 @@ private enum TransferFailure: LocalizedError {
         }
     }
 
-    nonisolated static func allowed(_ url:URL)->Bool {
+    nonisolated static func allowed(_ url:URL, forTV:Bool=false)->Bool {
         guard url.absoluteString.utf8.count<=8192,
               let parts=URLComponents(url:url,resolvingAgainstBaseURL:false),
               let host=parts.percentEncodedHost?.lowercased(),host.utf8.count<=253,
@@ -62,7 +62,9 @@ private enum TransferFailure: LocalizedError {
         #if CHECKS
         if host=="127.0.0.1",parts.scheme=="http",let port=parts.port,(1024...65535).contains(port){return true}
         #endif
-        guard parts.scheme?.lowercased()=="https",parts.port==nil || parts.port==443 else{return false}
+        // MP4Upload serves media from its TLS edge on a separate port.
+        let edge=forTV && parts.port==183 && host.hasSuffix(".mp4upload.com") && parts.path.lowercased().hasSuffix(".mp4")
+        guard parts.scheme?.lowercased()=="https",parts.port==nil || parts.port==443 || edge else{return false}
         let labels=host.split(separator:".",omittingEmptySubsequences:false)
         let reserved:Set<String>=["localhost","local","localdomain","home","corp","lan","internal","onion","test","example","invalid","arpa","alt","intranet"]
         guard labels.count>=2,let suffix=labels.last,suffix.count>1,suffix.first?.isLetter==true,
@@ -127,7 +129,7 @@ private enum TransferFailure: LocalizedError {
         guard metadata,media else{throw TransferFailure.format}
     }
 
-    func start(_ url:URL,to destination:URL) {
+    func start(_ url:URL,to destination:URL,forTV:Bool=false) {
         cancel()
         duration=0
         let token=identity
@@ -146,7 +148,7 @@ private enum TransferFailure: LocalizedError {
                 else {self.finish(result)}
             }
         }
-        job.start(url)
+        job.start(url,forTV:forTV)
     }
     private func finish(_ result:Result<Double,Error>) {
         guard let job=worker else{return}
@@ -185,7 +187,7 @@ private enum TransferFailure: LocalizedError {
 
 // Resolve off the main actor. Connect the socket to the verified public
 // address and let TLS validate the original hostname.
-private enum PublicOrigin {
+enum PublicOrigin {
     static func endpoints(_ name:String)->[NWEndpoint.Host] {
         #if CHECKS
         if name=="127.0.0.1" {return [.ipv4(.loopback)]}
@@ -260,9 +262,9 @@ private final class FileReceiver:@unchecked Sendable {
         self.destination=destination
         temporary=destination.deletingLastPathComponent().appendingPathComponent(".neko-\(UUID().uuidString).\(destination.pathExtension)")
     }
-    func start(_ url:URL){
+    func start(_ url:URL,forTV:Bool){
         io.async { [self] in
-            guard OfflineTransfer.allowed(url),let host=url.host?.lowercased(),
+            guard OfflineTransfer.allowed(url,forTV:forTV),let host=url.host?.lowercased(),
                   let parts=URLComponents(url:url,resolvingAgainstBaseURL:false),
                   let port=NWEndpoint.Port(rawValue:UInt16(url.port ?? 443)) else{end(.address);return}
             guard destination.isFileURL,["mp4","mov","m4v"].contains(destination.pathExtension.lowercased()),

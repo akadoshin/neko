@@ -54,14 +54,17 @@ cp "$root"/project.yml .
 xcodegen generate
 xcodebuild -project NekoCross.xcodeproj -scheme NekoCross -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$tmp/derived" build >ios.log 2>&1 & phone=$!
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D CHECKS -D ACCOUNT_CHECKS -D SOCIAL_CHECKS App/*.swift "$root"/Mac.swift -o mac >mac.log 2>&1 & mac=$!
-input=(-f lavfi -i 'testsrc2=size=480x270:rate=24:duration=85')
+# The player screens unclassified short media before attaching a stream.
+# Use a full-length fixture and keep the production duration guard intact.
+duration=150
+input=(-f lavfi -i "testsrc2=size=480x270:rate=24:duration=$duration")
 if [[ -n "${NEKO_CROSS_VIDEO:-}" ]];then
   [[ "$NEKO_CROSS_VIDEO" == /* && -f "$NEKO_CROSS_VIDEO" ]] || { echo 'Expected an absolute video file path';exit 1; }
   input=(-stream_loop -1 -i "$NEKO_CROSS_VIDEO")
 fi
-ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i 'anullsrc=r=48000:cl=stereo:d=85' \
+ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i "anullsrc=r=48000:cl=stereo:d=$duration" \
   -map 0:v:0 -map 1:a:0 -vf 'scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2,fps=24' \
-  -t 85 -c:a aac -b:a 96k \
+  -t "$duration" -c:a aac -b:a 96k \
   -c:v libx264 -profile:v main -b:v 650k -minrate 650k -maxrate 650k -bufsize 1300k \
   -x264-params nal-hrd=cbr:force-cfr=1 -preset veryfast -pix_fmt yuv420p -g 24 -movflags +faststart video.mp4
 cd "$root/../../Deploy"

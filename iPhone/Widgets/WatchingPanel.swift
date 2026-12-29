@@ -9,6 +9,12 @@ private struct Track:View {
         Group {
             if context.isStale {
                 Text(NekoLanguage.text("Return to Neko", language: context.attributes.language)).font(.caption.bold())
+            } else if state.waiting && !state.paused {
+                HStack(spacing:6) {
+                    ProgressView(value:state.fraction)
+                    Text(NekoLanguage.text("Preparing playback…", language:context.attributes.language))
+                        .font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                }
             } else if state.playing {
                 ProgressView(timerInterval:state.clock,countsDown:false).labelsHidden()
             } else {
@@ -81,7 +87,7 @@ struct WatchPanel:Widget {
                     Text(timerInterval:context.state.clock,countsDown:true)
                         .font(.caption2.bold()).monospacedDigit().frame(width:45)
                 } else {
-                    Image(systemName:context.isStale ? "moon.fill" : "pause.fill").foregroundStyle(Color.neko)
+                    Image(systemName:context.isStale ? "moon.fill" : context.state.paused ? "pause.fill":"hourglass").foregroundStyle(Color.neko)
                 }
             } minimal: {Cat(size:18)}
             .widgetURL(PocketLink.playing.url)

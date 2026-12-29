@@ -104,6 +104,7 @@ async function setup(browser,id,phone=false,slow=false){
   const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1160,height:730},hasTouch:phone,reducedMotion:'reduce'})
   page.setDefaultTimeout(network?20000:8500)
   page.on('pageerror',e=>{console.error(e);failures.push(e.message)})
+  for(const script of ['guard','remote'])await page.addInitScript({content:read('Resources/'+script+'.js')})
   if(mediaServer)await page.goto(mediaServer.url)
   else await page.route('**/*',route=>route.abort())
   await page.exposeFunction('sendSocial',fields=>send(id,fields))
@@ -111,6 +112,9 @@ async function setup(browser,id,phone=false,slow=false){
   const styles=['Resources/app.css','Resources/player.css','Resources/watch.css']
   if(phone)styles.push('iPhone/Web/phone.css','iPhone/Web/videoMobile.css')
   for(const css of styles)await page.addStyleTag({content:read(css)})
+  const display=fs.readFileSync(path.resolve(__dirname,'../Web/assets/barlow.woff2')).toString('base64')
+  await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
+  await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
   const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
@@ -121,6 +125,9 @@ async function setup(browser,id,phone=false,slow=false){
     globalThis.nekoSession='test'
     globalThis.profileBook={active:name}
     globalThis.sessionItem={title:'Moonlight',number:'3',source:'jk',slug:'night'}
+    // The real video fixture is a 75-second short. Publish its runtime so
+    // playback validation can distinguish it from an unlabelled preview.
+    if(real)sessionItem.runtime='1 min'
     globalThis.messages=[]
     globalThis.videos=0
     globalThis.notices=[]
@@ -205,12 +212,34 @@ const run=async()=>{
       assert.deepEqual(failures,[])
       return
     }
+    // Stress a long invitation without making a real request. Deferring it
+    // must not dismiss the later invitation from the connected test profile.
+    for(const [width,height] of [[320,568],[568,320]]){
+      await b.setViewportSize({width,height})
+      await b.evaluate(room=>watch.inbox({invites:[{mode:'sofa',name:'A'.repeat(30),room,
+        item:{...sessionItem,title:'Moonlight'.repeat(17)}}]}),'sample-'+width)
+      await b.click('.njw-invite button:first-of-type')
+      assert(await b.evaluate(()=>{
+        const dialog=document.querySelector('.njw-prompt')
+        return dialog.scrollWidth<=dialog.clientWidth+1&&dialog.scrollTop===0&&document.activeElement.id==='njw-heading'
+      }),'The heading of a long invitation must remain visible at '+width)
+      await b.click('.njw-choices button:last-child')
+      assert(!await b.isVisible('.njw-invite'))
+    }
+    await b.setViewportSize({width:390,height:844})
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
     await snap(a,'create-room')
     await accept(a)
     await b.evaluate(()=>readInbox())
+    await snap(b,'invite')
     await b.click('.njw-invite button:first-of-type')
     await snap(b,'join-room')
+    assert(!await b.isVisible('.njw-invite'))
+    assert(await b.evaluate(()=>document.activeElement.matches('#njw-heading')))
+    assert.equal(await b.locator('.njw-choices button[title]').count(),0)
+    await b.keyboard.press('Escape')
+    await b.waitForSelector('.njw-invite')
+    await b.click('.njw-invite button:first-of-type')
     await b.click('.njw-choices button:nth-child(3)')
     await a.waitForFunction(()=>!watch.active())
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
@@ -263,6 +292,16 @@ const run=async()=>{
     await a.keyboard.press('Enter')
     await a.waitForSelector('.njw-wide')
     await snap(a,'sofa-mac')
+    const right=(await a.locator('.njw-dock').boundingBox()).x
+    await a.click('.njw-swap')
+    assert((await a.locator('.njw-dock').boundingBox()).x<right)
+    await a.click('.njw-swap')
+    assert.equal((await a.locator('.njw-dock').boundingBox()).x,right)
+    await a.focus('.njw-form input')
+    await a.keyboard.press('Escape')
+    assert(await a.evaluate(()=>document.activeElement.matches('.njw-chat[aria-expanded=false]')))
+    await a.keyboard.press('Enter')
+    await a.waitForSelector('.njw-wide')
     await a.evaluate(()=>setMini(true))
     await a.setViewportSize({width:360,height:202})
     await snap(a,'mini')
@@ -328,7 +367,10 @@ const run=async()=>{
     await b.locator('.njw-range input').nth(1).fill('0:77')
     await b.click('.njw-choices button:first-child')
     assert(await b.locator('.njw-warning').isVisible())
+    assert(await b.evaluate(()=>document.activeElement.matches('.njw-range input[aria-invalid=true]')))
+    await snap(b,'review-error')
     await b.locator('.njw-range input').nth(1).fill('0:39')
+    assert.equal(await b.locator('.njw-range input[aria-invalid]').count(),0)
     await confirm(b)
     assert.equal(await b.evaluate(()=>testState.history.find(r=>r.number==='4')?.seconds),39)
     await b.evaluate(async()=>watch.undo((await sendSocial({op:'state'})).watch.recent[0]))

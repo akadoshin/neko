@@ -23,8 +23,8 @@
     n.append(...children.filter(Boolean))
     return n
   }
-  function labelOnly(n,title){
-    n.title=title
+  function labelOnly(n,title,hint=true){
+    if(hint)n.title=title
     n.setAttribute('aria-label',title)
     return n
   }
@@ -119,7 +119,7 @@
       b.type='button'
       if(glyph)b.append(icon(glyph,19))
       if(visible&&title)b.append(node('span','',title))
-      if(title)labelOnly(b,title)
+      if(title)labelOnly(b,title,!visible)
       b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();action(e)})
       return b
     }
@@ -144,6 +144,12 @@
     const info=(title,sub)=>div('info',node('strong','',title),sub&&node('small','',sub))
     const strip=(...buttons)=>div('buttons',...buttons)
     const empty=(glyph,title,sub)=>div('empty',glyph.startsWith('duo')?illustration(null,glyph):icon(glyph,44),node('strong','',title),sub&&desc(sub))
+    const actionRow=(label,glyph,action,detail='')=>{
+      const row=button('',glyph,action,'option')
+      row.append(info(label,detail),icon('right',17))
+      labelOnly(row,label,false)
+      return row
+    }
     const avatarRow=(person,sub)=>div('line',portrait(person),info(person.name,sub))
     function cover(item){
       const box=div('poster',icon('mascot',26))
@@ -175,6 +181,15 @@
       .filter(x=>x&&safe(x.item)).sort((a,b)=>(b.at||0)-(a.at||0))[0]
     const who=id=>contact(id)?.name||tr('Otro perfil','Another profile')
     const active=()=>!!root?.open
+    const live=globalThis.NekoPresence?.({api,tr,icon,portrait,cover,safe,metadata,part,contact,
+      getData:()=>data,request,work,message,errorText:r=>errorText(r),back,close,openVisibility:()=>go({tab:'visibility'}),
+      openAudience:()=>go({tab:'audience'}),friendName,
+      valid:id=>active()&&frame.tab===id,repaint:liveChanged})
+    function liveChanged(){
+      refreshBadge()
+      renderHome()
+      if(active()&&['people','inbox','rooms','pair'].includes(frame?.tab))paint(true)
+    }
     function message(value,bad=false){
       if(!active()){api.notice(value);return}
       status.classList.toggle('nsx-error',bad)
@@ -210,11 +225,19 @@
     }
     function apply(next){
       if(!Array.isArray(next?.contacts))return
-      data={...inactive(),...next}
+      const changed=loaded&&next.version!==data.version
+      // Only the expiring directory owns live titles, tokens and requests.
+      const {presence,...snapshot}=next
+      data={...inactive(),...snapshot}
       loaded=true
       fault=''
+      live?.expire()
       const ids=new Set(data.contacts.map(p=>p.id))
-      for(const id of lists.keys())if(!ids.has(id))lists.delete(id)
+      // Keep only the list used by the open flow across a version change.
+      // Old actions must not remain clickable while a new list loads.
+      for(const id of lists.keys()){
+        if(!ids.has(id)||changed&&id!==frame?.peer&&!stack.some(page=>page.peer===id))lists.delete(id)
+      }
       api.verifyPeer?.(data.contacts)
       api.watch()?.inbox?.(data.watch||{},data)
       refreshBadge()
@@ -222,12 +245,14 @@
     }
     function pollLater(){
       clearTimeout(pollTimer)
-      if(started&&!document.hidden&&!api.isLocked?.())pollTimer=setTimeout(()=>refresh(false),active()?5500:16000)
+      if(started&&!document.hidden&&!api.isLocked?.())pollTimer=setTimeout(()=>refresh(false),active()||live?.awaitingInvite()?5500:16000)
     }
     async function refresh(force=true){
       const id=scope
       clearTimeout(pollTimer)
       if(api.isLocked?.()){
+        live?.reset()
+        refreshBadge();renderHome()
         if(active())paint(true)
         return
       }
@@ -239,9 +264,11 @@
       if(waiting){pollLater();return}
       const page=view
       const previous=loaded,previousCode=data.me?.friendCode
-      const response=await request({op:'state',...(!force&&data.version!=null?{version:data.version}:{})})
+      const at=Date.now(),fields=live?.stateFields()||{}
+      const response=await request({op:'state',...fields,...(!force&&data.version!=null?{version:data.version}:{})})
       if(!response||id!==scope||api.isLocked?.())return
       if(!response.ok&&['unauthorized','missing','revoked'].includes(response.error)){
+        live?.reset()
         data=inactive();lists.clear();loaded=false;api.verifyPeer?.([])
         banner?.remove();renderHome();refreshBadge()
         if(active()){frame={tab:'people'};stack=[];source=null}
@@ -249,21 +276,31 @@
       if(!response.ok)fault=errorText(response)
       else if(!response.unchanged)apply(response)
       else fault=''
+      if(response.ok&&fields.activity)live.acknowledge(fields.activity,at)
+      const newActivity=response.ok&&live?.receive(response,at)
+      if(newActivity){refreshBadge();renderHome()}
       if(active()&&view===page&&!waiting){
         if(frame.peer&&!contact(frame.peer)&&loaded){
           frame={tab:'people'};stack=[];paint()
         }else if(!previous||['people','rooms','inbox'].includes(frame.tab)){
-          if(!response.unchanged||fault)paint(true)
+          if(!response.unchanged||fault||newActivity)paint(true)
+        }else if(frame.tab==='pair'&&newActivity&&response.unchanged){
+          paint(true)
         }else if(['code','identity'].includes(frame.tab)&&previousCode!==data.me?.friendCode){
           paint(true)
-        }else if(['pair','picks'].includes(frame.tab)&&!response.unchanged){
-          const before=lists.get(frame.peer)
-          const row=await request({op:'list',peer:frame.peer})
-          if(id!==scope||!row)return
-          if(row.ok&&Array.isArray(row.items)&&(!before||before.revision!==row.revision||frame.tab==='pair')){
-            lists.set(frame.peer,row)
-            if(active()&&page===view&&!waiting)paint(true)
-          }else if(!row.ok)message(errorText(row),true)
+        }else if(['pair','picks','deck'].includes(frame.tab)&&frame.peer&&!response.unchanged){
+          const peer=frame.peer,before=lists.get(peer)
+          const row=await request({op:'list',peer})
+          if(id!==scope)return
+          if(!row||!contact(peer)){pollLater();return}
+          if(row.ok&&Array.isArray(row.items)&&lists.get(peer)===before){
+            lists.set(peer,row)
+            if(active()&&page===view&&!waiting){
+              // Keep the current card, gesture and focus alive during a remote vote.
+              if(frame.controller)frame.controller.update(row)
+              else if(before?.revision!==row.revision||frame.tab==='pair')paint(true)
+            }
+          }else if(!row.ok&&active()&&page===view)message(errorText(row),true)
         }
       }
       if(id===scope)pollLater()
@@ -272,11 +309,14 @@
       if(started)return
       started=true;profile=api.profile()
       document.addEventListener('visibilitychange',()=>{
-        if(document.hidden)clearTimeout(pollTimer)
+        if(document.hidden){clearTimeout(pollTimer);live?.activityChanged();banner?.remove()}
         else refresh()
       })
+      window.addEventListener('neko-usage-foreground',()=>{
+        if(live?.supported())live.activityChanged()
+      })
       window.addEventListener('online',()=>refresh())
-      window.addEventListener('pagehide',()=>clearTimeout(pollTimer))
+      window.addEventListener('pagehide',()=>{clearTimeout(pollTimer);live?.leave()})
       refresh()
     }
     function changed(){
@@ -285,6 +325,7 @@
       const incoming=profile===api.profile()&&api.isLinked()&&frame?.tab==='code'&&frame.prefill?
         {tab:'code',prefill:frame.prefill,review:frame.review}:null
       scope++
+      live?.reset()
       waiting=false
       close()
       profile=api.profile()
@@ -329,33 +370,61 @@
       if(!root)return false
       view++
       const old=root
+      frame?.controller?.destroy()
       root=null;frame=null;stack=[];source=null
+      lists.clear()
       old.close();old.remove()
       pollLater()
       return true
     }
+    // A panel can repaint while contacts sync. Remember a logical control
+    // rather than a DOM node, including repeated actions in a shared list.
+    const controlName=el=>el.getAttribute('aria-label')||el.textContent
+    const controls=()=>[...root.querySelectorAll('button,input,select,summary')]
+    function position(){
+      const el=document.activeElement
+      if(!root.contains(el)||!el.matches('button,input,select,summary'))return {scroll:scroller?.scrollTop||0}
+      const label=controlName(el)
+      const related=controls().filter(n=>controlName(n)===label)
+      return {scroll:scroller?.scrollTop||0,label,index:related.indexOf(el),
+        selection:el?.tagName==='INPUT'&&el.selectionStart!=null?[el.selectionStart,el.selectionEnd]:null}
+    }
     function back(){
       if(!active())return false
+      if(frame.controller?.back())return true
       if(!stack.length)return close()
+      frame.controller?.destroy()
       frame=stack.pop();view++
-      paint()
+      paint(false,frame.returnPoint)
       return true
     }
     function go(next,replace=false){
       if(!active())return
-      if(!replace&&frame)stack.push(frame)
+      frame?.controller?.destroy()
+      if(frame)delete frame.controller
+      if(!replace&&frame){
+        frame.returnPoint=position()
+        stack.push(frame)
+      }
       frame=next;view++
       paint()
     }
     function open(item=api.playing(),target={tab:item?'rooms':'people'}){
-      if(active())close()
+      if(root)close()
       if(!started)start()
       if(profile!==api.profile())changed()
       source=safe(item)?item:null
       root=node('dialog','social')
       root.setAttribute('aria-labelledby','nsx-heading')
       root.addEventListener('cancel',e=>{e.preventDefault();back()})
-      root.addEventListener('keydown',e=>e.stopPropagation())
+      root.addEventListener('keydown',e=>{
+        e.stopPropagation()
+        if(e.key==='Escape'&&!e.isComposing){
+          e.preventDefault()
+          if(!e.repeat)back()
+        }else frame?.controller?.key(e)
+      })
+      root.addEventListener('close',e=>{if(e.target===root)close()})
       root.addEventListener('click',e=>{
         if(e.target!==root)return
         const r=root.getBoundingClientRect()
@@ -369,21 +438,32 @@
       if(api.isLinked())refresh()
       else pollLater()
     }
-    const count=()=>data.requests.filter(r=>!r.outgoing).length+data.inbox.length+list(data.watch?.invites).length+list(data.watch?.pending).length
+    const count=()=>data.requests.filter(r=>!r.outgoing).length+data.inbox.length+list(data.watch?.invites).length+list(data.watch?.pending).length+(live?.incoming().length||0)
     function refreshBadge(){
       const pending=count()
+      const online=data.contacts.filter(c=>live?.person(c.id)).length
       for(const b of document.querySelectorAll('[data-social-open]')){
         if(pending)b.dataset.socialCount=String(pending)
         else delete b.dataset.socialCount
+        if(online){
+          b.dataset.socialLive=String(online)
+          b.setAttribute('aria-description',tr('En línea','Online')+' · '+online)
+        }else{
+          delete b.dataset.socialLive
+          b.removeAttribute('aria-description')
+        }
       }
-      const next=data.inbox.find(n=>n.kind==='invite')||data.inbox[0]||data.requests.find(x=>!x.outgoing)
+      const ask=live?.incoming()[0]
+      const next=ask||data.inbox.find(n=>n.kind==='invite')||data.inbox[0]||data.requests.find(x=>!x.outgoing)
       if(!next||active()||document.hidden||next.id===seen){
         if(!next||active())banner?.remove()
         return
       }
       banner?.remove()
       seen=next.id
-      const info=next.kind==='invite'?tr('Invitación de ','Invitation from ')+who(next.from):
+      const info=ask?who(ask.from)+tr(' quiere ver contigo',' wants to join you'):
+        next.kind==='invite'?tr('Invitación de ','Invitation from ')+who(next.from):
+        next.kind==='sparkInvite'?tr('Flechazo con ','Sparks with ')+who(next.from):
         next.kind==='share'?tr('Te compartieron un título','Someone shared a title'):
         next.kind==='schedule'?tr('Nueva propuesta de horario','New watch time proposed'):
         tr('Solicitud de amistad','Friend request')
@@ -432,18 +512,21 @@
       return safe(item)?data.contacts.filter(c=>list(c.reserved).some(r=>same(r,item))).map(c=>c.name):[]
     }
 
-    function paint(keep=false){
+    function paint(keep=false,restore=null){
       if(!root)return
-      const scroll=keep?scroller?.scrollTop:0
-      const focused=keep&&root.contains(document.activeElement)?document.activeElement:null
-      const focus=focused?.getAttribute('aria-label')
+      frame.controller?.destroy()
+      delete frame.controller
+      const prior=keep?position():restore
       const {tab,peer}=frame,p=contact(peer)
       const sections={people:tr('Amigos','Friends'),rooms:tr('Ver juntos','Watch together'),inbox:tr('Actividad','Activity')}
       const title={...sections,
+        visibility:tr('Mi estado','My status'),
+        audience:tr('Compartir con','Share with'),
         code:tr('Añadir amigo','Add a friend'),identity:tr('Mi ID de amigo','My friend ID'),rotate:tr('Cambiar mi ID','Change my ID'),
-        pair:p?.name,settings:p?.name,remove:p?.name,watch:tr('Ver juntos','Watch together'),
+        pair:p&&friendName(p),settings:tr('Opciones de amistad','Friend settings'),
+        remove:frame.block?tr('Bloquear perfil','Block profile'):tr('Quitar vínculo','Remove connection'),watch:tr('Ver juntos','Watch together'),
         add:tr('Añadir a nuestra lista','Add to our list'),schedule:tr('Proponer hora','Suggest a time'),
-        picks:tr('Mika para dos','Mika for two'),choose:tr('Elegir título','Choose a title')
+        deck:tr('Flechazo','Sparks'),picks:tr('Mika para dos','Mika for two'),choose:tr('Elegir título','Choose a title')
       }[tab]
       const h=node('h2','',title||sections.people)
       h.id='nsx-heading'
@@ -460,7 +543,9 @@
             if(tab===id){refresh();return}
             stack=[]
             go({tab:id},true)
-            if(id==='inbox')refresh()
+            // Keep the freshly drawn controls alive through pointer-up when
+            // the server already agrees with the visible inbox version.
+            if(id==='inbox')refresh(!!fault)
           },'tab'),tab===id)
           if(id==='inbox'&&count()){
             b.append(node('span','count',count()+''))
@@ -472,7 +557,7 @@
       }else{
         if(stack.length)head.append(mini(tr('Volver','Back'),'right',back))
         else head.append(icon('duo',43))
-        if(p&&['pair','settings','remove'].includes(tab))head.append(portrait(p,36))
+        if(p&&tab==='pair')head.append(portrait(p,36))
         head.append(h)
         if(tab==='pair')head.append(mini(tr('Opciones de esta persona','Contact options'),'gear',()=>go({tab:'settings',peer})))
       }
@@ -488,13 +573,16 @@
       root.replaceChildren(head)
       root.append(status,scroller)
       const locked=api.isLocked?.()
-      if(locked&&tab!=='choose')scroller.append(div('line',desc(errorText({error:'locked'})),
+      const localChoice=!peer&&(tab==='choose'||tab==='deck')
+      if(locked&&!localChoice)scroller.append(div('line',desc(errorText({error:'locked'})),
         button(tr('Mi cuenta','My account'),'shield',()=>account(frame.prefill),'route')))
-      else if(fault&&api.isLinked())scroller.append(div('line',desc(fault),button(tr('Reintentar','Retry'),'refresh',()=>refresh())))
-      if(locked&&tab!=='rooms'&&tab!=='choose'){
+      else if(!localChoice&&fault&&api.isLinked())scroller.append(div('line',desc(fault),button(tr('Reintentar','Retry'),'refresh',()=>refresh())))
+      if(locked&&tab!=='rooms'&&!localChoice){
         scroller.append(button(tr('Ver juntos sin cuenta','Watch together without an account'),'cinema',()=>go({tab:'rooms'},true),'route'))
       }else if(peer&&!p)scroller.append(empty('user',tr('El vínculo ya no está disponible.','This link is no longer available.')))
       else switch(tab){
+        case 'visibility':if(live?.supported())scroller.append(live.settings());else people();break
+        case 'audience':if(live?.supported())scroller.append(live.audienceSettings());else people();break
         case 'people':people();break
         case 'rooms':rooms();break
         case 'identity':identity();break
@@ -502,6 +590,7 @@
         case 'inbox':inbox();break
         case 'code':codes();break
         case 'pair':pair(p);break
+        case 'deck':deck(p);break
         case 'settings':settings(p);break
         case 'remove':remove(p);break
         case 'watch':watch(p);break
@@ -509,14 +598,13 @@
         case 'choose':case 'add':picker(p);break
         case 'picks':picks(p);break
       }
-      scroller.scrollTop=scroll||0
+      scroller.scrollTop=prior?.scroll||0
       if(root.open){
-        const found=focus&&[...root.querySelectorAll('[aria-label]')].find(n=>n.getAttribute('aria-label')===focus)
-        if(found){
+        const found=prior?.index>=0&&controls().filter(n=>controlName(n)===prior.label)[prior.index]
+        if(found&&!found.disabled&&!found.closest('[hidden]')){
           found.focus({preventScroll:true})
-          if(found.tagName==='INPUT'&&focused.selectionStart!=null)found.setSelectionRange(focused.selectionStart,focused.selectionEnd)
-        }
-        else if(!keep){
+          if(prior.selection&&found.tagName==='INPUT')found.setSelectionRange(...prior.selection)
+        }else{
           h.tabIndex=-1
           h.focus({preventScroll:true})
         }
@@ -540,7 +628,10 @@
         button(tr('Tengo un ID','I have an ID'),'addFriend',()=>go({tab:'code'}))))
     }
     function showSource(){
-      if(source)scroller.append(div('selected',titleRow(source),mini(tr('Cambiar título','Change title'),'shuffle',()=>go({tab:'choose'}))))
+      if(!source)return
+      const change=button(tr('Cambiar título','Change title'),'nib',()=>go({tab:'choose'}),'route')
+      change.querySelector('span').textContent=tr('Cambiar','Change')
+      scroller.append(div('selected',titleRow(source),change))
     }
     function pending(){
       const rows=data.requests.filter(r=>!r.outgoing)
@@ -559,7 +650,9 @@
       }
       if(!loaded&&!fault){scroller.append(desc(tr('Buscando perfiles…','Finding profiles…')));return}
       if(ownID()&&!source)scroller.append(profileID())
+      if(live?.supported())scroller.append(live.visibility())
       pending()
+      if(live?.incoming().length)scroller.append(live.invitations())
       const headingRow=div('line',heading(tr('Mis contactos','My contacts')))
       if(source&&ownID())headingRow.append(mini(tr('Mi ID de amigo','My friend ID'),'code',()=>go({tab:'identity'})))
       headingRow.append(button(tr('Añadir amigo','Add a friend'),'addFriend',()=>go({tab:'code'}),'primary'))
@@ -584,20 +677,35 @@
       return !!(source&&safe(live)&&rowKey(live)===rowKey(source)&&(!source.number||String(source.number)===String(live.number)))
     }
     function contacts(compact){
-      const sorted=[...data.contacts].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||a.name.localeCompare(b.name))
+      const rank=p=>(live?.invite(p.id)?6:0)+(live?.person(p.id)?3:0)+Number(p.pinned)
+      const sorted=[...data.contacts].sort((a,b)=>rank(b)-rank(a)||a.name.localeCompare(b.name))
       const body=div('roster')
       const filter=sorted.length>8?node('input','field'):null
+      const online=sorted.filter(p=>live?.person(p.id)).length
+      if(!compact&&online){
+        const toggle=press(button(tr('En línea','Online')+' · '+online,'viewers',()=>{
+          frame.onlineOnly=!frame.onlineOnly
+          toggle.setAttribute('aria-pressed',String(!!frame.onlineOnly))
+          render()
+        },'online'),!!frame.onlineOnly)
+        scroller.append(toggle)
+      }else frame.onlineOnly=false
       const render=()=>{
         const query=normalize(filter?.value)
         body.replaceChildren()
         for(const p of sorted){
           const name=friendName(p)
+          if(frame.onlineOnly&&!live?.person(p.id))continue
           if(query&&!normalize(name).includes(query))continue
           const m=marker(p.id)
           const top=button('','',()=>go({tab:'pair',peer:p.id}),'person')
-          const sub=[p.household?tr('Hogar','Household'):'',p.muted?tr('En silencio','Muted'):'',tr('Nuestra lista','Our list')].filter(Boolean).join(' · ')
-          top.append(portrait(p,44),info(name,m?m.item.title+' · '+clock(m.seconds):sub))
-          labelOnly(top,tr('Nuestra lista con ','Our list with ')+name)
+          const sub=[p.household?tr('Hogar','Household'):'',p.muted?tr('En silencio','Muted'):'',tr('Nuestra lista','Our list'),tr('Flechazo','Sparks')].filter(Boolean).join(' · ')
+          const badge=live?.badge(p)
+          const summary=info(name,badge?null:m?tr('Juntos · ','Together · ')+m.item.title+' · '+clock(m.seconds):sub)
+          if(badge){summary.append(badge);top.setAttribute('aria-description',badge.textContent)}
+          top.append(portrait(p,44),summary)
+          labelOnly(top,tr('Nuestra lista con ','Our list with ')+name,false)
+          top.append(icon('right',15))
           const pin=press(mini((p.pinned?tr('Desfijar a ','Unpin '):tr('Fijar a ','Pin '))+name,'fullStar',
             ()=>change('pin',{peer:p.id,value:!p.pinned})),p.pinned)
           const invite=button(source?tr('Invitar','Invite'):tr('Ver juntos','Watch'),'duo',()=>{
@@ -608,10 +716,18 @@
             else goWatch(p)
           })
           invite.setAttribute('aria-label',tr('Invitar a ','Invite ')+name)
-          const entry=div('entry',div('line',top,!compact&&pin,invite))
+          const activity=!compact&&live?.supported()&&live.row(p)
+          const entry=div('entry',div('line',top,!compact&&pin,!activity&&invite))
+          entry.dataset.peer=p.id
+          if(badge)entry.dataset.live=badge.dataset.status
+          if(activity)entry.append(activity)
+          if(!compact&&!source&&badge?.dataset.status==='available'){
+            const sparks=button(tr('Jugar a Flechazo','Play Sparks'),'duoHeart',()=>go({tab:'deck',peer:p.id}),'route')
+            entry.append(strip(sparks))
+          }
           if(source&&!compact){
             const inList=list(p.preview).some(i=>same(i,source))||list(lists.get(p.id)?.items).some(i=>!i.archived&&same(i,source))
-            entry.append(strip(button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)),
+            entry.append(strip(activity&&invite,button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)),
               button(inList?tr('Nuestra lista','Our list'):tr('Añadir a la lista','Add to our list'),inList?'inList':'addList',
                 ()=>inList?go({tab:'pair',peer:p.id}):addItem(p,source))))
           }
@@ -650,7 +766,11 @@
     function rooms(){
       const linked=api.isLinked()&&!api.isLocked?.(),live=isLive()
       if(source)showSource()
-      else scroller.append(button(tr('Elegir qué ver','Choose a title'),'search',()=>go({tab:'choose'}),'search'))
+      else{
+        const choose=button(tr('Elegir qué ver','Choose a title'),'search',()=>go({tab:'choose'}),'search')
+        choose.append(icon('right',17))
+        scroller.append(choose)
+      }
       const launch=api.roomLink||(!linked&&api.quick)
       const options=div('roomTools')
       const action=(label,glyph,run)=>options.append(button(label,glyph,()=>{close();run()},'route'))
@@ -664,6 +784,8 @@
       if(live&&linked&&api.quick&&data.contacts.some(c=>c.household))action(tr('Invitar al hogar','Invite household'),'duo',api.quick)
       if(linked&&data.contacts.length>1)options.append(button(tr('Crear grupo','Create a group'),'user',
         ()=>source?go({tab:'watch',mode:'group',selected:[]}):go({tab:'choose',group:true}),'route'))
+      const routes=options.querySelectorAll('.nsx-route')
+      if(routes.length%2===1)routes[routes.length-1].classList.add('nsx-whole')
       if(options.childElementCount)scroller.append(options)
       if(linked&&data.contacts.length){
         scroller.append(heading(tr('Invitar a un amigo','Invite a friend')))
@@ -844,6 +966,8 @@
         tr('El ID de amigo sirve para enviar una solicitud de amistad. Para vincular otro dispositivo, usa Cuenta y sincronización.',
           'Use a friend ID to send a friend request. To link another device, use Account and sync.')
       const hint=desc(manualHint)
+      hint.id='nsx-friend-hint'
+      field.setAttribute('aria-describedby',hint.id)
       const edit=button(tr('Usar otro ID','Use another ID'),'nib',()=>{
         field.value=''
         update()
@@ -889,6 +1013,7 @@
         if(/^(?:neko1-|neko-pocket:\/\/(?:pair|device)\/)/i.test(field.value.trim())){
           field.value='';setError(warning)
         }
+        send.disabled=!field.value.trim()
         current.prefill=field.value
         current.review=sharePath.test(field.value.trim())
         if(current.review)review()
@@ -932,13 +1057,18 @@
       })
       const inputRow=div('inputRow',field,scan)
       const send=button(linked?tr('Enviar solicitud','Send request'):tr('Conectar y continuar','Connect and continue'),linked?'addFriend':'cloudShelf',submit,'primary')
+      send.disabled=!field.value.trim()
       scroller.append(recipient,inputLabel,inputRow,hint,send,edit)
-      if(ownID())scroller.append(heading(tr('Mi ID de amigo','My friend ID')),profileID(),desc(previewNote),
-        button(tr('Compartir enlace','Share link'),'share',e=>offerLink(e,ownID(),'share'),'route'))
+      if(ownID()){
+        const share=button(tr('Compartir enlace','Share link'),'share',e=>offerLink(e,ownID(),'share'),'route')
+        share.querySelector('span').textContent=tr('Compartir','Share')
+        scroller.append(div('own',div('line',heading(tr('Mi ID de amigo','My friend ID')),share),profileID(),desc(previewNote)))
+      }
       if(current.review)review()
     }
     function inbox(){
       const feed=data.watch||{},viewer=api.watch()
+      if(live?.incoming().length||live?.outgoing().length)scroller.append(live.invitations())
       const requests=[...data.requests].sort((a,b)=>Number(a.outgoing)-Number(b.outgoing))
       let previous=null
       for(const p of requests){
@@ -946,8 +1076,18 @@
         previous=p.outgoing
         const actions=p.outgoing?[]:[button(tr('Aceptar','Accept'),'check',()=>change('approve',{peer:p.id}),'primary')]
         actions.push(button(p.outgoing?tr('Cancelar','Cancel'):tr('Rechazar','Decline'),'close',()=>change('decline',{peer:p.id})))
-        if(!p.outgoing)actions.push(button(tr('Bloquear','Block'),'shield',()=>change('block',{peer:p.id})))
-        scroller.append(div('entry',avatarRow({...p,name:friendName(p)},p.outgoing?tr('Esperando respuesta','Awaiting response'):tr('Quiere ser tu amigo','Wants to be your friend')),strip(...actions)))
+        if(!p.outgoing){
+          if(frame.blockRequest===p.id){
+            actions.splice(0,actions.length,
+              button(tr('Cancelar','Cancel'),'close',()=>{frame.blockRequest=null;paint(true)}),
+              button(tr('Confirmar bloqueo','Confirm block'),'shield',()=>change('block',{peer:p.id}),'danger'))
+          }else actions.push(button(tr('Bloquear','Block'),'shield',()=>{frame.blockRequest=p.id;paint(true)},'danger'))
+        }
+        const note=frame.blockRequest===p.id?tr('Se rechazará su solicitud y se bloqueará este perfil.','This will decline the request and block this profile.'):
+          p.outgoing?tr('Esperando respuesta','Awaiting response'):tr('Quiere ser tu amigo','Wants to be your friend')
+        const requestRow=div('entry',avatarRow({...p,name:friendName(p)},note),strip(...actions))
+        requestRow.classList.add('nsx-request')
+        scroller.append(requestRow)
       }
       if(viewer)for(const key of ['invites','live','pending','recent']){
         const rows=list(feed[key])
@@ -970,6 +1110,20 @@
           if(!p)continue
           const item=safe(n.item)?n.item:null
           const fields=[]
+          if(n.kind==='sparkInvite'){
+            const openRound=()=>{
+              const round={day:n.day,round:n.round,format:n.format,invited:true}
+              const join=()=>go({tab:'deck',peer:p.id,round})
+              if(outgoing)join()
+              else change('dismiss',{id:n.id},join)
+            }
+            const title=tr('Flechazo','Sparks')+' · '+(n.format==='movie'?tr('Películas','Movies'):
+              n.format==='series'?tr('Series','Series'):tr('Todo','All'))
+            fields.push(button(tr('Abrir ronda','Open round'),'duoHeart',openRound,'primary'),
+              button(outgoing?tr('Cancelar','Cancel'):tr('Descartar','Dismiss'),'close',()=>change('dismiss',{id:n.id})))
+            scroller.append(div('entry',avatarRow(p,title),strip(...fields)))
+            continue
+          }
           if(!outgoing){
             if(n.kind==='invite')fields.push(button(api.playing()?tr('Cambiar y unirme','Switch and join'):tr('Unirme','Join'),'duo',
               ()=>change('accept',{id:n.id},close),'primary'))
@@ -992,6 +1146,30 @@
       input.type='datetime-local';input.min=local(new Date(Date.now()+60000))
       input.max=local(new Date(Date.now()+89*86400000))
       input.value=local(new Date(Date.now()+3600000))
+      input.id='nsx-date'
+      const label=node('label','fieldTitle',tr('Fecha y hora local','Local date and time'))
+      label.htmlFor=input.id
+      const presets=div('times')
+      const propose=(date,title)=>{
+        const choice=button(title,'',()=>{
+          input.value=local(date())
+          updateTime()
+        },'route')
+        presets.append(choice)
+      }
+      propose(()=>new Date(Date.now()+30*60000),tr('En 30 min','In 30 min'))
+      propose(()=>new Date(Date.now()+60*60000),tr('En una hora','In an hour'))
+      propose(()=>{const d=new Date();d.setDate(d.getDate()+1);d.setHours(20,0,0,0);return d},tr('Mañana, 8 p. m.','Tomorrow, 8 PM'))
+      const when=desc('')
+      when.setAttribute('aria-live','polite')
+      const updateTime=()=>{
+        if(status.classList.contains('nsx-error'))message('')
+        const date=new Date(input.value)
+        when.textContent=Number.isFinite(+date)?date.toLocaleString(en?'en-US':'es-CO',
+          {weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):''
+      }
+      input.oninput=updateTime
+      updateTime()
       labelOnly(input,tr('Hora local','Local time'))
       const item=frame.item===undefined?source:frame.item
       const send=()=>{
@@ -1007,31 +1185,47 @@
           go({tab:'inbox'},true);message(tr('Propuesta enviada.','Proposal sent.'))
         })
       }
-      scroller.append(avatarRow(p,tr('Tu hora local','Your local time')))
-      if(item)scroller.append(titleRow(item))
-      scroller.append(input,button(tr('Proponer esta hora','Suggest this time'),'clock',send,'primary'))
+      scroller.append(avatarRow(p,item?[item.title,part(item)].filter(Boolean).join(' · '):tr('Plan para dos','Watch together')))
+      scroller.append(label,div('date',icon('clock',21),input),presets,when,
+        button(tr('Proponer esta hora','Suggest this time'),'clock',send,'primary'))
     }
     function settings(p){
       const peer=p.id
+      const toggle=(row,checked)=>{
+        row.setAttribute('role','switch')
+        row.setAttribute('aria-checked',String(!!checked))
+        const mark=div('switch',icon(checked?'check':'remove',14))
+        mark.setAttribute('aria-hidden','true')
+        row.lastElementChild.replaceWith(mark)
+        return row
+      }
+      const visibility=actionRow(tr('Fijar en mi inicio','Pin to Home'),
+        'fullStar',()=>change('pin',{peer,value:!p.pinned}),tr('Acceso rápido a nuestra lista','Quick access to our list'))
+      const sound=actionRow(tr('Silenciar invitaciones','Mute invitations'),
+        p.muted?'volume':'mute',()=>change('mute',{peer,value:!p.muted}))
       scroller.append(avatarRow(p,p.household?tr('Mi hogar','Household'):tr('Cuenta independiente','Separate account')),
-        press(button(p.pinned?tr('Quitar de mi inicio','Unpin from Home'):tr('Fijar en mi inicio','Pin to Home'),'fullStar',()=>change('pin',{peer,value:!p.pinned})),p.pinned),
-        press(button(p.muted?tr('Recibir invitaciones','Allow invitations'):tr('Silenciar invitaciones','Mute invitations'),'mute',()=>change('mute',{peer,value:!p.muted})),p.muted),
-        button(tr('Proponer hora','Suggest a time'),'clock',()=>go({tab:'schedule',peer})))
-      if(!p.household)scroller.append(button(tr('Quitar vínculo','Remove connection'),'remove',()=>go({tab:'remove',peer})))
-      scroller.append(button(tr('Bloquear','Block'),'shield',()=>go({tab:'remove',peer,block:true}),'danger'))
+        div('options',toggle(visibility,p.pinned),toggle(sound,p.muted),
+          actionRow(tr('Proponer hora','Suggest a time'),'clock',()=>go({tab:'schedule',peer}))))
+      const manage=div('options')
+      if(!p.household)manage.append(actionRow(tr('Quitar vínculo','Remove connection'),'remove',()=>go({tab:'remove',peer})))
+      const block=actionRow(tr('Bloquear','Block'),'shield',()=>go({tab:'remove',peer,block:true}))
+      block.classList.add('nsx-critical')
+      manage.append(block)
+      scroller.append(manage)
     }
     function remove(p){
       const block=frame.block
-      scroller.append(avatarRow(p),desc(tr('Se cancelarán las invitaciones y el acceso a su espacio compartido. El historial personal se conserva.','Invitations and access to your shared space will end. Individual history stays intact.')))
+      scroller.append(avatarRow(p,block?tr('Este perfil no podrá invitarte.','This profile won’t be able to invite you.'):tr('Dejarán de ser amigos.','You will no longer be friends.')),
+        desc(tr('Se cancelarán las invitaciones y el acceso a su espacio compartido. El historial personal se conserva.','Invitations and access to your shared space will end. Individual history stays intact.')))
       const cached=lists.get(p.id)
       if(!cached)loadList(p)
       else if(cached.items.length)scroller.append(button(tr('Copiar los títulos a Mi lista','Copy titles to My List'),'addList',()=>work(async()=>{
         await api.save(cached.items.filter(safe).map(r=>metadata(r)))
         message(tr('Copia personal guardada.','Personal copy saved.'))
       })))
-      scroller.append(button(block?tr('Confirmar bloqueo','Confirm block'):tr('Confirmar desvinculación','Confirm removal'),block?'shield':'remove',()=>change(block?'block':'remove',{peer:p.id},()=>{
+      scroller.append(strip(button(tr('Cancelar','Cancel'),'close',back),button(block?tr('Confirmar bloqueo','Confirm block'):tr('Confirmar desvinculación','Confirm removal'),block?'shield':'remove',()=>change(block?'block':'remove',{peer:p.id},()=>{
         stack=[];go({tab:'people'},true)
-      }),'danger'))
+      }),'danger')))
     }
 
     async function loadList(p){
@@ -1079,12 +1273,8 @@
     }
     function pair(p){
       const peer=p.id,group=lists.get(peer),m=marker(peer)
-      if(source){
-        const inList=group?.items.some(r=>same(r,source)&&!r.archived)
-        scroller.append(div('entry',titleRow(source),strip(button(tr('Invitar','Invite'),'duo',()=>goWatch(p),'primary'),
-          !inList&&button(tr('Añadir','Add'),'addList',()=>addItem(p,source)),
-          button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)))))
-      }
+      const activity=live?.supported()&&live.row(p,true)
+      if(activity)scroller.append(activity)
       if(m){
         const resume=button('','',()=>setItem(m.item,{tab:'watch',peer,selected:[peer],seconds:m.seconds}),'resume')
         resume.append(cover(m.item),info(tr('Continuar juntos','Continue together'),[m.item.title,part(m.item),clock(m.seconds)].filter(Boolean).join(' · ')),icon('play',22))
@@ -1101,16 +1291,29 @@
       const all=group.items.filter(safe)
       const filter=frame.filter||'all'
       const rows=all.filter(r=>filter==='archive'?r.archived:!r.archived&&(filter==='reserved'?r.reserved:filter==='matches'?r.match:true))
+      const selected=source&&rows.find(r=>!r.archived&&same(r,source))
+      if(source&&!selected){
+        const inList=all.some(r=>same(r,source)&&!r.archived)
+        scroller.append(div('entry',titleRow(source),strip(button(tr('Invitar','Invite'),'duo',()=>goWatch(p),'primary'),
+          !inList&&button(tr('Añadir','Add'),'addList',()=>addItem(p,source)),
+          button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)))))
+      }
+      scroller.append(deckLink({peer},Array.isArray(group.sparks)?
+        tr('Deslicen en privado y descubran coincidencias.','Swipe privately to find your matches.'):
+        tr('Elijan juntos entre los títulos de su lista.','Find matches in your shared list.')))
       const tabs=div('tabs')
+      tabs.classList.add('nsx-listFilters')
+      tabs.setAttribute('role','group')
+      tabs.setAttribute('aria-label',tr('Filtrar lista','Filter list'))
       for(const [key,label] of [['all',tr('Nuestra lista','Our list')],['matches',tr('Ambos','Matches')],['reserved',tr('Reservadas','Reserved')],['archive',tr('Archivo','Archive')]]){
-        tabs.append(press(button(label,'',()=>{frame.filter=key;paint()},'tab'),key===filter))
+        tabs.append(press(button(label,'',()=>{frame.filter=key;frame.tools='';paint(true)},'tab'),key===filter))
       }
       scroller.append(strip(button(tr('Añadir título','Add title'),'plus',()=>go({tab:'add',peer}),'primary'),
         button(tr('Mika para dos','Mika for two'),'glint',()=>go({tab:'picks',peer})),
         !source&&button(tr('Invitar','Invite'),'duo',()=>goWatch(p))),tabs)
       const note=filter==='reserved'?tr('Neko te avisa antes de seguir sin tu compañía.','Neko reminds you before you continue alone.'):
         tr('Tu voto es privado. Solo se muestran las coincidencias.','Your vote is private. Only matches are revealed.')
-      if(filter!=='archive')scroller.append(desc(note))
+      if(filter!=='archive'&&rows.length)scroller.append(div('note',icon(filter==='reserved'?'bookmark':'eyeOff',16),desc(note)))
       if(frame.undo){
         const undo=frame.undo
         scroller.append(div('line',desc(tr('Título retirado','Title removed')),button(tr('Deshacer','Undo'),'history',()=>{
@@ -1124,7 +1327,15 @@
       for(const [index,r] of rows.entries()){
         const modify=(op,value)=>writeList(p,op,{key:r.key,value})
         const title=button('','',()=>detail(r),'person')
-        title.append(cover(r),info(r.title,[r.match?tr('¡Coincidencia!','It’s a match!'):'',r.reserved?tr('Reservada','Reserved'):'',subtitle(r)].filter(Boolean).join(' · ')))
+        const target=selected===r?source:r
+        const caption=info(r.title,subtitle(target))
+        if(r.match||r.reserved){
+          const flags=div('flags')
+          if(r.match)flags.append(div('flag',icon('duoHeart',22),node('span','',tr('¡Coincidencia!','It’s a match!'))))
+          if(r.reserved)flags.append(div('flag',icon('bookmark',16),node('span','',tr('Reservada','Reserved'))))
+          caption.append(flags)
+        }
+        title.append(cover(r),caption)
         const more=mini(tr('Opciones de ','Options for ')+r.title,'more',()=>{
           frame.tools=frame.tools===r.key?'':r.key
           paint(true)
@@ -1133,12 +1344,14 @@
         const buttons=strip()
         if(!r.archived){
           buttons.append(press(button(r.vote?tr('Mi elección','My pick'):tr('Ver hoy','Watch today'),r.vote?'check':'heart',()=>modify('vote',!r.vote)),r.vote),
-            button(tr('Ver juntos','Watch together'),'duo',()=>setItem(r,{tab:'watch',peer,selected:[peer]})))
+            button(tr('Ver juntos','Watch together'),'duo',()=>setItem(target,{tab:'watch',peer,selected:[peer]})))
         }else buttons.append(button(tr('Restaurar','Restore'),'history',()=>modify('archive',false)))
         buttons.append(more)
         const line=div('entry',title,buttons)
+        line.classList.add('nsx-shared')
         if(frame.tools===r.key){
           const extras=strip()
+          if(selected===r)extras.append(button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)))
           if(!r.archived){
             extras.append(press(button(r.reserved?tr('Quitar reserva','Remove reservation'):tr('Reservar','Reserve'),'bookmark',()=>modify('reserve',!r.reserved)),r.reserved),
               button(tr('Archivar','Archive'),'folder',()=>modify('archive',true)))
@@ -1146,7 +1359,7 @@
             if(index<rows.length-1)extras.append(button(tr('Bajar','Move down'),'down',()=>writeList(p,'move',{key:r.key,before:rows[index+2]?.key||null})))
           }
           extras.append(button(tr('Quitar','Remove'),'clear',()=>writeList(p,'drop',{key:r.key},()=>{frame.undo=r;paint(true)}),'danger'))
-          line.append(desc(tr('Propuso ','Added by ')+(r.by===peer?p.name:api.profileName())),extras)
+          line.append(div('tools',desc(r.by?tr('Propuso ','Added by ')+(r.by===peer?p.name:api.profileName()):tr('Flechazo de ambos','Mutual spark')),extras))
         }
         scroller.append(line)
       }
@@ -1154,7 +1367,7 @@
     function picks(p){
       const rows=lists.get(p.id)?.items.filter(safe)||[]
       const genres=[...new Set(rows.filter(r=>!r.archived).flatMap(r=>list(r.genres)))]
-      scroller.append(div('line',portrait({avatar:7,color:4},49),info(tr('¿Qué vemos hoy?','What should we watch?'),tr('Solo uso su lista, reservas y coincidencias.','I only use your shared list, reservations and matches.'))))
+      scroller.append(div('line',portrait({avatar:7,color:4},49),info(tr('¿Qué vemos hoy?','What should we watch?'),tr('Según su lista, reservas y coincidencias.','Based on your shared list, reservations and matches.'))))
       const controls=div('filters')
       function select(label,field,options){
         const s=node('select','field')
@@ -1175,26 +1388,117 @@
         const why=item.match?tr('Los dos la eligieron','You both picked it'):item.reserved?tr('La reservaron para verla juntos','You saved this to watch together'):
           common?tr('Comparte un género de sus coincidencias · ','A genre you both voted for · ')+genreName(common):tr('En su lista compartida','On your shared list')
         const title=button('','',()=>detail(item),'person')
-        title.append(cover(item),info(item.title,subtitle(item)))
-        scroller.append(div('entry',div('line',node('strong','number',String(i+1).padStart(2,'0')),title),
-          desc(why),strip(button(tr('Ver juntos','Watch together'),'duo',()=>setItem(item,{tab:'watch',peer:p.id,selected:[p.id]})))))
+        const caption=info(item.title,subtitle(item))
+        caption.append(div('reason',icon(item.match?'duoHeart':item.reserved?'bookmark':'glint',20),node('span','',why)))
+        title.append(cover(item),caption)
+        const pick=div('entry',node('strong','number',String(i+1).padStart(2,'0')),title,
+          button(tr('Ver juntos','Watch together'),'duo',()=>setItem(item,{tab:'watch',peer:p.id,selected:[p.id]})))
+        pick.classList.add('nsx-pick')
+        scroller.append(pick)
       }
       if(!best.length)scroller.append(empty('search',tr('No hay opciones con estos filtros','No options with these filters'),tr('Prueba otro tiempo o agrega títulos a su lista.','Try another runtime or add titles to your list.')))
     }
-    function picker(p){
-      const adding=frame.tab==='add'
-      const chosen=r=>{
-        if(adding){addItem(p,r);return}
-        if(frame.local){
-          const companion=localProfiles().find(x=>x.id===frame.local)
-          if(companion)startLocal(companion,r)
+    function deckLink(target,hint){
+      const entry=button('','',()=>go({tab:'deck',...target}),'sparkLink')
+      const art=div('sparkArt',icon('duoHeart',46),icon('glint',17))
+      const description=info(tr('Flechazo','Sparks'),hint)
+      description.lastElementChild.id='nsx-sparkHint'
+      labelOnly(entry,tr('Flechazo','Sparks'),false)
+      entry.setAttribute('aria-describedby','nsx-sparkHint')
+      entry.append(art,description,icon('right',20))
+      return entry
+    }
+    // All votes go through the existing per-profile queue. Never send the
+    // catalog object, personal history, artwork URLs or local pass decisions.
+    async function deckVote(p,item,value){
+      const page=view,peer=p.id
+      if(waiting||!safe(item)||!contact(peer)||!api.isLinked()||api.isLocked?.())return
+      let updated
+      await work(async()=>{
+        const list=lists.get(peer)
+        const row=list?.items.find(r=>NekoMatchCatalog.same(r,item))
+        if(!list||row?.archived||item.key&&row?.key!==item.key||!row&&!Array.isArray(list.sparks)){
+          message(errorText({error:'conflict'}),true)
           return
         }
-        source=r
-        if(frame.launch){back();startRoom(api.roomLink||api.quick);return}
-        if(frame.group)go({tab:'watch',mode:'group',selected:[]},true)
-        else if(p)go({tab:'watch',peer:p.id,selected:[p.id]},true)
-        else back()
+        const body=row?{op:'vote',peer,key:row.key,value,revision:list.revision}:
+          {op:'spark',peer,item:metadata(item),value}
+        const result=await request(body)
+        if(!result||!contact(peer))return
+        if(result.ok&&Array.isArray(result.items)){
+          lists.set(peer,result)
+          if(page===view)updated=result
+          else if(active()&&frame.peer===peer&&frame.tab==='pair')paint(true)
+        }else if(page===view){
+          if(result.error==='conflict')await loadList(p)
+          if(page===view)message(result.error==='limit'&&!row?
+            tr('Revisa tus votos y el espacio de su lista antes de continuar.','Review your picks and your shared list capacity before continuing.'):errorText(result),true)
+        }
+      })
+      return updated
+    }
+    function deck(p){
+      const peer=p?.id,group=lists.get(peer)
+      if(peer&&!group){
+        if(!frame.listRequested){frame.listRequested=true;loadList(p)}
+        scroller.append(button(tr('Actualizar','Refresh'),'refresh',()=>loadList(p)))
+        return
+      }
+      const partner=frame.local&&localProfiles().find(x=>x.id===frame.local)
+      if(frame.local&&!partner){scroller.append(desc(missing));return}
+      const mine=globalThis.profileBook?.profiles.find(x=>x.id===profile)
+      const me=peer?data.me:mine||{name:api.profileName()}
+      const state=api.state(),current=frame,page=view
+      const select=item=>{
+        if(page!==view||!safe(item))return
+        if(peer){
+          const active=lists.get(peer)?.items.find(r=>r.match&&!r.archived&&NekoMatchCatalog.same(r,item))
+          if(!active){message(errorText({error:'conflict'}),true);return}
+          setItem(source&&same(active,source)?source:active,{tab:'watch',peer,selected:[peer]})
+        }else if(partner)startLocal(partner,item)
+        else{
+          back()
+          if(frame?.tab==='choose')chooseTitle(item)
+        }
+      }
+      current.controller=NekoMatchDeck.mount({
+        root,scroller,session:current.session??={},me,partner:p||partner,group,invitation:current.round,
+        hasInvite:({format,day,round})=>data.sent.some(n=>n.kind==='sparkInvite'&&n.to===peer&&
+          n.format===format&&n.day===day&&n.round===round),
+        invite:async({format,day,round})=>{
+          let delivered=false
+          await change('sparkInvite',{peer,format,day,round},()=>{delivered=true})
+          return delivered
+        },
+        catalog:globalThis.NekoExplore?.index()||[],blocked:list(state.dislikes),avoid:list(state.avoidGenres),
+        safe,poster:api.poster,portrait,icon,tr,genreName,solo,runtime,select,
+        vote:(item,value)=>deckVote(p,item,value),
+        onAdd:()=>go({tab:'add',peer}),exit:back,
+        valid:()=>active()&&page===view&&current===frame&&profile===api.profile()
+      })
+    }
+    function chooseTitle(r,p){
+      if(!safe(r))return
+      if(frame.tab==='add'){addItem(p,r);return}
+      if(frame.local){
+        const companion=localProfiles().find(x=>x.id===frame.local)
+        if(companion)startLocal(companion,r)
+        return
+      }
+      source=r
+      if(frame.launch){back();startRoom(api.roomLink||api.quick);return}
+      if(frame.group)go({tab:'watch',mode:'group',selected:[]},true)
+      else if(p)go({tab:'watch',peer:p.id,selected:[p.id]},true)
+      else back()
+    }
+    function picker(p){
+      const adding=frame.tab==='add'
+      const chosen=r=>chooseTitle(r,p)
+      if(!adding){
+        const hint=p?tr('Descubre qué ver con ','Find a match with ')+friendName(p):
+          frame.local?tr('Pásense el dispositivo y elijan en secreto.','Pass the device and pick in secret.'):
+          tr('Desliza hasta encontrar qué ver.','Swipe to pick a title.')
+        scroller.append(deckLink({peer:p?.id,local:frame.local},hint))
       }
       const search=node('input','field')
       search.type='search';search.maxLength=120;search.placeholder=tr('Buscar en el catálogo','Search catalog')
@@ -1224,7 +1528,11 @@
       let timer
       search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(search.isConnected)render()},120)}
       render()
-      scroller.append(search,results)
+      const searchBox=div('catalogSearch',icon('search',19),search)
+      scroller.append(searchBox,results)
+      if(matchMedia('(hover:hover) and (pointer:fine)').matches)queueMicrotask(()=>{
+        if(search.isConnected&&document.activeElement?.id==='nsx-heading')search.focus({preventScroll:true})
+      })
     }
     function goWatch(p){
       const m=marker(p.id)
@@ -1246,36 +1554,48 @@
       const item=source
       if(!item){scroller.append(desc(missing));return}
       const mode=frame.mode||'remote'
-      const ids=frame.selected||[]
+      const ids=(frame.selected||[]).filter(contact)
       const seconds=frame.seconds||0
       const title=titleRow(item,[subtitle(item),seconds?tr('Juntos en ','Together at ')+clock(seconds):''].filter(Boolean).join(' · '))
       const options=div('tabs')
+      options.classList.add('nsx-modes')
+      options.setAttribute('role','group')
+      options.setAttribute('aria-label',tr('Cómo vamos a ver','How to watch'))
       for(const [key,glyph,name] of [['remote','signal',tr('A distancia','Remote')],['sofa','cinema',tr('Una pantalla','One screen')],['group','duo',tr('Grupo','Group')]]){
         if(key==='remote'&&!p)continue
         if(key==='group'&&data.contacts.length<2&&mode!=='group')continue
-        options.append(press(button(name,glyph,()=>{frame.mode=key;paint()},'tab'),mode===key))
+        options.append(press(button(name,glyph,()=>{frame.mode=key;paint(true)},'tab'),mode===key))
       }
       scroller.append(title,options)
+      let groupCount,roster
       if(mode==='remote'){
-        scroller.append(avatarRow(p,tr('Solo este perfil','Just this profile')))
-        if(p.publicKey)scroller.append(desc(tr('Cada persona usa su reproductor y sus propios subtítulos. Chat cifrado entre ambos.','Each viewer uses their own player and subtitles. Your chat is end-to-end encrypted.')))
-        else scroller.append(desc(tr('La sala compartida usa el servidor de Neko para los mensajes temporales.','The shared room uses Neko’s server for temporary messages.')))
+        scroller.append(avatarRow(p,tr('Cada uno con su pantalla y sus subtítulos.','Each of you uses your own screen and subtitles.')))
       }else{
-        scroller.append(desc(mode==='sofa'?tr('Un vídeo, hasta tres acompañantes. Cada persona decide si registra el progreso.','One video, up to three companions. Everyone decides whether to save progress.'):
-          tr('Hasta tres invitados. Cada uno reproduce su propia copia.','Up to three guests. Each plays their own copy.')))
-        scroller.append(desc(tr('Los mensajes temporales pasan por el servidor de Neko.','Temporary messages go through Neko’s server.')))
+        groupCount=div('guests',icon('viewers',21),node('span','',ids.length+' / 3'))
+        groupCount.setAttribute('role','status')
+        groupCount.setAttribute('aria-label',tr('Invitados seleccionados','Guests selected'))
+        const label=tr('Elige hasta tres personas','Choose up to three guests')
+        roster=div('guestsList')
+        roster.setAttribute('role','group')
+        roster.setAttribute('aria-label',label)
+        scroller.append(heading(label),
+          desc(mode==='sofa'?tr('Un solo vídeo. Cada persona elige si guarda su avance.','One video. Each viewer chooses whether to save progress.'):
+            tr('Cada persona reproduce el vídeo en su dispositivo.','Everyone watches on their own device.')))
         for(const friend of data.contacts){
           const checked=ids.includes(friend.id)
-          const b=press(button(friend.name,'',()=>{
+          const b=press(button(friendName(friend),'',()=>{
             frame.selected=checked?ids.filter(id=>id!==friend.id):[...ids,friend.id]
             paint(true)
           },'person'),checked)
           b.prepend(portrait(friend,35))
-          if(checked)b.append(icon('check',19))
+          b.append(icon(checked?'check':'plus',18))
           b.disabled=!checked&&ids.length>=3
-          scroller.append(b)
+          roster.append(b)
         }
       }
+      const direct=mode==='remote'&&p.publicKey
+      const privacy=direct?tr('Chat cifrado entre ambos.','End-to-end encrypted chat.'):
+        tr('Los mensajes temporales pasan por el servidor de Neko.','Temporary messages go through Neko’s server.')
       const submit=button(mode==='remote'?tr('Invitar a ','Invite ')+p.name:tr('Crear sala','Create room'),'duo',()=>{
         const page=view
         work(async()=>{
@@ -1304,18 +1624,27 @@
         })
       },'primary')
       submit.disabled=mode!=='remote'&&!ids.length
-      scroller.append(submit)
-      if(p){
+      const note=div('note',icon(direct?'shield':'info',16),desc(privacy))
+      if(groupCount){
+        scroller.append(note,roster)
+        root.append(div('groupConfirm',groupCount,submit))
+        return
+      }
+      const footer=div('inviteActions',note,submit)
+      scroller.append(footer)
+      if(mode==='remote'&&p){
         const matched=list(api.state().history).find(r=>same(r,item)&&(!item.number||String(item.number)===String(r.number))&&r.duration>0)
         const seen=api.state().remember!==false&&matched
         const receipt=seen&&button(tr('La vimos juntos','We watched it together'),'history',()=>{
           close();api.watch().retrospective(p.id,metadata(seen,true),seen.seconds,seen.duration)
         })
-        scroller.append(strip(button(tr('Proponer hora','Suggest a time'),'clock',()=>go({tab:'schedule',peer:p.id,item})),receipt))
+        footer.append(strip(button(tr('Proponer hora','Suggest a time'),'clock',()=>go({tab:'schedule',peer:p.id,item}),'route'),receipt))
       }
     }
     return {
       open,start,changed,home,refresh,back,close,isOpen:active,reserved,hasPeer:id=>!!contact(id),
+      canPublish:item=>!!live&&safe(item)&&!item.blocked,
+      activityChanged:()=>live?.activityChanged(),
       share:item=>{if(safe(item))open(item,{tab:'people'})}
     }
   }

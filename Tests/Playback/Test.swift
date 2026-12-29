@@ -40,6 +40,7 @@ private final class OffscreenWindow:NSWindow {
                 cfg.mediaTypesRequiringUserActionForPlayback=[]
                 let handler=OfflineScheme()
                 cfg.setURLSchemeHandler(handler,forURLScheme:OfflineScheme.scheme)
+                cfg.userContentController.addUserScript(WKUserScript(source:try String(contentsOfFile:path+"guard.js",encoding:.utf8),injectionTime:.atDocumentStart,forMainFrameOnly:false))
                 cfg.userContentController.addUserScript(WKUserScript(source:try String(contentsOfFile:path+"remote.js",encoding:.utf8),injectionTime:.atDocumentStart,forMainFrameOnly:false))
                 let view=WKWebView(frame:NSRect(x:0,y:0,width:920,height:620),configuration:cfg)
                 let window=OffscreenWindow(contentRect:NSRect(x:-9000,y:-9000,width:920,height:620),styleMask:.borderless,backing:.buffered,defer:false)
@@ -55,7 +56,8 @@ private final class OffscreenWindow:NSWindow {
                   <!DOCTYPE html><html class="still"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><style>\(css)</style></head>
                   <body class="watching"><div id="host"></div><script>\(js)</script></body>
                 """,baseURL:nil)
-                try await Task.sleep(for:.milliseconds(600))
+                for _ in 0..<160 where view.isLoading {try await Task.sleep(for:.milliseconds(70))}
+                guard !view.isLoading else {throw URLError(.timedOut)}
                 let result=try await view.callAsyncJavaScript("return await runAll()",arguments:[:],in:nil,contentWorld:.page)
                 print(result ?? "No results")
                 var rows=(result as? String ?? "").split(separator:"\n").map(String.init)

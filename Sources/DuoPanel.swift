@@ -17,11 +17,32 @@ private struct DuoTap:ButtonStyle {
             .font(.system(size:13,weight:.bold))
             .foregroundStyle(accent==nil ? .white:ink)
             .frame(minWidth:34,minHeight:34)
-            .background(accent ?? .white.opacity(hover ? 0.16:0.065),in:RoundedRectangle(cornerRadius:11))
-            .brightness(hover && enabled ? 0.055:0)
-            .opacity(enabled ? 1:0.46)
+            .background {
+                if let accent {
+                    UnevenRoundedRectangle(topLeadingRadius:6,bottomLeadingRadius:6,bottomTrailingRadius:14,topTrailingRadius:6)
+                        .fill(accent)
+                        .overlay {
+                            if enabled {
+                                Canvas { context,size in
+                                    for col in 0..<14 {
+                                        for row in 0..<Int(size.height/5) {
+                                            let r=1.1-Double(col)*0.075
+                                            context.fill(Path(ellipseIn:CGRect(x:size.width-5-Double(col*5)-r,
+                                                y:Double(row*5)+3-r,width:2*r,height:2*r)),with:.color(ink.opacity(0.14)))
+                                        }
+                                    }
+                                }.clipShape(UnevenRoundedRectangle(topLeadingRadius:6,bottomLeadingRadius:6,bottomTrailingRadius:14,topTrailingRadius:6))
+                            }
+                        }
+                        .brightness(hover && enabled ? 0.075:0)
+                } else {
+                    RoundedRectangle(cornerRadius:9).fill(.white.opacity(hover && enabled ? 0.15:0.065))
+                }
+            }
+            .opacity(enabled ? 1:0.52)
             .contentShape(Rectangle())
-            .scaleEffect(!reduce && configuration.isPressed ? 0.94:1)
+            .scaleEffect(!reduce && configuration.isPressed ? 0.97:1)
+            .animation(reduce ? nil:.easeOut(duration:0.14),value:hover)
             .animation(reduce ? nil:.easeOut(duration:0.13),value:configuration.isPressed)
             .onHover {hover=$0}
     }
@@ -149,6 +170,11 @@ private struct DuoView:View {
             join=true;advanced=false;code=value
             room.joinPreview=nil
         }
+        .task(id:copied) {
+            guard copied else{return}
+            do {try await Task.sleep(for:.seconds(2))}catch{return}
+            copied=false
+        }
         .onChange(of:room.phase){_,phase in
             code="";copied=false;panel.draft="";panel.compact=false;panel.controlsExpanded=false;panel.hasActivity=false
             atLatest=true;newMessages=false
@@ -190,7 +216,7 @@ private struct DuoView:View {
                         .lineLimit(1).minimumScaleFactor(0.85)
                     HStack(spacing:4){
                         if paired {Circle().fill(room.peerWaiting || room.stalled ? orange:jade).frame(width:6,height:6)}
-                        Text(quickControls ? shortStatus:caption)
+                        Text(quickControls ? shortStatus:caption).layoutPriority(1)
                         if paired && !quickControls,let ms=room.latency {Text("· \(ms) ms").monospacedDigit()}
                     }.font(.system(size:quickControls ? 11:12,weight:.medium))
                         .foregroundStyle(paired ? jade:dim).lineLimit(1).minimumScaleFactor(0.85)
@@ -257,8 +283,8 @@ private struct DuoView:View {
             HStack(spacing:6) {
                 if symbol=="person.2.fill" {DuoArt().frame(width:29,height:22)}
                 else {Image(systemName:symbol)}
-                Text(text)
-            }.padding(.horizontal,10).frame(maxWidth:.infinity,minHeight:39).contentShape(Rectangle())
+                Text(text).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+            }.padding(.horizontal,10).padding(.vertical,6).frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
         }.buttonStyle(DuoTap(accent:accent))
     }
     private func detail(_ text:String)->some View {
@@ -271,7 +297,7 @@ private struct DuoView:View {
             guard join != joining else{return}
             withAnimation(reduce ? nil:.easeOut(duration:0.17)){join=joining;code=""}
         } label:{
-            Label(title,systemImage:joining ? "ticket":"plus")
+            Label(title,systemImage:joining ? "ticket":room.hasHouseholdInvite ? "house.fill":"plus")
                 .font(.system(size:14,weight:.bold))
                 .foregroundStyle(active ? .white:dim)
                 .padding(.horizontal,6).frame(minHeight:37)
@@ -307,7 +333,7 @@ private struct DuoView:View {
     private var landing:some View {
         VStack(alignment:.leading,spacing:14){
             HStack(spacing:16){
-                mode(NekoLanguage.isEnglish ? "Together" : "En pareja",joining:false)
+                mode(room.hasHouseholdInvite ? (NekoLanguage.isEnglish ? "Invitation":"Invitación") : (NekoLanguage.isEnglish ? "Create":"Crear"),joining:false)
                 mode(NekoLanguage.text("Join"),joining:true)
             }
             .frame(maxWidth:.infinity,alignment:.leading)
@@ -316,11 +342,12 @@ private struct DuoView:View {
             .accessibilityLabel(NekoLanguage.text("Room"))
             if join {
                 if let target=preview {
-                    Label(room.destination(target),systemImage:"lock.fill")
-                        .font(.headline).foregroundStyle(jade).fixedSize(horizontal:false,vertical:true)
+                    DuoInvitationDestination(room:room,target:target).foregroundStyle(jade)
                     detail(room.invitationAdvice)
-                    Button(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación"){code=""}
-                        .frame(minHeight:32)
+                    Button {code=""} label:{
+                        Label(NekoLanguage.isEnglish ? "Use another invitation":"Usar otra invitación",systemImage:"arrow.triangle.2.circlepath")
+                            .padding(.horizontal,11).frame(minHeight:34)
+                    }
                 } else {
                     HStack {
                         SecureField(NekoLanguage.text("Neko invitation"),text:$code)
@@ -328,7 +355,12 @@ private struct DuoView:View {
                             .onChange(of:code){_,value in if value.utf8.count>1800 {code=""}}
                         icon("doc.on.clipboard",NekoLanguage.text("Paste invitation")){code=NSPasteboard.general.string(forType:.string) ?? ""}
                     }
-                    detail(code.isEmpty ? (NekoLanguage.isEnglish ? "Paste a private invitation. To scan a QR, use your phone camera." : "Pega la invitación privada. Para leer un QR, usa la cámara del celular."):NekoLanguage.text("This code is invalid or expired. Ask for a new one."))
+                    if code.isEmpty {
+                        detail(NekoLanguage.isEnglish ? "Paste a private invitation. To scan a QR, use your phone camera." : "Pega la invitación privada. Para leer un QR, usa la cámara del celular.")
+                    } else {
+                        Label(NekoLanguage.text("This code is invalid or expired. Ask for a new one."),systemImage:"exclamationmark.triangle")
+                            .foregroundStyle(sakura).fixedSize(horizontal:false,vertical:true)
+                    }
                 }
                 action(NekoLanguage.text("Join room"),"person.2.fill"){room.join(code)}
                     .disabled(preview==nil)
@@ -372,38 +404,45 @@ private struct DuoView:View {
         }
     }
     private var waiting:some View {
-        VStack(spacing:15){
+        VStack(alignment:.leading,spacing:13){
             if room.phase == .waiting {
                 if !room.householdStatus.isEmpty {
                     Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(jade)
                         .font(.headline).fixedSize(horizontal:false,vertical:true)
                 } else {
-                    Text(NekoLanguage.text("Invite your partner")).font(.system(size:23,weight:.bold))
+                    Text(NekoLanguage.text("Invite your partner")).font(.system(size:21,weight:.heavy)).tracking(-0.5)
                 }
                 if room.automatic {detail(room.launchHint)}
                 detail(room.sharingHint)
                 HStack {
-                    action(copied ? NekoLanguage.text("Copied · Copy again"):NekoLanguage.text("Copy invitation"),copied ? "checkmark":"doc.on.doc.fill"){
+                    action(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado"):NekoLanguage.text("Copy invitation"),
+                           copied ? "checkmark":"doc.on.doc.fill",accent:copied ? jade:orange){
                         let pb=NSPasteboard.general
                         pb.clearContents()
                         pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
                         copied=pb.setString(room.roomLink,forType:.string)
                     }
-                    DuoRoomQR(link:room.roomLink)
+                    DuoRoomQR(link:room.roomLink).id(room.roomLink)
+                        .help(NekoLanguage.isEnglish ? "Room QR code":"Código QR de la sala")
                     ShareLink(item:room.roomLink) {
-                        Image(systemName:"square.and.arrow.up").frame(width:40,height:39)
+                        Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
                     }.buttonStyle(DuoTap()).help(NekoLanguage.text("Share invitation"))
                         .accessibilityLabel(NekoLanguage.text("Share invitation"))
                 }
-                if let v=DuoInvitation.parse(room.invitation) {
-                    HStack {
-                        Image(systemName:"timer")
-                        Text(NekoLanguage.text("Invitation expires in"))
-                        Text(Date(timeIntervalSince1970:Double(v.expires)),style:.timer).monospacedDigit()
-                    }.foregroundStyle(dim)
+                Divider()
+                HStack(spacing:6){
+                    if let v=DuoInvitation.parse(room.invitation) {
+                        DuoInvitationExpiry(expires:v.expires).foregroundStyle(dim)
+                    }
+                    Spacer(minLength:2)
+                    Button {room.leave()} label:{
+                        Text(NekoLanguage.text("Cancel")).padding(.horizontal,8).frame(minHeight:34).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(sakura)
                 }
-            } else {NekoLoading(NekoLanguage.text("Connecting to the room…")).padding(.vertical,14)}
-            action(NekoLanguage.text("Cancel"),"xmark",accent:nil){room.leave()}
+            } else {
+                NekoLoading(NekoLanguage.text("Connecting to the room…")).padding(.vertical,14)
+                action(NekoLanguage.text("Cancel"),"xmark",accent:nil){room.leave()}
+            }
         }
     }
     private func movie(_ value:DuoMovie)->some View {
@@ -476,7 +515,7 @@ private struct DuoView:View {
                                 if note.mine {Spacer(minLength:35)}
                                 HStack(spacing:6){
                                     if let r=note.reaction {DuoArt(reaction:r).frame(width:27,height:27)}
-                                    Text(verbatim:note.text).textSelection(.enabled)
+                                    Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
                                     if let n=note.at {
                                         if room.canReturn(to:note) {
                                             Button {room.returnTo(note)} label:{
@@ -488,7 +527,9 @@ private struct DuoView:View {
                                         } else {Text(time(n)).font(.caption).monospacedDigit().foregroundStyle(dim)}
                                     }
                                 }.padding(.horizontal,11).padding(.vertical,8)
-                                    .background((note.mine ? jade:sakura).opacity(0.13),in:RoundedRectangle(cornerRadius:12))
+                                    .background((note.mine ? jade:sakura).opacity(0.13),in:UnevenRoundedRectangle(
+                                        topLeadingRadius:12,bottomLeadingRadius:note.mine ? 12:3,
+                                        bottomTrailingRadius:note.mine ? 3:12,topTrailingRadius:12))
                                     .accessibilityElement(children:.contain).accessibilityLabel(note.mine ? NekoLanguage.text("You"):NekoLanguage.text("Your partner"))
                                 if !note.mine {Spacer(minLength:35)}
                             }.id(note.id)
@@ -531,7 +572,10 @@ private struct DuoView:View {
             HStack {
                 TextField(NekoLanguage.text("Write to your partner"),text:$panel.draft).modifier(PanelInput(icon:"bubble.left",tint:jade)).onSubmit(sendMessage)
                     .onChange(of:panel.draft){_,s in if s.unicodeScalars.count>240 {panel.draft=String(s.unicodeScalars.prefix(240))}}
-                icon("paperplane.fill",NekoLanguage.text("Send message"),sendMessage).disabled(panel.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                let ready = !panel.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+                Button(action:sendMessage) {Image(systemName:"paperplane.fill").frame(width:38,height:38)}
+                    .buttonStyle(DuoTap(accent:ready ? jade:nil)).disabled(!ready)
+                    .help(NekoLanguage.text("Send message")).accessibilityLabel(NekoLanguage.text("Send message"))
             }
             HStack {
                 if room.active && !room.ended {
@@ -542,7 +586,10 @@ private struct DuoView:View {
             }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).padding(.top,3)
         }.padding(.top,13)
     }
-    private func sendMessage(){room.chat(panel.draft);panel.draft=""}
+    private func sendMessage(){
+        guard room.phase == .paired,!panel.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return}
+        room.chat(panel.draft);panel.draft=""
+    }
 }
 
 // Relative travel keeps the selected edge fixed as the chat expands or folds.

@@ -21,6 +21,18 @@
     const progress=NekoSharedProgress.connect(env)
     let peer='',paired=false,seat=null,track=null,linked=false,locked=false,joining=false,queue=Promise.resolve()
     let trackItem=null,recording=false,lastShared=null,accepted=null
+    let activeEpisode=null
+    const activity=()=>{
+      const item=env.playing()
+      if(!activeEpisode||!same(activeEpisode.item,item)||!current()||!social.canPublish?.(item)||!state.remember||
+        seat||paired||peer||watch.active())return null
+      return activeEpisode
+    }
+    function publish(next=null){
+      const transition=next?!same(activeEpisode?.item,next.item):!!activeEpisode
+      activeEpisode=next
+      if(transition)social.activityChanged?.()
+    }
     async function send(action,fields){
       try{
         if(current()){
@@ -62,20 +74,46 @@
       const dialog=document.createElement('dialog')
       dialog.className='nt-confirm'
       const heading=document.createElement('h2'),copy=document.createElement('p')
-      heading.id='nt-question';heading.textContent=title;copy.textContent=body
+      // Announce the decision without preselecting a guest's consent.
+      heading.id='nt-question';heading.tabIndex=-1;heading.autofocus=true
+      copy.id='nt-context';copy.textContent=body
       dialog.setAttribute('aria-labelledby',heading.id)
-      const avatar=person&&globalThis.NekoAvatars?.draw(person.avatar,person.color,66)
-      if(avatar){
-        const tone=globalThis.NekoAvatars.colors[person.color]
+      dialog.setAttribute('aria-describedby',copy.id)
+      const header=document.createElement('header'),art=document.createElement('div')
+      art.className='nt-stamp'
+      art.setAttribute('aria-hidden','true')
+      const avatar=person&&globalThis.NekoAvatars?.draw(person.avatar,person.color,56)
+      if(person){
+        const tone=globalThis.NekoAvatars?.colors[person.color]
         if(tone)dialog.style.setProperty('--print',tone)
-        heading.dir='auto'
+        const label=document.createElement('small')
+        label.textContent=t('En esta pantalla','On this screen')
+        const name=document.createElement('bdi')
+        name.textContent=title
+        heading.append(label,name)
+      }else heading.textContent=title
+      art.append(avatar||icon('duo',72))
+      const cancel=document.createElement('button')
+      cancel.type='button';cancel.className='nt-cancel';cancel.title=t('Cancelar','Cancel')
+      cancel.setAttribute('aria-label',cancel.title)
+      cancel.append(icon('close',19))
+      cancel.onclick=()=>dialog.close('')
+      header.append(art,heading,cancel)
+      const actions=document.createElement('div')
+      actions.className='nt-decisions'
+      for(const [value,label,glyph] of options){
+        const b=document.createElement('button'),caption=document.createElement('span')
+        b.type='button';caption.textContent=label;b.onclick=()=>dialog.close(value)
+        b.append(icon(glyph,21),caption)
+        actions.append(b)
       }
-      dialog.append(avatar||icon('duo',94),heading,copy)
-      for(const [value,label] of options.concat([['',t('Cancelar','Cancel')]])){
-        const b=document.createElement('button')
-        b.type='button';b.textContent=label;b.onclick=()=>dialog.close(value)
-        dialog.append(b)
-      }
+      dialog.append(header,copy,actions)
+      dialog.addEventListener('keydown',e=>e.stopPropagation())
+      dialog.addEventListener('click',e=>{
+        if(e.target!==dialog)return
+        const bounds=dialog.getBoundingClientRect()
+        if(e.clientX<bounds.left||e.clientX>bounds.right||e.clientY<bounds.top||e.clientY>bounds.bottom)dialog.close('')
+      })
       document.body.append(dialog)
       return new Promise(resolve=>{
         dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue)}
@@ -86,8 +124,8 @@
       const names=social.reserved(item)
       if(!names.length)return true
       const response=await choose(t('Reservado para ver juntos','Saved to watch together'),
-        t('Lo planeaste con ','You planned this with ')+names.join(', ')+'.',
-        [['invite',t('Invitar ahora','Invite now')],['solo',t('Ver por mi cuenta','Watch on my own')]])
+        t('Lo planeaste con ','You planned this with ')+new Intl.ListFormat(en?'en':'es').format(names)+'.',
+        [['invite',t('Invitar ahora','Invite now'),'viewers'],['solo',t('Ver por mi cuenta','Watch on my own'),'user']])
       if(response==='invite')social.share(item)
       return response==='solo'
     }
@@ -101,11 +139,12 @@
     async function sofa(item,id,seconds=0){
       const p=local().find(r=>r.id===id)
       if(!p||seat||paired||peer||watch.active()||!allowed(item))return
-      const consent=await choose(p.name,t('¿Quieres guardar en tu perfil lo que veamos desde ahora?','Save what we watch from now on to your profile?'),
-        [['save',t('Guardar mi avance','Save my progress')],['visit',t('Solo acompañar','Just watch')]],p)
+      const consent=await choose(p.name,t('¿Quieres guardar el avance de esta sesión en tu perfil?','Save your progress for this session to your profile?'),
+        [['save',t('Guardar mi avance','Save my progress'),'bookmark'],['visit',t('Solo acompañar','Just watch'),'cinema']],p)
       if(!consent||!current())return
       if(!await play(item,seconds)){notice(t('No se pudo abrir el episodio.','Could not open this episode.'));return}
       seat={id,name:p.name,save:consent==='save'}
+      publish()
       notice(t('En esta pantalla con ','Sharing this screen with ')+p.name)
     }
     function flush(){
@@ -113,6 +152,7 @@
       track=null;trackItem=null
     }
     function stop(switching=false){
+      publish()
       flush()
       lastShared=null
       if(!switching){
@@ -134,6 +174,7 @@
         paired=e.paired===true
         if(paired){seat=null;if(watch.active())watch.close()}
       }
+      if(peer||paired)publish()
       refresh()
     }
     // A closing player can report one last solo position after its room
@@ -152,6 +193,9 @@
         lastShared={item,seconds:sample.seconds}
       }
       watch.pulse(sample)
+      const visible=sample.mode==='media'&&sample.paused===false&&!sample.privateVideo&&state.remember&&
+        !seat&&!peer&&!paired&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
+      publish(visible?{item,canAsk:true,seconds:sample.seconds}:null)
       if(!seat&&!(paired&&env.holding())){track?.cut();return}
       if(!allowed(item)||!same(item,sample)||sample.privateVideo){flush();seat=null;return}
       if(trackItem&&(!same(trackItem,item)||recording!==!!state.remember))flush()
@@ -182,8 +226,10 @@
       if(watch.active())return watch.show()
       if(seat){
         const guest=seat
-        const choice=await choose(guest.name,t('Compartiendo esta pantalla.','Sharing this screen.'),
-          [['end',t('Terminar sesión juntos','End shared session')]],local().find(p=>p.id===guest.id))
+        const choice=await choose(guest.name,guest.save
+          ?t('Este perfil guarda el avance de la sesión.','This profile is saving progress for this session.')
+          :t('Estás viendo sin guardar el avance en este perfil.','You’re watching without saving progress to this profile.'),
+          [['end',t('Terminar sesión juntos','End shared session'),'viewers']],local().find(p=>p.id===guest.id))
         if(choice==='end'&&seat===guest){flush();seat=null;notice(t('Sesión finalizada','Session ended'))}
         return
       }
@@ -217,7 +263,10 @@
         input.click()
       })
     }
-    const api={...env,play,request,local,sofa,showQR,scanQR,refresh:()=>{refresh();social.refresh()},progress,temporary:env.native,
+    const api={...env,play,request,activity,local,sofa,showQR,scanQR,refresh:()=>{
+      if(watch.active())publish()
+      refresh();social.refresh()
+    },progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
       outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
       state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code}={})=>{
@@ -241,7 +290,7 @@
       undoLast:async()=>{
         const row=state.sharedProgress?.at(-1)
         if(!row||!await choose(t('Deshacer mi avance','Undo my progress'),row.item.title,
-          [['undo',t('Deshacer solo en mi perfil','Undo for my profile only')]]))return
+          [['undo',t('Deshacer solo en mi perfil','Undo for my profile only'),'history']]))return
         notice(progress({undo:true,recordId:row.id})?t('Registro deshecho.','Entry undone.'):
           t('Se conservó tu avance posterior.','Kept your newer progress.'))
       },
@@ -276,6 +325,6 @@
       },
       active:()=>!!(seat||watch.active()),tracking,
       control:info=>{if(info.type==='seek')track?.cut();if(watch.active()){watch.control(info);return true}return false},
-      ended:()=>{track?.flush();if(watch.active())watch.ended()}}
+      ended:()=>{publish();track?.flush();if(watch.active())watch.ended()}}
   }
 })()

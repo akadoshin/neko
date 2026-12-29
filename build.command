@@ -35,6 +35,8 @@ if [[ ${NEKO_TEST:-0} == 1 ]]; then
   opts=(-D CHECKS Tests/*.swift)
 else
   mkdir -p "$bundle/Contents/Helpers"
+  Tools/TVConverter/build.sh "$bundle/Contents"
+  codesign --force --sign - "$bundle/Contents/Helpers/NekoConverter"
   xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -D NEKO_SERVICE Service/{Server,Director,Consensus}.swift Sources/{Editorial,SecondOpinion}.swift -o "$bundle/Contents/Helpers/NekoService"
   codesign --force --sign - "$bundle/Contents/Helpers/NekoService"
 fi

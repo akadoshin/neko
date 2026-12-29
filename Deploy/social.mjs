@@ -3,8 +3,10 @@ import {address} from './vault.mjs'
 import {json,limit,method,readJSON,validBox} from './wire.mjs'
 import {watch,watchCleanup,watchInbox,watchPopulation,watchRevoke} from './watch.mjs'
 import {countEvent} from './ops-events.mjs'
+import {Presence} from './social-presence.mjs'
 
-const maxContacts=48,maxPinned=6,maxItems=100,maxMessages=24
+const maxContacts=48,maxPinned=6,maxItems=100,maxSparks=100,maxMessages=24
+const maxHousehold=8
 const minute=60_000,day=1440*minute
 const uuid=()=>crypto.randomUUID()
 // A routing address for explicit requests, never a login credential or a
@@ -36,8 +38,9 @@ const fail=(error='invalid',status=400)=>({status,error,ok:false})
 const denied=()=>fail('forbidden',403)
 const conflict=()=>fail('conflict',409)
 const full=()=>fail('limit',409)
-const ops=new Set(['list','add','drop','move','reserve','archive','vote'])
-const expiry={invite:10*minute,share:14*day}
+const ops=new Set(['list','add','drop','move','reserve','archive','vote','spark'])
+const liveOps=new Set(['state','presence','joinAsk','joinDismiss'])
+const expiry={invite:10*minute,share:14*day,sparkInvite:day}
 const project=p=>({id:p.id,name:p.name,avatar:p.avatar})
 const pair=(a,b)=>a<b?[a,b]:[b,a]
 const profileKey=s=>typeof s==='string'&&/^[a-zA-Z0-9+/]{43}=$/.test(s)
@@ -46,8 +49,8 @@ const presentations=new Set(['film','series','single','parts'])
 
 function metadata(raw){
   if(!raw||!clean(raw.title,180)||!sourceOK.has(raw.source)||!clean(raw.slug,180)||
-    !/^[a-zA-Z0-9_.-]+$/.test(raw.slug)||!/[a-z0-9]/i.test(raw.slug)||
-    raw.isAdult||raw.adult||raw.privateVideo||raw.private||raw.offline||raw.local||raw.hidden)return
+    !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,179}$/.test(raw.slug)||
+    raw.isAdult||raw.adult||raw.privateVideo||raw.private||raw.offline||raw.local||raw.hidden||raw.blocked)return
   const item={title:raw.title.trim(),source:raw.source,slug:raw.slug}
   for(const [key,max] of [['id',100],['year',4],['number',16],['runtime',32],['type',40],['presentation',12]]){
     if(raw[key]==null||raw[key]==='')continue
@@ -59,15 +62,16 @@ function metadata(raw){
   if(item.year&&!/^\d{4}$/.test(item.year)||item.presentation&&!presentations.has(item.presentation)||
     item.number&&!/^\d{1,6}(?:\.\d{1,3})?$/.test(item.number)||item.id&&!/^[1-9]\d{0,12}$/.test(item.id))return
   if(raw.genres!=null){
-    if(!Array.isArray(raw.genres)||raw.genres.length>16||raw.genres.some(g=>!clean(g,40)||/^(adultos?|hentai|18\+)$/i.test(g)))return
-    item.genres=Array.from(new Set(raw.genres))
+    if(!Array.isArray(raw.genres)||raw.genres.length>16||raw.genres.some(g=>!clean(g,40)))return
+    item.genres=Array.from(new Set(raw.genres.map(g=>g.normalize('NFKC').trim())))
+    if(item.genres.some(g=>!clean(g,40)||/^(?:adultos?|hentai|er[oó]tica|\+?18\+?)$/i.test(g)))return
   }
   return item
 }
 function sameEdition(a,b){
   if(a.source===b.source&&a.slug===b.slug)return true
   if(a.presentation&&b.presentation&&a.presentation!==b.presentation||a.year&&b.year&&a.year!==b.year)return false
-  if(a.id&&b.id)return a.id===b.id
+  // Catalog IDs are unique only within the source that assigned them.
   const normalized=t=>t.normalize('NFKC').toLowerCase().replace(/[\s.-]+/gu,' ').trim()
   return a.source!==b.source&&a.year&&a.year===b.year&&normalized(a.title)===normalized(b.title)
 }
@@ -102,7 +106,7 @@ export async function social(request,env,ip){
     return json({error:'invalid_profile'},400)
   if(data.op==='friendLink'&&(!Number.isInteger(data.color)||data.color<0||data.color>=8))
     return json({error:'invalid_profile'},400)
-  if(['code','friendLink','friendPreview','request','rotate','invite','share','schedule'].includes(data.op)&&
+  if(['code','friendLink','friendPreview','request','rotate','invite','share','schedule','sparkInvite','joinAsk'].includes(data.op)&&
      !(await env.SOCIAL_LINK.limit({key:account+':'+scope})).success)return limit()
   if(['request','rotate','friendPreview'].includes(data.op)&&(
      !(await env.SOCIAL_CALL.limit({key:'discover-ip:'+ip})).success||
@@ -112,6 +116,85 @@ export async function social(request,env,ip){
   const directory=env.SOCIAL_DIRECTORY.getByName('relationships:v1')
   const {status,...result}=await directory.dispatch(household,scope,data)
   return json(result,status)
+}
+
+// A unilateral choice must not alter the shared revision or a peer’s state
+// version. Choices live in the relationship actor and die with the relationship.
+function choose(list,id,peer,op){
+  const entries=list.items
+  const mine=list.sparks[id]??=[]
+  const other=list.sparks[peer]||[]
+  let entry
+  if(op.op==='vote'){
+    entry=entries.find(row=>row.key===op.key)
+    if(!entry)return conflict()
+  }else{
+    const item=metadata(op.item)
+    if(!item)return fail('invalid_item')
+    if(op.op==='spark')delete item.number
+    entry=entries.find(row=>sameEdition(row.item,item))
+    if(entry&&op.op==='add')return {}
+    if(!entry){
+      const held=mine.findIndex(row=>sameEdition(row,item))
+      if(op.op==='spark'){
+        if(!op.value){
+          if(held<0)return {}
+          mine.splice(held,1)
+          return {privateChange:true}
+        }
+        if(held>=0)return {}
+        if(mine.length>=maxSparks)return full()
+      }
+      if(entries.length>=maxItems)return full()
+      const pending=other.findIndex(row=>sameEdition(row,item))
+      if(op.op==='spark'&&pending<0){
+        mine.push(item)
+        return {privateChange:true}
+      }
+      // Explicit adds can race an independent swipe. Transfer any votes but
+      // publish only the metadata submitted for the new shared entry.
+      const votes=[]
+      if(held>=0)mine.splice(held,1)
+      if(pending>=0)other.splice(pending,1)
+      if(held>=0||op.op==='spark')votes.push(id)
+      if(pending>=0)votes.push(peer)
+      entries.push({key:uuid(),item,by:op.op==='spark'?null:id,reserved:false,archived:false,votes})
+      return {shared:true,added:true,matched:votes.length===2}
+    }
+  }
+
+  if(entry.archived&&op.value)return conflict()
+  // Old rows were admitted by an earlier metadata filter. They can still
+  // be removed or unpicked, but must not become new matches.
+  if(op.value&&!metadata(entry.item))return fail('invalid_item')
+  if(entry.votes.includes(id)===op.value)return {}
+  const wasMatched=entry.votes.length===2
+  if(op.value)entry.votes.push(id)
+  else entry.votes=entry.votes.filter(user=>user!==id)
+  const matched=entry.votes.length===2
+  return wasMatched!==matched?{shared:true,matched}:{privateChange:true}
+}
+
+function editList(list,id,peer,op){
+  if(op.op==='list')return {}
+  if(op.revision!=null&&op.revision!==list.revision)return conflict()
+  if(op.op!=='add'&&op.op!=='move'&&op.op!=='drop'&&typeof op.value!=='boolean')return fail()
+  if(op.op==='spark'||op.op==='vote'||op.op==='add')return choose(list,id,peer,op)
+  const entries=list.items
+  const index=entries.findIndex(row=>row.key===op.key)
+  if(index<0)return conflict()
+  const entry=entries[index]
+  if(op.op==='drop')entries.splice(index,1)
+  else if(op.op==='move'){
+    if(!Number.isSafeInteger(op.revision)||op.before===op.key)return fail()
+    entries.splice(index,1)
+    const target=op.before===null?entries.length:entries.findIndex(row=>row.key===op.before)
+    if(target<0)return conflict()
+    entries.splice(target,0,entry)
+  }else if(op.op==='reserve')entry.reserved=op.value
+  else if(op.op==='archive')entry.archived=op.value
+  else return fail()
+  return {shared:true}
 }
 
 // One actor per list. A new relationship always uses a fresh actor, including
@@ -125,50 +208,23 @@ export class SocialList extends DurableObject{
     const db=this.ctx.storage.kv
     if(db.get('closed')||![left,right].includes(id))return denied()
     const list=db.get('list')??{items:[],revision:0}
+    list.sparks??={}
+    const change=editList(list,id,id===left?right:left,op)
+    if(change.error)return change
+    // One synchronous write commits a promotion and consumes both pending
+    // choices together. No separate matching queue or background sweep.
+    if(change.shared)list.revision++
+    if(change.privateChange||change.shared)db.put('list',list)
+    if(change.added)countEvent(this.ctx,this.env,'sharedAdd')
+    if(change.matched)countEvent(this.ctx,this.env,'sharedMatch')
     const entries=list.items
-    let matched=false
-    const changed=()=>{list.revision++;db.put('list',list)}
-    if(op.op!=='list'&&op.revision!=null&&op.revision!==list.revision)return conflict()
-    if(op.op==='add'){
-      const item=metadata(op.item)
-      if(!item)return fail('invalid_item')
-      if(!entries.some(row=>sameEdition(row.item,item))){
-        if(entries.length>=maxItems)return full()
-        entries.push({key:uuid(),item,by:id,reserved:false,archived:false,votes:[]})
-        changed()
-        countEvent(this.ctx,this.env,'sharedAdd')
-      }
-    }else if(op.op!=='list'){
-      const index=entries.findIndex(row=>row.key===op.key)
-      if(index<0)return conflict()
-      const entry=entries[index]
-      if(op.op==='drop')entries.splice(index,1)
-      else if(op.op==='move'){
-        if(!Number.isSafeInteger(op.revision)||op.before===op.key)return fail()
-        entries.splice(index,1)
-        const target=op.before===null?entries.length:entries.findIndex(row=>row.key===op.before)
-        if(target<0)return conflict()
-        entries.splice(target,0,entry)
-      }else{
-        if(typeof op.value!=='boolean')return fail()
-        if(op.op==='vote'){
-          matched=op.value&&entry.votes.length===1&&!entry.votes.includes(id)
-          entry.votes=entry.votes.filter(user=>user!==id)
-          if(op.value)entry.votes.push(id)
-        }else if(op.op==='reserve')entry.reserved=op.value
-        else if(op.op==='archive')entry.archived=op.value
-        else return fail()
-      }
-      changed()
-      if(matched)countEvent(this.ctx,this.env,'sharedMatch')
-    }
     const visible=entries.map(row=>({...row.item,key:row.key,by:row.by,reserved:row.reserved,
       archived:row.archived,match:row.votes.length===2,revision:list.revision}))
     const active=visible.filter(row=>!row.archived)
     const preview=active.sort((a,b)=>Number(b.match)-Number(a.match)).slice(0,6)
     const reserved=active.filter(row=>row.reserved).map(({source,slug})=>({source,slug}))
     return ok({revision:list.revision,items:visible.map((row,i)=>({...row,vote:entries[i].votes.includes(id)})),
-      summary:{preview,reserved}})
+      sparkInvites:true,sparks:list.sparks[id]||[],privateChange:change.privateChange,summary:{preview,reserved}})
   }
 }
 
@@ -198,6 +254,7 @@ const blockedPair='SELECT 1 FROM prefs WHERE blocked=1 AND ((owner=? AND peer=?)
 
 export class SocialDirectory extends DurableObject{
   #pending
+  #live=new Presence(uuidOK,metadata,maxContacts+maxHousehold-1)
   constructor(ctx,env){
     super(ctx,env)
     this.ephemeral=new Map()
@@ -261,6 +318,15 @@ export class SocialDirectory extends DurableObject{
   peers(id){
     return this.rows('SELECT a,b,space,summary,revision,marker FROM ties WHERE a=? OR b=?',id,id)
   }
+  #audience(id){
+    // No profile data, shared list, marker or household lookup is necessary
+    // on the heartbeat path. A block in either direction always wins.
+    return this.rows(`SELECT CASE WHEN t.a=? THEN t.b ELSE t.a END AS id,
+        COALESCE(x.muted,0) OR COALESCE(y.muted,0) AS muted
+      FROM ties t LEFT JOIN prefs x ON x.owner=t.a AND x.peer=t.b
+      LEFT JOIN prefs y ON y.owner=t.b AND y.peer=t.a
+      WHERE (t.a=? OR t.b=?) AND NOT COALESCE(x.blocked,0) AND NOT COALESCE(y.blocked,0)`,id,id,id)
+  }
   blocked(id,peer){return !!this.one(blockedPair,id,peer,peer,id)}
   allowed(id,peer){return !!this.one('SELECT 1 FROM ties WHERE a=? AND b=?',...pair(id,peer))}
   muted(id,peer){return !!this.one('SELECT 1 FROM prefs WHERE owner=? AND peer=? AND muted=1',id,peer)}
@@ -284,7 +350,7 @@ export class SocialDirectory extends DurableObject{
       return existing
     }
     const siblings=this.rows('SELECT id FROM people WHERE house=?',house)
-    if(siblings.length>=8)return null
+    if(siblings.length>=maxHousehold)return null
     const id=uuid()
     this.run('INSERT INTO people (id,house,scope,name,avatar,publicKey) VALUES (?,?,?,?,?,?)',id,house,scope,name,avatar,publicKey||null)
     for(const sibling of siblings)this.connect(id,sibling.id)
@@ -296,6 +362,7 @@ export class SocialDirectory extends DurableObject{
   }
   revoke(person,peer){
     const {id}=person
+    this.#live.revoke(id,peer,true)
     const [a,b]=pair(id,peer)
     this.run('INSERT OR IGNORE INTO retired SELECT space FROM ties WHERE a=? AND b=?',a,b)
     this.run('DELETE FROM ties WHERE a=? AND b=?',a,b)
@@ -321,6 +388,7 @@ export class SocialDirectory extends DurableObject{
       this.run('INSERT OR REPLACE INTO removed VALUES (?,?)',house,Date.now()+day)
       for(const person of this.rows('SELECT * FROM people WHERE house=?',house)){
         const {id}=person
+        this.#live.forget(id)
         for(const {a,b} of this.peers(id))this.revoke(person,a===id?b:a)
         watchRevoke(this.context(person))
         for(const row of this.rows('SELECT sender,target FROM requests WHERE sender=? OR target=?',id,id))this.bump(row.sender,row.target)
@@ -471,10 +539,18 @@ export class SocialDirectory extends DurableObject{
   send(person,data){
     const {id}=person,{peer,op}=data
     if(this.muted(peer,id))return denied()
-    let content,expires=Date.now()+expiry[op]
+    const now=Date.now()
+    let content,expires=now+expiry[op]
     if(op==='invite'){
       if(!person.publicKey||!this.person(peer).publicKey||!validBox(data.box,8192))return fail('invalid_invite')
       content=data.box
+    }else if(op==='sparkInvite'){
+      // A round is reconstructed independently on both devices. Never send
+      // the deck, its order, private choices or a grant to start playback.
+      const {format,round,day:epoch}=data
+      if(!['all','series','movie'].includes(format)||!Number.isSafeInteger(round)||round<0||round>400||
+        !Number.isSafeInteger(epoch)||Math.abs(epoch-Math.floor(now/day))>1)return fail()
+      content=JSON.stringify({format,round,day:epoch})
     }else{
       const item=metadata(data.item)
       if(!item&&(op==='share'||data.item))return fail('invalid_item')
@@ -485,13 +561,13 @@ export class SocialDirectory extends DurableObject{
       content=JSON.stringify({item,at:op==='schedule'?data.at:undefined})
     }
     const duplicate=this.one('SELECT id FROM letters WHERE sender=? AND target=? AND kind=? AND content=?',id,peer,op,content)
-    if(duplicate)return ok({id:duplicate.id})
-    if(op==='invite')this.run('DELETE FROM letters WHERE sender=? AND target=? AND kind=?',id,peer,op)
+    if(duplicate)return op==='sparkInvite'?{...this.state(person),id:duplicate.id}:ok({id:duplicate.id})
+    if(op==='invite'||op==='sparkInvite')this.run('DELETE FROM letters WHERE sender=? AND target=? AND kind=?',id,peer,op)
     if(this.one('SELECT count(*) n FROM letters WHERE target=?',peer).n>=maxMessages||
        this.one('SELECT count(*) n FROM letters WHERE sender=?',id).n>=maxMessages)return full()
     const nonce=uuid()
     this.run('INSERT INTO letters VALUES (?,?,?,?,?,?)',nonce,id,peer,op,expires,content)
-    this.#note(op==='invite'?'directInvite':op==='share'?'sharedSend':'sharedPlan')
+    if(op!=='sparkInvite')this.#note(op==='invite'?'directInvite':op==='share'?'sharedSend':'sharedPlan')
     this.bump(id,peer)
     return {...this.state(person),id:nonce}
   }
@@ -499,7 +575,6 @@ export class SocialDirectory extends DurableObject{
 
   operate(person,data){
     const {id,house}=person,{op,peer,value}=data
-    if(op==='state')return this.state(person,data.version)
     if(op==='friendPreview'){
       const preview=this.preview(data.code,id)
       return preview?ok(preview):fail('not_found',404)
@@ -546,13 +621,14 @@ export class SocialDirectory extends DurableObject{
       this.run('INSERT OR IGNORE INTO prefs (owner,peer) VALUES (?,?)',id,peer)
       this.run(op==='pin'?'UPDATE prefs SET pinned=? WHERE owner=? AND peer=?':'UPDATE prefs SET muted=? WHERE owner=? AND peer=?',Number(value),id,peer)
       if(op==='mute'&&value){
+        this.#live.revoke(id,peer)
         this.run('DELETE FROM letters WHERE sender=? AND target=?',peer,id)
         this.bump(peer)
       }
       this.bump(id)
       return this.state(person)
     }
-    if(op==='invite'||op==='share'||op==='schedule')return this.send(person,data)
+    if(op==='invite'||op==='share'||op==='schedule'||op==='sparkInvite')return this.send(person,data)
     if(op==='end'||op==='marker'){
       if(op==='end'){
         this.run('UPDATE ties SET until=0 WHERE a=? AND b=?',a,b)
@@ -572,21 +648,35 @@ export class SocialDirectory extends DurableObject{
   }
 
   async dispatch(house,scope,data){
+    let owner
     const result=this.#commit(()=>{
       const now=Date.now()
       if(this.one('SELECT 1 FROM removed WHERE house=?',house))return denied()
       if(!data.op.startsWith('watch.'))this.sweep(now)
       const person=this.register(house,scope,data)
       if(!person)return full()
+      owner=person.id
+      if(liveOps.has(data.op))return data.op==='state'?this.state(person,data.version):ok()
+      if(data.op==='watch.start'&&data.joinRequest!==undefined&&!this.#live.authorize(owner,data,now))
+        return fail('room_unavailable',404)
       return this.operate(person,data)
     })
+    // Publish only after SQLite has committed authentication and any
+    // relationship changes. No await separates authorization from this read.
+    if(result.ok&&liveOps.has(data.op)){
+      const live=this.#live.dispatch(owner,data,()=>this.#audience(owner),Date.now())
+      return live.ok?{...result,presence:live.presence}:live
+    }
+    if(result.ok&&data.op==='watch.start'&&data.joinRequest)
+      this.#live.started(owner,data.joinRequest.device,Date.now())
     if(result.space){
       const {space,a,b,id}=result
       const answer=await this.env.SOCIAL_LISTS.getByName(space).apply(a,b,id,data)
-      const {summary,...publicResult}=answer
+      const {summary,privateChange,...publicResult}=answer
       return this.st.transactionSync(()=>{
         const tie=this.one('SELECT revision FROM ties WHERE space=?',space)
         if(!tie)return denied()
+        if(privateChange)this.bump(id)
         if(answer.ok&&answer.revision>tie.revision){
           this.run('UPDATE ties SET summary=?,revision=? WHERE space=?',JSON.stringify(summary),answer.revision,space)
           this.bump(a,b)
@@ -595,7 +685,7 @@ export class SocialDirectory extends DurableObject{
       })
     }
     if(result.status===200){
-      if(['code','request','invite','schedule','share','remove','block','watch.start'].includes(data.op))await this.scheduleCleanup()
+      if(['code','request','invite','schedule','share','sparkInvite','remove','block','watch.start'].includes(data.op))await this.scheduleCleanup()
       if(data.op==='remove'||data.op==='block')await this.retire()
     }
     return result

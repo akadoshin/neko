@@ -44,6 +44,7 @@ function fixture({hostname='fixture.invalid',name='',initial=true}={}){
   }
   script.runInNewContext({
     window:{name},parent,top:parent,document,HTMLVideoElement:Video,MutationObserver,
+    NekoFrameGate:{allow:()=>true,allowed:()=>true,revoke(){}},
     nekoHosts:[hostname],location:{hostname,protocol:'https:'},
     setInterval:fn=>{timers.add(fn);return fn},clearInterval:fn=>timers.delete(fn),
     performance:{now:()=>now},addEventListener(name,fn){if(name==='message')receive=fn}
@@ -65,6 +66,10 @@ test('Normal remote startup still works and hold cancels pending startup',()=>{
   const first=fixture()
   first.cmd('hello')
   first.tick()
+  assert.equal(first.video.plays,0)
+  first.cmd('skin','a','video{}')
+  assert.equal(first.messages.at(-1).type,'screened')
+  first.cmd('play')
   assert.equal(first.video.plays,1)
   const pending=fixture()
   pending.cmd('hello')
@@ -124,6 +129,10 @@ test('Only authorized new controllers resume and immediately receive position',(
   cmd('hello','a')
   cmd('play','a')
   assert.equal(video.paused,true)
+  cmd('play','b')
+  cmd('muted','b',false)
+  assert.equal(video.paused,true)
+  assert.equal(video.muted,true)
   cmd('skin','b','video{}')
   cmd('volume','b',.65)
   cmd('muted','b',false)
@@ -149,8 +158,10 @@ test('Mute the first video on creation even without named windows in supported v
     assert.deepEqual(messages,[])
     cmd('hello')
     tick()
-    assert.equal(video.paused,false)
+    assert.equal(video.paused,true)
     cmd('skin','a','video{}')
+    cmd('play')
+    assert.equal(video.paused,false)
     cmd('volume','a',.8)
     cmd('muted','a',false)
     assert.deepEqual([video.muted,video.volume],[false,.8])
@@ -182,6 +193,9 @@ test('Preload from zero without playing, report buffer and promote with a fresh 
   assert.deepEqual(messages.map(m=>[m.type,m.token]),[['connected','b'],['timeupdate','b']])
   assert.equal(messages.at(-1).currentTime,0)
   tick()
+  assert.equal(video.plays,0)
+  cmd('skin','b','video{}')
+  cmd('play','b')
   assert.equal(video.plays,1)
   cmd('hold','warm')
   assert.equal(video.paused,false)

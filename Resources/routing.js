@@ -19,7 +19,7 @@
         const url=new URL(link.url)
         if(url.protocol!=='https:'||url.port||url.username||url.password||!globalThis.nekoHosts?.includes(url.hostname))continue
         const route=url.hostname==='ok.ru'?/^\/videoembed\/\d+\/?$/:url.hostname==='nhplayer.com'?/^\/v\/[\w-]+\/?$/:/^\/(?:play\/|embed\/|embed-|e\/)[a-z0-9._-]+\/?$/i
-        if(!route.test(url.pathname))continue
+        if(!route.test(url.pathname)||globalThis.NekoMediaCheck?.unwantedURL?.(url.href))continue
         url.hash=''
         if(seen.has(url.href))continue
         seen.add(url.href)

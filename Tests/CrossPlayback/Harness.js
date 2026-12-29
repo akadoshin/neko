@@ -15,6 +15,9 @@
   const mode=()=>q('.np-player')?.dataset.mode
   const host=q('#host'),handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
   const channelSession=null,studio={active:false,welcome:false},channel=()=>false
+  // The production player accepts an optional analytics client. Local
+  // playback fixtures must run with telemetry disabled on both platforms.
+  const usage=null
   const record={title:'Neko playback test',slug:'local',source:'jk',number:'3'}
   let playing=null,player=null,dispose
   const origin=item=>item.source

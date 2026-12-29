@@ -12,7 +12,7 @@ async function testDownloads(){
         const icon=nekoIcon,cinema=NekoCinema,player=q('#host'),host=player,handedOff=false,offline=null,kind='series'
         const duoDetails={source:'jk',slug:'local',number:'3'}
         const record={...duoDetails,title:'Serie local de prueba',presentation:'series'},playing=record
-        const state={},events=[],post=(type,payload)=>events.push({type,payload})
+        const state={},usage=null,events=[],post=(type,payload)=>events.push({type,payload})
         const journal=NekoJournal.connect({el,btn,icon,state,remember:()=>true})
         const bridge={__NEKO_DOWNLOAD__}
         const start=async()=>{
@@ -67,19 +67,20 @@ async function testDownloads(){
         assert(q('.np-download').title.includes('Descargar'),'Title missing')
         q('.np-download').click()
         assert(hidden()&&calls.length===1&&calls[0].url===link&&calls[0].reason==='direct'&&calls[0].height===720&&calls[0].expectedSeconds===media().duration,'Incorrect direct link')
-        media().currentSrc='https://media.invalid/firma?id=a'
+        const renewed='https://media.invalid/firma?id=a'
+        media().currentSrc=renewed
         ask()
-        assert(calls[1]?.url===media().currentSrc,'An expired link was retained')
+        assert(calls[1]?.reason==='waiting'&&!calls[1].url,'A substituted URL inherited permission')
+        const refreshed=setup({airVideo:v=>{direct(v);v.currentSrc=renewed}})
+        await ready('A')
         q('.np-save').click()
-        assert(calls[2]?.url===media().currentSrc,'Bar button ignored')
+        assert(refreshed[0]?.url===renewed,'The freshly verified link was not used')
         dispose()
         ask()
-        assert(calls.length===3,'Removed player received a command')
+        assert(refreshed.length===1,'Removed player received a command')
     })
     await test('Downloads · adaptive formats, local scheme, credentials and keys',async()=>{
-        const calls=setup()
-        await ready('A')
-        const v=media()
+        let calls
         const deny=reason=>{
             ask()
             const value=calls.pop()
@@ -89,9 +90,13 @@ async function testDownloads(){
             'https://user:password@media.invalid/f.mp4','file:///a.mov','https://media.invalid/a.M3U8?x=y',
             'https://media.invalid/a.mpd','https://media.invalid/chunk.m4s','https://media.invalid/?format=hls',
             'https://media.invalid/dl?src=test%2Em3u8','https://media.invalid/show?type=dash','https://media.invalid/file.html']){
-            v.currentSrc=url
+            calls=setup({airVideo:v=>{direct(v);v.currentSrc=url}})
+            await ready('A')
             deny('format')
         }
+        calls=setup()
+        await ready('A')
+        const v=media()
         v.currentSrc=''
         deny('waiting')
         v.currentSrc=link

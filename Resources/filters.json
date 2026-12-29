@@ -27,6 +27,8 @@
         "[id^='adangle-']", "html body div#jk_thread > #adangle-pop-iframe-container",
         "[id^='div-gpt-ad']", "[id^='google_ads_iframe_']", "iframe[title='Advertisement']",
         "[data-ad-slot]", "[data-ad-client]", ".ad-banner", ".ad-container", ".adsbox",
+        ".ima-ad-container", ".vjs-ima3-ad-container", ".jw-ad-media",
+        "video[data-ad='true']", "video.ad-video", "video.video-ad",
         ".publicidad", ".popunder", "a[href*='eruptcapone.com/']"
     ]
 }

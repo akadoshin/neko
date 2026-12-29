@@ -17,7 +17,8 @@
     const button=(name,label,fn,visible=false)=>{
       const b=node('button')
       b.type='button'
-      b.title=label;b.setAttribute('aria-label',label)
+      if(name&&!visible)b.title=label
+      b.setAttribute('aria-label',label)
       if(name)b.append(api.icon(name,20))
       if(!name||visible)b.append(node('span','',label))
       b.onclick=fn
@@ -44,8 +45,8 @@
       if(r?.error==='room_unavailable')return api.notice(t('La sala o invitación ya no está disponible.','This room or invitation is no longer available.'))
       retry()
     }
-    const privacy=t('La sala muestra tu nombre y el título. Neko conserva el chat solo durante la sesión.',
-      'The room shows your name and the title. Neko keeps the chat only during the session.')
+    const privacy=t('Se comparten tu nombre y el título. El chat se borra al cerrar la sala.',
+      'Your name and the title are shared. Chat clears when the room closes.')
     let current=null,banner=null,dialog=null,latest=null,generation=0,opening=false
     const ignored=new Set()
     async function request(op,body){
@@ -53,17 +54,32 @@
       try{return await api.request(JSON.parse(JSON.stringify({op:'watch.'+op,...body})))}catch{return {ok:false,error:'offline'}}
     }
     // Keep prompts modal only for explicit actions. Incoming invites never steal focus.
-    function prompt(title,description,actions,content,item,cancelLabel=t('Cancelar','Cancel')){
+    function prompt(title,description,actions,content,item,cancelLabel=t('Cancelar','Cancel'),later){
       dialog?.close()
       const d=node('dialog','prompt'),buttons=node('div','choices')
       dialog=d
       const h=node('h2','',title),header=node('header','prompt-head')
-      h.id='njw-heading'
+      // Focus context first. A long title must not scroll out of sight or
+      // open a software keyboard before the viewer chooses an action.
+      h.id='njw-heading';h.tabIndex=-1;h.autofocus=true
       d.setAttribute('aria-labelledby',h.id)
-      header.append(api.icon('duo',48),h)
+      const emblem=node('span','emblem')
+      emblem.setAttribute('aria-hidden','true')
+      emblem.append(api.icon('duo',68))
+      header.append(emblem,h)
       d.append(header)
-      if(item)d.append(node('strong','subject',compound(item)))
-      if(description)d.append(node('p','',description))
+      if(item){
+        const subject=node('div','subject')
+        subject.append(node('strong','',item.title))
+        if(part(item))subject.append(node('span','',part(item)))
+        d.append(subject)
+      }
+      if(description){
+        const context=node('p','',description)
+        context.id='njw-context'
+        d.setAttribute('aria-describedby',context.id)
+        d.append(context)
+      }
       if(content)d.append(content)
       for(const [text,fn,glyph] of actions){
         const b=button(glyph||'',text,async()=>{
@@ -80,10 +96,17 @@
         buttons.append(b)
       }
       d.oncancel=e=>{if(d.hasAttribute('aria-busy'))e.preventDefault()}
-      buttons.append(button('',cancelLabel,()=>d.close()))
+      buttons.append(button('',cancelLabel,()=>{d.close();later?.()}))
       d.append(buttons)
       d.onkeydown=e=>e.stopPropagation()
-      d.onclose=()=>{if(d===dialog)dialog=null;d.remove()}
+      d.onclose=()=>{
+        if(d===dialog){
+          dialog=null
+          if(banner)banner.hidden=false
+        }
+        d.remove()
+      }
+      if(banner)banner.hidden=true
       document.body.append(d);d.showModal()
     }
     function clearBanner(){banner?.remove();banner=null}
@@ -104,10 +127,13 @@
       b.dataset.room=row.room;b.setAttribute('role','status')
       const name=row.type==='receipt'?t('¿Lo viste con ','Did you watch with ')+row.name+'?':t('Invitación de ','Invitation from ')+row.name
       const review=button('',name,()=>open(row))
-      review.append(node('small','',compound(row.item)))
+      review.append(node('small','',compound(row.item)),api.icon('right',17))
       review.setAttribute('aria-label',name+' · '+compound(row.item))
-      b.append(api.icon('duo',38),review,
+      const emblem=node('span','emblem')
+      emblem.append(api.icon('duo',43))
+      b.append(emblem,review,
         button('close',t('Ver después','Later'),()=>{ignored.add(row.room);clearBanner()}))
+      b.hidden=!!dialog?.open
       document.body.append(b);banner=b
       return true
     }
@@ -141,7 +167,24 @@
       field(end,t('Hasta','To'),row.seconds||row.duration)
       field(total,t('Duración','Duration'),row.duration,accept)
       const warning=node('p','warning')
+      warning.id='njw-time-error'
       warning.setAttribute('role','alert')
+      function clearIssue(){
+        warning.textContent=''
+        for(const field of [start,end,total]){
+          field.removeAttribute('aria-invalid')
+          field.removeAttribute('aria-describedby')
+        }
+      }
+      host.addEventListener('input',clearIssue)
+      function invalid(input,message){
+        clearIssue()
+        warning.textContent=message
+        input.setAttribute('aria-invalid','true')
+        input.setAttribute('aria-describedby',warning.id)
+        input.focus()
+        return false
+      }
       host.append(node('small','',t('Minutos y segundos (1:30) o segundos (90).','Minutes and seconds (1:30) or seconds (90).')),warning)
       const epoch=generation
       prompt(accept?t('¿Qué parte viste con ','What did you watch with ')+row.name+'?':t('La vimos juntos','We watched together'),
@@ -149,7 +192,14 @@
           t('La otra persona debe confirmar antes de registrar el episodio.','The other viewer must confirm before it counts.'),
         [[accept?t('Registrar en mi perfil','Add to my history'):t('Pedir confirmación','Ask to confirm'),async()=>{
           const a=readTime(start),b=readTime(end),d=readTime(total)
-          if(!(a>=0&&a<b&&b<=d&&d<86400)){warning.textContent=t('Revisa el intervalo y la duración.','Check the times and duration.');return false}
+          for(const field of [start,end,total]){
+            const value=readTime(field)
+            if(!field.readOnly&&!(value>=0&&value<86400))
+              return invalid(field,t('Usa segundos o un tiempo como 1:30.','Enter seconds or a time like 1:30.'))
+          }
+          if(!(d>0&&d<86400))return invalid(accept?end:total,t('Revisa la duración del vídeo.','Check the video duration.'))
+          if(a>=d)return invalid(start,t('El inicio debe ser anterior al final del vídeo.','Start before the video ends.'))
+          if(a>=b||b>d)return invalid(end,t('El final debe quedar después del inicio y dentro del vídeo.','End after the start and within the video.'))
           const r=await request(accept?'accept':'propose',{room:row.room,peer:row.peer,item:project(row.item),start:a,seconds:b,duration:d})
           if(epoch!==generation)return
           if(!r?.ok){fail(r);return false}
@@ -173,17 +223,25 @@
         api.refresh()
       }]])
     }
-    function start(mode,peers,item,seconds=0){
+    function start(mode,peers,item,seconds=0,approval=null){
       if(current)return show()
       if(!valid(item))return noItem()
       if(api.nativeActive())return api.notice(t('Sal primero de la sala actual.','Leave your current room first.'))
-      const selected=api.playing()
-      const at=same(selected,project(item))&&same(latestPulse,project(item))?latestPulse.seconds:seconds
-      const payload={mode,peers,item:project(item),seconds:integer(at)}
+      const episode=project(item)
+      const startNow=consent=>{
+        if(approval&&!approval.ready()){
+          api.notice(t('La solicitud o el episodio ya cambió.','The request or episode has changed.'))
+          return true
+        }
+        const at=same(api.playing(),episode)&&same(latestPulse,episode)?latestPulse.seconds:seconds
+        const payload={mode,peers,item:episode,seconds:integer(at)}
+        if(approval)payload.joinRequest=approval.request
+        return enter('start',payload,consent)
+      }
       const actions=[]
-      if(remember())actions.push([t('Invitar y guardar mi avance','Invite and save my progress'),()=>enter('start',payload,true),'history'])
-      actions.push([t('Invitar sin guardar','Invite without saving'),()=>enter('start',payload,false),'eyeOff'])
-      prompt(mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),
+      if(remember())actions.push([t('Invitar y guardar mi avance','Invite and save my progress'),()=>startNow(true),'history'])
+      actions.push([t('Invitar sin guardar','Invite without saving'),()=>startNow(false),'eyeOff'])
+      prompt(approval?t('Invitar a ','Invite ')+approval.name:mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),
         (mode==='sofa'?t('El vídeo se verá en este dispositivo. ','The video will play on this device. '):'')+privacy,actions,null,item)
     }
     function open(row){
@@ -201,7 +259,10 @@
       const title=live?t('Volver a la sala','Rejoin room'):t('Ver con ','Watch with ')+row.name
       prompt(title,(companion?t('Este dispositivo será tu mando. El vídeo seguirá en la otra pantalla. ',
         'Use this device as a remote. The video stays on the other screen. '):'')+privacy,options,null,row.item,
-        live?undefined:t('Más tarde','Later'))
+        live?undefined:t('Más tarde','Later'),live?undefined:()=>{
+          ignored.add(row.room)
+          if(banner?.dataset.room===row.room)clearBanner()
+        })
     }
 
     let latestPulse=null
@@ -499,13 +560,15 @@
       chat.setAttribute('aria-controls',body.id)
       play.className='njw-play'
       chat.className='njw-chat'
-      const move=button('swing',t('Cambiar de lado','Switch sides'),()=>{
-        s.left=!s.left;s.position=null;position(s)
+      const move=button('back',t('Cambiar de lado','Switch sides'),()=>{
+        s.left=panel.getBoundingClientRect().left+panel.offsetWidth/2>innerWidth/2
+        s.position=null;position(s)
       })
       const quit=button('close',t('Salir de la sala','Leave room'),()=>prompt(t('¿Salir de la sala?','Leave this room?'),
         s.room.host===s.room.me?t('La sala se cerrará para todos.','This closes the room for everyone.'):
           t('Tu perfil dejará de registrar el avance.','Your profile will stop recording progress.'),
         [[t('Salir','Leave'),()=>close()]]))
+      move.className='njw-swap'
       const grip=node('div','grip')
       grip.append(node('span','dots'),api.icon('duo',37),status)
       bar.append(grip,play,chat,move,quit)
@@ -607,8 +670,8 @@
       const seek=button('back10',t('Pedir repetir diez segundos','Ask to replay ten seconds'),()=>post(s,'chat',{type:'again'}))
       const scene=button('bookmark',t('Marcar escena en el chat','Mark this scene in chat'),()=>post(s,'chat',{type:'scene'}))
       const away=button('pause',t('Pausar y avisar que vuelvo','Pause and tell everyone I’ll be right back'),()=>post(s,'control',{action:'away'}))
-      for(const [control,label] of [[away,t('Ya vuelvo','Be back')],[seek,t('¿Otra vez?','Replay?')],
-        [scene,t('Marcar','Bookmark')],[mute,t('Reacciones','Reactions')],[credit,t('Historial','History')]]){
+      for(const [control,label] of [[away,t('Ya vuelvo','Be back')],[seek,t('Repetir','Replay')],
+        [scene,t('Marcar','Mark')],[mute,t('Reacción','Stickers')],[credit,t('Historial','History')]]){
         control.dataset.caption=label
         actions.append(control)
       }
@@ -654,19 +717,27 @@
       const greeting=node('div','greeting'),hint=node('span','hint')
       greeting.append(illustration,node('strong','headline',t('Prueba una reacción','Try a reaction')),hint)
       log.append(greeting)
+      const reason=node('p','reason')
+      reason.hidden=true
       const update=button('down',t('Mensajes nuevos','New messages'),()=>{
+        const focused=document.activeElement===update
         log.scrollTop=log.scrollHeight;update.hidden=true
+        if(focused)field.focus({preventScroll:true})
       },true)
       log.onscroll=()=>{if(log.scrollTop+log.clientHeight>=log.scrollHeight-10)update.hidden=true}
       update.hidden=true
       body.append(title,roster)
       if(s.companion)body.append(remote)
-      body.append(actions,vote,log,update,reactionBar,form)
+      body.append(actions,vote,reason,log,update,reactionBar,form)
       panel.append(bar,body)
       panel.setAttribute('aria-label',t('Sala compartida','Shared room'))
       panel.onkeydown=e=>{
         e.stopPropagation()
-        if(e.key==='Escape'){e.preventDefault();expand(s,false);chat.focus({preventScroll:true})}
+        if(e.key==='Escape'&&!e.isComposing){
+          e.preventDefault()
+          if(document.activeElement===field&&panel.classList.contains('njw-typing')){field.blur();return}
+          expand(s,false);chat.focus({preventScroll:true})
+        }
       }
       const resize=()=>position(s)
       window.addEventListener('resize',resize)
@@ -674,7 +745,7 @@
       window.visualViewport?.addEventListener('resize',resize)
       window.visualViewport?.addEventListener('scroll',resize)
       field.onfocus=field.onblur=resize
-      const ui={panel,play,chat,move,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,update,field,
+      const ui={panel,play,chat,move,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,reason,update,field,
         slider,total,preview,cleanup:()=>{
         window.removeEventListener('resize',resize)
         window.removeEventListener('neko-mini',resize)
@@ -692,6 +763,8 @@
       const open=s.expanded&&!mini()
       panel.classList.toggle('njw-wide',open)
       panel.classList.toggle('njw-start',!!s.left)
+      const moveLeft=s.position&&!open?s.position.x+panel.offsetWidth/2>innerWidth/2:!s.left
+      move.classList.toggle('njw-move-right',!moveLeft)
       document.body.classList.toggle('njw-expanded',open&&!s.companion)
       document.body.classList.toggle('njw-left',open&&!s.companion&&!!s.left)
       move.hidden=open&&(s.companion||innerWidth<740&&innerHeight>innerWidth)
@@ -740,7 +813,10 @@
         s.seen.add(message.key)
         if(s.ui.greeting.parentNode)s.ui.greeting.remove()
         const tail=log.scrollTop+log.clientHeight>=log.scrollHeight-15
-        const row=node('div','line'),tag=node('span','by',message.name)
+        const row=node('div','line'),tag=node('span','by')
+        const author=node('bdi','',mine?t('Tú','You'):message.name)
+        if(mine)author.title=message.name
+        tag.append(author)
         tag.append(node('time','',clock(message.at)))
         row.append(tag)
         if(mine)row.classList.add('njw-mine')
@@ -757,7 +833,11 @@
             }
             s.lastReaction=message
           }
-        }else if(message.type==='chat')row.append(node('p','',message.text))
+        }else if(message.type==='chat'){
+          const line=node('p','',message.text)
+          line.dir='auto'
+          row.append(line)
+        }
         else if(message.type==='away')row.append(node('p','',t('Ya vuelvo','Be right back')))
         else{
           const rewind=message.type==='again'
@@ -841,6 +921,10 @@
       u.credit.title=r.consent?t('Dejar de guardar mi avance','Stop saving my progress'):t('Guardar desde ahora','Save from now on')
       u.credit.setAttribute('aria-label',u.credit.title)
       messages(s,r)
+      // Preserve actionable connection guidance once the first chat hides the illustration.
+      const explain=!u.greeting.parentNode&&(s.offline||!!reasons[r.holding])
+      u.reason.hidden=!explain
+      if(explain&&u.reason.textContent!==hint)u.reason.textContent=hint
     }
     return {active,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}

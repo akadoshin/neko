@@ -50,6 +50,41 @@ enum Checks {
         b.handle("pulse",value:pulse)
         b.handle("cast",value:nil)
         try await size("destinations")
+        check(TVRenderer.seconds("00:23:46.00")==1426 && TVRenderer.seconds("00:92:18")==nil,"Renderer time parsing")
+        check(!TVRenderer.accepts(URL(string:"http://192.168.1.2:9197/control")!,from:"192.168.1.3"),"Reject foreign control endpoint")
+        check(!TVRenderer.accepts(URL(string:"http://user@192.168.1.2:9197/control")!,from:"192.168.1.2"),"Reject URL credentials")
+        let testTV=TVRenderer(name:"TV Studio",host:"192.0.2.9",local:"192.0.2.10",control:URL(string:"http://192.0.2.9:9197/")!)
+        tv.receivers=[testTV]
+        try await size("nearby")
+        tv.destination=testTV;tv.preparation=NekoLanguage.text("Preparing video on Mac");tv.fraction=0.42
+        try await size("preparing")
+        tv.casting=true;tv.position=27;tv.total=1426
+        try await size("tvPlayback")
+        b.desk.television=PlaybackDesk.Item(pulse)
+        tv.buffered=729;tv.position=390
+        for width in [420,720,1080] {
+            let strip=NSHostingView(rootView:TVNowPlaying(controller:tv,desk:b.desk).frame(width:CGFloat(width)))
+            let size=strip.fittingSize
+            check(size.width<=CGFloat(width)+1 && size.height<166,"TV controls fit at "+String(width))
+            strip.frame=NSRect(origin:.zero,size:size)
+            if let folder=ProcessInfo.processInfo.environment["NEKO_CAPTURE"],
+               let rep=strip.bitmapImageRepForCachingDisplay(in:strip.bounds) {
+                strip.cacheDisplay(in:strip.bounds,to:rep)
+                try rep.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:folder).appendingPathComponent("bar-\(width).png"))
+            }
+        }
+        tv.hide()
+        b.handle("screen",value:"home")
+        check(!b.watching && tv.casting && b.desk.television?.title==pulse["title"] as? String && b.desk.current==nil,"Back keeps the TV item separate from the closed player")
+        b.command("cast")
+        check(tv.panel?.isVisible==true && tv.casting,"Reopen the remote from the catalog")
+        b.desk.television=nil
+        tv.destination=nil;tv.casting=false;tv.receivers=[]
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:pulse)
+        let edge=URL(string:"https://edge.mp4upload.com:183/play/one.mp4")!
+        check(OfflineTransfer.allowed(edge,forTV:true) && !OfflineTransfer.allowed(edge),"Keep the TV edge separate from offline downloads")
+        check(!OfflineTransfer.allowed(URL(string:"https://edge.mp4upload.com.invalid:183/test.mp4")!,forTV:true),"Reject untrusted media edge")
         b.handle("airplay",value:["active":"sí"])
         check(!b.wireless && !b.supportsAirPlay,"The incomplete signal is ignored")
         air(false,true)

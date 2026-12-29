@@ -64,9 +64,8 @@ button.np-button:active { transform: scale(.97) }
 .np-episode { background: #000; opacity: 0 }
 video.np-episode { object-fit:contain }
 .np-poster { object-fit: cover; opacity: .32; transition: opacity .35s; filter: saturate(.85) }
-.np-player:is([data-mode=media], [data-mode=external]) .np-episode { opacity: 1 }
-.np-player:is([data-mode=media], [data-mode=external]) .np-poster { opacity: 0 }
-.np-player[data-mode=external] .np-episode { top: 88px; height: calc(100% - 88px); pointer-events: auto }
+.np-player[data-mode=media] :is(video.np-episode, iframe.np-episode[data-verified]) { opacity: 1 }
+.np-player[data-mode=media] .np-poster { opacity: 0 }
 .np-shade {
   background: linear-gradient(#06060aeb 0%, #06060a92 11%, transparent 28%, transparent 64%, #06060a64 77%, #06060aef 100%);
   transition: opacity .3s;
@@ -74,7 +73,6 @@ video.np-episode { object-fit:contain }
 .np-player:not([data-mode=media]) .np-shade {
   background: radial-gradient(ellipse at 52% 28%, #16121d27, #090911d9 88%), linear-gradient(#101015a1, transparent 40%, #10101566);
 }
-.np-player[data-mode=external] .np-shade { display: none }
 .np-top, .np-bottom {
   position: absolute;
   left: 0;
@@ -92,7 +90,7 @@ video.np-episode { object-fit:contain }
   padding-top: 14px;
 }
 .full .np-player .np-top { padding-top: 0 }
-.np-player[data-mode=external] .np-top { height: 88px; background: var(--np-ink) }
+.np-player[data-mode=loading][data-connected] .np-top { height: 88px; background: var(--np-ink) }
 .np-title { display: grid; gap: 5px; min-width: 0; flex: 1; padding: 0 12px 0 5px }
 .np-title strong {
   font-size: clamp(20px, 1.85vw, 38px);
@@ -627,7 +625,7 @@ html.still .np-player *, html.still .np-player *::before, html.still .np-player 
   .np-player *, .np-player *::before, .np-player *::after { animation: none !important; transition: none !important }
 }
 
-body:not(.mini) .np-player:not([data-mode=external]) :is(.np-outside-duo,.np-outside-mini) {display:none}
+body:not(.mini) .np-player:not([data-mode=loading][data-connected]) :is(.np-outside-duo,.np-outside-mini) {display:none}
 .np-player :is(.np-duo,.np-outside-duo) {position:relative}
 .np-player :is(.np-duo,.np-outside-duo):is(:hover,:focus-visible) svg {transform:translateY(-1px) rotate(-7deg) scale(1.09)}
 .glyph-duo {filter:drop-shadow(0 1px 1px #130e1a90)}
@@ -719,7 +717,6 @@ body.mini.neko-duo .np-player .np-outside-duo::after {width:7px;height:7px;right
 body.mini .np-player .np-top button {background:#101016b8}
 body.mini .np-player .np-top button:hover {background:#272530ee;color:var(--np-amber)}
 body.mini .np-player .np-top button:focus-visible {outline-offset:1px}
-body.mini .np-player[data-mode=external] .np-episode {top:var(--np-head-height);height:calc(100% - var(--np-head-height))}
 body.mini .np-player[data-mode=media] .np-shade {
   background:linear-gradient(#07070dc4,transparent 32%,transparent 70%,#06060a85);
 }
@@ -819,8 +816,8 @@ body.duo-unread .np-player :is(.np-duo,.np-outside-duo)::after {
 
 .np-player .np-cast:is(:hover,:focus-visible,[aria-expanded=true]) svg {transform:translateY(-1px) rotate(-4deg)}
 .np-player .np-cast .flick {fill:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output) .np-top .np-cast {color:var(--np-ink);background:var(--np-accent);border-color:var(--np-amber)}
-:is(body.neko-tv .np-player,.np-player.np-air-output) .np-cast .flick {fill:var(--np-ink)}
+:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-top .np-cast {color:var(--np-ink);background:var(--np-accent);border-color:var(--np-amber)}
+:is(body.neko-tv .np-player,.np-player.np-air-output,.np-player.np-tv-remote) .np-cast .flick {fill:var(--np-ink)}
 .np-player .np-outputs {
   --cast-gap:13px; position:fixed;inset:clamp(86px,11.8vh,118px) var(--np-pad) auto auto;
   width:min(375px,calc(100% - 2 * var(--np-pad)));max-width:none;max-height:calc(100vh - 118px);

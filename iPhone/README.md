@@ -35,6 +35,8 @@ Keep a private backup under **Sync and recovery → Show private key**. To resto
 
 Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
 
+Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+
 - **Add a friend.** Enter a friend ID or paste a link. Scan a QR with Camera, or use **Read a QR code** to load an image. Older one-use friend codes work until used or expired. If prompted, **Connect and continue** brings you back to review the request. Tap **Send request**. The other person chooses **Accept** or **Decline** in **Activity**.
 - **Pick something together.** Tap a name for **Our list**. Vote with **Watch today**, reserve a title or ask **Mika for two**. Pin a friend with the star to resume together from Home. Tap the gear for **Contact options**, including **Suggest a time** and **Mute invitations**.
 - **Choose your screens.** In **Watch together**, pick **On this screen** for a local guest. With **One screen**, a companion can use their phone as a remote for a Mac. Guests can choose whether to save progress. A group can include up to four profiles. Keep the apps open. Each remote player needs its own access to the episode.

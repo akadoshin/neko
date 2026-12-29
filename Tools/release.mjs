@@ -92,6 +92,16 @@ function buildMac(imported) {
   const app=join(check,'Neko.app')
   run('codesign',['--verify','--deep','--strict',app])
   for(const file of ['barlow.woff2','Barlow-LICENSE.txt'])run('cmp',[join('Web/assets',file),join(app,'Contents/Resources',file)])
+  const converter=join(app,'Contents/Helpers/NekoConverter')
+  run('codesign',['--verify','--strict',converter])
+  for(const library of get('otool','-L',converter).split('\n').slice(1)){
+    assert(/^\s+\/(System\/Library|usr\/lib)\//.test(library),'The TV converter depends on external software.')
+  }
+  const sources=join(app,'Contents/Resources/Converter')
+  run('cmp',['Tools/TVConverter/build.sh',join(sources,'build.sh')])
+  for(const file of ['FFmpeg-LGPL.txt','dav1d-license.txt','ffmpeg-9.1.tar.xz','dav1d-1.6.0.tar.bz2']){
+    assert(existsSync(join(sources,file)),'Missing converter source or license '+file)
+  }
   const vault=join(app,'Contents/XPCServices/local.neko.jkanime.Keychain.xpc')
   if(existsSync(vault)||!imported&&!process.env.NEKO_DEVELOPER_ID){
     assert(existsSync(vault),'The local release requires the signed Keychain service.')

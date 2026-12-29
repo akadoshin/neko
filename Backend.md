@@ -53,11 +53,25 @@ Choose **Sync and recovery → Show private key** and save a private backup in a
 
 Open the two cats for **Friends & Watch Together**. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.
 
+Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+
+The SocialDirectory actor keeps live activity, viewer selections and requests in memory. No migration is required. A cold actor forgets them. An opted-in foreground page renews a 75-second lease on the existing conditional state poll. While the panel is open or a join is in progress, polling runs about every 5.5 seconds. Idle screens poll every 16 seconds. Both the actor and the client expire stale entries. A sequence number prevents a delayed update from reviving a hidden episode within the lease. The live directory is separate from usage analytics.
+
+The server can read the opted-in title, source, slug, episode, year and presentation. Presence omits stream URLs, exact position and playback history. Pausing, switching to a private or offline item, disabling history or entering a shared session clears the solo title. The online indicator can remain. Backgrounding hides that screen and a newly opened session starts invisible. Another opted-in device can still be visible.
+
+A viewer needs an approved contact or household relationship. Either side can mute requests or block access. A selected audience further restricts the visible device. Each join request binds a contact to the current device and episode for at most two minutes, subject to renewal of the host’s lease. The host can decline, and the viewer can withdraw. Approving uses the existing group room flow. Only that room receives the playback position. Deploy the social API first. The client hides live controls when the server does not return `presence` and waits for `presence.canSelect` before offering profile selection.
+
 **Public previews.** Copying or sharing a friend link publishes a snapshot of your display name, avatar and color. Anyone with the link can see it. Sharing again refreshes it. A messaging app can keep an earlier preview. The authenticated `friendLink` operation issues a random handle. Only that handle works at `GET /v1/friend/<handle>`. The native client uses the authenticated `friendPreview` operation for review. A preview never consumes an invitation. Changing your friend ID or deleting the account revokes the link. The short ID and QR continue to work without publishing a preview.
 
 Under **Add a friend**, enter their ID, paste a link or read a QR from an image. Camera on iPhone can open a friend QR directly. An unlinked profile can choose **Connect and continue** and review the request after linking. Select **Send request**. The recipient can **Accept**, **Decline** or **Block** in **Activity**. Requests expire in seven days. Earlier 32-character one-use invitations are accepted until used or expired. A friend link never grants device access or automatically adds a contact. Neko never uploads an address book.
 
 Tap a friend’s name for **Our list**. Choose **Watch today** to vote, **Reserve** to get a reminder before watching alone, or **Mika for two** for a shortlist based on shared choices. Pin the friend to put the list and joint resume point on Home. You can send a title, suggest a time or invite a single profile from the episode you’re watching.
+
+**Sparks.** Open a friend’s list and select **Sparks**. Swipe right to pick, left to pass, or use the buttons and arrow keys. Undo the last choice with the center control or Command/Ctrl + Z. Review and withdraw previous picks in **My picks**. **Invite** sends a 24-hour request to **Activity**, containing the UTC day, format and round number. It does not start playback. Open a match to watch together or let Neko draw from multiple matches. With one device, choose a second local profile under **On this screen** and then **Sparks**. Both turns run in memory. The second person sees the same titles, and the reveal waits for both turns to finish. Saving viewing progress remains a separate choice.
+
+The bundled catalog and shared list supply up to 12 cards per round. `match-catalog.js` orders candidates using a symmetric pair seed, date, shared genres and edition metadata, then removes blocked and previously seen items locally. Catalog versions and personal exclusions can produce different decks. `match-deck.js` owns the current turn and input methods. `social.js` handles the active profile, authenticated writes, list reconciliation and handoff to the existing player. Swipes do not trigger model calls. The device can fetch artwork for the current and next cards.
+
+Passes stay on the device. The list actor stores up to 100 pending catalog picks per person and relationship. A single vote is visible to its author and server, without bumping the other person's version or shared revision. Two positive votes publish one shared entry atomically. Undo after a match withdraws the person's vote and leaves the shared entry accessible. The client checks for `sparks` and `sparkInvites` in the list response. Older services support voting on existing list entries only. Deploy the social Worker before enabling catalog matches and round invitations for public clients.
 
 The authenticated `POST /v1/social` endpoint uses a per-profile scope and a random household handle. The server can read social data, including display names, avatars, relationships, shared titles, list changes, votes, suggested times and joint positions. Only a match reveals the other person's vote to you. Pinning and muting are personal. Each relationship has a separate list with up to 100 entries. An atomic revision check rejects stale reordering. Unlinking revokes access, cancels pending invitations and retires the list. Either person may already have saved a personal copy. Blocking also prevents new requests. Deleting the entire account removes its server-side relationships.
 
@@ -172,7 +186,11 @@ Tests/DuoHousehold/run.sh
 Tests/Together/run.sh
 Tests/Pairing/run.sh
 node --test Deploy/tests/pair.test.mjs
-node --test Tests/SharedProgress.test.cjs Tests/Social.test.cjs Deploy/tests/{social,watch,watch-integration}.test.mjs
+node --test Tests/SharedProgress.test.cjs Tests/Social.test.cjs Tests/MatchCatalog.test.cjs Deploy/tests/{social,watch,watch-integration}.test.mjs
+node Tests/MatchLocal.cjs
+node Tests/MatchSync.cjs
+node Tests/SocialUI.cjs
+node Tests/PresenceUI.cjs
 NEKO_DUO_TEST_RELAY=ws://127.0.0.1:8753/v1/duo Tests/DuoRoom/run.sh
 ```
 
