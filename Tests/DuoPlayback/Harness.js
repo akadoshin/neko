@@ -9,6 +9,7 @@
   const usage=globalThis.NekoUsage,reserve={clear:()=>{}}
   const duoTransition='',recovery=null,shared=false,syncHistory=true,remember=()=>true
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
+  __PROGRESS__
   __DUO_IDENTITY__
   const bridge={
     __DUO_OUTPUT__
@@ -18,7 +19,7 @@
   // Both screens open a second instance of the local H.264 video.
   const pathOK=row=>row.slug==='local'
   const Catalog={series:async()=>({...record}),episode:async(slug,number,source)=>
-    slug===record.slug && number===record.number && source===record.source ? {...record}:null}
+    slug===record.slug && [record.number,record.next].includes(number) && source===record.source ? {...record,number}:null}
   const playItem=(item,recovery,fromStart,offline,transition)=>{
     if(!playing&&item.number==='3'&&fromStart&&!offline&&!recovery&&transition===duoTicket){
       startPlayback(0,true)
@@ -56,7 +57,7 @@
       paired:document.body.classList.contains('neko-duo'),
       holding:duoHolding,
       seconds:v?.currentTime??0,paused:v?.paused??true,rate:v?.playbackRate??1,
-      reactions:[...document.querySelectorAll('.np-reaction')].map(node=>node.dataset.reaction),
+      reactions:[...document.querySelectorAll('.nwm-feed .nwm-pop')].map(node=>node.dataset.kind),
       errors
     })
   }

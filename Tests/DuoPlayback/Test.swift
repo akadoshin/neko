@@ -21,10 +21,14 @@ private func page(localFile: Bool) throws -> String {
         return String(app[a.lowerBound..<b.lowerBound])
     }
     let harness = try load("Tests/DuoPlayback/Harness.js")
+        .replacingOccurrences(of: "__PROGRESS__", with: load("Tests/CrossPlayback/Progress.js"))
         .replacingOccurrences(of: "__DUO_IDENTITY__", with: fragment("const duoDetails=", "closeMovie=mountPlayer"))
         .replacingOccurrences(of: "__DUO_OUTPUT__", with: fragment("duo:()=>", "finished:finishTimer,"))
         .replacingOccurrences(of: "__DUO_INPUT__", with: fragment("globalThis.nekoDuo=", "globalThis.nekoCommand="))
-    let scripts = try ["catalog", "platforms", "routing", "icons", "cinema", "advance", "standby", "player"]
+    let scripts = try ["catalog", "platforms", "routing", "icons", "cinema", "advance", "standby", "player",
+                       "mika-policy", "taste", "account", "shared-progress", "checkIn", "checkInUI", "avatars",
+                       "watchStage", "watchMessages", "watchBreakArt", "watchBreak", "watch", "presence",
+                       "match-catalog", "match-deck", "social", "together"]
         .map { try load("Resources/\($0).js") }
     var mock = try load("Tests/Playback/mock.js")
     if localFile {
@@ -316,7 +320,7 @@ private struct Video: Decodable {
             host.setMarathon(true)
             guest.setMarathon(true)
             try await until("Explicit agreement to continue episode 4") { _,_ in host.agreed && guest.agreed }
-            try await a.run("q('.np-progress').value=74;q('.np-progress').dispatchEvent(new Event('input'))")
+            try await a.run("q('.np-progress').value=media().duration-1;q('.np-progress').dispatchEvent(new Event('input'))")
             try await until("Both H.264 videos finish and open the next episode paused") {
                 host.current?.number=="4" && guest.current?.number=="4" && host.countdown>0 && guest.countdown>0 &&
                 $0.holding && $1.holding && $0.paused && $1.paused
