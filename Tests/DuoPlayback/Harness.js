@@ -7,6 +7,7 @@
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
   const usage=globalThis.NekoUsage,reserve={clear:()=>{}}
+  const duoTransition='',recovery=null,shared=false,syncHistory=true,remember=()=>true
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   __DUO_IDENTITY__
   const bridge={

@@ -370,6 +370,70 @@ async function testBuffer(){
     await ready('B')
     assert(media().currentTime===34,'Lost the saved position on recovery')
   })
+  await test('A near-edge tap uses the next progress event instead of canceling an almost ready range',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=3
+    v.buffered.end=()=>10
+    const writes=countWrites(v)
+    q('.np-forward').click()
+    assert(+q('.np-progress').value===13&&!writes.length,'Near tap failed to update the pending clock')
+    v.buffered.end=()=>13.5
+    v.dispatchEvent(new Event('progress'))
+    assert(writes.join()==='13','A newly buffered tap waited for another timer')
+    await delay(370)
+    assert(writes.length===1,'The old timer replayed a completed jump')
+  })
+  await test('A growing neighboring range protects both known and cold forward seeks',async()=>{
+    for(const routes of [{},{A:[1080,1],B:[720,2]}]){
+      run(routes);await ready('A')
+      const v=media()
+      v.currentTime=3
+      v.buffered.end=()=>10
+      coldSeek(13)
+      for(let i=1;i<=9;i++){
+        v.buffered.end=()=>10+i*.25
+        v.dispatchEvent(new Event('progress'))
+        tick(1000)
+      }
+      assert(!clicks.length&&media()===v,'Switched while the original range was about to reach the target')
+      v.buffered.end=()=>15
+      v.seeking=false
+      v.dispatchEvent(new Event('seeked'))
+      v.currentTime=13.4
+      v.dispatchEvent(new Event('timeupdate'))
+      assert(+q('.np-progress').value>13&&!clicks.length,'Decoder never resumed at the target')
+    }
+  })
+  await test('A stationary neighbor or a growing distant range cannot extend the seek deadline',async()=>{
+    for(const target of [13,100]){
+      run();await ready('A')
+      const v=media()
+      v.currentTime=3
+      v.buffered.end=()=>10
+      coldSeek(target)
+      tick(7200)
+      if(target===100)v.buffered.end=()=>11
+      v.dispatchEvent(new Event('progress'))
+      tick(1100)
+      await ready('B')
+      assert(media().currentTime===target,'Unrelated data blocked recovery or lost the target')
+    }
+  })
+  await test('An adjacent trickle has its own hard timeout',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=3
+    v.buffered.end=()=>10
+    coldSeek(13)
+    for(let i=1;i<=13;i++){
+      v.buffered.end=()=>10+i*.06
+      v.dispatchEvent(new Event('progress'))
+      tick(1000)
+    }
+    await ready('B')
+    assert(media().currentTime===13&&clicks.join()==='B','An endless trickle prevented recovery')
+  })
   async function interruptRepeatedly(track,base=201){
     for(let i=0;i<4;i++){
       track.currentTime=base+i

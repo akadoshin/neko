@@ -1347,11 +1347,24 @@
       if(Math.abs(media.currentTime-target)<.25||media.currentTime>=target&&
         (from<=target||media.currentTime<from-.25))explicitSeek=null;
     }
+    // A short forward jump can land just beyond a sequential download.
+    // Keep this evidence separate from playable bytes at the destination.
+    function nearbyEdge(media,target){
+      const from=media.currentTime,edge=from+metrics.ahead(media,from);
+      return edge>from+.05&&target>edge&&target-edge<=4?edge:null;
+    }
     let bufferPaint='';
     function observeTransfer(){
       if(!video||offline)return;
       const target=explicitSeek?.target??video.currentTime;
       transfer.observe(target,metrics.ahead(video,target));
+      if(explicitSeek?.edge!=null){
+        const request=explicitSeek,edge=request.from+metrics.ahead(video,request.from);
+        if(edge>request.edge+.04&&edge<target){
+          request.edge=edge;
+          request.arrived=activeTime();
+        }
+      }
     }
     function checkDelay(){
       if(tvRequest?.early||tvSession?.early)return;
@@ -1369,6 +1382,10 @@
       const ahead=video?metrics.ahead(video,explicitSeek?.target??video.currentTime)/speed:0;
       if(mode==='media'&&!offline&&video&&!video.paused&&!dragging&&pendingJump===null){
         const stalledFor=activeTime()-(seekSince??(waiting?stalledSince:0));
+        // Only extend a live, adjacent range, never a distant download.
+        // A trickle still has a hard cutoff below the decoder deadline.
+        const approaching=explicitSeek?.arrived!=null&&activeTime()-explicitSeek.arrived<2400&&
+          activeTime()-explicitSeek.at<grace(10000,12500,15500);
         // One small correction per freeze. Never shift a shared, external
         // or user-selected timeline or seek through an actual empty range.
         if(started&&waiting&&stalledFor>=1500&&!externalSource&&!tvRequest&&!tvSession&&
@@ -1383,8 +1400,8 @@
         // While data is arriving, honor the normal timeout. Switch early only
         // when another route has already demonstrated faster startup.
         if((seekSince!==null||waiting&&stalledSince)&&stalledFor>5500&&ahead<.35&&
-          !transfer.recent&&recover(true,stalledFor/1000))return;
-        if(explicitSeek){
+          !approaching&&!transfer.recent&&recover(true,stalledFor/1000))return;
+        if(explicitSeek&&!approaching){
           const request=explicitSeek,elapsed=activeTime()-request.at;
           const limit=grace(6500,8000,11000);
           if(!video.seeking&&!waiting&&video.readyState>=2)settleSeek(video);
@@ -1404,7 +1421,7 @@
           }else if(explicitSeek&&!ahead&&elapsed>=limit&&!transfer.recent&&recover(false,Infinity,true))return;
         }
         const budget=attempt.interruptionBudget;
-        if(budget&&waiting&&!video.seeking&&!switching&&ahead<.35&&
+        if(budget&&!approaching&&waiting&&!video.seeking&&!switching&&ahead<.35&&
           duration()-video.currentTime>budget*speed&&recover(true,budget))return;
       }
       if(mode==='media'&&video?.seeking&&!video.paused&&!dragging){
@@ -1655,7 +1672,7 @@
     function positionMedia(dest,track){
       const media=video;
       explicitSeek=track&&!offline&&!output.active&&!together()?
-        {at:activeTime(),target:dest,from:media.currentTime}:null;
+        {at:activeTime(),target:dest,from:media.currentTime,edge:nearbyEdge(media,dest)}:null;
       try{media.currentTime=dest}catch{if(video===media)failed();return false}
       if(video!==media||disposed||invalid||mode==='error')return false;
       if(video.seeking&&!video.paused)seekSince=activeTime();
@@ -1703,7 +1720,10 @@
         syncTimeline();
         const interval=now-lastSkip;
         const settle=interval<350?Math.min(155,Math.max(75,interval*1.7+15)):105;
-        jumpTimer=setTimeout(flushJump,Math.max(0,Math.min(settle,440-(now-jumpStart))));
+        // Give a nearby range one progress interval to finish before
+        // asking WebKit to replace it. The burst deadline never moves.
+        const delay=change>0&&!waiting&&!video.seeking&&nearbyEdge(video,dest)!==null?320:settle;
+        jumpTimer=setTimeout(flushJump,Math.max(0,Math.min(delay,440-(now-jumpStart))));
       }else seek(dest,true);
       lastSkip=now;
       flash(change > 0 ? 'forward10' : 'back10');
@@ -2211,6 +2231,10 @@
         report(true);
       });
       on('progress', () => {
+        if(pendingJump!==null&&!media.seeking&&metrics.ahead(media,pendingJump)>=.25){
+          flushJump();
+          if(media!==video)return;
+        }
         observeTransfer();
         if(together()&&(media.paused||refillPoint!==null))pulse();
         syncTimeline();

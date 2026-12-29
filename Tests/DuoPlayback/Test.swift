@@ -73,13 +73,17 @@ private struct Video: Decodable {
     var actions = [String](), issues = [String]()
 
     let file: URL?
-    init(html: String, file: URL?,relay:String?) {
+    init(html: String, file: URL?,relay:String?) throws {
         room = relay.map { $0 == DuoRoom.managedAddress ? DuoRoom() : DuoRoom(testRelay:$0) } ?? DuoRoom()
         self.file = file
         let frame = NSRect(x: 0, y: 0, width: 920, height: 560)
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.mediaTypesRequiringUserActionForPlayback = []
+        for name in ["guard", "remote"] {
+            let source = try String(contentsOfFile:"Resources/\(name).js", encoding:.utf8)
+            config.userContentController.addUserScript(WKUserScript(source:source, injectionTime:.atDocumentStart, forMainFrameOnly:false))
+        }
         view = WKWebView(frame: frame, configuration: config)
         window = HiddenWindow(contentRect: frame.offsetBy(dx: -9000, dy: -9000), styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
@@ -154,7 +158,7 @@ private struct Video: Decodable {
         let html = try page(localFile: file != nil)
         if let file { try html.write(to:file, atomically:true, encoding:.utf8) }
         let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"]
-        let a = Screen(html: html, file: file,relay:relay), b = Screen(html: html, file: file,relay:relay)
+        let a = try Screen(html: html, file: file,relay:relay), b = try Screen(html: html, file: file,relay:relay)
         let host = a.room, guest = b.room
         defer { a.close(); b.close() }
         for _ in 0..<150 where !a.loaded || !b.loaded { try await Task.sleep(for: .milliseconds(40)) }
