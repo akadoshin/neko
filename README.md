@@ -1,4 +1,4 @@
-# Neko 10.21.0
+# Neko 10.22.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -31,7 +31,7 @@ Follow the [interactive iPhone guide](https://neko.akadoshingames.co/en/#iphone)
 
 ## Keeping Neko current
 
-If you have version 10.9.3 or earlier, quit Neko and replace the app in Applications once. Starting in 10.10.0, the Mac release checks for signed updates every six hours while running. It normally installs them when you quit. Use **Neko → Check for Updates…** or change **Automatic Updates** in the same menu. Developer builds keep their own code. On iPhone, open **Preferences → General → Neko updates** for the latest build and installation options.
+If you have version 10.9.3 or earlier, quit Neko and replace the app in Applications once. While running, Mac releases check for signed updates hourly as of 10.22.0. Versions 10.10.0 through 10.21.0 check every six hours. It normally installs them when you quit. Use **Neko → Check for Updates…** or change **Automatic Updates** in the same menu. Developer builds keep their own code. On iPhone, open **Preferences → General → Neko updates** for the latest build and installation options.
 
 See [release and recovery instructions](Updates.md) for publishing, security and platform limits.
 

@@ -1,4 +1,4 @@
-# Neko 10.21.0 for Mac
+# Neko 10.22.0 for Mac
 
 [Release downloads](https://github.com/akadoshin/neko/releases/latest) · [What's new](Release-notes.md) · [Buffering, seeking and recovery](Performance.md)
 

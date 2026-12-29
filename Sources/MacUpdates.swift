@@ -61,7 +61,7 @@ struct UpdateCommands: Commands {
             }
             .disabled(!updates.canCheck)
             Menu(language == "es" ? "Actualizaciones automáticas" : "Automatic Updates") {
-                Toggle(language == "es" ? "Buscar cada 6 horas" : "Check every 6 hours",
+                Toggle(language == "es" ? "Buscar cada hora" : "Check hourly",
                        isOn: Binding(get: { updates.automaticChecks }, set: updates.setChecks))
                 Toggle(language == "es" ? "Descargar e instalar al salir" : "Download and install on quit",
                        isOn: Binding(get: { updates.automaticChecks && updates.automaticInstalls }, set: updates.setInstalls))

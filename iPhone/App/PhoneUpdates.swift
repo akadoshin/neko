@@ -232,7 +232,7 @@ enum PhoneUpdateFeed {
             notice = nil
             status = .failed
             return
-        } else if !manual, recent(Key.checked, within: 6 * 3600, now: now),
+        } else if !manual, recent(Key.checked, within: 3600, now: now),
                   let data = defaults.data(forKey: Key.cache) {
             result = evaluate(data, english: english)
         } else {
