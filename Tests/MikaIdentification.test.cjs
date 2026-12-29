@@ -1,7 +1,7 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 for(const script of ['locale','platforms','taste','starters','ratings','scoreboard','facts',
-  'clues-data','clues','plot-words','explore-index','identify','mika','curator','guide'])require('../Resources/'+script+'.js')
+  'clues-data','clues','plot-words','story-tags','story-terms','explore-index','identify','mika','curator','guide'])require('../Resources/'+script+'.js')
 const policy=require('../Resources/mika-policy.js')
 const question='hay una serie de un monje y un man que parece jesus, como se llama?'
 const fragment='creo se llama sait algo'
@@ -169,4 +169,34 @@ test('English questions keep evidence even if the localized form looks like a re
   const input=await outbound("What is the anime with Edward and Alphonse Elric searching for the Philosopher's Stone? Two brothers practising alchemy.")
   assert.ok(input.evidence.some(r=>r.title.includes('Fullmetal Alchemist')))
   assert.match(input.question,/^What is the anime/)
+})
+
+test('Independent English and Spanish plot indexes support a unique role and a rare shared clue',async()=>{
+  const text='What is the anime about an isolated girl discovering another world through the internet?'
+  const request=await outbound(text)
+  assert.equal(request.question,text)
+  assert.deepEqual(request.evidence.map(r=>[r.title,r.year]),[['Serial Experiments Lain',1998]])
+  assert.doesNotMatch(request.evidence[0].summary,/isolated|discovering|another world/i)
+  for(const [question,title] of [
+    ['I remember a boy training with Kumatetsu','Bakemono no Ko'],
+    ['What anime involves a girl and a stolen radio?','Akanesasu Shoujo'],
+    ['Which boy became friends with Tetsuo?','Akira']
+  ]){
+    const evidence=await NekoIdentify.evidence({text:question})
+    assert.deepEqual(evidence.map(row=>row.item.title),[title])
+    const rejected=NekoIdentify.exclusions('Not that one',{route:'identify',items:evidence,plan:{clues:question}})
+    assert.deepEqual(await NekoIdentify.evidence({text:question,rejected}),[])
+  }
+})
+
+test('A role mismatch, competing plots or an excluded clue do not provide bilingual evidence',async()=>{
+  for(const text of [
+    'A girl is training with Kumatetsu',
+    'Someone is training with Kumatetsu',
+    'A boy learning to play rock',
+    'I remember a boy and a girl training with Kumatetsu',
+    'I remember a boy training without Kumatetsu',
+    'I remember a boy training with Kumatetsu from 1985'
+  ])assert.deepEqual(await NekoIdentify.evidence({text}),[],text)
+  assert.deepEqual(await NekoIdentify.evidence({text:'I remember a boy training with Kumatetsu',format:'series'}),[])
 })

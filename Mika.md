@@ -1,10 +1,22 @@
-# Mika in Neko 10.23.0
+# Mika in Neko 10.24.0
 
 Home selects titles from the compatible catalog using the signals each profile allows. When a provider ranking is missing, Home can show a selection labeled with scores from the local index. In search, changing the year or format invalidates data from another edition. For title searches, a secondary alias should never outrank a match in the primary index.
 
 Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic interprets the turn and supplies the conversational answer. Apple Intelligence can screen an ambiguous request on the device. It also assists with Home, onboarding and search. The device still selects the right tools, applies profile settings and verifies catalog facts.
 
 Mika uses the selected app language for new replies. The original question is retained in the conversation. Local searches resolve English and Spanish filters to the same catalog values. The local title index covers exact names and aliases, even when the network is unavailable. Titles, third-party summaries and past messages keep their original wording.
+
+## Mika by your side
+
+On an empty chat, drag the star under the skyline to preview the end of a session in local time. Keyboard users can move in five-minute steps and press Enter to review the plan. The left edge keeps scheduling flexible. The preview never sends a message or starts playback. The selected duration takes priority over a recurring preference for this plan only. The full editor also accepts exact durations.
+
+The navigation bar, title view and inline suggestions share a conversation. Minimize to keep a draft, reading position and pending request. Select the avatar to return. The notification only announces that a reply is ready. Ending a temporary chat clears its turns. Switching profiles, locking an account or revoking chat permissions invalidates pending work.
+
+In **My profile → Mika and my privacy**, choose **Quiet** for help on request, **Balanced** for progress and plan prompts, or **Companion** for additional suggestions on title pages and while exploring. This preference belongs to the current profile on this device. Dismiss an inline suggestion to silence proactive prompts for the session. Opening a page or viewing a prompt never sends a chat request.
+
+On Home, set the minutes available beside the suggestion and review the plan. If the selected episode would overrun a short solo session, choose a reminder instead. Only time spent playing counts. You can cancel or add five minutes. Reaching the limit offers a choice to pause or continue. The reminder ends with the episode or when you join a room.
+
+The composer captures the selected public title or filtered results when you start typing. Remove the context before sending if your question is unrelated. Selected-title summaries use public metadata. Matching a title against personal tastes keeps profile data on the device. A shared-list plan uses the selected partner and shared choices. Invitations and list changes still require review.
 
 ## Viewing plans and tasks
 
@@ -13,7 +25,7 @@ Open Mika and choose **Plan tonight**. In an existing chat, use **Plan**. A titl
 1. **Interpret a request.** Eligible online chat still requires a managed response. Public dialogue can negotiate a versioned goal proposal with the service. An older service can return an ordinary dialogue response. Private requests use a redacted hint. Local unit parsing and optional Apple Intelligence resolve private constraints. The model cannot supply a media address, choose a recipient or authorize a write.
 2. **Compare candidates.** Apply exclusions, reservations, format and source locally. Rank a bounded shortlist using the existing taste engine. Before enabling Start, resolve the edition and actual episode pages. Measured progress takes precedence over catalog estimates. A missing duration, expired deadline or ambiguous checkpoint blocks the start. A time change leaves global autoplay alone.
 3. **Review and play.** One preview shows the starting position, planned episodes and approximate finish. The player rechecks the remaining budget with measured durations. The next episode must be part of the active plan. The room host retains control. A joint plan uses shared choices, explicit public proposals and consented shared checkpoints. Choose a starting episode if there is no common checkpoint.
-4. **Ask about a scene.** Use Mika inside Scenes and subtitles. Questions can use the verified synopsis of the previous completed episode. Unverifiable answers are withheld. The player never sends local subtitle files. A recap after a break is offered on Home only when there is a contiguous viewing record and online analysis is enabled.
+4. **Ask about a scene.** Select Mika in the player toolbar or press **⌘J** on Mac to pause and review the scene. Questions can use the verified synopsis of the previous completed episode. Unverifiable answers are withheld. The player never sends local subtitle files. A recap after a break is offered on Home only when there is a contiguous viewing record and online analysis is enabled.
 5. **Delegate a task.** Collections open in the list editor. Shared additions and invitations require a recipient review. Travel drafts check the current network, duplicate jobs and download eligibility. Confirm the files in Downloads. An unresolved native confirmation stops the batch. The destination device must review a handoff before playback.
 6. **Manage memory.** Use Adjust and save → My tasks to review, pause, edit or remove instructions. Weekly sessions, release or completion notices, private reservations and explicit taste preferences use catalog refreshes. Wi-Fi tasks stay on their originating device. Handoffs expire after two hours. No recurring paid model requests are scheduled by reminders.
 
@@ -151,6 +163,8 @@ Explanations distinguish genres chosen in the profile from interests suggested b
 - **Testing.** Tests submit questions through the actual form. Only linked scenarios keep the conversation thread. Test oracles live outside production resources and run after the answer arrives. Testing at two sizes exposes issues caused by real data. An additional matrix exercises long text, extreme widths, different item counts and interactive controls.
 
 ## Verification limits
+
+Run `node Tests/MikaPresence.cjs` and `node Tests/MikaConversation.cjs` with Playwright WebKit to check layout, modes, focus and background completion offline. `Tests/MikaLive.command --live-ui` opts into six metered requests using a temporary guest, the native knowledge index, real providers and WebKit. It checks both what crosses the model boundary and what appears in the chat. The local catalog used for navigation is a fixture. Set `NEKO_LIVE_MIKA=1` in the UI test runner to exercise one additional live conversation in `PhoneNavigationTests.testMikaComposer` on a fresh simulator.
 
 Run `node --test Tests/MikaAgent.test.cjs Tests/MikaWatch.test.cjs Tests/MikaTasks.test.cjs` for local constraints, time budgets and task isolation. `Tests/MikaAgentUI.cjs` and `Tests/MikaTaskUI.cjs` use Playwright WebKit with offline catalog fixtures. They check navigation and layouts, independently of model quality. On a supported Mac, retain the output of `Tests/MikaApple.command` for `node Tests/MikaAppleComparison.cjs <log>`. The first test reports raw device-model misses. The second compares the same inputs with and without those model outputs.
 

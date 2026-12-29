@@ -3,6 +3,13 @@ const assert=require('node:assert/strict')
 for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','facts','clues-data','clues','plot-words','explore-index','identify','mika','curator'])require('../Resources/'+f+'.js')
 const {plan,clues,evidence,record,mentioned}=NekoMika
 const items=NekoStarters.rows()
+test('A selected synopsis cannot introduce unsupported character or place names',()=>{
+  const rows=[{item:{...items[0],title:'En el puerto',summary:'Lucía aprende a navegar con su abuela en Cádiz.'}}]
+  assert(NekoMika.supportedSynopsis('La nieta, Lucía, aprende a navegar en Cádiz.',rows))
+  assert(!NekoMika.supportedSynopsis('La historia sigue a Andrea.',rows))
+  assert(!NekoMika.supportedSynopsis('Navegan por Lisboa.',rows))
+  assert(!NekoMika.supportedSynopsis('The heroine goes sailing.',[]))
+})
 const literal='¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?'
 // Client contract fixtures. Tests/MikaLive.command exercises both real providers.
 const receipt={provider:'openai',http:200,managed:true,model:'gpt-5.4-mini',intent:'chat',
@@ -241,6 +248,12 @@ test('Mika quota validates account state, device time and limits',()=>{
   assert.equal(result.fraction,.5)
   assert.match(result.label,/3 de 6/)
   assert.match(result.hint,/Este dispositivo/)
+  const paused=NekoMika.quota({...usage,available:false})
+  assert.match(paused.label,/3 de 6 sin usar/)
+  const next=Math.ceil(Date.now()/1000)+3600
+  assert.match(NekoMika.cloudMessage('quota',next),/Se renueva el/)
+  assert.equal(NekoMika.cloudMessage('quota',1),NekoMika.cloudMessage('quota'))
+  assert.equal(NekoMika.cloudMessage('quota',Number.MAX_SAFE_INTEGER),NekoMika.cloudMessage('quota'))
   const linked=NekoMika.quota({...usage,remaining:0,linked:true,available:false})
   assert.equal(linked.fraction,0)
   assert.match(linked.hint,/Cuenta de Neko/)

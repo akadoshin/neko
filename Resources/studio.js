@@ -29,6 +29,7 @@
     let welcome=null
     function introduce(again=false){
       if(welcome||locked||!again&&state.onboardingDone)return
+      minimize()
       if(layer)close()
       api.prepare()
       main.inert=bar.inert=true
@@ -69,17 +70,20 @@
     const up=(b,on)=>b.setAttribute('aria-pressed',String(on))
     let layer,dialog,pane,sidebar,tab,priorFocus,editing,locked=false,job=0,draft='',dirty=false
     let editFromList=false
-    let thread=state.conversation.slice()
+    let thread=state.rememberChat?state.conversation.slice():[]
     function brand(){
       const p=profile()
       document.documentElement.style.setProperty('--accent',A.colors[p.color])
       profileButton.replaceChildren(avatar(p,37),icon('gear',15))
       profileButton.setAttribute('aria-label',p.name+uiText(' · Perfil y preferencias'))
       const badge=A.cameo(p.color,26)
-      askButton.replaceChildren(badge,el('span','','Mika'))
+      const trail=el('i','mp-orbit')
+      trail.setAttribute('aria-hidden','true')
+      askButton.replaceChildren(badge,el('span','','Mika'),trail)
       askButton.onpointerenter=e=>{if(e.pointerType==='mouse')A.react(badge,'wink')}
       askButton.title=uiText('Preguntar a Mika (⌘J)')
       askButton.setAttribute('aria-label',askButton.title)
+      globalThis.nekoMikaPresence?.refresh()
     }
     function header(node){
       const p=profile()
@@ -145,14 +149,18 @@
     function cancel(){
       stopAccount?.()
       stopAccount=null
-      insight?.close()
-      insight=null
       ++job
-      if(dialog?.classList.contains('thinking'))call('secondOpinion','stop').catch(()=>{})
-      dialog?.classList.remove('thinking')
+      if(chatDialog===dialog)detachChat()
     }
     function open(to='profile',message='',reference=null){
-      if(locked)return
+      if(locked||welcome)return
+      if(to==='chat'&&globalThis.nekoMikaPresence?.chat){
+        if(layer)close()
+        openCompanion(message,reference)
+        return
+      }
+      if(globalThis.nekoMikaPresence?.visible)globalThis.nekoMikaPresence.minimize()
+      minimize()
       if(!layer){
         priorFocus=document.activeElement
         api.prepare()
@@ -171,12 +179,7 @@
         api.timeline()
       }
       go(to)
-      if(message&&to==='chat'){
-        if(chatEnabled()&&pane.querySelector('.ns-disclosure')){
-          input.value=message
-          input.nekoReference={message,reference}
-        }else send(message,reference)
-      }
+      if(message&&to==='chat')startMessage(message,reference)
     }
     function close(){
       if(!layer||locked)return
@@ -185,7 +188,7 @@
       layer.remove()
       layer=dialog=sidebar=pane=null
       main.inert=bar.inert=false
-      if(!state.rememberChat){thread=[];draft='';draftReference=null;brain.forget()}
+      if(!companion&&!state.rememberChat)forgetTemporary()
       flush()
       const trigger=priorFocus?.isConnected&&priorFocus!==document.body?priorFocus:tab==='chat'?askButton:profileButton
       trigger?.focus({preventScroll:true})
@@ -193,6 +196,7 @@
     }
     function go(to,person=null){
       if(!layer||locked)return
+      if(to==='chat'&&globalThis.nekoMikaPresence?.chat){open(to);return}
       if(tab==='chat'&&pane.querySelector('.ns-input'))keepDraft()
       cancel()
       editFromList=to==='edit'&&tab==='manage'
@@ -207,7 +211,7 @@
       if(to==='profile')dashboard()
       if(to==='manage')manage()
       if(to==='edit')editor(person)
-      if(to==='chat')chat()
+      if(to==='chat')mountChat(dialog,pane)
       const focus=pane.querySelector('input')||sidebar.querySelector('[aria-current=page]')
       focus?.focus({preventScroll:true})
     }
@@ -231,6 +235,7 @@
     }
     async function change(data,after){
       if(locked||!layer)return
+      if(['switch','reset','delete','create'].includes(data.action))resetChat()
       locked=true
       dialog.inert=true
       dialog.setAttribute('aria-busy','true')
@@ -825,10 +830,14 @@
       refresh()
       const controls=el('div','ns-controls')
       controls.append(el('h3','',uiText('Mika y mi privacidad')))
+      let tasksButton
       const flag=(key,label,note)=>{
         const b=btn('ns-flag',label,()=>{
           state[key]=!state[key]
-          if(['assistantAI','assistantCloud','mikaAgent','learning','rememberChat'].includes(key))api.agent?.reset()
+          if(['assistantAI','assistantCloud','mikaAgent','learning','rememberChat'].includes(key)){
+            resetChat()
+            api.agent?.reset()
+          }
           b.setAttribute('aria-checked',String(state[key]))
           if(key==='rememberChat'){thread=[];draft='';draftReference=null;state.conversation=[];brain.forget();dirty=true}
           if(key==='learning'){
@@ -846,7 +855,9 @@
           }
           persist()
           if(key==='assistantAI'||key==='assistantCloud')resetQuota()
+          if(tasksButton)tasksButton.hidden=!api.agent.enabled()
           side()
+          globalThis.nekoMikaPresence?.refresh()
         })
         const hint=el('small','',note)
         hint.id='ns-hint-'+key
@@ -864,7 +875,10 @@
       flag('assistantCloud',uiText('Chat y análisis en línea'),onlineNotice)
       if(api.agent){
         flag('mikaAgent',copy('Planes y encargos','Plans and tasks'),copy('Prepara sesiones y recordatorios. Tú confirmas cada cambio.','Prepare sessions and reminders. You approve each change.'))
-        if(api.agent.enabled())controls.append(btn('ma-link',copy('Mis encargos','My tasks'),()=>api.tasks.manage(),'clock',17))
+        globalThis.nekoMikaPresence?.preferences(controls)
+        tasksButton=btn('ma-link',copy('Mis encargos','My tasks'),()=>api.tasks.manage(),'clock',17)
+        tasksButton.hidden=!api.agent.enabled()
+        controls.append(tasksButton)
       }
       const usage=el('div','ns-quota')
       const meter=el('div','ns-ink-meter')
@@ -1006,7 +1020,10 @@
     function result(row){
       const {item,reason}=row
       const card=el('article','ns-pick')
-      const face=btn('ns-open',uiText('Ver ficha de ')+item.title,()=>show(item),'',0,false)
+      const face=btn('ns-open',uiText('Ver ficha de ')+item.title,()=>{
+        leaveChat()
+        api.details(item,'chat')
+      },'',0,false)
       const label=el('span')
       label.append(el('strong','',item.title))
       const type=({tv:uiText('Serie'),pelicula:uiText('Película'),ova:'OVA'})[item.type?.toLowerCase()]||uiText(item.type)
@@ -1034,7 +1051,153 @@
       card.append(face,actions)
       return card
     }
-    let feed,input,submit,waiting,clear,latest,draftReference
+    // Browsing and profile screens can change independently while a turn is in flight.
+    let chatDialog,chatPane,owner,companion=false,chatJob=0,returnFocus,chatFocus,readingAnchor,selection
+    let feed,input,submit,waiting,clear,latest,draftReference,contextLine,draftContext
+    const presence=()=>globalThis.nekoMikaPresence
+    const visible=()=>companion&&!!chatDialog&&!chatDialog.hidden
+    const busy=()=>chatDialog?.classList.contains('thinking')
+    function identity(){
+      const account=api.account?.()?.status
+      return JSON.stringify([book.active,globalThis.profileBook?.active,globalThis.nekoSession,
+        account?.memberID,!!account?.locked,state.assistantAI,state.assistantCloud,state.rememberChat,
+        state.learning,state.mikaAgent])
+    }
+    function mountChat(root,body){
+      chatDialog=root
+      chatPane=body
+      owner=identity()
+      chat()
+    }
+    function openCompanion(message,reference){
+      if(owner&&owner!==identity())resetChat()
+      if(!visible())returnFocus=document.activeElement
+      if(!companion){
+        companion=true
+        const root=el('div','ns-studio ns-companion')
+        root.dataset.page='chat'
+        root.setAttribute('role','region')
+        root.setAttribute('aria-label',uiText('Mika · Asistente'))
+        const body=el('div','ns-pane')
+        root.append(body)
+        mountChat(root,body)
+      }
+      chatDialog.hidden=false
+      if(presence().chat({node:chatDialog,minimize,end:endChat})===false)return
+      presence().chatStatus(busy()?'thinking':'idle')
+      if(readingAnchor){
+        restoreReading(readingAnchor)
+        readingAnchor=null
+      }else revealLatest()
+      for(const b of chatPane.querySelectorAll('.ns-save,.ns-vote'))b.update?.()
+      const target=!message&&chatFocus?.isConnected&&!chatFocus.disabled?chatFocus:input
+      chatFocus=null
+      if(!globalThis.nekoPhone)target.focus({preventScroll:true})
+      if(!message&&selection&&input.value)input.setSelectionRange(...selection)
+      selection=null
+      if(message)startMessage(message,reference)
+      else if(reference&&!input.value){
+        draftContext=captureContext(reference)
+        paintContext()
+      }
+    }
+    function startMessage(message,reference){
+      if(busy()||chatEnabled()&&chatPane.querySelector('.ns-disclosure')){
+        if(input.value&&input.value!==message){
+          api.notice(copy('Envía o borra tu borrador antes de empezar otra pregunta.','Send or clear your draft before starting another question.'))
+          return
+        }
+        restoreQuestion(message,reference,captureContext(reference))
+      }else send(message,reference,false,captureContext(reference))
+    }
+    function minimize(){
+      if(!visible())return
+      readingAnchor=readingPosition()
+      chatFocus=chatDialog.contains(document.activeElement)?document.activeElement:null
+      if(chatFocus?.closest('.ns-minimize,.ns-end'))chatFocus=input
+      selection=input.value?[input.selectionStart,input.selectionEnd,input.selectionDirection]:null
+      if(T.privateMessage(input.value)){
+        input.value=''
+        clearContext()
+      }
+      chatDialog.hidden=true
+      presence()?.hideChat()
+      if(chatFocus&&returnFocus?.isConnected&&!globalThis.nekoPhone)returnFocus.focus({preventScroll:true})
+      returnFocus=null
+      flush()
+    }
+    function leaveChat(){
+      if(companion)minimize()
+      else close()
+    }
+    function cancelChat(){
+      ++chatJob
+      insight?.close()
+      insight=null
+      if(busy())call('secondOpinion','stop').catch(()=>{})
+      chatDialog?.classList.remove('thinking')
+      if(companion)presence()?.chatStatus('idle')
+    }
+    function detachChat(){
+      cancelChat()
+      owner=chatDialog=chatPane=feed=input=submit=waiting=clear=latest=contextLine=null
+      chatFocus=returnFocus=readingAnchor=draftContext=selection=null
+      companion=false
+    }
+    function forgetTemporary(){
+      thread=[]
+      draft=''
+      draftReference=null
+      brain.forget()
+    }
+    function endChat(){
+      if(!companion)return
+      minimize()
+      chatDialog.remove()
+      detachChat()
+      presence()?.hideChat()
+      draft=''
+      draftReference=null
+      if(!state.rememberChat){
+        forgetTemporary()
+        api.agent?.forget()
+      }
+    }
+    function resetChat(){
+      endChat()
+      informed.delete(book.active)
+      forgetTemporary()
+      if(state.rememberChat)thread=state.conversation.slice()
+    }
+    function redrawChat(focus=true){
+      if(!companion){go('chat');return}
+      keepDraft()
+      chatPane.replaceChildren()
+      mountChat(chatDialog,chatPane)
+      if(focus&&visible()&&!globalThis.nekoPhone)input.focus({preventScroll:true})
+    }
+    function captureContext(item=null){
+      item??=presence()?.reference?.()
+      const reference=item&&T.allowed(item)&&globalThis.NekoMikaGoals?.safe(item)?item:null
+      return {scope:presence()?.scope?.()??null,reference}
+    }
+    function paintContext(){
+      if(!contextLine)return
+      const item=input.nekoReference?.reference||draftContext?.reference
+      const scope=draftContext?.scope
+      contextLine.hidden=!item&&!scope
+      const label=item?.title||(scope?copy('Estos resultados','These results'):'')
+      contextLine.querySelector('span').textContent=label
+      contextLine.title=label
+      const help=[chatPane.querySelector('.ns-disclosure small')?.id,label?'ns-draft-context':null].filter(Boolean)
+      if(help.length)input.setAttribute('aria-describedby',help.join(' '))
+      else input.removeAttribute('aria-describedby')
+    }
+    function clearContext(){
+      draftContext=null
+      delete input.nekoReference
+      paintContext()
+    }
     function keepDraft(){
       draft=T.privateMessage(input.value)?'':input.value
       draftReference=draft&&input.nekoReference?.message===draft?input.nekoReference:null
@@ -1057,15 +1220,15 @@
       return button
     }
     function attention(){
-      if(tab!=='chat'||dialog?.classList.contains('thinking'))return
-      const face=feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika')
+      if(!chatPane||busy())return
+      const face=feed.querySelector('.ns-night .nv-mika')||chatPane.querySelector('.ns-chat-head .nv-mika')
       A.react(face,input.value.trim()&&document.activeElement===input?'listen':'idle')
     }
     function acknowledge(control,mood){
       const face=control.closest('.ns-answer')?.querySelector('.ns-speaker .nv-mika')
       if(!face)return
       const frame=feed.getBoundingClientRect(),rect=face.getBoundingClientRect()
-      A.react(rect.top>=frame.top&&rect.bottom<=frame.bottom?face:pane.querySelector('.ns-chat-head .nv-mika'),mood)
+      A.react(rect.top>=frame.top&&rect.bottom<=frame.bottom?face:chatPane.querySelector('.ns-chat-head .nv-mika'),mood)
     }
     function replyMood(turn){
       if(turn.pendingRating||turn.plan?.needsGenres)return 'curious'
@@ -1076,20 +1239,28 @@
     }
     const informed=new Set()
     function status(){
+      if(companion){
+        if(!chatEnabled())return copy('Solo catálogo','Catalog only')
+        if(api.account?.()?.status.locked)return copy('En pausa','Paused')
+        return state.rememberChat?copy('Chat en línea','Online chat'):copy('Temporal','Temporary')
+      }
       if(!chatEnabled())return uiText('Solo catálogo · Chat desactivado')
       if(api.account?.()?.status.locked)return uiText('Chat en pausa · Cuenta bloqueada')
       return uiText('Chat con OpenAI o Anthropic')
     }
     function setChatEnabled(enable){
-      if(dialog.classList.contains('thinking'))return
+      if(busy())return
       if(enable)state.assistantAI=true
       api.agent?.reset()
+      cancelChat()
+      clearContext()
       state.assistantCloud=enable
       informed.delete(book.active)
       dirty=true
       brain.forget()
       persist()
-      go('chat')
+      redrawChat()
+      presence()?.refresh()
     }
     // Draw it when opening an empty conversation. Neko supplies the silhouettes.
     function skyline(){
@@ -1109,22 +1280,94 @@
         <path fill="#fff8eb" d="m242 20 45-8-46 11zm145 39 56-21-53 24zm-182 8 23-3-23 6z"/>`
       return skyline
     }
+    // The orbit is a local preview. Only the explicit plan button starts the agent.
+    function timePreview(hero,scene,action){
+      const rail=el('label','mp-duration')
+      const slider=el('input')
+      Object.assign(slider,{type:'range',min:'0',max:'180',step:'5',value:'0'})
+      const title=copy('Tiempo disponible','Time available')
+      slider.setAttribute('aria-label',title)
+      const label=el('span','',title)
+      const value=el('b')
+      const track=el('span','mp-track')
+      track.append(slider)
+      rail.append(label,value,track)
+      const original=action.querySelector('span').textContent
+      const time=new Intl.DateTimeFormat(globalThis.NekoLocale?.english?'en':'es',{hour:'numeric',minute:'2-digit'})
+      const preview=()=>{
+        const n=slider.valueAsNumber
+        const ratio=n/Number(slider.max)
+        const until=new Date(Date.now()+n*60000)
+        const duration=n?n+' min':copy('Flexible','Flexible')
+        const when=n?copy('Hasta las ','Until ')+time.format(until):title
+        hero.style.setProperty('--mp-portion',String(ratio))
+        hero.style.setProperty('--mp-rise',Math.sin(Math.PI*ratio)*-28+'px')
+        scene.dataset.light=until.getHours()<6||until.getHours()>=20?'night':until.getHours()>=17?'sunset':'day'
+        action.querySelector('span').textContent=n?copy('Armar mi plan','Build my plan'):original
+        action.setAttribute('aria-label',action.querySelector('span').textContent+(n?' · '+duration:''))
+        label.textContent=when
+        value.textContent=duration
+        slider.setAttribute('aria-valuetext',n?duration+', '+when:duration)
+      }
+      slider.onfocus=slider.oninput=preview
+      slider.addEventListener('mp-clock',preview)
+      slider.onchange=()=>{if(slider.valueAsNumber&&!input.value)A.react(scene.querySelector('.nv-mika'),'wink')}
+      slider.onkeydown=e=>{
+        if(e.key==='Enter'){e.preventDefault();action.click()}
+      }
+      preview()
+      hero.append(rail)
+      return ()=>slider.valueAsNumber
+    }
+    function horizon(scene){
+      const sky=el('div','mp-sky')
+      sky.setAttribute('aria-hidden','true')
+      sky.innerHTML=`<svg viewBox="0 0 420 172" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke="currentColor">
+          <path d="M-12 124 Q185 -51 432 82" opacity=".4" stroke-dasharray="1 5"/>
+          <path d="M-12 131 Q182 -43 432 86" opacity=".22"/>
+          <ellipse cx="210" cy="88" rx="157" ry="35" transform="rotate(-13 210 88)" opacity=".65"/>
+          <path d="M40 118l52-19 -26 11m237-47 77-27-26 11" stroke-width="2"/>
+        </g>
+        <path fill="currentColor" d="M75 62l2 7 7 2-7 2-2 7-2-7-7-2 7-2Zm263 10 3 8 8 2-8 2-3 9-2-9-8-2 8-2Z"/>
+        <path class="mp-meteor" fill="#fff6d9" d="m288 53 101-37-99 40-11 11 5-10-12-2 13-2 1-9Z"/>
+      </svg><i></i>`
+      scene.prepend(sky)
+    }
     function chat(){
       const p=profile()
       const header=el('div','ns-chat-head')
       const text=el('div')
       text.append(el('h2','','Mika'),el('small','',status()))
+      if(companion&&chatEnabled())text.title=uiText('Chat con OpenAI o Anthropic')
       clear=iconButton(uiText('Borrar conversación'),()=>{
         const confirm=el('div','ns-confirm')
+        confirm.setAttribute('role','group')
+        confirm.setAttribute('aria-label',uiText('Borrar conversación'))
+        confirm.addEventListener('keydown',event=>{
+          if(event.key!=='Escape'||event.isComposing)return
+          event.preventDefault()
+          confirm.querySelector('.ns-quiet').click()
+        })
         confirm.append(el('span','',uiText('¿Borrar la conversación de este perfil?')),
           btn('ns-quiet',uiText('Cancelar'),()=>{confirm.remove();clear.hidden=false;clear.focus()}),
-          btn('ns-danger',uiText('Borrar'),()=>{cancel();api.agent?.forget();thread=[];state.conversation=[];draft='';input.value='';brain.forget();dirty=true;persist();go('chat')}))
+          btn('ns-danger',uiText('Borrar'),()=>{
+            cancelChat()
+            api.agent?.forget()
+            forgetTemporary()
+            clearContext()
+            state.conversation=[]
+            input.value=''
+            dirty=true
+            persist()
+            redrawChat()
+          }))
         clear.hidden=true
         header.after(confirm)
         confirm.querySelector('button').focus()
       },'clear')
       const privacy=btn('ns-chat-privacy',copy('Privacidad','Privacy'),()=>{
-        go('profile')
+        open('profile')
         const heading=pane.querySelector('.ns-controls h3')
         heading.tabIndex=0
         heading.addEventListener('blur',()=>heading.removeAttribute('tabindex'),{once:true})
@@ -1132,7 +1375,14 @@
         heading.scrollIntoView({block:'start'})
       },'shield',17)
       privacy.title=uiText('Mika y mi privacidad')
-      header.append(greeting(42),text,privacy,clear)
+      header.append(greeting(companion?36:42),text,privacy,clear)
+      if(companion){
+        const hide=iconButton(copy('Minimizar chat','Minimize chat'),minimize,'remove',18,'ns-minimize')
+        const finish=iconButton(state.rememberChat?copy('Finalizar chat','End chat'):
+          copy('Finalizar y borrar el chat temporal','End and clear temporary chat'),endChat,'close',17,'ns-end')
+        header.append(hide,finish)
+        for(const b of [clear,hide,finish])b.title=b.getAttribute('aria-label')
+      }
       feed=el('div','ns-feed')
       feed.tabIndex=0
       feed.setAttribute('role','log')
@@ -1148,6 +1398,12 @@
       },{once:true})
       input.addEventListener('blur',attention)
       input.addEventListener('input',attention)
+      input.addEventListener('input',()=>{
+        if(!input.value.trim()){clearContext();return}
+        if(input.nekoReference?.message!==input.value)delete input.nekoReference
+        draftContext??=captureContext()
+        paintContext()
+      })
       input.setAttribute('aria-label',uiText('Preguntar a Mika'))
       input.autocomplete='off';input.maxLength=420;input.value=draft
       if(draftReference)input.nekoReference=draftReference
@@ -1155,11 +1411,11 @@
       submit.type='submit'
       composer.append(input,submit)
       input.onkeydown=e=>{
-        if(e.key==='Enter'&&!e.isComposing&&dialog.classList.contains('thinking'))e.preventDefault()
+        if(e.key==='Enter'&&!e.isComposing&&busy())e.preventDefault()
       }
       composer.onsubmit=e=>{
         e.preventDefault()
-        if(dialog.classList.contains('thinking'))stop()
+        if(busy())stop()
         else send(input.value,input.nekoReference?.message===input.value?input.nekoReference.reference:null,true)
       }
       const dock=el('div','ns-dock')
@@ -1179,8 +1435,23 @@
         shortcuts.lastElementChild?.remove()
         shortcuts.prepend(btn('',copy('Planear','Plan'),()=>api.agent.resume(),'clock',15))
       }
-      const hint=el('small','ns-hint',state.rememberChat?uiText('Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.'):uiText('Conversación temporal. Se borra al cerrar el panel.'))
-      dock.append(latest,shortcuts,composer)
+      const hint=el('small','ns-hint',state.rememberChat?uiText('Últimos 12 intercambios guardados en este perfil. Mika puede equivocarse.'):
+        companion?copy('Chat temporal · Se borra al finalizar','Temporary chat · Cleared when you end it'):uiText('Conversación temporal. Se borra al cerrar el panel.'))
+      dock.append(latest,shortcuts)
+      if(companion){
+        contextLine=el('div','ns-chat-context')
+        const remove=iconButton(copy('Quitar contexto','Remove context'),()=>{
+          clearContext()
+          draftContext={reference:null,scope:null}
+          input.focus({preventScroll:true})
+        },'close',14)
+        remove.title=remove.getAttribute('aria-label')
+        const label=el('span')
+        label.id='ns-draft-context'
+        contextLine.append(icon('deck',16),label,remove)
+        dock.append(contextLine)
+      }
+      dock.append(composer)
       if(!chatEnabled()||!informed.has(book.active)){
         const enable=!chatEnabled()
         const disclosure=el('div','ns-disclosure')
@@ -1196,18 +1467,27 @@
         dock.append(disclosure)
       }
       dock.append(hint)
-      pane.append(header,feed,dock)
+      chatPane.append(header,feed,dock)
+      paintContext()
       clear.disabled=!thread.length
       if(!thread.length){
         const hero=el('div','ns-hello')
         const scene=el('div','ns-night')
         scene.append(skyline(),greeting(110))
+        if(companion)horizon(scene)
         hero.append(scene,el('h2','',(globalThis.NekoLocale?.unnamed(p.name)??(p.name==='Mi perfil'))?uiText('¿Qué vemos hoy?'):uiText('¿Qué vemos, ')+p.name+'?'))
         const examples=NekoWelcome.navigate(el('div','ns-examples'))
         const ideas=brain.examples()
         if(api.agent?.enabled()){
-          const b=btn('',copy('Planear esta noche','Plan tonight'),()=>api.agent.resume(),'clock',16)
-          b.append(icon('right',16));examples.append(b)
+          let duration=()=>0
+          const b=btn('mp-plan-now',copy('Planear esta noche','Plan tonight'),()=>{
+            const minutes=duration()
+            if(minutes)api.agent.open({minutes},presence()?.reference()||undefined)
+            else api.agent.resume()
+          },'clock',17)
+          b.append(icon('right',16))
+          if(companion)duration=timePreview(hero,scene,b)
+          examples.append(b)
         }
         for(const question of api.agent?.enabled()?ideas.slice(1):ideas){
           const b=btn('',question,()=>send(question))
@@ -1225,19 +1505,28 @@
       }
     }
     function updateLatest(){
+      if(!feed||chatDialog.hidden)return
       const last=feed.lastElementChild
       latest.hidden=!last?.previousElementSibling||last.offsetTop<feed.scrollTop+feed.clientHeight-30
     }
     function revealLatest(){
+      if(chatDialog.hidden)return
       const last=feed.lastElementChild
       const question=last?.previousElementSibling
       if(question)feed.scrollTop=Math.max(question.offsetTop-12,last.offsetTop-feed.clientHeight/3)
       updateLatest()
     }
     function readingPosition(){
+      if(chatDialog.hidden)return readingAnchor
       if(feed.scrollHeight-feed.clientHeight-feed.scrollTop<=32)return null
       const node=[...feed.children].find(n=>n.offsetTop+n.offsetHeight>feed.scrollTop)
       return node&&{node,offset:node.offsetTop-feed.scrollTop}
+    }
+    function restoreReading(anchor){
+      if(anchor?.node?.isConnected){
+        feed.scrollTop=anchor.node.offsetTop-anchor.offset
+        updateLatest()
+      }else revealLatest()
     }
     function question(value){
       const q=el('div','ns-question',value)
@@ -1260,6 +1549,7 @@
     }
     function answer(t,fresh=false){
       const turn=el('div','ns-answer')
+      if(fresh)turn.classList.add('mp-new')
       turn.dataset.engine=t.engine||'catalog'
       turn.dataset.route=t.route||t.plan?.intent||'chat'
       turn.dataset.orchestrated=String(!!t.orchestrated)
@@ -1330,11 +1620,11 @@
         if(route.cloud&&outcome&&!remote)turn.append(el('small','ns-context',outcome))
       }
       const guide=globalThis.NekoGuide?.render({turn:t,el,btn,icon,state,open:destination=>{
-        if(['friends','sharedLists','saved','rooms'].includes(destination)){close();api.openGuide?.(destination)}
-        else if(destination==='settings'){close();api.preferences()}
+        if(['friends','sharedLists','saved','rooms'].includes(destination)){leaveChat();api.openGuide?.(destination)}
+        else if(destination==='settings'){leaveChat();api.preferences()}
         else if(['profile','manage'].includes(destination)){
           const key=globalThis.NekoGuide.resolve(t.question)?.key
-          go(destination)
+          open(destination)
           if(key){
             const target=pane.querySelector('.ns-flag[data-key="'+key+'"]')
             target?.focus({preventScroll:true})
@@ -1345,7 +1635,7 @@
       const scene=api.agent?.render(t)||guide||globalThis.NekoScenes?.render({turn:t,el,icon,result,continuing:api.continuing,pic,
         onPace:preview=>{response.textContent=preview||t.answer},
         searchTitle:item=>{if(globalThis.NekoFacts?.validIndex(item))send(uiText('Busca «')+item.title+'»')},
-        play:api.play?item=>{close();api.play(item)}:undefined})
+        play:api.play?item=>{leaveChat();api.play(item)}:undefined})
       if(scene)turn.append(scene)
       else if(t.items.length&&t.layout!=='facts'){
         const gallery=el('div','ns-picks')
@@ -1372,7 +1662,7 @@
         turn.append(next)
       }else if(t.layout==='ratings'&&t.plan?.needsGenres){
         const next=el('div','mk-follow')
-        next.append(btn('ns-quiet',uiText('Elegir mis géneros'),()=>go('profile'),'glint',15))
+        next.append(btn('ns-quiet',uiText('Elegir mis géneros'),()=>open('profile'),'glint',15))
         turn.append(next)
       }else if(t.layout==='ratings'&&t.ratings){
         const next=el('div','mk-follow')
@@ -1396,11 +1686,11 @@
         const next=el('div','mk-follow')
         if(t.items.length>1)next.append(btn('ns-quiet',uiText('Comparar episodios'),()=>send(uiText('¿Cuántos episodios tiene cada una?')),'episodes',15))
         else if(t.items.length&&T.format(t.items[0].item)==='series')next.append(btn('ns-quiet',uiText('¿Cuántos episodios?'),()=>send(uiText('¿Cuántos episodios tiene?')),'episodes',15))
-        next.append(btn('ns-quiet',uiText('Añadir una pista'),()=>{input.value=uiText('Otra pista: ');input.focus();input.setSelectionRange(input.value.length,input.value.length)},'search',15))
+        next.append(btn('ns-quiet',uiText('Añadir una pista'),()=>{clearContext();input.value=uiText('Otra pista: ');input.focus();input.setSelectionRange(input.value.length,input.value.length)},'search',15))
         turn.append(next)
       }else if(!t.items.length&&t.layout==='empty'&&!['skip','hello','chat','guide','agent'].includes(t.route)){
         const next=el('div','mk-follow')
-        next.append(btn('ns-quiet',uiText('Ajustar búsqueda'),()=>{input.value=t.question;input.focus();input.select()},'search',15))
+        next.append(btn('ns-quiet',uiText('Ajustar búsqueda'),()=>{clearContext();input.value=t.question;input.focus();input.select()},'search',15))
         next.append(btn('ns-quiet',uiText('Probar con mis gustos'),()=>send(uiText('Recomiéndame algo según mis gustos')),'glint',15))
         turn.append(next)
       }else if(t.items.length&&t.route!=='recap'){
@@ -1422,8 +1712,8 @@
       turn.querySelectorAll('.ns-pick').forEach((node,i)=>node.style.setProperty('--slot',Math.min(4,i)))
     }
     function thinking(on){
-      dialog.classList.toggle('thinking',on)
-      const greeting=pane.querySelector('.ns-chat-head .ns-greet')
+      chatDialog.classList.toggle('thinking',on)
+      const greeting=chatPane.querySelector('.ns-chat-head .ns-greet')
       greeting.disabled=on
       if(on)A.react(greeting.firstElementChild,'idle')
       else attention()
@@ -1431,35 +1721,41 @@
       submit.title=on?uiText('Detener respuesta'):uiText('Enviar mensaje')
       submit.setAttribute('aria-label',submit.title)
       clear.disabled=on||!feed.querySelector('.ns-question')
-      for(const n of pane.querySelectorAll('.ns-chat-privacy,.ns-prompts button,.ns-disclosure button,.mk-compare-now,.mk-follow>.ns-quiet'))n.disabled=on
-      const deepen=pane.querySelector('.mk-follow .nr-deepen')
-      if(deepen&&!pane.querySelector('.mk-follow .nr-cloud-reading'))deepen.disabled=on
+      for(const n of chatPane.querySelectorAll('.ns-chat-privacy,.ns-prompts button,.ns-disclosure button,.mk-compare-now,.mk-follow>.ns-quiet'))n.disabled=on
+      const deepen=chatPane.querySelector('.mk-follow .nr-deepen')
+      if(deepen&&!chatPane.querySelector('.mk-follow .nr-cloud-reading'))deepen.disabled=on
     }
-    function restoreQuestion(message,reference){
+    function restoreQuestion(message,reference,context){
       if(input.value)return
       input.value=message
+      draftContext=context
       if(reference)input.nekoReference={message,reference}
       else delete input.nekoReference
+      paintContext()
     }
     function stop(){
-      cancel()
+      const focus=chatDialog.contains(document.activeElement)
+      cancelChat()
       waiting?.remove()
       const q=feed.lastElementChild
       if(q?.classList.contains('ns-question')){
-        restoreQuestion(q.textContent,waiting?.nekoReference)
+        restoreQuestion(q.textContent,waiting?.nekoReference,waiting?.nekoContext)
         q.remove()
       }
+      waiting=null
       thinking(false)
-      if(!thread.length){draft=input.value;go('chat');return}
+      if(!thread.length){redrawChat(focus);return}
       updateLatest()
-      input.focus()
+      if(focus&&!chatDialog.hidden&&!globalThis.nekoPhone)input.focus({preventScroll:true})
     }
-    function serviceError(t,message,reference,typed){
-      if(typed)restoreQuestion(message,reference)
+    function serviceError(t,message,reference,typed,context){
+      if(typed)restoreQuestion(message,reference,context)
       const code=t.routing?.cloud
       if(code==='locked'){
         api.account?.()?.pauseForUnlock?.()
-        pane.querySelector('.ns-chat-head small').textContent=status()
+        // The lock observer can synchronously tear down the conversation.
+        if(!chatPane)return
+        chatPane.querySelector('.ns-chat-head small').textContent=status()
       }
       const failed=el('div','ns-answer')
       failed.dataset.transient='true'
@@ -1470,19 +1766,21 @@
       const actions=el('div','mk-follow')
       if(edit){
         actions.append(btn('ns-quiet',uiText('Editar pregunta'),()=>{
-          input.value=message
+          clearContext()
+          input.value=''
+          restoreQuestion(message,reference,context)
           input.focus()
           input.select()
         },'nib',15))
       }else if(code==='locked'||code==='quota'){
         actions.append(btn('ns-quiet',uiText('Cupo de Mika'),()=>{
-          go('profile')
+          open('profile')
           pane.querySelector('.ns-quota-action')?.focus()
         },code==='locked'?'shield':'signal',15))
       }else if(code==='unauthorized'&&api.openAccount){
-        actions.append(btn('ns-quiet',uiText('Mi cuenta y dispositivos'),()=>{close();api.openAccount()},'shield',15))
+        actions.append(btn('ns-quiet',uiText('Mi cuenta y dispositivos'),()=>{leaveChat();api.openAccount()},'shield',15))
       }else{
-        actions.append(btn('ns-quiet',uiText('Reintentar'),()=>send(message,reference,typed&&input.value.trim()===message),'refresh',15))
+        actions.append(btn('ns-quiet',uiText('Reintentar'),()=>send(message,reference,typed&&input.value.trim()===message,context),'refresh',15))
       }
       const catalog=btn('ns-quiet',uiText('Solo catálogo'),()=>setChatEnabled(false),'library',15)
       catalog.title=uiText('Desactivar los análisis en línea para este perfil')
@@ -1490,27 +1788,33 @@
       failed.append(speaker,el('p','',t.answer),actions)
       feed.append(failed)
     }
-    async function send(raw,reference=null,typed=false){
+    async function send(raw,reference=null,typed=false,context=null){
       const text=String(raw||'').trim().slice(0,420)
-      if(!text||locked||!layer||tab!=='chat'||dialog.classList.contains('thinking'))return
-      if(pane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice(uiText('Puedes cancelar la lectura antes de seguir.'));return}
+      if(!text||locked||!chatPane||chatDialog.hidden||busy())return
+      if(owner!==identity()){resetChat();return}
+      if(chatPane.querySelector('.nr-cloud-controls[aria-busy=true]')){api.notice(uiText('Puedes cancelar la lectura antes de seguir.'));return}
       if(T.privateMessage(text)){
         api.notice(uiText('Para proteger tus datos, escribe solo el título o tus preferencias.'))
         input.focus()
-        A.react(feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika'),'oops')
+        A.react(feed.querySelector('.ns-night .nv-mika')||chatPane.querySelector('.ns-chat-head .nv-mika'),'oops')
         return
       }
       globalThis.NekoUsage?.hit('mika')
-      if(typed){input.value=draft='';draftReference=null;delete input.nekoReference}
-      const disclosure=pane.querySelector('.ns-disclosure')
+      // Follow-up buttons refer to the previous answer, even when the user has
+      // navigated to a different title in the meantime.
+      context??=typed?draftContext??captureContext():{scope:null,reference:null}
+      if(typed){input.value=draft='';draftReference=null;clearContext()}
+      const disclosure=chatPane.querySelector('.ns-disclosure')
       if(chatEnabled()&&disclosure){
         informed.add(book.active)
         disclosure.remove()
         input.removeAttribute('aria-describedby')
+        paintContext()
       }
-      const n=++job
-      const live=()=>!!layer&&tab==='chat'&&job===n
+      const n=++chatJob
+      const live=()=>chatJob===n&&owner===identity()
       thinking(true)
+      if(companion)presence().chatStatus('thinking')
       feed.querySelector('.ns-hello')?.remove()
       // A failed request is visible only until the next submission.
       const failed=feed.querySelector('.ns-answer[data-transient]')
@@ -1521,26 +1825,35 @@
       question(text)
       waiting=el('div','ns-wait')
       waiting.nekoReference=reference
+      waiting.nekoContext=context
       const lookup=!!globalThis.NekoScoreboard?.parse(text,thread.at(-1))
       const message=el('span','ns-thought',lookup?uiText('Revisando la referencia…'):uiText('Leyendo tu pregunta…'))
       waiting.setAttribute('aria-atomic','true')
       const actor=mika(58,lookup?'search':'think')
       waiting.append(actor,message)
+      if(companion){
+        const trail=el('span','mp-trace')
+        trail.setAttribute('aria-hidden','true')
+        trail.append(el('i'),el('i'),el('i'))
+        waiting.append(trail)
+      }
       feed.append(waiting)
       feed.scrollTop=feed.scrollHeight
       updateLatest()
-      input.focus()
+      if(globalThis.nekoPhone)input.blur()
+      else input.focus({preventScroll:true})
       try{
         const turn=await brain.ask(text,thread,live,(label,stage)=>{
           if(!live())return
+          waiting.dataset.step=stage==='search'?'search':'think'
           A.react(actor,stage==='search'?'search':'think')
           if(message.textContent!==label)message.textContent=label
-        },reference)
+        },reference,context)
         if(!live())return
         if(!turn)throw new Error(uiText('Consulta no válida'))
         const reading=readingPosition()
         waiting.remove()
-        if(turn.transient)serviceError(turn,text,reference,typed)
+        if(turn.transient)serviceError(turn,text,reference,typed,context)
         else{
           if(turn.items.length&&['taste','similar','recommend'].includes(turn.plan.intent))dirty=true
           thread.push(turn)
@@ -1552,20 +1865,27 @@
           if(state.rememberChat){state.conversation=thread.filter(t=>t.route!=='agent');persist()}
           answer(turn,true)
         }
-        if(reading){
-          feed.scrollTop=reading.node.isConnected?reading.node.offsetTop-reading.offset:0
-          updateLatest()
-        }else revealLatest()
+        if(!live())return
+        if(!chatDialog.hidden)restoreReading(reading)
+        if(companion)presence().chatStatus(turn.transient?'error':'ready')
       }catch{
         if(live()){
           stop()
-          A.react(feed.querySelector('.ns-night .nv-mika')||pane.querySelector('.ns-chat-head .nv-mika'),'oops')
+          if(companion)presence().chatStatus('error')
+          A.react(feed.querySelector('.ns-night .nv-mika')||chatPane.querySelector('.ns-chat-head .nv-mika'),'oops')
           api.notice(uiText('No pude completar la consulta. Inténtalo de nuevo.'))
         }
-      }finally{if(live())thinking(false)}
+      }finally{
+        if(live()){
+          waiting=null
+          thinking(false)
+        }
+        else if(chatJob===n)resetChat()
+      }
     }
     brand()
     return {brand,header,open,close,key,back,opinions,vote,flush,top:brain.top,profile,radar,knowledge,introduce,
+      minimize,endChat,resetChat,get chatOpen(){return visible()},
       get welcome(){return welcome},get active(){return !!layer||!!welcome}}
   }
   globalThis.NekoStudio={create}

@@ -25,6 +25,13 @@ states.observe(document,{subtree:true,attributes:true,attributeOldValue:true,att
 const setupMedia=(frame,name)=>{
     const doc=frame.contentDocument
     const v=doc.createElement('video')
+    if(config.videoURL){
+      v.playsInline=true
+      v.muted=true
+      v.src=config.videoURL
+      doc.body.append(v)
+      return
+    }
     const loaded=config.stuck===name?0:4
     const value=val=>({value:val,writable:true,configurable:true})
     Object.defineProperties(v,{

@@ -181,3 +181,72 @@ test('An existing room cannot be converted into a solo queue by starting a pendi
   globalThis.nekoTogether={tvMode:()=>'solo'}
   assert.equal(queue.start(plan),true)
 })
+
+test('An explicit reminder uses elapsed playback, independent of position, playback rate and wall clock changes',context=>{
+  let elapsed=0
+  context.mock.method(performance,'now',()=>elapsed)
+  const sample={mode:'media',seconds:0,duration:1440,speed:1,readyState:4}
+  const send=(ms,extra={})=>{elapsed+=ms;queue.pulse(item,{...sample,...extra})}
+  assert.equal(queue.remind(item,1),false)
+  assert.ok(queue.start(draft({minutes:0,count:1})))
+  assert.ok(queue.remind(item,1))
+  assert.ok(queue.admit(item,sample))
+  send(90000,{mode:'loading'})
+  send(90000)
+  send(10000,{seconds:910,seeking:true})
+  now+=7200000
+  send(120000,{seconds:600,speed:2})
+  send(10000,{seconds:620,waiting:true})
+  send(30000,{readyState:1})
+  send(50000,{seconds:620})
+  send(10000,{seconds:630,paused:true})
+  assert.deepEqual(queue.reminder(item),{minutes:1,remaining:30})
+  now-=3600000
+  send(500000,{seconds:630,speed:.5})
+  send(29001,{seconds:644})
+  assert.equal(queue.reminder(item).remaining,1)
+  send(999,{seconds:645})
+  assert.equal(queue.reminder(item).remaining,0)
+  assert.equal(queue.active(item),true)
+  assert.equal(queue.admit(item,sample),true)
+  assert.equal(queue.cancelReminder(item),true)
+  assert.equal(queue.cancelReminder(item),false)
+  assert.equal(queue.reminder(item),null)
+})
+
+test('Reminder edits retain elapsed time. Invalid values, editions, sessions and paired viewing never receive it',context=>{
+  context.mock.method(performance,'now',()=>now)
+  assert.ok(queue.start(draft({minutes:48})))
+  for(const n of [NaN,Infinity,-1,0,0.5,'3',1441])assert.equal(queue.remind(item,n),false)
+  for(const other of [{private:true},{number:'8'},{year:2018},{source:'tio'}])
+    assert.equal(queue.remind({...item,...other},1),false)
+  assert.ok(queue.remind(item,1))
+  const sample={mode:'media',duration:1440,seconds:0}
+  queue.pulse(item,sample)
+  now+=23000
+  queue.pulse(item,{...sample,seconds:23})
+  assert.ok(queue.remind(item,6))
+  assert.equal(queue.reminder(item).remaining,337)
+  assert.equal(queue.cancelReminder({...item,number:'9'}),false)
+  const next={...item,number:'8'}
+  assert.equal(queue.enter(next),true)
+  assert.equal(queue.reminder(next),null)
+  assert.ok(queue.remind(next,1))
+  globalThis.nekoTogether={active:()=>true}
+  queue.pulse(next,sample)
+  delete globalThis.nekoTogether
+  assert.equal(queue.reminder(next),null)
+  assert.ok(queue.remind(next,1))
+  globalThis.profileBook.active='other'
+  assert.equal(queue.reminder(next),null)
+  assert.ok(queue.start(draft()))
+  assert.ok(queue.remind(item,3))
+  globalThis.nekoSession='another'
+  assert.equal(queue.reminder(item),null)
+  assert.ok(queue.start(draft({...partner,acknowledged:true}),partner.peer))
+  assert.equal(queue.remind(item,1),false)
+  assert.ok(queue.start(draft()))
+  assert.ok(queue.remind(item,2))
+  queue.pulse(item,{...sample,mode:'ended'})
+  assert.equal(queue.reminder(item),null)
+})

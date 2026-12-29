@@ -194,6 +194,45 @@ body.watching #notice {
 .np-player input.np-progress {height:44px;--np-knob:17px;--np-line:5px}
 .np-player .np-track:not(.np-dragging) .np-preview, .np-player .np-track:not(.np-dragging)::after {display:none}
 .np-player .np-top button, .np-player .np-controls button {touch-action:manipulation}
+.playerHost .np-top .np-mika .glyph-close {display:none}
+.playerHost .np-player .np-guide {
+  --guide-top:var(--np-headroom);
+  right:var(--np-right);width:min(390px,100% - var(--np-left) - var(--np-right));
+  max-height:calc(100% - var(--guide-top) - var(--sab) - 110px);
+}
+@media(max-width:700px) and (min-height:476px) {
+  .playerHost .np-player .np-guide {max-height:calc(100% - var(--guide-top) - var(--sab) - 158px)}
+}
+@media(orientation:portrait) and (min-height:510px) {
+  .playerHost .np-player .np-top .np-mika {
+    position:absolute;top:100%;right:var(--np-right);
+  }
+  .playerHost .np-player .np-top:has(.np-mika:not([hidden])) .np-mobile-links {
+    right:calc(var(--np-right) + 50px);gap:4px;
+  }
+  .playerHost .np-player .np-top:has(.np-mika:not([hidden])) .np-mobile-links button {padding:0 7px}
+  .playerHost .np-player .np-guide {--guide-top:calc(var(--np-headroom) + 52px)}
+}
+@media(orientation:landscape) and (max-height:440px) {
+  .playerHost .np-player .np-guide {padding-block:0 6px}
+  .playerHost .np-player .np-guide .np-guide-head {display:none}
+  .playerHost .np-player .np-guide .ma-tools {row-gap:0}
+  .playerHost .np-top .np-mika[aria-expanded=true] .glyph-close {
+    display:block;position:absolute;right:-3px;top:-3px;z-index:1;
+    color:var(--np-cream);background:var(--np-ink);border-radius:50%;
+  }
+}
+.playerHost .np-player .np-guide.np-typing {
+  max-height:calc(var(--np-keyboard-height) - var(--sat) - 12px);
+  top:auto;bottom:calc(100% - var(--np-keyboard-y) - var(--np-keyboard-height) + 6px);
+}
+.playerHost .np-player .np-guide.np-typing .np-guide-head {display:flex}
+@media(orientation:landscape) and (max-height:359px) {
+  .playerHost .np-player .np-guide {width:min(530px,100% - var(--np-left) - var(--np-right))}
+  .playerHost .np-player .np-guide .ma-tools {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .playerHost .np-player .np-guide .ma-tools button {padding:1px;font-size:13px;justify-content:center;text-align:center}
+  .playerHost .np-player .np-guide .ma-tools button svg {display:none}
+}
 .np-mobile-links {display:none;gap:6px}
 .playerHost .np-player[data-mode=media] .np-top .np-mobile-links button {display:inline-flex}
 .np-mobile-links button span {display:none}

@@ -360,6 +360,7 @@
     const mini=()=>document.body.classList.contains('mini');
     const together=()=>document.body.classList.contains('neko-duo');
     let lastPulse=null, bufferingMedia=false, protectedStream, holdUntil=0, holdTimer, refillPoint=null;
+    let reminder;
     let lastPhoneAlign=-Infinity;
     let slowSeekTimer=0, rateTimer=0, initialSync=null, pausedTarget=null, settleUntil=0;
     // Clock corrections are temporary. Never persist a fraction as the user's
@@ -431,7 +432,7 @@
       },240);
     }
     function pulse(immediate=false){
-      if(disposed||tvSession?.held||!mode||(!api.pulse&&!api.protectStream))return;
+      if(disposed||tvSession?.held||!mode||(!api.pulse&&!api.protectStream&&!reminder))return;
       const now=performance.now(),total=duration();
       const stopped=mode==='ended'||mode==='error'||!video||!!(video.paused||video.ended);
       const seconds=Number.isFinite(video?.currentTime)?video.currentTime:resume;
@@ -455,7 +456,7 @@
         protectedStream=protectStream;
         api.protectStream?.(protectStream);
       }
-      if(!api.pulse)return;
+      if(!api.pulse&&!reminder)return;
       // The final progress event can land within the heartbeat interval.
       // Deliver a transition across the room's playable threshold immediately.
       const reserve=Math.min(.8*speed,Math.max(0,total-seconds));
@@ -475,7 +476,8 @@
       const state={mode,paused:stopped,speed,duration:total,seconds,waiting:stalled,seeking,readyState,ahead};
       lastPulse={at:now,...state};
       globalThis.NekoMikaWatch?.pulse(api.owner||item,state);
-      api.pulse(state);
+      reminder?.refresh();
+      api.pulse?.(state);
     }
     const externalSource=!offline&&['hl','av','tio','ht'].includes(item.source);
     const languageKey=offline?'local':externalSource?item.source:'jk';
@@ -1078,6 +1080,240 @@
     player.append(poster, shade, center, top, bottom, stickers, panel);
     if(!staged)host.replaceChildren(player);
 
+    const guide=notes?.guide&&globalThis.NekoAvatars?mountGuide(notes.guide):null;
+    if(globalThis.NekoMikaWatch?.reminder?.(api.owner||item))reminder=mountReminder(api.owner||item);
+
+    function mountReminder(owner){
+      const watchPlan=globalThis.NekoMikaWatch,en=globalThis.NekoLocale?.english;
+      const dock=node('div','reminder-slot'),row=node('div','reminder'),left=node('span');
+      const extend=btn('later',en?'Add 5 minutes':'Sumar 5 minutos',null,()=>{
+        const timer=watchPlan.reminder(owner);
+        if(timer&&watchPlan.remind(owner,timer.minutes+5))refresh();
+      });
+      extend.append(node('span','','+5 min'));
+      const cancel=btn('cancel-reminder',en?'Cancel reminder':'Cancelar aviso',null,()=>{
+        const target=guide?.open?top.querySelector('.np-mika'):closePanel;
+        watchPlan.cancelReminder(owner);
+        refresh();
+        target?.focus({preventScroll:true});
+      });
+      cancel.append(node('span','',en?'Cancel':'Quitar'));
+      row.append(icon('clock',18),left,extend,cancel);
+      dock.append(row);
+      panelHead.after(dock);
+      const cue=node('div','reminder-cue'),text=node('span');
+      text.setAttribute('role','status');
+      const pause=btn('reminder-pause',en?'Pause':'Pausar','pause',()=>{
+        if(!isolated())return;
+        hide();
+        setPaused(true,true);
+        showUI();
+      },17);
+      pause.append(node('span','',pause.title));
+      const keep=btn('reminder-continue',en?'Keep watching':'Seguir viendo',null,()=>hide());
+      keep.append(node('span','',en?'Continue':'Seguir'));
+      const face=globalThis.NekoAvatars?.mika(null,34);
+      cue.append(face||icon('clock',24),text,pause,keep);
+      cue.hidden=true;
+      player.append(cue);
+      let timeout;
+      const isolated=()=>!disposed&&watchPlan.active(owner)&&!together()&&!globalThis.nekoTogether?.active?.()&&!output.active&&
+        !document.body.classList.contains('neko-tv')&&!tvSession&&!tvRequest;
+      function hide(){
+        clearTimeout(timeout);
+        if(cue.contains(document.activeElement))player.focus({preventScroll:true});
+        cue.hidden=true;
+        player.classList.remove('np-reminded');
+      }
+      function refresh(){
+        const solo=isolated();
+        if(!solo)watchPlan.cancelReminder(owner);
+        const timer=watchPlan.reminder(owner);
+        const watching=solo&&started&&mode==='media'&&!mini()&&!opened&&!output.opened&&!guide?.open&&
+          !document.hidden&&!document.querySelector('dialog[open]')&&openMini.getAttribute('aria-pressed')!=='true'&&
+          video&&!video.paused&&!video.ended&&!video.seeking&&!waiting;
+        if(!watching&&!cue.hidden)hide();
+        row.hidden=!timer;
+        player.classList.toggle('np-timed',!!timer);
+        if(!timer)return;
+        left.textContent=timer.remaining?(en?'Reminder in ':'Aviso en ')+time(timer.remaining):(en?'Time’s up':'Se cumplió el tiempo');
+        extend.disabled=timer.minutes>1435;
+        if(!watching||timer.remaining||!watchPlan.cancelReminder(owner))return;
+        row.hidden=true;
+        player.classList.remove('np-timed');
+        player.classList.add('np-reminded');
+        cue.hidden=false;
+        if(face)NekoAvatars.react(face,'curious');
+        text.textContent=en?timer.minutes+' min watched':'Llevas '+timer.minutes+' min';
+        timeout=setTimeout(()=>{if(!cue.matches(':focus-within'))hide()},12000);
+      }
+      watch(cue,'focusout',()=>queueMicrotask(()=>{if(!cue.matches(':focus-within'))hide()}));
+      watch(document,'visibilitychange',refresh);
+      const activity=new MutationObserver(refresh);
+      activity.observe(document.body,{attributes:true,attributeFilter:['class']});
+      activity.observe(player,{attributes:true,attributeFilter:['class']});
+      activity.observe(openMini,{attributes:true,attributeFilter:['aria-pressed']});
+      lifecycle.signal.addEventListener('abort',()=>{activity.disconnect();clearTimeout(timeout)},{once:true});
+      refresh();
+      return {refresh,place:before=>before?before.before(row):dock.append(row)};
+    }
+
+    function mountGuide(context) {
+      const en=globalThis.NekoLocale?.english;
+      const face=NekoAvatars.mika(null,32);
+      const label=en?'Mika · Playback help':'Mika · Ayuda de reproducción';
+      const dismiss=en?'Close Mika':'Cerrar Mika';
+      const trigger=btn('mika',label,null,toggleGuide);
+      trigger.append(face,node('span','mika-label',en?'Need a hand?':'¿Te ayudo?'));
+      if(globalThis.nekoPhone)trigger.append(icon('close',16));
+      trigger.setAttribute('aria-keyshortcuts','Meta+J');
+      trigger.setAttribute('aria-expanded','false');
+      trigger.hidden=true;
+      top.append(trigger);
+      const box=node('section','guide'),scene=node('div','guide-scene'),stamp=node('strong');
+      box.hidden=true;
+      box.id='np-mika-guide';
+      box.tabIndex=-1;
+      box.setAttribute('aria-label',trigger.title);
+      trigger.setAttribute('aria-controls',box.id);
+      const header=node('div','guide-head');
+      header.append(stamp,btn('guide-close',dismiss,'close',()=>close(true),17));
+      const replay=btn('guide-action',en?'Replay the last 10 seconds':'Repetir los últimos 10 segundos','back10',()=>{
+        if(!live())return;
+        close(true);
+        skip(-10);
+        setPaused(false,true);
+      },21);
+      replay.append(node('span','',en?'Replay 10 s':'Repetir 10 s'));
+      const mark=btn('guide-action',en?'Save scene':'Guardar escena','bookmark',()=>{
+        if(!live()||!context.mark())return;
+        NekoAvatars.react(face,'happy');
+        mark.disabled=true;
+        mark.lastElementChild.textContent=en?'Saved':'Guardada';
+        mark.setAttribute('aria-label',mark.lastElementChild.textContent);
+      },18);
+      mark.append(node('span','',mark.title));
+      mark.setAttribute('aria-live','polite');
+      box.append(header,scene);
+      top.after(box);
+
+      let request=null,hinted=false,expanded=false;
+      const allowed=()=>!disposed&&mode==='media'&&started&&video&&!video.ended&&duration()>0&&
+        !invalid&&!waiting&&!opened&&!mini()&&!document.hidden&&!together()&&!output.active&&!output.opened&&
+        !tvRequest&&!tvSession&&!globalThis.nekoTogether?.active?.()&&!document.body.classList.contains('neko-tv')&&
+        openMini.getAttribute('aria-pressed')!=='true'&&!document.querySelector('dialog[open],.nci-overlay')&&
+        globalThis.nekoMikaPresence?.allowed()&&!globalThis.nekoMikaPresence.visible&&context.allowed();
+      const live=()=>!box.hidden&&video?.paused&&!player.classList.contains('np-idle')&&allowed();
+      function viewport() {
+        const view=window.visualViewport;
+        if(!view||box.hidden||!globalThis.nekoPhone)return;
+        const keyboard=view.scale===1&&innerHeight-view.height>100;
+        box.classList.toggle('np-typing',keyboard);
+        if(!keyboard)return;
+        box.style.setProperty('--np-keyboard-y',view.offsetTop+'px');
+        box.style.setProperty('--np-keyboard-height',view.height+'px');
+        if(box.contains(document.activeElement))document.activeElement.scrollIntoView({block:'nearest'});
+      }
+      function close(restore=false) {
+        request=null;
+        if(box.hidden)return;
+        box.hidden=true;
+        player.classList.remove('np-guiding');
+        trigger.setAttribute('aria-expanded','false');
+        trigger.setAttribute('aria-label',trigger.title=label);
+        reminder?.place();
+        scene.replaceChildren();
+        if(restore&&!trigger.hidden)trigger.focus({preventScroll:true});
+        NekoAvatars.react(face,'idle');
+      }
+      function open() {
+        request=null;
+        hinted=true;
+        showUI();
+        box.hidden=false;
+        player.classList.add('np-guiding');
+        trigger.setAttribute('aria-expanded','true');
+        trigger.setAttribute('aria-label',trigger.title=dismiss);
+        reminder?.place(scene);
+        stamp.textContent='Mika · '+time(video.currentTime);
+        mark.disabled=false;
+        mark.lastElementChild.textContent=mark.title;
+        mark.setAttribute('aria-label',mark.title);
+        replay.disabled=video.currentTime<1;
+        context.scene(scene,{
+          get open(){return live()},
+          close(){
+            close(true);
+            const text=en?'Stopping after this episode':'Pausa al terminar el episodio';
+            if(api.notice)api.notice(text);
+            else{
+              flashBox.setAttribute('role','status');
+              flash('clock',text,2300);
+            }
+          }
+        });
+        let tools=scene.querySelector('.ma-tools');
+        if(!tools){tools=node('div');tools.className='ma-tools';scene.append(tools)}
+        tools.prepend(replay,mark);
+        box.scrollTop=0;
+        box.focus({preventScroll:true});
+        viewport();
+        NekoAvatars.react(face,'listen');
+      }
+      function update() {
+        const visible=allowed();
+        trigger.hidden=!visible;
+        const pending=request?.media===video&&request?.until>performance.now();
+        const shown=visible&&!player.classList.contains('np-idle');
+        if(!shown||!video.paused&&!pending)close();
+        const pausedHere=shown&&video.paused;
+        if(pausedHere&&pending)open();
+        const level=globalThis.nekoMikaPresence?.mode();
+        face.toggleAttribute('data-quiet',!pausedHere||level==='quiet');
+        if(!video?.paused&&level==='companion')hinted=false;
+        const hint=!!(pausedHere&&!pending&&box.hidden&&level!=='quiet'&&video.currentTime>1&&(expanded||!hinted));
+        if(hint&&!expanded){hinted=true;NekoAvatars.react(face,'curious')}
+        if(!pausedHere&&expanded)NekoAvatars.react(face,'idle');
+        expanded=hint;
+        trigger.classList.toggle('np-mika-hint',hint);
+      }
+      function toggleGuide() {
+        if(!box.hidden){close(true);return}
+        if(!allowed())return;
+        showUI();
+        // Providers may acknowledge a pause asynchronously. Never attach an
+        // answer to a different decoder or open over a still-playing scene.
+        request={media:video,until:performance.now()+1500};
+        if(!video.paused)setPaused(true,true);
+        update();
+      }
+      watch(window,'neko-mika-player',toggleGuide);
+      watch(document,'visibilitychange',update);
+      if(globalThis.nekoPhone&&window.visualViewport){
+        watch(window.visualViewport,'resize',viewport);
+        watch(window.visualViewport,'scroll',viewport);
+      }
+      const outside=event=>{
+        if(!trigger.contains(event.target)&&!box.contains(event.target))close();
+      };
+      watch(player,'pointerdown',outside);
+      watch(player,'focusin',outside);
+      const changes=new MutationObserver(update);
+      changes.observe(document.body,{attributes:true,attributeFilter:['class']});
+      changes.observe(player,{attributes:true,attributeFilter:['class','data-mode']});
+      changes.observe(openMini,{attributes:true,attributeFilter:['aria-pressed']});
+      changes.observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['open']});
+      const replies=new MutationObserver(()=>{
+        if(!live())return;
+        const busy=scene.querySelector('[aria-busy=true]');
+        NekoAvatars.react(face,busy?'think':'listen');
+        scene.querySelector('[aria-live=polite]:not(button):not(:empty)')?.scrollIntoView({block:'nearest'});
+      });
+      replies.observe(scene,{attributes:true,attributeFilter:['aria-busy'],subtree:true});
+      lifecycle.signal.addEventListener('abort',()=>{changes.disconnect();replies.disconnect();close()},{once:true});
+      return {update,close,get open(){return !box.hidden}};
+    }
+
     // The local decoder is parked during a TV handoff. Only the native
     // remote owns transport until that session is released.
     let handoff;
@@ -1157,6 +1393,7 @@
       updateEstimate();
       changeIcon(toggle, paused ? 'play' : 'pause', paused ? uiText('Reproducir (espacio)') : uiText('Pausar (espacio)'), 22);
       showUI();
+      guide?.update();
     }
 
     function setWaiting(value,fromMedia=false) {
@@ -1167,6 +1404,7 @@
       }
       if(waiting===value)return;
       waiting = value;
+      guide?.update();
       clearTimeout(waitTimer);
       if (value) {
         if(mode==='media'){
@@ -1680,6 +1918,7 @@
       return true;
     }
     function seek(at,local=false) {
+      if(guide?.open)guide.close();
       settleUntil=0;
       pausedTarget=null;
       clearJump();
@@ -2653,6 +2892,12 @@
       if (document.querySelector('dialog[open]:not(.np-outputs)')) return;
       const key = event.key.toLowerCase();
       const target = event.composedPath()[0];
+      if(key==='escape'&&guide?.open){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if(!event.repeat)guide.close(true);
+        return;
+      }
       if (target?.closest?.('.njw-dock,.njw-invite,.nci-overlay')) return;
       if(key==='escape'&&!opened&&!output.opened){
         const card=document.querySelector('.nci-overlay');

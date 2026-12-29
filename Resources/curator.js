@@ -290,7 +290,7 @@
       // Explaining one card preserves the numbering of the set.
       for(const past of history.slice(0,-1).reverse()){
         if(!past.items?.length)break
-        if(past.layout!=='focus')return past.items
+        if(past.layout!=='focus')return past.items.some(r=>taste.same(r.item,previous.items[0].item))?past.items:previous.items
       }
       return previous.items
     }
@@ -329,7 +329,39 @@
       remember(full)
       return full
     }
-    const descriptionAsked=message=>/\b(?:de qu[eé] (?:va|trata)|sinopsis|argumento|cu[eé]ntame|h[aá]blame|m[aá]s detalles)\b/i.test(message)
+    const descriptionAsked=message=>/\b(?:de qu[eé] (?:va|trata)|sinopsis|argumento|cu[eé]ntame|h[aá]blame|m[aá]s detalles|what(?:['’]s| is) .+ about|synopsis|plot|tell me more)\b/i.test(message)
+    // A visible title is a possible referent. Explicit names, numbered choices,
+    // searches and library commands keep their existing routing.
+    function cardQuestion(message){
+      const q=message.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+        .replace(/^(?:(?:mika|oye|y|and|please|por favor|dime|crees que|do you think) )+/,'')
+        .replace(/ (?:please|por favor|sin spoilers?|no spoilers?|without spoilers?)$/,'')
+        .replace(/\b(?:est[ae]|es[ae])(?: serie| pelicula| anime)?\b/g,'esta')
+        .replace(/\b(?:this|that|it)(?: show| series| anime| movie)?\b/g,'it')
+      const fit=q.replace(/^esta | esta$/g,'')
+      if(/^(?:me )?(?:va|encaja|combina|cuadra)(?: bien)? (?:conmigo|con (?:mis (?:gustos|preferencias)|mi perfil))$/.test(fit)||
+        /^me (?:(?:puede |va a |podria )?gustar(?:a|ia)?|(?:la |lo )?recomiendas)$/.test(fit)||
+        /^(?:will|would|could|might) i (?:enjoy|like) it$/.test(q)||
+        /^(?:is|would|does) it (?:suit me|(?:be )?(?:for me|my (?:kind of (?:show|series|anime|movie)|style))|(?:fit|match) my tastes?)$/.test(q))return 'fit'
+      if(/^de que (?:se )?(?:va|trata)(?: esta| la serie| el anime| la pelicula)?$/.test(q)||
+        /^(?:(?:cuentame|hablame|resume)(?: mas)?(?: de| sobre)?|cual es)(?: esta| (?:su|la) (?:historia|trama|premisa|sinopsis))?$/.test(q)||
+        /^(?:what (?:s|is) it about|tell me (?:more )?about it|(?:what (?:is|s) )?(?:its |the )?(?:synopsis|story|plot|premise))$/.test(q))return 'story'
+    }
+    function fitReason(item){
+      const copy=(es,en)=>globalThis.NekoLocale?.english?en:es
+      const info=vector(item),analysis=taste.analyze(state)
+      const avoid=info.genres.filter(g=>state.avoidGenres?.includes(g))
+      if(state.dislikes?.some(r=>taste.same(r,item)))return copy('Marcaste este título como «No me interesa».','You marked this title as “Not interested”.')
+      const signals=[]
+      if(avoid.length)signals.push(copy('Incluye un género que prefieres evitar, ','It includes a genre you prefer to avoid, ')+uiText(avoid[0]).toLowerCase()+'.')
+      for(const kind of ['genres','themes','studio']){
+        const signal=info[kind].map(value=>matchText({kind,value},analysis,item)).find(Boolean)
+        if(signal)signals.push(signal)
+        if(signals.length===2)break
+      }
+      if(signals.length)return signals.join(' ')
+      return analysis.genres.length?copy('No encontré coincidencias claras con tus gustos en esta ficha.','I found no clear match with your tastes in this listing.'):analysis.summary
+    }
     async function premise(item,live){
       const usable=row=>typeof row?.summary==='string'&&row.summary.trim()&&!taste.privateMessage(row.summary)&&general(row)&&!row.hidden&&
         (!item.year||!row.year||String(item.year)===String(row.year))&&
@@ -348,7 +380,7 @@
     }
     // One managed inference per turn. Only the original request can authorize a write.
     // Nothing in this phase can modify the profile.
-    async function prepare(message,history,live,status,reference,original){
+    async function prepare(message,history,live,status,reference,original,selected){
       const previous=history.at(-1)
       const rows=contextRows(history).filter(r=>general(r?.item)).slice(0,4)
       const planner=globalThis.NekoMika
@@ -383,6 +415,17 @@
         const local={...taste.plan(''),intent:'chat'}
         const directed=await dispatch({mode:'route',intent:'chat',instructions:true,message,count:rows.length})
         return {local,guide,previous,rows,advice,directed,action:'guide',references:[]}
+      }
+      const card=!reference&&selected&&cardQuestion(message)
+      if(card){
+        const item=card==='fit'&&selected.genres?.length?selected:await detail(selected)
+        if(!live())return
+        const target=globalThis.NekoMikaGoals.safe(item)&&taste.same(item,selected)?item:selected
+        const rows=[{item:target}]
+        const references=card==='story'&&planner?.evidence(rows).length?rows:[]
+        const advice=await consult({hint:'focus',privateContext:card==='fit',references})
+        if(!live())return
+        return {card,advice,rows,references,action:'focus',local:{...taste.plan(''),intent:'chat'}}
       }
       let local=reference?{...taste.plan(''),intent:'similar',query:reference.title}:taste.plan(message,previous?.plan||previous?.question)
       if(!reference&&local.intent==='chat'&&/^(?:[¿¡ ]*para m[ií]|recomi[eé]ndame algo seg[uú]n)/i.test(message))local.intent='recommend'
@@ -501,13 +544,14 @@
       if(advice.routing?.redacted||advice.guesses?.length)return ''
       return ['chat','help','analysis','clarify','compare'].includes(advice.routing?.intent)?advice.reply:''
     }
-    async function ask(message,history,live,status,reference=null){
+    async function ask(message,history,live,status,reference=null,origin={}){
       if(!live()||taste.privateMessage(message)||reference&&!general(reference))return
       if(reference?.recap)return globalThis.NekoMika?.recap({reference,message,call,live,status,state,pack})
       const original=message
       message=globalThis.NekoLocale?.intent(message)??message
       const online=available()
-      const request=await prepare(message,history,live,status,reference,original)
+      const selected=!reference&&globalThis.NekoMikaGoals?.safe(origin?.reference)?origin.reference:null
+      const request=await prepare(message,history,live,status,reference,original,selected)
       if(!request||!live())return
       const {description,rows,previous,advice,action,finder,factRequest,ratingRequest,references,directed,openChat,again,guide}=request
       let {local}=request
@@ -518,8 +562,9 @@
       if(online&&!available())return
       if(advice.error)return {question:original,answer:advice.error,items:[],layout:'empty',engine:'catalog',
         route:'chat',plan:{...taste.plan(''),intent:'chat'},routing,transient:true}
-      if(agent?.online()&&routing?.managed&&!reference&&!['history','identify','facts','ratings'].includes(action)){
-        const goal=await agent.interpret({text:original,local,rows,advice,call,live,status})
+      if(agent?.online()&&routing?.managed&&!reference&&!request.card&&!['history','identify','facts','ratings'].includes(action)){
+        const goal=await agent.interpret({text:original,local,rows,advice,call,live,status,
+          reference:origin?.reference===undefined?undefined:selected,scope:origin?.scope})
         if(!live())return
         if(goal)return goal
       }
@@ -529,6 +574,9 @@
       const target=rows[index]
       const context={engine:routing?.managed?'online':'catalog',route:action,orchestrated:!!directed,steps:directed?.steps||[],routing}
       if(references.length&&openChat)context.premises=references.filter(r=>r.item.summary).map(r=>clean(r.item.title))
+      const selection=lookup=>selected&&!lookup.order?.length&&!lookup.title&&!lookup.pair?.length&&!lookup.names?.length&&
+        ['lookup','reviews','score'].includes(lookup.mode)&&!lookup.explain&&!lookup.picks&&!lookup.saved?
+        [{layout:'focus',items:[{item:selected}]}]:history
       let turn
       if(action==='history'){
         turn=historyResults(request.viewing,local)
@@ -547,10 +595,10 @@
         const answer=uiText('Ahora mismo solo tengo acceso al catálogo. Puedo buscar una obra por título o por pistas de su historia.')
         turn={answer,items:[],plan:{...taste.plan(''),intent:'chat',reply:''},layout:'empty'}
       }else if(action==='facts'&&factRequest){
-        turn=await NekoFacts.resolve({request:factRequest,history,call,live,status,state,pack,interpreted:false,
+        turn=await NekoFacts.resolve({request:factRequest,history:selection(factRequest),call,live,status,state,pack,interpreted:false,
           known:()=>[...all(),...starterRows(),...(radar?.known||[]),...(state.likes||[]),...(state.saved||[])]})
       }else if(action==='ratings'&&ratingRequest){
-        turn=await NekoScoreboard.resolve({request:ratingRequest,message,history,state,live,status,pack,call,browse,load,knowledge,radar,dispatch,useLocal:false,
+        turn=await NekoScoreboard.resolve({request:ratingRequest,message,history:selection(ratingRequest),state,live,status,pack,call,browse,load,knowledge,radar,dispatch,useLocal:false,
           known:()=>[...history.slice(-12).flatMap(t=>t.items.map(r=>r.item)),...all(),...starterRows(),...(radar?.known||[]),
             ...(state.likes||[]),...(state.saved||[]),...(state.history||[])]})
       }else if(['focus','related','save','compare'].includes(action)&&rows.some(r=>r.item.source==='index')&&
@@ -580,7 +628,7 @@
           uiText('Puedo buscar una historia, comparar títulos y ayudarte a elegir según tu tiempo. ¿Qué te apetece ver?'),items:[],plan:local}
       }else if(action==='focus'){
         status(uiText('Mirando la ficha de ')+clean(target.item.title)+'…','search')
-        const item=await detail(target.item)||target.item
+        const item=request.card?target.item:await detail(target.item)||target.item
         if(!live())return
         const current=decor(item)
         const annotation=radar?.annotate?.(item)
@@ -588,7 +636,7 @@
         const timing=minutes?uiText('Dura ')+(globalThis.Catalog?.runtimeLabel?.(minutes)||minutes+' min')+(taste.format(current)==='series'?uiText(' por episodio.'):'.'):''
         const why=clean(target.reason).replace(/[. ]+$/,'')
         const tags=(current.genres||[]).map(taste.genre).filter(Boolean).slice(0,2).map(uiText).join(uiText(' y ')).toLowerCase()
-        const describe=descriptionAsked(message)
+        const describe=request.card==='story'||descriptionAsked(message)
         const desc=describe?await premise(current,live):annotation?.line
         if(!live())return
         const interest=why.startsWith(uiText('Por tu interés en '))?why.slice(uiText('Por tu interés en ').length):''
@@ -601,7 +649,10 @@
         const prose=(describe?[about,timing]:[explanation,desc,timing]).filter(Boolean).join(' ')
         const short=/cu[aá]nto dura/i.test(message)
         const answer=short?(timing?name+' '+timing[0].toLowerCase()+timing.slice(1):uiText('Aún no tengo una duración confirmada para ')+name+'.'):prose
-        turn={answer,items:[{item:pack(current),reason:target.reason}],layout:'focus',plan:previous?.plan||local,selected:0}
+        if(request.card==='fit'){
+          // The provider received no profile information. Credit the local evidence only.
+          turn={answer:fitReason(current),items:[{item:pack(current),reason:timing}],layout:'focus',plan:local}
+        }else turn={answer,items:[{item:pack(current),reason:target.reason}],layout:'focus',plan:previous?.plan||local,selected:0}
       }else{
         if(action==='related'){
           reference=target.item
@@ -625,7 +676,9 @@
         // Provider prose leads the conversation. Verified catalog data and local
         // confirmations stay authoritative for measurements and library actions.
         if(['hello','chat'].includes(action)&&conversation(advice)||
-           action==='focus'&&intent==='focus'&&references.some(r=>r.item===target?.item)&&descriptionAsked(message)||
+           request.card==='story'&&['focus','analysis','chat'].includes(intent)&&!advice.guesses?.length&&
+             NekoMika.supportedSynopsis(advice.reply,references)||
+           !request.card&&action==='focus'&&intent==='focus'&&references.some(r=>r.item===target?.item)&&descriptionAsked(message)||
            action==='compare'&&turn.ai&&!turn.unmatched&&intent==='compare'&&references.length||
            ['recommend','similar','related'].includes(action)&&matched&&!turn.plan?.trending&&!turn.plan?.impossible){
           turn.answer=advice.reply
@@ -638,11 +691,11 @@
           routing.answerSource='mixed'
         }
       }
-      const presented=await present(turn,{message,local,action,context,directed,live})
+      const presented=await present(turn,{message,local,action,context,directed,live,card:request.card})
       if(presented)presented.question=original
       return presented
     }
-    async function present(turn,{message,local,action,context,directed,live}){
+    async function present(turn,{message,local,action,context,directed,live,card}){
       const analysis=taste.analyze(state)
       const basis=turn.plan||local
       const presentation=await dispatch({mode:'present',intent:basis.intent,route:turn.layout==='facts'?'facts':action,minutes:basis.minutes||basis.minMinutes||0,
@@ -651,7 +704,7 @@
       if(!live())return
       const layout=layouts.has(presentation?.layout)?presentation.layout:turn.layout
       const evidence=turn.items[0]&&matchText(presentation?.proof?.[0],analysis,turn.items[0].item)
-      if(evidence&&turn.layout!=='facts'&&(action==='profile'||action==='focus'&&!descriptionAsked(message))&&!turn.answer.toLowerCase().includes(presentation.proof[0].value.toLowerCase())&&
+      if(evidence&&!card&&turn.layout!=='facts'&&(action==='profile'||action==='focus'&&!descriptionAsked(message))&&!turn.answer.toLowerCase().includes(presentation.proof[0].value.toLowerCase())&&
          !/cu[aá]nto dura/i.test(message)){
         turn.answer+=' '+evidence
         if(context.routing?.answerSource==='provider')context.routing.answerSource='mixed'

@@ -52,3 +52,71 @@ button.ma-icon{color:#cac7d4}
 @media(hover:hover){button:is(.ma-link,.ma-icon):hover{background:#ffffff0d;color:white}button.ma-primary:hover{filter:brightness(1.08)}}
 @media(prefers-reduced-motion:no-preference){dialog.ma-plan[open]{animation:ma-in .2s var(--ease)}@keyframes ma-in{from{opacity:.08;transform:translateY(10px) scale(.985)}}}
 @media(max-width:380px){.ma-plan section{padding-inline:14px}.ma-plan footer{padding:10px 12px}.ma-plan footer button{flex:1 1 auto}.ma-plan header{padding-inline:14px 5px}}
+
+/* The companion controls the footprint. Keep a single scrolling surface while the keyboard is up. */
+.ma-docked{
+  --ma-ink:color-mix(in srgb,var(--accent) 76%,white);
+  --nc-space:clamp(14px,4.5vw,20px);
+  display:flex;flex-direction:column;container:ma-panel / inline-size;
+  width:100%;height:auto;min-width:0;min-height:0;max-width:none;max-height:var(--mp-height,100%);
+  padding:0;overflow:auto;overscroll-behavior:contain;color:var(--paper);
+}
+.ma-docked>header,.ma-docked>footer{
+  position:relative;flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px var(--nc-space);background:none;
+}
+.ma-docked>header{
+  flex-wrap:nowrap;padding-right:10px;padding-block:8px;
+  border-bottom:1px solid #ffffff12;isolation:isolate;
+}
+.ma-docked>header::after{
+  content:"";position:absolute;inset:0 0 0 48%;z-index:-1;pointer-events:none;
+  background:radial-gradient(var(--accent) 1px,transparent 1px) 0 0/6px 6px;
+  mask-image:linear-gradient(110deg,transparent,black);opacity:.13;
+}
+.ma-docked>header>h2{
+  flex:1;min-width:0;font-size:1.1rem;line-height:1.16;font-weight:720;letter-spacing:-.025em;
+  color:var(--paper);overflow-wrap:anywhere;outline:none;margin:0;
+}
+.ma-docked>header .ma-back{margin-left:-9px;color:var(--ma-ink)}
+.ma-docked>header .nv-mika{flex:none}
+.ma-docked>:is(section,.nc-body){
+  flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline:var(--nc-space);
+  scroll-padding-block:10px;
+}
+.ma-docked>footer{border-top:1px solid #ffffff1a;justify-content:flex-end;padding-bottom:14px}
+.ma-docked>footer button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ma-docked>footer>button+button{margin-left:auto}
+.ma-docked :is(button,summary){touch-action:manipulation}
+.ma-docked .ma-feature>div,.ma-docked .ma-link>span{min-width:0;overflow-wrap:anywhere}
+.ma-docked .ma-feature img{object-fit:contain;background:transparent}
+.ma-docked .ma-track{margin-inline:2px}
+.ma-docked .ma-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:4px 10px}
+.ma-docked .ma-tools label{grid-column:1/-1;margin-bottom:4px}
+.ma-docked .ma-tools .ma-link{font-size:.86rem;text-align:left;justify-content:flex-start;padding-inline:0}
+.ma-docked .ma-tools .glyph{flex:none}
+.ma-docked .ma-strip:empty{display:none}
+.ma-docked .ma-strip:empty+.ma-view{padding-top:0}
+.ma-docked section>details{border-top:1px solid #ffffff18}
+.ma-docked .ma-view[aria-busy=true] p{color:var(--ma-ink)}
+@container ma-panel (max-width:330px){
+  .ma-docked>footer{padding-inline:12px;gap:6px}
+  .ma-docked>footer button{font-size:.86rem;flex:1 1 auto}
+  .ma-docked>footer button.ma-primary{padding-inline:10px}
+}
+.mp-keyboard .ma-docked>:is(section,.nc-body){overflow:visible;flex:none}
+@media(max-height:380px){
+  .ma-docked>:is(section,.nc-body){overflow:visible;flex:none}
+  .ma-docked>header,.ma-docked>footer{padding-block:5px}
+  .ma-docked .ma-view{padding-block:6px}
+  .ma-docked .ma-proof{margin-top:4px}
+  .ma-docked .ma-track{margin-block:5px}
+  .ma-docked .ma-feature{padding:0}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .ma-docked .ma-feature{animation:ma-pick .29s var(--ease,ease-out) both}
+  html:not(.still) .ma-docked .ma-track i{transform-origin:left;animation:ma-segment .37s var(--ease,ease-out) both}
+  html:not(.still) .ma-docked .ma-track i:nth-child(even){animation-delay:.055s}
+  @keyframes ma-pick{from{opacity:0;transform:translateX(10px)}}
+  @keyframes ma-segment{from{transform:scaleX(0)}}
+}

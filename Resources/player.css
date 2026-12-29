@@ -155,6 +155,95 @@ body.mini .np-player .np-top .np-save {display:none}
 .np-controls :is(.np-rewind,.np-forward,.np-prev,.np-next,.np-fullscreen,.np-mute) {filter:drop-shadow(0 2px 3px #0006)}
 .np-top .np-settings:is(:hover,[aria-expanded=true]) svg { transform: rotate(38deg) }
 .np-top .np-settings[aria-expanded=true] { background: #292126dc; border-color: var(--np-accent); color: var(--np-amber) }
+.np-top button.np-mika {
+  position:relative;gap:0;border-color:transparent;background:none;backdrop-filter:none;border-radius:12px;
+}
+.np-top .np-mika .nv-mika {width:34px;height:34px;filter:drop-shadow(0 2px 4px #0008)}
+.np-top .np-mika:is(:hover,:focus-visible,[aria-expanded=true]) .nv-mika {transform:rotate(-6deg) scale(1.1)}
+.np-mika-label {
+  position:absolute;top:calc(100% + 8px);right:-1px;pointer-events:none;display:none;
+  white-space:nowrap;opacity:0;font-size:14px;padding:7px 12px;
+  border-radius:10px 3px 10px 10px;background:#15151df5;color:var(--np-cream);
+  border:1px solid #ffffff26;box-shadow:0 3px 15px #0004;
+  transform:translateY(-9px) scale(.82);transform-origin:85% top;
+  transition:transform .25s var(--np-ease),opacity .18s;
+}
+@media(min-width:780px) and (min-height:500px) {
+  .np-mika-label {display:block}
+  .np-mika-hint .np-mika-label {opacity:1;transform:none;transition-delay:.1s}
+}
+.np-top .np-mika[aria-expanded=true] {background:var(--np-ink);border-color:var(--np-amber)}
+.np-guiding .np-center .np-big {visibility:hidden}
+.np-guide {
+  --guide-top:clamp(90px,12vh,120px);
+  position:absolute;right:var(--np-pad);top:var(--guide-top);z-index:2;
+  width:min(390px,100% - 2 * var(--np-pad));max-height:calc(100% - var(--guide-top) - 144px);
+  overflow:auto;overscroll-behavior:contain;scroll-padding-block:10px;padding:4px 14px 12px;
+  border:1px solid #ffffff32;border-radius:18px 6px 18px 18px;color:var(--np-cream);
+  background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--np-accent) 18%,transparent),transparent 64%),#15151dfc;
+  box-shadow:0 9px 40px #0007;transform-origin:calc(100% - 22px) 0;outline:none;
+}
+.np-guide-head {display:flex;align-items:center;gap:10px;margin:0 -8px 2px 4px;isolation:isolate;position:relative}
+.np-guide-head::before {
+  content:"";position:absolute;inset:-4px 0 0 40%;z-index:-1;
+  background:radial-gradient(var(--np-amber) 1px,transparent 1px) 50% 50%/6px 6px;
+  mask-image:linear-gradient(120deg,transparent 8%,black 72%,transparent 95%);opacity:.16;
+}
+.np-guide-head strong {flex:1;display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.np-guide-head strong::before {content:"";width:16px;height:18px;clip-path:var(--np-star);background:var(--np-amber)}
+.np-guide .ma-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;padding:0}
+.np-guide .ma-tools button {
+  font-size:14px;height:auto;min-height:44px;line-height:1.25;
+  text-align:left;justify-content:flex-start;gap:6px;padding:4px 7px;
+}
+.np-guide .ma-tools button svg {width:19px;flex:none;color:var(--np-amber)}
+.np-guide .ma-tools .np-guide-action {background:#ffffff0d;border-color:#ffffff12}
+.np-guide .ma-tools button:enabled:hover {background:#ffffff1c;color:white}
+.np-guide .ma-tools button:disabled {opacity:.66;cursor:default}
+.np-guide .ma-pause small {display:block;margin:6px 3px;color:#d6d2db;font-size:13px}
+.np-guide .ma-pause form {padding-bottom:4px}
+.np-guide .ma-pause input {font-size:16px;user-select:text;-webkit-user-select:text}
+.np-guide .ma-pause p {color:var(--np-cream);line-height:1.5;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.np-timed .np-top .np-mika:not([aria-expanded=true])::after {
+  content:"";position:absolute;right:1px;top:1px;width:11px;height:11px;border:2px solid var(--np-ink);
+  border-radius:50%;background:var(--np-amber);box-shadow:0 0 0 1px #fff3;
+}
+.np-reminder,.np-reminder-cue {
+  display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;
+  color:var(--np-cream);font-variant-numeric:tabular-nums;
+}
+.np-reminder {border-block:1px solid #ffffff18;margin-bottom:6px}
+.np-reminder>span,.np-reminder-cue>span {flex:1;min-width:0}
+.np-reminder>.glyph,.np-reminder .np-later {color:var(--np-amber)}
+.np-reminder button {padding:0 6px;font-size:14px}
+.np-reminder .np-later:disabled {opacity:.5;cursor:default}
+.np-reminded .np-mika {visibility:hidden}
+.np-reminder-cue {
+  position:absolute;z-index:3;right:var(--np-right,var(--np-pad));top:calc(var(--np-headroom,clamp(90px,12vh,120px)) + 4px);
+  width:min(335px,100% - var(--np-left,var(--np-pad)) - var(--np-right,var(--np-pad)));
+  padding:6px 4px 6px 12px;background:#15151df7;color:var(--np-cream);
+  border:1px solid #ffffff30;border-radius:16px 6px 16px 16px;
+  box-shadow:0 7px 20px #0008;transform-origin:90% top;cursor:auto;
+}
+.np-reminder-cue>.nv-mika {margin-right:4px;flex:none}
+.np-reminder-cue .np-reminder-continue {padding-inline:6px}
+.np-reminder-cue .np-reminder-pause {padding-inline:10px;gap:4px;color:var(--np-ink);background:var(--np-amber)}
+.np-reminder-cue .np-reminder-pause:hover {background:var(--np-cream);color:var(--np-ink)}
+@media(orientation:portrait) and (min-height:510px) and (max-width:700px){
+  .playerHost .np-reminder-cue {top:calc(var(--np-headroom,68px) + 51px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) :is(.np-guide,.np-reminder-cue) {animation:np-guide-in .34s cubic-bezier(.18,.89,.24,1.08)}
+  html:not(.still) .np-mika-hint .nv-mika {animation:np-guide-nod .52s var(--np-ease)}
+}
+@keyframes np-guide-in {
+  from {opacity:0;transform:translateY(-14px) scale(.82);clip-path:inset(0 0 70% 70% round 18px)}
+  to {opacity:1;transform:none;clip-path:inset(0 round 0)}
+}
+@keyframes np-guide-nod {40% {transform:translateY(-3px) rotate(-9deg)} 72% {transform:rotate(4deg)}}
+@media(prefers-reduced-motion:reduce) {
+  .np-top .np-mika :is(.np-mika-label,.nv-mika) {transition:none;transform:none!important}
+}
 .np-bottom { bottom: 0; padding-bottom: clamp(21px, 3.6vh, 42px) }
 .np-player:not([data-mode=media]) .np-bottom { display: none }
 .np-player.np-idle:not(:has(dialog[open])) { cursor: none }

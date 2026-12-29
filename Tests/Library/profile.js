@@ -85,7 +85,8 @@ globalThis.checkProfile=async function(){
   }
   check('Mika explains online model use beside the input before sending',
     [q('.ns-input').getAttribute('aria-describedby'),q('.ns-disclosure small')?.textContent.includes('OpenAI o Anthropic'),
-     q('.ns-chat-head small').textContent],['ns-online-notice',true,'Chat con OpenAI o Anthropic'])
+     q('.ns-chat-head small').textContent,!!q('.ns-shade'),q('.ns-companion')?.getAttribute('role')],
+     ['ns-online-notice',true,'Chat en línea',false,'region'])
   const mood=host=>q(host+' .nv-mika')?.dataset.mood
   click('.ns-night .ns-greet')
   check('Greeting Mika changes her expression without posting a message',
@@ -110,15 +111,20 @@ globalThis.checkProfile=async function(){
   check('Online analysis opt-in does not read the quota until requested',
     [q('.ns-quota')?.dataset.status,q('.ns-quota-action')?.getAttribute('aria-label')],['idle','Consultar cupo de Mika'])
   click('.ns-link[data-tab="chat"]')
-  check('Reactivating displays privacy notice before next send',
-    [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,draft])
+  check('Reactivating displays a new privacy notice without reusing the catalog draft',
+    [stored().assistantCloud,!!q('.ns-disclosure'),q('.ns-input').value],[true,true,''])
+  q('.ns-input').value=draft
+  q('.ns-input').dispatchEvent(new Event('input'))
   click('.ns-prompts button')
   check('The privacy jump cannot interrupt an active reply',q('.ns-chat-privacy').disabled,true)
   check('Mika shows a single live activity with readable progress',
     [['think','search'].includes(mood('.ns-wait')),!!q('.ns-thought')?.textContent,
      !!q('.ns-wait :is(.ns-sound,.glyph-loading)'),q('.ns-chat-head .ns-greet')?.disabled],
     [true,true,false,true])
-  click('.ns-link[data-tab="chat"]')
+  click('.ns-minimize')
+  check('Minimizing leaves the reply active and the library interactive',
+    [q('.ns-companion').hidden,q('#askMika').dataset.mika,q('#main').inert],[true,'thinking',false])
+  nekoCommand('mika')
   check('Reopening Mika and typing during replies preserves question and draft',
     [!!q('.ns-studio.thinking'),q('.ns-input').value,press('.ns-input','Enter')],[true,draft,false])
   await settled()
@@ -139,17 +145,19 @@ globalThis.checkProfile=async function(){
   check('Retrying replaces the failed attempt without overwriting the draft or changing consent',
     [q('.ns-input').value,stored().assistantCloud,document.querySelectorAll('.ns-question').length,stored().conversation.length],
     [draft,true,1,0])
-  click('.ns-dismiss')
+  click('.ns-minimize')
   nekoCommand('mika')
-  check('Reopening retains draft in memory and focuses history',
-    [q('.ns-input').value,q('.ns-feed').tabIndex,!!q('.ns-answer')],[draft,0,false])
-  click('.ns-link[data-tab="profile"]')
+  check('Reopening retains the draft and one retryable error in memory',
+    [q('.ns-input').value,q('.ns-feed').tabIndex,!!q('.ns-answer[data-transient]')],[draft,0,true])
+  click('.ns-chat-privacy')
   click('.ns-flag[data-key="assistantAI"]')
   click('.ns-flag[data-key="assistantCloud"]')
   click('.ns-link[data-tab="chat"]')
   check('A profile with both permissions off shows explicit consent',
     [stored().assistantAI,stored().assistantCloud,q('.ns-disclosure button').textContent,
      q('.ns-disclosure small').textContent.includes('OpenAI o Anthropic')],[false,false,'Activar chat',true])
+  q('.ns-input').value=draft
+  q('.ns-input').dispatchEvent(new Event('input'))
   click('.ns-disclosure button')
   check('Enabling chat grants both permissions without posting the draft',
     [stored().assistantAI,stored().assistantCloud,q('.ns-input').value,!!q('.ns-question')],[true,true,draft,false])
@@ -173,5 +181,5 @@ globalThis.checkProfile=async function(){
     [q('.ns-latest').hidden,feed.scrollTop>18,document.activeElement===feed],[true,true,true])
   click('.ns-chat-head .ns-icon')
   click('.ns-confirm .ns-danger')
-  click('.ns-link[data-tab="profile"]')
+  click('.ns-chat-privacy')
 }

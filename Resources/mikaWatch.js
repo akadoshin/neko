@@ -142,11 +142,44 @@
     if(!same(s.plan.entries[s.index+1]?.item,item)||s.stop){clear();return false}
     if(s.first)s.elapsed+=s.plan.entries[s.index].duration-s.plan.entries[s.index].seconds
     s.index++
+    delete s.reminder
     s.admitted=false
     s.first=true
     s.last=0
     s.held=0
     return true
+  }
+
+  // A reminder belongs to one personal playback, never to a catalog entry.
+  // Keep it in this web view and separate from deadlines and auto-advance.
+  function personal(item){
+    const room=globalThis.nekoTogether
+    return !!(profile()&&globalThis.nekoSession&&eligible(item)&&!running.plan.pair&&
+      !room?.active?.()&&!room?.guest?.()&&(room?.tvMode?.()||'solo')==='solo')
+  }
+  function remind(item,minutes){
+    if(!match(item)||!personal(item)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false
+    running.reminder={elapsed:0,last:null,...running.reminder,minutes}
+    return true
+  }
+  function cancelReminder(item){
+    if(!match(item)||!running.reminder)return false
+    delete running.reminder
+    return true
+  }
+  function reminder(item){
+    if(!match(item)||!running.reminder)return null
+    if(!personal(item)){cancelReminder(item);return null}
+    const {minutes,elapsed}=running.reminder
+    return {minutes,remaining:Math.max(0,Math.ceil((minutes*60000-elapsed)/1000))}
+  }
+  function updateReminder(item,sample){
+    if(sample.mode==='ended'||!personal(item)){cancelReminder(item);return}
+    const timer=running.reminder
+    const now=performance.now()
+    if(timer.last!==null)timer.elapsed+=Math.max(0,now-timer.last)
+    timer.last=sample.mode==='media'&&!sample.paused&&!sample.waiting&&!sample.seeking&&
+      (sample.readyState??4)>=2&&validTime(sample.seconds)&&positive(sample.duration)?now:null
   }
 
   // The decoder can reveal a longer runtime than the catalog. Check again
@@ -171,6 +204,7 @@
   function pulse(item,sample){
     if(!match(item)||!sample)return
     const s=running
+    if(s.reminder)updateReminder(item,sample)
     const now=Date.now()
     if(s.last&&now>s.last)s.elapsed+=(now-s.last)/1000
     s.last=sample.mode==='media'&&!sample.paused&&!sample.waiting&&!sample.seeking?now:0
@@ -211,7 +245,8 @@
     const d=drafts.get(plan)
     return d?.checkpoint?{...d.checkpoint}:null
   }
-  const api=Object.freeze({plan,valid,start,enter,active,admit,pulse,allows,next,stopAfter,checkpoint,clear})
+  const api=Object.freeze({plan,valid,start,enter,active,admit,pulse,allows,next,stopAfter,checkpoint,clear,
+    remind,reminder,cancelReminder})
   globalThis.NekoMikaWatch=api
   if(typeof module!=='undefined'&&module.exports)module.exports=api
 })()

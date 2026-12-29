@@ -1383,7 +1383,7 @@
     "Salir de pantalla completa": "Exit full screen",
     "Salir de pantalla completa (F)": "Exit full screen (F)",
     "Saltar apertura": "Skip opening",
-    "Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.": "You’ve used your online quota. You can browse the catalog while it resets.",
+    "Se agotó el cupo de análisis en línea. Puedes consultar el catálogo mientras se renueva.": "Mika’s online limit has been reached. You can still browse the catalog.",
     "Se borraron las claves antiguas. Tus análisis en línea siguen con la misma configuración.": "Old keys deleted. Your online analysis settings are unchanged.",
     "Se borrarán los datos locales de": "This will delete all local data for",
     "Se canceló el análisis en línea.": "Online analysis canceled.",

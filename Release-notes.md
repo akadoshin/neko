@@ -1,3 +1,12 @@
+# Neko 10.24.0
+
+- **Mika in the navigation bar** lets you keep browsing while you wait for an answer. Minimize the conversation and tap the avatar to return to your draft or pick up where you were reading. Reply notifications keep the message private.
+- **An interactive skyline** follows the time you set for a session. Drag the star to preview when you could finish and build a plan, or leave the time flexible.
+- **Suggestions** adapt to how much help you want. In My profile → Mika and my privacy, choose Quiet, Balanced or Companion. Remove the current title or search from your question before sending it if you want to change topics.
+- **Viewing plans** can start from Continue Watching, filtered results or a shared list. Choose a friend to plan together and review the invitation before sending it.
+- **Solo reminders** count time spent watching. Pauses, buffering and seeking do not use up your time. When a reminder appears, you can pause, keep watching or add five minutes.
+- **Updates** keep the same Mac signing identity and signed Sparkle feed. Apple has not notarized this Mac build. The iPhone app checks for updates and requires personal signing to install.
+
 # Neko 10.23.0
 
 - **Playback recovery** reloads Neko once if WebKit closes unexpectedly. Choose Resume to return to an interrupted public episode on the same profile when history is enabled. Rooms, casting and private playback stay closed.

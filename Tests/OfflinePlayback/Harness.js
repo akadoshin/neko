@@ -2,6 +2,7 @@
   const q=selector=>document.querySelector(selector)
   const uiText=globalThis.NekoLocale.text
   const player=q('#host'),host=player,icon=nekoIcon
+  const usage=globalThis.NekoUsage,together=globalThis.nekoTogether
   const origin=item=>item.source
   const post=(action,value)=>events.push({action,value})
   const leavePlayer=()=>post('exit')

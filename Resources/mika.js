@@ -149,7 +149,7 @@
   // chooses the provider and handles retries. Never replay a failed turn here.
   async function plan({call,live,status,state,message,hint,references=[],loadReferences,followUp=false,clueFollowUp=false,privateContext=false,agent=false,prior}){
     const enabled=()=>live()&&state.assistantAI&&state.assistantCloud!==false
-    const failed=code=>({routing:{status:'dialogue',cloud:code},error:cloudMessage(code)})
+    const failed=(code,resetAt)=>({routing:{status:'dialogue',cloud:code},error:cloudMessage(code,resetAt)})
     if(!enabled())return {routing:{status:'disabled'}}
     if(typeof message!=='string'||!message||message.length>420||!safe(message,420))return failed('invalid')
     const blocked=policy.block(message)
@@ -188,7 +188,7 @@
     try{
       const r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))
       if(!enabled())return failed('cancelled')
-      if(!accepted(r))return failed(failure(r))
+      if(!accepted(r))return failed(failure(r),r?.resetAt)
       const titles=list(r.titles)
       if(!dialogueIntents.includes(r.intent)||!safe(T.modelProse(r.line),600)||r.line.length>600||
           !Array.isArray(r.titles)||titles.length>3||titles.some(v=>!v||safe(v,100)!==v||/[#{}\[\]|\\*=~]/.test(v))||
@@ -218,6 +218,22 @@
       if(records.length===4)break
     }
     return records
+  }
+  // A selected-title synopsis has an authoritative text. Keep the catalog
+  // excerpt if the generated wording introduces unverified proper names.
+  function supportedSynopsis(text,rows){
+    const [card]=evidence(rows)
+    if(!card?.summary||!text)return false
+    const words=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').match(/\p{L}+/gu)||[]
+    const known=new Set(words(card.title+' '+card.summary).map(s=>s.toLowerCase()))
+    for(const sentence of text.split(/[.!?。！？]+/u)){
+      const tokens=words(sentence)
+      for(const [index,word] of tokens.entries()){
+        if(word.length<2||known.has(word.toLowerCase()))continue
+        if(/\p{Ll}\p{Lu}/u.test(word)||index>0&&/^\p{Lu}/u.test(word))return false
+      }
+    }
+    return true
   }
   // The position of an option and why it was chosen are private to this profile.
   // Questions about the work itself can use its public entry.
@@ -252,14 +268,23 @@
     failed:uiText('No pude completar el análisis en línea.')
   })
   const knownCode=code=>typeof code==='string'&&Object.hasOwn(notices,code)
-  const cloudMessage=code=>knownCode(code)?notices[code]:''
+  const resetTime=seconds=>new Date(seconds*1000).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO',
+    {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+  function cloudMessage(code,resetAt){
+    if(!knownCode(code))return ''
+    if(code!=='quota'||!Number.isSafeInteger(resetAt)||resetAt<=Date.now()/1000||resetAt>8640000000000)return notices[code]
+    return notices.quota+uiText(' · Se renueva el ')+resetTime(resetAt)
+  }
   const failure=r=>knownCode(r?.code)?r.code:r?.error==='locked'?'locked':r&&typeof r==='object'&&!Object.keys(r).length?'cancelled':'failed'
   function quota(r){
     if(!Number.isSafeInteger(r?.limit)||r.limit<1||r.limit>1_000_000||!Number.isSafeInteger(r.remaining)||r.remaining<0||r.remaining>r.limit||
         !Number.isSafeInteger(r.resetAt)||r.resetAt<1||r.resetAt>8640000000000||typeof r.linked!=='boolean'||typeof r.available!=='boolean')return
-    const reset=new Date(r.resetAt*1000).toLocaleString(globalThis.NekoLocale?.english?'en-US':'es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+    const reset=resetTime(r.resetAt)
     const scope=r.linked?uiText('Cuenta de Neko'):uiText('Este dispositivo')
-    return {label:r.remaining+uiText(' de ')+r.limit+(r.remaining===1?uiText(' análisis disponible'):uiText(' análisis disponibles')),fraction:r.remaining/r.limit,
+    const count=r.remaining+uiText(' de ')+r.limit
+    const label=r.available||!r.remaining?count+(r.remaining===1?uiText(' análisis disponible'):uiText(' análisis disponibles')):
+      count+(globalThis.NekoLocale?.english?' remaining':' sin usar')
+    return {label,fraction:r.remaining/r.limit,
       hint:scope+uiText(' · Se renueva el ')+reset,available:r.available}
   }
   function credit(routing,r){
@@ -348,5 +373,5 @@
     if(!result?.answer)return unavailable(result?.routing?.cloud||'unsupported')
     return {...result,through}
   }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,scene,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,scene,record,managedModel,cloudMessage,quota,evidence,mentioned,references,supportedSynopsis})
 })()

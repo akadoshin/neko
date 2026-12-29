@@ -255,16 +255,69 @@ extension PhoneNavigationTests {
         XCTAssertTrue(faces.firstMatch.waitForExistence(timeout:12))
         let face = faces.element(boundBy:faces.count-1)
         XCTAssertTrue(face.wait(for:\.isHittable,toEqual:true,timeout:5))
+        let welcome = XCTAttachment(screenshot:app.screenshot())
+        welcome.name = "Mika welcome"
+        welcome.lifetime = .keepAlways
+        add(welcome)
         face.tap()
-        let input = web.textFields.firstMatch
+        let live = ProcessInfo.processInfo.environment["NEKO_LIVE_MIKA"] == "1"
+        let duration = web.sliders["Tiempo disponible"].firstMatch
+        if live || duration.exists {
+            XCTAssertTrue(duration.wait(for:\.isHittable,toEqual:true,timeout:5))
+            let start = duration.coordinate(withNormalizedOffset:CGVector(dx:0.04, dy:0.5))
+            let end = duration.coordinate(withNormalizedOffset:CGVector(dx:0.5, dy:0.5))
+            start.press(forDuration:0.12, thenDragTo:end)
+            XCTAssertTrue(web.buttons["Armar mi plan · 90 min"].firstMatch.waitForExistence(timeout:5))
+            let preview = XCTAttachment(screenshot:app.screenshot())
+            preview.name = "Mika time preview"
+            preview.lifetime = .keepAlways
+            add(preview)
+        }
+        let input = web.textFields["Preguntar a Mika"].firstMatch
         XCTAssertTrue(input.wait(for:\.isHittable,toEqual:true,timeout:5))
         input.tap()
-        input.typeText("Busco una serie")
+        let draft = live ? "¿Cómo se llama el anime de dos hermanos alquimistas donde uno vive en una armadura?" : "Busco una serie"
+        input.typeText(draft)
         XCTAssertTrue(web.buttons["Enviar mensaje"].firstMatch.isHittable)
-        XCTAssertTrue(web.buttons["Cerrar panel"].firstMatch.isHittable)
+        let minimize = web.buttons["Minimizar chat"].firstMatch
+        XCTAssertTrue(minimize.isHittable)
         XCTAssertTrue(faces.firstMatch.wait(for:\.isHittable,toEqual:true,timeout:5))
         if app.keyboards.firstMatch.exists {
             XCTAssertLessThanOrEqual(input.frame.maxY,app.keyboards.firstMatch.frame.minY)
+        }
+        minimize.tap()
+        XCTAssertTrue(minimize.waitForNonExistence(timeout:5))
+        let resume = web.buttons["Preguntar a Mika"].firstMatch
+        XCTAssertTrue(resume.wait(for:\.isHittable,toEqual:true,timeout:5))
+        resume.tap()
+        XCTAssertTrue(input.wait(for:\.isHittable,toEqual:true,timeout:5))
+        XCTAssertEqual(input.value as? String, draft)
+        if live {
+            web.buttons["Enviar mensaje"].firstMatch.tap()
+            minimize.tap()
+            let reply = web.buttons["Mika respondió"].firstMatch
+            XCTAssertTrue(reply.wait(for:\.isHittable,toEqual:true,timeout:50))
+            reply.tap()
+            let route = web.buttons.matching(NSPredicate(format:"label CONTAINS 'Anthropic' OR label CONTAINS 'OpenAI'")).firstMatch
+            XCTAssertTrue(route.waitForExistence(timeout:6))
+            let answer = web.staticTexts.matching(NSPredicate(format:"label CONTAINS[c] 'Alchemist'")).firstMatch
+            XCTAssertTrue(answer.waitForExistence(timeout:8))
+            let card = web.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'Alchemist'")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout:6))
+            let shot = XCTAttachment(screenshot:app.screenshot())
+            shot.name = "Mika live reply"
+            shot.lifetime = .keepAlways
+            add(shot)
+            route.tap()
+            let model = web.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Anthropic · ' OR label BEGINSWITH 'OpenAI · '")).firstMatch
+            XCTAssertTrue(model.waitForExistence(timeout:6))
+            // Only freshly generated responses include provider token counts.
+            let usage = web.staticTexts.matching(NSPredicate(format:"label MATCHES '.*[0-9]+ tokens de entrada · [0-9]+ de salida.*'")).firstMatch
+            XCTAssertTrue(usage.waitForExistence(timeout:6))
+            let trace = XCTAttachment(string: model.label + " · " + usage.label)
+            trace.name = "Mika live provider"
+            trace.lifetime = .keepAlways
+            add(trace)
         }
         #endif
     }

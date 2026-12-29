@@ -1678,7 +1678,10 @@
     function picks(p){
       const rows=lists.get(p.id)?.items.filter(safe)||[]
       const genres=[...new Set(rows.filter(r=>!r.archived).flatMap(r=>list(r.genres)))]
-      scroller.append(div('line',portrait({avatar:7,color:4},49),info(tr('¿Qué vemos hoy?','What should we watch?'),tr('Según su lista, reservas y coincidencias.','Based on your shared list, reservations and matches.'))))
+      const presence=globalThis.nekoMikaPresence
+      const actor=globalThis.NekoAvatars?.mika?.(profileColor(),49,rows.length?'happy':'curious')
+      const intro=div('line',actor||portrait({avatar:7,color:4},49),info(tr('¿Qué vemos hoy?','What should we watch?'),tr('Según su lista, reservas y coincidencias.','Based on your shared list, reservations and matches.')))
+      scroller.append(intro)
       const controls=div('filters')
       function select(label,field,options){
         const s=node('select','field')
@@ -1695,6 +1698,13 @@
       select(tr('Género','Genre'),'genre',[['',tr('Género','Genre')],...genres.map(g=>[g,genreName(g)])])
       scroller.append(controls)
       const best=tonight(rows,+frame.minutes||0,frame.format,frame.genre)
+      if(best.length&&!source&&presence?.allowed()&&mikaPeers().some(person=>person.id===p.id)){
+        const plan=button(tr('Armar plan','Plan a session'),'clock',()=>{
+          if(!presence.planTogether(p.id,{minutes:+frame.minutes||0,format:frame.format||'',genre:frame.genre||''},close))
+            refresh()
+        })
+        intro.append(plan)
+      }
       for(const [i,{item,common}] of best.entries()){
         const why=item.match?tr('Los dos la eligieron','You both picked it'):item.reserved?tr('La reservaron para verla juntos','You saved this to watch together'):
           common?tr('Comparte un género de sus coincidencias · ','A genre you both voted for · ')+genreName(common):tr('En su lista compartida','On your shared list')
