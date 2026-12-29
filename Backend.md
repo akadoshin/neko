@@ -89,6 +89,7 @@ Use the gear to open **Contact options**. Choose **Suggest a time**, **Mute invi
 | --- | --- |
 | My List, favorites, dismissals, genres and exclusions | The app merges these items and syncs subsequent removals. |
 | Format, episode advancement and Crunchyroll priority | Linking applies the account settings to the device. |
+| Neko Pocket | Only the selected currency code syncs. Clients that omit it preserve the local choice. |
 | Episode progress, scenes and intros | These sync only when history is enabled. The most recent playback timestamp wins, even if you went back. |
 | Learning from playback | The local learning preference applies. Watch time and the point where you stopped watching help personalize results when enabled. |
 | Saved filters | Structured filters merge. Typed queries and studio filters stay on the device. |

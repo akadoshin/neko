@@ -23,7 +23,7 @@ private final class OffscreenWindow:NSWindow {
         Task {@MainActor in
             do {
                 let path=CommandLine.arguments[1]+"/"
-                let css=try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css"].map{try String(contentsOfFile:path+$0,encoding:.utf8)}.joined(separator:"\n")
+                let css=try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css"].map{try String(contentsOfFile:path+$0,encoding:.utf8)}.joined(separator:"\n")
                 let app=try String(contentsOfFile:path+"app.js",encoding:.utf8)
                 func fragment(_ from:String,_ to:String)throws->String{
                     guard let a=app.range(of:from),let b=app.range(of:to,range:a.upperBound..<app.endIndex) else{
@@ -31,7 +31,7 @@ private final class OffscreenWindow:NSWindow {
                     }
                     return String(app[a.lowerBound..<b.lowerBound])
                 }
-                let js=try ["mock.js",path+"catalog.js",path+"routing.js",path+"icons.js",path+"cinema.js",path+"advance.js",path+"standby.js",path+"player.js",path+"platforms.js",path+"journal.js","cases.js","buffer.js","mini.js","duo.js","outputs.js","downloads.js"].map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
+                let js=try ["mock.js",path+"catalog.js",path+"routing.js",path+"icons.js",path+"cinema.js",path+"advance.js",path+"standby.js",path+"pocketCore.js",path+"pocketJapanese.js",path+"pocketArt.js",path+"pocket.js",path+"player.js",path+"platforms.js",path+"journal.js","cases.js","buffer.js","mini.js","duo.js","outputs.js","downloads.js"].map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                     .replacingOccurrences(of:"__NEKO_DOWNLOAD__",with:fragment("download:request=>","progress:(_,seconds,duration)=>"))
                     .replacingOccurrences(of:"__NEKO_TOOLS__",with:fragment("const el =","const settle =")+fragment("const btn =","const isHL ="))
                 let embed=try String(contentsOfFile:path+"embedded.css",encoding:.utf8)
@@ -91,7 +91,7 @@ private final class OffscreenWindow:NSWindow {
                 window.setContentSize(NSSize(width:960,height:540))
                 guardrail.localFixture=true
                 guard let url=handler.grant(URL(fileURLWithPath:CommandLine.arguments[2])) else {throw URLError(.cannotOpenFile)}
-                let local=try [path+"catalog.js",path+"routing.js",path+"icons.js",path+"cinema.js",path+"advance.js",path+"player.js","local.js"].map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
+                let local=try [path+"catalog.js",path+"routing.js",path+"icons.js",path+"cinema.js",path+"advance.js",path+"pocketCore.js",path+"pocketJapanese.js",path+"pocketArt.js",path+"pocket.js",path+"player.js","local.js"].map{try String(contentsOfFile:$0,encoding:.utf8)}.joined(separator:"\n;\n")
                 view.loadHTMLString("""
                   <!DOCTYPE html><html class="still"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src neko-media:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><style>\(css)</style></head>
                   <body class="watching"><div id="host" class="playerHost"></div><script>globalThis.testing=true;\(local)</script></body>

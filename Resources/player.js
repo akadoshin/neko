@@ -992,6 +992,25 @@
       panel.append(save);
     }
     const notes=api.journal?.mount({panel,player,seek:t=>seek(t,true),time:()=>video?.currentTime||0,duration,close:()=>openSettings(false,true),offline});
+    let openPocket,pocket;
+    if(globalThis.NekoPocket){
+      const label=globalThis.NekoLocale?.english?'Neko Pocket':'Bolsillo de Neko';
+      openPocket=()=>{
+        if(disposed||document.querySelector('dialog[open]'))return;
+        if(opened)openSettings(false,true);
+        pocket??=globalThis.NekoPocket({player,icon,label,prefs:api.pocket,signal:lifecycle.signal,
+          playback:()=>({position:video?.currentTime||0,duration:duration(),speed,standalone}),
+          onClose:()=>{if(!disposed){showUI();(gear.offsetWidth?gear:player).focus({preventScroll:true})}}});
+        pocket.open();
+      };
+      const launch=btn('pocket',label,null,openPocket);
+      launch.setAttribute('aria-haspopup','dialog');
+      launch.setAttribute('aria-keyshortcuts','B');
+      launch.append(NekoPocketArt('pocket',26),node('span','',label));
+      if(!globalThis.nekoPhone)launch.append(node('kbd','pocket-key','B'));
+      launch.append(icon('right',15));
+      panel.append(launch);
+    }
     let checkButton;
     if(api.checkIn){
       const label=globalThis.NekoLocale?.english?'Sleep check-ins':'Avisos de sueño';
@@ -1100,7 +1119,7 @@
       mode = value;
       pulse();
       paintMetrics(true);
-      if (value !== 'media') stopAdvance();
+      if (value !== 'media') {pocket?.close();stopAdvance()}
       player.dataset.mode = value;
       output.check();
       frame.tabIndex = -1;
@@ -1777,7 +1796,7 @@
       notifying=left<=6;
       if(notifying){
         notice.update(left,!!ready);
-        if(!visible)updateCancelShortcut();
+        if(!visible){pocket?.close();updateCancelShortcut()}
       }else notice.hide();
     }
 
@@ -2500,6 +2519,7 @@
         return;
       }
       if (target?.isContentEditable || target?.matches?.('textarea, select, input:not([type=range])')) return;
+      if(key==='b'&&!event.repeat&&openPocket&&!document.querySelector('.nci-overlay')){event.preventDefault();openPocket();return}
       if(key==='i'&&!event.repeat){event.preventDefault();openSettings(!opened,true);return}
       const keys = [' ', 'k', 'm', 'f', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'j', 'l'];
       if (key === 'tab') {

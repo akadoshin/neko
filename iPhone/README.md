@@ -85,6 +85,8 @@ If **Delete old keys** appears, use it to remove keys earlier versions stored fo
 
 ## Widgets and playback
 
+Tap the gear in the player, then [Neko Pocket](../README.md#neko-pocket) for yen conversion, Japanese phrases, numbers, dates, local broadcast times and a marathon calculator. In portrait the video sits above the tools. In landscape it moves to the side.
+
 - After opening Neko, add its widget to the Home Screen or Lock Screen. **Continue** opens your latest episode or your list if you have no progress. The medium widget also links to Mika, Explore and Downloads. Shortcuts use the active profile and keep the library inside the app.
 - When playback supports it and duration is known, Neko displays a Live Activity with progress, pause and resume when the system permits. Compatible iPhones also show it in the Dynamic Island. Tap the activity to return. Personal files appear as **Private video**.
 - In **Playback → Timer**, schedule a pause after 15, 30, 45 or 60 minutes. Choose **At the end** to finish the current episode without starting the next. Timed pauses carry over across episodes. Closing the player cancels the timer. On integrated channels, tap the moon beside AirPlay. Channel playlists support timed pauses only.

@@ -56,6 +56,19 @@ Open **Profiles → My account & devices** or **Preferences → General → Acco
 
 **Profiles on this account** lets you add more profiles individually. Up to eight profiles can share a household. An approved device has access to the whole account even if you sync just one profile. To recover your account without a connected device, choose **Use a recovery key**. Keep the key to yourself. See [setup, recovery and privacy](Backend.md).
 
+## Neko Pocket
+
+During playback, open **Playback settings → Neko Pocket** or press **B** on Mac. The video stays in view as you switch tools. Press **Esc** to go back, or close the pocket to return to the player.
+
+- **Yen exchange** uses your profile region as a starting point. Choose a currency, enter an amount or use the quick additions. The arrows reverse the conversion. The app requests [Frankfurter reference rates](https://frankfurter.dev/) when you open the converter. Check the date under the result. A refresh can reuse the last response for one minute. Neko caches the feed for six hours and can use a marked offline copy for up to 30 days. You can also enter your own rate.
+- **What did they say?** searches 45 expressions by Japanese spelling, pronunciation or meaning. Tap a phrase to see how to use it. The dice reveal a random entry from the selected category.
+- **Japan time** translates a Japanese broadcast date to your device’s local time. Enter 25:30 for 01:30 the following day in Tokyo.
+- **My marathon** includes the current episode, remaining time, speed and planned breaks. Later episodes use the current runtime as an estimate. For a film it shows only the projected finish.
+- **Kanji numbers** shows the written number and its pronunciation. You can send a number straight to the yen converter.
+- **Japanese calendar** converts a date to its era or looks up a year by era name.
+
+Only the converter needs network access for updated rates. Frankfurter gets the same yen feed request for every currency. Amounts, manual rates, dates and glossary searches stay on the device. An explicit currency choice syncs with the linked profile.
+
 ## Watch Together
 
 Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.

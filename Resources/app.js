@@ -4172,6 +4172,11 @@
         return {...result,...deskTitle(row),next:!!row.next,previous:!!row.prev,mode:'media'}
       }
       closeMovie=mountPlayer(host, playing,{
+        pocket:{
+          get currency(){return state.pocketCurrency},
+          get region(){return state.region},
+          saveCurrency(code){state.pocketCurrency=code;persist(true)}
+        },
         ...(globalThis.nekoPhone ? {notice:alertUser} : {}),
         back:leavePlayer, play:target=>{
           if(!offline)return playItem(adjacent(record,target.number))
@@ -4523,6 +4528,8 @@
     $('#profile').setAttribute('aria-expanded','true')
   }
   function back() {
+    const pocket=document.querySelector('.npk-dialog[open]')
+    if(pocket)return pocket.querySelector('.npk-back:not([hidden]),.npk-dismiss')?.click()
     if(globalThis.nekoTogether?.isOpen())return globalThis.nekoTogether.back()
     if(autocomplete?.visible())return autocomplete.close()
     if(studio?.active)return studio.back()
@@ -5001,7 +5008,7 @@
     if (!path.includes($('#searchbox')) && !query.value)$('#searchbox').classList.remove('expanded')
   },true)
   window.addEventListener('keydown',e=>{
-    if (document.querySelector('dialog:is(.nj,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+    if (document.querySelector('dialog:is(.nj,.npk-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
     if(e.key==='Escape') {

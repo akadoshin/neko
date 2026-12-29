@@ -48,6 +48,7 @@
       exploreSaved:globalThis.NekoExplore?.restore(original.exploreSaved)||[],
       region:Object.hasOwn(CR.regions,original.region)?original.region:'CO',
       prioritizeCR:original.prioritizeCR!==false,
+      pocketCurrency:typeof original.pocketCurrency==='string'&&/^[A-Z]{3}$/.test(original.pocketCurrency)&&original.pocketCurrency!=='JPY'?original.pocketCurrency:'',
       prefetch:original.prefetch!==false,
       checkInInterval:globalThis.NekoCheckIn?.normalize(original.checkInInterval),
       ratingsOnline:original.ratingsOnline!==false,

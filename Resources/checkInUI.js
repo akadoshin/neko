@@ -162,6 +162,7 @@
           buttons[(buttons.indexOf(event.target)+dir+buttons.length)%buttons.length]?.focus()
         }
       }
+      document.querySelector('.npk-dialog[open] .npk-dismiss')?.click()
       host().append(card)
       // Give keyboard viewers a direct path without interrupting a chat,
       // moving focus from a control, or consuming the player's shortcuts.

@@ -517,17 +517,17 @@ body.mini .np-player .np-top .np-save {display:none}
 :is(.np-panel-head .np-close, .np-output-header .np-output-close):is(:hover,:focus-visible) {
   color:var(--np-cream);background:#fff8ef23;outline-offset:-2px
 }
-.np-panel :is(.np-download,.nj-launch,.np-check-in) {
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket) {
   width:100%;padding:0 6px;margin:5px 0;gap:10px;justify-content:flex-start;
   font-size:14px;font-weight:660;letter-spacing:-.01em;border-radius:7px;
   color:var(--np-cream)
 }
-.np-panel :is(.np-download,.nj-launch,.np-check-in) svg:first-child {color:var(--np-accent)}
-.np-panel :is(.np-download,.nj-launch,.np-check-in) .glyph-right {margin-left:auto;color:#bcb8c1}
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket) svg:first-child {color:var(--np-accent)}
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket) .glyph-right {margin-left:auto;color:#bcb8c1}
 .np-mobile-actions .np-download .glyph-right {display:none}
-.np-panel :is(.np-download,.nj-launch,.np-check-in):is(:hover,:focus-visible) {color:var(--np-amber);background:#ffffff0b}
-.np-panel :is(.np-download,.nj-launch,.np-check-in):is(:hover,:focus-visible) svg:first-child {transform:translateY(2px)}
-.np-panel :is(.np-download,.nj-launch,.np-check-in):is(:hover,:focus-visible) .glyph-right {color:inherit;transform:translateX(2px)}
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket):is(:hover,:focus-visible) {color:var(--np-amber);background:#ffffff0b}
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket):is(:hover,:focus-visible) svg:first-child {transform:translateY(2px)}
+.np-panel :is(.np-download,.nj-launch,.np-check-in,.np-pocket):is(:hover,:focus-visible) .glyph-right {color:inherit;transform:translateX(2px)}
 .np-group { padding-top: 17px }
 .np-group + .np-group { border-top: 1px solid #ffffff18; margin-top: 18px }
 .np-group h3 { color: #c9c5cb; font-size: 13px; font-weight: 640; margin-bottom: 10px }

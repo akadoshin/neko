@@ -46,6 +46,8 @@
     return {
       format,preferredFormat:['movie','series'].includes(state.preferredFormat)?state.preferredFormat:'any',
       autoNext:state.autoNext!==false,prioritizeCR:state.prioritizeCR!==false,
+      ...(typeof state.pocketCurrency==='string'&&/^[A-Z]{3}$/.test(state.pocketCurrency)&&state.pocketCurrency!=='JPY'
+        ?{pocketCurrency:state.pocketCurrency}:{}),
       genres:genres(state.genres),avoidGenres:genres(state.avoidGenres),
       likes:list(state.likes).filter(safe).map(show),dislikes:list(state.dislikes).filter(safe).map(show),
       saved:list(state.saved).filter(safe).map(show),exploreSaved:filters(state.exploreSaved),
@@ -104,6 +106,10 @@
     const out={format}
     for(const k of ['preferredFormat','autoNext','prioritizeCR'])
       out[k]=first||local[k]===base[k]?remote[k]:local[k]
+    // Clients predating Pocket omit this key. Missing data is not a reset.
+    const currency=first||local.pocketCurrency===base.pocketCurrency
+      ?remote.pocketCurrency||local.pocketCurrency:local.pocketCurrency||remote.pocketCurrency
+    if(currency)out.pocketCurrency=currency
     const join=(k,key,choose)=>rows(base[k],local[k],remote[k],key,choose)
     const pair=(positive,negative,key,limit)=>{
       const votes=x=>[...x[positive].map(row=>({row,positive:true})),...x[negative].map(row=>({row,positive:false}))]
@@ -170,7 +176,7 @@
       })
       return [...updated,...rows.filter(row=>!valid(row))]
     }
-    const replacement={}
+    const replacement=next.pocketCurrency?{pocketCurrency:next.pocketCurrency}:{}
     for(const k of ['preferredFormat','autoNext','prioritizeCR','genres','avoidGenres'])replacement[k]=next[k]
     for(const k of ['saved','likes','dislikes'])replacement[k]=overlay(state[k],next[k],id,safe)
     replacement.exploreSaved=[...next.exploreSaved,...list(state.exploreSaved).filter(f=>f.title||f.studio)]

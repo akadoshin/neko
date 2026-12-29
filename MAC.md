@@ -122,6 +122,8 @@ Reproducible tests are in `Tests/DuoLocal/run.sh`, `Tests/DuoLink/run.sh --relay
 
 ## Mini player and shortcuts
 
+Press **B** during playback to open [Neko Pocket](README.md#neko-pocket). The same tools are in playback settings. **Esc** returns to the tool list and then to the player.
+
 The **Playback** menu controls the Mac accessories. While watching, press **⌘⇧M** or click the mini player icon. Drag the top strip, resize from the edge and return with the same shortcut or by double-clicking the strip. A full-screen window must finish leaving full screen before it can shrink. For embedded channels, use the restore button on the native strip. The window keeps the same playback document and avoids starting another download.
 
 - The menu bar cat opens the controls without having to find the window. It shows progress during playback. The panel lets you pause, skip ten seconds, open the mini player and move to the previous or next episode when supported. When idle, you can resume from profile history, open Mika, search or go to My List.
