@@ -39,7 +39,7 @@ Tap a sticker to send a reaction. On Neko TV it appears over the video. Chat sta
 
 ## Watch Together
 
-Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
+Tap **Friends** on the bottom bar or beside **My List** in landscape. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
 
 Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
@@ -100,6 +100,8 @@ Tap the gear in the player, then [Neko Pocket](../README.md#neko-pocket) for yen
 - When playback supports it and duration is known, Neko displays a Live Activity with progress, pause and resume when the system permits. Compatible iPhones also show it in the Dynamic Island. Tap the activity to return. Personal files appear as **Private video**.
 - In **Playback → Timer**, schedule a pause after 15, 30, 45 or 60 minutes. Choose **At the end** to finish the current episode without starting the next. Timed pauses carry over across episodes. Closing the player cancels the timer. On integrated channels, tap the moon beside AirPlay. Channel playlists support timed pauses only.
 - Open **Cast** in the player. For compatible videos, choose **AirPlay** to select a receiver or switch back to your iPhone. Choose **iPhone output** and tap the AirPlay symbol to open the system picker for nearby displays and speakers.
+- Open **My List → Create list** to name a list and choose titles. Tap **Save** on a title to organize it. For a list with a friend, choose **Friends → Lists** and select their profile.
+- On a title page tap **Download** or tap the download arrow on an episode. Confirm the proposed file if available. Open **Downloads** beside Mika to manage it.
 - Under **My list → Downloads**, import MP4, M4V or MOV files. External providers may restrict downloads, AirPlay or Picture in Picture. Open **Watch Together** to share controls and reactions. Both participants need their own access.
 - In player settings, open **Scenes and subtitles** to load SRT or WebVTT files from Files. Adjust the offset in tenths of a second. If progress tracking is enabled, you can bookmark a scene and set the end of the opening.
 - Under **My list → My journal → Sync**, import a Neko JSON profile. Review the summary before merging with the active profile.

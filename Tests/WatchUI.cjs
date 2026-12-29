@@ -14,7 +14,8 @@ let mediaServer
 // Optional timing runs use the same player for all three profiles. In mixed
 // mode the last phone gets an 819 kb/s link and a forced outage on a cold seek.
 const network=process.env.NEKO_WATCH_PROFILE
-const rounds=process.env.NEKO_WATCH_ROUNDS==='1'
+const planning=process.env.NEKO_WATCH_MIKA==='1'
+const rounds=process.env.NEKO_WATCH_ROUNDS==='1'||planning
 const checkIns=process.env.NEKO_WATCH_CHECKIN==='1'
 if(checkIns&&(!process.env.NEKO_WATCH_VIDEO||network))throw Error('Use a 120 second NEKO_WATCH_VIDEO and no network preset for check-ins')
 if(network&&(!['mixed','good'].includes(network)||!process.env.NEKO_WATCH_VIDEO))throw Error('Use good or mixed with NEKO_WATCH_VIDEO')
@@ -120,11 +121,11 @@ async function setup(browser,id,phone=false,slow=false){
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watch',...(rounds?['platforms','mika-policy','taste','match-catalog','match-deck','social']:[]),'together']
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','mikaWatch','standby','player','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watch',...(rounds?['platforms','mika-policy','taste','match-catalog','match-deck','social']:[]),'together']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
-  await page.evaluate(({phone,name,real,delay,checkIns,rounds})=>{
+  await page.evaluate(({phone,name,real,delay,checkIns,rounds,planning})=>{
     globalThis.nekoPhone=phone
     globalThis.nekoSession='test'
     globalThis.profileBook={active:name}
@@ -186,11 +187,18 @@ async function setup(browser,id,phone=false,slow=false){
       if(!rounds)globalThis.NekoSocial=()=>({start(){},refresh(){},close(){}})
       else {
         profileBook.profiles=[{id:name,name,avatar:2}]
+        if(planning){
+          env.account={subscribe:fn=>fn({linked:true})}
+          profileBook.profiles.push({name:'Tama',id:'localGuest',avatar:1})
+          state.sharedBookmarks=[{profile:'localGuest',item:sessionItem,seconds:17}]
+          state.history=[{...sessionItem,number:'8',seconds:45,duration:120}]
+        }
         state.saved=[{...sessionItem,number:'1',title:'Luna',slug:'luna'}]
       }
       webkit.messageHandlers.nekoAccount={postMessage:({body})=>body?.op==='localRead'?{ok:true,rows:[]}:env.request(body)}
       globalThis.nekoTogether=NekoTogether({...env,state,completed:r=>!!r?.completed,historyRecord:r=>r,
         shelf:{reset:rows=>{state.history=rows}},persist(){},holding:()=>false,poster:()=>'',launch:async item=>{
+          if(planning)NekoMikaWatch.enter(item)
           if(rounds&&videos&&globalThis.deferLoad)await new Promise(resolve=>{globalThis.releaseLoad=resolve})
           videos++
           current=item
@@ -209,7 +217,7 @@ async function setup(browser,id,phone=false,slow=false){
       }
     }else globalThis.watch=NekoWatch(env)
     globalThis.readInbox=async()=>watch.inbox((await sendSocial({op:'state'})).watch)
-  },{name:id.name,phone,real:!!mediaServer,checkIns,rounds,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
+  },{name:id.name,phone,real:!!mediaServer,checkIns,rounds,planning,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
   return page
 }
 async function snap(page,file){
@@ -247,6 +255,88 @@ const run=async()=>{
       throw error
     })
     const playingFrames=()=>!wire.at(-1)?.hold&&media()?.currentTime>.35&&!media().paused&&media().getVideoPlaybackQuality().totalVideoFrames>2
+    if(planning){
+      assert(mediaServer,'Provide the 120 second H.264 fixture')
+      // A longer-than-advertised first episode must pause for a manual
+      // decision after WebKit discovers the actual media duration.
+      await b.evaluate(()=>{
+        const short=NekoMikaWatch.plan({item:{...sessionItem,runtime:'1 min'},minutes:1})
+        if(!NekoMikaWatch.start(short))throw Error('Could not prepare plan')
+        run({},{startPaused:false,owner:sessionItem,pulse:()=>{},notice:msg=>notices.push(msg)})
+      })
+      await b.waitForFunction(()=>media()?.paused&&notices.some(m=>m.includes('exceeds your time')))
+      assert.ok(await b.evaluate(()=>media().duration>115&&media().currentTime<1))
+      const peer=guest.id
+      await a.waitForFunction(id=>nekoTogether.mikaPeers().some(p=>p.id===id),peer)
+      const title={title:'Moonlight',source:'jk',slug:'night',runtime:'2 min',presentation:'series'}
+      const shared=()=>send(parent,{op:'list',peer})
+      const prepareList=()=>a.evaluate(({peer,title})=>nekoTogether.mikaSave(peer,{...title,number:'8',seconds:33,URL:'private'}),{peer,title})
+      assert.equal(await a.evaluate(item=>nekoTogether.mikaSave('local:localGuest',item),title),false)
+      assert.equal(await prepareList(),true)
+      await a.waitForSelector('[data-page=review] .nsx-primary')
+      assert.equal((await shared()).items.length,0)
+      await snap(a,'mika-shared-desktop')
+      await a.setViewportSize({width:320,height:568})
+      assert.ok(await a.evaluate(()=>[...document.querySelectorAll('.nsx-social,.nsx-scroll,.nsx-primary')].every(n=>n.scrollWidth<=n.clientWidth+1)))
+      await snap(a,'mika-shared-compact')
+      await a.setViewportSize({width:1160,height:730})
+      await a.keyboard.press('Escape')
+      assert.equal((await shared()).items.length,0)
+      assert.equal(await prepareList(),true)
+      await a.click('[data-page=review] .nsx-primary')
+      await a.waitForSelector('.nsx-shared')
+      const added=(await shared()).items
+      assert.equal(added.length,1)
+      assert.equal(added[0].slug,title.slug)
+      for(const key of ['number','seconds','URL'])assert.equal(key in added[0],false)
+      await a.keyboard.press('Escape')
+      assert.equal(await prepareList(),true)
+      await a.waitForSelector('[data-page=review] .nsx-primary')
+      assert.equal(await a.locator('[data-page=review] .nsx-primary').innerText(),'Ver lista')
+      await a.keyboard.press('Escape')
+      const local=await a.evaluate(()=>nekoTogether.mikaPicks('local:localGuest',{}))
+      assert.deepEqual(local[0].checkpoint,{number:'3',seconds:17})
+      const reserved=await a.evaluate(()=>nekoTogether.mikaPicks('local:localGuest',{
+        reservation:{...testState.history[0],slug:'seasons',title:'Seasons'}}))
+      const first=reserved.find(r=>r.item.slug==='seasons')
+      assert.equal(first.checkpoint,null)
+      assert.ok(!('seconds' in first.item)&&!('number' in first.item))
+      const propose=()=>a.evaluate(async id=>{
+        const {item,checkpoint,selection}=(await nekoTogether.mikaPicks(id,{minutes:2})).find(x=>x.item.slug==='night')
+        const plan=NekoMikaWatch.plan({item:{...item,number:'3'},episodes:[{number:'3'},{number:'4'}],pair:true,
+          peer:id,acknowledged:true,minutes:2,checkpoint,selection})
+        return {checkpoint,offered:nekoTogether.mikaInvite(id,plan),episodes:plan.entries.length,seconds:plan.entries[0]?.seconds}
+      },peer)
+      const draft={checkpoint:null,offered:true,episodes:1,seconds:0}
+      assert.deepEqual(await propose(),draft)
+      await a.waitForSelector('.njw-choices')
+      await snap(a,'mika-invite')
+      assert.equal(await a.evaluate(()=>NekoMikaWatch.active()||watch.active()||!!videos),false)
+      assert.equal((await send(friend,{op:'state'})).watch.invites?.length||0,0)
+      await send(parent,{op:'add',peer,item:{...title,title:'Sky',slug:'sky'}})
+      await a.click('.njw-choices button:nth-child(1)')
+      await a.waitForSelector('.njw-prompt',{state:'detached'})
+      assert.equal(await a.evaluate(()=>NekoMikaWatch.active()||watch.active()||!!videos),false)
+      assert.deepEqual(await propose(),draft)
+      await accept(a)
+      await a.waitForFunction(()=>media()&&media().paused&&NekoMikaWatch.active())
+      await join(c,2)
+      for(const p of [a,c])await p.waitForFunction(playingFrames)
+      assert.ok(await a.evaluate(()=>media().currentTime<12&&nekoTogether.mikaHost()))
+      assert.equal(await c.evaluate(()=>NekoMikaWatch.stopAfter(sessionItem)),false)
+      await a.evaluate(()=>watch.control({type:'seek',seconds:113}))
+      for(const p of [a,c])await p.waitForFunction(()=>media()?.currentTime>=112&&!media().seeking)
+      assert.equal(await a.evaluate(()=>watch.voteNext(true)),false)
+      await a.waitForFunction(()=>media()?.ended)
+      assert.equal(await c.evaluate(()=>testState.history[0].number),'8')
+      assert.equal(await a.evaluate(()=>videos),1)
+      await a.evaluate(()=>watch.close())
+      await c.waitForFunction(()=>!watch.active())
+      assert.equal(await a.evaluate(()=>NekoMikaWatch.active()),false)
+      assert.deepEqual(failures,[])
+      console.log('Mika · stale consent, shared checkpoint, real H.264 room across devices, host and episode limits passed')
+      return
+    }
     if(rounds){
       assert(mediaServer,'Provide the 120 second H.264 fixture')
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])

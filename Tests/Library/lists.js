@@ -108,6 +108,17 @@ globalThis.checkLists=async function(){
     check('Long series limit mounted cards and expose total count',[
       document.querySelectorAll('.chapter-wrap').length<50,q('.chapter.jumped')?.parentNode.getAttribute('aria-setsize'),!!q('.ep-arrow,.ep-footer,.ep-page,.ep-tools .dropdown')
     ],[true,'1000',false])
+    const find=q('.ep-search')
+    check('Episode jump buttons expose actual first and last numbers',
+      [...document.querySelectorAll('.ep-bound')].map(n=>n.textContent),['1','1000'])
+    find.value='1001'
+    q('.ep-go').click()
+    check('An unavailable episode keeps focus and shows an inline error',
+      [find.getAttribute('aria-invalid'),!!q('.ep-error').textContent,document.activeElement===find],['true',true,true])
+    find.value='923'
+    find.dispatchEvent(new Event('input'))
+    check('Editing the episode number clears its error',[find.hasAttribute('aria-invalid'),q('.ep-error').textContent],[false,''])
+    find.blur()
     const modal=q('.backdrop')
     modal.scrollTop=modal.scrollHeight
     await until(()=>q('.chapter[data-number="1000"]'))

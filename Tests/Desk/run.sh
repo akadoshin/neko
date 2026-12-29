@@ -18,6 +18,8 @@ cat > "$root/Resources/shell.html" <<'HTML'
 HTML
 cat > "$root/Resources/app.js" <<'JS'
 globalThis.received=[]
+globalThis.recovered=[]
+window.addEventListener('neko-recovered',event=>recovered.push(event.detail))
 globalThis.nekoChannel=e=>received.push([e.type,e.token,e.seconds,e.duration])
 globalThis.nekoCommand=key=>received.push([key])
 globalThis.nekoDuo=packet=>globalThis.duoTest=packet

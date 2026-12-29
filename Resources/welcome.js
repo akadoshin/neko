@@ -73,6 +73,17 @@
     })
     return group
   }
+  // A WebView can skip buttons on Tab and return focus to the browser host.
+  function moveFocus(dialog,event){
+    if(event.key!=='Tab'||event.metaKey||event.altKey||event.ctrlKey)return
+    const nodes=[...dialog.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex="0"]')]
+      .filter(n=>n.tabIndex>=0&&!n.disabled&&n.offsetWidth&&!n.closest('[inert]')&&getComputedStyle(n).visibility==='visible')
+    if(!nodes.length)return
+    const i=nodes.indexOf(document.activeElement)
+    const next=event.shiftKey?(i<=0?nodes.length-1:i-1):(i+1)%nodes.length
+    event.preventDefault()
+    nodes[next].focus()
+  }
   function open(api){
     const {el,btn,icon,pack,pic,cover,state,profile,call,overlays,finish}=api
     const data=draft(state)
@@ -117,7 +128,7 @@
       const language=NekoLocale.picker(true,choice=>{abort();api.selectLanguage(choice)})
       greeting.append(language)
     }
-    const skip=btn('nw-skip',uiText('Omitir'),()=>close(),'close',16)
+    const skip=btn('nw-skip',api.revisiting?uiText('Cancelar'):uiText('Omitir'),()=>close(),'close',16)
     top.append(greeting,bar,skip)
     dialog.append(top,stage,response,footer)
     dialog.addEventListener('keydown',key)
@@ -127,13 +138,7 @@
       if(e.isComposing||e.defaultPrevented)return
       e.stopPropagation()
       if(e.key==='Escape'){e.preventDefault();close();return}
-      if(e.key!=='Tab')return
-      const nodes=[...dialog.querySelectorAll('button:enabled,input:enabled,select:enabled')].filter(n=>n.offsetWidth)
-      const i=nodes.indexOf(document.activeElement)
-      if(nodes.length&&(i===-1||e.shiftKey&&i===0||!e.shiftKey&&i===nodes.length-1)){
-        e.preventDefault()
-        nodes[e.shiftKey?nodes.length-1:0].focus()
-      }
+      moveFocus(dialog,e)
     }
     let prepared=false
     function abort(){
@@ -631,6 +636,6 @@
     show(0)
     return {close:()=>close(),key}
   }
-  globalThis.NekoWelcome=Object.freeze({open,emblem,navigate})
+  globalThis.NekoWelcome=Object.freeze({open,emblem,navigate,moveFocus})
   if(typeof module!=='undefined'&&module.exports)module.exports={draft,choose,apply,interpret,visible,queryOK,unique}
 })()

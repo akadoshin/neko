@@ -94,7 +94,7 @@
   }
   const main = $('#main'), overlays=$('#overlays'), bar=$('#bar'), query=$('#query')
   const {pathOK}=NekoLibrary
-  let journal,account
+  let journal,account,agent,tasks
   const shelf=NekoLibrary.open()
   const {state}=shelf
   let beforeSearch=null
@@ -102,7 +102,7 @@
   let settings=null, detail=null, player=null, closeMovie=null, playing=null, picked=null
   let stopAfterEpisode=false,pausePending=false,localLease=''
   let sceneCopy=null
-  let copies=[],preferLocal=false,hasLocalProgress=false
+  let copies=[],downloadJobs=[],preferLocal=false,hasLocalProgress=false
   // A download from an earlier version might be a trailer.
   // Keep it in Downloads for the person who chose it, without replacing the episode.
   const compatibleCopy=(file,item=file)=>file.source==='local'||!Number.isFinite(file.duration)||
@@ -124,6 +124,10 @@
       const label=document.querySelector('.nf-downloads strong')
       if(label)label.textContent=copyTitle()
     }
+    if(packet?.kind==='index'||packet?.kind==='jobs'){
+      downloadJobs=Array.isArray(packet.jobs)?packet.jobs.filter(job=>pathOK(job)&&typeof job.number==='string'):[]
+      detail?.syncDownloads?.()
+    }
     if(packet?.kind==='play'&&packet.item?.id&&pathOK(packet.item)&&
        /^neko-media:\/\/video\/[0-9a-f-]{36}\.(mp4|mov|m4v)$/i.test(packet.url)&&
        copies.some(i=>i.id===packet.item.id&&i.slug===packet.item.slug&&i.source===packet.item.source&&i.number===packet.item.number)){
@@ -143,7 +147,7 @@
     stopAfterEpisode=false
     post('sleepDone')
   }
-  let featured=null, heroIndex=0, timeline=null, flashTimer, autocomplete
+  let featured=null, heroIndex=0, timeline=null, dismissNotice, autocomplete
   let params={}, full=false, changeSlide=null, spotlight=null
   let lastFocus=null, firstPaint=true, selecting=null
   const reserve=NekoStandby.create(overlays)
@@ -151,7 +155,10 @@
     reserve.clear()
     NekoPlan.clear()
   }
-  const autoNext=item=>!standalone(item)&&(isHL(item)?state.autoNextHL:state.autoNext)
+  const autoNext=item=>{
+    const normal=!standalone(item)&&(isHL(item)?state.autoNextHL:state.autoNext)
+    return globalThis.NekoMikaWatch?.allows(item,normal)??normal
+  }
   const persist = (reuse=false) => {post('persist',shelf.encode(reuse===true));account?.changed(); if(!player)syncResume()}
   const saved = item => state.saved.some(entry=>sameShow(entry,item))
   const watched = item => remember(item) && (item.number?shelf.episodes(item.number):state.history).find(h=>sameShow(h,item)&&(h.seconds>0||h.completed))
@@ -243,13 +250,55 @@
     n.append(icon('loading',52))
     return n
   }
-  const alertUser = text => {
+  function showNotice(text,action){
+    dismissNotice?.()
     const n=$('#notice')
-    n.replaceChildren(icon('mascot',25),el('span','',text))
+    const duration=action?.duration??(action?6400:2350)
+    let timer,started,remaining=duration,hovering=false
+    const hide=()=>{
+      if(dismissNotice!==hide)return
+      clearTimeout(timer)
+      dismissNotice=null
+      n.onfocusin=n.onfocusout=n.onpointerenter=n.onpointerleave=null
+      n.classList.remove('visible','paused')
+      n.querySelector('button')?.remove()
+    }
+    dismissNotice=hide
+    const clock=()=>{
+      if(dismissNotice!==hide)return
+      if(timer){
+        clearTimeout(timer)
+        remaining-=performance.now()-started
+        timer=null
+      }
+      const paused=hovering||n.contains(document.activeElement)
+      n.classList.toggle('paused',paused)
+      if(!paused){
+        started=performance.now()
+        timer=setTimeout(hide,remaining)
+      }
+    }
+    n.style.setProperty('--notice-duration',duration+'ms')
+    n.replaceChildren(icon('mascot',25),el('span','notice-message',text))
+    if(action){
+      const owner=globalThis.profileBook?.active
+      const button=btn('nc-now',action.label,()=>{
+        if(dismissNotice!==hide)return
+        hide()
+        if(owner===globalThis.profileBook?.active)action.run()
+      })
+      n.append(button)
+      n.onpointerenter=e=>{if(e.pointerType==='mouse'){hovering=true;clock()}}
+      n.onpointerleave=()=>{hovering=false;clock()}
+      n.onfocusin=clock
+      n.onfocusout=()=>queueMicrotask(clock)
+    }
     n.classList.add('visible')
-    clearTimeout(flashTimer)
-    flashTimer=setTimeout(()=>n.classList.remove('visible'),2350)
+    clock()
   }
+  const alertUser=(text,organize)=>showNotice(text,organize?.slug&&organize.title?{
+    label:globalThis.NekoLocale?.english?'Organize':'Organizar',run:()=>collections.choose(organize)
+  }:null)
   let studio,returnStudio=''
   const reloadHomeRows=()=> {
     if(route!=='home'||!data)return
@@ -269,9 +318,35 @@
       }
     }
   }
+  function selectCollection(id,feedback=''){
+    Object.assign(params,{collection:id,savedFilter:'all',savedText:''})
+    main.scrollTop=0
+    library(true,feedback)
+    const focus=$(feedback?'.favorites .status button':'.nc-switcher')
+    focus?.focus({preventScroll:true})
+    if(feedback)focus?.scrollIntoView({block:'nearest',behavior:'instant'})
+  }
+  const collections=NekoCollections.connect({
+    state,btn,el,icon,pack,pic,cover,sameShow,notice:alertUser,
+    pool:()=>[...(state.remember?state.history.slice(0,75):[]),...(data?.recent||[]),...(data?.top||[]),
+      ...(globalThis.NekoExplore?.index()||[])].filter(NekoShortlist.safe),
+    commit:(id,feedback)=>{
+      persist()
+      syncSaved()
+      if(route==='saved'){
+        if(id!==undefined)selectCollection(id,feedback)
+        else library()
+      }else surface?.profileChanged?.()
+      if(state.learning){
+        if(studio?.active||detail)needsHome=true
+        else refreshPersonal()
+      }
+    }
+  })
   function syncSaved() {
     for(const n of $$('.ns-save'))n.update?.()
     for (const n of $$('[data-save]')) {
+      if(n.refreshList){n.refreshList();continue}
       const active=saved(n.record)
       const label = active ? uiText('Quitar de Mi lista'):uiText('Añadir a Mi lista')
       n.classList.toggle('added',active)
@@ -289,6 +364,7 @@
     // Preserve the source marker when moving from a saved link to an internal edition.
     const previous=Array.isArray(entry.legacyBookmarks)?entry.legacyBookmarks:[]
     entry.legacyBookmarks=[...previous,state.saved[index]]
+    collections.remap([state.saved[index]],entry)
     if(existing)state.saved.splice(index,1)
     else state.saved[index]=entry
     if(same(lastFocus?.card,item))lastFocus.card=entry
@@ -296,15 +372,18 @@
     syncSaved()
     if(route==='saved')library()
   }
-  function toggle(item) {
+  function toggle(item,confirmed=false) {
     if (!item) return
     if (saved(item)) {
+      if(!confirmed)return collections.remove(item,()=>toggle(item,true))
+      const removed=state.saved.filter(row=>sameShow(row,item))
+      collections.remap(removed)
       state.saved = state.saved.filter(row=>!sameShow(row,item))
       alertUser(uiText('Se quitó de Mi lista'))
     } else {
       state.saved.unshift(pack(item))
       usage?.hit('saves')
-      alertUser(uiText('Añadido a Mi lista'))
+      alertUser(uiText('Añadido a Mi lista'),item)
     }
     persist()
     syncSaved()
@@ -323,6 +402,22 @@
     b.dataset.save=item.slug
     b.dataset.size=sz
     b.setAttribute('aria-pressed',String(active))
+    return b
+  }
+  function detailSave(item){
+    const b=btn('action save nc-save','',()=>collections.choose(item))
+    if(!globalThis.nekoPhone)b.setAttribute('aria-haspopup','dialog')
+    b.dataset.save=item.slug
+    b.record=item
+    b.refreshList=()=>{
+      const active=saved(item)
+      const label=globalThis.NekoLocale?.english?(active?'Saved':'Save'):(active?'Guardado':'Guardar')
+      b.classList.toggle('added',active)
+      b.setAttribute('aria-pressed',String(active))
+      b.setAttribute('aria-label',label+(globalThis.NekoLocale?.english?' · Manage lists':' · Organizar listas'))
+      b.replaceChildren(icon(active?'inList':'addList',19),el('span','',label),icon('down',13))
+    }
+    b.refreshList()
     return b
   }
   function cleanOverlays() {
@@ -354,7 +449,7 @@
     }
   }
   // Anchor one visible card to the cover without changing the row's virtual width.
-  let quickTarget,quickSerial=0,quickDelay,hoverCandidate,wheelPoint
+  let quickTarget,quickSerial=0,quickDelay,hoverCandidate,restingPoint
   function cancelPreview(){
     clearTimeout(quickDelay)
     hoverCandidate=null
@@ -375,15 +470,20 @@
     closeQuick()
   }
   function resumeHover(event){
-    if(!wheelPoint)return true
-    if(Math.hypot(event.clientX-wheelPoint.x,event.clientY-wheelPoint.y)<5)return false
-    wheelPoint=null
+    if(!restingPoint)return true
+    if(Math.hypot(event.clientX-restingPoint.x,event.clientY-restingPoint.y)<5)return false
+    restingPoint=null
     return true
   }
-  // A new card under a stationary pointer does not signal intent to open it.
+  // Removing a row can move another card under the same stationary pointer.
+  main.addEventListener('pointerdown',event=>{
+    if(route!=='home'||event.pointerType!=='mouse')return
+    restingPoint={x:event.clientX,y:event.clientY}
+    cancelPreview()
+  },{capture:true,passive:true})
   main.addEventListener('wheel',event=>{
     if(route!=='home'||event.defaultPrevented||event.ctrlKey||event.metaKey||!(event.deltaX||event.deltaY))return
-    wheelPoint={x:event.clientX,y:event.clientY}
+    restingPoint={x:event.clientX,y:event.clientY}
     releasePreview()
   },{passive:true,capture:true})
   // Top-layer popovers do not chain scrolling to their ancestors.
@@ -504,7 +604,7 @@
       },300)
     }
     node.addEventListener('pointerenter',preview)
-    node.addEventListener('pointermove',event=>{if(wheelPoint)preview(event)})
+    node.addEventListener('pointermove',event=>{if(restingPoint)preview(event)})
     node.addEventListener('pointerleave',()=>{
       if(hoverCandidate===node)cancelPreview()
       if(quickTarget===node&&!node.matches(':has(:focus-visible)'))closeQuick()
@@ -642,7 +742,7 @@
     hit.append(frame,text)
     node.append(hit)
     if(mode==='library'){
-      node.append(saveButton(item,18))
+      node.append(collections.organizeButton(item))
       const row=el('div','nf-mark')
       text.append(row)
       node.refreshMark=()=>{
@@ -670,8 +770,10 @@
       if(mode==='continue') tools.append(btn('circle',uiText('Quitar de Seguir viendo'),()=>{
         const last=state.history.find(h=>sameShow(h,item)&&validProgress(h))
         if(!last)return
+        const previousExit=last.leftAt
         last.dismissed=true
-        if(state.learning&&remember(last))NekoTaste.registerExit(last,last.engaged)
+        const registered=state.learning&&remember(last)&&NekoTaste.registerExit(last,last.engaged)
+        const exit=last.leftAt
         const restore=node.contains(document.activeElement)
         if(same(spotlight,item))spotlight=null
         persist()
@@ -681,7 +783,25 @@
           focus?.focus({preventScroll:true})
         }
         if(state.learning)refreshPersonal()
-        alertUser(uiText('Se quitó de Seguir viendo. Tu progreso se conserva.'))
+        releasePreview()
+        showNotice(uiText('Se quitó de Seguir viendo. Tu progreso se conserva.'),{
+          label:uiText('Deshacer'),run:()=>{
+            if(!last.dismissed||!state.history.includes(last))return
+            delete last.dismissed
+            if(registered&&last.leftAt===exit){
+              if(previousExit===undefined)delete last.leftAt
+              else last.leftAt=previousExit
+            }
+            persist()
+            reloadHomeRows()
+            if(state.learning)refreshPersonal()
+            if(restore&&route==='home'&&!detail&&!player){
+              const strip=$('.resumeZone .strip'),at=strip?.indexOfCard(item)
+              if(at>=0)strip.hitAt(at)?.focus({preventScroll:true})
+            }
+            alertUser(globalThis.NekoLocale?.english?'Restored to Continue Watching':'De vuelta en Seguir viendo')
+          }
+        })
       },'close',16,false))
       if(route==='home'&&poster&&!isHL(item)&&!official(item))quickCard(node,item,tools)
       else node.append(tools)
@@ -1043,7 +1163,15 @@
       railWindows.unobserve(strip)
       railSizes.unobserve(strip)
     }
-    strip.addEventListener('scroll',update,{passive:true})
+    strip.addEventListener('scroll',()=>{
+      // A fast diagonal swipe can arrive before the vertical observer.
+      // Mount the visible window in this frame, without warming hidden rows.
+      if(!near&&strip.isConnected){
+        const box=strip.getBoundingClientRect(),view=main.getBoundingClientRect()
+        if(box.bottom>view.top&&box.top<view.bottom)return strip.setNear(true)
+      }
+      update()
+    },{passive:true})
     strip.addEventListener('focusin',e=>{
       const card=e.target.closest('.tile')
       if(!card)return
@@ -1177,6 +1305,7 @@
     const stage=el('div','stage')
     const controls=el('div','slide-controls')
     const positions=el('div','positions')
+    const mobileVotes=globalThis.nekoPhone?el('div','nh-ratings'):null
     const turn=el('div','turn')
     const count=el('span','scene-count')
     const prev=btn('arrow',uiText('Destacado anterior'),()=>show(heroIndex-1),'left',20,false)
@@ -1202,13 +1331,15 @@
     turn.append(prev,next)
     controls.append(pause,count,positions,turn)
     hero.append(stage)
-    if(collection.length>1)hero.append(controls)
+    if(mobileVotes)controls.append(mobileVotes)
+    positions.hidden=collection.length<2
+    if(collection.length>1||mobileVotes)hero.append(controls)
     function schedule(){
       stopTimeline()
       pause.title=state.rotate?uiText('Pausar destacados'):uiText('Reanudar destacados')
       pause.setAttribute('aria-label',pause.title)
       pause.replaceChildren(icon(state.rotate?'pause':'play',13))
-      pause.hidden=reduce()
+      pause.hidden=reduce()||collection.length<2
       if(!state.rotate||reduce()||collection.length<2)return
       const ms=heroIndex===0?19000:15000
       const current=positions.children[heroIndex]
@@ -1310,8 +1441,13 @@
         for(const event of ['focus','pointerenter'])play.addEventListener(event,prepare)
         for(const event of ['blur','pointerleave'])play.addEventListener(event,()=>clearTimeout(warmTimer))
       }
-      actions.append(play,more,saveButton(series,23))
+      actions.append(play,more,globalThis.nekoPhone?detailSave(series):saveButton(series,23))
+      if(mobileVotes){
+        mobileVotes.replaceChildren()
+        controls.hidden=collection.length<2&&!reason
+      }
       if(reason){
+        const group=mobileVotes||actions
         for(const [key,glyph,label] of [['likes','heart',uiText('Me gusta')],['dislikes','eyeOff',uiText('No me interesa')]]){
           const button=btn('circle nh-feedback',label+' · '+series.title,()=>{
             if(frame.inert||!frame.isConnected)return
@@ -1320,7 +1456,7 @@
             alertUser(key==='likes'?uiText('En tus favoritos · Inicio actualizado'):uiText('Oculto de las recomendaciones · Puedes deshacerlo en Mis gustos'))
           },glyph,20,false)
           button.dataset.vote=key
-          actions.append(button)
+          group.append(button)
         }
       }
       copy.append(line,title,meta,summary,actions)
@@ -1409,7 +1545,7 @@
       const card=studio.knowledge?.decorate(item)||item
       return state.ratingsOnline?studio.radar.decorate(card):card
     }
-    const plan=NekoHome.prepare({state,home:data,regional,decorate,scope:homeScope,
+    const plan=NekoHome.prepare({state:agent?.homeState()||state,excludeItem:tasks?.reserved,home:data,regional,decorate,scope:homeScope,
       recent:state.learning?studio.knowledge?.recent.values?.():[],
       previous:rotations.get(homeScope),
       trends:state.ratingsOnline&&state.learning?studio.radar.trends():[]})
@@ -1738,10 +1874,12 @@
     releaseRows()
     signature='';lastPlan=null
     const rows=el('div','rows')
-    usage?.home(rows,{el,btn,icon})
     rows.append(el('div','resumeZone'))
+    tasks?.refresh(data.latest)
+    agent?.home(rows)
     globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
+    usage?.home(rows,{el,btn,icon})
     if(data.top.length)rows.append(ranking(data.top))
     else rows.append(el('template','nk-anchor'))
     if(data.recent.length)rows.append(rail(uiText('Recién añadidos'),data.recent,'poster'))
@@ -1880,15 +2018,15 @@
       }
     }
   }
-  function library(){
-    const old=surface?.view?.anchor(), offset=main.scrollTop
+  function library(reset=false,feedback=''){
+    const old=!reset&&surface?.view?.anchor(), offset=reset?0:main.scrollTop
     const focused=document.activeElement?.closest('.favorites .library')?.dataset.index
     releaseSurface()
-    const seen=new Set(),items=[]
+    const seen=new Set(),savedItems=[]
     for(const row of state.saved){
       const id=identity(row)
       if(seen.has(id)||row.editions?.some(key=>seen.has(key)))continue
-      items.push(row)
+      savedItems.push(row)
       seen.add(id)
       for(const key of row.editions||[])seen.add(key)
     }
@@ -1898,21 +2036,39 @@
     const byline=el('div','nf-byline')
     const owner=el('b','',studio.profile().name)
     byline.append(owner)
-    if(items.length)byline.append(el('span','',items.length+(items.length===1?uiText(' título'):uiText(' títulos'))))
-    const downloads=btn('nf-downloads',uiText('Descargas (⌘⇧D)'),()=>post('downloads'),'download',17,false)
+    const total=el('span')
+    if(savedItems.length||params.collection)byline.append(total)
+    const downloads=btn('nf-downloads',globalThis.nekoPhone?uiText('Descargas'):uiText('Descargas (⌘⇧D)'),()=>post('downloads'),'download',17,false)
     downloads.append(el('strong','',copyTitle()))
-    byline.append(downloads)
-    if(journal)byline.append(btn('nf-downloads nj-entry',uiText('Mi bitácora'),()=>journal.open(),'year',18))
+    const journalButton=journal&&btn('nf-downloads nj-entry',uiText('Mi bitácora'),()=>journal.open(),'year',18)
     heading.prepend(byline)
     const drawing=el('div','nf-books')
     drawing.setAttribute('aria-hidden','true')
     drawing.append(icon('glint',27),icon('mascot',50))
     for(let i=0;i<4;i++)drawing.append(el('i'))
     heading.append(drawing)
+    const selected=collections.listFor(params.collection)
+    const items=collections.mount(page,savedItems,selected?.id,selectCollection,downloads,journalButton)
+    const quantity=n=>n+(n===1?uiText(' título'):uiText(' títulos'))
+    total.textContent=quantity(items.length)
     main.replaceChildren(page)
     if(!items.length){
       page.classList.add('no-items')
-      page.append(status(uiText('Tu lista está vacía'),uiText('Usa el marcador de una serie o película para encontrarla aquí.'),()=>navigate('browse'),uiText('Explorar anime'),'addList'))
+      const en=globalThis.NekoLocale?.english
+      if(feedback)dismissNotice?.()
+      page.append(selected?status(feedback||(en?'This list is empty':'Esta lista está vacía'),en?'Choose from My List or search the catalog.':'Elige entre tus guardados o busca en el catálogo.',
+        ()=>collections.edit(selected),en?'Add titles':'Añadir títulos','addList'):
+        status(uiText('Tu lista está vacía'),en?'Select Save on a series or movie to find it here.':'Pulsa Guardar en la ficha de una serie o película para encontrarla aquí.',()=>navigate('browse'),uiText('Explorar anime'),'addList'))
+      if(selected){
+        const commands=$('.nc-commands',page)
+        $('.nc-create',commands).classList.replace('nc-primary','nc-action')
+        page.append(commands)
+      }
+      if(feedback){
+        const title=$('.status h2',page)
+        title.id='nc-confirmation'
+        $('.status button',page).setAttribute('aria-describedby',title.id)
+      }
       if(focused!=null)$('.status button',page)?.focus()
       return
     }
@@ -1920,7 +2076,7 @@
     const group=el('div','nf-switch')
     group.setAttribute('role','group')
     group.setAttribute('aria-label',uiText('Mostrar en Mi lista'))
-    const search=el('label','nf-search')
+    const search=el('div','nf-search')
     const input=el('input')
     input.type='search'
     input.autocomplete='off'
@@ -1928,7 +2084,13 @@
     input.placeholder=uiText('Buscar en mi lista')
     input.setAttribute('aria-label',input.placeholder)
     input.value=params.savedText||''
-    search.append(icon('search',17),input)
+    const clear=btn('nf-clear',uiText('Borrar búsqueda'),()=>{
+      input.value=''
+      filter()
+      input.focus({preventScroll:true})
+    },'close',16,false)
+    search.append(icon('search',17),input,clear)
+    search.onclick=e=>{if(!e.target.closest('button,input'))input.focus()}
     const results=el('div','nf-results')
     results.setAttribute('role','status')
     const empty=status(uiText('Sin coincidencias'),uiText('Prueba otro nombre o quita los filtros.'),()=>{
@@ -1984,6 +2146,7 @@
     const compare=new Intl.Collator(globalThis.NekoLocale?.english?'en-US':'es',{sensitivity:'base',numeric:true})
     function filter(initial=false){
       params.savedText=input.value
+      clear.hidden=!input.value
       const terms=normalize(input.value).split(/\s+/).filter(Boolean)
       const key=params.savedFilter||'all'
       for(const btn of group.children)btn.setAttribute('aria-pressed',String(btn.dataset.filter===key))
@@ -1993,7 +2156,9 @@
       if(params.savedOrder==='title')rows.sort((a,b)=>compare.compare(a.title,b.title))
       else if(params.savedOrder==='year')rows.sort((a,b)=>(+b.year||0)-(+a.year||0))
       else if(state.prioritizeCR)rows=CR.priority(rows,state.region)
-      results.textContent=rows.length+(rows.length===1?uiText(' título'):uiText(' títulos'))
+      results.textContent=quantity(rows.length)
+      total.textContent=items.length===rows.length?quantity(rows.length):
+        rows.length+(globalThis.NekoLocale?.english?' of ':' de ')+quantity(items.length)
       empty.hidden=!!rows.length
       if(!initial)main.scrollTop=0
       if(!surface){
@@ -2818,7 +2983,102 @@
       studio.open(view)
     }else if(animate)restoreControl()
   }
+  function offerDownload(record,source,request,fromDetail=false){
+    const hidden=!NekoPlatforms.safe(record)||!NekoPlatforms.safe(source)
+    if(request.automatic&&(fromDetail||hidden||request.reason!=='direct'||globalThis.nekoLimitPrefetch||!journal?.auto(record)))return
+    const direct=request.reason==='direct'
+    if(!request.automatic&&direct)usage?.hit('downloads')
+    post(fromDetail?'detailDownload':request.automatic?'automaticDownload':'download',{
+      source:origin(record),slug:record.slug,number:String(record.number??''),
+      title:String(record.title||source.title||'Neko').slice(0,180),
+      label:hidden?'':cinema.part(record),presentation:cinema.format(record),hidden,
+      ...(direct&&Number.isFinite(request.expectedSeconds)?{expectedSeconds:request.expectedSeconds}:{}),
+      url:direct?request.url:'',reason:request.reason,height:request.height||0
+    })
+  }
+  function detailDownloads(modal,available){
+    const en=globalThis.NekoLocale?.english
+    const strings={
+      available:[uiText('Descargar'),'download'],
+      pending:[en?'Cancel':'Cancelar','loading'],
+      saved:[en?'Downloaded':'Descargado','check'],
+      loading:[en?'Downloading':'Descargando','download'],
+      paused:[en?'Paused':'En pausa','pause'],
+      queued:[en?'Queued':'En cola','clock'],
+      failed:[en?'Check download':'Revisar descarga','alert']
+    }
+    const matches=(a,b)=>same(a,b)&&String(a.number)===String(b.number)
+    const status=row=>copyOf(row)?'saved':downloadJobs.find(job=>matches(job,row))?.status||
+      (pending&&matches(pending.row,row)?'pending':'available')
+    let pending
+    modal.syncDownloads=()=>{
+      for(const button of $$('.nd-download',modal))button.updateDownload()
+    }
+    const checking=en?'Checking download availability…':'Comprobando la descarga…'
+    const cancel=()=>{
+      if(!pending)return
+      pending.controller.abort()
+      pending=null
+      const notice=$('#notice')
+      if(notice.lastChild?.textContent===checking)notice.classList.remove('visible')
+    }
+    async function request(row){
+      const mode=status(row)
+      cancel()
+      modal.syncDownloads()
+      if(mode==='pending')return
+      if(mode!=='available')return post('downloads')
+      if(navigator.onLine===false)return alertUser(en?'Connect to the internet to download this video.':'Necesitas conexión para descargar este vídeo.')
+      const controller=new AbortController()
+      const task=pending={row,controller}
+      const timer=setTimeout(()=>controller.abort(),24000)
+      modal.syncDownloads()
+      alertUser(checking)
+      try{
+        const candidate=await NekoStandby.download(row,controller.signal)
+        if(task!==pending||!available())return
+        if(status(row)!=='pending')return post('downloads')
+        if(controller.signal.aborted)throw Error()
+        if(candidate?.reason==='direct')offerDownload(row,candidate.edition,candidate,true)
+        else if(candidate?.reason==='protected')alertUser(en?'This edition doesn’t allow downloads.':'Esta edición no permite descargas.')
+        else alertUser(en?'No compatible download found for this video.':'No se encontró una descarga compatible para este vídeo.')
+      }catch{
+        if(task===pending&&available())alertUser(en?'Couldn’t check the download. Try again.':'No se pudo comprobar la descarga. Vuelve a intentarlo.')
+      }finally{
+        clearTimeout(timer)
+        if(pending===task){cancel();modal.syncDownloads()}
+      }
+    }
+    function add(parent,episode,compact=false){
+      if(!episode?.number||!pathOK(episode)||!['jk','av','tio','hl','ht'].includes(origin(episode)))return
+      const row=withFormat(extension(episode,episode.number)||episode,episode)
+      if(channel(row)||official(row))return
+      const button=btn('nd-download '+(compact?'nd-episode-download':'action nd-title-download'),'',()=>request(row),'',0,false)
+      button.dataset.number=row.number
+      button.updateDownload=()=>{
+        const mode=status(row)
+        if(button.dataset.status===mode)return
+        button.dataset.status=mode
+        const [text,symbol]=strings[mode]
+        const context=cinema.part(row)
+        const action=mode==='pending'?(en?'Cancel download check':'Cancelar comprobación'):
+          mode==='available'?text:text+' · '+uiText('Abrir descargas')
+        button.title=action+(context?' · '+context:'')
+        button.setAttribute('aria-label',button.title)
+        button.setAttribute('aria-busy',String(mode==='pending'))
+        button.replaceChildren(icon(symbol,compact?18:20))
+        if(!compact){
+          button.append(el('span','',text))
+          if(!standalone(row))button.append(el('small','',cinema.part(row,true)))
+        }
+      }
+      button.updateDownload()
+      parent.append(button)
+    }
+    return {add,cancel}
+  }
   function details(item,previous=[],via='') {
+    dismissNotice?.()
     closeQuick()
     autocomplete?.close()
     resolving=null
@@ -2911,6 +3171,7 @@
     }
     const region=state.region
     const available=()=>detail===modal&&region===state.region
+    const downloads=detailDownloads(modal,available)
     let entries
     const discover=show=>entries??=item.platformMatch?Promise.resolve([item.platformMatch]):providerData(show.title)
     const reviews=NekoRatings.create({el,icon,active:available,discover,online:state.ratingsOnline,
@@ -2965,7 +3226,7 @@
     const altTitle=el('div','cinema-alias')
     const meter=el('div','cinema-progress')
     buttons.before(altTitle,meter)
-    modal.detach=()=>{clearTimeout(endTimer);$('.ns-opinions',modal)?.reader?.cancel();reviews.destroy()}
+    modal.detach=()=>{downloads.cancel();clearTimeout(endTimer);$('.ns-opinions',modal)?.reader?.cancel();reviews.destroy()}
     function paintMeta(show,kind=cinema.format(show)){
       const film=kind==='film'||kind==='parts'
       const special=kind==='single'
@@ -3050,6 +3311,7 @@
       const wasSave=document.activeElement?.hasAttribute('data-save')
       const wasReroll=document.activeElement?.classList.contains('reroll')
       const wasLink=document.activeElement===visit
+      const wasDownload=document.activeElement?.classList.contains('nd-title-download')
       const wasSeen=document.activeElement?.classList.contains('cinema-seen')
       const wasRestart=document.activeElement?.classList.contains('cinema-restart')
       buttons.replaceChildren()
@@ -3057,12 +3319,13 @@
         const label=item.pasted&&play.number&&!solo?uiText('Reproducir · ')+cinema.part(play,true):cinema.action(play,solo?mark:resume,finished)
         buttons.append(btn('action white',label,()=>start(play),finished?'refresh':'play',20))
         hintResume(buttons.firstChild,()=>play)
+        if(seenAction)downloads.add(buttons,withFormat(play,row,kind))
         if(solo&&mark?.seconds&&!finished){
           buttons.append(btn('circle cinema-restart',uiText('Ver desde el principio'),()=>start(play,true),'begin',21,false))
         }
       }
       if(item.surprise&&play)buttons.append(reroll||btn('action dark reroll',solo?uiText('Otro título'):uiText('Otra serie'),surprisePick,'shuffle',22))
-      const save=saveButton(row)
+      const save=detailSave(row)
       buttons.append(save)
       if(globalThis.nekoHandsetActive&&globalThis.nekoTogether?.canQueue?.(row)){
         const label=globalThis.NekoLocale?.english?'Queue for this TV session':'Añadir a la cola de la TV'
@@ -3085,7 +3348,7 @@
       updateTiming(row,solo&&!!play&&!!seenAction,mark,finished)
       offer(row)
       if(restore){
-        const focus=wasSave?save:wasLink?visit:wasReroll?$('.reroll',buttons):wasSeen?$('.cinema-seen',buttons):wasRestart?$('.cinema-restart',buttons):null
+        const focus=wasDownload?$('.nd-title-download',buttons):wasSave?save:wasLink?visit:wasReroll?$('.reroll',buttons):wasSeen?$('.cinema-seen',buttons):wasRestart?$('.cinema-restart',buttons):null
         ;(focus||buttons.firstChild)?.focus({preventScroll:true})
       }
     }
@@ -3097,7 +3360,7 @@
     if(official(item)){
       sheet.classList.add('international')
       reviews.load(item)
-      buttons.append(saveButton(item))
+      buttons.append(detailSave(item))
       const external=async primary=>{
         noLocal=primary
         if(item.crURL||item.platformMatch){offer(item,item.platformMatch);return}
@@ -3253,9 +3516,23 @@
         eps.setAttribute('aria-pressed','true')
         tabs.append(eps)
         const routes=el('div','nt-routes')
-        if(globalThis.nekoTogether?.allowed(show))routes.append(btn('nt-share',uiText('Ver juntos'),()=>globalThis.nekoTogether.share(show),'duo',17))
+        if(globalThis.nekoTogether?.allowed(show)){
+          routes.append(btn('nt-share',uiText('Ver juntos'),()=>globalThis.nekoTogether.rooms(show),'duo',24))
+          routes.append(btn('nt-share nt-send',globalThis.NekoLocale?.english?'Send title':'Enviar ficha',()=>globalThis.nekoTogether.share(show),'sendChat',18))
+          routes.append(collections.shareButton(show))
+        }
         if(journal&&!isHL(show))routes.append(btn('nj-ribbon',uiText('Ruta de saga'),()=>journal.open(show,{episodes:()=>table.map((slot,i)=>episodeAt(i)||{...pack(picked),number:slot.number,next:table[i+1]?.number||'',prev:table[i-1]?.number||''}),refresh:()=>{compose();refresh()}}),'episodes',17))
-        if(routes.childElementCount)intro.append(routes)
+        if(globalThis.nekoPhone){
+          const en=globalThis.NekoLocale?.english
+          const compact=(selector,text)=>{
+            const label=$(selector+' span',routes)
+            if(label)label.textContent=text
+          }
+          compact('.nt-send',en?'Send':'Enviar')
+          compact('.nc-share',en?'Shared list':'Lista común')
+          compact('.nj-ribbon','Saga')
+        }
+        if(routes.childElementCount)intro.prepend(routes)
         let related,controller,relatedView,restoreTop=0
         let firstPage, pageSize=16, base=[], table=[], alternatives=[], extras=extensions.get(identity(show))||[]
         let language=channelLanguage.get(show.slug)||Object.keys(show.tracks||{})[0]
@@ -3356,8 +3633,12 @@
           }
           if(kind!=='series')picked.total=table.length
           setTotal(table.length)
-          if(table.length>16&&!tools.childElementCount)renderTools()
-          if(table.length<=16)tools.replaceChildren()
+          if(table.length>16){
+            if(!tools.childElementCount)renderTools()
+            const edges=$$('.ep-bound',tools)
+            edges[0].textContent=table[0].number
+            edges[1].textContent=table.at(-1).number
+          }else tools.replaceChildren()
           const direct=item.pasted&&!cinema.solo(kind)&&(!show.entries||position(item.returnNumber)>=0)
           noLocal=!table.length&&(cinema.solo(kind)||!direct&&!preferred(picked))
           const first=direct?episodeAt(position(item.returnNumber))||{...picked,number:item.returnNumber}:episodeAt(0)||firstPage.items[0]
@@ -3400,21 +3681,51 @@
           find.placeholder=kind==='parts'?uiText('Ir a la parte'):uiText('Ir al episodio')
           find.setAttribute('aria-label',find.placeholder+uiText(' por número'))
           find.maxLength=8
+          find.enterKeyHint='go'
+          const error=el('div','ep-error')
+          error.id='episode-input-error'
+          error.setAttribute('role','alert')
+          find.setAttribute('aria-describedby',error.id)
+          const placeError=()=>{
+            if(!error.textContent)return
+            const r=box.getBoundingClientRect(),v=window.visualViewport
+            const top=v?.offsetTop||0
+            const below=top+(v?.height||innerHeight)-r.bottom
+            error.classList.toggle('above',below<error.offsetHeight+12&&r.top-top>below)
+          }
+          const clearError=()=>{
+            error.textContent=''
+            find.removeAttribute('aria-invalid')
+          }
+          find.oninput=clearError
+          box.onfocusout=e=>{if(!box.contains(e.relatedTarget))clearError()}
           const search=()=>{
             const value=find.value.trim().replace(',','.')
             const index=/^\d+(\.\d+)?$/.test(value)?position(value):-1
-            if(index>=0)go(index)
-            else {find.select();alertUser(kind==='parts'?uiText('Esa parte no aparece en la película.'):uiText('Ese número de episodio no aparece en la serie.'))}
+            if(index>=0){
+              clearError()
+              find.blur()
+              go(index)
+            }else{
+              find.focus({preventScroll:true})
+              find.select()
+              find.setAttribute('aria-invalid','true')
+              error.textContent=kind==='parts'?uiText('Esa parte no aparece en la película.'):uiText('Ese número de episodio no aparece en la serie.')
+              placeError()
+              if(globalThis.nekoPhone)setTimeout(()=>{if(box.isConnected)placeError()},360)
+            }
           }
           find.onkeydown=e=>{
             if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search()}
-            if(e.key==='Escape'&&find.value){e.preventDefault();find.value=''}
+            if(e.key==='Escape'&&(find.value||error.textContent)){e.preventDefault();find.value='';clearError()}
           }
-          box.append(icon('search',15),find,btn('ep-go',find.placeholder,search,'right',15,false))
+          box.append(icon('search',15),find,btn('ep-go',find.placeholder,search,'right',15,false),error)
           const first=btn('ep-edge',kind==='parts'?uiText('Primeras'):uiText('Primeros'),()=>go(0),'prev',14)
           const last=btn('ep-edge',kind==='parts'?uiText('Últimas'):uiText('Últimos'),()=>go(table.length-1),'next',14)
           first.setAttribute('aria-label',kind==='parts'?uiText('Ver primeras partes'):uiText('Ver primeros episodios'))
           last.setAttribute('aria-label',kind==='parts'?uiText('Ver últimas partes'):uiText('Ver últimos episodios'))
+          first.append(el('b','ep-bound'))
+          last.prepend(el('b','ep-bound'))
           tools.append(box,first,last)
         }
         rows.onkeydown=e=>{
@@ -3426,7 +3737,7 @@
           const index=({ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-columns,ArrowDown:i+columns,Home:0,End:table.length-1})[e.key]
           if(!Number.isInteger(index)||!table[index])return
           e.preventDefault()
-          go(index,e.target.matches('.seen-toggle')?'.seen-toggle':'.chapter',false)
+          go(index,e.target.matches('.seen-toggle')?'.seen-toggle':e.target.matches('.nd-episode-download')?'.nd-episode-download':'.chapter',false)
         }
         function changeSeen(row,mark){
           clearPreparations()
@@ -3499,6 +3810,7 @@
           card.append(shot,caption)
           if(episode.number===selected)card.classList.add('jumped')
           wrap.append(card)
+          downloads.add(wrap,episode,true)
           if(remember(episode)){
             const action=finished?uiText('Marcar como no visto'):uiText('Marcar como visto')
             const seen=btn('seen-toggle',action+' · '+cinema.part(episode,true),()=>changeSeen(episode,!finished),finished?'check':'eye',17,false)
@@ -3738,7 +4050,7 @@
           if(cinema.solo(kind)&&modal.filmRelated&&!$('.empty',block))return
           if(!controller||!table.length)mount()
           else{
-            if(card)focus={index:position(card),selector:current.matches('.seen-toggle')?'.seen-toggle':'.chapter'}
+            if(card)focus={index:position(card),selector:current.matches('.seen-toggle')?'.seen-toggle':current.matches('.nd-episode-download')?'.nd-episode-download':'.chapter'}
             refresh()
             if(oldTop&&table[anchor.index]?.number!==oldTop){
               const index=position(oldTop)
@@ -3788,6 +4100,7 @@
     usage?.close(recovering)
     reserve.clear('next')
     const onTV=restore&&!switching&&!recovering&&globalThis.nekoTVControl?.('browse')===true
+    if(!onTV&&!switching&&!recovering)globalThis.NekoMikaWatch?.clear()
     const kept=closeMovie?.(restore&&!onTV)
     if(!onTV){
       globalThis.nekoTogether?.stop(switching,!recovering)
@@ -3967,7 +4280,7 @@
   function adjacent(owner,number){
     const extra=extension(owner,number)
     if(extra)return extra
-    const {next,prev,embeds,episodeId,preferredLanguage,image,seconds,duration,restart,completed,advance,...series}=owner
+    const {next,prev,embeds,episodeId,preferredLanguage,image,seconds,duration,restart,completed,advance,jumpTime,...series}=owner
     return {...series,number:String(number)}
   }
   async function playItem(choice,recovery=null,fromStart=false,offline=null,duoTransition='',shared=false) {
@@ -3977,6 +4290,7 @@
     const together=globalThis.nekoTogether
     const remote=globalThis.nekoTVSession
     const manual=!shared&&!recovery&&!duoTransition
+    const startAt=fromStart?0:recovery?.resume??(Number.isFinite(choice.jumpTime)?choice.jumpTime:undefined)
     const roomPick=manual&&together?.following?.()
     if(manual&&together?.guest?.())return together.open()
     if(manual&&together?.tvMode?.()==='watch'){
@@ -4008,7 +4322,7 @@
       if(!channel(target)){playItem(target);return}
       reserve.clear()
       if(player)stopMovie(false)
-      playChannel(target,target,fromStart?0:undefined)
+      playChannel(target,target,startAt)
       return
     }
     cleanOverlays()
@@ -4088,12 +4402,13 @@
       const following=solo?'':offline?localNeighbor(owner,+owner.number+1):neighbor||owner.next||current.next||''
       const previous=solo?'':offline?localNeighbor(owner,+owner.number-1):owner.prev||current.prev||''
       const record={...owner,next:following,prev:previous}
+      globalThis.NekoMikaWatch?.enter(record)
       if(offline)delete record.id
       const syncHistory=!offline||compatibleCopy(record)
       if(channel(current)){
         stopMovie(false,false,true)
         if(returnItem)details({...returnItem,returnNumber:item.number},returnTrail)
-        playChannel(current,record,fromStart?0:recovery?.resume,plan,recovery?.paused===true,true)
+        playChannel(current,record,startAt,plan,recovery?.paused===true,true)
         return
       }
       playing={...withFormat(current,owner,kind),editions:owner.editions,next:following,prev:previous,image:offline?null:current.image||item.image||cover(item)}
@@ -4125,6 +4440,7 @@
           },
           pulse:info=>{
             if(!remoteSafe)return
+            globalThis.NekoMikaWatch?.pulse(tvRecord,info)
             const sample={...info,...deskTitle(tvRecord),slug:tvRecord.slug,number:String(tvRecord.number),
               source:origin(tvRecord),privateVideo:false,next:!solo&&!!tvRecord.next,previous:!solo&&!!tvRecord.prev,
               duoNext:!solo&&tvRecord.next&&!stopAfterEpisode&&autoNext(tvRecord)?String(tvRecord.next):''}
@@ -4151,6 +4467,7 @@
       function commitTV(){
         if(!tvPending)return false
         tvRecord=tvPending
+        globalThis.NekoMikaWatch?.enter(tvRecord)
         if(remoteSafe){
           roomItem={...tvRecord,source:origin(tvRecord)}
           duoIdentity=[origin(tvRecord),tvRecord.slug,tvRecord.number].join('/')
@@ -4193,7 +4510,7 @@
         },
         ...(globalThis.nekoPhone ? {notice:alertUser} : {}),
         back:leavePlayer, play:target=>{
-          if(!offline)return playItem(adjacent(record,target.number))
+          if(!offline)return playItem(globalThis.NekoMikaWatch?.next?.(record,target.number)??adjacent(record,target.number))
           const copy=copyOf(record,target.number)
           if(copy)post('localPlay',{id:copy.id,restart:false})
           else post('downloads')
@@ -4212,13 +4529,7 @@
         download:request=>{
           if(player!==host||!playing||handedOff)return
           if(offline||request.reason==='library'){post('downloads');return}
-          const hidden=!NekoPlatforms.safe(record)||!NekoPlatforms.safe(playing)
-          if(request.automatic && (hidden || request.reason!=='direct' || globalThis.nekoLimitPrefetch || !journal?.auto(record)))return
-          if(!request.automatic&&request.reason==='direct')usage?.hit('downloads')
-          post(request.automatic?'automaticDownload':'download',{...duoDetails,title:String(record.title||playing.title||'Neko').slice(0,180),
-            label:hidden?'':cinema.part(record),presentation:kind,hidden,
-            ...(request.reason==='direct'&&Number.isFinite(request.expectedSeconds)?{expectedSeconds:request.expectedSeconds}:{}),
-            url:request.reason==='direct'?request.url:'',reason:request.reason,height:request.height||0})
+          offerDownload(record,playing,request)
         },
         progress:(_,seconds,duration)=>{
           if(offline&&remember(record))post('localProgress',{id:offline.id,seconds,lease:offline.lease})
@@ -4256,7 +4567,8 @@
           const description=privateVideo?{title:uiText('Vídeo privado'),label:''}:deskTitle(playing)
           const duoNext=!offline&&!privateVideo&&!solo&&playing.next&&!stopAfterEpisode&&
             autoNext(record)&&!document.hidden ? String(playing.next):''
-          const sample={...info,...description,...duoDetails,privateVideo,duoNext,duoFollow:nativeFollow,
+          const canRecover=!offline&&syncHistory&&remember(record)&&!privateVideo&&!duoTicket&&!globalThis.nekoTogether?.active?.()
+          const sample={...info,...description,...duoDetails,privateVideo,canRecover,duoNext,duoFollow:nativeFollow,
             next:!solo&&!!playing.next,previous:!solo&&!!playing.prev}
           post('pulse',sample)
           globalThis.nekoTogether?.pulse(sample)
@@ -4294,9 +4606,8 @@
         preferOther:plan?.preferOther,
         fallback:offline?undefined:switchCopy,
         resume:()=>{
-          if(fromStart)return 0
-          if(!recovery&&Number.isFinite(choice.jumpTime))return choice.jumpTime
-          if(!offline)return recovery?.resume??resumeAt(record)
+          if(startAt!==undefined)return startAt
+          if(!offline)return resumeAt(record)
           if(!remember(record))return 0
           if(!syncHistory||record.source==='local')return record.seconds
           const entry=state.history.find(h=>sameShow(h,record)&&h.number===String(record.number))
@@ -4542,6 +4853,9 @@
     $('#profile').setAttribute('aria-expanded','true')
   }
   function back() {
+    if(tasks?.active)return tasks.close()
+    if(agent?.active)return document.querySelector('.ma-plan[open]')?.close()
+    if(collections.active())return collections.close()
     const breakCancel=document.querySelector('.nwb-dialog[open] .nwb-close')
     if(breakCancel)return breakCancel.click()
     const pocket=document.querySelector('.npk-dialog[open]')
@@ -4844,6 +5158,34 @@
     if(next)playItem(next)
     else alertUser(uiText('Aún no tienes títulos para continuar.'))
   }
+  // WebKit can exit between history writes. Only resume on an explicit
+  // gesture and resolve metadata in this profile, never from a frame URL.
+  window.addEventListener('neko-recovered',({detail:point})=>{
+    if(!point?.profileId||!['jk','av','tio'].includes(point.source)||!pathOK(point)||
+        point.slug.length>180||typeof point.number!=='string'||!/^\d{1,6}(?:\.\d{1,3})?$/.test(point.number)||
+        !Number.isFinite(point.seconds)||point.seconds<0||!Number.isFinite(point.duration)||
+        point.seconds>=point.duration||point.duration>36000)return
+    const available=()=>point.profileId===globalThis.profileBook?.active&&state.remember&&
+      !player&&!detail&&!channelSession&&!duoTicket&&!globalThis.nekoTVSession&&!globalThis.nekoTogether?.active?.()
+    if(!available())return
+    const english=globalThis.NekoLocale?.english
+    showNotice(english?'Playback was interrupted.':'Se interrumpió la reproducción.',{
+      label:english?'Resume':'Reanudar',duration:24000,
+      run:async()=>{
+        if(!available())return
+        const request=duoLoad
+        try{
+          const row=state.history.find(item=>same(item,point)&&String(item.number)===point.number)
+          const show=row||await Catalog.series(point.slug,point.source)
+          if(!available()||request!==duoLoad)return
+          if(!show?.title||!same(show,point)||!NekoPlatforms.safe(show))throw Error()
+          await playItem({...show,number:point.number,jumpTime:point.seconds})
+        }catch{
+          if(available())alertUser(english?'Could not resume this video.':'No se pudo reanudar el vídeo.')
+        }
+      }
+    })
+  })
   quick.replaceChildren(icon('history',22))
   quick.onclick=resumeLatest
   hintResume(quick,()=>continuing()[0])
@@ -4927,17 +5269,77 @@
     tab.title=tab.textContent
     tab.prepend(icon({home:'home',browse:'compass',news:'news',saved:'library'}[tab.dataset.route],19))
   }
-  journal=globalThis.NekoJournal?.connect({account:()=>account,el,btn,icon,state,pack,persist,pic,cover,continuing,preferred,remember,completed,sameShow,historyRecord,
+  const pendingPlans=new Map()
+  async function prepareDownload(item,live,wifi){
+    const en=globalThis.NekoLocale?.english
+    const key=[origin(item),item.slug,item.number].join('/')
+    const available=()=>live()&&navigator.onLine!==false&&(!wifi||globalThis.nekoTaskWifi===true&&!globalThis.nekoLimitPrefetch)
+    const status=()=>{
+      if(copyOf(item))return en?'Downloaded':'Descargado'
+      const job=downloadJobs.find(j=>same(j,item)&&String(item.number)===String(j.number))
+      if(job)return ({failed:en?'Failed':'Falló',paused:en?'Paused':'En pausa',loading:en?'Downloading':'Descargando'})[job.status]||(en?'Queued':'En cola')
+    }
+    const pending={label:en?'Awaiting confirmation':'Pendiente de confirmación',pending:true}
+    const blocked=en?'Check your connection':'Revisa tu conexión'
+    if(!available())return blocked
+    if(status())return status()
+    if(pendingPlans.has(key))return pending
+    const controller=new AbortController()
+    pendingPlans.set(key,controller)
+    const timer=setTimeout(()=>controller.abort(),24000)
+    const abort=setInterval(()=>{if(!available())controller.abort()},200)
+    let sent=false
+    try{
+      const candidate=await NekoStandby.download(item,controller.signal)
+      if(status())return status()
+      if(!available()||controller.signal.aborted)return blocked
+      if(candidate?.reason!=='direct'||!candidate.expectedSeconds)return en?'Download unavailable':'Descarga no disponible'
+      sent=true
+      offerDownload(item,candidate.edition,candidate,true)
+      for(let n=0;n<80&&live()&&!status();n++)await new Promise(done=>setTimeout(done,200))
+      return status()||pending
+    }catch{return en?'Couldn’t verify the file':'No pude verificar el archivo'}
+    finally{
+      clearTimeout(timer);clearInterval(abort)
+      if(!sent||status())pendingPlans.delete(key)
+      else setTimeout(()=>{if(pendingPlans.get(key)===controller)pendingPlans.delete(key)},60000)
+    }
+  }
+  tasks=globalThis.NekoMikaTasks?.connect({state,el,btn,icon,shelf,persist,notice:alertUser,
+    linked:()=>!!account?.status?.linked,account:()=>account,enabled:()=>state.mikaAgent!==false&&state.assistantAI,
+    onChange:()=>{invalidateHome(true);agent?.refresh()},open:(goal,item)=>agent?.open(goal,item)})
+  agent=globalThis.NekoMikaAgent?.connect({state,tasks,el,btn,icon,pic,cover,pack,preferred,continuing,completed,sameShow,remember,
+    notice:alertUser,play:item=>playItem(item),data:()=>data,details,collections,withFormat,download:prepareDownload,downloads:()=>post('downloads'),
+    member:()=>account?.status?.memberID,locked:()=>!!account?.status?.locked,context:()=>detail&&picked,leave:()=>{if(studio.active)studio.close();if(detail)closeDetail(false)},
+    scope:()=>{
+      if(!(route==='search'||route==='browse'&&params.explore))return null
+      const rows=main.querySelector('.catalog')?.local
+      if(!Array.isArray(rows))return null
+      return {rows:rows.slice(),filters:NekoExplore.clean(params.explore||{})}
+    },
+    explore:g=>{
+      if(studio.active)studio.close()
+      if(detail)closeDetail(false)
+      navigate('browse',{explore:NekoExplore.clean({...g.scope?.filters,...g,maxMinutes:g.minutes||g.scope?.filters.maxMinutes})})
+    },
+    suggest:(...args)=>studio.knowledge?.suggest(...args),ask:(text,row)=>studio.open('chat',text,row)})
+  journal=globalThis.NekoJournal?.connect({agent,account:()=>account,el,btn,icon,state,pack,persist,pic,cover,continuing,preferred,remember,completed,sameShow,historyRecord,
     now:()=>data?.latest||[],play:row=>playItem(row),shelf,details:row=>{
       if(!detail||!same(picked,row))details(row,[],'saga')
     },notice:alertUser,
     search:submitTitle,export:content=>{if(new TextEncoder().encode(content).length<6000000)post('exportJournal',content);else alertUser(uiText('El perfil es demasiado grande para exportarlo.'))},
     refresh:()=>{clearPreparations();reloadHomeRows();syncProgress();if(route==='saved')library()},
     ask:(text,row)=>studio.open('chat',text,row)})
-  studio=NekoStudio.create({el,btn,icon,account:()=>account,openAccount:()=>journal.open(null,null,true),selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
+  studio=NekoStudio.create({agent,tasks,el,btn,icon,account:()=>account,openAccount:()=>journal.open(null,null,true),selectLanguage:value=>post('language',value),state,pack,persist,pic,cover,saved,toggle,overlays,bar,main,continuing,preferences,
     play:item=>playItem(item),data:()=>data,notice:alertUser,timeline:syncTimeline,updateRadar,busy:()=>!!(player||channelSession),
     prepare:()=>{autocomplete?.close();resolving=null;cleanOverlays();reserve.clear('resume')},
     details:(item,from)=>{returnStudio=from;details(item)},
+    openGuide:destination=>{
+      if(destination==='friends')return globalThis.nekoTogether?.people()
+      if(destination==='rooms')return globalThis.nekoTogether?.rooms()
+      if(destination==='sharedLists')return globalThis.nekoTogether?.lists()
+      if(destination==='saved')navigate('saved')
+    },
     similar:item=>{closeDetail(false);returnStudio='';studio.open('chat',uiText('Algo como ')+item.title,item)},
     changed:()=>{
       homeScope=''
@@ -5024,7 +5426,7 @@
     if (!path.includes($('#searchbox')) && !query.value)$('#searchbox').classList.remove('expanded')
   },true)
   window.addEventListener('keydown',e=>{
-    if (document.querySelector('dialog:is(.nj,.npk-dialog,.nwb-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+    if (document.querySelector('dialog:is(.ma-plan,.nc-dialog,.nj,.npk-dialog,.nwb-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
     if(e.key==='Escape') {
@@ -5084,7 +5486,7 @@
     }
   })
   window.addEventListener('blur',()=>{
-    wheelPoint=null
+    restingPoint=null
     cancelPreview()
     if(!quickTarget?.contains(document.activeElement))closeQuick()
   })
@@ -5108,18 +5510,21 @@
   post('ready')
   usage?.init(alertUser)
   account=globalThis.NekoAccount?.connect({state,shelf,profilesChanged:()=>studio.brand?.(),
-    busy:()=>!!(player||channelSession||detail||settings||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
+    busy:()=>!!(player||channelSession||detail||settings||agent?.active||tasks?.active||collections.active()||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
     refresh:()=>{
       homeScope=''
       rotations.clear();autocomplete?.reset();homePlanner.clear()
       if(player||channelSession)return
       syncSaved();syncResume();reloadHomeRows();syncProgress();surface?.profileChanged?.()
+      tasks?.refresh(data?.latest);agent?.refresh()
       if(route==='saved')library()
       else if(route==='home')refreshPersonal()
     }
   })
-  let notifiedCleanup=false
+  let notifiedCleanup=false,previousMember
   account?.subscribe?.(info=>{
+    if(info.locked||previousMember&&previousMember!==info.memberID)agent?.reset()
+    previousMember=info.memberID
     if(info.cleanupPending&&!notifiedCleanup)alertUser(globalThis.NekoLocale?.english?
       'Old keys are locked. Review My account & devices.':'Hay claves bloqueadas. Revisa Mi cuenta y dispositivos.')
     notifiedCleanup=!!info.cleanupPending
@@ -5131,7 +5536,21 @@
     }
     account?.run('status')
   })
+  const shortcuts=btn('nav-downloads',uiText('Descargas'),()=>post('downloads'),'download',21)
+  shortcuts.title=globalThis.nekoPhone?uiText('Descargas'):uiText('Descargas (⌘⇧D)')
+  $('#askMika').before(shortcuts)
   if(globalThis.NekoTogether){
+    const label=globalThis.NekoLocale?.english?'Friends':'Amigos'
+    const friends=btn('nt-open',label,()=>{
+      autocomplete?.close()
+      cleanOverlays()
+      globalThis.nekoTogether.people()
+    },'duo',30)
+    friends.setAttribute('aria-label',globalThis.NekoLocale?.english?'Friends & Watch Together':'Amigos y Ver juntos')
+    if(!globalThis.nekoPhone)friends.setAttribute('aria-haspopup','dialog')
+    friends.dataset.socialOpen=''
+    if(globalThis.nekoPhone)friends.id='phone-duo'
+    $('.nav-line').before(friends)
     const allowed=item=>!!(item&&pathOK(item)&&item.slug.length<=180&&item.title&&
       ['jk','av','tio'].includes(item.source||'jk')&&!item.private&&!item.privateVideo&&!item.offline&&
       NekoPlatforms.safe(item)&&NekoTaste.allowed(item))
@@ -5172,13 +5591,9 @@
       save:items=>{
         for(const item of items)if(allowed(item)&&!saved(item))state.saved.unshift(pack(item))
         persist();syncSaved()
+        if(route==='saved')library()
       }
     })
-    if(!globalThis.nekoPhone){
-      const button=btn('nt-open',globalThis.NekoLocale?.english?'Friends & Watch Together':'Amigos y Ver juntos',()=>globalThis.nekoTogether.open(),'duo',23,false)
-      button.dataset.socialOpen=''
-      $('#askMika').before(button)
-    }
   }
   if(shelf.needsImport)post('persist',shelf.encode())
   setTimeout(finishSplash,1750)

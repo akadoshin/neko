@@ -98,7 +98,7 @@
     }
     return result
   }
-  function create({state,pack,persist,data,call,continuing,radar,knowledge,direct,saveSelection}){
+  function create({state,pack,persist,data,call,continuing,radar,knowledge,direct,saveSelection,agent}){
     let discoveries=[]
     const decor=row=>{
       const card=knowledge?.decorate(row)||row
@@ -355,7 +355,20 @@
       const consult=async options=>{
         if(!available())return {routing:{status:'disabled'}}
         if(!planner)throw new Error('Mika is unavailable')
-        return planner.plan({call,live,status,state,message:original,...options})
+        const active=agent?.online()
+        const slots=active&&agent.input(original)
+        const task=slots?.action&&!slots.asks&&!['identify','discover','facts','ratings'].includes(options.hint)
+        return planner.plan({call,live,status,state,message:original,...options,
+          ...(active?{agent:true,prior:agent.prior(),privateContext:options.privateContext||slots.privateContext}:{}),
+          ...(task&&slots.privateContext?{hint:'recommend'}:{})})
+      }
+      const slots=!reference&&agent?.online()&&agent.input(original)
+      if(slots?.action&&!slots.asks&&!taste.identify(message)){
+        const localTask=slots.privateContext?agent.arrange(original,call):null
+        const advice=await consult({hint:'recommend',privateContext:slots.privateContext})
+        if(!live())return
+        if(localTask)advice.localTask=localTask
+        return {advice,previous,rows,references:[],action:'recommend',local:taste.plan(message)}
       }
       const viewing=!reference&&planner?.history?.(original)
       if(viewing){
@@ -505,6 +518,11 @@
       if(online&&!available())return
       if(advice.error)return {question:original,answer:advice.error,items:[],layout:'empty',engine:'catalog',
         route:'chat',plan:{...taste.plan(''),intent:'chat'},routing,transient:true}
+      if(agent?.online()&&routing?.managed&&!reference&&!['history','identify','facts','ratings'].includes(action)){
+        const goal=await agent.interpret({text:original,local,rows,advice,call,live,status})
+        if(!live())return
+        if(goal)return goal
+      }
       const refs=(directed?.refs||[]).filter(i=>Number.isInteger(i)&&i>=0&&i<rows.length)
       const follow=previous?.layout==='focus'?rows.findIndex(r=>taste.same(previous.items[0]?.item,r.item)):-1
       const index=refs[0]??(follow>=0?follow:previous?.selected||0)

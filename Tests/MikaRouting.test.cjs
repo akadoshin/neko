@@ -294,6 +294,8 @@ test('Managed answers survive history hydration without reclassification as Appl
 })
 test('Every public scenario reaches the managed boundary exactly once even when Apple is available',async t=>{
   require('../Resources/guide.js')
+  for(const name of ['mikaGoals','mikaWatch','mikaAgent'])require('../Resources/'+name+'.js')
+  const agent=NekoMikaAgent.connect({state:profile})
   const policy=require('../Resources/mika-policy.js')
   const {prepare}=await import('../Deploy/inference.mjs')
   const {clueRequest}=await import('../Deploy/costs.mjs')
@@ -306,9 +308,10 @@ test('Every public scenario reaches the managed boundary exactly once even when 
     for(const {q} of require('./MikaScenarios/sets/'+suite+'.json')){
       questions.add(q)
       const calls=[]
-      const brain=NekoCurator.create({state:profile,pack:v=>v,data:()=>({}),continuing:()=>[],
+      const brain=NekoCurator.create({agent,state:profile,pack:v=>v,data:()=>({}),continuing:()=>[],
         call:async (channel,raw)=>{
           if(channel==='knowledge')return '{"items":[]}'
+          if(channel==='explorePlan')throw new Error('Device model unavailable during transport test')
           calls.push([channel,JSON.parse(raw)])
           throw new Error('Transport disconnected for the routing check')
         }})
@@ -320,6 +323,8 @@ test('Every public scenario reaches the managed boundary exactly once even when 
       assert.deepEqual(calls.map(([key])=>key),['secondOpinion'],q)
       const input=calls[0][1]
       assert.equal(input.mode,'dialogue')
+      if(!input.question||['identify','discover','facts','ratings'].includes(input.hint))assert.equal(input.agent,undefined,q)
+      else assert.equal(input.agent,1,q)
       const clean=['identify','discover'].includes(input.hint)?policy.clue(q):q
       assert.ok(input.question===clean||input.question==='',q)
       const request=prepare(input)
@@ -337,4 +342,53 @@ test('Every public scenario reaches the managed boundary exactly once even when 
   assert.ok(focused>=120)
   assert.ok(withEvidence>=105)
   assert.ok(total>=500)
+})
+
+test('Scene help is bounded to the preceding completed episode and one public question',async()=>{
+  const reference={source:'jk',title:'Sousou no Frieren',slug:'sousou-no-frieren',year:2023,type:'Serie'}
+  const history=[1,2,3,4].map(number=>({...reference,number,completed:true}))
+  const state={...profile,history,assistantCloud:true,ratingsOnline:true}
+  const edition={...reference,idMal:52991,sources:4,exact:true}
+  const seen=[]
+  const request={reference,current:3,message:'¿Quiénes viajaban con la elfa?',state,live:()=>true,
+    call:async(key,value)=>{
+      if(value==='providers')return '["openai"]'
+      if(key==='knowledge')return JSON.stringify({matches:[[edition]]})
+      seen.push(JSON.parse(value))
+      return '{"code":"unsupported"}'
+    }}
+  const result=await NekoMika.scene(request)
+  assert.ok(result.error)
+  assert.equal(result.through,2)
+  assert.deepEqual(seen,[{mode:'recap',mal:52991,number:2,question:request.message}])
+  seen.length=0
+  await NekoMika.scene({...request,message:''})
+  assert.deepEqual(seen,[{mode:'recap',mal:52991,number:2}])
+  let count=0
+  for(const change of [{current:1},{current:0},{current:1.5},{live:()=>false},
+    {state:{...state,assistantCloud:false}},{state:{...state,ratingsOnline:false}},
+    {state:{...state,history:history.slice(1)}},
+    {state:{...state,history:[history[0],{...history[1],completed:false,duration:100,seconds:96}]}},
+    {state:{...state,history:[history[0],{...history[1],source:'other'}]}},
+    {message:'¿Qué episodio vi?'},{message:'My profile'},{message:'https://example.org'},
+    {message:'¿Quién es? '+ 'x'.repeat(421)},{reference:{...reference,source:'local'}}]){
+    const result=await NekoMika.scene({...request,...change,call:async()=>{count++}})
+    assert.ok(result.error)
+  }
+  assert.equal(count,0)
+})
+
+test('A planning-capable client omits task details on private and specialized turns',async()=>{
+  for(const [hint,message] of [['facts','¿Cuántos capítulos tiene la serie?'],
+    ['ratings','¿Qué nota tiene la película?'],['identify','¿Cómo se llama ese anime?'],
+    ['taste','¿Qué me gusta?'],['recommend','Prepara una sesión de 45 minutos.']]){
+    const requests=[]
+    await plan({state:profile,message,hint,agent:true,prior:'watch',live:()=>true,status(){},call:async(key,value)=>{
+      requests.push(JSON.parse(value))
+      return '{"code":"unsupported"}'
+    }})
+    assert.equal(requests.length,1)
+    assert.equal(requests[0].agent,hint==='recommend'?1:undefined)
+    if(hint!=='recommend')assert.equal(requests[0].prior,undefined)
+  }
 })

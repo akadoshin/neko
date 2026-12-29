@@ -85,34 +85,34 @@ import Foundation
             let unsupported = result(input.validate(lead:3,picks:[1,5,10],focus:"Deportes",
                                                    thread:"Deportes",headline:"Sports and mystery")!)
             check((unsupported["collection"] as? Row)?["title"] as? String == "Sports", "Reject unsupported English themes")
-            return
+        } else {
+            let grouped = result(input.validate(lead:3,picks:[3,18,1,1,0,-1,5],focus:"Deportes",
+                                                thread:"Deportes",headline:"Deportes en equipo")!)
+            let collection = grouped["collection"] as? Row
+            check(collection?["title"] as? String == "Deportes en equipo" &&
+                  collection?["picks"] as? [Int] == [1,5,10], "Three related picks without repeating the hero")
+            for bad in ["Deportes y misterio","Deportes con Naruto","Deportes mejores del año","The top sports",
+                        "Deportes en <script>","Deportes\nfantasía","Deportes de equipo","Deportes en 2035"] {
+                let guarded = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Deportes",headline:bad)!)
+                check((guarded["collection"] as? Row)?["title"] as? String == "Deportes",
+                      "Invalid titles retain only the theme")
+            }
+            let unsupported = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Música",headline:"Música en la noche")!)
+            check(unsupported["collection"] == nil && unsupported["lead"] as? Int == 1, "Invented themes leave the hero intact")
+            let four = HomeModel.Input.parse(raw(profile(["Deportes","Misterio"],
+                choices:[catalog[0],catalog[2],catalog[4],catalog[6]])))!
+            let small = result(four.validate(lead:1,picks:[3,5,7],focus:"Deportes",thread:"Deportes")!)
+            check(small["collection"] == nil, "Never fill themes with unrelated titles or repeat the hero")
+            let together = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
+                                               headline:"deportes: al límite")!)
+            let trio = together["collection"] as? Row
+            check(trio?["picks"] as? [Int] == [3,1,5] && trio?["title"] as? String == "Deportes, al límite",
+                  "Respect model order and normalized scores in a minimal group")
+            let expression = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
+                                                headline:"pasión en cada paso")!)
+            check((expression["collection"] as? Row)?["title"] as? String == "Deportes, pasión en cada paso",
+                  "The metaphor retains the proven theme")
         }
-        let grouped = result(input.validate(lead:3,picks:[3,18,1,1,0,-1,5],focus:"Deportes",
-                                            thread:"Deportes",headline:"Deportes en equipo")!)
-        let collection = grouped["collection"] as? Row
-        check(collection?["title"] as? String == "Deportes en equipo" &&
-              collection?["picks"] as? [Int] == [1,5,10], "Three related picks without repeating the hero")
-        for bad in ["Deportes y misterio","Deportes con Naruto","Deportes mejores del año","The top sports",
-                    "Deportes en <script>","Deportes\nfantasía","Deportes de equipo","Deportes en 2035"] {
-            let guarded = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Deportes",headline:bad)!)
-            check((guarded["collection"] as? Row)?["title"] as? String == "Deportes",
-                  "Invalid titles retain only the theme")
-        }
-        let unsupported = result(input.validate(lead:1,picks:[3,5,10],focus:"Deportes",thread:"Música",headline:"Música en la noche")!)
-        check(unsupported["collection"] == nil && unsupported["lead"] as? Int == 1, "Invented themes leave the hero intact")
-        let four = HomeModel.Input.parse(raw(profile(["Deportes","Misterio"],
-            choices:[catalog[0],catalog[2],catalog[4],catalog[6]])))!
-        let small = result(four.validate(lead:1,picks:[3,5,7],focus:"Deportes",thread:"Deportes")!)
-        check(small["collection"] == nil, "Never fill themes with unrelated titles or repeat the hero")
-        let together = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
-                                           headline:"deportes: al límite")!)
-        let trio = together["collection"] as? Row
-        check(trio?["picks"] as? [Int] == [3,1,5] && trio?["title"] as? String == "Deportes, al límite",
-              "Respect model order and normalized scores in a minimal group")
-        let expression = result(four.validate(lead:7,picks:[3,1,5],focus:"Misterio",thread:"Deportes",
-                                            headline:"pasión en cada paso")!)
-        check((expression["collection"] as? Row)?["title"] as? String == "Deportes, pasión en cada paso",
-              "The metaphor retains the proven theme")
         let model = HomeModel()
         let stamp = model.generation
         model.cancel()
@@ -155,7 +155,7 @@ import Foundation
                     check(ids.count == 3 && Set(ids).count == 3 && !ids.contains(lead) && ids.allSatisfy(expected.contains),
                           "Three valid picks distinct from the hero")
                     check(prepared.threads.contains { tag in
-                        EditorialPolicy.fold(title).contains(EditorialPolicy.fold(tag)) &&
+                        EditorialPolicy.fold(title).contains(EditorialPolicy.fold(NekoLanguage.catalogLabel(tag))) &&
                         ids.allSatisfy { id in prepared.covers.contains { $0.id == id && $0.tags.contains(tag) } }
                     }, "All three cards support the headline theme")
                 } else {

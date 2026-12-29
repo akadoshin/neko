@@ -3,12 +3,14 @@
   const uiText=globalThis.NekoLocale?.text??(value=>value)
   const en=globalThis.NekoLocale?.english
   // These links are read-only. Only the user can choose to change a setting.
-  const destinations={settings:[uiText('Preferencias'),'gear'],profile:[uiText('Mi perfil'),'user'],manage:[uiText('Perfiles'),'deck'],playback:[uiText('Reproducción')],duo:[uiText('Ver juntos')]}
+  const destinations={
+    friends:[en?'Friends':'Amigos','duo'],sharedLists:[en?'Shared lists':'Listas compartidas','viewers'],saved:[uiText('Mi lista'),'library'],
+    settings:[uiText('Preferencias'),'gear'],profile:[uiText('Mi perfil'),'user'],manage:[uiText('Perfiles'),'deck'],playback:[uiText('Reproducción')],duo:[uiText('Ver juntos')]}
   const topics=[],manual=[]
   function guide(id,words,destination,steps,facts,key){
     const answer=facts.join('. ')+'.'
     const row=Object.freeze({id,words,destination,steps:Object.freeze(steps),facts:Object.freeze(facts),answer,key})
-    if(destinations[destination][1])topics.push(row)
+    if(['settings','profile','manage'].includes(destination))topics.push(row)
     else manual.push(row)
   }
   function evidence(row,state){
@@ -78,6 +80,15 @@
     [uiText('Idioma de la app')],[uiText('Elige español, inglés o el idioma del sistema en Preferencias')])
 
   // These links describe native Mac menus. Mika never performs their actions.
+  guide('sharedLists',/\b(?:listas? (?:en comun|compartid[ao]s?|en pareja|con (?:mis? |un[a]? )?(?:amig\w*|pareja))|compart\w* (?:una |mi |la )?lista)\b/,'sharedLists',
+    [en?'Choose a friend':'Elegir un amigo'],[en?'Open Friends, select Lists and choose a friend':'Abre Amigos, entra en Listas y elige a un amigo',
+      en?'You can also choose Shared list on a title to add it for both of you':'También puedes pulsar Lista compartida en una ficha y elegir con quién guardarla'])
+  guide('lists',/\b(?:cre\w*|hacer|hago|edit\w*|renombr\w*|organiz\w*|borr\w*|elimin\w*)\b.*\blistas?\b|\bmis listas\b/,'saved',
+    [en?'Create list':'Crear lista'],[en?'In My List, choose Create list, name it and select titles':'En Mi lista, pulsa Crear lista, elige un nombre y selecciona títulos',
+      en?'Select a list and use Edit list to rename it or change its titles':'Abre una lista y pulsa Editar lista para cambiarle el nombre o ajustar sus títulos'])
+  guide('friends',/\b(?:mis amigos|id de amigo|amistad|(?:donde (?:estan? )?|agreg\w* |anad\w* |encontr\w* |encuentro |busco |tengo )(?:a |a un |un |una |los |las )?amig[oa]s?)\b/,'friends',
+    [en?'Add a friend':'Añadir amigo'],[en?'Open Friends in the main navigation':'Abre Amigos en la navegación principal',
+      en?'Connect your profile, then add a friend with their ID or share your own':'Conecta tu perfil y pulsa Añadir amigo para usar su ID o comparte el tuyo'])
   guide('importFile',/\bimport\w*\b.*\b(?:archivos?|copias?|videos?|peliculas?|episodios?|descargas?|mp4|m4v|mov)\b|\b(?:videos?|archivos?) (?:propios?|locales?|de mi mac)\b/,'playback',
     [uiText('Abrir descargas'),uiText('Importar')],[uiText('Pulsa ⌘⇧D, selecciona Importar y elige uno o varios vídeos de este Mac'),uiText('Puedes importar archivos MP4, M4V o MOV al perfil activo')])
   guide('exportFile',/\b(?:export\w*|guardar como|guardar (?:una )?copia (?:en|fuera))\b.*\b(?:archivos?|copias?|videos?|descargas?|episodios?|peliculas?|carpeta|disco|usb)\b/,'playback',
@@ -85,9 +96,9 @@
   guide('downloadFolder',/\b(?:carpeta|finder|ubicacion|donde (?:se )?(?:guard\w*|almacen\w*|qued\w*))\b.*\b(?:descargas?|descargad[oa]s?|archivos?|videos?|copias?)\b|\b(?:descargas?|descargad[oa]s?)\b.*\b(?:carpeta|finder|ubicacion)\b/,'playback',
     [uiText('Abrir descargas'),uiText('Abrir carpeta de este perfil en Finder')],[uiText('Pulsa ⌘⇧D y elige el icono de carpeta para abrir los archivos del perfil activo en Finder'),uiText('Para obtener otra copia usa Guardar como… junto al vídeo')])
   guide('downloads',/\b(?:descargas|descargad[ao]s?|mis archivos|mis copias)\b/,'playback',
-    [uiText('Abrir descargas')],[uiText('Pulsa ⌘⇧D y busca el título en las descargas del perfil activo'),uiText('Desde allí puedes reproducir las copias disponibles sin conexión')])
+    [uiText('Abrir descargas')],[en?'Open Downloads next to Mika or press ⌘⇧D':'Abre Descargas junto a Mika o pulsa ⌘⇧D',uiText('Desde allí puedes reproducir las copias disponibles sin conexión')])
   guide('download',/\b(?:descarg(?:ar\w*|o|ue|a|ando)|sin (?:conexion|internet)|offline|guard\w* (?:el |un |este |ese )?(?:video|episodio|capitulo|archivo|anime|pelicula))\b/,'playback',
-    [uiText('Descargar vídeo actual')],[uiText('Durante la reproducción, pulsa ⌘⌥S y confirma con Descargar para guardar la copia en este perfil'),uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
+    [uiText('Descargar'),uiText('Descargar vídeo actual')],[en?'Choose Download on the title page or an episode, then confirm. During playback, use ⌘⌥S':'Elige Descargar en la ficha o en un episodio y confirma. Durante la reproducción usa ⌘⌥S',uiText('Solo se admiten enlaces directos compatibles sin restricciones de descarga')])
   guide('resync',/\b(?:volver a sincronizar|resincroniz\w*|desincroniz\w*)\b/,'duo',
     [uiText('Volver a sincronizar')],[en?'While watching together, choose Sync again to align both devices':'Con la reproducción conjunta activa, elige Volver a sincronizar para alinear los dos dispositivos'])
   guide('joinRoom',/\b(?:unirme|me uno|entrar|entro|pegar|acept\w*)\b.*\b(?:sala|invitacion|codigo|ver juntos|duo)\b/,'duo',
@@ -110,6 +121,9 @@
   // Match requests to stable IDs. Both interfaces can answer in either language,
   // and the mobile guide can replace desktop actions without comparing translated labels.
   const englishTopics={
+    sharedLists:/\b(?:shared lists?|share (?:a |my |our )?list|list with (?:my |a )?(?:friend|partner))\b/,
+    lists:/\b(?:create|start|make|edit|rename|delete|organize)\b.*\blists?\b|\bmy lists\b/,
+    friends:/\b(?:my friends|friend id|friend requests?|(?:add|find|see|locate) (?:a |my )?friends?|where (?:are|is) friends)\b/,
     autoNext:/\b(?:auto ?play|automatic playback|next episode|play (?:episodes|the next one) automatically)\b/,
     prefetch:/\b(?:preload\w*|pre ?fetch\w*|less data|data (?:usage|saver)|save data|load(?:ing)? faster)\b/,
     clearProgress:/\b(?:clear|delete|erase|remove|reset)\b.*\b(?:watch(?:ing)? (?:history|progress)|viewing history|playback history|progress|history)\b/,
@@ -186,7 +200,7 @@
     const [title,glyph]=destinations[row.destination]
     const shell=el('section','mk-scene mk-guide')
     shell.dataset.view='guide'
-    shell.setAttribute('aria-label',glyph?uiText('Cómo encontrar el ajuste'):uiText('Cómo encontrar la función en el Mac'))
+    shell.setAttribute('aria-label',['friends','saved','sharedLists'].includes(row.destination)?title:glyph?uiText('Cómo encontrar el ajuste'):uiText('Cómo encontrar la función en el Mac'))
     const steps=el('ol','mk-steps')
     for(const name of [title,...row.steps])steps.append(el('li','',name))
     const bar=el('div','mk-guide-actions')

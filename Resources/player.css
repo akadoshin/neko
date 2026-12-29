@@ -556,10 +556,6 @@ body.mini .np-player .np-top .np-save {display:none}
 .np-group:is([data-group=language],[data-group=priority]) .np-choice[aria-pressed=true] {
   background:linear-gradient(110deg,color-mix(in srgb,var(--np-accent) 16%,transparent),#ffffff08)
 }
-.np-group[data-group=priority] .np-choice[aria-pressed=true]::after {
-  content:'';position:absolute;bottom:2px;left:30%;width:40%;height:3px;background:var(--np-accent);
-  clip-path:polygon(4% 22%,100% 0,92% 83%,0 100%);pointer-events:none
-}
 .np-group[data-group=speed] .np-choices {
   grid-template-columns:repeat(7,minmax(0,1fr));
   gap:4px 0;
@@ -815,7 +811,13 @@ body.duo-unread .np-player :is(.np-duo,.np-outside-duo)::after {
 }
 
 /* Device routes use the OS picker. The local TV connection has its own remote. */
-.np-player .np-cast-label {display:none}
+.np-player :is(.np-cast-label,.np-wide-label) {display:none}
+@media(min-width:1150px) {
+  body:not(.mini,.njw-expanded) .np-player .np-wide-label {display:block}
+  body:not(.mini,.njw-expanded) .np-player :is(.np-save,.np-duo):has(.np-wide-label) {
+    padding-inline:12px;font-size:14px;white-space:nowrap
+  }
+}
 @media(min-width:1050px) {
   body:not(.mini) .np-player .np-top .np-cast {padding-inline:13px;font-size:14px}
   body:not(.mini) .np-player .np-cast-label {display:block}

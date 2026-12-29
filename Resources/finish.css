@@ -36,7 +36,7 @@
   box-shadow:0 12px 46px #0009,0 2px 0 #0006;bottom:clamp(24px,5vh,62px)
 }
 #notice .glyph {transform:rotate(-9deg);color:#1a171c}
-#notice::after {content:'';height:3px;position:absolute;inset:auto 8px 0;background:var(--accent);transform-origin:left;border-radius:3px}
+#notice>.notice-message::after {content:'';height:3px;position:absolute;inset:auto 8px 0;background:var(--accent);transform-origin:left;border-radius:3px}
 .menu {padding:6px;background:#1b1a21fa;border:1px solid #ffffff25;border-radius:11px}
 .menu-item {border-radius:6px;min-height:36px}
 .menu-item[aria-selected=true] {color:var(--nf-light);background:var(--nf-wash)}
@@ -264,7 +264,8 @@
   html:not(.still) .nf-pane,html:not(.still) .menu-item,html:not(.still) .nt-advice h3 {animation:nfPage .23s var(--ease) backwards}
   html:not(.still) .nf-books .glyph-mascot {animation:nfPeek .58s .08s var(--ease) backwards}
   html:not(.still) .nf-books .glyph-glint {animation:inkSnap .54s .22s var(--ease) backwards}
-  html:not(.still) #notice.visible:after {animation:nfTally 2.35s linear forwards}
+  html:not(.still) #notice.visible>.notice-message::after {animation:nfTally var(--notice-duration,2350ms) linear forwards}
+  html:not(.still) #notice.paused>.notice-message::after {animation-play-state:paused}
   html:not(.still) #notice.visible .glyph {animation:inkSnap .36s var(--ease)}
   html:not(.still) #bar.nf-moving:after {
     content:'';position:absolute;bottom:0;height:2px;left:var(--side);right:var(--side);pointer-events:none;
@@ -286,14 +287,10 @@ html.still :is(.nf-pane,.nh-quick-info,.nl-choice,.tile,.tile img) {animation:no
 /* The invitation uses ordinary document flow, never a modal or a floating overlay. */
 .nu-usage {position:relative;color:var(--paper);padding:0 0 15px;border-bottom:1px solid #ffffff1c}
 .nu-invite {
-  display:flex;align-items:center;justify-content:space-between;gap:10px 32px;margin:0 var(--side) 13px;
-  padding:15px clamp(17px,1.6vw,30px) 10px;border:none;border-radius:6px;
-  background:linear-gradient(110deg,var(--nf-wash),#15151a 68%);isolation:isolate
+  display:flex;align-items:center;justify-content:space-between;gap:10px 32px;
+  margin:0 var(--side) clamp(22px,3vw,48px);padding:14px 0;border-block:1px solid #ffffff1c
 }
-.nu-invite::before {
-  position:absolute;content:"";inset:0;pointer-events:none;z-index:-1;color:var(--accent);opacity:.19;
-  background:var(--nf-tone);mask-image:linear-gradient(110deg,#000,transparent 20%,transparent 82%,#000)
-}
+.nu-invite details:not([open]) + .nu-live:not(:has(input:checked)) {display:none}
 .nu-body {min-width:0;max-width:81ch}
 .nu-heading,.nu-usage summary,.nu-buttons,.nu-buttons button {display:flex;align-items:center;gap:7px}
 .nu-heading {flex-wrap:wrap;line-height:1.14}
@@ -341,7 +338,7 @@ html.still :is(.nf-pane,.nh-quick-info,.nl-choice,.tile,.tile img) {animation:no
 .nf-pane .nu-body p {font-size:13px}
 .nf-pane .nu-buttons {margin-top:5px}
 @media(max-width:760px){
-  .nu-invite {align-items:stretch;flex-direction:column;padding:14px 15px;gap:4px}
+  .nu-invite {align-items:stretch;flex-direction:column;gap:4px}
   .nu-usage summary {min-height:44px}
   .nu-buttons {gap:8px}
   .nu-buttons button {padding:7px 8px;flex:1;min-width:0;font-size:max(13px,.88rem);gap:4px}

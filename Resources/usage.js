@@ -254,7 +254,7 @@
     const body=el('div','nu-body')
     const summary=el('p')
     const detail=el('details')
-    const more=el('summary','',copy('Qué se comparte','What’s shared'))
+    const more=el('summary','',home?copy('Detalles y opciones','Details and options'):copy('Qué se comparte','What’s shared'))
     more.append(icon('down',14))
     detail.append(more,
       el('p','',copy(
@@ -279,7 +279,8 @@
     const status=el('span','nu-status')
     status.setAttribute('role','status')
     header.append(status)
-    body.append(header,summary,option,detail)
+    if(home)body.append(header,summary,detail,option)
+    else body.append(header,summary,option,detail)
     node.append(body,buttons)
     node.update=()=>{
       const deleting=choice==='deleting'

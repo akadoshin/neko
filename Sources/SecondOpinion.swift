@@ -75,6 +75,7 @@ enum SecondOpinion {
 
     private struct Submission {
         let fields: Object
+        var goalVersion: String?
         var summary: String? { fields["summary"] as? String }
         var isQuestion: Bool { fields["question"] != nil || task=="episode" }
         var task: String {fields["task"] as? String ?? "reason"}
@@ -123,6 +124,10 @@ enum SecondOpinion {
     }
 
     private enum Dialogue {
+        static let command = #"^[!$./:-]|\b(?:reprodu(?:ce|cir)\w*|abre|abrir|anade\w*|anadir|agrega\w*|agregar|guarda\w*|borra\w*|elimina\w*|quita\w*|descarga\w*|marca\w*|ejecuta\w*|configura\w*|play|open|add|save|delete|remove|download|mark|run|execute|set)\b"#
+        static let goals: Set<String> = ["watch","download","list","remember","handoff","recap","scene","stop","edit"]
+        static let genres: Set<String> = ["Acción","Aventura","Comedia","Romance","Fantasía","Drama","Ciencia ficción",
+                                          "Misterio","Deportes","Terror","Sobrenatural","Recuentos de la vida","Suspenso","Música"]
         static let privateActions: Set<String> = ["taste", "saved", "continue"]
         static let redacted = privateActions.union([
             "recommend", "focus", "compare", "similar", "ratings", "facts", "help", "chat", "search"
@@ -148,7 +153,8 @@ enum SecondOpinion {
     }
 
     private static func dialogue(_ data: Object) throws -> Submission {
-        guard data.count == 5, data["provider"] as? String == "mika",
+        guard Set(data.keys).isSubset(of:["mode","provider","hint","question","evidence","agent","prior"]),
+              data["provider"] as? String == "mika",
               let hint = data["hint"] as? String, Dialogue.hints.contains(hint),
               let question = data["question"] as? String else { throw Failure.question }
         let evidence = try references(data["evidence"])
@@ -158,7 +164,19 @@ enum SecondOpinion {
             guard !Dialogue.privateActions.contains(hint), publicText(question, 1...420)
             else { throw Failure.question }
         }
-        return Submission(fields: ["task":"dialogue", "question":question, "evidence":evidence, "hint":hint])
+        // A version header leaves older servers' closed JSON schema intact.
+        // Redacted dialogue never transmits the current or previous task.
+        var version:String?
+        if data["agent"] != nil || data["prior"] != nil {
+            guard !question.isEmpty,let flag=data["agent"] as? NSNumber,flag==1,
+                  CFGetTypeID(flag) != CFBooleanGetTypeID() else { throw Failure.question }
+            version="1"
+            if data["prior"] != nil {
+                guard let previous=data["prior"] as? String,Dialogue.goals.contains(previous) else { throw Failure.question }
+                version="1/"+previous
+            }
+        }
+        return Submission(fields:["task":"dialogue","question":question,"evidence":evidence,"hint":hint],goalVersion:version)
     }
 
     private static func submission(_ json: String) throws -> Submission {
@@ -254,8 +272,7 @@ enum SecondOpinion {
         }
         guard titles.allSatisfy({ valid($0, limit: 100) }) else { throw Failure.response }
         if !query.isEmpty {
-            let command = #"^[!$./:-]|\b(?:reprodu(?:ce|cir)\w*|abre|abrir|anade\w*|anadir|agrega\w*|agregar|guarda\w*|borra\w*|elimina\w*|quita\w*|descarga\w*|marca\w*|ejecuta\w*|configura\w*|play|open|add|save|delete|remove|download|mark|run|execute|set)\b"#
-            guard valid(query, limit: 240), EditorialPolicy.fold(query).range(of: command, options: .regularExpression) == nil
+            guard valid(query, limit: 240), EditorialPolicy.fold(query).range(of: Dialogue.command, options: .regularExpression) == nil
             else { throw Failure.response }
         }
     }
@@ -351,17 +368,30 @@ enum SecondOpinion {
     private static func prepare(_ input:String,allowRecap:Bool) async throws -> (Submission,Data) {
         guard input.utf8.count<=16_384,
               var card=try? JSONSerialization.jsonObject(with:Data(input.utf8)) as? Object else {throw Failure.invalid}
+        // Only the native resolver can attach a question to a verified episode.
+        // Catalog IDs and episode numbers stay outside the provider payload.
+        var sceneQuestion:String?
         if card["mode"] as? String == "recap" {
-            guard allowRecap,card.count==3,let mal=card["mal"] as? Int,let number=card["number"] as? Int,
+            guard allowRecap,Set(card.keys).isSubset(of:["mode","mal","number","question"]),
+                  let mal=card["mal"] as? Int,let number=card["number"] as? Int,
                   CFGetTypeID(card["number"] as CFTypeRef) != CFBooleanGetTypeID(),
                   CFGetTypeID(card["mal"] as CFTypeRef) != CFBooleanGetTypeID() else {throw Failure.invalid}
+            if card["question"] != nil {
+                guard let question=card["question"] as? String,publicText(question,1...420) else {throw Failure.question}
+                sceneQuestion=question
+            }
             let text=try await MyAnimeList.episode(mal:mal,number:number)
             try Task.checkCancellation()
             guard !text.isEmpty else {throw Failure.empty}
             card=["mode":"episode","synopsis":text,"provider":"mika"]
         }
         if card["provider"] == nil {card["provider"]="mika"}
-        let value=try submission(encode(card))
+        var value=try submission(encode(card))
+        if let sceneQuestion {
+            var fields=value.fields
+            fields["question"]=sceneQuestion
+            value=Submission(fields:fields)
+        }
         var outgoing=value.fields
         outgoing["provider"]=card["provider"]
         if NekoLanguage.isEnglish { outgoing["language"]="en" }
@@ -372,6 +402,41 @@ enum SecondOpinion {
         let raw=try encode(outgoing)
         guard raw.utf8.count<=16_384, !sensitive(raw) else {throw Failure.question}
         return (value,Data(raw.utf8))
+    }
+
+    // A proposal may choose among known read tools. It cannot carry an
+    // imperative URL, target user, markup, sync handle or executable content.
+    private static func goal(_ raw:Any) throws -> Object {
+        guard let item=raw as? Object, item.count==13 else {throw Failure.response}
+        func number(_ key:String,_ max:Int)->Bool {
+            guard let n=item[key] as? NSNumber,CFGetTypeID(n) != CFBooleanGetTypeID(),
+                  let count=item[key] as? Int else {return false}
+            return (0...max).contains(count)
+        }
+        func member(_ key:String,_ choices:Set<String>)->Bool {
+            guard let text=item[key] as? String else {return false}
+            return choices.contains(text)
+        }
+        func term(_ text:String,_ max:Int)->Bool {
+            publicText(text,1...max) &&
+                text==text.trimmingCharacters(in:.whitespacesAndNewlines) &&
+                text.rangeOfCharacter(from:CharacterSet(charactersIn:"{}[]|\\`#*=~"))==nil &&
+                EditorialPolicy.fold(text).range(of:Dialogue.command,options:.regularExpression)==nil
+        }
+        guard member("action",Dialogue.goals),member("audience",["","solo","pair"]),
+              member("format",["","series","movie"]),member("source",["","saved","shared","continue","catalog"]),
+              member("rule",["","weekly","release","complete","wifi","reserve","preference"]),
+              number("minutes",1440),number("weekday",7),number("ordinal",100),
+              let another=item["another"] as? NSNumber,CFGetTypeID(another)==CFBooleanGetTypeID(),
+              let clock=item["deadlineHHMM"] as? String,
+              clock.isEmpty || clock.range(of:#"^(?:[01][0-9]|2[0-3]):[0-5][0-9]\z"#,options:.regularExpression) != nil,
+              let keywords=item["keywords"] as? String,keywords.isEmpty || term(keywords,100),
+              let include=item["include"] as? [String],include.count<=8,
+              let exclude=item["exclude"] as? [String],exclude.count<=8,
+              (include+exclude).allSatisfy(Dialogue.genres.contains),
+              Set(include+exclude).count==include.count+exclude.count
+        else {throw Failure.response}
+        return item
     }
 
     private static func answer(_ data:Data,value:Submission) throws -> Object {
@@ -390,6 +455,16 @@ enum SecondOpinion {
         review["query"]=reading.query
         review["titles"]=reading.titles
         var record=try validateReview(review,value:value)
+        if let envelope=try JSONSerialization.jsonObject(with:data) as? Object,
+           envelope["agent"] != nil || envelope["goal"] != nil {
+            guard value.task=="dialogue",value.goalVersion != nil,let version=envelope["agent"] as? NSNumber,
+                  CFGetTypeID(version) != CFBooleanGetTypeID(),version==1 else {throw Failure.response}
+            record["agent"]=1
+            if let proposal=envelope["goal"] {
+                guard reading.query=="",reading.titles?.isEmpty==true,reading.intent != "identify" else {throw Failure.response}
+                record["goal"]=try goal(proposal)
+            }
+        }
         record["provider"]=reading.provider
         record["model"]=reading.model
         record["requestedModel"]=reading.requestedModel
@@ -403,7 +478,8 @@ enum SecondOpinion {
 
     private static func cacheKey(_ request: (Submission, Data), profile: String) -> CacheKey? {
         // Dialogue needs fresh provider attribution and quota information on every turn.
-        guard request.0.task != "dialogue" else { return nil }
+        guard request.0.task != "dialogue", request.0.task != "episode" || request.0.fields["question"] == nil
+        else { return nil }
         return CacheKey(profile:profile,task:request.0.task,fields:String(decoding:request.1,as:UTF8.self))
     }
 
@@ -417,7 +493,7 @@ enum SecondOpinion {
             response["cached"]=true
             return try encode(response)
         }
-        let (status,data)=try await account.requestMika(prepared?.1,profile:profile)
+        let (status,data)=try await account.requestMika(prepared?.1,profile:profile,goalVersion:prepared?.0.goalVersion)
         try Task.checkCancellation()
         let decoder=JSONDecoder()
         if status != 200 {

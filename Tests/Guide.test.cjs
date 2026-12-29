@@ -130,3 +130,12 @@ test('Profile help distinguishes local startup, single-profile resets and device
     assert.equal(guide.destination,'manage')
   }
 })
+test('Friends and list help maps to the same visible destinations in both languages',()=>{
+  for(const [destination,questions] of [
+    ['friends',['¿Dónde están mis amigos?','¿Cómo agrego un amigo?','Where are my friends?','How can I add a friend?']],
+    ['sharedLists',['¿Cómo creo una lista con mi pareja?','Where are my shared lists?']],
+    ['saved',['¿Cómo creo una lista?','¿Cómo edito una lista?','How do I create a list?','Where are my lists?']]
+  ])for(const question of questions)assert.equal(NekoGuide.resolve(question)?.destination,destination,question)
+  for(const question of ['¿Qué series hay en mi lista?','Recommend shows for my friends','¿Qué puedo ver con mis amigos?'])
+    assert.equal(NekoGuide.resolve(question),undefined,question)
+})

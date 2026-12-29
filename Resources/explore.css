@@ -14,13 +14,17 @@
 .ne-quick .ne-dice .glyph{width:22px;height:22px}
 .ne-quick .ne-dice:hover svg{transform:rotate(18deg)}
 .ne-quick .glyph{transition:transform .25s var(--ease)}
-.ne-line,.ne-form,.ne-summary,.ne-actions,.ne-chosen,.ne-bookmarks,.ne-bookmark,.ne-bottom,.ne-subhead,.ne-tags,.ne-hint,.ne-topics summary,.ne-flags{display:flex;align-items:center}
+.ne-line,.ne-form,.ne-summary,.ne-actions,.ne-chosen,.ne-bookmarks,.ne-bookmark,.ne-bottom,.ne-subhead,.ne-tags,.ne-modes,.ne-topics summary,.ne-flags{display:flex;align-items:center}
 .ne-line{gap:12px}
 .ne-form{flex:1;min-width:0;height:48px;border-radius:12px;background:#18181df5;border:1px solid #ffffff2b;box-shadow:0 2px 5px #0002;transition:border-color .2s,box-shadow .2s}
 .ne-form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--ne-fill)}
 .ne-go{height:100%;width:48px;color:var(--ne-soft)}
 .ne-go:hover,.ne-go:focus-visible,.ne-form:focus-within .ne-go{color:var(--accent)}
 .ne-query{min-width:0;flex:1;height:100%;outline:none!important;font-size:16px;font-weight:430;user-select:text;-webkit-user-select:text}
+.ne-query::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.ne-form .ne-erase{flex:none;width:36px;height:36px;color:var(--ne-soft)}
+.ne-form .ne-query:placeholder-shown+.ne-erase{display:none}
+.ne-form .ne-erase:is(:hover,:focus-visible){color:var(--accent)}
 .ne-query::placeholder,.ne-pair input::placeholder{color:#a6a6b3;opacity:1}
 .ne-interpret{height:34px;padding:0 12px;border-radius:7px;background:var(--ne-fill);color:var(--accent);margin:0 6px 0 9px;font-weight:680}
 .ne-interpret .glyph-close{display:none}
@@ -33,7 +37,7 @@
 .ne .filters .dropdown>.glyph:not(.glyph-down){color:var(--ne-soft)}
 .ne .filters .reset{height:36px;font-size:13px}
 .discovery .ne .dropdown.applied{border-color:var(--ne-edge);color:var(--accent)}
-.ne-message,.ne-meta,.ne-hint{color:var(--ne-soft);font-size:13px;font-weight:450;overflow-wrap:anywhere}
+.ne-message,.ne-meta{color:var(--ne-soft);font-size:13px;font-weight:450;overflow-wrap:anywhere}
 .ne-message,.ne-meta{margin:10px 0 0;line-height:1.45}
 .ne-summary,.ne-chosen,.ne-bookmarks,.ne-tags{flex-wrap:wrap;gap:7px}
 .ne-summary:not(:has(.ne-chosen[hidden])),.ne-bookmarks{margin-top:13px}
@@ -57,13 +61,22 @@
 .ne-facets{min-width:0;padding-right:clamp(15px,2vw,35px);border-right:1px solid var(--ne-line)}
 .ne-subhead,.ne-topics summary{gap:8px;font-size:15px;color:var(--paper)}
 .ne-match{margin-left:auto}
-.ne-hint{gap:6px 13px;margin:5px 0 13px;flex-wrap:wrap;font-size:12px}
-.ne-hint span:first-child{color:var(--accent)}
-.ne-hint span:nth-child(2){color:#ff9b9b}
+.ne .ne-subhead{min-height:32px}
+.ne-modes{gap:16px;margin:2px 0 9px}
+.ne .ne-mode{height:32px;gap:6px;font-size:13px;font-weight:630;color:var(--ne-soft);position:relative;padding:0 3px 2px}
+.ne-mode[data-mode=include]{--ne-mode:var(--accent)}
+.ne-mode[data-mode=exclude]{--ne-mode:#ffb1ad}
+.ne-mode[aria-pressed=true],.ne-mode:hover{color:var(--paper)}
+.ne-mode[aria-pressed=true] svg{color:var(--ne-mode)}
+.ne-mode[aria-pressed=true]::after{
+  content:'';position:absolute;inset:auto 1px 0;height:4px;clip-path:var(--ink-line);background:var(--ne-mode)
+}
+.discovery:has(.ne.editing) .section-heading .ne-quick{visibility:hidden}
+.discovery .ne.editing .ne-quick{display:none}
 .ne .ne-tag{gap:5px}
 .ne-tag svg{color:#aaaab4}
 .ne-tag[aria-pressed] svg{transition:color .16s}
-.ne-tag:not([aria-pressed=false]) svg{color:inherit}
+.ne-tag[data-selection=include] svg{color:inherit}
 .ne .ne-chip[data-kind=exclude]{color:#ffb1ad}
 .ne-topics{margin-top:16px;border-top:1px solid var(--ne-line);padding-top:14px}
 .ne-topics summary{cursor:pointer;list-style:none;padding:2px 0}
@@ -97,7 +110,6 @@
   .ne .ne-flag svg{width:13px}
   .ne-flags{gap:5px}
   .ne-tags{gap:6px}
-  .ne-hint{gap:4px 8px;font-size:11.5px}
   .ne-topics{margin-top:12px;padding-top:10px}
   .ne-pair input{padding:0 7px}
 }
@@ -144,7 +156,6 @@
   .ne .ne-tag{height:28px}
   .ne-tags{gap:5px}
   .ne-topics{margin-top:10px;padding-top:8px}
-  .ne-hint{margin:4px 0 9px}
   .ne-bottom{padding:7px 13px}
   .ne-apply{height:34px}
 }
@@ -238,10 +249,10 @@
 .ne .ne-tags .ne-tag[data-genre="Recuentos de la vida"] {grid-column:span 2}
 .ne .ne-tags .ne-tag:is(:hover,:focus-visible) {color:white;border-color:var(--accent)}
 .ne .ne-tag:hover svg {color:var(--accent)}
-.ne .ne-tags .ne-tag[aria-pressed=true] {color:var(--paper);border-color:var(--ne-edge);font-weight:685}
-.ne .ne-tags .ne-tag[aria-pressed=mixed] {border-color:#ec969678;border-bottom-style:dashed;color:#ffb1ad}
-.ne .ne-tags .ne-tag[aria-pressed=mixed] span {text-decoration:line-through;text-decoration-thickness:1px}
-.ne .ne-tag[aria-pressed=mixed] svg {color:inherit}
+.ne .ne-tags .ne-tag:is([data-selection=include],[data-theme][aria-pressed=true]) {color:var(--paper);border-color:var(--ne-edge);font-weight:685}
+.ne .ne-tags .ne-tag[data-selection=exclude] {border-color:#ec969678;border-bottom-style:dashed;color:#ffb1ad}
+.ne .ne-tags .ne-tag[data-selection=exclude] span {text-decoration:line-through;text-decoration-thickness:1px}
+.ne .ne-tag[data-selection=exclude] svg {color:inherit}
 .ne .ne-tags .ne-tag .glyph-check,.ne .ne-tag[data-theme][aria-pressed=true]::before {
   background:var(--accent);color:#141218;padding:2px;clip-path:polygon(5% 7%,100% 0,96% 90%,83% 100%,0 94%)
 }
@@ -280,7 +291,6 @@
 .ne-bottom:has(.ne-preview.error) .ne-decades,.ne-decades:empty{display:none}
 .ne-preview.error{max-width:54ch}
 .ne-preview:not(.error){color:color-mix(in srgb,var(--accent) 78%,white)}
-.ne .ne-hint span:first-child{color:color-mix(in srgb,var(--accent) 72%,white)}
 .ne .ne-topics summary,.ne .ne-flag,.ne .ne-select button{scroll-margin:calc(var(--bar) + 12px) 0 88px}
 .ne .ne-tags,.discovery .ne-quick{position:relative}
 .ne .ne-topics summary::marker{display:none}
@@ -307,7 +317,7 @@
 }
 @media(prefers-reduced-motion:no-preference){
   html:not(.still) .ne-form::before,html:not(.still) .ne-era::after{transition:transform .3s var(--ease)}
-  html:not(.still) .ne .ne-tag[aria-pressed=true] .glyph{animation:neSketch .22s var(--ease)}
+  html:not(.still) .ne .ne-tag[data-selection=include] .glyph{animation:neSketch .22s var(--ease)}
   html:not(.still) .ne .ne-panel{animation:neUnfold .22s var(--ease) backwards}
   html:not(.still) .discovery .section-heading h1::after{transform-origin:left;animation:neUnderline .34s .05s var(--ease) backwards}
   @keyframes neSketch{from{transform:rotate(-18deg) scale(.74)}}

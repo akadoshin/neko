@@ -1,0 +1,205 @@
+/* Navigation */
+#bar:has(.nt-open:not(#phone-duo)) .tools {min-width:0;padding-left:17px}
+#bar nav .nt-open {color:var(--paper);gap:6px;min-height:42px}
+#bar nav .nt-open>.glyph {width:30px;height:30px;filter:drop-shadow(0 1px 3px #0009)}
+#bar nav .nt-open:is(:hover,:focus-visible) {color:var(--nf-light)}
+#bar nav .nt-open[data-social-count]::after {right:auto;left:23px;top:6px}
+#bar nav .nt-open[data-social-live]::before {left:-7px;right:auto;top:1px;z-index:1}
+#bar .nav-downloads {display:flex;align-items:center;justify-content:center;color:var(--paper);font-weight:610;gap:7px;
+  border-radius:7px;min-height:38px;min-width:32px;flex:none;filter:drop-shadow(0 1px 5px #0008)}
+#bar .nav-downloads:hover {color:var(--nf-light)}
+#bar .nav-downloads span {display:none}
+@media(min-width:1380px) {
+  #bar:not(:has(#searchbox:is(.expanded,:focus-within))) .nav-downloads span {display:block;font-size:clamp(14px,1.04vw,18px)}
+}
+@media(min-width:1161px) and (max-width:1520px) {
+  #bar:has(#searchbox:is(.expanded,:focus-within)) :is(.nav-downloads,#shuffle,#resumeQuick) {display:none}
+}
+@media(max-width:1160px) {
+  #bar:has(#searchbox:is(.expanded,:focus-within)) .nav-downloads {display:none}
+}
+@media(min-width:760px) and (max-width:1060px) {
+  #bar:has(.nt-open:not(#phone-duo)) nav {gap:clamp(12px,1.5vw,16px)}
+  #bar:has(.nt-open:not(#phone-duo)) .tools {gap:6px}
+  #bar:has(.nt-open:not(#phone-duo)) .brand {margin-right:18px;width:88px}
+}
+@media(max-width:990px) {
+  #bar:has(#searchbox:is(.expanded,:focus-within)) nav .nt-open:not(#phone-duo) {font-size:13.5px;gap:6px;width:auto}
+}
+@media(max-width:930px) {
+  #bar nav:has(.nt-open:not(#phone-duo)) button[data-route]>.glyph {display:none}
+  #bar:has(#searchbox:is(.expanded,:focus-within)) nav:has(.nt-open:not(#phone-duo)) button[data-route]>.glyph {display:block}
+}
+@media(max-width:780px) {
+  #bar:has(.nt-open:not(#phone-duo)) :is(#shuffle,#resumeQuick){display:none}
+}
+#notice .nc-now {pointer-events:auto;align-self:stretch;font-weight:730;text-decoration:underline;text-underline-offset:4px}
+#notice:has(.nc-now) {min-height:52px;padding-block:5px;pointer-events:auto}
+#notice .nc-now {min-height:44px;flex:none}
+#notice .notice-message {white-space:normal;min-width:0}
+@media(max-width:480px) {
+  #notice:has(.nc-now) {font-size:14px;gap:9px;padding-inline:12px}
+  #notice:has(.nc-now)>.glyph {display:none}
+}
+#notice .nc-now:focus-visible {outline-color:currentColor}
+.backdrop .sheet .detail-copy .actions .nc-save {display:inline-flex;align-items:center;gap:7px;padding-inline:13px;
+  border:none;box-shadow:inset 0 0 0 1px #fff4;background:#222128d9;color:var(--paper)}
+.backdrop .sheet .detail-copy .actions .nc-save.added {color:var(--nf-light)}
+.backdrop .sheet .detail-copy .actions .nc-save:hover {background:#38373e}
+.backdrop .nt-routes {grid-column:1/-1;gap:4px 19px;margin:0 0 7px}
+.backdrop .nt-routes button {display:inline-flex;align-items:center;gap:6px;color:var(--paper);font-size:14px;min-height:40px}
+.backdrop .nt-routes .glyph {color:var(--nf-light)}
+.backdrop .nt-routes button:is(:hover,:focus-visible) {color:var(--nf-light)}
+/* My List */
+.nc-commands,.nc-group,.nc-primary,.nc-action,.nc-commands .nf-downloads {
+  display:flex;align-items:center;gap:8px
+}
+.nc-commands {gap:6px clamp(15px,2vw,36px);margin:0 0 clamp(15px,1.6vw,28px);flex-wrap:wrap}
+.nc-action,.nc-commands .nf-downloads,.nc-primary {justify-content:center;min-height:42px;line-height:1.25;
+  font-size:clamp(14px,1.03vw,18px);font-weight:660;color:var(--paper);border-radius:7px}
+.nc-commands .nf-downloads:not(.nj-entry) {margin-left:auto}
+.nc-commands .nf-downloads strong {font-weight:inherit}
+.nc-action .glyph,.nc-commands .glyph {color:var(--nf-light)}
+.nc-action:is(:hover,:focus-visible),.nc-commands .nf-downloads:is(:hover,:focus-visible){color:var(--nf-light)}
+.nc-action.nc-shared .glyph {width:28px;height:28px}
+.nc-primary {position:relative;background:var(--accent);color:#161319;font-weight:750;padding:0 18px;border-radius:8px 8px 15px 8px}
+.nc-primary .glyph {color:inherit}
+.nc-primary:not(:disabled):is(:hover,:focus-visible){background:var(--nf-light)}
+.nc-primary:active{transform:scale(.97)}
+.nc-group {gap:18px;margin-bottom:20px;border-block:1px solid #ffffff1f}
+.nc-group>.nc-action {flex:none}
+.nc-group .nc-switcher {flex:0 1 auto;min-width:0;justify-content:flex-start;font-weight:720;min-height:46px}
+.nc-switcher span {white-space:normal;overflow-wrap:anywhere;text-align:left}
+.nc-group>.nc-action:not(.nc-switcher){margin-left:auto}
+.favorites .status + .nc-commands {border-top:1px solid #ffffff1f;padding-top:10px}
+.favorites .status h2 {max-width:100%;overflow-wrap:anywhere}
+.favorites .tile.library .save.nc-organize {color:#fff}
+#main .favorites .tile.library .nc-organize:is(:hover,:focus-visible) {color:var(--nf-light);background:#111015}
+/* List editor */
+.nc-dialog {
+  --nc-height:100dvh;--nc-top:0px;--nc-space:23px;
+  inset:var(--nc-top) 0 calc(100dvh - var(--nc-height) - var(--nc-top));margin:auto;
+  padding:0;overflow:hidden;width:min(468px,94vw);max-width:none;
+  max-height:min(700px,calc(var(--nc-height) - 36px - var(--sat,0px) - var(--sab,0px)));
+  background:#19191f;color:var(--paper);border:1px solid #ffffff20;border-radius:18px;
+  box-shadow:0 20px 64px #0008;isolation:isolate
+}
+.nc-dialog[open] {display:flex;flex-direction:column}
+.nc-dialog::backdrop {background:#06050ad1;backdrop-filter:blur(6px)}
+.nc-dialog header,.nc-dialog footer,.nc-option,.nc-select,.nc-search,.nc-dialog .nc-x {display:flex;align-items:center}
+.nc-dialog header,.nc-dialog footer {flex:none;gap:12px;padding:15px var(--nc-space)}
+.nc-dialog header {position:relative;isolation:isolate;border-bottom:1px solid #ffffff14;background:linear-gradient(110deg,var(--nf-wash),transparent 85%)}
+.nc-dialog header:before {content:'';position:absolute;inset:0;z-index:-1;opacity:.18;color:var(--accent);
+  background:var(--nf-tone);mask-image:linear-gradient(60deg,black,transparent 38%)}
+.nc-dialog header>.glyph {color:var(--accent);transform:rotate(-8deg)}
+.nc-dialog h2 {font-size:24px;line-height:1.12;letter-spacing:-.04em}
+.nc-dialog header div {min-width:0}
+.nc-dialog header p {font-size:14px;line-height:1.35;margin-top:4px;color:#ccc8d1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nc-dialog .nc-x {flex:none;width:44px;height:44px;justify-content:center;margin-left:auto;margin-right:-9px;border-radius:9px;color:#d7d2da}
+.nc-dialog .nc-x:hover {color:white;background:#fff1}
+.nc-body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px var(--nc-space);scroll-padding-block:9px}
+.nc-dialog footer {border-top:1px solid #ffffff16;justify-content:space-between}
+.nc-dialog footer .nc-action {color:#e7dfe4}
+.nc-dialog footer .nc-primary {margin-left:auto;min-height:44px}
+.nc-dialog footer .nc-danger {background:#ff99a5}
+.nc-dialog .nc-option {width:100%;justify-content:flex-start;gap:13px;text-align:left;
+  border-bottom:1px solid #ffffff10;min-height:56px;padding:9px 5px;font-size:15px;font-weight:650}
+.nc-option:disabled {opacity:1}
+.nc-option:hover:not(:disabled){background:#ffffff06}
+.nc-option>span {overflow-wrap:anywhere}
+.nc-option small {display:block;margin-top:3px;font-size:13px;font-weight:480;color:#c2bdcb}
+.nc-option .nc-tick {display:grid;place-items:center;width:21px;height:21px;flex:none;border:1px solid #ffffff58;border-radius:5px;margin-left:auto}
+.nc-option[aria-pressed=false] .nc-tick .glyph {display:none}
+.nc-option[aria-pressed=true] .nc-tick {background:var(--accent);border:none;color:#17141b;border-radius:3px 3px 7px 3px}
+.nc-option[aria-pressed=true]>.glyph {color:var(--accent)}
+.nc-option:disabled .nc-tick {background:none;color:var(--accent)}
+.nc-dialog .nc-new,.nc-dialog .nc-share {width:100%;justify-content:flex-start;gap:12px;min-height:48px;font-size:15px;padding:0 6px}
+.nc-field {display:block;font-size:14px;font-weight:670;margin:10px 0}
+.nc-name,.nc-search {padding:0 12px;background:#24242c;border:1px solid #ffffff24;border-radius:9px;min-height:46px;width:100%;font-size:16px;font-weight:510}
+.nc-name {margin-top:7px}
+.nc-name:focus,.nc-search:focus-within {border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--nf-wash)}
+.nc-select {justify-content:space-between;font-size:15px;margin-top:19px}
+.nc-select strong {color:var(--nf-light);font-size:13px;font-weight:650}
+.nc-search {gap:9px;color:#cdc8d1;margin:8px 0}
+.nc-search input {outline:0;flex:1;min-width:0;color:white}
+.nc-name::placeholder,.nc-search input::placeholder {color:#aaa6b3}
+.nc-hint {font-size:14px;color:#ffbdab}
+.nc-hint:empty {display:none}
+.nc-explain {font-size:15px;line-height:1.5;margin:12px 0;color:#e4e0e8;overflow-wrap:anywhere}
+.nc-art {position:relative;display:grid;place-items:center;flex:none;width:34px;height:48px;background:#2a2a33;
+  border-radius:4px;color:#cdc9d4;overflow:hidden}
+.nc-art img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1e1d24}
+.nc-art img:not(.shown) {opacity:0}
+@media(max-width:650px) {
+  .nc-dialog {--nc-space:16px;width:min(460px,calc(100vw - 20px))}
+  .nc-dialog footer {gap:9px}
+  .nc-dialog .nc-primary {padding:0 13px}
+  .nc-dialog footer button {font-size:14px}
+  .nc-dialog footer .nc-action {text-align:left}
+  .nc-dialog .nc-primary,.nc-dialog .nc-action {min-height:44px}
+  .nc-commands {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+  #main .favorites .nc-commands button {margin:0;justify-content:center;font-size:14px;min-height:44px;gap:6px}
+  #main .favorites .nc-commands .nc-create {padding:0 6px}
+  #main .favorites .nc-commands .nc-shared span {text-align:left}
+  .nc-group {gap:10px}
+  .nc-group>.nc-action {font-size:13px;gap:5px}
+  .backdrop .nt-routes {display:flex;width:100%;gap:4px;justify-content:space-around}
+  .backdrop .nt-routes button {font-size:13px;min-height:48px;flex-direction:column;gap:3px;flex:1 1 auto;justify-content:start;text-align:center;padding:4px 0}
+  .backdrop .nt-routes button>.glyph {height:22px}
+}
+@media(max-height:460px) {
+  .nc-dialog {--nc-space:14px;max-height:calc(var(--nc-height) - 12px)}
+  .nc-dialog header,.nc-dialog footer {padding-block:4px}
+  .nc-dialog h2 {font-size:19px}
+  .nc-dialog header p {display:none}
+}
+.nc-dialog.nc-keyboard {
+  top:calc(var(--nc-top) + var(--sat,0px));
+  max-height:calc(var(--nc-height) - var(--sat,0px) - 12px)
+}
+.nc-keyboard header,.nc-keyboard footer {padding-block:4px}
+.nc-keyboard h2 {font-size:19px}
+.nc-keyboard header p {display:none}
+.nc-keyboard .nc-field,.nc-keyboard .nc-search {margin-block:5px}
+.nc-keyboard .nc-select {margin-top:10px}
+.nc-dialog.nc-short {overflow:auto;overscroll-behavior:contain}
+.nc-short .nc-body {flex:none;overflow:visible}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .nc-dialog[open] {animation:ncOpen .22s var(--ease)}
+  html:not(.still) .nc-option[aria-pressed=true] .nc-tick {animation:ncPick .24s var(--ease)}
+  html:not(.still) .nc-commands button:hover .glyph-duo {transform:translateY(-2px) rotate(-6deg);transition:transform .2s var(--ease)}
+}
+@keyframes ncOpen {from{opacity:0;transform:translateY(12px) scale(.984)}}
+@keyframes ncPick {from{transform:scale(.68) rotate(-12deg)}}
+
+/* Keep the next step in view, even with a long list name or an open keyboard. */
+:is(.nf-search,.nc-search) .nf-clear {
+  flex:none;display:grid;place-items:center;width:30px;align-self:stretch;
+  margin-right:-7px;color:var(--paper);border-radius:6px
+}
+:is(.nf-search,.nc-search) .nf-clear:hover {color:var(--nf-light)}
+:is(.nf-search,.nc-search) .nf-clear:focus-visible {outline-offset:-2px}
+#main .favorites>.status {
+  height:auto;min-height:0;padding:clamp(22px,6vh,80px) 0;
+  max-width:580px;margin-inline:auto;gap:10px
+}
+#main .favorites>.status h2 {font-size:clamp(21px,2vw,35px)}
+#main .favorites>.status p {line-height:1.4}
+#main .favorites>.status .action {margin-top:6px;min-height:44px}
+@media(max-width:650px),(max-height:580px) {
+  #main .favorites>.status {
+    gap:8px;padding-block:10px 26px
+  }
+  #main .favorites>.status>svg {width:32px;height:32px;margin:0}
+  #main .favorites>.status p {font-size:14px}
+  #main .favorites>.status .action {margin-top:2px}
+}
+
+.nc-search .nf-clear {width:44px;margin-right:-11px}
+.nc-search .nf-clear:focus-visible {outline-offset:-3px}
+@media(max-height:460px) and (min-width:520px) {
+  #main .favorites>.status {display:grid;grid-template-columns:1fr auto;text-align:left;column-gap:18px}
+  #main .favorites>.status[hidden] {display:none}
+  #main .favorites>.status>svg {display:none}
+  #main .favorites>.status .action {grid-area:1/2/3/3}
+}

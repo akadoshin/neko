@@ -73,9 +73,17 @@ Only the converter needs network access for updated rates. Frankfurter gets the 
 
 Start casting from Neko on Mac. Open the TV bar on an iPhone or another Mac using the same synced profile. A guest can use a temporary QR invitation after you approve it on the Mac. For separate viewing histories, invite a second profile through **Watch Together → One screen**. The casting Mac keeps playing when you close the remote. See [Mac controls](MAC.md#control-the-tv-from-another-device) and [iPhone controls](iPhone/README.md#tv-remote).
 
+## Save and organize
+
+Open **My List → Create list** to name a personal list and choose titles. On a title page, **Save** lets you organize it into multiple lists. **Edit list** updates the name and membership. Deleting a personal list leaves the titles in My List.
+
+**My List → Shared lists** and **Friends → Lists** open the same space. Select a friend to start a list together. From a title page you can also send the title, invite someone to watch or add it to a shared list.
+
+Choose **Download** on a movie or series page, or the download arrow on an individual episode. Neko checks for a compatible file and asks for confirmation before saving it. Open **Downloads** next to Mika or in **My List** to see your transfers and offline copies.
+
 ## Watch Together
 
-Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
+Open **Friends** in the main navigation, at the top on Mac or at the bottom on iPhone. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
 
 Open **Friends → My status** to go online, say you’re up for a show or share your current episode. Every session starts invisible on that device. You can still see friends who share with you. The number on the two cats counts these friends. A pink dot marks pending activity.
 

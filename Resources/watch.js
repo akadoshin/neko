@@ -46,7 +46,7 @@
     const privacy=t('Quien crea la sala elige los vídeos. Se comparte tu nombre y el chat se borra al cerrar la sala.',
       'The host picks what everyone watches. Your name is shared and chat clears when the room closes.')
     let current=null,banner=null,dialog=null,latest=null,generation=0,opening=false
-    const ignored=new Set()
+    const ignored=new Set(),uncertain=new WeakSet()
     async function request(op,body){
       // Strip undefined optional metadata before crossing the WKWebView bridge.
       try{return await api.request(JSON.parse(JSON.stringify({op:'watch.'+op,...body})))}catch{return {ok:false,error:'offline'}}
@@ -226,21 +226,23 @@
       if(!valid(item))return noItem()
       if(api.nativeActive())return api.notice(t('Sal primero de la sala actual.','Leave your current room first.'))
       const episode=project(item)
-      const startNow=consent=>{
-        if(approval&&!approval.ready()){
+      const startNow=async consent=>{
+        const opened=dialog,epoch=generation
+        if(approval&&(uncertain.has(approval.plan)||!await approval.ready()||dialog!==opened||!opened.open||epoch!==generation||current||api.nativeActive()||!valid(item))){
           api.notice(t('La solicitud o el episodio ya cambió.','The request or episode has changed.'))
           return true
         }
-        const at=same(api.playing(),episode)&&same(latestPulse,episode)?latestPulse.seconds:seconds
+        const at=!approval?.plan&&same(api.playing(),episode)&&same(latestPulse,episode)?latestPulse.seconds:seconds
         const payload={mode,peers,item:episode,seconds:integer(at)}
-        if(approval)payload.joinRequest=approval.request
-        return enter('start',payload,consent)
+        if(approval?.request)payload.joinRequest=approval.request
+        return enter('start',payload,consent,approval?.plan)
       }
       const actions=[]
       if(remember())actions.push([t('Invitar y guardar mi avance','Invite and save my progress'),()=>startNow(true),'history'])
       actions.push([t('Invitar sin guardar','Invite without saving'),()=>startNow(false),'eyeOff'])
       prompt(approval?t('Invitar a ','Invite ')+approval.name:mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),
-        (mode==='sofa'?t('El vídeo se verá en este dispositivo. ','The video will play on this device. '):'')+privacy,actions,null,item)
+        (mode==='sofa'?t('El vídeo se verá en este dispositivo. ','The video will play on this device. '):'')+
+        (approval?.summary?approval.summary+'. ':'')+privacy,actions,null,item)
     }
     function open(row){
       if(row.type==='receipt')return edit(row,true)
@@ -274,14 +276,40 @@
       if(s.lastKey===key||!force&&s.lastSaved&&s.lastSaved>now-15000)return
       if(api.progress(record)){s.lastKey=key;s.lastSaved=now}
     }
-    async function enter(op,payload,consent){
+    async function enter(op,payload,consent,plan=null){
       if(current||opening)return
       opening=true
       const epoch=generation,id=NekoSharedProgress.identifier()
       try{
         const r=await request(op,{...payload,device:id,countdown:true,consent:consent&&remember()})
         if(epoch!==generation)return
-        if(!r?.ok||!r.state){fail(r);return false}
+        if(!r?.ok||!r.state){
+          if(plan&&(!r||r.error==='offline'||r.ok)){
+            uncertain.add(plan)
+            // A lost acknowledgment can still leave a working room and an
+            // invitation. Refresh the inbox and never submit this plan twice.
+            const snapshot=await api.request({op:'state'}).catch(()=>null)
+            if(epoch!==generation)return
+            const hosted=snapshot?.watch?.live?.some(row=>row.from===snapshot.me?.id&&same(plan.item,row.item))
+            api.refresh()
+            api.notice(hosted?t('La sala ya existe. Ábrela en Ver juntos.','A room already exists. Open it in Watch Together.'):
+              t('No pude confirmar la invitación. Revisa Ver juntos antes de reenviarla.',
+                'I could not verify the invitation. Check Watch Together before resending.'))
+            return
+          }
+          fail(r);return false
+        }
+        if(!plan)globalThis.NekoMikaWatch?.clear()
+        if(plan){
+          const state=r.state
+          const member=payload.peers[0]
+          const accepted=state.host===state.me&&same(plan.item,state.item)&&state.members?.some(m=>m.id===member)
+          if(!accepted||!globalThis.NekoMikaWatch?.start(plan,member)){
+            await request('leave',{room:state.room,device:id,seq:1,turn:state.turn})
+            api.notice(t('El plan cambió. Se cerró la sala.','The plan changed. The room was closed.'))
+            return
+          }
+        }
         clearBanner();dialog?.close()
         const s=current={device:id,profile:api.profile(),room:r.state,seq:0,queue:Promise.resolve(),
           busy:0,ended:false,expanded:false,muted:false,pollBudget:14,budgetAt:performance.now()}
@@ -291,7 +319,7 @@
         s.ui=mount(s)
         render(s)
         api.refresh()
-        if(!await prepare(s))return
+        if(!await prepare(s,!!plan))return
         if(validSession(s)){render(s);schedule(s,0)}
       }finally{opening=false}
     }
@@ -393,6 +421,12 @@
         const sample=s.pulse,r=s.room,start=performance.now()
         s.pollBudget=Math.max(0,Math.min(14,s.pollBudget+(start-s.budgetAt)/760)-1)
         s.budgetAt=start
+        // The budget may expire while a command waits in the room queue.
+        // Withdraw an outstanding vote before the next poll can commit it.
+        if(r.me===r.host&&(op==='vote'&&values.yes||op==='poll'&&r.members.some(m=>m.id===r.me&&m.vote))&&
+            globalThis.NekoMikaWatch?.allows(r.item,true,values.next||r.next)===false){
+          op='vote';values={yes:false}
+        }
         const data={room:r.room,device:s.device,seq:++s.seq,turn,since:r.seq||0,...values}
         if(op==='poll'&&r.consent&&!remember()){op='consent';data.consent=false}
         if(!s.companion){
@@ -546,6 +580,7 @@
       if(!s.companion&&!s.preparing&&!s.ended&&same(api.playing(),s.room.item))
         api.sync({seconds:s.pulse?.seconds??s.room.seconds,paused:true,speed:s.room.speed,force:false})
       current=null
+      globalThis.NekoMikaWatch?.clear()
       s.ui.cleanup()
       document.body.classList.remove('njw-expanded','njw-left')
       api.refresh()
@@ -685,6 +720,8 @@
       const actions=node('div','actions'),vote=button('next',t('Siguiente','Next'),()=>{
         const own=s.room.members.find(v=>v.id===s.room.me)
         const next=api.next?.(s.room.item)
+        if(s.room.me===s.room.host&&!own.vote&&globalThis.NekoMikaWatch?.allows(s.room.item,true,next)===false)
+          return api.notice(t('Este era el último episodio del plan. Puedes elegir otro para la sala.','Your plan ends here. Pick another title to continue.'))
         if(s.room.me===s.room.host&&!own.vote&&!valid(next))return api.notice(t('No hay otro episodio disponible.','No next episode is available.'))
         post(s,'vote',{yes:!own.vote,next:valid(next)?project(next):null})
       },true)
@@ -985,7 +1022,8 @@
         u.total.textContent=r.duration?clock(r.duration):'–:––'
         u.preview()
       }
-      const canVote=r.duration>0&&r.seconds>=r.duration-10&&!['film','single','movie'].includes(r.item.presentation)&&
+      const withinPlan=r.me!==r.host||globalThis.NekoMikaWatch?.allows(r.item,true,api.next?.(r.item))!==false||r.members.some(m=>m.id===r.me&&m.vote)
+      const canVote=withinPlan&&r.duration>0&&r.seconds>=r.duration-10&&!['film','single','movie'].includes(r.item.presentation)&&
         (r.host===r.me?valid(api.next?.(r.item)):!!(r.next||r.item.next||valid(api.next?.(r.item))||s.companion&&!r.features?.change))
       u.vote.hidden=!canVote
       if(canVote){
@@ -1104,7 +1142,7 @@
       return {key:s.device,shared:s.room.mode==='sofa',
         ready:!s.preparing&&!s.offline&&!s.ended&&!s.room.holding&&s.room.members.some(m=>m.joined&&m.id!==s.room.me)}
     }
-    return {active,viewing,change,browse,ending,voteNext,tvStatus,tvReact,tvLines,tvChat,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    return {active,host:()=>!!current&&current.room.me===current.room.host,viewing,change,browse,ending,voteNext,tvStatus,tvReact,tvLines,tvChat,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

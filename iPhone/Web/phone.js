@@ -27,13 +27,6 @@
     input.blur()
   })
   tools.append(close)
-  const duo=button('phone-duo',globalThis.NekoLocale?.english?'Friends & Watch Together':'Amigos y Ver juntos')
-  duo.append(globalThis.nekoIcon('duo',23))
-  duo.dataset.socialOpen=''
-  duo.addEventListener('click',()=>globalThis.nekoTogether?globalThis.nekoTogether.open():window.webkit.messageHandlers.neko.postMessage({
-    action:'duo',session:globalThis.nekoSession,profileID:globalThis.profileBook?.active
-  }))
-  tools.insertBefore(duo,document.getElementById('askMika'))
   const root=document.getElementById('main')
   bar.querySelector('nav').addEventListener('click',event=>{
     const tab=event.target.closest('button[aria-current]')

@@ -2,6 +2,49 @@
   'use strict'
   const CR=globalThis.NekoCrunch
   const pathOK = item => item?.slug && /^[a-z0-9_.-]+$/i.test(item.slug) && /[a-z0-9]/i.test(item.slug)
+  // Lists reference the edition already in My List. They never hold another
+  // copy of a catalog row, its artwork or its playback URL.
+  const limit=50,nameLimit=60
+  const key=row=>(row.source||'jk')+':'+row.slug
+  function normalize(name){
+    if(typeof name!=='string')return ''
+    const value=name.normalize('NFC').replace(/[\u00ad\u200b\u2060]/g,'')
+      .replace(/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069\s]+/gu,' ').trim()
+      .slice(0,nameLimit).replace(/[\ud800-\udbff]$/,'').trim()
+    return /[^\p{Cf}\p{M}\s]/u.test(value)?value:''
+  }
+  const transferable=name=>!!name&&!/^neko1-/i.test(name)&&!globalThis.NekoTaste?.privateMessage?.(name)
+  const uuid=/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
+  function newID(){
+    if(globalThis.crypto.randomUUID)return globalThis.crypto.randomUUID()
+    // WKWebView may not consider the local page a secure context.
+    const bytes=globalThis.crypto.getRandomValues(new Uint8Array(16))
+    bytes[6]=(bytes[6]&15)|64
+    bytes[8]=(bytes[8]&63)|128
+    return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('')
+  }
+  function create(value){
+    const name=normalize(value)
+    return name?{id:newID(),name,keys:[]}:null
+  }
+  function restoreCollections(raw,saved,transfer=false){
+    if(!Array.isArray(raw)||!raw.length)return []
+    const allowed=new Set(saved.map(key)),seen=new Set(),result=[]
+    for(const row of raw){
+      if(typeof row?.id!=='string'||!uuid.test(row.id)||seen.has(row.id)||!Array.isArray(row.keys))continue
+      const name=normalize(row.name)
+      if(!name||transfer&&!transferable(name))continue
+      const keys=[...new Set(row.keys.filter(k=>allowed.has(k)))]
+      // An intentionally empty list can sync. A list containing only
+      // private editions must not reveal its existence or name.
+      if(transfer&&row.keys.length&&!keys.length)continue
+      result.push({id:row.id,name,keys})
+      seen.add(row.id)
+      if(result.length===limit)break
+    }
+    return result
+  }
+  const collections=Object.freeze({limit,nameLimit,key,normalize,create,transferable,restore:restoreCollections})
   // Recent items retain the previous library format. Older items
   // share metadata per edition, with no limit on watched episodes.
   const recentCount=200
@@ -38,13 +81,17 @@
       }
       return merged
     }
+    const saved=combine('saved')
     return {
       ...NekoCurator.stateFrom(original,pathOK),
+      mikaAgent:original.mikaAgent!==false,
+      ...(globalThis.NekoMikaTasks?.restoreState(original)||{}),
       sharedProgress:Array.isArray(original.sharedProgress)?original.sharedProgress.filter(r=>r?.id&&pathOK(r.item)&&Array.isArray(r.intervals)).slice(-48):[],
       sharedBookmarks:Array.isArray(original.sharedBookmarks)?original.sharedBookmarks.filter(r=>r?.profile&&pathOK(r.item)&&
         (!globalThis.profileBook?.profiles||globalThis.profileBook.profiles.some(p=>p.id===r.profile))).slice(-32):[],
       journal:globalThis.NekoJournal?.restore(original.journal),
-      saved:combine('saved'), history:restoreProgress(combine('history'),original.progressV1),
+      saved,collections:restoreCollections(original.collections,saved),
+      history:restoreProgress(combine('history'),original.progressV1),
       exploreSaved:globalThis.NekoExplore?.restore(original.exploreSaved)||[],
       region:Object.hasOwn(CR.regions,original.region)?original.region:'CO',
       prioritizeCR:original.prioritizeCR!==false,
@@ -100,6 +147,7 @@
     }
     function clear(){
       byNumber=older=null
+      globalThis.NekoMikaTasks?.clearProgress(state)
       if(state.journal)state.journal.pins=[]
       state.history=[]
       state.sharedProgress=[]
@@ -110,5 +158,5 @@
     }
     return {state,needsImport,hasProgress,clear,episodes,replace,encode,reset(rows){state.history=rows;byNumber=older=null}}
   }
-  globalThis.NekoLibrary=Object.freeze({open,pathOK,restoreState})
+  globalThis.NekoLibrary=Object.freeze({open,pathOK,restoreState,collections,newID})
 })()

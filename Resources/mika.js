@@ -147,7 +147,7 @@
   }
   // This is the only chat inference boundary. The service allocates budget,
   // chooses the provider and handles retries. Never replay a failed turn here.
-  async function plan({call,live,status,state,message,hint,references=[],loadReferences,followUp=false,clueFollowUp=false,privateContext=false}){
+  async function plan({call,live,status,state,message,hint,references=[],loadReferences,followUp=false,clueFollowUp=false,privateContext=false,agent=false,prior}){
     const enabled=()=>live()&&state.assistantAI&&state.assistantCloud!==false
     const failed=code=>({routing:{status:'dialogue',cloud:code},error:cloudMessage(code)})
     if(!enabled())return {routing:{status:'disabled'}}
@@ -178,6 +178,12 @@
     }
     const input={mode:'dialogue',provider:'mika',hint,question:redacted?'':message,
       evidence:redacted?[]:evidence(references)}
+    // Clue matching, factual lookups and ratings already have dedicated paths.
+    // Omit the proposal schema and prior task for these turns.
+    if(agent&&!redacted&&!['identify','discover','facts','ratings'].includes(hint)){
+      input.agent=1
+      if(prior&&globalThis.NekoMikaGoals?.actions.includes(prior)&&prior!=='edit')input.prior=prior
+    }
     status(uiText('Entendiendo tu pregunta…'))
     try{
       const r=JSON.parse(await call('secondOpinion',JSON.stringify(input)))
@@ -191,7 +197,8 @@
       const routing={status:'dialogue',intent:r.intent,redacted}
       credit(routing,r)
       const query=['facts','ratings','recommend','search'].includes(r.intent)?r.query:''
-      return {routing,inference:{intent:r.intent},query,reply:r.line.trim(),guesses:titles}
+      const proposal=input.agent&&r.agent===1?{agent:1,goal:r.goal}:null
+      return {routing,inference:{intent:r.intent},query,reply:r.line.trim(),guesses:titles,...proposal}
     }catch{return failed('failed')}
   }
   // Only public information from the selection can be submitted. Private
@@ -262,9 +269,45 @@
       routing.tokensOut=r.tokensOut
     }
   }
-  // The public episode number is only used to fetch a verified synopsis.
-  // Neither the user's request nor a history record enters the model payload.
-  async function recap({reference,message,call,live,status,state,pack}){
+  // Only a verified episode summary and an optional public question can reach
+  // inference. Progress, the episode number and the active player remain local.
+  async function episode({call,live,status,state},item,through,question='',strict=false){
+    // The query involves several waits. The profile may revoke permission
+    // or lose the consecutive run while the edition is being identified.
+    const canRecap=()=>{
+      if(!live()||!state.assistantAI||state.assistantCloud===false||state.ratingsOnline===false||state.remember===false)return false
+      const complete=h=>h.completed===true||h.duration>0&&!h.restart&&
+        h.seconds>=(strict?Math.max(h.duration-12,h.duration*.98):Math.max(h.duration-12,h.duration*.85))
+      const watched=new Set(list(state.history).filter(h=>h.slug===item.slug&&(h.source||'jk')===(item.source||'jk')&&
+        (!h.year||!item.year||String(h.year)===String(item.year))&&(!h.title||folded(h.title)===folded(item.title))&&
+        complete(h)).map(h=>Number(h.number)))
+      for(let n=1;n<=through;n++)if(!watched.has(n))return false
+      return true
+    }
+    if(!canRecap())return
+    try{
+      status(uiText('Comprobando la edición y el último episodio visto…'),'search')
+      const ids=JSON.parse(await call('secondOpinion','providers'))
+      if(!canRecap()||!list(ids).some(p=>providers.includes(p)))return
+      const result=JSON.parse(await call('knowledge',JSON.stringify({op:'facts',metric:'year',format:'series',names:[item.title],origin:'all'})))
+      const editions=list(result?.matches?.[0]).filter(doc=>doc?.exact&&doc.sources>=2&&!doc.conflict&&!doc.multiSegment&&
+          Number.isInteger(doc.idMal)&&doc.idMal>0&&doc.idMal<=9999999&&(!item.year||Number(item.year)===doc.year)&&
+          (!doc.episodes||through<=doc.episodes)&&T.format(doc)==='series'&&NekoPlatforms.safe(doc))
+      if(!canRecap()||new Set(editions.map(d=>d.idMal)).size!==1)return
+      status(uiText('Resumiendo solo el episodio ')+through+'…')
+      const raw=JSON.stringify({mode:'recap',mal:editions[0].idMal,number:through,...(question?{question}:{})})
+      const reply=await call('secondOpinion',raw).then(JSON.parse).catch(()=>null)
+      if(!canRecap())return
+      if(!accepted(reply)||reply.line.length>210||!safe(T.modelProse(reply.line),225)){
+        return {routing:{status:'episode',cloud:failure(reply)}}
+      }
+      const routing={status:'episode'}
+      credit(routing,reply)
+      return {answer:reply.line,routing}
+    }catch{}
+  }
+  async function recap(options){
+    const {reference,message,live,pack}=options
     const {through,following}=reference.recap
     if(!Number.isInteger(through)||through<1||through>20000||!publicItem(reference)||!live()||
         !safe(reference.title,180)||T.format(reference)!=='series')return
@@ -274,41 +317,36 @@
       uiText('Tu último episodio completo de «')+item.title+uiText('» es el ')+through+'.'
     const turn={question:message,answer:resume,items:[{item,reason:uiText('Visto hasta el episodio ')+through}],
       layout:'focus',plan:{intent:'continue'},route:'recap',engine:'catalog',orchestrated:false}
-    // The query involves several waits. The profile may revoke permission
-    // or lose the consecutive run while the edition is being identified.
-    const canRecap=()=>{
-      if(!live()||!state.assistantAI||state.assistantCloud===false||state.ratingsOnline===false||state.remember===false)return false
-      const watched=new Set(list(state.history).filter(h=>h.slug===item.slug&&(h.source||'jk')===(item.source||'jk')&&
-        (!h.year||!item.year||String(h.year)===String(item.year))&&(!h.title||folded(h.title)===folded(item.title))&&
-        (h.completed===true||h.duration>0&&!h.restart&&h.seconds>=Math.max(h.duration-12,h.duration*.85))).map(h=>Number(h.number)))
-      for(let n=1;n<=through;n++)if(!watched.has(n))return false
-      return true
-    }
-    if(!canRecap())return turn
-    try{
-      status(uiText('Comprobando la edición y el último episodio visto…'),'search')
-      const ids=JSON.parse(await call('secondOpinion','providers'))
-      if(!canRecap()||!list(ids).some(p=>providers.includes(p)))return turn
-      const result=JSON.parse(await call('knowledge',JSON.stringify({op:'facts',metric:'year',format:'series',names:[item.title],origin:'all'})))
-      const editions=list(result?.matches?.[0]).filter(doc=>doc?.exact&&doc.sources>=2&&!doc.conflict&&!doc.multiSegment&&
-          Number.isInteger(doc.idMal)&&doc.idMal>0&&doc.idMal<=9999999&&(!item.year||Number(item.year)===doc.year)&&
-          (!doc.episodes||through<=doc.episodes)&&T.format(doc)==='series'&&NekoPlatforms.safe(doc))
-      if(!canRecap()||new Set(editions.map(d=>d.idMal)).size!==1)return turn
-      status(uiText('Resumiendo solo el episodio ')+through+'…')
-      const raw=JSON.stringify({mode:'recap',mal:editions[0].idMal,number:through})
-      const reply=await call('secondOpinion',raw).then(JSON.parse).catch(()=>null)
-      if(!canRecap())return turn
-      if(!accepted(reply)||reply.line.length>210||!safe(T.modelProse(reply.line),225)){
-        turn.routing={status:'episode',cloud:failure(reply)}
-        return turn
-      }
-      turn.routing={status:'episode'}
-      credit(turn.routing,reply)
+    const result=await episode(options,item,through)
+    if(result?.routing)turn.routing=result.routing
+    if(result?.answer){
       turn.orchestrated=true
       turn.engine='online'
-      turn.answer=reply.line+' '+resume
-    }catch{}
+      turn.answer=result.answer+' '+resume
+    }
     return turn
   }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
+  // A replay must never use later progress. Only the chapter immediately
+  // before the current one qualifies, and all earlier chapters must be complete.
+  async function scene({reference,current,message='',call,live,state,status=()=>{}}){
+    const through=Number.isSafeInteger(current)&&current>1&&current<=20000?current-1:0
+    const unavailable=code=>({through,routing:{status:'episode',cloud:code},
+      error:!code||code==='unsupported'?(globalThis.NekoLocale?.english?
+        'I need a verified summary of the previous episode to answer without spoilers.':
+        'Necesito un resumen verificado del episodio anterior para responder sin spoilers.'):cloudMessage(code)})
+    if(!live())return unavailable('cancelled')
+    if(!through||!reference?.slug||!publicItem(reference)||T.format(reference)!=='series'||
+       safe(reference.title,180)!==reference.title||!policy.publicText(reference.title))return unavailable('unsupported')
+    if(typeof message!=='string'||message&&safe(message,420)!==message)return unavailable('invalid')
+    if(message){
+      const blocked=policy.block(message)
+      if(blocked)return unavailable(blocked)
+      if(policy.personal(message)||!policy.publicText(message)||choiceReason(message))return unavailable('unsafe')
+    }
+    const result=await episode({call,live,status,state},reference,through,message,true)
+    if(!live())return unavailable('cancelled')
+    if(!result?.answer)return unavailable(result?.routing?.cloud||'unsupported')
+    return {...result,through}
+  }
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,scene,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
 })()

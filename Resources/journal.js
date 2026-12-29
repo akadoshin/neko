@@ -6,7 +6,7 @@
   const id=r=>(r.source||'jk')+'/'+r.slug
   const clean=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
   const text=(s,n=180)=>typeof s==='string'?s.slice(0,n).trim():''
-  const safe=r=>r&&typeof r.slug==='string'&&/[a-z0-9]/i.test(r.slug)&&/^(jk|tio|av|yt)$/.test(r.source||'jk')&&/^[\w.-]{1,290}$/.test(r.slug)&&!!text(r.title)&&!r.isAdult&&!r.adult
+  const safe=r=>r&&typeof r.slug==='string'&&/[a-z0-9]/i.test(r.slug)&&/^(jk|tio|av|yt)$/.test(r.source||'jk')&&/^[\w.-]{1,290}$/.test(r.slug)&&!!text(r.title)&&!r.isAdult&&!r.adult&&globalThis.NekoTaste?.allowed?.(r)!==false
   const stamp=t=>Number.isFinite(t)&&t>0&&t<=Date.now()+3600000?t:0
   const seconds=n=>Number.isFinite(n)&&n>=0&&n<86400?n:0
   const two=n=>String(Math.floor(n)).padStart(2,'0')
@@ -78,7 +78,10 @@
   function snapshot(state,remember){
     const valid=row=>safe(row)&&remember(row)
     const serialize=rows=>list(rows).filter(safe).map(reduced)
-    return {format:'neko-journal-1',date:Date.now(),saved:serialize(state.saved),history:serialize(state.history.filter(valid)),likes:serialize(state.likes),
+    const saved=serialize(state.saved)
+    return {format:'neko-journal-1',date:Date.now(),saved,
+      ...(state.collections?.length?{collections:NekoLibrary.collections.restore(state.collections,saved,true)}:{}),
+      history:serialize(state.history.filter(valid)),likes:serialize(state.likes),
       dislikes:serialize(state.dislikes),genres:state.genres,avoidGenres:state.avoidGenres,pins:restore(state.journal).pins.filter(p=>valid(p.row))}
   }
   function merge(state,input,remember){
@@ -93,7 +96,25 @@
     }
     const collect=k=>list(input[k]).slice(0,10000).filter(safe).map(reduced)
     const next={...state}
-    next.saved=combine(state.saved,collect('saved'),id)
+    const incoming=collect('saved')
+    next.saved=combine(state.saved,incoming,id)
+    if(input.collections!==undefined){
+      if(!Array.isArray(input.collections))throw Error(uiText('Archivo de perfil incorrecto.'))
+      const groups=NekoLibrary.collections
+      const overflow=()=>Error(globalThis.NekoLocale?.english?
+        'Importing this file would exceed the personal list limit.':
+        'Importar este archivo superaría el límite de listas personales.')
+      if(input.collections.length>groups.limit)throw overflow()
+      // Only bind IDs present in this file. An imported name may never
+      // attach itself to an unrelated, device-only title.
+      const byID=new Map(list(state.collections).map(row=>[row.id,row]))
+      for(const row of groups.restore(input.collections,incoming,true)){
+        const current=byID.get(row.id)
+        byID.set(row.id,current?{...current,keys:[...new Set([...current.keys,...row.keys])]}:row)
+      }
+      if(byID.size>groups.limit)throw overflow()
+      next.collections=groups.restore([...byID.values()],next.saved)
+    }
     const choice=new Set([...state.likes,...state.dislikes].map(id))
     for(const key of ['likes','dislikes'])next[key]=combine(state[key],collect(key).filter(r=>!choice.has(id(r))),id).slice(0,200)
     const taken=new Set([...state.genres,...state.avoidGenres])
@@ -496,6 +517,7 @@
             if(part)subtitle.append(el('span','',' · '+part))
             subtitle.title=subtitle.textContent
             head.querySelector('h2').append(subtitle)
+            api.agent?.scene(body,row,d)
             sceneEditor(body,d,row,instant,length)
             if(!NekoCinema.solo(NekoCinema.format(row)))introEditor(body,d,row,instant,length,()=>update(time()))
           }

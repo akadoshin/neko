@@ -6,6 +6,19 @@ Each eligible chat message goes to Neko’s managed service. OpenAI or Anthropic
 
 Mika uses the selected app language for new replies. The original question is retained in the conversation. Local searches resolve English and Spanish filters to the same catalog values. The local title index covers exact names and aliases, even when the network is unavailable. Titles, third-party summaries and past messages keep their original wording.
 
+## Viewing plans and tasks
+
+Open Mika and choose **Plan tonight**. In an existing chat, use **Plan**. A title's expanded Mika analysis has a shortcut for that edition. A plan started from filtered Explore results can use the current results as a source. The Home hint returns to one draft at a time. **Plans and tasks** controls this feature for the current profile.
+
+1. **Interpret a request.** Eligible online chat still requires a managed response. Public dialogue can negotiate a versioned goal proposal with the service. An older service can return an ordinary dialogue response. Private requests use a redacted hint. Local unit parsing and optional Apple Intelligence resolve private constraints. The model cannot supply a media address, choose a recipient or authorize a write.
+2. **Compare candidates.** Apply exclusions, reservations, format and source locally. Rank a bounded shortlist using the existing taste engine. Before enabling Start, resolve the edition and actual episode pages. Measured progress takes precedence over catalog estimates. A missing duration, expired deadline or ambiguous checkpoint blocks the start. A time change leaves global autoplay alone.
+3. **Review and play.** One preview shows the starting position, planned episodes and approximate finish. The player rechecks the remaining budget with measured durations. The next episode must be part of the active plan. The room host retains control. A joint plan uses shared choices, explicit public proposals and consented shared checkpoints. Choose a starting episode if there is no common checkpoint.
+4. **Ask about a scene.** Use Mika inside Scenes and subtitles. Questions can use the verified synopsis of the previous completed episode. Unverifiable answers are withheld. The player never sends local subtitle files. A recap after a break is offered on Home only when there is a contiguous viewing record and online analysis is enabled.
+5. **Delegate a task.** Collections open in the list editor. Shared additions and invitations require a recipient review. Travel drafts check the current network, duplicate jobs and download eligibility. Confirm the files in Downloads. An unresolved native confirmation stops the batch. The destination device must review a handoff before playback.
+6. **Manage memory.** Use Adjust and save → My tasks to review, pause, edit or remove instructions. Weekly sessions, release or completion notices, private reservations and explicit taste preferences use catalog refreshes. Wi-Fi tasks stay on their originating device. Handoffs expire after two hours. No recurring paid model requests are scheduled by reminders.
+
+The renderer uses Neko components and local metadata. Session drafts are short-lived, excluded from saved conversations and scoped to a profile. Shared actions use the existing social and room confirmation paths. The server must support the episode contract for scene questions. See [the managed service](Deploy/Mika.md) for deployment details.
+
 ## Online analysis and privacy
 
 No registration or personal API key is required. New profiles enable **Chat and online analysis** by default. Select **Catalog only** in the chat notice or change **My profile → Mika and my privacy → Chat and online analysis** at any time. Existing opt-outs remain in force until you explicitly enable chat. The catalog remains available. To disable local AI features as well, turn off **Use AI in Mika**.
@@ -138,6 +151,8 @@ Explanations distinguish genres chosen in the profile from interests suggested b
 - **Testing.** Tests submit questions through the actual form. Only linked scenarios keep the conversation thread. Test oracles live outside production resources and run after the answer arrives. Testing at two sizes exposes issues caused by real data. An additional matrix exercises long text, extreme widths, different item counts and interactive controls.
 
 ## Verification limits
+
+Run `node --test Tests/MikaAgent.test.cjs Tests/MikaWatch.test.cjs Tests/MikaTasks.test.cjs` for local constraints, time budgets and task isolation. `Tests/MikaAgentUI.cjs` and `Tests/MikaTaskUI.cjs` use Playwright WebKit with offline catalog fixtures. They check navigation and layouts, independently of model quality. On a supported Mac, retain the output of `Tests/MikaApple.command` for `node Tests/MikaAppleComparison.cjs <log>`. The first test reports raw device-model misses. The second compares the same inputs with and without those model outputs.
 
 The index is a snapshot. Online ratings, available titles and model responses may change. The new test suite uses a profile with sports and romance preferences, a horror exclusion, three saved titles and two in progress. Regression tests also cover other profiles and AI turned off. Test history, detailed logs and screenshots never serve as training inputs.
 

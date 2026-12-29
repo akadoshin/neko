@@ -71,6 +71,11 @@ private final class DownloadsPanel:NSPanel {
             store.onChange={ [weak self,weak store] in
                 if self?.shelf===store {self?.sync()}
             }
+            store.onJobsChange={ [weak self,weak store] in
+                guard let self,let store,self.shelf===store,let browser=self.browser,
+                      browser.libraryProfile==store.profile else{return}
+                browser.offlineEvent(["kind":"jobs","jobs":store.jobIndex])
+            }
             shelf=store
             shelves[id]=store
             store.prioritizePlayback(playbackBusy || limitedNetwork)
@@ -87,7 +92,7 @@ private final class DownloadsPanel:NSPanel {
         reportCleanup()
         guard let b=browser,let shelf,b.libraryProfile==shelf.profile else{return}
         name=b.libraryName
-        b.offlineEvent(["kind":"index","items":shelf.clips.map(\.index),"prefer":shelf.preferLocal,"hasProgress":shelf.clips.contains{$0.seconds>0}])
+        b.offlineEvent(["kind":"index","items":shelf.clips.map(\.index),"jobs":shelf.jobIndex,"prefer":shelf.preferLocal,"hasProgress":shelf.clips.contains{$0.seconds>0}])
     }
     private func receive(_ event:String,_ data:Any?){
         guard let b=browser else{return}

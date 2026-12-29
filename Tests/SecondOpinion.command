@@ -31,6 +31,8 @@ extension SecondOpinion {
             ["title":"Una serie","summary":"Una historia de viajes en el tiempo y mi historial.","type":"serie","genres":["Drama"]],
             ["title":"Una serie","summary":"Una historia de viajes de dos amigos por el mundo.","type":"serie","genres":["My account"]],
             ["mode":"recap","mal":1,"number":1],
+            ["mode":"recap","mal":1,"number":1,"question":"Who arrived?"],
+            inputs[2].merging(["question":"Who arrived?"]){_,x in x},
             samplePublisher.merging(["provider":"https://texto.test"]){_,x in x},
             samplePublisher.merging(["profile":"abc"]){_,x in x},
             samplePublisher.merging(["question":"clave neko1-abcde oculta"]){_,x in x},
@@ -40,6 +42,13 @@ extension SecondOpinion {
         ]
         for sample in rejected {
             let result=try? await prepare(encode(sample),allowRecap:false)
+            precondition(result==nil)
+        }
+        // Invalid scene requests must fail before any public lookup.
+        for change:Object in [["question":"Mi perfil"],["question":true],["question":""],
+                              ["question":"https://example.test"],["number":true],["subtitles":"text"]] {
+            let command:Object=["mode":"recap","mal":1,"number":1]
+            let result=try? await prepare(encode(command.merging(change){_,x in x}),allowRecap:true)
             precondition(result==nil)
         }
         let key=AccountKey(), other=AccountKey()
@@ -100,6 +109,8 @@ extension SecondOpinion {
             precondition(cacheKey(turn,profile:"test") == nil)
             let wire = try JSONSerialization.jsonObject(with:turn.1) as! Object
             var expected = input
+            expected.removeValue(forKey:"agent")
+            expected.removeValue(forKey:"prior")
             if NekoLanguage.isEnglish { expected["language"] = "en" }
             precondition(NSDictionary(dictionary:wire).isEqual(to:expected))
             return turn.0
@@ -120,6 +131,34 @@ extension SecondOpinion {
         precondition((try? receive(reason.0,[:])) == nil)
         let turn = try await prepareTurn([:])
         _ = try receive(turn,[:])
+        precondition(turn.goalVersion == nil)
+        let v1 = try await prepareTurn(["agent":1, "prior":"watch"])
+        precondition(v1.goalVersion == "1/watch")
+        let legacy = try receive(v1,[:])
+        precondition(legacy["agent"] == nil && legacy["goal"] == nil)
+        let goal:Object = ["action":"watch","audience":"pair","minutes":45,"deadlineHHMM":"22:00",
+                           "format":"","include":["Comedia"],"exclude":["Drama"],"keywords":"",
+                           "source":"","rule":"","weekday":0,"ordinal":0,"another":true]
+        let plan:Object = ["intent":"recommend","titles":[],"agent":1,"goal":goal]
+        let proposal = try receive(v1,plan)
+        precondition(NSDictionary(dictionary:proposal["goal"] as! Object).isEqual(to:goal))
+        precondition((try? receive(turn,plan)) == nil)
+        for change:Object in [["agent":true],["agent":2],["titles":["Una propuesta"]],["query":"Terror"]] {
+            precondition((try? receive(v1,plan.merging(change){_,new in new})) == nil)
+        }
+        for change:Object in [["minutes":true],["minutes":1441],["ordinal":-1],["weekday":8],
+            ["another":1],["action":"open"],["recipient":"name"],["deadlineHHMM":"09:60"],
+            ["keywords":"open https://example.test"],["keywords":"mi perfil"],["keywords":secret],
+            ["exclude":["Comedia"]],["include":["Mystery"]]] {
+            var invalid = plan
+            invalid["goal"] = goal.merging(change){_,new in new}
+            precondition((try? receive(v1,invalid)) == nil)
+        }
+        for edit:Object in [["agent":true],["prior":"watch"],["agent":1,"prior":"secret"],
+                            ["agent":1,"hint":"saved","question":"","evidence":[]]] {
+            let invalid = try? await prepareTurn(edit)
+            precondition(invalid == nil)
+        }
         for question in [
             "Una niña que recibe un correo de una amiga muerta", "¿Quién es el personaje clave?",
             "¿Alguna serie con buena dirección?", "¿Cuántos capítulos tiene D.Gray-man?"

@@ -14,7 +14,7 @@
 }
 #main .billboard .stage {height:100%}
 #main .billboard .slide {align-items:flex-end;padding:var(--top) var(--side) 48px}
-#main .billboard:not(:has(.slide-controls)) .slide {padding-bottom:16px}
+#main .billboard:not(:has(.slide-controls:not([hidden]))) .slide {padding-bottom:16px}
 #main .billboard .hero-art .scene {inset:0 0 16%;mask-image:none}
 #main .billboard .hero-art:has(.nh-upright) .scene {inset:0}
 #main .billboard .hero-art .scene .nh-upright {
@@ -47,12 +47,29 @@
 #main .billboard .hero-copy .action {min-width:0;gap:7px;font-size:15px;padding:0 10px}
 #main .billboard .hero-copy .action span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #main .billboard .hero-copy .action.white {flex:1 1 0}
+#main .billboard .hero-copy .action.white span {white-space:normal;line-height:1.1;text-align:center;text-wrap:balance}
 #main .billboard .hero-copy .action.dark {flex:0 1 auto;min-width:var(--h)}
-#main .billboard .nh-personal .action.dark {padding:0;width:var(--h)}
-#main .billboard .nh-personal .action.dark span {display:none}
+#main .billboard .hero-copy .action.nc-save {flex:0 0 auto}
+#main .billboard .hero-copy .action.nc-save .glyph-down {display:none}
+@media(max-width:440px) {
+  #main .billboard .hero-copy .actions .action {padding-inline:8px;gap:5px;font-size:14px}
+  #main .billboard .hero-copy .actions .action.dark .glyph {display:none}
+}
+@media(max-width:374px) {
+  #main .billboard .hero-copy .actions .nc-save {padding:0;width:var(--h)}
+  #main .billboard .hero-copy .actions .nc-save span {display:none}
+  #main .billboard .hero-copy .actions .action.dark .glyph {display:block}
+}
+@media(max-width:344px) {
+  #main .billboard .hero-copy .actions .action.dark .glyph {display:none}
+}
 #main .billboard .hero-copy .actions .glyph {width:22px;height:22px}
 #main .billboard .hero-copy .white .glyph {width:24px;height:24px}
-#main .billboard .hero-copy .nh-feedback,.billboard .nh-personal .actions .save {background:#fff1}
+#main .billboard .slide-controls .nh-ratings:not(:empty) {display:flex;order:2;margin-left:auto}
+#main .billboard .nh-ratings .nh-feedback {width:44px;height:44px;border:none;background:none;color:var(--paper)}
+#main .billboard .nh-ratings .nh-feedback:active {color:var(--accent);transform:scale(.92)}
+#main .billboard .slide-controls .positions {min-width:0}
+#main .billboard .slide-controls .positions .nh-preview {min-width:0}
 #main .billboard .hero-copy .actions .save.added {background:var(--paper);color:var(--bg)}
 
 /* Animated progress and pause use the timer from the shared implementation. */
@@ -180,11 +197,24 @@
 }
 #main .catalog:not(.favorites) .section-heading h1 {font-size:clamp(26px,7.4vw,33px);gap:7px;min-width:0}
 #main .discovery .section-heading .ne-count {font-size:12px;gap:6px}
-#main .discovery .ne-quick {gap:0}
-#main .discovery .ne-quick button {height:44px;min-width:44px}
-#main .discovery .ne-quick .glyph {width:21px;height:21px}
+#main .discovery .section-heading .ne-toggle {
+  margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:44px;padding:0 12px;font-size:14px;white-space:nowrap
+}
+#main .discovery .section-heading .ne-toggle span {display:inline;color:inherit;font:inherit}
+#main .discovery .section-heading .ne-toggle .glyph {height:18px;width:18px}
+#main .discovery .ne-quick .ne-pick span {display:inline}
+#main .discovery .ne-quick {margin:4px 0 0;gap:4px;justify-content:space-between;flex-wrap:wrap}
+#main .discovery .ne-quick button {height:44px;width:auto;min-width:44px;padding-inline:4px;gap:6px;font-size:14px}
+#main .discovery .ne-quick .glyph {width:19px;height:19px}
+#main .discovery .ne-erase {width:44px;height:44px}
+#main .discovery .ne-erase+.ne-interpret {margin-left:1px}
+#main .discovery .ne-query {padding-right:0}
+#main .discovery .ne-panel .ne-mode {height:44px;font-size:14px}
+#main .discovery .ne-modes {gap:20px;margin:0 0 5px}
+#main .discovery .ne .ne-subhead {min-height:44px}
 #main .discovery .ne-line {gap:8px}
-#main .discovery .ne-line .ne-form,#main .discovery .ne-line .ne-toggle {height:48px}
+#main .discovery .ne-line .ne-form {height:48px}
 #main .discovery .ne-go {width:44px}
 #main .discovery .ne-interpret {height:44px;min-width:44px;padding:0 8px;margin:0 2px 0 5px}
 #main .discovery .ne-query,#main .discovery .ne-pair input {font-size:16px}
@@ -206,7 +236,6 @@
 #main .ne .ne-editor {grid-template-columns:minmax(0,1fr);gap:16px;padding:13px}
 #main .ne .ne-fields {min-width:0;gap:13px 8px}
 #main .ne .ne-facets {padding:0 0 12px;border-right:0;border-bottom:1px solid var(--ne-line)}
-#main .ne .ne-hint {font-size:12px;gap:4px 10px}
 #main .ne .ne-topics summary {min-height:44px}
 #main .ne .ne-subhead,#main .ne .ne-topics summary {gap:6px}
 #main .ne .ne-topics summary strong,#main .ne .ne-subhead strong {font-size:18px}
@@ -237,6 +266,8 @@
 #main .ne .ne-preview {flex:1;margin:0;min-width:0;overflow-wrap:anywhere;font-size:13px}
 #main .ne .ne-preview.error {flex-basis:100%;order:-1}
 #main .ne .ne-apply {padding-inline:13px}
+#main .ne .ne-extra {height:44px;padding-inline:6px;gap:4px;font-size:13px;font-weight:650;color:var(--accent)}
+#main .ne .ne-extra[aria-expanded=true] .glyph {transform:rotate(180deg)}
 #main .ne .ne-actions {gap:4px}
 #main .ne .ne-actions button {padding-inline:6px}
 #main .catalog .status {min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -330,6 +361,13 @@
 #main .favorites .nf-downloads+.nf-downloads {margin-left:4px}
 #main .favorites .nf-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 #main .favorites .nf-switch {grid-column:1/-1}
+@media(max-width:500px){
+  #main .favorites .nf-tools .nf-switch {padding:0;gap:1px;mask-image:none;justify-content:space-between}
+  #main .favorites .nf-tools .nf-switch button {padding:0 4px;justify-content:center;flex:auto;gap:4px}
+}
+@media(max-width:414px){
+  #main .favorites .nf-switch button .glyph {display:none}
+}
 #main .favorites .nf-switch button {min-height:44px;flex:none;white-space:nowrap;font-size:13px}
 #main .favorites .nf-search {width:100%;min-width:0;height:46px;padding:0 10px}
 #main .favorites .nf-search input {font-size:16px;height:44px}
@@ -446,12 +484,13 @@
     background:linear-gradient(90deg,#101013 3%,#101013c9 38%,transparent 72%),
       linear-gradient(0deg,var(--bg),transparent 30%),linear-gradient(180deg,#09091087,transparent 35%)
   }
-  #main .billboard .hero-copy {width:clamp(363px,55vw,520px)}
+  #main .billboard .hero-copy {width:min(100%,clamp(396px,55vw,520px))}
   #main .billboard .hero-title .title-letters {font-size:clamp(34px,6vw,47px)}
   #main .billboard .hero-title.long .title-letters {font-size:30px}
   #main .billboard .hero-title.extra .title-letters {font-size:24px;-webkit-line-clamp:2}
   #main .billboard .hero-copy .actions {margin-top:10px;--h:44px}
-  #main .billboard .slide-controls {width:clamp(363px,55vw,520px)}
+  #main .billboard .hero-copy .actions .action {padding-inline:8px;gap:5px;font-size:14px}
+  #main .billboard .slide-controls {width:min(calc(100% - 2 * var(--side)),clamp(396px,55vw,520px))}
   #main .billboard .hero-title,#main .billboard .credit {margin-bottom:5px}
   #main .tile .nh-quick {width:min(465px,calc(100vw - var(--side) * 2))}
   #main .tile .nh-quick .tile-actions {display:flex;gap:4px}
@@ -463,14 +502,18 @@
   #main .nk-ranking .nk-feature {grid-template-columns:33% 64%;height:202px}
   #main .nk-ranking .nk-tools {gap:4px}
   #main .releases .nl-sheet {grid-template-columns:77px minmax(0,1fr);gap:5px 11px}
-  #main .discovery .ne-quick .ne-pick span {display:none}
   #main .ne .ne-editor {grid-template-columns:minmax(0,1fr)}
   #main .ne .ne-facets {padding:0 0 12px;border-right:0;border-bottom:1px solid var(--ne-line)}
 }
 
-@media (max-width:440px) {
-  #main .discovery .section-heading:has(.ne-count:not([hidden])) .ne-quick {width:100%;justify-content:space-between}
-  #main .discovery .section-heading:has(.ne-count:not([hidden])) .ne-pick span {display:block}
+@media(max-width:408px) {
+  #main .discovery .section-heading:has(.ne-count:not([hidden])) h1>.glyph,
+  #main .discovery .section-heading .ne-count::before {display:none}
+  #main .discovery .section-heading .ne-toggle {font-size:13px;padding-inline:9px}
+  #main .discovery .ne-quick button {gap:4px;font-size:13px;padding-inline:2px}
+}
+@media(min-width:570px) {
+  #main .discovery .ne-quick {gap:18px;justify-content:flex-start}
 }
 @media (min-width:766px) {
   #main .nk-ranking .nk-start span {display:inline;overflow:hidden;text-overflow:ellipsis}
@@ -519,6 +562,35 @@ dialog.nj .nj-input output {font-size:20px}
   #main .favorites .nf-byline:has(>span) b {max-width:100%}
   #main .favorites .nf-byline:has(>span) >span {text-align:right}
   #main .favorites .nf-byline:has(>span) >span:before {display:none}
-  #main .favorites .nf-byline:has(>span) .nf-downloads {margin:0;justify-content:center}
   #main .favorites .nf-byline:not(:has(>span)) b {flex:1;max-width:none;min-width:0}
+}
+
+#main .favorites .nf-search .nf-clear {width:44px;margin-right:-10px}
+@media(max-height:690px) {
+  #main .favorites .section-heading {min-height:86px;padding-bottom:11px;margin-bottom:9px}
+  #main .favorites .nf-books {font-size:5px}
+  #main .favorites .nc-commands,#main .favorites .nc-group {margin-bottom:9px}
+  #main .favorites>.status>svg {display:none}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-height:460px) {
+  #main .favorites .section-heading {
+    min-height:56px;flex-direction:row;align-items:center;gap:18px;
+    margin-bottom:6px;padding-bottom:6px
+  }
+  #main .favorites .section-heading h1 {order:-1;font-size:30px;flex:none}
+  #main .favorites .section-heading .nf-byline {width:auto;min-width:0;display:flex;gap:6px;max-width:calc(100% - 235px)}
+  #main .favorites .section-heading .nf-byline b {min-width:0}
+  #main .favorites .section-heading .nf-byline span {flex:none}
+  #main .favorites .nf-books {font-size:4.2px}
+  #main .favorites .nc-commands {
+    display:grid;grid-template-columns:1fr 1.35fr 1.1fr 1fr;gap:6px;margin-bottom:6px
+  }
+  #main .favorites .nc-commands button {
+    font-size:13px;gap:4px;min-height:44px;padding:0 3px;margin:0;
+    overflow-wrap:anywhere;white-space:normal;justify-content:center
+  }
+  #main .favorites .nc-commands .glyph-duo {width:24px;height:24px}
+  #main .favorites .nc-group {margin-bottom:3px}
+  #main .favorites>.status {padding-block:6px 16px;gap:4px 14px}
+  #main .favorites>.status p {font-size:13px}
 }

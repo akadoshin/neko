@@ -188,8 +188,8 @@
     importFile:[[uiText('Descargas'),uiText('Importar de Archivos')],[uiText('Abre Descargas y toca Importar de Archivos para añadir un vídeo')]],
     exportFile:[[uiText('Descargas'),uiText('Compartir copia')],[uiText('Abre el menú de puntos junto al vídeo descargado y toca Compartir copia'),uiText('En el menú de iOS puedes elegir Guardar en Archivos')]],
     downloadFolder:[[uiText('Descargas')],[uiText('Los vídeos se guardan en Descargas dentro del perfil activo'),uiText('Para crear una copia fuera de Neko, comparte el vídeo y elige Guardar en Archivos')]],
-    downloads:[[uiText('Descargas')],[uiText('En Mi lista toca Descargas'),uiText('Desde allí puedes ver las copias disponibles sin conexión')]],
-    download:[[uiText('Descargar')],[uiText('Usa Descargar cuando el vídeo tenga un enlace directo compatible'),uiText('La copia aparecerá en Descargas en este perfil')]],
+    downloads:[[uiText('Descargas')],[en?'Tap Downloads near Mika or in My List':'Toca Descargas junto a Mika o en Mi lista',uiText('Desde allí puedes ver las copias disponibles sin conexión')]],
+    download:[[uiText('Descargar')],[en?'Tap Download on the title page or an episode, then confirm if a compatible file is available':'Toca Descargar en la ficha o en un episodio y confirma si hay un archivo compatible',uiText('La copia aparecerá en Descargas en este perfil')]],
     mini:[[uiText('Imagen dentro de imagen')],[uiText('En los vídeos compatibles, toca el control de imagen dentro de imagen del reproductor'),uiText('Para volver, toca la ventana flotante y luego el control de pantalla completa')]],
     googleCast:[['AirPlay'],[uiText('Neko para iPhone admite AirPlay en vídeos compatibles'),uiText('Google Cast no está integrado en esta versión')]],
     cast:[['AirPlay'],[uiText('En vídeos compatibles, toca AirPlay y elige tu televisor en la misma red')]],
@@ -197,7 +197,7 @@
       en?'Another profile on the same account can accept directly. For another account, share the invitation privately':'Otro perfil de la cuenta puede aceptar directamente. Si usan cuentas distintas, comparte la invitación en privado']],
     joinRoom:[[uiText('Unirme')],[en?'In Watch Together, tap Accept and watch if another profile on this account invited you':'En Ver juntos, toca Aceptar y ver juntos si te invita otro perfil de tu cuenta',
       en?'For a private code, tap Join, paste the invitation and confirm within ten minutes':'Si tienes un código privado, toca Unirme, pega la invitación y confirma antes de diez minutos']],
-    resync:[[uiText('Sincronizar')],[uiText('Entra en Ver juntos desde la barra superior'),uiText('Cuando ambos estén viendo la misma edición, toca Sincronizar')]],
+    resync:[[uiText('Sincronizar')],[en?'Open Friends, then Watch together':'Entra en Amigos y pulsa Ver juntos',uiText('Cuando ambos estén viendo la misma edición, toca Sincronizar')]],
     cancelTimer:[[uiText('Ajustes de reproducción'),uiText('Temporizador'),uiText('Desactivar')],
       [uiText('Abre los ajustes del reproductor, toca Temporizador y elige Desactivar')]],
     timer:[[uiText('Ajustes de reproducción'),uiText('Temporizador')],
@@ -205,7 +205,7 @@
        uiText('Elige 15, 30, 45 o 60 minutos, o toca Al terminar para detener la reproducción al final del vídeo')]]
   }
   const sections={appLanguage:'General',autoNext:uiText('Reproducción'),prefetch:uiText('Reproducción'),remember:uiText('Privacidad'),prioritizeCR:uiText('Catálogo'),ratingsOnline:uiText('Catálogo'),motion:'General',rotate:'General'}
-  const labels={settings:uiText('Preferencias'),profile:uiText('Mi perfil'),manage:uiText('Perfiles'),playback:uiText('Reproducción'),duo:uiText('Ver juntos')}
+  const labels={friends:en?'Friends':'Amigos',sharedLists:en?'Shared lists':'Listas compartidas',saved:uiText('Mi lista'),settings:uiText('Preferencias'),profile:uiText('Mi perfil'),manage:uiText('Perfiles'),playback:uiText('Reproducción'),duo:uiText('Ver juntos')}
   const adapted=new WeakSet()
   function resolve(message){
     const original=guide.resolve(message)
@@ -260,7 +260,7 @@
     const downloads=['importFile','exportFile','downloadFolder','downloads'].includes(row.id)
     if(duo||downloads&&typeof globalThis.nekoCommand==='function'){
       const actions=el('div','mk-guide-actions')
-      actions.append(duo?btn('ns-outline',uiText('Abrir Ver juntos'),()=>duo.click(),'duo',17):
+      actions.append(duo?btn('ns-outline',uiText('Abrir Ver juntos'),()=>context.open('rooms'),'duo',17):
         btn('ns-outline',uiText('Abrir Descargas'),()=>globalThis.nekoCommand('download'),'download',17))
       scene.append(actions)
     }

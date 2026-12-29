@@ -38,11 +38,16 @@
   }
   const filters=values=>globalThis.NekoExplore?.restore(list(values).filter(v=>!v?.title&&!v?.studio))||[]
   const privateProgress=['history','pins','intros']
+  const taskSchema=()=>globalThis.NekoMikaTasks
   const error=(code,message)=>Object.assign(new Error(message),{code})
   const invalid=()=>error('invalid',uiText('Neko no reconoce esta versión de la copia. Actualiza la app antes de sincronizar.'))
+  const collectionLimit=()=>error('limit',globalThis.NekoLocale?.english?
+    'Combining these profiles would exceed the personal list limit. Remove a list and try again.':
+    'Al combinar estos perfiles habría demasiadas listas personales. Elimina una lista y vuelve a intentarlo.')
   function capture(state){
     const journal=state.journal||{}
     const remember=state.remember!==false
+    const saved=list(state.saved).filter(safe).map(show)
     return {
       format,preferredFormat:['movie','series'].includes(state.preferredFormat)?state.preferredFormat:'any',
       autoNext:state.autoNext!==false,prioritizeCR:state.prioritizeCR!==false,
@@ -50,7 +55,10 @@
         ?{pocketCurrency:state.pocketCurrency}:{}),
       genres:genres(state.genres),avoidGenres:genres(state.avoidGenres),
       likes:list(state.likes).filter(safe).map(show),dislikes:list(state.dislikes).filter(safe).map(show),
-      saved:list(state.saved).filter(safe).map(show),exploreSaved:filters(state.exploreSaved),
+      saved,exploreSaved:filters(state.exploreSaved),
+      ...(taskSchema()&&Array.isArray(state.mikaTasks)?{mikaTasks:
+        taskSchema().project(state.mikaTasks).filter(t=>remember||t.rule!=='handoff')}:{}),
+      ...(Array.isArray(state.collections)?{collections:NekoLibrary.collections.restore(state.collections,saved,true)}:{}),
       history:remember?list(state.history).filter(watched).map(r=>progress(r,state.learning!==false)):[],
       pins:remember?list(journal.pins).filter(p=>watched(p?.row)&&duration(p.time)===p.time).map(p=>({
         row:{...show(p.row),number:number(p.row.number)},time:p.time,label:sceneName(p.label)})):[],
@@ -75,6 +83,7 @@
   function decode(value){
     if(value===null)return capture({})
     if(!value||value.format!==format||!['shows','episodes','saved','likes','dislikes','genres','avoidGenres','pins','exploreSaved'].every(k=>Array.isArray(value[k]))||
+        ('collections' in value&&(!Array.isArray(value.collections)||value.collections.length>NekoLibrary.collections.limit))||
         !value.intros||typeof value.intros!=='object'||Array.isArray(value.intros))throw invalid()
     const history=value.episodes.map(entry=>{
       if(!Array.isArray(entry)||entry.length!==12)throw invalid()
@@ -83,7 +92,12 @@
       return {...value.shows[i],number,next,prev,seconds,duration,seenAt,completed,restart,dismissed,leftAt,engaged}
     })
     const clean=capture({...value,history,remember:true,learning:true,journal:{pins:value.pins,intros:value.intros}})
+    if('mikaTasks' in value&&(!taskSchema()||!taskSchema().validTransfer(value.mikaTasks)))throw invalid()
     if(clean.history.length!==history.length||['saved','likes','dislikes','pins'].some(k=>clean[k].length!==value[k].length))throw invalid()
+    if(value.collections&&(clean.collections.length!==value.collections.length||clean.collections.some((row,i)=>{
+      const input=value.collections[i]
+      return input.id!==row.id||input.name!==row.name||!same(input.keys,row.keys)
+    })))throw invalid()
     return clean
   }
   // Deletion wins concurrent edits. A more recent backward seek reflects the viewer's
@@ -101,6 +115,19 @@
       if(value!==undefined)result.push(value)
     }
     return result
+  }
+  function combineCollections(base,local,remote,saved){
+    // An older client's missing field says nothing about additions or deletions.
+    // A new client deleting its last list explicitly writes an empty array.
+    const prior=base.collections||[],byID=new Map(prior.map(row=>[row.id,row]))
+    const combined=rows(prior,local.collections??prior,remote.collections??prior,row=>row.id,(a,b)=>{
+      const old=byID.get(a.id)
+      return {id:a.id,name:a.name===old?.name?b.name:a.name,
+        keys:rows(old?.keys||[],a.keys,b.keys,k=>k)}
+    })
+    if(combined.length>NekoLibrary.collections.limit)throw collectionLimit()
+    // Concurrent removal from My List takes precedence over a membership change.
+    return NekoLibrary.collections.restore(combined,saved)
   }
   function combine(base,local,remote,first=false){
     const out={format}
@@ -121,6 +148,15 @@
     pair('genres','avoidGenres',g=>g,64)
     pair('likes','dislikes',id,200)
     out.saved=join('saved',id)
+    if(taskSchema()&&(base.mikaTasks||local.mikaTasks||remote.mikaTasks)){
+      const prior=base.mikaTasks||[]
+      const merged=rows(prior,local.mikaTasks??prior,remote.mikaTasks??prior,row=>row.id,taskSchema().resolve)
+      if(merged.length>taskSchema().limit)throw error('limit',globalThis.NekoLocale?.english?
+        'Remove a Mika task before combining these profiles.':'Elimina un encargo de Mika antes de combinar los perfiles.')
+      out.mikaTasks=taskSchema().project(merged)
+    }
+    if(base.collections||local.collections||remote.collections)
+      out.collections=combineCollections(base,local,remote,out.saved)
     out.exploreSaved=join('exploreSaved',f=>JSON.stringify(f))
     out.history=join('history',episode,(a,b)=>stamp(a.seenAt)>=stamp(b.seenAt)?a:b).sort((a,b)=>b.seenAt-a.seenAt)
     out.pins=join('pins',pinKey)
@@ -129,10 +165,15 @@
       throw error('limit',uiText('La combinación supera el límite de escenas, aperturas o filtros guardados. Revisa tu bitácora y vuelve a intentarlo.'))
     return out
   }
-  const ordered=x=>({...capture({}),...x})
+  // Revision checks compare serialized snapshots, including optional field order.
+  const ordered=x=>({...capture({pocketCurrency:x.pocketCurrency,collections:x.collections?[]:undefined,mikaTasks:x.mikaTasks?[]:undefined}),...x})
   function transaction(state,base,remote,first){
     const local=capture(state)
-    const merged=ordered(combine(base,local,remote,first))
+    // A device with paused history cannot read or acknowledge a sent playback position.
+    // Keep the server copy untouched and omit it from this device's baseline until resume.
+    const blind=state.remember===false&&taskSchema()&&local.mikaTasks
+    const inputs=blind?{...local,mikaTasks:[...local.mikaTasks,...list(base.mikaTasks).filter(t=>t.rule==='handoff')]}:local
+    const merged=ordered(combine(base,inputs,remote,first))
     const next={...merged},anchor={...merged},original={...local}
     if(state.remember===false){
       // While history is paused, neither import nor delete it. Keep the anchor at the
@@ -142,6 +183,7 @@
         next[k]=local[k]
         anchor[k]=original[k]=base[k]
       }
+      if(blind)next.mikaTasks=anchor.mikaTasks=merged.mikaTasks.filter(t=>t.rule!=='handoff')
     }else if(state.learning===false){
       const last=new Map(remote.history.map(h=>[episode(h),h]))
       const prior=new Map(base.history.map(h=>[episode(h),h]))
@@ -179,6 +221,23 @@
     const replacement=next.pocketCurrency?{pocketCurrency:next.pocketCurrency}:{}
     for(const k of ['preferredFormat','autoNext','prioritizeCR','genres','avoidGenres'])replacement[k]=next[k]
     for(const k of ['saved','likes','dislikes'])replacement[k]=overlay(state[k],next[k],id,safe)
+    if(taskSchema()&&next.mikaTasks){
+      replacement.mikaTasks=taskSchema().apply(state,next.mikaTasks)
+      if(!replacement.mikaTasks.some(t=>t.rule==='handoff'&&t.id===state.mikaOutgoing))replacement.mikaOutgoing=''
+    }
+    if(next.collections){
+      const groups=NekoLibrary.collections
+      const hidden=new Set(state.saved.filter(row=>!safe(row)).map(groups.key))
+      const byID=new Map(next.collections.map(row=>[row.id,row]))
+      for(const row of list(state.collections)){
+        const retained=row.keys.filter(k=>hidden.has(k))
+        const update=byID.get(row.id)
+        if(!groups.transferable(row.name))byID.set(row.id,row)
+        else if(retained.length)byID.set(row.id,update?{...update,keys:[...update.keys,...retained]}:{...row,keys:retained})
+      }
+      if(byID.size>groups.limit)throw collectionLimit()
+      replacement.collections=groups.restore([...byID.values()],replacement.saved)
+    }
     replacement.exploreSaved=[...next.exploreSaved,...list(state.exploreSaved).filter(f=>f.title||f.studio)]
     if(replacement.exploreSaved.length>8)throw error('limit',uiText('No hay espacio para más filtros. Quita uno de Explorar y vuelve a intentarlo.'))
     if(state.remember!==false){
@@ -339,6 +398,10 @@
             return true
           }
           if(!info.linked){
+            if(['unlink','erase'].includes(action)&&taskSchema()&&taskSchema().clearProgress(state)){
+              await send('persist',{value:shelf.encode()})
+              api.refresh?.()
+            }
             dirty=pendingSave=checked=false
             if(action==='erase'||action==='unlink')
               notify({message:action==='erase'?uiText('Cuenta eliminada. Tu biblioteca local se conserva.'):uiText('Perfil desconectado. Tu biblioteca local se conserva.')})

@@ -14,24 +14,27 @@ async function runAll(){
   const before=shape(),initialHeight=main.scrollHeight
   const inView=async s=>{main.scrollTop+=s.getBoundingClientRect().top-125;await delay(140)}
   const xOf=(s,i)=>s.children[i].offsetLeft-s.firstElementChild.offsetLeft
+  const scrollToCard=async(s,i)=>{
+    s.scrollLeft=xOf(s,i)
+    // Scroll and intersection notifications can land in different frames.
+    const end=performance.now()+600
+    do {
+      await delay(20)
+    }while(performance.now()<end&&!q('.frame img',s.children[i]))
+    const n=s.children[i]
+    if(Math.abs(s.scrollLeft-xOf(s,i))>1.5||!n.matches('.tile')||!q('.frame img',n)){
+      throw Error('Unstable scrolling in '+i+' '+s.scrollLeft+'/'+xOf(s,i)+' '+n.outerHTML.substring(0,180))
+    }
+  }
   check('Home bounds mounted card count',count<40&&size===558,count+'/'+size)
   check('Home avoids loading distant images',!requests.some(u=>/^(recent|donghua|ovas|top)-/.test(u)),requests.length)
   const stage=async s=>{
     await inView(s)
     let max=0
     for(const i of [60,8,105,27,75]){
-      s.scrollLeft=xOf(s,i)
-      // Scroll and intersection notifications run in different frames.
-      const end=performance.now()+600
-      do {
-        await delay(20)
-      }while(performance.now()<end&&!q('.frame img',s.children[i]))
+      await scrollToCard(s,i)
       const mounted=qa('.tile',s).length
       max=Math.max(max,mounted)
-      const n=s.children[i]
-      if(Math.abs(s.scrollLeft-xOf(s,i))>1.5||!n.matches('.tile')||!q('.frame img',n)){
-        throw Error('Unstable scrolling in '+i+' '+s.scrollLeft+'/'+xOf(s,i)+' '+n.outerHTML.substring(0,180))
-      }
     }
     check('Maintain limits when jumping in '+s.parentNode.className,max<18,max)
   }
@@ -80,8 +83,7 @@ async function runAll(){
   check('Back mounts the destination immediately',!!q('.frame img',row('issue-donghua').children[75]))
   const prior=row('resumeZone')
   await inView(prior)
-  prior.scrollLeft=xOf(prior,42)
-  await delay()
+  await scrollToCard(prior,42)
   const old=prior.scrollLeft
   const remove=q('[aria-label="Quitar de Seguir viendo"]',prior.children[42])
   remove.focus({preventScroll:true})
@@ -90,6 +92,13 @@ async function runAll(){
   const fresh=row('resumeZone')
   check('Removing a distant episode preserves focus',index()===42&&q('.hit',fresh.children[42])?.dataset.slug==='history-43',index()+' '+q('.hit',fresh.children[42])?.dataset.slug)
   check('Rebuilding the row preserves scrolling',Math.abs(fresh.scrollLeft-old)<2,fresh.scrollLeft+'/'+old)
+  const undo=q('#notice.visible button')
+  check('Removing an episode offers Undo',undo?.textContent==='Deshacer',undo?.textContent)
+  undo?.click()
+  await delay(120)
+  const restored=row('resumeZone')
+  check('Undo restores the exact episode and keyboard focus',index()===42&&q('.hit',restored.children[42])?.dataset.slug==='history-42',index())
+  check('Undo preserves horizontal scroll',Math.abs(restored.scrollLeft-old)<2,restored.scrollLeft+'/'+old)
   check('No runtime errors',!errors.length,errors.join(','))
  }catch(e){lines.push('FAIL '+String(e)+' '+e.stack.split('\n')[0])}
  lines.push(await newsChecks())

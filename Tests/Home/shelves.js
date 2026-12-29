@@ -34,7 +34,7 @@ if(area==='library'){
   if(!d('.favorites'))nekoCommand('saved')
   await wait(650)
   checks.list=title().length>=8&&all('.library .nf-active').length===2
-  checks.tools=all('.nf-tools button,.nf-search input').every(hit)
+  checks.tools=all('.nf-tools button:not([hidden]),.nf-search input').every(hit)
   checks.art=all('.library .frame img').every(n=>getComputedStyle(n).objectFit==='contain')
   checks.labels=all('.library .hit').every(n=>n.getAttribute('aria-label')&&n.getAttribute('aria-description'))
   checks.duplicate=title().length===new Set(title()).size
@@ -70,7 +70,7 @@ if(area==='library'){
   key('ArrowRight')
   checks.keyboard=active()===filters('continue')&&title().length===2
   type('Náruto')
-  checks.search=title().length===1&&title()[0]==='Naruto'
+  checks.search=title().length===1&&title()[0]==='Naruto'&&hit(d('.nf-clear'))
   key('Escape')
   checks.clear=title().length===2&&!!d('.favorites')
   filters('new').click()

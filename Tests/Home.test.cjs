@@ -102,3 +102,13 @@ test('One query per batch with cancellation and late result invalidation',async(
   queue.clear()
   assert.equal(queue.read('perfil 2'),null)
 })
+
+test('A title never cites itself as evidence for a personal recommendation',()=>{
+  const seed=card('Blue Bird',['Romance','Drama'],{studio:'A'})
+  const plan=run({saved:[seed],genres:seed.genres},{home:{featured:[seed]},starters:[]})
+  assert.ok(plan.items.length)
+  const row=plan.card(plan.items[0])
+  assert.equal(row.title,seed.title)
+  assert.equal(row.affinitySeed,'')
+  assert.ok(!row.recommendationReason.includes(seed.title))
+})

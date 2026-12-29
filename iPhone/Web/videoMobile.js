@@ -56,12 +56,31 @@
     return refresh
   }
 
+  // Reuse the same playback actions, including their focus and permission
+  // checks. Keep the settings entries available in compact player layouts.
+  function attachQuickActions(player) {
+    const bar = player.querySelector('.np-top')
+    const actions = document.createElement('div')
+    actions.className = 'np-mobile-links'
+    for (const [selector, label] of [['.np-outside-duo', 'Ver juntos'], ['.np-save', 'Descargar']]) {
+      const entry = bar.querySelector(selector)
+      if (!entry || entry.hidden) continue
+      const caption = document.createElement('span')
+      caption.textContent = uiText(label)
+      entry.append(caption)
+      entry.removeAttribute('aria-keyshortcuts')
+      actions.append(entry)
+    }
+    if (actions.childElementCount) bar.querySelector('.np-details').before(actions)
+  }
+
   // Each mount gets its own AbortSignal, even when reusing the video.
   function attach(player, getMedia, showUI, signal, notice) {
     const button = player.querySelector('.np-mini')
     const pip = 'picture-in-picture'
     const panel = player.querySelector('.np-panel')
     const refreshTimer = timer(player, panel, signal)
+    attachQuickActions(player)
     const together = player.querySelector('.np-controls .np-duo')
     if (together && !together.hidden) {
       const shortcuts = document.createElement('div')
@@ -79,6 +98,13 @@
       }
       panel.querySelector('.np-panel-head').after(shortcuts)
     }
+    const tools = document.createElement('div')
+    tools.className = 'np-mobile-tools'
+    const controls = document.createElement('div')
+    controls.className = 'np-mobile-playback'
+    controls.append(panel.querySelector('.np-health'), panel.querySelector('.np-options'))
+    tools.append(...panel.querySelectorAll(':scope > :not(.np-panel-head)'))
+    panel.append(tools, controls)
     const nativeOutput = player.querySelector('.np-outputs-more')
     if (nativeOutput) {
       nativeOutput.querySelector('strong').textContent = uiText('Salida del iPhone')

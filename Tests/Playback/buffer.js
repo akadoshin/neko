@@ -222,6 +222,97 @@ async function testBuffer(){
     await ready('B')
     assert(clicks.join()==='B','Empty startup never recovered')
   })
+  await test('A verified faster copy can recover a silent startup before the generic timeout',async()=>{
+    run({A:[1080,2],B:[720,3]},{stuck:'A'})
+    await ensure(()=>media()?.dataset.host==='A','Missing the original source')
+    tick(6100)
+    assert(!clicks.length,'Normal startup interrupted')
+    tick(3200)
+    await ready('B')
+    assert(clicks.join()==='B','A dead source continued to block playback')
+  })
+  await test('Replacement frames cannot extend a silent startup forever',async()=>{
+    run({},{onlyNativeA:true,stuck:'A'})
+    await ensure(()=>media()?.dataset.host==='A','Missing the original source')
+    tick(23000)
+    const parent=q('.np-episode').contentDocument
+    const stale=media()
+    q('#video_box',parent).replaceChildren(parent.createElement('iframe'))
+    stale.dispatchEvent(new Event('error'))
+    assert(mode()==='loading','An obsolete element failed a newer stream')
+    tick(100)
+    assert(mode()==='loading','Timed out before the startup limit')
+    tick(5100)
+    assert(mode()==='error','Nested navigation restarted the deadline')
+  })
+  await test('An earlier sibling iframe cannot displace the actual player',async()=>{
+    run();await ready('A')
+    const original=media(),parent=q('.np-episode').contentDocument
+    const other=parent.createElement('iframe')
+    q('#video_box',parent).prepend(other)
+    setupMedia(other,'unrelated')
+    tick(500)
+    assert(!original.paused&&original.hasAttribute('data-neko-media')&&q('video',other.contentDocument).paused,'Unrelated media promoted')
+  })
+  await test('An interrupted seek retains the requested target despite stale decoder position',async()=>{
+    run();await ready('A')
+    const v=coldSeek(619)
+    v.currentTime=23
+    v.buffered={length:2,start:i=>i?618:0,end:i=>i?619.15:24}
+    v.dispatchEvent(new Event('progress'))
+    tick(1600)
+    fail()
+    await ready('B')
+    assert(media().currentTime===619,'Incoming bytes were mistaken for a completed seek')
+  })
+  await test('A small timestamp discontinuity is crossed only once, after a sustained freeze',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=5
+    v.buffered={length:2,start:i=>i?5.12:0,end:i=>i?9:5}
+    const writes=countWrites(v)
+    v.dispatchEvent(new Event('waiting'))
+    tick(860)
+    assert(!writes.length,'A short stall forced a seek')
+    tick(900)
+    assert(writes.length===1&&writes[0]>5.12&&writes[0]<5.16,'Missing correction inside the next range')
+    v.currentTime=5
+    tick(2200)
+    assert(writes.length===2&&!clicks.length,'Repeated a correction without new frames')
+  })
+  await test('No automatic skips through missing data, an empty next segment, or shared playback',async()=>{
+    run();await ready('A')
+    const v=media()
+    v.currentTime=5
+    const writes=countWrites(v)
+    v.dispatchEvent(new Event('waiting'))
+    for(const [start,end] of [[5.8,13],[5.12,5.2],[5,9]]){
+      v.buffered={length:2,start:i=>i?start:0,end:i=>i?end:5}
+      tick(1800)
+    }
+    document.body.classList.add('neko-duo')
+    try{
+      v.buffered={length:2,start:i=>i?5.12:0,end:i=>i?13:5}
+      tick(300)
+      assert(!writes.length&&!clicks.length,'Skipped unverified content or changed the room timeline')
+    }finally{document.body.classList.remove('neko-duo')}
+  })
+  await test('Resumed motion clears stale waits at HAVE_CURRENT_DATA and late waits respect pause',async()=>{
+    run();await ready('A')
+    const v=media()
+    const stalled=()=>q('.np-player').classList.contains('np-wait')
+    v.readyState=2
+    v.dispatchEvent(new Event('waiting'))
+    await ensure(stalled,'Missing waiting state')
+    v.currentTime=.04;v.dispatchEvent(new Event('timeupdate'))
+    assert(stalled(),'A single frame cleared a real stall')
+    v.currentTime=.27;v.dispatchEvent(new Event('timeupdate'))
+    assert(!stalled(),'The loading indicator covered moving video')
+    v.pause()
+    v.dispatchEvent(new Event('waiting'))
+    await delay(410)
+    assert(v.paused&&!stalled(),'A late wait covered paused playback')
+  })
   async function interruptRepeatedly(track,base=201){
     for(let i=0;i<4;i++){
       track.currentTime=base+i

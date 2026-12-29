@@ -87,11 +87,24 @@ private struct Failure: Error,CustomStringConvertible {
         let index=try await packet("index")
         try check((index["items"] as? [Any])?.isEmpty==true && index["prefer"] as? Bool==false,"Initial syncing with browser")
         try await send("download",direct)
-        try check(downloads.proposal==nil && downloads.panel==nil,"Ignore downloads outside the player")
+        try check(downloads.proposal==nil && downloads.panel==nil,"Ignore player downloads outside the player")
+        try await send("detailDownload",direct)
+        try check(downloads.proposal==nil && downloads.panel==nil,"No catalog proposal without measured runtime")
+        var fromDetail=direct
+        fromDetail["expectedSeconds"]=30.0
+        _=try await js("window.webkit.messageHandlers.neko.postMessage({action:'detailDownload',value:"+String(decoding:JSONSerialization.data(withJSONObject:fromDetail),as:UTF8.self)+"})")
+        try await delay(120)
+        try check(downloads.panel==nil,"Catalog requests require the active session and profile")
+        try await send("detailDownload",fromDetail)
+        try check(!b.watching && downloads.proposal?.clip.expectedSeconds==30 && shelf.jobs.isEmpty && (try serverLog()).isEmpty,
+                  "Authenticated title download offers confirmation without playback or transfer")
+        downloads.hide()
         b.command("download")
         try await capture("vacio")
         downloads.hide()
         try await send("screen","player")
+        try await send("detailDownload",fromDetail)
+        try check(downloads.proposal==nil,"A late catalog reply cannot interrupt playback")
         b.command("download")
         try await delay(120)
         try check(try await js("commands.at(-1)") as? String=="download","Menu forwards the request to the player")
@@ -118,12 +131,16 @@ private struct Failure: Error,CustomStringConvertible {
         let bytes=shelf.jobs.first?.bytes
         try await capture("pausa")
         try check(shelf.jobs.first?.state == .paused && shelf.jobs.first?.bytes==bytes && (try serverLog())=="GET\n","Stable pause and one request after two confirmations")
+        let waiting=try await packet("jobs")["jobs"] as? [[String:String]]
+        try check(waiting==[["status":"paused","slug":clip.slug,"number":clip.number,"source":clip.source]],
+                  "Catalog receives transfer state without private URLs, title or paths")
         shelf.resume(clip.id)
         try await wait("Download completed and validated"){shelf.available(clip.id) != nil && shelf.jobs.isEmpty}
         shelf.setPreference(true)
         try await delay()
         let live=try await packet("index")
         let items=live["items"] as? [[String:Any]]
+        try check((live["jobs"] as? [Any])?.isEmpty==true,"Completion clears the transfer state")
         try check(live["prefer"] as? Bool==true && items?.count==1 && items?.first?["id"] as? String==clip.id.uuidString && items?.first?["url"]==nil && items?.first?["title"]==nil,"UI receives only identity, format and preference")
         try await send("download",direct)
         try check(downloads.proposal==nil && !shelf.notice.isEmpty && (try serverLog())=="GET\n","The browser does not save the same copy again")

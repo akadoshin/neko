@@ -283,3 +283,40 @@ test('TV handoff uses a dedicated capability for the current HTTPS media edge',(
   f.deny()
   assert.equal(request().reason,'protected')
 })
+
+test('An explicit download probe is paused, metadata-only and bound to a single request type',()=>{
+  const f=fixture()
+  f.open(episode,'prepareDownload')
+  assert.equal(f.video.paused,true)
+  assert.equal(f.video.muted,true)
+  assert.equal(f.video.preload,'metadata')
+  assert.equal(f.video.currentTime,12)
+  for(const type of ['download','tvSource','play'])f.cmd(type,nonce)
+  f.cmd('downloadSource','')
+  f.cmd('downloadSource',nonce,'old')
+  f.cmd('downloadSource',nonce,'a',{source:{}})
+  assert.ok(f.messages.every(m=>m.url===undefined))
+  f.cmd('downloadSource',nonce)
+  assert.deepEqual({...f.messages.at(-1)},{channel:'neko/video',type:'downloadSource',token:'a',nonce,
+    url:address,reason:'direct',height:720,duration:1200})
+  f.cmd('hold')
+  f.cmd('downloadSource',nonce)
+  assert.equal(f.messages.filter(m=>m.url===address).length,1)
+})
+test('A catalog probe cannot use prefetch grants, switched resources or protected metadata',()=>{
+  for(const type of ['hello','prepareTV','prepare']){
+    const f=fixture()
+    f.open(episode,type)
+    f.cmd('downloadSource',nonce)
+    assert.ok(f.messages.every(m=>!m.url))
+  }
+  for(const block of [f=>f.deny(),f=>f.events.encrypted({target:f.video}),
+      f=>{f.video.currentSrc='https://media.invalid/other.mp4'},f=>{f.video.duration=210},
+      f=>{f.video.srcObject={}},f=>{f.video.paused=false}]){
+    const f=fixture()
+    f.open(episode,'prepareDownload')
+    block(f)
+    f.cmd('downloadSource',nonce)
+    assert.ok(f.messages.every(m=>!m.url))
+  }
+})

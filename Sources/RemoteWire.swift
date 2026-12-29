@@ -55,6 +55,14 @@ struct RemoteState:Codable,Equatable {
     var slug:String?, source:String?, number:String?, sticker:String?, sequence:Int?
     var messages=[RemoteLine]()
     var picks=[RemotePick]()
+    // An overlay is a display capability. Social controls need a second person.
+    var canReact:Bool {canChat && (room || overlay)}
+    var canTransfer:Bool {!shared && !guest && slug != nil && source != nil && number != nil}
+    var screenName:String {
+        guard screen.hasPrefix("[TV] ") else{return screen}
+        let name=screen.dropFirst(5).trimmingCharacters(in:.whitespacesAndNewlines)
+        return name.isEmpty ? screen:name
+    }
     var valid:Bool {
         (1...86400).contains(duration) && (0...duration).contains(position) && (0...86400).contains(buffer)
         && title.count<=160 && label.count<=160 && screen.count<=160 && messages.count<=12 && picks.count<=6 && picks.allSatisfy(\.valid)

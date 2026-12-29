@@ -148,9 +148,9 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social .nsx-sr{position:absolute;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px}
 .nsx-social.nsx-top .nsx-head{padding-block:8px;gap:15px}
 .nsx-social.nsx-top .nsx-head::before{inset-inline-start:71%;opacity:.22}
-.nsx-social .nsx-head .nsx-tabs{border:0;gap:5px;flex:1;flex-wrap:nowrap}
-.nsx-social .nsx-head .nsx-tab{flex:0 1 auto;min-width:0;overflow-wrap:normal;padding:7px 11px;min-height:44px;
-  font:italic 900 1.52rem/1.04 var(--neko-display,system-ui);text-transform:uppercase}
+.nsx-social .nsx-head .nsx-tabs{border:0;gap:5px;flex:1;flex-wrap:nowrap;align-items:stretch}
+.nsx-social .nsx-head .nsx-tab{flex:0 1 auto;min-width:0;overflow-wrap:normal;padding:7px 8px;min-height:44px;
+  font:italic 900 min(1.52rem,23px)/1.04 var(--neko-display,system-ui);text-transform:uppercase}
 .nsx-social .nsx-head .nsx-tab[aria-pressed=true]{color:var(--nsx-accent)}
 .nsx-social:not([data-page="pair"]) .nsx-head>h2{
   font:italic 900 clamp(24px,5.8vw,32px)/1 var(--neko-display,system-ui);letter-spacing:-.012em;text-transform:uppercase}
@@ -271,18 +271,21 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-myCode .nsx-art::before{mask-image:none}
 .nsx-myCode .nsx-art::after{mask-image:linear-gradient(50deg,#000,transparent 37%,#000);opacity:.23}
 .nsx-codeText{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:2px;text-align:left}
+.nsx-codeText>small{font-size:.78rem;font-weight:670;color:#534253}
 .nsx-codeText>span{font-size:1.31rem;font-weight:780;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nsx-codeText>strong{display:flex;align-items:center;gap:9px;font:620 1.12rem/1.32 ui-monospace,monospace;letter-spacing:.055em;white-space:nowrap;font-variant-ligatures:none}
 .nsx-social .nsx-passport>.nsx-mini{width:var(--stub);color:inherit;align-content:center;gap:3px;font-size:.85rem}
 .nsx-social .nsx-passport>.nsx-mini svg{width:31px;height:31px}
 .nsx-social :is(.nsx-idValue,.nsx-myCode,.nsx-passport>.nsx-mini):hover{background-color:#3214130e}
 .nsx-social :is(.nsx-idValue,.nsx-myCode,.nsx-passport>.nsx-mini):focus-visible{outline:3px solid var(--nsx-ink);outline-offset:-5px}
-@media(max-width:535px){
+@media(max-width:680px){
   .nsx-social.nsx-top .nsx-head{gap:6px;padding-inline:10px 6px;padding-block:5px}
   .nsx-social .nsx-head .nsx-tabs{gap:0;justify-content:space-evenly}
   .nsx-social .nsx-head .nsx-tab{padding-inline:5px;font-size:clamp(16px,4.55vw,20px);gap:3px}
   .nsx-social .nsx-head .nsx-tab[aria-pressed=true]::after{bottom:-3px}
   .nsx-social .nsx-head>.glyph-duo{width:32px}
+}
+@media(max-width:600px){
   .nsx-passport{--stub:83px}
   .nsx-social .nsx-passport>.nsx-mini{font-size:.76rem}
   .nsx-social .nsx-myCode{gap:6px}
@@ -301,17 +304,24 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
   .nsx-social .nsx-intro{flex-direction:column;text-align:center;gap:7px}
   .nsx-intro+.nsx-buttons{justify-content:center}
 }
-@media(max-width:405px){
+@media(max-width:479px){
   .nsx-social.nsx-top .nsx-head>.glyph-duo{display:none}
+  .nsx-social .nsx-head .nsx-tab:not(.nsx-roomTab){flex:none}
+  .nsx-social .nsx-head .nsx-roomTab>span{white-space:normal;text-wrap:balance;text-align:center}
+  .nsx-social .nsx-head .nsx-count{position:absolute;inset:-2px 0 auto auto;font:750 11px/1 -apple-system,sans-serif}
+}
+@media(max-width:405px){
   .nsx-social .nsx-line>.nsx-section{font-size:1.02rem}
   .nsx-social .nsx-own .nsx-route{max-width:51%;font-size:.88rem;padding-inline:3px}
 }
 @media(max-width:367px){
   .nsx-social.nsx-top .nsx-head{padding-inline:6px 3px;gap:1px}
-  .nsx-social .nsx-head .nsx-tab{padding-inline:3px}
+  .nsx-social .nsx-head .nsx-tab{padding:5px 3px;font-size:14.5px}
   .nsx-social .nsx-roster .nsx-info small{line-height:1.26;white-space:normal;overflow-wrap:break-word}
-  .nsx-passport{--stub:52px}
-  .nsx-passport>.nsx-mini>span{display:none}
+  .nsx-passport{--stub:62px}
+  .nsx-social .nsx-passport>.nsx-mini{font-size:11px;line-height:1.1;text-align:center;padding-inline:3px}
+  .nsx-social .nsx-myCode .nsx-art{flex-basis:62px}
+  .nsx-codeText>strong{font-size:max(12px,3.75vw);gap:4px}
 }
 @keyframes nsx-stamp{
   from{transform:scale(.78) rotate(-15deg)}
@@ -385,6 +395,60 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social .nsx-request{grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .nsx-social .nsx-request .nsx-buttons{gap:6px}
 .nsx-social .nsx-options{display:grid;grid-template-columns:minmax(0,1fr)}
+/* Each friendship has one shared shelf. Keep the person's avatar and the
+   destination of a write fully visible, even with a compact viewport. */
+.nsx-social .nsx-shelfIntro,.nsx-social .nsx-recipientHint,.nsx-social .nsx-directoryRow,.nsx-social .nsx-startList,.nsx-social .nsx-previews{
+  display:flex;align-items:center;gap:12px;min-width:0
+}
+.nsx-social .nsx-shelfIntro{margin-block:9px 18px;gap:17px}
+.nsx-social .nsx-shelfIntro .nsx-art{flex:none;width:102px;min-height:88px;--print:#ffd674}
+.nsx-social .nsx-shelfIntro .nsx-art::before{
+  inset:10px 12px;mask-image:none;transform:rotate(-6deg);
+  border-radius:4px 4px 12px 4px;box-shadow:inset 0 0 0 2px #ffe6ac,3px 4px var(--nsx-ink),5px 7px #cf8361
+}
+.nsx-social .nsx-shelfIntro .nsx-art::after{display:none}
+.nsx-social .nsx-shelfIntro .nsx-bubble{transform:rotate(5deg)}
+.nsx-social .nsx-shelfIntro .nsx-bubble svg{width:67px;height:67px}
+.nsx-social .nsx-shelfIntro .nsx-info strong{font:italic 900 1.77rem/1.06 var(--neko-display);letter-spacing:0;color:var(--nsx-cream);text-transform:uppercase}
+.nsx-social .nsx-shelfIntro .nsx-info small,.nsx-social .nsx-recipientHint .nsx-info small{font-size:.93rem;line-height:1.38}
+.nsx-social[data-page=lists] .nsx-empty+.nsx-buttons{justify-content:center}
+.nsx-social .nsx-directory>.nsx-section{font-size:1.02rem;letter-spacing:-.018em;margin:15px 0 5px}
+.nsx-social .nsx-directoryRow{padding-block:9px}
+.nsx-social .nsx-directoryRow+.nsx-directoryRow{border-top:1px solid var(--nsx-rule)}
+.nsx-social :is(.nsx-directoryRow,.nsx-recipientHint) .neko-avatar{flex:none;transform:rotate(-3deg);border-radius:10px}
+.nsx-social .nsx-directoryRow .nsx-person{padding-right:5px}
+.nsx-social .nsx-directoryRow>.nsx-route,.nsx-social .nsx-directoryRow>.nsx-primary{flex:none;max-width:46%;gap:6px}
+.nsx-social .nsx-directoryRow .nsx-person>.glyph-right{margin:0}
+.nsx-social .nsx-previews{gap:0;padding-right:2px}
+.nsx-social .nsx-previews .nsx-poster{width:32px;box-shadow:0 0 0 2px #17171d;transform:rotate(-4deg)}
+.nsx-social .nsx-previews .nsx-poster+.nsx-poster{margin-left:-10px;transform:rotate(3deg)}
+.nsx-social .nsx-previews .nsx-poster:last-child{transform:rotate(6deg)}
+.nsx-social .nsx-startList{flex:none;max-width:50%;font-size:.94rem;color:var(--nsx-accent);gap:7px;padding:6px 2px}
+.nsx-social .nsx-results .nsx-person>.glyph-plus{color:var(--nsx-accent)}
+.nsx-social .nsx-results .nsx-person:disabled{opacity:.75}
+.nsx-social .nsx-results .nsx-person>.glyph-inList{color:var(--nsx-mint)}
+@media(max-width:500px){
+  .nsx-social .nsx-shelfIntro{gap:10px;margin-bottom:12px}
+  .nsx-social .nsx-shelfIntro .nsx-art{width:73px;min-height:71px}
+  .nsx-social .nsx-shelfIntro .nsx-art::before{inset:8px}
+  .nsx-social .nsx-shelfIntro .nsx-bubble svg{width:54px;height:54px}
+  .nsx-social .nsx-shelfIntro .nsx-info strong{font-size:clamp(20px,5.8vw,26px)}
+  .nsx-social .nsx-shelfIntro .nsx-info small{font-size:.89rem}
+  .nsx-social .nsx-directoryRow{gap:5px}
+  .nsx-social .nsx-previews{display:none}
+}
+@media(max-width:370px){
+  .nsx-social .nsx-directoryRow>.nsx-route{padding-inline:0;font-size:.87rem;gap:3px}
+  .nsx-social .nsx-directoryRow .nsx-person{padding-right:0;gap:7px}
+}
+@media(hover:hover) and (pointer:fine){
+  .nsx-social .nsx-directoryRow .nsx-person:hover :is(.nsx-info strong,.glyph-right,.nsx-startList){color:var(--nsx-mint)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  html:not(.still) .nsx-directoryRow .nsx-previews>.nsx-poster{transition:transform .25s var(--ease)}
+  html:not(.still) .nsx-directoryRow .nsx-person:hover .nsx-previews>.nsx-poster:first-child{transform:rotate(-10deg) translate(-5px,-2px)}
+  html:not(.still) .nsx-directoryRow .nsx-person:hover .nsx-previews>.nsx-poster:last-child{transform:rotate(9deg) translateY(-3px)}
+}
 .nsx-social .nsx-options+.nsx-options{padding-top:10px;border-top:1px dashed #ffffff30}
 .nsx-social .nsx-option{display:flex;align-items:center;gap:14px;padding:11px 8px;text-align:left;min-height:52px}
 .nsx-social .nsx-option>.glyph:first-child{width:22px;height:22px;color:var(--nsx-accent)}

@@ -198,8 +198,13 @@ async function accessChecks({check,pause,stored}){
   check('Scrolling outside quick view stays native',!wheel(next,{deltaX:4}))
   await pause(380)
   check('Gestures cancel pending quick views',!quick())
+  hover(next,'pointerdown',210)
   hover(card,'pointerenter',210)
   await pause(380)
+  check('A card moving under a click leaves Undo accessible',!quick())
+  hover(card,'pointermove',221)
+  await pause(380)
+  check('Moving the pointer intentionally restores previews',!!quick())
   nekoCommand('settings')
   check('Preferences shortcut closes quick view even after mouse activation',
     !quick()&&q('.settings')?.contains(active()))

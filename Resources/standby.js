@@ -94,6 +94,129 @@
     series:row.slug,key:NekoRouting.key('jk',language?.value||'1',button.textContent.trim()),
     native:button.classList.contains('mode_normal'),active:button.classList.contains('active'),click:()=>button.click()
   }))
+  function stage(s,container,{active,guard,abandon,ready,clear}){
+    let poll
+    s.events.signal.addEventListener('abort',()=>clearTimeout(poll),{once:true})
+    const host=document.createElement('div'),panel=document.createElement('section'),frame=document.createElement('iframe')
+    const t=s.transport={host,stage:panel,frame}
+    frame.allow="autoplay 'none'"
+    frame.tabIndex=-1
+    panel.append(frame)
+    host.append(panel)
+    conceal(t)
+    container.append(host)
+    let ranked=false,started=Date.now(),previous=null
+    const positioned=new WeakMap()
+    function mediaIn(doc){
+      let child=doc.querySelector('#video_box iframe.player_conte, #video_box iframe')
+      for(let depth=0;child&&depth<4;depth++){
+        const page=access(child)
+        if(!page)return undefined
+        const media=choose(page,s.limits)
+        if(media)return media
+        child=page.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])')
+      }
+      return null
+    }
+    function switchTo(next,doc){
+      const media=t.media||mediaIn(doc)
+      previous=media?{media,src:media.currentSrc}:null
+      t.key=next.key
+      t.switching=true
+      t.media=null
+      started=Date.now()
+      next.click()
+      poll=setTimeout(probe,170)
+    }
+    const alternate=doc=>{
+      clearTimeout(poll)
+      if(t.key)s.failed.add(t.key)
+      const next=s.failed.size<=1&&nekoRoutes.replacement(candidates(s.current,servers(doc)),s.failed,false,s.current)
+      if(!next){abandon(s);return}
+      switchTo(next,doc)
+    }
+    const probe=()=>{
+      if(!active()||s.transport!==t)return
+      clearTimeout(poll)
+      if(!s.download&&(!allowed()||s.prefs!==prefs(s.row))){clear();return}
+      const doc=access(frame)
+      if(doc?.readyState!=='loading'&&doc?.querySelector('#video_box')){
+        if(wrongEpisode(doc,s.current)){abandon(s);return}
+        if(!ranked){
+          const available=servers(doc)
+          const lang=available.language?.selectedOptions[0]
+          if(lang&&lang.value!=='1'&&!/sub[.t]/i.test(lang.text)){abandon(s);return}
+          const rows=candidates(s.current,available)
+          const best=nekoRoutes.automatic(rows,s.current)[0]
+          if(!best&&rows.some(row=>row.active&&nekoRoutes.rejected(row.key,s.current))){abandon(s);return}
+          if(best){
+            ranked=true
+            started=Date.now()
+            t.key=best.key
+            if(!best.active){switchTo(best,doc);return}
+          }
+        }
+        const media=mediaIn(doc)
+        if(media===undefined&&!t.switching){abandon(s);return}
+        // A server button can change before its iframe is replaced. Do not
+        // promote the old movie or attribute its runtime to the new route.
+        if(media&&(previous?.media!==media||previous.src!==media.currentSrc)){
+          previous=null
+          t.switching=false
+          if(t.media!==media){
+            t.media=media
+            guard(s,media)
+            media.preload=s.download?'metadata':'auto'
+          }
+          if(wrong(media,s.limits)){
+            if(t.key)nekoRoutes.reject(t.key,s.current)
+            alternate(doc)
+            return
+          }
+          if(media.error){
+            if(t.key)s.failed.add(t.key)
+            abandon(s)
+            return
+          }
+          if(s.download&&measured(media,s.limits)&&attached(t)&&media.muted&&media.paused){
+            const candidate=media.ownerDocument.defaultView?.nekoSaveCandidate?.current(media)
+            if(candidate&&candidate.reason!=='waiting'){
+              if(candidate.reason==='direct'||candidate.reason==='protected'){
+                s.download({...candidate,expectedSeconds:media.duration})
+                return
+              }
+              alternate(doc)
+              return
+            }
+          }
+          if(!s.download&&media.readyState>=1&&Number.isFinite(media.duration)&&!media.seeking&&Math.abs(media.currentTime-s.at)>.65){
+            if(s.at>=media.duration-.5){abandon(s);return}
+            const resource=media.currentSrc||''
+            if(positioned.get(media)!==resource){
+              positioned.set(media,resource)
+              media.currentTime=s.at
+            }
+          }
+          if(!s.download&&ready())return
+        }
+      }
+      const elapsed=Date.now()-started
+      const noFrame=!t.media||t.media.readyState<2
+      if(elapsed>(s.download?4700:14000)&&t.key&&!s.failed.size&&doc&&noFrame){
+        alternate(doc)
+        return
+      }
+      if(Date.now()-started>20000&&noFrame){
+        if(t.key)s.failed.add(t.key)
+        abandon(s)
+        return
+      }
+      poll=setTimeout(probe,225)
+    }
+    frame.addEventListener('load',probe,{signal:s.events.signal})
+    frame.src='https://jkanime.net/'+s.current.slug+'/'+s.current.number+'/'
+    poll=setTimeout(probe,170)
+  }
   function create(container){
     let slot=null,expiry=0,poll=0
     function stop(){
@@ -189,116 +312,6 @@
       frame.src=link.url
       container.append(host)
     }
-    function stage(s){
-      const host=document.createElement('div'),panel=document.createElement('section'),frame=document.createElement('iframe')
-      const t=s.transport={host,stage:panel,frame}
-      frame.allow="autoplay 'none'"
-      frame.tabIndex=-1
-      panel.append(frame)
-      host.append(panel)
-      conceal(t)
-      container.append(host)
-      let ranked=false,started=Date.now(),previous=null
-      const positioned=new WeakMap()
-      function mediaIn(doc){
-        let child=doc.querySelector('#video_box iframe.player_conte, #video_box iframe')
-        for(let depth=0;child&&depth<4;depth++){
-          const page=access(child)
-          if(!page)return undefined
-          const media=choose(page,s.limits)
-          if(media)return media
-          child=page.querySelector('iframe[src]:not([src="about:blank"]):not([hidden])')
-        }
-        return null
-      }
-      function switchTo(next,doc){
-        const media=t.media||mediaIn(doc)
-        previous=media?{media,src:media.currentSrc}:null
-        t.key=next.key
-        t.switching=true
-        t.media=null
-        started=Date.now()
-        next.click()
-        poll=setTimeout(probe,170)
-      }
-      const alternate=doc=>{
-        clearTimeout(poll)
-        if(t.key)s.failed.add(t.key)
-        const next=s.failed.size<=1&&nekoRoutes.replacement(candidates(s.current,servers(doc)),s.failed,false,s.current)
-        if(!next){abandon(s);return}
-        switchTo(next,doc)
-      }
-      const probe=()=>{
-        if(slot!==s||s.transport!==t)return
-        clearTimeout(poll)
-        if(!allowed()||s.prefs!==prefs(s.row)){clear();return}
-        const doc=access(frame)
-        if(doc?.readyState!=='loading'&&doc?.querySelector('#video_box')){
-          if(wrongEpisode(doc,s.current)){abandon(s);return}
-          if(!ranked){
-            const available=servers(doc)
-            const lang=available.language?.selectedOptions[0]
-            if(lang&&lang.value!=='1'&&!/sub[.t]/i.test(lang.text)){abandon(s);return}
-            const rows=candidates(s.current,available)
-            const best=nekoRoutes.automatic(rows,s.current)[0]
-            if(!best&&rows.some(row=>row.active&&nekoRoutes.rejected(row.key,s.current))){abandon(s);return}
-            if(best){
-              ranked=true
-              started=Date.now()
-              t.key=best.key
-              if(!best.active){switchTo(best,doc);return}
-            }
-          }
-          const media=mediaIn(doc)
-          if(media===undefined&&!t.switching){abandon(s);return}
-          // A server button can change before its iframe is replaced. Do not
-          // promote the old movie or attribute its runtime to the new route.
-          if(media&&(previous?.media!==media||previous.src!==media.currentSrc)){
-            previous=null
-            t.switching=false
-            if(t.media!==media){
-              t.media=media
-              guard(s,media)
-              media.preload='auto'
-            }
-            if(wrong(media,s.limits)){
-              if(t.key)nekoRoutes.reject(t.key,s.current)
-              alternate(doc)
-              return
-            }
-            if(media.error){
-              if(t.key)s.failed.add(t.key)
-              abandon(s)
-              return
-            }
-            if(media.readyState>=1&&Number.isFinite(media.duration)&&!media.seeking&&Math.abs(media.currentTime-s.at)>.65){
-              if(s.at>=media.duration-.5){abandon(s);return}
-              const resource=media.currentSrc||''
-              if(positioned.get(media)!==resource){
-                positioned.set(media,resource)
-                media.currentTime=s.at
-              }
-            }
-            if(ready())return
-          }
-        }
-        const elapsed=Date.now()-started
-        const noFrame=!t.media||t.media.readyState<2
-        if(elapsed>14000&&t.key&&!s.failed.size&&doc&&noFrame){
-          alternate(doc)
-          return
-        }
-        if(Date.now()-started>20000&&noFrame){
-          if(t.key)s.failed.add(t.key)
-          abandon(s)
-          return
-        }
-        poll=setTimeout(probe,225)
-      }
-      frame.addEventListener('load',probe,{signal:s.events.signal})
-      frame.src='https://jkanime.net/'+s.current.slug+'/'+s.current.number+'/'
-      poll=setTimeout(probe,170)
-    }
     function ready(){
       const t=slot?.transport
       if(!attached(t))return false
@@ -319,7 +332,7 @@
       const current=s.current
       if(!current||s.withdrawn||slot!==s)return
       s.limits=bounds(current,s.row)
-      if(current.source==='jk'&&valid(current)&&nekoRoutes.trackFor('jk')==='SUB')stage(s)
+      if(current.source==='jk'&&valid(current)&&nekoRoutes.trackFor('jk')==='SUB')stage(s,container,{active:()=>slot===s,guard,abandon,ready,clear})
       else if(['av','tio','hl'].includes(current.source)&&valid(current))stageRemote(s)
     }
     function prepare(row,at,reason){
@@ -394,6 +407,12 @@
   // replace the local edition. Never forward a manifest, blob or protected URL.
   function tvCopy(link,duration,signal){
     if(signal.aborted||!Number.isFinite(duration)||duration<=0)return null
+    const tolerance=Math.max(3,Math.min(24,duration*.015))
+    return probeLink(link,{minDuration:Math.max(1,duration-tolerance),maxDuration:duration+tolerance},signal,true)
+  }
+  function probeLink(link,{minDuration,maxDuration},signal,forTV=false){
+    if(signal.aborted)return null
+    const request=forTV?'tvSource':'downloadSource'
     return new Promise(resolve=>{
       const origin=new URL(link.url).origin,token=crypto.randomUUID(),nonce=crypto.randomUUID()
       const frame=document.createElement('iframe')
@@ -402,13 +421,11 @@
       frame.allow="autoplay 'none'"
       frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation')
       frame.referrerPolicy='strict-origin-when-cross-origin'
-      const tolerance=Math.max(3,Math.min(24,duration*.015))
-      const minDuration=Math.max(1,duration-tolerance),maxDuration=duration+tolerance
       const events=new AbortController(),options={signal:events.signal}
       const finish=result=>{clearTimeout(timer);events.abort();frame.remove();resolve(result)}
-      const timer=setTimeout(()=>finish(null),11000)
+      const timer=setTimeout(()=>finish(null),forTV?11000:6500)
       const post=(type,value)=>frame.contentWindow?.postMessage({channel:'neko/control',token,type,value,minDuration,maxDuration},origin)
-      const prepare=()=>post('prepareTV',0)
+      const prepare=()=>post(forTV?'prepareTV':'prepareDownload',0)
       let sent=false
       signal.addEventListener('abort',()=>finish(null),{...options,once:true})
       frame.addEventListener('load',prepare,options)
@@ -419,18 +436,67 @@
         if(info.token!==token)return
         if(info.type==='error'){finish(null);return}
         const matches=Number.isFinite(info.duration)&&info.duration>=minDuration&&info.duration<=maxDuration
-        if(info.type==='tvSource'){
+        if(info.type===request){
           if(sent&&info.nonce===nonce){
-            const copy=nekoSaveCandidate.checked(info,true)
-            finish(matches&&copy.reason==='direct'?{...copy,expected:info.duration}:null)
+            const copy=nekoSaveCandidate.checked(info,forTV)
+            if(forTV)finish(matches&&copy.reason==='direct'?{...copy,expected:info.duration}:null)
+            else finish(matches&&['direct','protected'].includes(copy.reason)?{...copy,expectedSeconds:info.duration}:null)
           }
           return
         }
-        if(!sent&&matches&&info.readyState>=1&&info.paused&&info.muted){sent=true;post('tvSource',nonce)}
+        if(!sent&&matches&&info.readyState>=1&&info.paused&&info.muted){sent=true;post(request,nonce)}
       },options)
       frame.src=link.url
       document.body.append(frame)
     })
   }
-  globalThis.NekoStandby={create,servers,candidates,display,bounds,wrong,measured,choose,wrongEpisode,tvEdition}
+  // Manual downloads never claim a prepared player, seek, request playback
+  // permission, or promote an unverified viewer into an active session.
+  function probePage(current,limits,signal){
+    return new Promise(resolve=>{
+      const events=new AbortController()
+      const finish=result=>{
+        if(events.signal.aborted)return
+        clearTimeout(timer)
+        events.abort()
+        s.transport?.host.remove()
+        resolve(result)
+      }
+      const s={current,limits,events,download:finish,failed:new Set()}
+      const timer=setTimeout(()=>finish(null),9500)
+      signal.addEventListener('abort',()=>finish(null),{signal:events.signal})
+      try{
+        stage(s,document.body,{
+          active:()=>!events.signal.aborted,guard:(_,media)=>silence(media),abandon:()=>finish(null)
+        })
+      }catch{finish(null)}
+    })
+  }
+  async function download(row,signal){
+    if(signal.aborted||!valid(row)||!['jk','av','tio','hl','ht'].includes(row.source||'jk'))return null
+    const plan=NekoPlan.open(row)
+    const visited=new Set()
+    let language=''
+    for(let i=0;i<3&&!signal.aborted;i++){
+      const current=await plan.take(language)
+      if(!current||signal.aborted||!valid(current)||String(current.number)!==String(row.number))return null
+      language||=current.preferredLanguage||nekoRoutes.trackFor(current.source)
+      const limits=bounds(current,row)
+      if(current.source==='jk'&&language==='SUB'){
+        const copy=await probePage(current,limits,signal)
+        if(copy)return {...copy,edition:current}
+      }else if(['av','tio','hl','ht'].includes(current.source)){
+        const links=NekoRouting.entries(current.source,language,current.embeds?.[language])
+          .filter(link=>!visited.has(link.url)).map(link=>({...link,series:current.slug,native:true}))
+        for(const link of nekoRoutes.automatic(links,current).slice(0,2)){
+          if(signal.aborted)return null
+          visited.add(link.url)
+          const copy=await probeLink(link,limits,signal)
+          if(copy)return {...copy,edition:current}
+        }
+      }
+    }
+    return null
+  }
+  globalThis.NekoStandby={create,download,servers,candidates,display,bounds,wrong,measured,choose,wrongEpisode,tvEdition}
 })()
