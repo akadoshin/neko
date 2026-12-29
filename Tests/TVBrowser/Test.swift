@@ -5,7 +5,8 @@ import Foundation
         let file=folder.appendingPathComponent("sample.mp4")
         let encoder=TVEncoder(folder:folder,offset:0,browserOutput:true)
         let tv=TVRenderer(name:"Local",host:"127.0.0.1",local:"127.0.0.1",control:URL(string:"http://127.0.0.1/")!)
-        let guest=TVBrowser(root:URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("Resources"))
+        var titles=true
+        let guest=TVBrowser(root:URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("Resources"),showTitles:{titles})
         let url=try await guest.open(tv)
         defer {guest.close();encoder.stop()}
         try await encoder.start(source:file,expected:32)
@@ -14,11 +15,13 @@ import Foundation
         let address=try await stream.open()
         guest.load(address,title:"Neko • Episode 1",duration:32,fragments:stream)
         guest.together=true
-        guest.controls=["mode":"watch","reactions":true,"count":2,"avatar":3,"color":0,"hasNext":true,"next":"2"]
+        guest.controls=["mode":"watch","reactions":true,"count":2,"avatar":3,"color":0,"hasNext":true,
+                        "title":"Test show","label":"Episode 1","previous":"0.125","next":"2"]
         var reactions=[String]()
         guest.onInput={ input in
             guard case .react(let name)=input else{return false}
             reactions.append(name)
+            titles=false
             return true
         }
         try url.write(to:folder.appendingPathComponent("url"),atomically:true,encoding:.utf8)
@@ -53,6 +56,7 @@ import Foundation
                 phase=3
             }else if phase==3,status=="STOPPED",(position.second ?? 0)>=31 {
                 print("PASS User pause and sealed stream completion without a browser ended flag")
+                titles=true
                 guest.load(address,title:"Neko • Episode 2",duration:32)
                 phase=4
             }else if phase==4,status=="PLAYING",(position.second ?? 0)>=1 {

@@ -118,7 +118,7 @@
         const user=book?.profiles?.find(p=>p.id===profile)
         const index=n=>Number.isInteger(n)?n:-1
         const chapters=env.chapters?.()
-        const chapter=n=>/^\d{1,6}(?:\.\d{1,2})?$/.test(String(n))?String(n):''
+        const chapter=n=>/^\d{1,6}(?:\.\d{1,3})?$/.test(String(n))?String(n):''
         reply.display={avatar:index(user?.avatar),color:index(user?.color),
           previous:chapter(chapters?.previous),next:chapter(chapters?.next),...room()?.tvStatus?.()}
       }

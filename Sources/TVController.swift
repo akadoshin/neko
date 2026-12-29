@@ -620,7 +620,6 @@ extension TVController {
         web?.stickerID=reactionID
         if let web {
             let item=browser.desk.television ?? browser.desk.current
-            let labels=UserDefaults.standard.object(forKey:"showNekoTitles") as? Bool != false
             let details=reply["display"] as? [String:Any] ?? [:]
             var panel=[String:Any]()
             for key in ["avatar","color","guest","guestColor","votes","count"] {
@@ -640,15 +639,13 @@ extension TVController {
             let series=shareable && item != nil
             panel["hasNext"]=series && item?.next==true
             panel["hasPrevious"]=series && !inRoom && item?.previous==true
-            if labels {
-                for k in ["next","previous"] {
-                    if let number=details[k] as? String,number.utf8.count<=10,number.allSatisfy({$0.isNumber || $0=="."}){
-                        panel[k]=number
-                    }
+            for k in ["next","previous"] {
+                if let number=details[k] as? String,number.utf8.count<=10,number.allSatisfy({$0.isNumber || $0=="."}){
+                    panel[k]=number
                 }
-                panel["title"]=item?.title ?? ""
-                panel["label"]=item?.label ?? ""
             }
+            panel["title"]=item?.title ?? ""
+            panel["label"]=item?.label ?? ""
             web.controls=panel
         }
         guard casting,inRoom,instruction==nil,!ended else{return}

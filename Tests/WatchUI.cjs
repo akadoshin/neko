@@ -254,6 +254,7 @@ const run=async()=>{
         globalThis.nekoIsSticker=s=>typeof s==='string'
         const host=globalThis.nekoTVSession=NekoTVRoom('renderer',{
           control:d=>watch.control(d),
+          chapters:()=>({previous:'0.125',next:'2.5'}),
           pulse:s=>watch.pulse({...sessionItem,...s}),
           end:()=>clearInterval(timer)
         })
@@ -268,6 +269,7 @@ const run=async()=>{
       })
       await b.fill('.njw-remote input','15')
       await a.waitForFunction(()=>globalThis.screenReport?.at===15&&screenReport.paused)
+      assert.deepEqual(await a.evaluate(()=>[screenReport.display.previous,screenReport.display.next]),['0.125','2.5'])
       await b.click('.njw-bar button:first-of-type')
       await a.waitForFunction(()=>screenReport.at>17&&!screenReport.paused)
       await b.click('.njw-palette button:first-child')

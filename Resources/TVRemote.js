@@ -25,7 +25,7 @@ var remote=(function(){
   }
   function art(n){
     var image=document.createElement('img')
-    image.alt='';image.src=key+'art/'+n
+    image.alt='';image.src=artwork(n)
     return image
   }
   function format(value){

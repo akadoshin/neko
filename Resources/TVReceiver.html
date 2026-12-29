@@ -56,6 +56,8 @@ function play(){
   var n=version,p=v.play()
   if(p)p.catch(function(error){if(n===version&&error.name==='NotAllowedError')locked=true})
 }
+var gallery={{stickers}}
+function artwork(n){return 'data:image/svg+xml;base64,'+gallery[n]}
 {{controls}}
 var disposeMedia=function(){},intent=false,usingBuffer=false,sealedEnd=0
 function finished(){
@@ -182,7 +184,7 @@ function update(d){
   }
   remote.update(d)
   if(!d.sticker&&sticker){id('badge').className='';sticker='';painted=0}
-  if(d.sticker&&d.sticker!==sticker){
+  if(d.sticker&&d.sticker!==sticker&&gallery[d.art]){
     sticker=d.sticker
     var badge=id('badge')
     badge.className=''
@@ -195,7 +197,8 @@ function update(d){
         if(sticker===expected&&badge.naturalWidth&&badge.getBoundingClientRect().width>0&&!document.hidden)painted=+expected
       })})
     }
-    badge.src=key+'sticker/'+sticker
+    badge.removeAttribute('src')
+    badge.src=artwork(d.art)
   }
 }
 function poll(){

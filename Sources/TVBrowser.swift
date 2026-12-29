@@ -3,10 +3,10 @@ import Foundation
 import CryptoKit
 import Security
 
-/// Optional local display for receivers whose built-in player cannot composite
-/// stickers. The TV can only report its clock. It never joins the account.
+/// Local display and session-scoped controls. The TV never joins the account.
 @MainActor final class TVBrowser {
     private let root:URL
+    private let showTitles:()->Bool
     private let key="/"+UUID().uuidString+"/"
     private var opener:Task<Void,Never>?
     private var listener:TVRelay?
@@ -47,7 +47,10 @@ import Security
     var together=false
     var partnerWaiting=false
     var ready:Bool {Date().timeIntervalSince(lastReport)<6}
-    init(root:URL){self.root=root}
+    init(root:URL,showTitles:@escaping ()->Bool = {UserDefaults.standard.object(forKey:"showNekoTitles") as? Bool != false}){
+        self.root=root
+        self.showTitles=showTitles
+    }
     func open(_ tv:TVRenderer) async throws ->String {
         let file=root.appendingPathComponent("TVReceiver.html")
         var html=try String(contentsOf:file,encoding:.utf8)
@@ -58,7 +61,13 @@ import Security
         // The TV receives only the bundled artwork, never any account records.
         let font=root.appendingPathComponent("barlow.woff2")
         let barlow=(try? Data(contentsOf:font)) ?? (try? Data(contentsOf:root.deletingLastPathComponent().appendingPathComponent("Web/assets/barlow.woff2")))
-        let fields=["{{session}}":key,"{{language}}":NekoLanguage.current,
+        // Loading the whole tray as individual requests can starve the media
+        // connection on TV browsers. Reuse the same artwork for received notes.
+        let art=try Self.stickers.map { name in
+            try Data(contentsOf:root.appendingPathComponent("duo-"+name+".svg")).base64EncodedString()
+        }
+        let gallery=String(decoding:try JSONEncoder().encode(art),as:UTF8.self)
+        let fields=["{{stickers}}":gallery,"{{session}}":key,"{{language}}":NekoLanguage.current,
                     "{{style}}":try resource("TVRemote.css"),"{{controls}}":try resource("TVRemote.js"),
                     "{{avatars}}":try resource("avatars.js"),"{{font}}":barlow?.base64EncodedString() ?? "",
                     "{{mark}}":try Data(contentsOf:root.appendingPathComponent("mark.svg")).base64EncodedString()]
@@ -153,15 +162,6 @@ import Security
             let item=await file.fragment(at:at)
             return fragments===file ? item:nil
         }
-        if parts.count==2,parts[0]=="sticker",!sticker.isEmpty,parts[1]==String(stickerID),
-           sticker.utf8.allSatisfy({(97...122).contains($0)}),sticker.count<16,
-           let data=try? Data(contentsOf:root.appendingPathComponent("duo-"+sticker+".svg")){
-            return ("image/svg+xml",data)
-        }
-        if parts.count==2,parts[0]=="art",let i=Int(parts[1]),Self.stickers.indices.contains(i),
-           let data=try? Data(contentsOf:root.appendingPathComponent("duo-"+Self.stickers[i]+".svg")){
-            return ("image/svg+xml",data)
-        }
         guard (parts.count==14 || parts.count==17),parts[0]=="status",let version=Int(parts[1]),
               let ms=Int(parts[6]),(0...86401000).contains(ms),
               let start=Int(parts[7]),let end=Int(parts[8]),start>=0,start<=end,end<=86401,
@@ -186,10 +186,17 @@ import Security
             }
             apply(parts)
         }
+        // The setting may have changed since load() or the last room tick.
+        let visible=showTitles()
+        var panel=controls
+        if !visible {
+            for key in ["title","label","next","previous"] {panel.removeValue(forKey:key)}
+        }
         let payload:[String:Any]=["version":generation,"revision":revision,"play":autoplay,"url":media,"fragments":fragments != nil,
-            "console":controls,"offset":offset,"remote":onInput != nil,"receipt":serial,"notice":feedback,"message":feedbackCode,
+            "console":panel,"offset":offset,"remote":onInput != nil,"receipt":serial,"notice":feedback,"message":feedbackCode,
             "jump":seekTarget ?? -1,"seek":seekRevision,
-            "title":caption,"length":length,"party":together,"waiting":partnerWaiting,
+            "title":visible ? caption:"Neko","length":length,"party":together,"waiting":partnerWaiting,
+            "art":Self.stickers.firstIndex(of:sticker) ?? -1,
             "sticker":sticker.isEmpty ? "":String(stickerID)]
         guard let data=try? JSONSerialization.data(withJSONObject:payload) else{return nil}
         return ("application/json",data)
