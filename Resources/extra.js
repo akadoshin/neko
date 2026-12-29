@@ -121,7 +121,7 @@
       ...(alternate&&{originalTitle:alternate}),
       ...(positive(row.episodesCount)&&{total:Number(row.episodesCount)}),
       image:wide?rootAV+'backdrops/'+row.id+'.jpg':poster,summary:text(row.synopsis),number:'',
-      year:year(row.startDate),type:type==='TV Anime'?'TV':type,
+      premiereDate:text(row.startDate),year:year(row.startDate),type:type==='TV Anime'?'TV':type,
       synonyms:Object.values(row.aka||{}).map(text).filter(Boolean).slice(0,12),
       genres:array(row.genres).map(g=>text(g?.name)).filter(Boolean),duration:positive(row.runtime)?row.runtime+' min':'',
       status:row.status===0?'Finalizado':row.status===2?'En emisión':''}

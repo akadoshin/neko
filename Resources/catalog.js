@@ -640,10 +640,16 @@
       return duration===show.duration?show:{...show,duration}
     })
   }
-  function episodes(show,page=1){
+  function episodes(show,page=1,refresh=false){
     const epoch=generation
-    return once(JSON.stringify([origin(show),show.slug,show.id,page]),async()=>{
-      const key=origin(show)
+    const key=origin(show)
+    const cacheKey=JSON.stringify([key,show.slug,show.id,page])
+    if(refresh){
+      metadata.delete(cacheKey)
+      if(key!=='jk')metadata.delete(JSON.stringify([key,show.slug]))
+      globalThis.invalidateEpisodes?.(key,show,page)
+    }
+    return once(cacheKey,async()=>{
       const result=await select(key).episodes(show,page,slug=>series(slug,key))
       if(!Array.isArray(result?.items))return result
       if(epoch===generation&&page===1)index([show],result.total)

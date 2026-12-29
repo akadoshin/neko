@@ -17,7 +17,8 @@ private final class PlatformRequests: NSObject, URLSessionTaskDelegate {
     query NekoPlatforms($title:String!) {
       Page(page:1,perPage:8) {
         media(type:ANIME,search:$title,isAdult:false) {
-          id idMal title { romaji english native } synonyms seasonYear startDate { year }
+          id idMal title { romaji english native } synonyms seasonYear startDate { year month day }
+          nextAiringEpisode { episode airingAt }
           format episodes coverImage { large } isAdult
           averageScore stats { scoreDistribution { score amount } }
           reviews(page:1,perPage:8,sort:[RATING_DESC]) { nodes { score } }

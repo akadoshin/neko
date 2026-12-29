@@ -18,6 +18,30 @@ const fixture=show=>({
   series:async()=>show,
   list:async()=>({items:[show],page:1,pages:1})
 })
+test('An availability check refreshes the episode inventory without clearing other titles',async()=>{
+  const requests=[],invalidated=[]
+  const {Catalog}=setup({
+    invalidateEpisodes:(source,row,page)=>invalidated.push([source,row.slug,page]),
+    AVCatalog:{
+      series:async slug=>{
+        requests.push(slug)
+        return {...movie('av',requests.length>2?1:0),slug}
+      },
+      episodes:async(show,page,load)=>{
+        const current=await load(show.slug)
+        return {items:current.entries,total:current.total,pages:1}
+      }
+    }
+  })
+  const first=await Catalog.series('luna','av')
+  await Catalog.series('sol','av')
+  assert.equal((await Catalog.episodes(first)).total,0)
+  assert.equal((await Catalog.episodes(first,1,true)).total,1)
+  assert.equal((await Catalog.episodes(first)).total,1)
+  await Catalog.series('sol','av')
+  assert.deepEqual(requests,['luna','sol','luna'])
+  assert.deepEqual(invalidated,[['av','luna',1]])
+})
 test('Explicit format controls layout and verified inventory determines parts',()=>{
   const {presentation}=setup().Catalog
   for(const type of ['Película','Pelicula','FILM','Movie','películas','Largometraje']){

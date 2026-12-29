@@ -79,7 +79,7 @@ Open **My List → Create list** to name a personal list and choose titles. On a
 
 **My List → Shared lists** and **Friends → Lists** open the same space. Select a friend to start a list together. From a title page you can also send the title, invite someone to watch or add it to a shared list.
 
-Choose **Download** on a movie or series page, or the download arrow on an individual episode. Neko checks for a compatible file and asks for confirmation before saving it. Open **Downloads** next to Mika or in **My List** to see your transfers and offline copies.
+Use the download arrow on an episode or part. For a standalone movie or special, choose **Download** below the playback controls. Neko checks for a compatible file and asks for confirmation before saving it. Open **Downloads** next to Mika or in **My List** to see your transfers and offline copies.
 
 ## Watch Together
 

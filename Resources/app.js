@@ -3057,7 +3057,7 @@
       if(!episode?.number||!pathOK(episode)||!['jk','av','tio','hl','ht'].includes(origin(episode)))return
       const row=withFormat(extension(episode,episode.number)||episode,episode)
       if(channel(row)||official(row))return
-      const button=btn('nd-download '+(compact?'nd-episode-download':'action nd-title-download'),'',()=>request(row),'',0,false)
+      const button=btn('nd-download '+(compact?'nd-episode-download':'nd-video-download'),'',()=>request(row),'',0,false)
       button.dataset.number=row.number
       button.updateDownload=()=>{
         const mode=status(row)
@@ -3071,10 +3071,7 @@
         button.setAttribute('aria-label',button.title)
         button.setAttribute('aria-busy',String(mode==='pending'))
         button.replaceChildren(icon(symbol,compact?18:20))
-        if(!compact){
-          button.append(el('span','',text))
-          if(!standalone(row))button.append(el('small','',cinema.part(row,true)))
-        }
+        if(!compact)button.append(el('span','',text))
       }
       button.updateDownload()
       parent.append(button)
@@ -3206,7 +3203,7 @@
       visit.title=uiText('Abrir Crunchyroll en el navegador · ')+reason
       visit.setAttribute('aria-label',visit.title)
       if(!buttons.contains(visit)){
-        const save=$('[data-save]',buttons)
+        const save=$(':scope > [data-save]',buttons)
         buttons.insertBefore(visit,save||null)
       }
     }
@@ -3228,7 +3225,7 @@
         if(available())offer(show,entry)
       }catch{}
     }
-    let endTimer,cinemaPoster
+    let endTimer,cinemaPoster,premiere
     const altTitle=el('div','cinema-alias')
     const meter=el('div','cinema-progress')
     buttons.before(altTitle,meter)
@@ -3268,11 +3265,15 @@
         altTitle.textContent=''
         if(show.type)labels.push(el('strong','detail-format',prettify(show.type)))
       }
-      if(show.year)labels.push(el('span','',show.year))
+      if(show.year)labels.push(el('span','nd-year',show.year))
       if(typeof show.duration==='string'&&show.duration){
         labels.push(el('span','detail-runtime',show.duration.replace(/\s+(?:por ep(?:isodio)?\.?|cada uno)\s*$/i,'')))
       }
-      if(show.status&&(!(film||special)||/estrenar|pr[oó]xim/i.test(show.status)))labels.push(el('span','detail-status',prettify(show.status)))
+      if(premiere){
+        const badge=el('span','nprem-badge',uiText('Por estrenar'))
+        badge.prepend(icon('clock',16))
+        labels.push(badge)
+      }else if(show.status&&!cinema.announced(show)&&!film&&!special)labels.push(el('span','detail-status',prettify(show.status)))
       meta.replaceChildren(...labels)
     }
     function updateTiming(show,film,mark,finished){
@@ -3307,6 +3308,11 @@
       meter.append(track,el('span','',data.remaining+unit))
     }
     const updateButtons=(row,first,seenAction)=>{
+      if(premiere){
+        if(!buttons.contains(premiere.pass))buttons.replaceChildren(premiere.pass)
+        offer(row)
+        return
+      }
       const kind=cinema.format(row),solo=cinema.solo(kind)
       const resume=item.pasted&&!solo?null:preferred(row)
       const play=solo?first:resume||first
@@ -3317,7 +3323,6 @@
       const wasSave=document.activeElement?.hasAttribute('data-save')
       const wasReroll=document.activeElement?.classList.contains('reroll')
       const wasLink=document.activeElement===visit
-      const wasDownload=document.activeElement?.classList.contains('nd-title-download')
       const wasSeen=document.activeElement?.classList.contains('cinema-seen')
       const wasRestart=document.activeElement?.classList.contains('cinema-restart')
       buttons.replaceChildren()
@@ -3325,7 +3330,6 @@
         const label=item.pasted&&play.number&&!solo?uiText('Reproducir · ')+cinema.part(play,true):cinema.action(play,solo?mark:resume,finished)
         buttons.append(btn('action white',label,()=>start(play),finished?'refresh':'play',20))
         hintResume(buttons.firstChild,()=>play)
-        if(seenAction)downloads.add(buttons,withFormat(play,row,kind))
         if(solo&&mark?.seconds&&!finished){
           buttons.append(btn('circle cinema-restart',uiText('Ver desde el principio'),()=>start(play,true),'begin',21,false))
         }
@@ -3354,12 +3358,12 @@
       updateTiming(row,solo&&!!play&&!!seenAction,mark,finished)
       offer(row)
       if(restore){
-        const focus=wasDownload?$('.nd-title-download',buttons):wasSave?save:wasLink?visit:wasReroll?$('.reroll',buttons):wasSeen?$('.cinema-seen',buttons):wasRestart?$('.cinema-restart',buttons):null
+        const focus=wasSave?save:wasLink?visit:wasReroll?$('.reroll',buttons):wasSeen?$('.cinema-seen',buttons):wasRestart?$('.cinema-restart',buttons):null
         ;(focus||buttons.firstChild)?.focus({preventScroll:true})
       }
     }
     paintMeta(item)
-    if(!official(item))updateButtons(item,standalone(item)?null:{...item,number:item.pasted?item.returnNumber:''})
+    if(!official(item)&&!cinema.announced(item))updateButtons(item,standalone(item)?null:{...item,number:item.pasted?item.returnNumber:''})
     if(!trail.length&&!fromPlayer&&!item.surprise)linkDetailPoster(modal,lastFocus?.button)
     const totalLabel=el('span','detail-count')
     const setTotal=n=>{totalLabel.textContent=n? String(n):''}
@@ -3469,6 +3473,7 @@
         if(genres.length||show.studio){
           const facts=el('div','detail-facts')
           for(const genre of genres)facts.append(el('span','genre',genre))
+          if(genres.length)facts.firstChild.dataset.label=genres.length===1?uiText('Género'):uiText('Géneros')
           if(show.studio){
             const studio=el('span','studio')
             studio.append(el('small','',uiText('Estudio')),document.createTextNode(show.studio))
@@ -3523,7 +3528,7 @@
         tabs.append(eps)
         const routes=el('div','nt-routes')
         if(globalThis.nekoTogether?.allowed(show)){
-          routes.append(btn('nt-share',uiText('Ver juntos'),()=>globalThis.nekoTogether.rooms(show),'duo',24))
+          routes.append(btn('nt-share nt-start',uiText('Ver juntos'),()=>globalThis.nekoTogether.rooms(show),'duo',24))
           routes.append(btn('nt-share nt-send',globalThis.NekoLocale?.english?'Send title':'Enviar ficha',()=>globalThis.nekoTogether.share(show),'sendChat',18))
           routes.append(collections.shareButton(show))
         }
@@ -3549,6 +3554,7 @@
         const detach=modal.detach
         modal.detach=()=>{
           detach?.()
+          premiere?.destroy()
           relatedView?.destroy()
           controller?.destroy()
           controller=null
@@ -3609,6 +3615,33 @@
           }
         }
         layout()
+        const announced=cinema.announced(show)||(!show.status&&cinema.announced(item))
+        function updatePremiere(){
+          const waiting=announced&&!table.length
+          if(waiting===!!premiere)return
+          sheet.classList.toggle('nprem-wait',waiting)
+          block.classList.toggle('cinema-body',waiting||cinema.solo(kind))
+          block.classList.toggle('episodes',!waiting&&!cinema.solo(kind))
+          if(waiting){
+            const view=premiere=cinema.premierePass({
+              el,btn,icon,profile:studio.profile(),row:picked,
+              isSaved:()=>saved(picked),save:()=>toggle(picked),manage:()=>collections.choose(picked),
+              check:()=>{if(active()&&premiere===view)return loadFirst(true)}
+            })
+            if(state.ratingsOnline&&!isHL(show)&&!channel(show)&&NekoPlatforms.safe(show)){
+              const live=()=>available()&&premiere===view&&state.ratingsOnline
+              discover(show).then(entries=>live()&&cinema.premiereMedia(show,entries,providerData))
+                .then(match=>{if(match&&live())view.update(match)}).catch(()=>{})
+            }
+          }else{
+            premiere.destroy()
+            premiere=null
+            relatedView?.destroy()
+            relatedView=null
+            modal.filmRelated=false
+          }
+          paintMeta(show,kind)
+        }
         const position=number=>number!==''&&number!=null?table.findIndex(v=>+v.number===+number):-1
         const ready=slot=>slot?.extra||loaded.get(slot?.page)?.[slot?.offset]
         function compose(){
@@ -3648,7 +3681,18 @@
           const direct=item.pasted&&!cinema.solo(kind)&&(!show.entries||position(item.returnNumber)>=0)
           noLocal=!table.length&&(cinema.solo(kind)||!direct&&!preferred(picked))
           const first=direct?episodeAt(position(item.returnNumber))||{...picked,number:item.returnNumber}:episodeAt(0)||firstPage.items[0]
+          // Only standalone videos lack a chapter tile with its own download action.
+          const previousDownload=$('.nd-video-download',routes)
+          const restoreDownload=previousDownload===document.activeElement
+          previousDownload?.remove()
+          if(cinema.solo(kind)&&first)downloads.add(routes,withFormat(first,picked,kind))
+          if(routes.childElementCount&&!routes.parentNode)intro.prepend(routes)
+          if(!routes.childElementCount)routes.remove()
+          const held=premiere?.pass.contains(document.activeElement)
+          updatePremiere()
           updateButtons(picked,first,changeSeen)
+          if(held&&!premiere)buttons.firstChild?.focus({preventScroll:true})
+          if(restoreDownload)($('.nd-video-download',routes)||buttons.firstChild)?.focus({preventScroll:true})
         }
         function episodeAt(index){
           const slot=table[index],entry=ready(slot)
@@ -3906,23 +3950,39 @@
           if(jump)go(index)
           else controller.node(index)?.querySelector('.chapter')?.classList.add('jumped')
         }
+        function waitingPicks(){
+          const related=show.related||[]
+          if(!NekoTaste.allowed(show))return related.filter(row=>!cinema.announced(row))
+          const genres=NekoShortlist.genres(show)
+          const similar=NekoHome.suggestions().filter(row=>show.studio&&row.studio===show.studio||
+            NekoShortlist.genres(row).some(genre=>genres.includes(genre))).slice(0,60)
+          const candidates=[...related,...(data?.recent||[]),...(data?.top||[]),...(data?.latest||[]),...similar]
+            .filter(row=>!official(row)&&!cinema.announced(row)&&NekoPlatforms.safe(row)&&!sameShow(row,picked))
+          const ranked=NekoTaste.rank(candidates,state,{intent:'similar'},show,6).map(r=>r.item)
+          for(const row of related){
+            if(candidates.includes(row)&&!ranked.some(other=>sameShow(other,row)))ranked.push(row)
+          }
+          return ranked
+        }
         function mountScreening(){
           relatedView?.destroy()
           relatedView=null
           block.replaceChildren()
-          if(!table.length){
+          if(!table.length&&!premiere){
             const text=kind==='film'?uiText('Esta película todavía no tiene vídeo disponible.'):uiText('Este título todavía no tiene vídeo disponible.')
             block.append(el('p','empty',text))
           }
-          modal.filmRelated=!!show.related?.length
+          const picks=premiere?waitingPicks():show.related
+          modal.filmRelated=!!picks?.length
           if(!modal.filmRelated)return
-          const label=el('h2','cinema-related',uiText('También te puede gustar'))
-          label.prepend(icon('related',21))
+          const label=el('h2','cinema-related',premiere?
+            (globalThis.NekoLocale?.english?'While you wait':'Mientras esperas'):uiText('También te puede gustar'))
+          label.prepend(icon(premiere?'similar':'related',21))
           const grid=el('div','grid')
           grid.setAttribute('aria-label',label.textContent)
           block.append(label,grid)
-          relatedView=NekoGrid({root:modal,grid,count:show.related.length,
-            render:index=>tile(show.related[index],'small',index)})
+          relatedView=NekoGrid({root:modal,grid,count:picks.length,
+            render:index=>tile(picks[index],'small',index)})
           if(item.returnRelated){
             modal.scrollTop=label.offsetTop
             relatedView.sync()
@@ -3936,7 +3996,7 @@
           wanted.clear()
           problem.hidden=true
           block.removeAttribute('aria-busy')
-          if(cinema.solo(kind)){mountScreening();return}
+          if(premiere||cinema.solo(kind)){mountScreening();return}
           modal.filmRelated=false
           if(!table.length){
             block.replaceChildren(el('p','empty',uiText('Todavía no hay episodios disponibles.')))
@@ -3958,11 +4018,12 @@
           else refresh()
           if(number&&firstVisible>0)controller?.jump(Math.max(0,position(number)))
         }
-        async function loadFirst(){
+        async function loadFirst(refresh=false){
+          refresh=refresh===true
           block.setAttribute('aria-busy','true')
-          block.replaceChildren(waiting())
+          if(!refresh)block.replaceChildren(waiting())
           try{
-            const result=await Catalog.episodes(show,1)
+            const result=await Catalog.episodes(show,1,refresh)
             if(!available())return
             const count=Number(result.total)||result.items.length
             if(!Number.isSafeInteger(count)||count<0||count>1000000||count&&!result.items.length)throw Error()
@@ -3998,7 +4059,7 @@
             }
             mount()
             intro.adjustLanguage?.()
-            if(item.returnRelated&&related&&!cinema.solo(kind))related.click()
+            if(item.returnRelated&&related&&!premiere&&!cinema.solo(kind))related.click()
             if(via==='back'&&Number.isFinite(item.returnScroll)){
               modal.scrollTo({top:item.returnScroll,behavior:'instant'})
               relatedView?.sync()
@@ -4007,8 +4068,10 @@
             }
           }catch{
             if(!active())return
-            firstPage=null
             block.removeAttribute('aria-busy')
+            if(refresh&&premiere)return
+            firstPage=null
+            if(!buttons.querySelector('[data-save]'))buttons.append(detailSave(picked))
             checkOffer(show)
             block.replaceChildren(status(kind==='series'?uiText('No se cargaron los episodios'):uiText('No se pudo comprobar el vídeo'),uiText('Comprueba tu conexión e inténtalo de nuevo.'),loadFirst))
           }
@@ -4068,7 +4131,7 @@
         const first=loadFirst()
         Catalog.editions(show,integrate).then(integrate).catch(()=>{})
         await first
-        if(state.prefetch&&available()&&!modal.onRelated&&firstPage){
+        if(state.prefetch&&available()&&!modal.onRelated&&firstPage&&!premiere){
           const next=standalone(picked)?episodeAt(0):preferred(picked)||episodeAt(0)
           if(next)NekoPlan.warm(next)
         }

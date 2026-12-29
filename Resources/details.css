@@ -95,8 +95,7 @@
 .backdrop .detail-facts {font-size:clamp(13px,1.02vw,15px);line-height:1.57;color:#d9d9de;overflow-wrap:anywhere}
 .backdrop .description:has(p) .detail-facts {grid-column:2;grid-row:1}
 .backdrop .description:has(.read-more:not([hidden])) .detail-facts {grid-row:1 / span 2}
-.backdrop .detail-facts .genre:first-child::before {content:"Géneros";color:var(--subtle);margin-right:.5em}
-.backdrop .detail-facts .genre:first-child:not(:has(+ .genre))::before {content:"Género"}
+.backdrop .detail-facts .genre:first-child::before {content:attr(data-label);color:var(--subtle);margin-right:.5em}
 .backdrop .detail-facts .genre + .genre::before {content:", ";color:var(--subtle)}
 .backdrop .detail-facts .studio {display:block}
 .backdrop .detail-facts .genre + .studio {margin-top:6px}
@@ -329,14 +328,8 @@ html.still .nd-flight {display:none}
   .backdrop .sheet:not(.cinema) .detail-art:has(.nd-print img) .detail-copy {width:100%}
 }
 
-/* The same tray mark identifies the current episode and each chapter.
-   A persistent target is essential on touch and on keyboard-only layouts. */
-.backdrop .sheet .detail-copy .actions .nd-title-download {
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding-inline:14px;
-  color:#fffaf3;background:#29282ef0;box-shadow:inset 0 0 0 1px #fff3;
-  font-variant-numeric:tabular-nums;transition:background .18s,color .18s;
-}
-.backdrop .nd-title-download small {font-weight:660;font-size:.86em;color:var(--accent)}
+/* Keep the download target available on touch and keyboard layouts. */
+.backdrop .nt-routes .nd-video-download {font-weight:690}
 .backdrop .nd-episode-download {
   position:absolute;inset:7px auto auto 7px;z-index:3;display:grid;place-items:center;
   width:32px;height:32px;background:#121014dc;color:#fffaf3;border-radius:7px;
@@ -346,7 +339,6 @@ html.still .nd-flight {display:none}
 .backdrop .nd-episode-download::before {content:"";position:absolute;inset:-6px}
 .backdrop .sheet .nd-download:is([data-status=saved],[data-status=loading]) {color:var(--accent)}
 .backdrop .sheet .nd-download[data-status=failed] {color:#ffd377}
-.backdrop .sheet .detail-copy .actions .nd-title-download:is(:hover,:focus-visible),
 .backdrop .sheet .nd-episode-download:is(:hover,:focus-visible) {background:#393843;color:#fff}
 @media(prefers-reduced-motion:no-preference) and (hover:hover) {
   html:not(.still) .backdrop .nd-download[data-status=available]:hover .glyph {animation:ndDownloadTap .36s var(--ease)}

@@ -124,24 +124,18 @@
   .backdrop .sheet .ep-tools .ep-edge svg {width:20px}
   .backdrop .sheet .sheet-main .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(max-width:700px) {
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) {
-    align-items:stretch;gap:8px;
-  }
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) .action {
-    flex:1 1 calc(50% - 4px);min-width:0;justify-content:center;gap:6px;padding-inline:8px;
-  }
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download):not(:has(.roll-open,.circle,.reroll)) .white {
-    flex-basis:100%;
-  }
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) .circle {order:1;align-self:center}
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) .roll-open {order:2}
-  .backdrop .sheet .nd-title-download small {white-space:nowrap}
+@media(max-width:650px) {
+  .backdrop .sheet .detail-copy .actions .nc-save {flex:1 1 auto;justify-content:center}
+  .backdrop .sheet .detail-copy .actions .white {flex-grow:2}
+  .backdrop .sheet.cinema .description {padding-top:12px}
+  .backdrop .nt-routes:has(.nd-video-download) {flex-wrap:nowrap;align-items:flex-start}
+  .backdrop .nt-routes:has(.nd-video-download) button {min-width:44px;line-height:1.2;white-space:normal}
+  .backdrop .nt-routes .nd-video-download {flex:1 0 min-content}
 }
 @media(max-width:389px) {
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) .action {font-size:13px;gap:4px;padding-inline:5px}
-  .backdrop .sheet .detail-copy .actions:has(.nd-title-download) .action>.glyph {width:16px}
-
+  .backdrop .sheet .detail-copy .actions .action {padding-inline:8px;gap:5px;font-size:14px}
+  .backdrop .sheet .actions:has(.cinema-seen) .nc-save .glyph-down {display:none}
+  .backdrop .nt-routes:has(.nd-video-download) button {font-size:12px}
   .backdrop .sheet .detail-toolbar .tabs {gap:12px}
   .backdrop .sheet .detail-toolbar .tab {font-size:14px}
   .backdrop .sheet .detail-toolbar .tab>.glyph {display:none}

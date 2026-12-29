@@ -45,7 +45,7 @@ Each approved device has access to the entire account, including profiles you le
 
 ## Downloads and personal files
 
-Select **Download** on a title page to save the movie or the episode indicated on the button. For a different episode, click its download arrow. This checks for a compatible direct file without opening the player or marking the episode as watched. Confirm the proposed download or cancel the check by pressing the button again.
+Click the download arrow on the episode or part you want to save. For a standalone movie or special, choose **Download** in the row below the playback controls. This checks for a compatible direct file without opening the player or marking the episode as watched. Confirm the proposed download or cancel the check by pressing the button again.
 
 In the player, press **⌥⌘S** or choose **Settings → Download for offline viewing**. A download arrow also appears in the top bar when available. Check the title and the copy you're watching before confirming. Neko saves the file as supplied by the source. External tracks and subtitle overlays may be missing.
 

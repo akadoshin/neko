@@ -57,7 +57,7 @@
       image:wide ? cdn+'backdrops/'+row.id+'.jpg' : poster,
       summary:text(row.synopsis), number:'', type:text(row.category?.name) || (row.categoryId===1?'OVA':''),
       genres:listOf(row.genres).map(g=>text(g.name)).filter(Boolean),
-      year:text(row.startDate).match(/^\d{4}/)?.[0] || '',
+      premiereDate:text(row.startDate),year:text(row.startDate).match(/^\d{4}/)?.[0] || '',
       duration:positive(row.runtime)?row.runtime+' min':'', status:row.status===2?'En emisión':''
     }
   }

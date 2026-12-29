@@ -180,6 +180,7 @@
       slug, id: animeID(doc), title: text(doc, 'h1.anime-title') || text(doc, '.anime_info h3'),
       poster: attr(doc.querySelector('.anime_pic img'), 'src') || metaImage(doc),
       summary: text(doc, '.anime-synopsis') || text(doc, '.anime_info p.scroll'), type: fields.get('tipo') || '',
+      premiereDate: fields.get('estreno') || fields.get('emitido') || '',
       status: fields.get('estado') || '', year: year(fields.get('ano') || fields.get('emitido') || fields.get('estreno') || fields.get('temporada') || ''),
       genres: (fields.get('generos') || '').split(/\s*,\s*/).filter(Boolean).map(label),
       duration: /\d/.test(fields.get('duracion')) ? fields.get('duracion') : '',
