@@ -248,6 +248,12 @@ test('Mika quota validates account state, device time and limits',()=>{
   assert.equal(result.fraction,.5)
   assert.match(result.label,/3 de 6/)
   assert.match(result.hint,/Este dispositivo/)
+  const paused=NekoMika.quota({...usage,available:false})
+  assert.match(paused.label,/3 de 6 sin usar/)
+  const next=Math.ceil(Date.now()/1000)+3600
+  assert.match(NekoMika.cloudMessage('quota',next),/Se renueva el/)
+  assert.equal(NekoMika.cloudMessage('quota',1),NekoMika.cloudMessage('quota'))
+  assert.equal(NekoMika.cloudMessage('quota',Number.MAX_SAFE_INTEGER),NekoMika.cloudMessage('quota'))
   const linked=NekoMika.quota({...usage,remaining:0,linked:true,available:false})
   assert.equal(linked.fraction,0)
   assert.match(linked.hint,/Cuenta de Neko/)
