@@ -165,7 +165,8 @@ function device(history=[],guestChoice='save'){
           else choices.children[guestChoice==='save'?0:1].onclick()
         }}
     }},
-    window:{addEventListener(){},webkit:{messageHandlers:{nekoAccount:{postMessage:async message=>{
+    setTimeout,clearTimeout,
+    window:{addEventListener(name,fn){listeners[name]=fn},removeEventListener(name,fn){if(listeners[name]===fn)delete listeners[name]},webkit:{messageHandlers:{nekoAccount:{postMessage:async message=>{
       out.push(message.body)
       return {ok:true}
     }}}}},
@@ -189,7 +190,21 @@ function device(history=[],guestChoice='save'){
     wall+=1000
     room.pulse({...playing,mode:'media',duration:100,seconds,speed:1,...patch})
   }
-  return {room,pair,pulse,out,state,api,episode:number=>{playing={...playing,number}},
+  runtime.nekoTogether=room
+  runtime.nekoIsSticker=x=>x==='heart'
+  function tv(){
+    const actions=[]
+    const receiver=runtime.NekoTVRoom('tv',{
+      pulse:s=>room.pulse({...playing,...s}),control:c=>actions.push(c),
+      adjacent:x=>x.number===playing.next,change:()=>actions.push({type:'next'}),end:()=>room.stop()
+    })
+    return {receiver,actions,dispatch:(name,detail)=>listeners[name]?.({detail}),
+      tick:(seconds,more={},ms=430)=>{
+        wall+=ms
+        return receiver.receive('tv','tick',{duration:100,seconds,paused:false,ahead:24,...more})
+      }}
+  }
+  return {room,pair,pulse,out,state,api,tv,runtime,episode:number=>{playing={...playing,number}},
     visibility:hidden=>{runtime.document.hidden=hidden;listeners.visibilitychange()}}
 }
 test('A temporary Duo tracks two independent shelves through a late join, buffering, seek and leave',()=>{
@@ -281,4 +296,85 @@ test('New sessions save a usable resume point without waiting for the periodic f
   p.visibility(false)
   p.pulse(5);p.pulse(6,{paused:true})
   assert.deepEqual(JSON.parse(JSON.stringify(p.state.sharedProgress[0].intervals)),[[0,4],[5,6]])
+})
+
+test('TV on the same sofa credits both profiles only for observed playback across repeated DLNA seconds',async()=>{
+  const d=device()
+  await d.api.sofa(item,'guest')
+  const {tick,receiver}=d.tv()
+  assert.equal(tick(0).mode,'sofa')
+  for(let ms=430;ms<=12400;ms+=430)tick(Math.floor(ms/1000))
+  tick(12,{paused:true})
+  tick(12,{paused:true},30000)
+  tick(47,{seeking:true});tick(48);tick(49);tick(49,{waiting:true},3400)
+  tick(54);tick(55);tick(55,{paused:true})
+  receiver.close(false)
+  await new Promise(resolve=>setImmediate(resolve))
+  const guest=d.out.filter(r=>r.op==='localStore').at(-1)
+  assert.equal(guest.profile,'guest')
+  const intervals=JSON.parse(JSON.stringify(guest.receipt.intervals))
+  assert.deepEqual(intervals,[[0,12],[48,49],[54,55]])
+  assert.deepEqual(JSON.parse(JSON.stringify(d.state.sharedProgress.at(-1).intervals)),intervals)
+  assert.equal(tick(60),null)
+})
+test('A TV in a room takes commands and reactions, preserves a forced seek, and filters remote echoes',async()=>{
+  const d=device();d.pair()
+  const {tick,receiver,actions,dispatch}=d.tv()
+  assert.equal(tick(0).mode,'paired')
+  dispatch('neko-sync',{seconds:0,speed:1,paused:true,waiting:true})
+  assert.equal(tick(0).paused,true)
+  assert.ok(tick(0,{paused:true,commanded:true}).waiting)
+  assert.equal(actions.length,0)
+  dispatch('neko-duo-reaction','heart')
+  dispatch('neko-sync',{seconds:40.5,paused:false,speed:1,force:true})
+  const jump=tick(0,{paused:true})
+  assert.equal(jump.seek,40.5)
+  assert.equal(jump.sticker,'heart')
+  tick(40,{commanded:true})
+  assert.equal(actions.length,0)
+  tick(41);tick(41,{paused:true})
+  assert.equal(actions.at(-1).type,'pause')
+  receiver.receive('tv','input',{type:'seek',seconds:52})
+  assert.equal(actions.at(-1).seconds,52)
+  assert.equal(receiver.receive('mismatch','input',{type:'play'}),null)
+  assert.equal(await receiver.advance({number:'7'}),false)
+  const change=receiver.advance({number:'4'})
+  assert.equal(receiver.receive('tv','pending'),true)
+  receiver.commit()
+  assert.ok(await change)
+  assert.equal(tick(0).sticker,'')
+  d.runtime.profileBook.active='another'
+  assert.equal(tick(35),null)
+  receiver.close(false)
+})
+test('An unresponsive television sends a buffering signal without simulating progress',()=>{
+  const d=device();d.pair()
+  const {tick,receiver}=d.tv()
+  tick(0);tick(1)
+  for(let i=0;i<9;i++)tick(1)
+  tick(5);tick(6)
+  receiver.close(false)
+  assert.deepEqual(JSON.parse(JSON.stringify(d.state.sharedProgress.at(-1).intervals)),[[0,1],[5,6]])
+})
+
+test('A stale play command does not rewind an advancing TV and an abandoned chapter cannot commit',async()=>{
+  const d=device();d.pair()
+  const {tick,receiver,dispatch}=d.tv()
+  tick(46,{paused:true})
+  dispatch('neko-sync',{seconds:46,paused:false,speed:1})
+  assert.equal(tick(46,{paused:true}).paused,false)
+  for(let i=0;i<=9;i++)assert.equal(tick(46+i,{commanded:i===0},1000).seek,undefined)
+  const waiting=receiver.advance({number:'4'})
+  receiver.cancel()
+  assert.equal(await waiting,false)
+  assert.equal(receiver.receive('tv','pending'),false)
+  receiver.close(false)
+})
+test('A private video has no room commands or reactions, even with an unrelated active room',()=>{
+  const d=device();d.pair()
+  const v=d.runtime.NekoTVRoom('local',{available:false,pulse:()=>{},end:()=>{}})
+  assert.equal(v.receive('local','input',{type:'room'}),false)
+  assert.equal(v.receive('local','tick',{duration:1200,seconds:10,paused:false}).mode,'solo')
+  assert.equal(v.receive('local','tick',{duration:1200,seconds:-1,paused:false}),null)
+  v.close(false)
 })

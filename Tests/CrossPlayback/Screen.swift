@@ -96,6 +96,13 @@ final class TestWindow:NSWindow{
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
         guard message.frameInfo.isMainFrame,let data=message.body as? JSON,let action=data["action"] as? String else{return}
         if action=="playbackBusy"{return}
+        #if os(macOS)
+        if action=="tvPulse",let packet=data["value"] as? JSON,packet["id"] as? String=="physical",
+           let value=packet["sample"] as? JSON,value["tv"] as? Bool==true {
+            room.input("pulse",value)
+            return
+        }
+        #endif
         guard let value=data["value"] as? JSON,["pulse","duoAction"].contains(action)else{issues.append("Unexpected "+action);return}
         if action=="duoAction"{actions.append(value["type"] as? String ?? "?")}
         room.input(action,value)
@@ -198,7 +205,9 @@ extension Screen{
             if read("stop") != nil {return}
             if let op=read("operation"){
                 try FileManager.default.removeItem(at:dir.appendingPathComponent("operation"))
-                if op=="frame"{try await frame(dir.appendingPathComponent("frame.png"))}
+                if op=="react"{room.react(.heart)}
+                else if op=="fire"{room.react(.fire)}
+                else if op=="frame"{try await frame(dir.appendingPathComponent("frame.png"))}
                 else if op=="progress"{
                     try await verifySavedEpisode()
                     if let json=try await page.evaluateJavaScript("inspectProgress()") as? String{

@@ -58,7 +58,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -308,8 +308,17 @@ extension ExploreModel: CatalogPlanner {}
     var onDisplay:((DisplayEvent)->Void)?
     var onTVScreenChange:((UUID?)->Void)?
     #if os(macOS)
+    var onTVEvent:((UUID,[String:Any]?)->Void)?
     var onTVIntent:((Bool)->Void)?
     var onTVCommand:((String)->Bool)?
+    func tvRoom(_ action:String,id:UUID,data:[String:Any]=[:]) async throws ->Any? {
+        guard ready,activeChannel==nil,watching || desk.television != nil else{return nil}
+        return try await view.callAsyncJavaScript("""
+            if(globalThis.nekoSession!==stamp)return null;
+            return globalThis.nekoTVSession?.receive(id,action,data) ?? null;
+            """,arguments:["stamp":session,"id":id.uuidString,"action":action,"data":data],
+            in:nil,contentWorld:world)
+    }
     func localTV(_ action:String,id:UUID,seconds:Int=0) async throws ->Any? {
         guard ready,activeChannel==nil,watching || ["release","resume","sync","next","previous","commit","cancelChapter"].contains(action) else{return nil}
         return try await view.callAsyncJavaScript("""
@@ -1037,6 +1046,13 @@ extension ExploreModel: CatalogPlanner {}
             if ready && watching && activeChannel==nil {onOffline?(action,value)}
         case "cast": if ready && watching {onDisplay?(.open)}
         #if os(macOS)
+        case "tvPulse":
+            if ready,activeChannel==nil,let event=value as? [String:Any],let key=event["id"] as? String,
+               let id=UUID(uuidString:key),let sample=event["sample"] as? [String:Any],sample["tv"] as? Bool==true {
+                onTVEvent?(id,sample)
+            }
+        case "tvAdvance":
+            if ready,activeChannel==nil,let key=value as? String,let id=UUID(uuidString:key) {onTVEvent?(id,nil)}
         case "tvIntent":
             if ready,watching,activeChannel==nil,!limitPrefetch {onTVIntent?(true)}
         #endif
@@ -1075,8 +1091,8 @@ extension ExploreModel: CatalogPlanner {}
         case "screen":
             watching = activeChannel != nil || (value as? String) == "player"
             if !watching && desk.television != nil {
+                // The television remains the room's active player while browsing.
                 resetWireless();setMini(false);desk.current=nil
-                onDuo?("screen",nil)
             }else if !watching { resetPlayback() }
             else if activeChannel==nil {onTVScreenChange?(nil);resetWireless();desk.current=nil;onDuo?("screen",nil)}
             if watching { cancelPlans();Companion.cancel();SecondOpinion.cancel();Task { await Knowledge.shared.releaseVectors() } }

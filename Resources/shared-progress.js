@@ -122,17 +122,23 @@
       const firstResume=at<2&&seconds>=2
       // Wall time bounds observed movement. Never fill a seek, background
       // suspension, long decoder stall or a gap while the partner rejoins.
+      let anchor=now
       if(last&&!last.paused&&!last.waiting){
         const elapsed=(now-last.wall)/1000
         const distance=seconds-last.seconds
         const speed=Number.isFinite(last.speed)&&last.speed>0&&last.speed<=4?last.speed:1
-        if(elapsed>0&&elapsed<8&&distance>0&&distance<=elapsed*speed+Math.min(.45,elapsed*.75)){
+        // A TV can repeat the same whole second several times. Carry the
+        // interval start across duplicates, never across a pause or a stall.
+        const tv=sample.tv&&last.tv
+        if(tv&&distance===0&&elapsed>=0&&elapsed<2.7&&!sample.paused&&!sample.waiting)anchor=last.wall
+        const margin=tv&&distance===1&&elapsed>=.25 ? .76:Math.min(.45,elapsed*.75)
+        if(elapsed>0&&elapsed<8&&distance>0&&distance<=elapsed*speed+margin){
           at=seconds
           intervals=union([...intervals,[last.seconds,at]],duration)
           dirty=true
         }else if(distance!==0||elapsed>=8)flush()
       }
-      last={wall:now,seconds,speed:sample.speed,paused:sample.paused||sample.mode==='ended',waiting:sample.waiting}
+      last={wall:anchor,tv:sample.tv===true,seconds,speed:sample.speed,paused:sample.paused||sample.mode==='ended',waiting:sample.waiting}
       if(sent===null||firstResume||now-sent>=15000||last.paused||last.waiting)flush()
     }
     return {pulse,flush,cut,id:recordId}

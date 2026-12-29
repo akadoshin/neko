@@ -7,6 +7,7 @@ import AVFoundation
 @MainActor final class TVEncoder {
     private let process=Process()
     private var origin:TVOrigin?
+    private var verifiedDuration:Double?
     private var timeout:Task<Void,Never>?
     var source:URL?
     let output:URL
@@ -26,14 +27,17 @@ import AVFoundation
               (try? bundled.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false else{return nil}
         return bundled
     }
-    init(folder:URL,offset:Int){
+    let browserOutput:Bool
+    init(folder:URL,offset:Int,browserOutput:Bool=false){
+        self.browserOutput=browserOutput
         self.offset=offset
-        output=folder.appendingPathComponent("stream-"+UUID().uuidString+".ts")
+        output=folder.appendingPathComponent("stream-"+UUID().uuidString+(browserOutput ? ".mp4":".ts"))
     }
-    func start(source:URL,expected:Double) async throws {
+    func start(source:URL,expected:Double,reusing prior:TVEncoder?=nil) async throws {
         self.source=source
         if source.isFileURL {try await start(file:source,expected:expected);return}
-        let server=try await TVOrigin(source)
+        let cached=prior?.source==source ? prior?.origin?.snapshot():nil
+        let server=try await TVOrigin(source,reusing:cached)
         try Task.checkCancellation()
         origin=server
         let local=try await server.open()
@@ -42,24 +46,35 @@ import AVFoundation
             self?.stop()
         }
         defer {timeout?.cancel();timeout=nil}
-        try await start(file:local,expected:expected)
+        // Only reuse a successful inspection of this exact URL with a
+        // strong ETag. TVOrigin verifies the tag and size on every new range.
+        let verified:Double?
+        if cached != nil,let prior,!prior.failed,let duration=prior.verifiedDuration,
+           abs(duration-expected)<max(2,expected*0.01) {verified=duration}
+        else{verified=nil}
+        try await start(file:local,expected:expected,verified:verified)
     }
-    private func validate(_ file:URL,expected:Double) async throws {
+    private func validate(_ file:URL,expected:Double) async throws ->Double {
         let asset=AVURLAsset(url:file,options:[AVURLAssetReferenceRestrictionsKey:NSNumber(value:AVAssetReferenceRestrictions.forbidAll.rawValue),AVURLAssetShouldSupportAliasDataReferencesKey:false])
         guard try await !asset.load(.hasProtectedContent),try await asset.load(.isPlayable),
               let track=try await asset.loadTracks(withMediaType:.video).first,
-              try await track.load(.isDecodable),
-              abs(try await asset.load(.duration).seconds-expected)<max(2,expected*0.01) else{throw TVFailure.unsupported}
+              try await track.load(.isDecodable) else{throw TVFailure.unsupported}
+        let duration=try await asset.load(.duration).seconds
+        guard abs(duration-expected)<max(2,expected*0.01) else{throw TVFailure.unsupported}
         let size=try await track.load(.naturalSize)
         guard size.width>0,size.height>0,size.width<=4096,size.height<=4096 else{throw TVFailure.unsupported}
+        return duration
     }
-    private func start(file:URL,expected:Double) async throws {
+    private func start(file:URL,expected:Double,verified:Double?=nil) async throws {
         guard let executable=Self.executable,file.isFileURL || (origin != nil && file.host=="127.0.0.1"),expected.isFinite,expected>0,expected<=86400,
               offset>=0,Double(offset)<expected else{throw TVFailure.unsupported}
         try Task.checkCancellation()
         // Process the approved loopback stream in parallel with the independent
         // AVFoundation check. No relay is created until both have succeeded.
-        async let validated:Void=validate(file,expected:expected)
+        async let validated:Double = {
+            if let verified{return verified}
+            return try await self.validate(file,expected:expected)
+        }()
         let free=try output.deletingLastPathComponent().resourceValues(forKeys:[.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
         let budget=Int64(free)-OfflineTransfer.reserveBytes
         guard budget>Int64((expected-Double(offset))*700000) else{throw CocoaError(.fileWriteOutOfSpace)}
@@ -77,14 +92,19 @@ import AVFoundation
                            "-vf","scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                            "-c:v","h264_videotoolbox","-realtime","1","-bf","0","-b:v","4200k","-maxrate","5500k","-g","24","-pix_fmt","yuv420p",
                            "-c:a","aac","-b:a","160k","-ac","2","-ar","48000","-flush_packets","1",
-                           "-muxdelay","0","-mpegts_flags","+resend_headers","-fs",String(budget),"-f","mpegts",output.path]
+                           "-fs",String(budget)]
+        if browserOutput {
+            process.arguments?.append(contentsOf:["-movflags","+frag_keyframe+empty_moov+default_base_moof","-f","mp4",output.path])
+        }else{
+            process.arguments?.append(contentsOf:["-muxdelay","0","-mpegts_flags","+resend_headers","-f","mpegts",output.path])
+        }
         if !file.isFileURL,let index=process.arguments?.firstIndex(of:"-i"){
             process.arguments?.insert(contentsOf:["-reconnect","1","-reconnect_on_network_error","1",
                 "-reconnect_delay_max","3","-reconnect_max_retries","3","-rw_timeout","12000000"],at:index)
         }
         try process.run()
         started=true
-        do { try await validated } catch {stop();throw error}
+        do { verifiedDuration=try await validated } catch {stop();throw error}
         for _ in 0..<(file.isFileURL ? 140:480) {
             try Task.checkCancellation()
             if failed {throw TVFailure.unsupported}

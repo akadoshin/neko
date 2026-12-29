@@ -389,7 +389,7 @@
       },240);
     }
     function pulse(immediate=false){
-      if(disposed||!mode||(!api.pulse&&!api.protectStream))return;
+      if(disposed||tvSession?.held||!mode||(!api.pulse&&!api.protectStream))return;
       const now=performance.now(),total=duration();
       const stopped=mode==='ended'||mode==='error'||!video||!!(video.paused||video.ended);
       const seconds=Number.isFinite(video?.currentTime)?video.currentTime:resume;
@@ -502,14 +502,18 @@
       tvRequest=null;
       req.search?.abort();
       clearTimeout(req.timer);
-      if(req.early&&!disposed&&!delegating&&!together()&&!output.active&&candidate?.reason==='direct'&&
+      if(together()&&candidate?.expected&&duration()&&Math.abs(candidate.expected-duration())>3){
+        req.resolve(null);
+        return;
+      }
+      if(req.early&&!disposed&&!delegating&&!output.active&&candidate?.reason==='direct'&&
          req.generation===generation&&!invalid&&candidate.expected>checkpoint){
         tvSession={id:req.id,early:true,total:candidate.expected,held:false};
         req.resolve({...candidate,seconds:Math.floor(checkpoint)});
         return;
       }
       if(disposed||delegating||invalid||mode!=='media'||!video||video!==req.element||
-         generation!==req.generation||!duration()||wrong(video)||together()||
+         generation!==req.generation||!duration()||wrong(video)||
          !['direct','library'].includes(candidate?.reason)){
         req.resolve(null);
         return;
@@ -522,7 +526,7 @@
       if(action==='warm'&&(globalThis.nekoLimitPrefetch||!NekoRouting.canPrefetch()||mode!=='media'))return null;
       if(action==='source'||action==='warm'){
         const early=!offline&&api.tvLinks&&!invalid&&['loading','error'].includes(mode)?startupDuration():0;
-        if(tvRequest||tvSession?.held||disposed||delegating||(!early&&(mode!=='media'||!video))||together()||output.active)return null;
+        if(tvRequest||tvSession?.held||disposed||delegating||(!early&&(mode!=='media'||!video))||output.active)return null;
         return new Promise(resolve=>{
           const nonce=crypto.randomUUID();
           tvRequest={id,nonce,resolve,generation,element:video,early,timer:setTimeout(()=>finishTV(null),2800)};
@@ -541,13 +545,13 @@
       if(action==='browse'){
         if(!tvSession?.held||disposed)return false;
         const detached=tvSession;
-        let total=detached.total,proposed=null;
+        let total=detached.total,proposed=null,closed=false;
         const language=externalSource?variants[variant]?.lang:jkTrack(available().language?.selectedOptions[0]);
         tvSession=null;
         // The element can be disposed. Only this profile's progress and resume
         // callbacks remain addressable, with the native session identifier.
         const detachedControl=(command,key,seconds)=>{
-          if(key!==detached.id)return null;
+          if(closed||key!==detached.id)return null;
           if(command==='next'||command==='previous'){
             return api.tvChapter?.(command,language,total).then(result=>{proposed=result;return result})??null;
           }
@@ -562,8 +566,10 @@
             else api.progress(item,Math.min(seconds,total),total);
           }
           if(command!=='sync'){
+            closed=true;
             if(globalThis.nekoTVControl===detachedControl)delete globalThis.nekoTVControl;
             api.cancelTVSearch?.();
+            api.tvRelease?.(key,command==='resume');
             api.tvDone?.(command==='resume',seconds);
           }
           return true;
@@ -573,11 +579,18 @@
       }
       if(tvSession?.id!==id)return null;
       const session=tvSession;
+      if(action==='hold'&&session.held)return null;
+      if(action==='hold'){
+        if(!session.early&&(disposed||delegating||invalid||mode!=='media'||!video||video!==session.element||generation!==session.generation||!duration()))return null;
+        if(together()&&!session.early&&Math.abs(session.total-duration())>3)return null;
+        api.tvAttach?.(id);
+      }
       if(action==='release'||action==='resume'){
         tvSession=null;
+        if(session.held)api.tvRelease?.(id,action==='resume');
         player.classList.remove('np-tv-remote');
       }
-      if(session.early&&!disposed&&!delegating&&!together()&&!output.active){
+      if(session.early&&!disposed&&!delegating&&!output.active){
         if(action==='hold'){
           session.wasPlaying=!!video&&!video.paused;
           session.held=true;
@@ -594,7 +607,7 @@
         return true;
       }
       if(disposed||delegating||invalid||mode!=='media'||!video||video!==session.element||
-         generation!==session.generation||!duration()||together())return null;
+         generation!==session.generation||!duration())return null;
       if(action==='hold'){
         session.wasPlaying=!video.paused;
         session.held=true;
@@ -1811,6 +1824,7 @@
         const id=tvSession.id;
         tvSession=null;
         player.classList.remove('np-tv-remote');
+        api.tvRelease?.(id,false);
         api.tvClosed?.(id);
       }
       normalRate();
@@ -2279,7 +2293,7 @@
       if(!disposed&&!delegating)output.open();
     });
     watch(window,'neko-sync',event=>{
-      if(disposed||delegating||dragging||!video||!duration()||!together())return;
+      if(disposed||delegating||tvSession?.held||dragging||!video||!duration()||!together())return;
       const {seconds,paused:stop,speed:rate,force}=event.detail||{};
       if(!Number.isFinite(seconds)||seconds<0||typeof stop!=='boolean'||
          typeof force!=='boolean'||!rates.includes(rate))return;

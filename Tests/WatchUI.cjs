@@ -116,7 +116,7 @@ async function setup(browser,id,phone=false,slow=false){
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch']
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch','together']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
@@ -159,7 +159,7 @@ async function setup(browser,id,phone=false,slow=false){
         videos++
         current=item
         run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>watch.control(a),finished:()=>watch.ended(),mini:()=>setMini(!document.body.classList.contains('mini')),
-          pulse:sample=>{globalThis.lastPulse=sample;watch.pulse({...sample,slug:item.slug,source:item.source,number:item.number})}})
+          pulse:sample=>{if(globalThis.testingTV)return;globalThis.lastPulse=sample;watch.pulse({...sample,slug:item.slug,source:item.source,number:item.number})}})
         return true
       },
       refresh:()=>document.body.classList.toggle('neko-duo',watch.active()),
@@ -247,6 +247,40 @@ const run=async()=>{
     await join(b)
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
     assert.equal(await b.evaluate(()=>videos),0)
+    if(process.env.NEKO_WATCH_TV){
+      await a.evaluate(()=>{
+        globalThis.testingTV=true
+        globalThis.nekoTogether={tvMode:()=>watch.active()?'watch':'solo',tvVote:()=>watch.voteNext()}
+        globalThis.nekoIsSticker=s=>typeof s==='string'
+        const host=globalThis.nekoTVSession=NekoTVRoom('renderer',{
+          control:d=>watch.control(d),
+          pulse:s=>watch.pulse({...sessionItem,...s}),
+          end:()=>clearInterval(timer)
+        })
+        let at=0,paused=true
+        const timer=setInterval(()=>{
+          if(!paused)at+=.43
+          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25})
+          if(Number.isFinite(result.seek))at=Math.floor(result.seek)
+          if(typeof result.paused==='boolean')paused=result.paused
+          globalThis.screenReport={at,paused,...result}
+        },430)
+      })
+      await b.fill('.njw-remote input','15')
+      await a.waitForFunction(()=>globalThis.screenReport?.at===15&&screenReport.paused)
+      await b.click('.njw-bar button:first-of-type')
+      await a.waitForFunction(()=>screenReport.at>17&&!screenReport.paused)
+      await b.click('.njw-palette button:first-child')
+      await a.waitForFunction(()=>!!screenReport.sticker)
+      await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'pause'}))
+      await b.waitForFunction(()=>wire.at(-1).paused)
+      await b.evaluate(()=>watch.close())
+      await a.waitForFunction(()=>!watch.active())
+      await a.evaluate(()=>nekoTVSession.close(false))
+      assert.deepEqual(failures,[])
+      console.log("PASS Watch room with a WebKit phone remote and a whole-second receiver clock")
+      return
+    }
     assert(await b.isVisible('.njw-greeting'))
     await b.focus('.njw-palette button:first-child')
     const selectedReaction=()=>b.evaluate(()=>document.activeElement.getAttribute('aria-label'))

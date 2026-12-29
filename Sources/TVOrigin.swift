@@ -21,7 +21,57 @@ final class TVOrigin:@unchecked Sendable {
     private var fileLength:Int64?
     private var stopped=false
 
-    init(_ url:URL) async throws {
+    // Only immutable MP4 initialization data from the exact same source may
+    // survive a seek. No disk cache or sharing between viewers or episodes.
+    struct Index:Sendable {
+        fileprivate var size:Int64
+        fileprivate var tag:String
+        fileprivate var head=Data()
+        fileprivate var tail=Data()
+        fileprivate var base:Int64=0
+        #if CHECKS
+        var prefixBytes:Int{head.count}
+        var suffixBytes:Int{tail.count}
+        #endif
+        init(_ size:Int64,_ tag:String){self.size=size;self.tag=tag}
+        // A two-byte probe and concurrent readers may overlap. Extend only
+        // contiguous data, never fill a gap with bytes from a later request.
+        mutating func insert(_ bytes:Data,at:Int64){
+            let limit=2*1024*1024
+            guard !bytes.isEmpty,at>=0,at<=size,bytes.count<=size-at else{return}
+            if head.count<limit,at<=Int64(head.count) {
+                let skip=head.count-Int(at)
+                if skip<bytes.count {
+                    head.append(bytes.dropFirst(skip).prefix(limit-head.count))
+                }
+            }
+            guard size-at<=Int64(limit) else{return}
+            let end=at+Int64(bytes.count)
+            if tail.isEmpty || end<base {
+                tail=bytes;base=at
+            }else if at<base {
+                let prefix=Int(base-at)
+                tail=bytes+tail.dropFirst(bytes.count-prefix)
+                base=at
+            }else if at<=base+Int64(tail.count) {
+                tail.append(bytes.dropFirst(tail.count-Int(at-base)))
+            }
+        }
+    }
+    private var index:Index?
+    private let reused:Bool
+    func snapshot()->Index? {
+        queue.sync {
+            guard let index,index.head.count>=65536 else{return nil}
+            return index
+        }
+    }
+    private func remember(_ bytes:Data,at:Int64){
+        index?.insert(bytes,at:at)
+    }
+
+    init(_ url:URL,reusing prior:Index?=nil) async throws {
+        index=prior;fileLength=prior?.size;reused=prior != nil
         guard OfflineTransfer.allowed(url,forTV:true),
               let host=url.host?.lowercased(),let parts=URLComponents(url:url,resolvingAgainstBaseURL:false),
               let port=NWEndpoint.Port(rawValue:UInt16(url.port ?? 443)),
@@ -106,10 +156,43 @@ final class TVOrigin:@unchecked Sendable {
             let ranges=lines.filter{$0.lowercased().hasPrefix("range:")}.map{$0.dropFirst(6).trimmingCharacters(in:.whitespaces)}
             guard words.count==3,words[1]==self.path,words[0]=="GET" || words[0]=="HEAD",ranges.count<=1,
                   OfflineScheme.interval(ranges.first,size:OfflineTransfer.maximumBytes) != nil else{client.cancel();return}
-            self.fetch(client,range:ranges.first,head:words[0]=="HEAD")
+            let head=words[0]=="HEAD"
+            if self.cached(client,range:ranges.first,head:head){return}
+            self.fetch(client,range:ranges.first,head:head)
         }
     }
-    private func fetch(_ client:NWConnection,range:String?,head:Bool){
+    private func cached(_ client:NWConnection,range:String?,head:Bool)->Bool {
+        guard let index,let part=OfflineScheme.interval(range,size:index.size) else{return false}
+        let offset=part.lowerBound
+        let window:Data
+        if head {window=Data()}
+        else if offset<Int64(index.head.count) {
+            window=Data(index.head.dropFirst(Int(offset)).prefix(part.count))
+        }else if !index.tail.isEmpty,offset>=index.base,offset<index.base+Int64(index.tail.count) {
+            window=Data(index.tail.dropFirst(Int(offset-index.base)).prefix(part.count))
+        }else{return false}
+        guard head || window.count==part.count || window.count>=65536 else{return false}
+        var header="HTTP/1.1 "+(range==nil ? "200 OK":"206 Partial Content")+"\r\nContent-Type: video/mp4\r\nAccept-Ranges: bytes\r\nContent-Length: \(part.count)\r\nConnection: close\r\nCache-Control: no-store\r\n"
+        if range != nil {header+="Content-Range: bytes \(offset)-\(part.upperBound-1)/\(index.size)\r\n"}
+        client.send(content:Data((header+"\r\n").utf8)+window,completion:.contentProcessed { [weak self] error in
+            guard let self,!self.stopped,error==nil,!head,window.count<part.count else{client.cancel();return}
+            let start=offset+Int64(window.count)
+            let remaining="bytes=\(start)-\(part.upperBound-1)"
+            if self.reused && offset==0 {
+                // A demuxer opens byte zero to read the index just before
+                // seeking. Don't race that seek with an abandoned origin GET.
+                client.receive(minimumIncompleteLength:1,maximumLength:1){ _,_,closed,error in
+                    if closed || error != nil {client.cancel()}
+                }
+                self.queue.asyncAfter(deadline:.now()+0.1){[weak self] in
+                    guard let self,!self.stopped,self.clients[ObjectIdentifier(client)] != nil else{return}
+                    self.fetch(client,range:remaining,head:false,continuation:true)
+                }
+            }else{self.fetch(client,range:remaining,head:false,continuation:true)}
+        })
+        return true
+    }
+    private func fetch(_ client:NWConnection,range:String?,head:Bool,continuation:Bool=false){
         let tcp=NWProtocolTCP.Options();tcp.connectionTimeout=7
         let tls=NWProtocolTLS.Options()
         sec_protocol_options_set_tls_server_name(tls.securityProtocolOptions,host)
@@ -135,19 +218,22 @@ final class TVOrigin:@unchecked Sendable {
         upstream.start(queue:queue)
         upstream.send(content:Data(headers.utf8),completion:.contentProcessed { [weak self] error in
             guard let self,error==nil else{client.cancel();return}
-            self.response(client,upstream,range:range,head:head,buffer:Data())
+            self.response(client,upstream,range:range,head:head,buffer:Data(),continuation:continuation)
         })
     }
 
-    private func response(_ client:NWConnection,_ upstream:NWConnection,range:String?,head:Bool,buffer:Data){
+    private func response(_ client:NWConnection,_ upstream:NWConnection,range:String?,head:Bool,buffer:Data,continuation:Bool){
         upstream.receive(minimumIncompleteLength:1,maximumLength:65536){ [weak self] chunk,_,done,error in
             guard let self,!self.stopped,let chunk,error==nil else{client.cancel();return}
             let all=buffer+chunk
             guard let marker=all.range(of:Data([13,10,13,10])) else{
-                if done || all.count>65536 {client.cancel()}else{self.response(client,upstream,range:range,head:head,buffer:all)}
+                if done || all.count>65536 {client.cancel()}else{self.response(client,upstream,range:range,head:head,buffer:all,continuation:continuation)}
                 return
             }
-            let lines=String(decoding:all[..<marker.lowerBound],as:UTF8.self).lowercased().components(separatedBy:"\r\n")
+            let rawLines=String(decoding:all[..<marker.lowerBound],as:UTF8.self).components(separatedBy:"\r\n")
+            let lines=rawLines.map{$0.lowercased()}
+            let tags=rawLines.filter{$0.lowercased().hasPrefix("etag:")}.map{$0.dropFirst(5).trimmingCharacters(in:.whitespaces)}
+            let tag=tags.count==1 && tags[0].hasPrefix("\"") && tags[0].hasSuffix("\"") && tags[0].utf8.count<=256 ? tags[0]:""
             var values=[String:String]()
             for line in lines.dropFirst(){
                 let pair=line.split(separator:":",maxSplits:1)
@@ -165,21 +251,25 @@ final class TVOrigin:@unchecked Sendable {
                   let interval=OfflineScheme.interval(range,size:size),let length=Int64(values["content-length"] ?? ""),
                   length==interval.count,cr=="bytes \(interval.lowerBound)-\(interval.upperBound-1)/\(size)" else{client.cancel();return}
             self.headersPending.remove(ObjectIdentifier(client))
+            if let prior=self.index,tag != prior.tag {client.cancel();return}
+            if self.fileLength==nil,!tag.isEmpty {self.index=Index(size,tag)}
             self.fileLength=size
             var headers="HTTP/1.1 "+(range==nil ? "200 OK":"206 Partial Content")+"\r\nContent-Type: video/mp4\r\nContent-Length: \(length)\r\nAccept-Ranges: bytes\r\nConnection: close\r\nCache-Control: no-store\r\n"
             if range != nil {headers+="Content-Range: \(cr)\r\n"}
             let body=all[marker.upperBound...]
             guard body.count<=length else{client.cancel();return}
-            let data=Data((headers+"\r\n").utf8)+(head ? Data():Data(body))
-            self.forward(client,upstream,data:data,left:head ? 0:length-Int64(body.count))
+            if !head {self.remember(Data(body),at:interval.lowerBound)}
+            let data=(continuation ? Data():Data((headers+"\r\n").utf8))+(head ? Data():Data(body))
+            self.forward(client,upstream,data:data,left:head ? 0:length-Int64(body.count),end:interval.upperBound)
         }
     }
-    private func forward(_ client:NWConnection,_ upstream:NWConnection,data:Data,left:Int64){
+    private func forward(_ client:NWConnection,_ upstream:NWConnection,data:Data,left:Int64,end:Int64){
         client.send(content:data,completion:.contentProcessed { [weak self] error in
             guard let self,!self.stopped,error==nil,left>0 else{client.cancel();return}
             upstream.receive(minimumIncompleteLength:1,maximumLength:128*1024){ [weak self] bytes,_,_,error in
                 guard let self,error==nil,let bytes,!bytes.isEmpty,bytes.count<=left else{client.cancel();return}
-                self.forward(client,upstream,data:bytes,left:left-Int64(bytes.count))
+                self.remember(bytes,at:end-left)
+                self.forward(client,upstream,data:bytes,left:left-Int64(bytes.count),end:end)
             }
         })
     }
