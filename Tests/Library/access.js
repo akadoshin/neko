@@ -132,11 +132,22 @@ async function accessChecks({check,pause,stored}){
   const open=actions(q('.tile-actions',quick())).at(-1)
   focus(open)
   open.click()
-  await pause(180)
+  const chapter=number=>q('.sheet[role=dialog] .chapter[data-number="'+number+'"]')
+  for(let i=0;i<80&&!chapter(sequence[0]);i++)await pause(25)
   check('Expanded details replace quick view and retain the edition',
     !quick()&&modal()?.dataset.slug===next.dataset.slug&&modal().getAttribute('aria-modal')==='true'&&!!label(modal()))
+  check('Opening details moves focus inside and blocks background controls',
+    main.inert&&q('#bar').inert&&modal()?.contains(active()))
+  // Tab at the last mounted row can legitimately load another virtual page.
+  // Navigate to the actual final episode before checking both wrap directions.
+  const firstChapter=chapter(sequence[0]),lastNumber=sequence.at(-1)
+  if(firstChapter)focus(firstChapter)
+  const jumped=!!firstChapter&&press('End')
+  for(let i=0;i<80&&jumped&&!chapter(lastNumber);i++)await pause(25)
+  check('End focuses the final episode across virtual pages',
+    jumped&&active()===chapter(lastNumber))
   check('Details trap focus and block background controls',
-    main.inert&&q('#bar').inert&&modal().contains(active())&&wrap(modal()))
+    main.inert&&q('#bar').inert&&!!chapter(lastNumber)&&wrap(modal()))
   press('Escape')
   await pause(110)
   check('Escape from expanded quick view refocuses the original poster',
