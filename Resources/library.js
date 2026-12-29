@@ -91,6 +91,9 @@
       sharedBookmarks:Array.isArray(original.sharedBookmarks)?original.sharedBookmarks.filter(r=>r?.profile&&pathOK(r.item)&&
         (!globalThis.profileBook?.profiles||globalThis.profileBook.profiles.some(p=>p.id===r.profile))).slice(-32):[],
       journal:globalThis.NekoJournal?.restore(original.journal),
+      premieres:globalThis.NekoPremieres?.restore(original.premieres)||[],
+      premiereReady:Object.fromEntries(Object.entries(original.premiereReady||{}).filter(([key,at])=>
+        /^(jk|av|tio):[\w.-]{1,180}$/.test(key)&&Number.isSafeInteger(at)&&at>0&&at<=Date.now()).slice(-500)),
       saved,collections:restoreCollections(original.collections,saved),
       history:restoreProgress(combine('history'),original.progressV1),
       exploreSaved:globalThis.NekoExplore?.restore(original.exploreSaved)||[],

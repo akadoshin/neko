@@ -127,7 +127,7 @@
     return {at}
   }
 
-  function premierePass({el,btn,icon,profile,row,isSaved,save,manage,check}){
+  function premierePass({el,btn,icon,profile,row,alert,isSaved,save,manage,check}){
     const en=globalThis.NekoLocale?.english
     const lang=en?'en-US':'es'
     const pass=el('section','nprem')
@@ -148,6 +148,7 @@
     const action=btn('nprem-save','',()=>isSaved()?manage():save())
     const list=btn('nprem-lists',en?'Manage lists':'Organizar listas',manage,'down',16,false)
     list.setAttribute('aria-haspopup','dialog')
+    if(alert)controls.append(alert)
     controls.append(action,list)
     const stub=el('div','nprem-stub')
     stub.setAttribute('aria-hidden','true')
@@ -157,7 +158,7 @@
     action.refreshList=()=>{
       const added=isSaved()
       if(pass.classList.contains('nprem-saved')===added&&action.hasAttribute('data-ready'))return
-      const text=added?(en?'In My List':'En Mi lista'):(en?'Add to My List':'Guardar en Mi lista')
+      const text=added?(en?'In My List':'En Mi lista'):alert?(en?'Save':'Guardar'):(en?'Add to My List':'Guardar en Mi lista')
       action.replaceChildren(icon(added?'check':'addList',19),el('span','',text))
       action.setAttribute('aria-label',added?(en?'In My List · Manage lists':'En Mi lista · Organizar listas'):text)
       action.setAttribute('aria-haspopup',added?'dialog':'false')
@@ -263,6 +264,7 @@
     }
     function update(media){
       scheduled=premiereTime(row,media)
+      if(scheduled?.at)row.airAt=scheduled.at
       checked=scheduled?.at<=Date.now()
       render()
     }

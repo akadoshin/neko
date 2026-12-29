@@ -10,6 +10,9 @@ import AVKit
             PhoneScreen().preferredColorScheme(.dark).tint(.neko)
                 .environment(\.locale, Locale(identifier: NekoLanguage.resolve(languageChoice)))
         }
+        .backgroundTask(.appRefresh(PremiereAlerts.taskID)) {
+            await PremiereAlerts.shared.refresh()
+        }
     }
 }
 

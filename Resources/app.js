@@ -94,7 +94,7 @@
   }
   const main = $('#main'), overlays=$('#overlays'), bar=$('#bar'), query=$('#query')
   const {pathOK}=NekoLibrary
-  let journal,account,agent,tasks,presence
+  let journal,account,agent,tasks,presence,premieres
   const shelf=NekoLibrary.open()
   const {state}=shelf
   let beforeSearch=null
@@ -222,6 +222,7 @@
       const sports=NekoTaste.sportsOf?.(item)
       if(sports?.length)obj.sports=sports
     }
+    if(item.premiereDate||item.airAt)Object.assign(obj,globalThis.NekoPremieres?.fields(item))
     if(item.studio)obj.studio=String(item.studio).slice(0,120)
     if(item.runtime||typeof item.duration==='string')obj.runtime=String(item.runtime||item.duration).slice(0,60)
     for (const key of ['source','slug','number','image','poster','title','type','presentation','status','year','id','service','total','next','prev']) {
@@ -346,6 +347,7 @@
     }
   })
   function syncSaved() {
+    premieres?.render();void premieres?.scan()
     for(const n of $$('.ns-save'))n.update?.()
     for (const n of $$('[data-save]')) {
       if(n.refreshList){n.refreshList();continue}
@@ -1770,7 +1772,7 @@
       return lane
     })
     // Keep new releases in publication order. Compose the selection and its reasons separately.
-    const first=$('.resumeZone',rows)
+    const first=$('.nprem-zone',rows)||$('.resumeZone',rows)
     const ranked=plan.personal?[...plan.slides,...(plan.collection?.cards||[]),...plan.shelves.flatMap(s=>s.cards)]:[]
     const occupied=NekoTaste.createMatcher().index(ranked)
     // Regional matches retain the internal link and prioritize relevant titles.
@@ -1877,6 +1879,12 @@
     signature='';lastPlan=null
     const rows=el('div','rows')
     rows.append(el('div','resumeZone'))
+    if(premieres){
+      const zone=el('section','nprem-zone')
+      zone.hidden=true
+      rows.append(zone)
+      queueMicrotask(()=>premieres.render())
+    }
     tasks?.refresh(data.latest)
     globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
@@ -3624,7 +3632,7 @@
           block.classList.toggle('episodes',!waiting&&!cinema.solo(kind))
           if(waiting){
             const view=premiere=cinema.premierePass({
-              el,btn,icon,profile:studio.profile(),row:picked,
+              el,btn,icon,profile:studio.profile(),row:picked,alert:premieres?.action(picked),
               isSaved:()=>saved(picked),save:()=>toggle(picked),manage:()=>collections.choose(picked),
               check:()=>{if(active()&&premiere===view)return loadFirst(true)}
             })
@@ -4035,6 +4043,7 @@
               page:Math.floor(i/pageSize)+1,offset:i%pageSize
             }))
             compose()
+            premieres?.observe(show,result)
             CR.noteEpisodes(show,result)
             checkOffer(show,table.length>0)
             if(item.focusReroll&&document.activeElement===close) $('.reroll',buttons)?.focus({preventScroll:true})
@@ -5385,6 +5394,8 @@
     if(!Array.isArray(rows))return null
     return {rows:rows.slice(),filters:NekoExplore.clean(params.explore||{})}
   }
+  premieres=globalThis.NekoPremieres?.connect({state,el,btn,icon,pic,cover,persist,notice:alertUser,
+    open:row=>details(row),busy:()=>!!(player||channelSession||settings||studio?.welcome||studio?.active)})
   tasks=globalThis.NekoMikaTasks?.connect({state,el,btn,icon,shelf,persist,notice:alertUser,
     linked:()=>!!account?.status?.linked,account:()=>account,enabled:()=>state.mikaAgent!==false&&state.assistantAI,
     onChange:()=>{invalidateHome(true);agent?.refresh()},open:(goal,item)=>agent?.open(goal,item)})
@@ -5589,6 +5600,7 @@
   document.addEventListener('contextmenu',e=>e.preventDefault())
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{syncMotion();changeSlide?.()})
   post('ready')
+  void premieres?.wake()
   usage?.init(alertUser)
   account=globalThis.NekoAccount?.connect({state,shelf,initialMember:studio.initialMember,profilesChanged:()=>studio.brand?.(),
     busy:()=>!!(player||channelSession||detail||settings||agent?.active||tasks?.active||collections.active()||studio.active||studio.welcome||document.querySelector('.nj[open]:not(:has(.nj-account))')),
@@ -5597,7 +5609,7 @@
       rotations.clear();autocomplete?.reset();homePlanner.clear()
       if(player||channelSession)return
       syncSaved();syncResume();reloadHomeRows();syncProgress();surface?.profileChanged?.()
-      tasks?.refresh(data?.latest);agent?.refresh()
+      void premieres?.wake();tasks?.refresh(data?.latest);agent?.refresh()
       if(route==='saved')library()
       else if(route==='home')refreshPersonal()
     }

@@ -105,7 +105,7 @@ extension ExploreModel: CatalogPlanner {}
             return
         }
         #endif
-        if trusted(message), ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"].contains(message.name),
+        if trusted(message), ["premieres","profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"].contains(message.name),
            let browser, let object = message.body as? [String:Any],
            let input = object["value"] as? String, browser.accepts(object), browser.ready {
             if message.name == "homePlan" || message.name == "explorePlan" {
@@ -210,6 +210,19 @@ extension ExploreModel: CatalogPlanner {}
                         replyHandler(json,nil)
                     } catch { replyHandler(nil,NekoLanguage.text("Couldn't refresh trends.")) }
                 }
+            } else if message.name == "premieres" {
+                #if CHECKS
+                replyHandler([:],nil)
+                #else
+                guard input=="sync" || input=="enable" || input.hasPrefix("ready:") && input.utf8.count<=200 else {
+                    replyHandler([:],nil)
+                    return
+                }
+                Task {
+                    let result=await PremiereAlerts.shared.request(input) { browser.ready && browser.accepts(object) }
+                    replyHandler(browser.accepts(object) ? result:[:],nil)
+                }
+                #endif
             } else if message.name == "profiles" {
                 do { replyHandler(try browser.changeProfile(input),nil) }
                 catch { replyHandler(nil,error.localizedDescription) }
@@ -713,6 +726,9 @@ extension ExploreModel: CatalogPlanner {}
         let result = try profiles.change(input)
         loadingAppearance.colorIndex = profiles.activeIdentity["color"] as? Int ?? 0
         if profiles.id != previous {
+            #if !CHECKS
+            PremiereAlerts.shared.changeProfile(previous)
+            #endif
             loadingAppearance.motion = false
             onOffline?("switch",profiles.id)
             SecondOpinion.reset()
@@ -799,6 +815,13 @@ extension ExploreModel: CatalogPlanner {}
         config.suppressesIncrementalRendering = false
         view = WKWebView(frame:.zero, configuration:config)
         super.init()
+        #if !CHECKS
+        PremiereAlerts.shared.install(profiles) { [weak self] in
+            guard let self,self.ready else {return}
+            self.view.callAsyncJavaScript("if(globalThis.nekoSession===stamp)await globalThis.nekoPremiereWake?.()",
+                arguments:["stamp":self.session],in:nil,in:self.world,completionHandler:nil)
+        }
+        #endif
         profiles.beforeRemoving = { [weak self] ids, all in
             guard let self else { throw CancellationError() }
             try self.prepareDownloadsRemoval?(ids,all)
@@ -858,7 +881,7 @@ extension ExploreModel: CatalogPlanner {}
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"platforms")
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"availability")
         config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:"ratings")
-        for name in ["profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"] {
+        for name in ["premieres","profiles","companion","trends","secondOpinion","knowledge","leaderboard","homePlan","explorePlan"] {
             config.userContentController.addScriptMessageHandler(channel, contentWorld:world, name:name)
         }
         // currentPath may report offline until the first update.
@@ -967,7 +990,7 @@ extension ExploreModel: CatalogPlanner {}
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
                 let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css","collections.css","mikaTasks.css","mikaAgent.css","mikaPresence.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","collections.js","mikaGoals.js","mikaWatch.js","mikaTasks.js","mikaAgent.js","mikaPresence.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","premieres.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","collections.js","mikaGoals.js","mikaWatch.js","mikaTasks.js","mikaAgent.js","mikaPresence.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")

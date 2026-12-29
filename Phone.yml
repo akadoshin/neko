@@ -25,7 +25,7 @@ targets:
     sources:
       - path: iPhone/Shared
       - path: Sources
-        includes: [NekoLanguage.swift, NekoLoading.swift, RemoteWire.swift, Handset.swift, HandsetPanel.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, PocketRates.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift, Usage.swift]
+        includes: [NekoLanguage.swift, NekoLoading.swift, RemoteWire.swift, Handset.swift, HandsetPanel.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, PremiereAlerts.swift, PocketRates.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift, Usage.swift]
       - path: Service
         includes: [Director.swift, Consensus.swift]
       - path: iPhone/App
@@ -58,7 +58,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: $(NEKO_PHONE_ID).widget
             CFBundleURLSchemes: [neko-pocket]
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [co.akadoshingames.neko.premieres]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: org.matroska.subrip
             UTTypeDescription: SubRip

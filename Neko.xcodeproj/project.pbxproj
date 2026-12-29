@@ -9,11 +9,6 @@
 /* Begin PBXBuildFile section */
 		01361044DABC496023D8D06C /* SettingHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD7BF07AA645ECE28B0A7EA /* SettingHelp.swift */; };
 		014CCF30DE5CD1C69D0D8179 /* collections.js in Resources */ = {isa = PBXBuildFile; fileRef = 9D3C79F4A1024FE0F5D87171 /* collections.js */; };
-		1F317D4EA4A947DABE93484C /* mikaAgent.js in Resources */ = {isa = PBXBuildFile; fileRef = 289370C6E82E423486563F8A /* mikaAgent.js */; };
-		BA285B233E5A4A35A82F1D7A /* mikaPresence.js in Resources */ = {isa = PBXBuildFile; fileRef = A748799ADF27481C89F25170 /* mikaPresence.js */; };
-		362B60061E9648F0A2DA6D01 /* mikaTasks.js in Resources */ = {isa = PBXBuildFile; fileRef = 8A834B038DBE48688E68B488 /* mikaTasks.js */; };
-		C9DE5EE5638445A784363B22 /* mikaWatch.js in Resources */ = {isa = PBXBuildFile; fileRef = 1711572F2AE34689A7BDF67D /* mikaWatch.js */; };
-		42573006266C44699DC64753 /* mikaGoals.js in Resources */ = {isa = PBXBuildFile; fileRef = 3207965912884BE380A39949 /* mikaGoals.js */; };
 		03176214374852B5E7E49ADB /* phone.js in Resources */ = {isa = PBXBuildFile; fileRef = 99A6FAEE1615C64C53C2C3C8 /* phone.js */; };
 		033DC2D49187645EA0942524 /* Atlas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F6544EC832673BE8CC79216 /* Atlas.swift */; };
 		06E242477CABBC5BC1C871DF /* avatars.js in Resources */ = {isa = PBXBuildFile; fileRef = C3FEED7C3E9F20FB975D3496 /* avatars.js */; };
@@ -36,6 +31,7 @@
 		1B39197041BD9505D628B5C0 /* pocketCore.js in Resources */ = {isa = PBXBuildFile; fileRef = C461125077631B13107620ED /* pocketCore.js */; };
 		1C52322257B502DF5E3FD471 /* guide.js in Resources */ = {isa = PBXBuildFile; fileRef = 131E2CF95F7C7E9E9FBBCD5E /* guide.js */; };
 		1D63FD89824D7CC39602D2F2 /* duo-laugh.svg in Resources */ = {isa = PBXBuildFile; fileRef = D02DD29BF2EB9A7B186AADEF /* duo-laugh.svg */; };
+		1E22518A00C93C1F5444D786 /* mikaAgent.css in Resources */ = {isa = PBXBuildFile; fileRef = 27750C98568754084B63E6CD /* mikaAgent.css */; };
 		20591DF30F7F19DFB073E4CF /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BF0CF21F61E56695D66EE92C /* Localizable.strings */; };
 		21B3AC02986666E849D174D8 /* press.css in Resources */ = {isa = PBXBuildFile; fileRef = 3EDE2ED401BD09A97262DD46 /* press.css */; };
 		2507DEE9627C75CFDE1572C4 /* autocomplete.css in Resources */ = {isa = PBXBuildFile; fileRef = A8D914A7200BB2BB81484F71 /* autocomplete.css */; };
@@ -43,6 +39,7 @@
 		2916AF2D5D32987EA640FA90 /* devices.js in Resources */ = {isa = PBXBuildFile; fileRef = 64662F1CBE4EE74D93D3BEEB /* devices.js */; };
 		294BCD92E3818741B8923F22 /* NekoLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF68626DE849850E9A9E1511 /* NekoLanguage.swift */; };
 		29729626F458D25534704BC2 /* menu.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3D5D8A6665A2A203781DEC26 /* menu.svg */; };
+		2AAE0DC663D9671B97C90643 /* PremiereAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975A8D286C947D90554EAB30 /* PremiereAlerts.swift */; };
 		2D7122FF41BAE8AB253D8B07 /* Pocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE2175717BA5EE32C78E30B /* Pocket.swift */; };
 		311E4857B7B8E169FB168491 /* OfflineScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */; };
 		321AE1AFB374A9B2B1C8E049 /* IMDb.swift in Sources */ = {isa = PBXBuildFile; fileRef = D338CE308453AF5798C9299F /* IMDb.swift */; };
@@ -59,7 +56,9 @@
 		41ED9784CC638929449F7E85 /* watchStage.css in Resources */ = {isa = PBXBuildFile; fileRef = BA5BD0EFD4E8C6FFF4A121D6 /* watchStage.css */; };
 		42F93B2A19054584B94E7684 /* OfflineController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3D944E197F67DDC84CF273 /* OfflineController.swift */; };
 		438BA4A07580D7D4E0F9C337 /* mark.svg in Resources */ = {isa = PBXBuildFile; fileRef = 83870B2E6AD0E0E3B466CAD2 /* mark.svg */; };
+		453E0B87BB17D871A40D5071 /* mikaPresence.js in Resources */ = {isa = PBXBuildFile; fileRef = EE563478AF66D037BC8724DF /* mikaPresence.js */; };
 		456C55672F8AD54DD9BAE24B /* typeahead.js in Resources */ = {isa = PBXBuildFile; fileRef = 457C7505C038DD58D4E80131 /* typeahead.js */; };
+		4757BEE0421CF433AB26BD9B /* premieres.js in Resources */ = {isa = PBXBuildFile; fileRef = 48FC352F3DA70375DEF1A98F /* premieres.js */; };
 		4760431665456B0ED643FAD8 /* duo-wow.svg in Resources */ = {isa = PBXBuildFile; fileRef = 6A7C06569AA7EB0C1954E2DF /* duo-wow.svg */; };
 		48874A3DE66C52E581174F87 /* presence.js in Resources */ = {isa = PBXBuildFile; fileRef = 7628D963ABA187404D9455CF /* presence.js */; };
 		495DC7743B44C183C35D3498 /* knowledge.js in Resources */ = {isa = PBXBuildFile; fileRef = D521E65F48420E522AAC96B3 /* knowledge.js */; };
@@ -68,6 +67,7 @@
 		4B128D177DBC0CC4D2B58E1A /* Director.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D1A1B92B992E2FD3312D8B9 /* Director.swift */; };
 		4D43FFACC6DD10A36CF271B3 /* stream.css in Resources */ = {isa = PBXBuildFile; fileRef = 178C0843F74790B35C956722 /* stream.css */; };
 		4EA8E082F67E7F0DC8E62ED4 /* story-search.js in Resources */ = {isa = PBXBuildFile; fileRef = D49A12F455CC425E0AA8EBC1 /* story-search.js */; };
+		4F11FB688B538ED4AD4A563A /* mikaPresence.css in Resources */ = {isa = PBXBuildFile; fileRef = 894891F639A2D4E98AD47ED1 /* mikaPresence.css */; };
 		4FB3D57CCD3ED1EE97FF0204 /* shared-progress.js in Resources */ = {isa = PBXBuildFile; fileRef = 8F8EF1E1DF253B17252482EC /* shared-progress.js */; };
 		517AADD49097472ABB46219D /* pocket.js in Resources */ = {isa = PBXBuildFile; fileRef = 65F65E1553931EF63E6E0BE6 /* pocket.js */; };
 		543C1250EEF5A17CB7B6A946 /* Availability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4587AE625C61ACF1AA4893 /* Availability.swift */; };
@@ -89,6 +89,7 @@
 		6C18F75928C56CA627D1F5BF /* duo-cool.svg in Resources */ = {isa = PBXBuildFile; fileRef = 5E03C06D68073E00FC4E4364 /* duo-cool.svg */; };
 		6C3FFEFEDCBBFF5DC164487B /* welcome.css in Resources */ = {isa = PBXBuildFile; fileRef = 3C35D1BFB834A4CDBD8C8BF7 /* welcome.css */; };
 		6DC9F0F47332B1A73FBA6AC2 /* Consensus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B0B78EB35C4CB025A70D91 /* Consensus.swift */; };
+		6DE7CFE0954501F311752D6E /* mikaWatch.js in Resources */ = {isa = PBXBuildFile; fileRef = 5A51B05B836692DB3D670B73 /* mikaWatch.js */; };
 		6EB5EFDD9E446EBDBCA9C09B /* story-terms.js in Resources */ = {isa = PBXBuildFile; fileRef = 9BF816CB2BB9457C1E8F3698 /* story-terms.js */; };
 		71221366BF88C0136A2E0CE0 /* clues-data.js in Resources */ = {isa = PBXBuildFile; fileRef = 2699BF7A9237427793E252CA /* clues-data.js */; };
 		72510AF6BAFC646E81C300A1 /* NekoPlots.bin in Resources */ = {isa = PBXBuildFile; fileRef = E94AA2115AAEDE3D6A46D6D4 /* NekoPlots.bin */; };
@@ -96,6 +97,8 @@
 		73AA321F899AEE1DDB214CD4 /* presence.css in Resources */ = {isa = PBXBuildFile; fileRef = 949A9566D3B371F56C080E22 /* presence.css */; };
 		766E001B15132C11B6DE15B0 /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2D5AF547218C58DCF26C7C /* Usage.swift */; };
 		76CCE64F28099B1B416E0173 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = 93F1B7468A1AA286907AF152 /* guard.js */; };
+		775E5DBB177E7ACA8459FD81 /* mikaAgent.js in Resources */ = {isa = PBXBuildFile; fileRef = 405CB1BB90CE391351739141 /* mikaAgent.js */; };
+		77E59398837B4CA296D54EEE /* mikaGoals.js in Resources */ = {isa = PBXBuildFile; fileRef = 848775BC660D7C712F2C5CC3 /* mikaGoals.js */; };
 		77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */; };
 		78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1003283954E570761910817D /* SecondOpinion.swift */; };
 		78ECD4D6071A47A893A5B150 /* barlow.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = E078A947FED087720615B6CB /* barlow.woff2 */; };
@@ -132,12 +135,10 @@
 		A0F340D2B3655503199D0148 /* Rules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4386BF2C3A5526D90107375B /* Rules.swift */; };
 		A1B1082FE47CA977C74B77CB /* Barlow-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */; };
 		A1D7AEBBD038A458A3EDE92F /* collections.css in Resources */ = {isa = PBXBuildFile; fileRef = 41BB955A57F904D2C8AF8F1A /* collections.css */; };
-		6BBE033A0B29402F9DC8719D /* mikaAgent.css in Resources */ = {isa = PBXBuildFile; fileRef = 02774563046C4480860E5D26 /* mikaAgent.css */; };
-		6837971A53FE4B85B0598542 /* mikaPresence.css in Resources */ = {isa = PBXBuildFile; fileRef = EA73A471EAD640D6B8A373B3 /* mikaPresence.css */; };
-		8BCC0064F2C845D3A94693F7 /* mikaTasks.css in Resources */ = {isa = PBXBuildFile; fileRef = 93B9FD7F708C485B8EF8B925 /* mikaTasks.css */; };
 		A6D4288D70C732F555602A38 /* facts.js in Resources */ = {isa = PBXBuildFile; fileRef = 4DD773599456487BB1967E1B /* facts.js */; };
 		A899D879AD1155A575E9FDDF /* identify.js in Resources */ = {isa = PBXBuildFile; fileRef = 2C8BC6B644FC1C48BB02DA32 /* identify.js */; };
 		A8E3E9305F9E2E08D4AAAC21 /* editorial.css in Resources */ = {isa = PBXBuildFile; fileRef = EB3377445773B28EF411078E /* editorial.css */; };
+		A9361F143DBEC41637D0D98C /* mikaTasks.css in Resources */ = {isa = PBXBuildFile; fileRef = D5A62881C0194A5201E7DD0A /* mikaTasks.css */; };
 		AA69CF2164CEB0967620704E /* crunchy.css in Resources */ = {isa = PBXBuildFile; fileRef = 810D690386FB3A1BE5A95800 /* crunchy.css */; };
 		AA6A315F4584CF3527877347 /* watchBreak.js in Resources */ = {isa = PBXBuildFile; fileRef = 2DC32D48114F37B7D2A9EC2B /* watchBreak.js */; };
 		AAA0419FA263120BF6BFFF60 /* RemoteWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557805660DA9B59A6448B3CD /* RemoteWire.swift */; };
@@ -157,6 +158,7 @@
 		B3F7D8CE4645826AE64AE1C5 /* ht.js in Resources */ = {isa = PBXBuildFile; fileRef = CA4F47CB67991E55C98AC6B8 /* ht.js */; };
 		B64C6125448B31DB0CD6DBDE /* details.css in Resources */ = {isa = PBXBuildFile; fileRef = 2F7A0957D5884C9EF6F949D9 /* details.css */; };
 		B6F346B43D9F1736DA6DF810 /* reception.js in Resources */ = {isa = PBXBuildFile; fileRef = 22D182A9DED044D4295EC188 /* reception.js */; };
+		B93DE80DE68AAF3CE8821CB6 /* mikaTasks.js in Resources */ = {isa = PBXBuildFile; fileRef = A0108025D3533128AFF945CA /* mikaTasks.js */; };
 		B9533F9B78BA6C02F0DFFCCF /* DuoArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31B7FE5D96A8A149169B2AA /* DuoArt.swift */; };
 		B96E0A06BB0579C80F47A65D /* StoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4521DB54F2F791BED8FB6191 /* StoryModel.swift */; };
 		BC146601D030FD07F3AC2B7A /* base.js in Resources */ = {isa = PBXBuildFile; fileRef = 95D747E0333734C59BACD9BA /* base.js */; };
@@ -287,6 +289,7 @@
 		26558873D5A859F9DDE1CE8F /* watch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = watch.js; sourceTree = "<group>"; };
 		2699BF7A9237427793E252CA /* clues-data.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "clues-data.js"; sourceTree = "<group>"; };
 		27694D5133A6255AC0B6B87A /* explore.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = explore.js; sourceTree = "<group>"; };
+		27750C98568754084B63E6CD /* mikaAgent.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaAgent.css; sourceTree = "<group>"; };
 		28FF4323E71136C33EDCAC25 /* platforms.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = platforms.js; sourceTree = "<group>"; };
 		2A051F91FD5AB9835264FC52 /* catalog.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = catalog.js; sourceTree = "<group>"; };
 		2C8BC6B644FC1C48BB02DA32 /* identify.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = identify.js; sourceTree = "<group>"; };
@@ -314,10 +317,8 @@
 		3EDE2ED401BD09A97262DD46 /* press.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = press.css; sourceTree = "<group>"; };
 		3F28A81D4164C69CFCAAF1E8 /* PocketRates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketRates.swift; sourceTree = "<group>"; };
 		3FD4DFFD70AF88AAD2EA775D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		405CB1BB90CE391351739141 /* mikaAgent.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaAgent.js; sourceTree = "<group>"; };
 		41BB955A57F904D2C8AF8F1A /* collections.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = collections.css; sourceTree = "<group>"; };
-		02774563046C4480860E5D26 /* mikaAgent.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaAgent.css; sourceTree = "<group>"; };
-		EA73A471EAD640D6B8A373B3 /* mikaPresence.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaPresence.css; sourceTree = "<group>"; };
-		93B9FD7F708C485B8EF8B925 /* mikaTasks.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaTasks.css; sourceTree = "<group>"; };
 		436DFE0B4621E4399A7043D8 /* Reception.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reception.swift; sourceTree = "<group>"; };
 		4386BF2C3A5526D90107375B /* Rules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rules.swift; sourceTree = "<group>"; };
 		443631DA83D2B0614514DE5F /* watchMessages.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = watchMessages.js; sourceTree = "<group>"; };
@@ -325,6 +326,7 @@
 		457C7505C038DD58D4E80131 /* typeahead.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = typeahead.js; sourceTree = "<group>"; };
 		45B52CD7A5E7C2D1FBCBAAAB /* player.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = player.js; sourceTree = "<group>"; };
 		47E2D2BC514CDCCA93D47E73 /* tuning.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = tuning.js; sourceTree = "<group>"; };
+		48FC352F3DA70375DEF1A98F /* premieres.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = premieres.js; sourceTree = "<group>"; };
 		4CAB90315E81B724054CE62E /* lockup.svg */ = {isa = PBXFileReference; path = lockup.svg; sourceTree = "<group>"; };
 		4DD773599456487BB1967E1B /* facts.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = facts.js; sourceTree = "<group>"; };
 		4EF34AD12A03BFD53173C2DA /* checkIn.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = checkIn.js; sourceTree = "<group>"; };
@@ -335,6 +337,7 @@
 		583D488FDE464ED368A0978D /* pocketJapanese.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = pocketJapanese.js; sourceTree = "<group>"; };
 		59A2AC202E9E19CDBF9E9A39 /* watch.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = watch.css; sourceTree = "<group>"; };
 		59C1FFDF76F904F984372635 /* DuoRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoRelay.swift; sourceTree = "<group>"; };
+		5A51B05B836692DB3D670B73 /* mikaWatch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaWatch.js; sourceTree = "<group>"; };
 		5AECE3BCB90804845907B430 /* videoMobile.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = videoMobile.css; sourceTree = "<group>"; };
 		5E03C06D68073E00FC4E4364 /* duo-cool.svg */ = {isa = PBXFileReference; path = "duo-cool.svg"; sourceTree = "<group>"; };
 		608C2593F58930EE46F26A76 /* home.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = home.css; sourceTree = "<group>"; };
@@ -365,10 +368,12 @@
 		83870B2E6AD0E0E3B466CAD2 /* mark.svg */ = {isa = PBXFileReference; path = mark.svg; sourceTree = "<group>"; };
 		83AD7B2426FA2E17D32650FD /* story-prior.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-prior.js"; sourceTree = "<group>"; };
 		847EE4F2BAA3E63F8332AB73 /* Multilingual.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Multilingual.swift; sourceTree = "<group>"; };
+		848775BC660D7C712F2C5CC3 /* mikaGoals.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaGoals.js; sourceTree = "<group>"; };
 		86A456CA57581233EBD53629 /* PhoneNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNavigationTests.swift; sourceTree = "<group>"; };
 		871F940607E6E78C48BE3E60 /* filters.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = filters.json; sourceTree = "<group>"; };
 		8877E82BB573C36071074D07 /* taste.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = taste.js; sourceTree = "<group>"; };
 		890879EC64E8EA6042181B96 /* Channels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Channels.swift; sourceTree = "<group>"; };
+		894891F639A2D4E98AD47ED1 /* mikaPresence.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaPresence.css; sourceTree = "<group>"; };
 		8CD7BF07AA645ECE28B0A7EA /* SettingHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingHelp.swift; sourceTree = "<group>"; };
 		8CDD73DECD516AC2D9186E12 /* NekoPhone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NekoPhone.swift; sourceTree = "<group>"; };
 		8F2D5AF547218C58DCF26C7C /* Usage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Usage.swift; sourceTree = "<group>"; };
@@ -381,6 +386,7 @@
 		9592575EECD6FBB13F1634FD /* Source.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Source.swift; sourceTree = "<group>"; };
 		95B4358107696984FC4DCE60 /* ratings.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ratings.js; sourceTree = "<group>"; };
 		95D747E0333734C59BACD9BA /* base.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = base.js; sourceTree = "<group>"; };
+		975A8D286C947D90554EAB30 /* PremiereAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiereAlerts.swift; sourceTree = "<group>"; };
 		984C5726882FCA116C1FBDC3 /* duo-sleepy.svg */ = {isa = PBXFileReference; path = "duo-sleepy.svg"; sourceTree = "<group>"; };
 		98D9677BED18E9D0D32DBC74 /* finish.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = finish.css; sourceTree = "<group>"; };
 		996AFC74C7D928D10D8BB2E0 /* shell.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = shell.html; sourceTree = "<group>"; };
@@ -393,14 +399,10 @@
 		9C0716B7428E2391F315F2D4 /* welcome.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = welcome.js; sourceTree = "<group>"; };
 		9CE89EED20DF07B4709AC9E8 /* studioMobile.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = studioMobile.js; sourceTree = "<group>"; };
 		9D3C79F4A1024FE0F5D87171 /* collections.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = collections.js; sourceTree = "<group>"; };
-		289370C6E82E423486563F8A /* mikaAgent.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaAgent.js; sourceTree = "<group>"; };
-		A748799ADF27481C89F25170 /* mikaPresence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaPresence.js; sourceTree = "<group>"; };
-		8A834B038DBE48688E68B488 /* mikaTasks.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaTasks.js; sourceTree = "<group>"; };
-		1711572F2AE34689A7BDF67D /* mikaWatch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaWatch.js; sourceTree = "<group>"; };
-		3207965912884BE380A39949 /* mikaGoals.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaGoals.js; sourceTree = "<group>"; };
 		9E3BC5AF077F1D0C5A0DE013 /* Glossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glossary.swift; sourceTree = "<group>"; };
 		9EE7AE0467DD9315F6D7A61E /* DuoHousehold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHousehold.swift; sourceTree = "<group>"; };
 		9F6544EC832673BE8CC79216 /* Atlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atlas.swift; sourceTree = "<group>"; };
+		A0108025D3533128AFF945CA /* mikaTasks.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaTasks.js; sourceTree = "<group>"; };
 		A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineScheme.swift; sourceTree = "<group>"; };
 		A4BE1507433A86000873FB34 /* NekoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NekoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5AB10E6D5990B124EAB7170 /* DuoLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLink.swift; sourceTree = "<group>"; };
@@ -448,6 +450,7 @@
 		D338CE308453AF5798C9299F /* IMDb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IMDb.swift; sourceTree = "<group>"; };
 		D49A12F455CC425E0AA8EBC1 /* story-search.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-search.js"; sourceTree = "<group>"; };
 		D521E65F48420E522AAC96B3 /* knowledge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = knowledge.js; sourceTree = "<group>"; };
+		D5A62881C0194A5201E7DD0A /* mikaTasks.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaTasks.css; sourceTree = "<group>"; };
 		D6C308C692CDD3966718D2C4 /* PhoneUpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneUpdateView.swift; sourceTree = "<group>"; };
 		D7D1F0B7D6445FD4F763A3BD /* watchBreak.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = watchBreak.css; sourceTree = "<group>"; };
 		D7EE0CE722BBA9C2A3791A0C /* Knowledge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Knowledge.swift; sourceTree = "<group>"; };
@@ -474,6 +477,7 @@
 		ECBB38B510554760850A89CB /* story-match.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "story-match.js"; sourceTree = "<group>"; };
 		ED1FDD8CC2C47A2DD0B6356D /* match-deck.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "match-deck.js"; sourceTree = "<group>"; };
 		EE2D31B4021B42474FD36E93 /* grid.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = grid.js; sourceTree = "<group>"; };
+		EE563478AF66D037BC8724DF /* mikaPresence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaPresence.js; sourceTree = "<group>"; };
 		EF262C7CC4D6632AAD433BB9 /* OfflineTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineTransfer.swift; sourceTree = "<group>"; };
 		EF65086162ED1FB47C24BCD4 /* clues.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = clues.js; sourceTree = "<group>"; };
 		EF68626DE849850E9A9E1511 /* NekoLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NekoLanguage.swift; sourceTree = "<group>"; };
@@ -576,15 +580,7 @@
 				2699BF7A9237427793E252CA /* clues-data.js */,
 				EF65086162ED1FB47C24BCD4 /* clues.js */,
 				41BB955A57F904D2C8AF8F1A /* collections.css */,
-				02774563046C4480860E5D26 /* mikaAgent.css */,
-				EA73A471EAD640D6B8A373B3 /* mikaPresence.css */,
-				93B9FD7F708C485B8EF8B925 /* mikaTasks.css */,
 				9D3C79F4A1024FE0F5D87171 /* collections.js */,
-				289370C6E82E423486563F8A /* mikaAgent.js */,
-				A748799ADF27481C89F25170 /* mikaPresence.js */,
-				8A834B038DBE48688E68B488 /* mikaTasks.js */,
-				1711572F2AE34689A7BDF67D /* mikaWatch.js */,
-				3207965912884BE380A39949 /* mikaGoals.js */,
 				E60297E379B085D39537FAB5 /* colombia.js */,
 				810D690386FB3A1BE5A95800 /* crunchy.css */,
 				F371334839EAE8C59244591D /* crunchy.js */,
@@ -640,6 +636,14 @@
 				3D5D8A6665A2A203781DEC26 /* menu.svg */,
 				E91DC70B4C438022416ABAD0 /* mika-policy.js */,
 				D00DCB058AB6347C97F20A6C /* mika.js */,
+				27750C98568754084B63E6CD /* mikaAgent.css */,
+				405CB1BB90CE391351739141 /* mikaAgent.js */,
+				848775BC660D7C712F2C5CC3 /* mikaGoals.js */,
+				894891F639A2D4E98AD47ED1 /* mikaPresence.css */,
+				EE563478AF66D037BC8724DF /* mikaPresence.js */,
+				D5A62881C0194A5201E7DD0A /* mikaTasks.css */,
+				A0108025D3533128AFF945CA /* mikaTasks.js */,
+				5A51B05B836692DB3D670B73 /* mikaWatch.js */,
 				3BD79BB80D0D5577AB6BBB6F /* NekoIndex.LICENSE */,
 				7493B7008840DA8DA8E5E8A6 /* NekoIndex.sqlite */,
 				15467752A8D44F5CA4DD7AAA /* NekoMulti.bin */,
@@ -655,6 +659,7 @@
 				A95172EB6451E2860C268D21 /* pocketArt.js */,
 				C461125077631B13107620ED /* pocketCore.js */,
 				583D488FDE464ED368A0978D /* pocketJapanese.js */,
+				48FC352F3DA70375DEF1A98F /* premieres.js */,
 				949A9566D3B371F56C080E22 /* presence.css */,
 				7628D963ABA187404D9455CF /* presence.js */,
 				3EDE2ED401BD09A97262DD46 /* press.css */,
@@ -788,6 +793,7 @@
 				DE6C1F7B52B972063B140596 /* Platforms.swift */,
 				3580863672E01DCC0702DCE9 /* PlotVectors.swift */,
 				3F28A81D4164C69CFCAAF1E8 /* PocketRates.swift */,
+				975A8D286C947D90554EAB30 /* PremiereAlerts.swift */,
 				C8D5D1A57D5407291831392E /* ProfileStore.swift */,
 				436DFE0B4621E4399A7043D8 /* Reception.swift */,
 				557805660DA9B59A6448B3CD /* RemoteWire.swift */,
@@ -965,15 +971,7 @@
 				71221366BF88C0136A2E0CE0 /* clues-data.js in Resources */,
 				F8261B978CB0201BEAACF2EA /* clues.js in Resources */,
 				A1D7AEBBD038A458A3EDE92F /* collections.css in Resources */,
-				6BBE033A0B29402F9DC8719D /* mikaAgent.css in Resources */,
-				6837971A53FE4B85B0598542 /* mikaPresence.css in Resources */,
-				8BCC0064F2C845D3A94693F7 /* mikaTasks.css in Resources */,
 				014CCF30DE5CD1C69D0D8179 /* collections.js in Resources */,
-				1F317D4EA4A947DABE93484C /* mikaAgent.js in Resources */,
-				BA285B233E5A4A35A82F1D7A /* mikaPresence.js in Resources */,
-				362B60061E9648F0A2DA6D01 /* mikaTasks.js in Resources */,
-				C9DE5EE5638445A784363B22 /* mikaWatch.js in Resources */,
-				42573006266C44699DC64753 /* mikaGoals.js in Resources */,
 				AAA7897403702EA5804F3021 /* colombia.js in Resources */,
 				AA69CF2164CEB0967620704E /* crunchy.css in Resources */,
 				FD6D5664ACFC9BB8618CB4E8 /* crunchy.js in Resources */,
@@ -1029,6 +1027,14 @@
 				29729626F458D25534704BC2 /* menu.svg in Resources */,
 				2776E7A82B4C43C86D2E5084 /* mika-policy.js in Resources */,
 				552D0F6140A86691CAE8EBD3 /* mika.js in Resources */,
+				1E22518A00C93C1F5444D786 /* mikaAgent.css in Resources */,
+				775E5DBB177E7ACA8459FD81 /* mikaAgent.js in Resources */,
+				77E59398837B4CA296D54EEE /* mikaGoals.js in Resources */,
+				4F11FB688B538ED4AD4A563A /* mikaPresence.css in Resources */,
+				453E0B87BB17D871A40D5071 /* mikaPresence.js in Resources */,
+				A9361F143DBEC41637D0D98C /* mikaTasks.css in Resources */,
+				B93DE80DE68AAF3CE8821CB6 /* mikaTasks.js in Resources */,
+				6DE7CFE0954501F311752D6E /* mikaWatch.js in Resources */,
 				E1DA51907232C8DF21E0C276 /* phone.css in Resources */,
 				03176214374852B5E7E49ADB /* phone.js in Resources */,
 				815C45CE7E5FF957067854DF /* plan.js in Resources */,
@@ -1041,6 +1047,7 @@
 				D4D5EFB0C9EE1F0919CAFD76 /* pocketArt.js in Resources */,
 				1B39197041BD9505D628B5C0 /* pocketCore.js in Resources */,
 				6316CCD586062FB58F5411D7 /* pocketJapanese.js in Resources */,
+				4757BEE0421CF433AB26BD9B /* premieres.js in Resources */,
 				73AA321F899AEE1DDB214CD4 /* presence.css in Resources */,
 				48874A3DE66C52E581174F87 /* presence.js in Resources */,
 				21B3AC02986666E849D174D8 /* press.css in Resources */,
@@ -1157,6 +1164,7 @@
 				C483979DE0B2BFD9B6639007 /* Platforms.swift in Sources */,
 				5A60C3838F1338FB3E2BFD67 /* PlotVectors.swift in Sources */,
 				AB3FDD625570223C5EC9ADEF /* PocketRates.swift in Sources */,
+				2AAE0DC663D9671B97C90643 /* PremiereAlerts.swift in Sources */,
 				B2A769CB6FB29F5DE241F9CF /* ProfileStore.swift in Sources */,
 				BFEFCD6652821F257BF9BAE7 /* Reception.swift in Sources */,
 				3D1E5AE6E0BFF6DC4D25F751 /* RemoteShortcuts.swift in Sources */,

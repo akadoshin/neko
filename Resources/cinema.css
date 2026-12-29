@@ -260,3 +260,52 @@
   @keyframes npremFlash {45% {transform:scale(.55) rotate(35deg)}65% {transform:scale(1.25)}}
   @keyframes npremWind {to {transform:rotate(90deg)}}
 }
+
+/* The bell and the bookmark are independent actions. */
+.nprem-controls .nprem-alert {
+  padding:5px 13px;border-radius:4px;margin-right:8px;
+}
+.nprem-controls .nprem-alert .glyph {color:var(--accent)}
+.nprem-controls .nprem-alert[aria-pressed=true] {background:#214d48}
+.nprem-controls:has(.nprem-alert) .nprem-save:not(.nprem-saved *),
+.nprem-controls:has(.nprem-alert) .nprem-lists {background:#2915370d;color:var(--print-ink)}
+.nprem-controls:has(.nprem-alert) .nprem-save .glyph {color:inherit}
+.nprem-controls:has(.nprem-alert) .nprem-lists {box-shadow:inset 1px 0 #2915372b}
+.nprem-controls:has(.nprem-alert) :is(.nprem-lists,.nprem-save):hover {background:#29153723}
+@container admission (max-width:530px) {
+  .nprem-controls:has(.nprem-alert) button {padding-inline:8px;min-width:44px}
+  .nprem-controls .nprem-alert {font-size:13px;gap:5px;margin-right:5px}
+  .nprem-controls:has(.nprem-alert) .nprem-save span {display:none}
+  .nprem-controls:has(.nprem-alert) .nprem-save .glyph {display:block}
+}
+@container admission (max-width:335px) {
+  .nprem-controls .nprem-alert {gap:3px;padding-inline:5px;font-size:12px;margin-right:3px}
+}
+.nprem-zone {margin:20px 0 26px}
+.nprem-zone[hidden],.nprem-zone .rail-nav[hidden] {display:none}
+.nprem-zone .rail-head h2 {display:flex;align-items:center;gap:10px}
+.nprem-zone .rail-head .glyph-year,.nprem-ready .nprem-open strong {color:var(--accent)}
+.nprem-strip {
+  display:flex;gap:14px;padding:5px var(--side);overflow-x:auto;scroll-padding-inline:var(--side);
+  scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-inline:contain;
+}
+.nprem-mini {
+  flex:0 0 min(332px,83vw);display:flex;align-items:center;position:relative;
+  background:radial-gradient(#faf2d710 .8px,transparent 1px) top right/5px 5px,
+    linear-gradient(112deg,#282530,#18171e);border-radius:5px;scroll-snap-align:start;
+  mask:radial-gradient(circle at calc(100% - 52px) 0,transparent 5px,#000 5.7px),
+       radial-gradient(circle at calc(100% - 52px) 100%,transparent 5px,#000 5.7px);
+  mask-composite:intersect
+}
+.nprem-mini .nprem-open {display:flex;flex:1;min-width:0;align-items:center;text-align:left;gap:13px;padding-right:10px}
+.nprem-open img {width:68px;aspect-ratio:2/3;flex:none;object-fit:cover}
+.nprem-open strong {display:block;color:#ffe7b7;font-size:13px;line-height:1.2;letter-spacing:.015em}
+.nprem-open b {font-size:15px;line-height:1.22;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nprem-mini .nprem-alert {display:grid;place-items:center;width:52px;align-self:stretch;border-left:1px dashed #fff3;color:var(--subtle)}
+.nprem-mini .nprem-alert[aria-pressed=true] {color:var(--accent)}
+.nprem-mini button:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.nprem-mini button:hover {background:#ffffff0a}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .nprem-alert[aria-pressed=true] .glyph {transform-origin:50% 12%;animation:npremRing .46s ease-out}
+  @keyframes npremRing {20%,60% {transform:rotate(-16deg)} 40% {transform:rotate(16deg)} 80% {transform:rotate(7deg)}}
+}
