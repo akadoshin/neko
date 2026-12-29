@@ -1,3 +1,4 @@
+import {goalInput,goalPrompt,goalSchema,validateGoal} from './goals.mjs'
 import policy from '../Resources/mika-policy.js'
 import {clueRequest} from './costs.mjs'
 import {readJSON} from './wire.mjs'
@@ -36,13 +37,14 @@ const identificationFields={
   line:{type:'string'}
 }
 const identificationPrompt=[
-  'Decide whether you can identify a real anime from the full question. Weigh details in context, including uncertainty and contradictions. The evidence is a fallible shortlist of public records. It may be incomplete or unrelated. Neither its order nor the presence of a single record establishes a match.',
-  'Use identify only for a well-supported identification. Copy one relevant verbatim phrase from the question into quote. Use source catalog and the exact record title when that record supports the answer. Otherwise you may use source knowledge and an independently known title. In line, name the title and explain the fit in under 270 characters. Avoid dates and ratings.',
-  'If uncertain, use clarify and ask a short question in line about a missing detail that would distinguish possible works. Do not suggest any title. For unsafe, adult, private or unrelated requests use refuse with empty line. For both clarify and refuse use source none and empty title and quote.'
+  'Find the most likely anime from an imperfect memory. First retrieve works you know independently, including films and OVAs. Match the combination of distinctive characters, relationships, setting and premise, allowing colloquial descriptions, visual resemblances and approximate names. A viewer may not know who a character actually is. Then cross-check any evidence, which can be empty or unrelated. The shortlist is not exhaustive or ordered by reliability.',
+  'If one known work explains the distinctive clues substantially better than alternatives, identify it as a likely match. Absolute certainty and a catalog record are unnecessary. Copy one relevant verbatim phrase from the question into quote. Use source catalog and the exact record title when that record supports the answer. Otherwise you may use source knowledge and an independently known title. In line, name the title and explain the fit in under 270 characters. Avoid dates and ratings.',
+  'If clues are generic, unresolved contradictions remain or multiple candidates fit equally well, use clarify and ask a short question in line about a missing detail that would distinguish possible works. Never invent an answer. Do not suggest any title. For unsafe, adult, private or unrelated requests use refuse with empty line. For both clarify and refuse use source none and empty title and quote.'
 ].join(' ')
 const prompts={
   editorial:'Use only the provided record. For themes, select one to four distinct supported catalog tags in order of relevance. Preserve the exact enum values. Write line as an original sentence of 15–180 characters on the appeal of those themes. Do not copy the synopsis, invent opinions or add scores or platforms.',
   identify:'Identify a real work from the clues in question. Return only its canonical romaji title or best-known international name in line, at most 100 characters, without explanation or year. Leave line empty if the clues are not distinctive enough.',
+  scene:'Answer the public question only from synopsis, a single completed installment. Use no outside knowledge. Do not confirm events asserted in the question, identities, motivations or timing unless explicitly supported there. Never assume what is on screen or infer what happened before or after the supplied events. In quote copy six to twelve consecutive words verbatim from synopsis that support the specific answer. In line answer with the supported fact alone in one sentence of 40–180 characters. Omit commentary on missing details, numbers, quotes and previews. Never mention the synopsis, any episode, chapter or season even in passing. Avoid timing words such as next, later, después and futuro. If not directly supported, return empty line and quote.',
   episode:'Use only synopsis. In quote, copy six to twelve consecutive words verbatim from the original. Never translate quote. In line, describe only that event and the characters involved, in the past tense, using 40–180 characters. Avoid repeating the quote, numbers, previews, outcomes, speculation and references to the episode itself.',
   reason:'Answer question in line using 100–320 characters and at most three sentences. Give the answer first, then justify it. Explain general anime concepts even without records. For specific works, rely only on the supplied premise and records in evidence. Preserve titles and comparison order. Distinguish facts from interpretations. For two hypotheses, contrast the clues and limitations of each. Never invent plot details, preferences, ratings or numbers. Use only years and scores from the records. Scores are out of ten. Never mention fields, sources or internal reasoning. If a fact is missing, ask for just that fact.'
 }
@@ -123,8 +125,13 @@ function prepareTask(raw){
   const task=raw.mode
   if(!Object.hasOwn(raw,'mode'))return {task:'editorial',fields:card(raw,true)}
   if(task==='episode'){
-    keys(raw,['mode','provider','synopsis'])
-    return {task,fields:{synopsis:synopsis(raw.synopsis,45,3200)}}
+    keys(raw,['mode','provider','synopsis','question'])
+    const fields={synopsis:synopsis(raw.synopsis,45,3200)}
+    if(Object.hasOwn(raw,'question')){
+      if(raw.provider!=='mika')fail()
+      fields.question=publicQuestion(raw.question,1)
+    }
+    return {task,fields}
   }
   if(task==='identify'){
     keys(raw,['mode','provider','question'])
@@ -132,8 +139,9 @@ function prepareTask(raw){
   }
   if(task!=='reason'&&task!=='dialogue')fail()
   const allowed=['mode','provider','question','evidence']
-  if(task==='dialogue')allowed.push('hint')
+  if(task==='dialogue')allowed.push('hint','agent','prior')
   keys(raw,allowed)
+  const capabilities=task==='dialogue'?goalInput(raw):{}
   if(!Array.isArray(raw.evidence)||raw.evidence.length>4)fail()
   if(task==='dialogue'){
     if(Object.hasOwn(raw,'provider')&&raw.provider!=='mika'||!dialogueHints.includes(raw.hint))fail()
@@ -145,14 +153,15 @@ function prepareTask(raw){
   }
   const fields={question:publicQuestion(raw.question,1),evidence:raw.evidence.map(item=>card(item))}
   if(task==='dialogue')fields.hint=raw.hint
-  return {task,fields}
+  return {task,fields,...capabilities}
 }
 
 function payload(prepared){
   const {task,fields,language}=prepared
   const instruction=language==='en'?'Write line in English.':'Write line in Latin American Spanish.'
   let properties={line:{type:'string'}}
-  let prompt=[common,task==='identify'?'':instruction,prompts[task]].join(' ')
+  const system=task==='episode'&&fields.question?prompts.scene:prompts[task]
+  let prompt=[common,task==='identify'?'':instruction,system].join(' ')
   const identification=clueRequest(prepared)
   if(identification){
     properties=identificationFields
@@ -166,10 +175,15 @@ function payload(prepared){
     properties.query=redacted||fields.hint==='identify'?{type:'string',enum:['']}:{type:'string'}
     prompt=redacted?[redactedPrompt,instruction].join(' '):[dialogueRules,dialoguePrompt,instruction].join(' ')
   }
+  const plan=prepared.agent===1&&!identification
+  if(plan){
+    properties.goal=goalSchema
+    prompt+=' '+goalPrompt
+  }
   if(task==='episode')properties.quote={type:'string'}
   if(task==='editorial')properties.themes={type:'array',items:{type:'string',enum:vocabulary}}
   const schema={type:'object',additionalProperties:false,properties,required:Object.keys(properties)}
-  return {schema,prompt,input:JSON.stringify(fields)}
+  return {schema,prompt,input:JSON.stringify(plan&&prepared.prior?{...fields,prior:prepared.prior}:fields)}
 }
 
 // Conservative UTF-8 estimate for the admission check. Bill the usage reported
@@ -213,8 +227,10 @@ function validateDialogue(fields,{line,intent,titles,query}){
 
 // The model's schema is only a first pass. Enforce grounded output before any
 // answer enters a cache, and emit no model-generated properties outside it.
-export function validateAnswer({task,fields},obj){
-  keys(obj,task==='dialogue'?['line','intent','titles','query']:task==='editorial'?['line','themes']:task==='episode'?['line','quote']:['line'],'response')
+export function validateAnswer(prepared,obj){
+  const {task,fields}=prepared
+  const plan=task==='dialogue'&&prepared.agent===1&&fields.question!==''&&!clueRequest(prepared)
+  keys(obj,task==='dialogue'?['line','intent','titles','query',...(plan?['goal']:[])]:task==='editorial'?['line','themes']:task==='episode'?['line','quote']:['line'],'response')
   let {line}=obj
   // A verbose answer may still contain a complete standalone explanation.
   // Never truncate a comparison, a title, a quoted fact or a numbered list.
@@ -241,7 +257,16 @@ export function validateAnswer({task,fields},obj){
     return {line,themes}
   }
   if(/[#*_~]|^(?:[-+•]|\d+[.)])\s|\b[\p{L}\p{N}_-]+\.[\p{L}]{2,24}\b(?!-\p{L})|\b(?:alert|eval|fetch|document\.write|console\.log)\s*\(/iu.test(line))fail('response')
-  if(task==='dialogue')return validateDialogue(fields,obj)
+  if(task==='dialogue'){
+    const answer=validateDialogue(fields,obj)
+    if(plan&&obj.goal!==null){
+      if(answer.query||answer.titles.length||answer.intent==='identify')fail('response')
+      const validTerm=(term,max)=>validText(term,1,max)&&!/[{}\[\]|\\`#*=~]/.test(term)&&!command.test(fold(term))
+      answer.goal=validateGoal(obj.goal,validTerm)
+    }
+    if(prepared.agent===1)answer.agent=1
+    return answer
+  }
   if(task==='episode'){
     const {quote}=obj
     if(!validText(quote,14,520)||tokens(quote).length<4||
@@ -367,6 +392,12 @@ export function dialogueOutput(prepared,output){
     result.line=withoutDate(result.line)
     if(Array.isArray(result.titles))result.titles=result.titles.map(t=>typeof t==='string'?withoutDate(t):t)
   }
+  if(prepared.agent===1&&result.goal){
+    // The local planner resolves choices. Suppress unsolicited candidate titles
+    // and generated search strings on a proposal, even if the model included them.
+    result.titles=[]
+    result.query=''
+  }
   if(typeof result.query==='string'&&!queryIntents.includes(result.intent))result.query=''
   if(Array.isArray(result.titles)&&!titleIntents.includes(result.intent))result.titles=[]
   return result
@@ -388,6 +419,7 @@ export async function infer(prepared,options){
     return {...validateAnswer(prepared,dialogueOutput(prepared,output)),provider,model:body.model,requestedModel:model,http:200,...usage}
   }catch(error){
     if(error.code==='unsupported')fail('unsupported',usage)
-    fail(validating&&prepared.task==='dialogue'?'malformed':'response',usage)
+    const interactive=prepared.task==='dialogue'||prepared.task==='episode'&&prepared.fields.question
+    fail(validating&&interactive?'malformed':'response',usage)
   }
 }

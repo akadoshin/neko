@@ -59,7 +59,7 @@ To check locally, start `npx wrangler dev -c remote.jsonc --port 8817` in `Deplo
 
 ## Watch Together
 
-Open the two cats for **Friends & Watch Together**. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.
+Open **Friends** in the main navigation. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.
 
 Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
