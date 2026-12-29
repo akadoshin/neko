@@ -1,7 +1,11 @@
 import test,{beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
-import {cookie,digest,lifetime,parse,random,safeWrite,sessionCookie,Sessions,validAction,validLogin} from '../console/access.mjs'
+import {cookie,digest,flowCookie,flowLifetime,lifetime,parse,random,safeWrite,sessionCookie,Sessions,validAction} from '../console/access.mjs'
 import {ActionLog,repairResult} from '../console/actions.mjs'
+import {start,finish,configured,callback} from '../console/github.mjs'
+import {login} from '../console/login.mjs'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {csv} from '../console/csv.mjs'
 
 const now=Date.parse('2026-12-30T16:30:00Z'),day=86400000
@@ -80,11 +84,9 @@ test('Writes require an explicit same-origin JSON POST from the console',()=>{
 })
 
 test('Console JSON parsing bounds bytes, including requests without a length header',async()=>{
-  const read=(body,headers)=>parse(new Request('https://operator.example/session',{method:'POST',body,headers}))
-  const base=JSON.stringify({ticket:random()})
-  assert.ok(validLogin(await read(base.padEnd(1024))))
-  assert.ok(!validLogin({...JSON.parse(base),owner:'other'}))
-  assert.ok(!validLogin({ticket:'x'.repeat(64)}))
+  const read=(body,headers)=>parse(new Request('https://operator.example/action',{method:'POST',body,headers}))
+  const base=JSON.stringify({action:'checks'})
+  assert.ok(validAction(await read(base.padEnd(1024))))
   for(const body of [undefined,'{',base.padEnd(1025),JSON.stringify('é'.repeat(512)),new Uint8Array([0xff])])
     assert.equal(await read(body),null)
   assert.equal(await read(base,{'Content-Length':'1025'}),null)
@@ -103,76 +105,143 @@ test('Session cookies are host scoped and ambiguous credentials are rejected',()
 })
 
 function auth(){
-  const db=storage(),owner='operator',records=new Map()
-  const grants={async get(key,{type}){
-    assert.equal(type,'json')
-    return structuredClone(records.get(key))
-  }}
-  const issue=(patch={})=>{
-    const key=random()
-    records.set('grant:'+key,{owner,until:now+120000,...patch})
-    return key
+  const env={SITE:'https://operator.example',GH_OWNER_ID:'205',GH_CLIENT_ID:'test_only_client',GH_CLIENT_SECRET:random()}
+  const db=storage(),sessions=new Sessions(db,env.GH_OWNER_ID)
+  const begin=async()=>{
+    const flow=await start(env,{begin:proof=>sessions.begin(proof,Date.now())})
+    const params=new URL(flow.location).searchParams
+    const url=new URL(callback,env.SITE)
+    url.searchParams.set('code',random())
+    url.searchParams.set('iss','https://github.com/login/oauth')
+    url.searchParams.set('state',params.get('state'))
+    const pair=flowCookie(flow.verifier).split(';')[0]
+    return {...flow,params,url,pair,request:()=>new Request(url,{headers:{cookie:pair}})}
   }
-  const sessions=new Sessions(db)
-  const redeem=(key,hash)=>sessions.exchange(grants,owner,key,hash,Date.now())
-  return {db,issue,sessions,redeem}
+  return {db,sessions,env,begin}
 }
 
-test('An operator grant is consumed once even with simultaneous claims, logout and stale grant reads',async()=>{
-  const {db,issue,sessions,redeem}=auth()
-  const key=issue(),hashes=[await digest(random()),await digest(random())]
-  const claims=await Promise.all(hashes.map(hash=>redeem(key,hash)))
-  assert.equal(claims.filter(Boolean).length,1)
-  const winner=hashes[claims.indexOf(true)],other=hashes[claims.indexOf(false)]
-  const reopened=new Sessions(db)
-  assert.equal(reopened.authorized(winner,now),true)
-  assert.equal(reopened.authorized(other,now),false)
-  reopened.revoke(winner)
-  assert.equal(sessions.authorized(winner,now),false)
-  assert.equal(await redeem(key,other),false)
-  assert.equal(sessions.authorized(other,now),false)
+test('Published configuration never supplies a default owner, credentials or a ticket store',()=>{
+  const config=JSON.parse(readFileSync(new URL('../console.jsonc',import.meta.url),'utf8'))
+  assert.deepEqual(Object.keys(config.vars),['SITE'])
+  assert.equal(config.workers_dev,false)
+  assert.equal(config.preview_urls,false)
+  assert.equal(config.observability.enabled,false)
+  assert.ok(!config.kv_namespaces?.some(b=>b.binding==='GRANTS'))
+  // The deployed compatibility date needs this explicit opt-in for redirect:error.
+  assert.ok(config.compatibility_flags.includes('fetch_redirect_error'))
 })
 
-test('A late grant response cannot replay a ticket after its used marker was pruned',async t=>{
-  const {db,issue,sessions,redeem}=auth(),key=issue(),first=random(),second=random()
-  let release
-  const stale=new Promise(resolve=>{release=resolve})
-  const pending=sessions.exchange({get:()=>stale},'operator',key,second,Date.now())
-  assert.equal(await redeem(key,first),true)
-  t.mock.timers.tick(120000)
-  assert.equal(await redeem(issue({until:Date.now()+120000}),random()),true)
-  assert.equal(db.kv.get('auth:used:'+key),undefined)
-  release({owner:'operator',until:Date.now()})
-  assert.equal(await pending,false)
-  assert.equal(sessions.authorized(second,Date.now()),false)
-  assert.equal(sessions.authorized(first,Date.now()),true)
-})
-
-test('Missing, malformed, expired, overly long and incorrectly scoped grants fail closed',async()=>{
-  const {db,issue,sessions,redeem}=auth(),hash=random()
-  for(const key of [null,'invalid',random(),issue({owner:'other'}),issue({until:now}),issue({until:now-1}),
-    issue({until:now+210001}),issue({until:String(now+1)}),issue({until:now+0.5})])
-    assert.equal(await redeem(key,hash),false)
-  assert.equal(await redeem(issue(),'invalid'),false)
+test('Private login fails closed on unconfigured forks, non-HTTPS origins, and legacy Mac sessions',async()=>{
+  const {db,env,sessions}=auth()
+  const hash=random()
+  db.kv.put('auth:session:'+hash,now+60000)
+  db.kv.put('auth:used:'+random(),now+60000)
+  db.kv.put('history',['unchanged'])
   assert.equal(sessions.authorized(hash,now),false)
+  sessions.prune(now)
   assert.equal(db.kv.list({prefix:'auth:'}).size,0)
+  assert.deepEqual(db.kv.get('history'),['unchanged'])
+  for(const patch of [{GH_OWNER_ID:undefined},{GH_OWNER_ID:'205 '},{GH_CLIENT_SECRET:''},{GH_CLIENT_ID:''},
+     {SITE:'http://operator.example'},{SITE:env.SITE+'/'}]){
+    assert.equal(configured({...env,...patch}),false)
+    assert.equal(await start({...env,...patch},null),null)
+  }
+  const {html,policy}=login()
+  assert.match(html,/href="\/auth\/github"/)
+  assert.doesNotMatch(html,/Panel.command|ticket|client_secret|access_token|\/session/)
+  assert.match(policy,/default-src 'none'/)
 })
 
-test('Authorization has an absolute four-hour lifetime and expired artifacts are removed independently',async t=>{
-  const {db,issue,sessions,redeem}=auth(),key=issue({until:now+210000}),hash=random()
-  db.kv.put('history',[{action:'refresh'}])
-  assert.equal(await redeem(key,hash),true)
-  assert.equal(lifetime,4*60*60)
-  t.mock.timers.tick(210000)
-  sessions.prune(Date.now())
-  assert.equal(await redeem(key,random()),false)
-  assert.equal(sessions.authorized(hash,Date.now()),true)
-  t.mock.timers.tick(lifetime*1000-210001)
-  assert.equal(sessions.authorized(hash,Date.now()),true)
+test('GitHub login uses a short host-only Lax cookie, PKCE S256 and a fixed callback with no scopes',async()=>{
+  const {begin,env}=auth()
+  const {location,params,verifier}=await begin()
+  const link=new URL(location)
+  assert.equal(link.origin+link.pathname,'https://github.com/login/oauth/authorize')
+  assert.equal(params.get('redirect_uri'),env.SITE+callback)
+  assert.equal(params.get('code_challenge_method'),'S256')
+  assert.equal(params.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'))
+  assert.equal(params.has('scope'),false)
+  assert.ok(!location.includes(verifier)&&!location.includes(env.GH_CLIENT_SECRET))
+  assert.match(flowCookie(verifier),/^__Host-neko-github=.*; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/)
+})
+
+test('Invalid, ambiguous, expired, or cross-browser OAuth responses are rejected before exchange',async t=>{
+  const {begin,env,sessions}=auth()
+  const {url,pair,request}=await begin(),other=await begin()
+  const wrong=[new Request(url),new Request(url,{headers:{cookie:other.pair}}),
+    new Request(url,{headers:{cookie:pair+'; '+pair}}),new Request(url,{method:'POST',headers:{cookie:pair}}),
+    ...[url.href+'&state='+random(),url.href+'&code=unexpected',url.href+'&error=invalid_request',
+      url.href.replace(/&iss=[^&]+/,''),url.href.replace(/&iss=[^&]+/,'&iss=https://example.org'),
+      url.href+'&iss=https://github.com/login/oauth',
+      url.href.replace('operator.','other.'),
+      url.href.replace(callback,'/other'),url.href.replace(/state=.*/,'state='+random()),url.href.replace('code=','error=')]
+      .map(href=>new Request(href,{headers:{cookie:pair}}))]
+  for(const r of wrong)assert.notEqual(await finish(env,sessions,r,random()),'success')
+  t.mock.timers.tick(flowLifetime*1000)
+  assert.equal(await finish(env,sessions,request(),random()),'restart')
+})
+
+test('One callback creates a single owner session, reusable for four hours until logout',async t=>{
+  const {begin,env,db,sessions}=auth()
+  const {url,request,verifier}=await begin()
+  url.searchParams.set('code','opaque.value+with/encoding=')
+  url.searchParams.set('extension','ignored')
+  const token=random(),calls=[]
+  const send=async(path,options)=>{
+    calls.push(path)
+    assert.equal(options.redirect,'error')
+    if(path==='https://github.com/login/oauth/access_token'){
+      assert.equal(options.method,'POST')
+      assert.equal(options.body.get('code_verifier'),verifier)
+      assert.equal(options.body.get('code'),url.searchParams.get('code'))
+      assert.equal(options.body.has('extension'),false)
+      assert.equal(options.body.get('client_secret'),env.GH_CLIENT_SECRET)
+      return Response.json({access_token:token,token_type:'bearer'})
+    }
+    if(path==='https://api.github.com/user'){
+      assert.equal(options.headers.Authorization,'Bearer '+token)
+      return Response.json({type:'User',id:205,login:'renamed-owner'})
+    }
+    assert.equal(path,'https://api.github.com/applications/test_only_client/token')
+    assert.equal(options.method,'DELETE')
+    assert.equal(JSON.parse(options.body).access_token,token)
+    return new Response(null,{status:204})
+  }
+  const hashes=[await digest(random()),await digest(random())]
+  const results=await Promise.all(hashes.map(h=>finish(env,sessions,request(),h,send)))
+  assert.deepEqual(new Set(results),new Set(['success','restart']))
+  assert.equal(calls.length,3)
+  const winner=hashes[results.indexOf('success')]
+  const reopened=new Sessions(db,env.GH_OWNER_ID)
+  assert.equal(reopened.authorized(winner,now),true)
+  assert.equal(new Sessions(db,'207').authorized(winner,now),false)
+  assert.equal(sessions.authorized(hashes[results.indexOf('restart')],now),false)
+  const all=JSON.stringify([...db.kv.list({prefix:'auth:'})])
+  for(const secret of [token,verifier,env.GH_CLIENT_SECRET])assert.ok(!all.includes(secret))
+  assert.equal(lifetime,14400)
+  t.mock.timers.tick(lifetime*1000-1)
+  assert.equal(reopened.authorized(winner,Date.now()),true)
   t.mock.timers.tick(1)
-  assert.equal(sessions.authorized(hash,Date.now()),false)
-  assert.equal(db.kv.list({prefix:'auth:'}).size,0)
-  assert.deepEqual(db.kv.get('history'),[{action:'refresh'}])
+  assert.equal(reopened.authorized(winner,Date.now()),false)
+  const again=await begin()
+  assert.equal(await finish(env,sessions,again.request(),winner,async path=>Response.json(
+    path.endsWith('/access_token')?{access_token:random(),token_type:'bearer'}:{type:'User',id:205})),'success')
+  reopened.revoke(winner)
+  assert.equal(sessions.authorized(winner,Date.now()),false)
+})
+
+test('Matching username, email, or a string ID cannot substitute for the owner account',async()=>{
+  const {begin,env,sessions}=auth()
+  for(const user of [{id:204,type:'User',login:'owner',email:'owner@example.test'},
+    {id:'205',type:'User'},{id:205,type:'Bot'},{id:205,type:'Organization'},null]){
+    const {request}=await begin(),hash=random()
+    const send=async path=>Response.json(path.endsWith('/access_token')?{access_token:random(),token_type:'bearer'}:user)
+    assert.notEqual(await finish(env,sessions,request(),hash,send),'success')
+    assert.equal(sessions.authorized(hash,now),false)
+  }
+  const {request}=await begin()
+  assert.equal(await finish(env,sessions,request(),random(),async()=>Response.json({error:'denied'})),'invalid')
+  assert.equal(await finish(env,sessions,request(),random()),'restart')
 })
 
 test('An in-flight command excludes other writes and per-action cooldown survives restart',async t=>{

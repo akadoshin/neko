@@ -6,10 +6,14 @@ export const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)))
 export const digest=async value=>encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))
 export const lifetime=14400
 export const sessionCookie=(key,seconds=lifetime)=>'__Host-neko-operator='+key+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+seconds
-export function cookie(request){
-  const candidates=(request.headers.get('Cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith('__Host-neko-operator='))
+const loginKey='__Host-neko-github'
+export const flowLifetime=600
+export const flowCookie=(key,seconds=flowLifetime)=>loginKey+'='+key+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+seconds
+export function cookie(request,flow=false){
+  const prefix=(flow?loginKey:'__Host-neko-operator')+'='
+  const candidates=(request.headers.get('Cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(prefix))
   if(candidates.length!==1)return null
-  const key=candidates[0].slice('__Host-neko-operator='.length)
+  const key=candidates[0].slice(prefix.length)
   return valid(key)?key:null
 }
 export function safeWrite(request,origin){
@@ -22,7 +26,6 @@ export const parse=async(request,limit=1024)=>{
   try{return await readJSON(request,limit)}catch{return null}
 }
 export const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
-export const validLogin=data=>exact(data,['ticket'])&&valid(data.ticket)
 function validCounts(files){
   return Array.isArray(files)&&files.length>0&&files.length<=1000&&
     files.every(f=>exact(f,['version','date','mac','iphone','updates'])&&
@@ -51,39 +54,52 @@ export function validAction(data){
   return exact(v,keys)&&keys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&[0,15,60,240].includes(v.pauseMinutes)
 }
 
-// KV is used only to verify grants written by the operator's local Wrangler
-// session. A synchronous transaction consumes the grant even under a KV replay.
+// OAuth state and session keys have separate, owner-specific namespaces. Old
+// launcher sessions use a different prefix and cannot authorize any request.
 export class Sessions{
-  constructor(storage){
+  constructor(storage,owner){
     this.storage=storage
     this.kv=storage.kv
+    this.owner=typeof owner==='string'&&/^[1-9]\d{0,15}$/.test(owner)?owner:null
+    this.prefix='auth:github:'+this.owner+':'
   }
   prune(now){
+    let active=0
     for(const [key,expires] of this.kv.list({prefix:'auth:'})){
-      if(expires<=now)this.kv.delete(key)
+      if(!key.startsWith(this.prefix)||!Number.isSafeInteger(expires)||expires<=now)this.kv.delete(key)
+      else if(key.startsWith(this.prefix+'flow:'))active++
     }
+    return active
   }
-  async exchange(grants,owner,key,session,now){
-    if(!valid(key)||!valid(session))return false
-    const grant=await grants.get('grant:'+key,{type:'json'})
-    now=Math.max(now,Date.now())
-    if(!grant||grant.owner!==owner||!Number.isSafeInteger(grant.until)||grant.until<=now||grant.until>now+210000)return false
+  begin(proof,now){
+    if(!this.owner||!valid(proof))return false
     return this.storage.transactionSync(()=>{
-      this.prune(now)
-      const used='auth:used:'+key
-      if(this.kv.get(used))return false
-      this.kv.put(used,grant.until)
-      this.kv.put('auth:session:'+session,now+lifetime*1000)
+      if(this.prune(now)>=256)return false
+      this.kv.put(this.prefix+'flow:'+proof,now+flowLifetime*1000)
       return true
     })
   }
+  consume(proof,now){
+    if(!this.owner||!valid(proof))return false
+    return this.storage.transactionSync(()=>{
+      const key=this.prefix+'flow:'+proof
+      const until=this.kv.get(key)
+      if(until!==undefined)this.kv.delete(key)
+      return Number.isSafeInteger(until)&&until>now
+    })
+  }
+  issue(id,hash,now){
+    if(!this.owner||!Number.isSafeInteger(id)||String(id)!==this.owner||!valid(hash))return false
+    this.kv.put(this.prefix+'session:'+hash,now+lifetime*1000)
+    return true
+  }
   authorized(hash,now){
-    if(!valid(hash))return false
-    const key='auth:session:'+hash
+    if(!this.owner||!valid(hash))return false
+    const key=this.prefix+'session:'+hash
     const expiry=this.kv.get(key)
-    if(expiry>now)return true
-    if(expiry)this.kv.delete(key)
+    if(Number.isSafeInteger(expiry)&&expiry>now)return true
+    if(expiry!==undefined)this.kv.delete(key)
     return false
   }
-  revoke(hash){if(valid(hash))this.kv.delete('auth:session:'+hash)}
+  revoke(hash){if(valid(hash))this.kv.delete(this.prefix+'session:'+hash)}
 }

@@ -2,20 +2,11 @@
 
 ## Open the private dashboard
 
-Open **[Tools/Panel.command](Tools/Panel.command)** on the operator's Mac for live readings and controls. Use **[Tools/Insights.command](Tools/Insights.command)** for a [read-only HTML copy](#save-an-offline-report). Both interfaces use Spanish labels and Bogotá time. Neither requires a Neko household account.
+Open [Neko Insights](https://neko-insights.akadoshingames.co/) on a phone, tablet or computer and select **Continuar con GitHub**. Authorize the private GitHub App on first use. Only the configured GitHub account can view reports, download CSV files or run commands. Neko profiles do not grant access. The optional [Mac shortcut](Tools/Panel.command) opens the same URL. [Tools/Insights.command](Tools/Insights.command) still produces a separate [offline report](#save-an-offline-report) using administrator credentials.
 
-The live launcher requires Node 22.19 or newer, GitHub CLI signed in as the configured owner and Wrangler access to the deployed console's private grant namespace. From a trusted checkout, verify both sessions and open the panel.
+Sessions last four hours on each browser. Use **Cerrar sesión** on a shared device. Closing the tab leaves the session active. Signing out of Insights does not sign out of GitHub. Sign out of GitHub separately on shared devices. If access fails, check the active GitHub account and start a fresh login from the original site. Never forward a callback URL.
 
-```sh
-npm ci --prefix Deploy
-gh auth status --hostname github.com
-(cd Deploy && node_modules/.bin/wrangler whoami)
-./Tools/Panel.command
-```
-
-The launcher checks the numeric GitHub ID locally. It creates a one-use ticket valid for three minutes and opens the browser. The sign-in page removes the ticket from the URL fragment before exchanging it over HTTPS for a four-hour session. Never copy or forward the sign-in link. A bookmark works only with a valid session. If sign-in fails, verify both CLI sessions and the Mac clock, then relaunch. Use **Cerrar sesión** to revoke the current session, especially on a shared Mac. Closing a tab leaves the session active.
-
-**Who can make changes?** The server trusts a grant written to Cloudflare KV. The GitHub CLI check runs on the Mac and provides no independent server-side proof of identity. Treat grant write access, control of the Worker deployment and a signed-in browser as administrator privileges. All sessions share one operator role. There is no per-person attribution.
+**Trust boundary.** The Worker exchanges the authorization code with GitHub and checks the numeric ID returned by the authenticated user endpoint on every login. Neither an email address nor a matching username authorizes access. A deployment without the required configuration denies access. Administrators with direct control of Cloudflare deployments, secret bindings or the underlying data must also be trusted. Restrict access to both the GitHub and Cloudflare accounts.
 
 ### How current are the numbers?
 
@@ -135,16 +126,24 @@ The dashboard separates three populations. Participating app installations send 
 
 ## Operations deployment and checks
 
-The [statistics Worker](Deploy/stats.jsonc) stores private telemetry summaries in `REPORTS`. The [API Worker](Deploy/api.jsonc) has a separate SQLite-backed Operations actor and private `OPS_REPORTS` namespace. Its `STATS_HEALTH` binding checks the write-only interface. The [console Worker](Deploy/console.jsonc) reads aggregates via the named service bindings `InsightsStats` and `InsightsAPI`. Only the latter exposes operational controls. The console has its own SQLite-backed session and action store and a third KV namespace, `GRANTS`. Keep exported dashboards out of releases, logs and public assets.
+The [statistics Worker](Deploy/stats.jsonc) stores private telemetry summaries in `REPORTS`. The [API Worker](Deploy/api.jsonc) has a separate SQLite-backed Operations actor and private `OPS_REPORTS` namespace. Its `STATS_HEALTH` binding checks the write-only interface. The [console Worker](Deploy/console.jsonc) reads aggregates via the named service bindings `InsightsStats` and `InsightsAPI`. Only the latter exposes operational controls. The console has its own SQLite-backed session and action store and no external login grant store. Keep exported dashboards out of releases, logs and public assets.
 
-The console's sign-in page and graphics are public. Reports, exports and actions require a session. The launcher writes only a ticket hash and owner/expiry metadata to KV. The browser receives a host-only, secure, HTTP-only cookie with `SameSite=Strict`. The server stores a hash of the session key. Writes require a matching origin, JSON, the console header and a recognized command shape. The edge allows 12 session exchanges and 100 cookie-bearing requests per minute per IP per location. These apply in addition to [action intervals](#run-an-action).
+The public sign-in page uses the [GitHub App authorization flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app). A ten-minute, host-only, HTTP-only, Secure, SameSite=Lax cookie binds a PKCE verifier to one browser. A single-use state proof is consumed before the server exchanges the code. Only the Worker handles the GitHub access token. It requests token revocation after checking identity and stores no provider tokens. The operator session uses an independent random, host-only, HTTP-only, Secure, SameSite=Strict cookie. The server stores a hash for the authorized owner. Legacy ticket endpoints and sessions are disabled. A change of owner invalidates existing sessions. Writes require a matching origin, JSON, the console header and a recognized command shape. The edge allows 12 authentication requests and 100 cookie-bearing requests per minute per IP per location. These limits supplement the [action intervals](#run-an-action). Keep request logging disabled on OAuth callbacks.
 
 The API normalizes paths to a fixed service name. After a response, background work sends only numbers, a bounded event vocabulary and status categories to the actor. Daily rows expire after 30 calendar days. Probe rows cover the most recent 144 intervals. The latest KV copy expires after one day. The underlying social and billing services keep their original storage policies. Background delivery is best effort. A failed observation cannot reject the operation it measures.
 
 ### Configure a fork
 
-1. Create distinct private KV namespaces for `REPORTS`, `OPS_REPORTS` and `GRANTS`. Replace their IDs, Worker names, domains, bindings and rate limit namespaces in the three configurations. Restrict writers to `GRANTS` as carefully as deployment access.
-2. Set the console's `SITE` to the exact HTTPS origin without a trailing slash and `OWNER` to the numeric output of `gh api user --jq .id` as a string. Keep the configuration valid JSON because the launcher uses `JSON.parse`. Keep preview URLs and workers.dev disabled.
+1. Create distinct private KV namespaces for `REPORTS` and `OPS_REPORTS`. Replace their IDs, Worker names, domains, bindings and rate limit namespaces in the three configurations. Set the console's `SITE` to your exact HTTPS origin without a trailing slash. Keep preview URLs and workers.dev disabled.
+2. Register your own [private GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) with your `SITE` as its homepage. Use only `https://YOUR-HOST/auth/github/callback` as the callback, disable webhooks, and request no additional repository, organization or account permissions. No repository installation is needed. Store the client ID, client secret and your numeric authenticated account ID as [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/). From `Deploy`, use the interactive prompts below. For a new Worker, create the deployment first. It remains unavailable until all three secrets exist. Never put these values in version control, public assets, terminal arguments or CI logs.
+
+   ```sh
+   gh api user --jq '[.login, .id]'
+   node_modules/.bin/wrangler secret put GH_OWNER_ID --config console.jsonc
+   node_modules/.bin/wrangler secret put GH_CLIENT_ID --config console.jsonc
+   node_modules/.bin/wrangler secret put GH_CLIENT_SECRET --config console.jsonc
+   ```
+
 3. Update the fixed targets in [ops-probes.mjs](Deploy/ops-probes.mjs), the GitHub release repository in [data.mjs](Tools/Insights/data.mjs) and the workflow link in [ops-view.mjs](Tools/Insights/ops-view.mjs). Review the [source list](Tools/Insights/operations.mjs). Complete [backend setup](Backend.md#self-hosting), including the feed publisher, and the [telemetry configuration](#operate-the-app-telemetry-service).
 4. Keep migrations in order. Deploy statistics first, then API, then console so that named entrypoints exist before binding them. Monitor KV writes, Durable Object reads, cron use and the additional cost of repeated live queries.
 
@@ -164,7 +163,7 @@ node --test ../Tools/Insights/*.test.mjs
 node_modules/.bin/wrangler deploy --config console.jsonc --dry-run
 ```
 
-The console build generates `dist/operator/resources.json` from the dashboard code. After testing and deploying both dependencies, run `node_modules/.bin/wrangler deploy --config console.jsonc` from `Deploy`. In a signed-out browser, verify that the root only shows sign-in and `/partial` and `/export.csv` return HTTP 401. Launch **Panel.command**, check both data sources, run **Comprobar servicios**, verify **Historial** and sign out. Verify that a fresh request for the export again returns 401. Exercise policy changes on a separate test deployment.
+The console build generates `dist/operator/resources.json` from the dashboard code. After testing and deploying both dependencies, run `node_modules/.bin/wrangler deploy --config console.jsonc` from `Deploy`. In a signed-out browser, verify that the root only shows sign-in and `/partial` and `/export.csv` return HTTP 401. Sign in at the console origin with the configured account, check both data sources, verify **Historial** and sign out. Verify that a fresh request for the export again returns 401. Exercise policy changes on a separate test deployment.
 
 ## Operate the app telemetry service
 
