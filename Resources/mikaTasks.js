@@ -316,6 +316,11 @@
       const sent=next?.rule==='handoff'?next.id:state.mikaOutgoing===old?.id?'':state.mikaOutgoing
       const previous={mikaTasks:state.mikaTasks,mikaOutgoing:state.mikaOutgoing}
       const bridge=globalThis.webkit?.messageHandlers?.nekoAccount
+      const turn=generation
+      const form=dialog?.open?dialog:null
+      const controls=form?[...form.querySelectorAll(':is(button,input,select):enabled')]:[]
+      form?.setAttribute('aria-busy','true')
+      for(const control of controls)control.disabled=true
       saving=true
       try{
         const changes={mikaTasks:rows,mikaOutgoing:sent||''}
@@ -323,7 +328,7 @@
         const value=shelf.encode()
         Object.assign(state,previous)
         const result=await bridge.postMessage({action:'persist',profileID,session,value})
-        if(!owner())return false
+        if(!owner()||turn!==generation)return false
         if(result?.ok!==true)throw Error()
         if(state.mikaTasks!==previous.mikaTasks)return fail(expired())
         Object.assign(state,changes)
@@ -334,16 +339,36 @@
       }catch{
         if(owner()&&state.mikaTasks===rows)Object.assign(state,previous)
         return fail(tr('No se pudo guardar el cambio.','Could not save this change.'))
-      }finally{saving=false}
+      }finally{
+        saving=false
+        form?.removeAttribute('aria-busy')
+        for(const control of controls)control.disabled=false
+      }
     }
     const close=()=>{if(!saving&&dialog?.open)dialog.close()}
     const stop=()=>{generation++;if(dialog?.open)dialog.close()}
-    function sheet(label,done){
-      close()
-      const root=el('dialog','nc-dialog nmt-dialog')
+    function sheet(label,done,returnTo){
+      if(saving)return
+      const turn=generation
+      const canClose=()=>!saving
+      const back=typeof returnTo==='function'?()=>{
+        if(dialog!==root||!root.open||saving)return
+        if(owner()&&turn===generation)returnTo()
+        if(root.open)root.close()
+      }:undefined
+      const panel=globalThis.nekoMikaPresence?.panel?.({title:label,kind:done?'task':'tasks',back,canClose})
+      if(panel===false)return
+      if(!panel)close()
+      const root=panel||el('dialog','nc-dialog')
+      root.classList.add('nmt-dialog')
+      if(panel){root.classList.add('ma-docked');root.setAttribute('open','')}
+      const finish=panel&&back?back:close
       const head=el('header'),title=el('h2','',label),body=el('div','nc-body'),foot=el('footer')
       root.setAttribute('aria-label',label)
-      head.append(icon('glint',26),title,btn('nc-x',tr('Cerrar','Close'),close,'close',20,false))
+      if(panel)title.tabIndex=-1
+      const guide=panel&&!back&&globalThis.NekoAvatars?.mika(null,36)
+      head.append(panel&&back?btn('ma-icon ma-back',tr('Volver','Back'),back,'left',18,false):guide||icon('glint',26),
+        title,btn(panel?'nc-x ma-icon':'nc-x',tr('Cerrar','Close'),close,'close',20,false))
       const alert=el('p','nmt-error')
       alert.setAttribute('role','alert')
       alert.hidden=true
@@ -356,23 +381,26 @@
           root.classList.toggle('nmt-short',v.height<300)
         }
       }
-      root.addEventListener('keydown',e=>e.stopPropagation())
+      root.addEventListener('keydown',e=>{if(!panel||e.key!=='Escape')e.stopPropagation()})
       root.addEventListener('cancel',e=>{if(saving)e.preventDefault()})
       root.addEventListener('close',()=>{
         if(dialog===root)dialog=null
-        window.visualViewport?.removeEventListener('resize',resize)
-        window.visualViewport?.removeEventListener('scroll',resize)
-        root.remove()
+        if(!panel){
+          window.visualViewport?.removeEventListener('resize',resize)
+          window.visualViewport?.removeEventListener('scroll',resize)
+          root.remove()
+        }
         done?.(false)
       },{once:true})
       const open=()=>{
         dialog=root
+        if(panel){title.focus({preventScroll:true});return}
         document.body.append(root)
         window.visualViewport?.addEventListener('resize',resize)
         window.visualViewport?.addEventListener('scroll',resize)
         resize();root.showModal()
       }
-      return {root,body,foot,open}
+      return {root,body,foot,open,finish,panel}
     }
     function select(body,caption,values,selected,change){
       const row=el('label','nmt-control'),field=el('select')
@@ -387,7 +415,7 @@
       field.onchange=()=>change(field.value)
       body.append(row)
     }
-    function review(goal={},item,old){
+    function review(goal={},item,old,returnTo){
       if(!enabled())return Promise.resolve(fail(blocked()))
       const request=goal.action==='handoff'?goal:{...goal,rule:goal.rule||'preference'}
       const proposal=draft(request,item)
@@ -396,7 +424,9 @@
       if(rule==='handoff'&&!eligible())return Promise.resolve(fail(handoffRequired()))
       const stamp=Date.now(),account=api.account?.()?.status?.memberID
       return new Promise(resolve=>{
-        const {body,foot,open,root}=sheet(names()[rule],resolve)
+        const editor=sheet(names()[rule],resolve,returnTo)
+        if(!editor)return resolve(false)
+        const {body,foot,open,root,finish}=editor
         if(proposal.item)body.append(el('strong','nmt-title',describe({...proposal,minutes:0,weekday:0,format:'',include:[],exclude:[],audience:'solo'})))
         body.append(el('p','nmt-help',ruleText()[rule]))
         if(['weekly','reserve','preference'].includes(rule)){
@@ -454,7 +484,7 @@
         const privacy=rule==='wifi'?tr('Solo en este dispositivo.','This device only.'):
           tr('Solo para tu perfil. Se sincroniza al vincularlo.','Only for your profile. Syncs when linked.')
         body.append(summary,el('p','nmt-origin',privacy))
-        const cancel=btn('nc-action',tr('Cancelar','Cancel'),close,'close',17)
+        const cancel=btn('nc-action',tr('Cancelar','Cancel'),finish,'close',17)
         const accept=btn('nc-primary',rule==='handoff'?tr('Enviar plan','Send plan'):tr('Guardar','Save'),async()=>{
           if(accept.disabled||!root.open||saving)return
           if(!enabled()||api.account?.()?.status?.memberID!==account||Date.now()-stamp>10*60*1000){
@@ -471,7 +501,7 @@
           const success=await commit(old,next)
           if(success){
             resolve(true)
-            if(root.open)root.close()
+            if(root.open)finish()
             if(!old)api.notice?.(rule==='handoff'?tr('Plan guardado. Pendiente de sincronización.','Plan saved. Waiting for sync.'):
               tr('Encargo guardado.','Task saved.'))
           }else{accept.disabled=false;cancel.disabled=false}
@@ -490,10 +520,18 @@
         open()
       })
     }
-    function manage(){
+    function manage(returnTo){
       if(!owner())return
       const turn=generation
-      const {body,foot,open,root}=sheet(tr('Memoria y encargos','Memory and tasks'))
+      const manager=sheet(tr('Memoria y encargos','Memory and tasks'),null,returnTo)
+      if(!manager)return
+      const {body,foot,open,root,finish,panel}=manager
+      const edit=async(goal,task)=>{
+        if(!root.open||saving)return
+        const back=()=>{if(owner()&&turn===generation)manage(returnTo)}
+        await review(goal,task?.item,task,panel?back:undefined)
+        if(!panel)back()
+      }
       const paint=()=>{
         body.replaceChildren()
         const rows=valid()
@@ -503,10 +541,8 @@
         const create=el('div','nmt-add')
         if(enabled()){
           for(const rule of ['preference','weekly','wifi']){
-            const add=btn('nc-action',names()[rule],async()=>{
-              await review({rule})
-              if(owner()&&turn===generation)manage()
-            },rule==='wifi'?'download':rule==='weekly'?'clock':'glint',18)
+            const add=btn('nc-action',names()[rule],()=>edit({rule}),
+              rule==='wifi'?'download':rule==='weekly'?'clock':'glint',18)
             create.append(add)
           }
           body.append(create)
@@ -530,10 +566,7 @@
           }
           if(event)group.append(control(tr('Revisar','Review'),()=>openDue(task,event),'right'))
           if(task.rule!=='handoff'&&enabled()){
-            group.append(control(tr('Editar','Edit'),async()=>{
-              await review(task,task.item,task)
-              if(owner()&&turn===generation)manage()
-            },'profilePen'))
+            group.append(control(tr('Editar','Edit'),()=>edit(task,task),'profilePen'))
             group.append(control(task.paused?tr('Reactivar','Resume'):tr('Pausar','Pause'),async()=>{
               const paused=!task.paused
               if(await commit(task,{...task,paused,updated:Date.now()})&&root.open){
@@ -561,7 +594,7 @@
         }
       }
       paint()
-      foot.append(btn('nc-primary',tr('Listo','Done'),close,'check',18))
+      foot.append(btn('nc-primary',tr('Listo','Done'),finish,'check',18))
       open()
     }
     const networkChanged=()=>{if(enabled()&&valid().some(t=>t.rule==='wifi'&&!t.paused))changed()}

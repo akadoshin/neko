@@ -72,6 +72,92 @@ test('Only completed consecutive episodes in this edition count',()=>{
   assert.equal(G.through(item,{...api,state:{history}}),2)
   assert.equal(G.through(item,{...api,state:{history},remember:()=>false}),0)
 })
+test('A social shortcut cannot retarget a missing peer or share with a local-only profile',()=>{
+  globalThis.nekoTogether={mikaPeers:()=>[{id:'one'},{id:'local:two',local:true}]}
+  const agent=NekoMikaAgent.connect({...api,state:{...api.state,assistantAI:true}})
+  try{
+    const pair={action:'watch',audience:'pair',source:'shared'}
+    assert.equal(agent.open(pair,undefined,'unknown'),false)
+    assert.equal(agent.open(pair,undefined,''),false)
+    assert.equal(agent.open({...pair,action:'list'},item,'local:two'),false)
+    assert.equal(agent.open({...pair,audience:'solo'},item,'one'),false)
+  }finally{delete globalThis.nekoTogether}
+})
+test('One Home prompt is offered to the companion, with stale actions gated by profile and recall permissions',()=>{
+  const reminder={label:'New episode',open:()=>{},dismiss:()=>{dismissals++}}
+  let hint,dismissals=0,asks=0,due=reminder
+  globalThis.nekoMikaPresence={hint:value=>{hint=value;return true}}
+  const history=[{...item,completed:true,number:1,seenAt:Date.now()-10*86400000}]
+  const state={...api.state,history,assistantAI:true,remember:true,ratingsOnline:true}
+  const agent=NekoMikaAgent.connect({...api,state,continuing:()=>[{...item,number:2}],
+    tasks:{due:()=>due},ask:()=>{asks++},el:()=>assert.fail('No duplicate shelf')})
+  const refresh=()=>agent.home({querySelector:()=>null})
+  try{
+    refresh()
+    assert.equal(hint.kind,'task')
+    assert.equal(hint.action,reminder.open)
+    state.assistantAI=false
+    hint.dismiss()
+    assert.equal(dismissals,0)
+    refresh()
+    assert.equal(hint,null)
+    state.assistantAI=true
+    due=null
+    refresh()
+    assert.equal(hint.kind,'recap')
+    assert.equal(hint.text,item.title)
+    state.ratingsOnline=false
+    hint.action()
+    assert.equal(asks,0)
+    state.ratingsOnline=true
+    hint.action()
+    assert.equal(asks,1)
+    due=reminder
+    refresh()
+    hint.dismiss()
+    refresh()
+    assert.equal(dismissals,1)
+    assert.equal(hint,null)
+  }finally{delete globalThis.nekoMikaPresence}
+})
+test('A question about the open title carries only public evidence, while personal matches stay on device',async()=>{
+  for(const f of ['ratings','scoreboard','facts','mika','curator'])require('../Resources/'+f+'.js')
+  const state={...api.state,assistantAI:true,assistantCloud:true,genres:['Comedia']}
+  const reference={...item,summary:'A catalog synopsis.',seconds:101,seenAt:123,peer:'private-peer'}
+  const post=[]
+  const brain=NekoCurator.create({state,pack:r=>r,data:()=>({}),call:async(key,value)=>{
+    if(key==='secondOpinion')post.push(JSON.parse(value))
+    throw Error('Stop at the network boundary')
+  }})
+  const ask=(q,card=reference)=>brain.ask(q,[],()=>true,()=>{},null,{reference:card,scope:null})
+  for(const q of ['¿De qué trata?','¿De qué se trata esta serie?','What’s it about?','Tell me more about this show']){
+    await ask(q)
+    const sent=post.pop()
+    assert.equal(sent.hint,'focus')
+    assert.equal(sent.question,q)
+    assert.deepEqual(sent.evidence,[{title:item.title,genres:item.genres,year:2020,summary:reference.summary}])
+  }
+  for(const q of ['¿Va con mis gustos?','¿Crees que me gustaría?','Would I like this?','Is it my kind of show?']){
+    await ask(q)
+    const sent=post.pop()
+    assert.deepEqual([sent.hint,sent.question,sent.evidence],['focus','',[]])
+  }
+  for(const card of [null,{...reference,hidden:true},{...reference,source:'local'},{...reference,private:true}]){
+    await ask('¿De qué trata?',card)
+    assert.deepEqual(post.pop().evidence,[])
+  }
+  await ask('¿De qué trata otra historia?')
+  assert.deepEqual(post.pop().evidence,[])
+  assert.equal(post.length,0)
+  state.assistantCloud=false
+  const local=await ask('¿Va con mis gustos?')
+  assert.equal(local.layout,'focus')
+  assert.equal(local.items[0].item.slug,reference.slug)
+  assert.match(local.answer,/comedia/i)
+  state.avoidGenres=['Comedia']
+  assert.match((await ask('¿Va con mis gustos?')).answer,/evitar/)
+  assert.equal(post.length,0)
+})
 test('The episode resolver uses measured progress, actual page boundaries and consent',async()=>{
   const pages=[[1,2],[3,4],[5]]
   globalThis.Catalog={openIndexed:async()=>item,episodes:async(_,p)=>({pages:pages.length,items:pages[p-1].map(number=>({...item,number:String(number)}))})}
@@ -90,4 +176,27 @@ test('The episode resolver uses measured progress, actual page boundaries and co
   assert.equal(await NekoMikaAgent.resolve({item},{},api,()=>false),null)
   assert.equal(await NekoMikaAgent.resolve({item:{...item,year:'2019'}},{},api,()=>true),null)
   delete globalThis.Catalog
+})
+test('Only an explicit solo choice can offer a short session with a verified resume point',async()=>{
+  const W=NekoMikaWatch
+  const player={...api,preferred:()=>({...item,number:'2',seconds:705,duration:1410})}
+  globalThis.Catalog={openIndexed:async()=>item,episodes:async()=>({pages:1,items:[1,2,3].map(number=>({...item,number:String(number)}))})}
+  const watch={action:'watch',audience:'solo',fixed:true,explicit:true,minutes:5}
+  const resolve=goal=>NekoMikaAgent.resolve({item},goal,player,()=>true)
+  try{
+    const {plan,reminder}=await resolve(watch)
+    assert.equal(plan.reason,'time')
+    assert.equal(W.valid(plan),false)
+    assert.equal(W.active(),false)
+    assert.equal(reminder.minutes,5)
+    assert.equal(reminder.resumed,true)
+    assert.equal(W.valid(reminder.single),true)
+    assert.deepEqual(reminder.single.entries.map(e=>[e.item.number,e.seconds]),[['2',705]])
+    for(const override of [{minutes:15},{action:'download'},{audience:'pair'},{explicit:false},
+      {fixed:false},{count:2},{handoff:true},{releasedNumber:'2'},{minutes:-1},{minutes:1441}]){
+      assert.equal((await resolve({...watch,...override})).reminder,undefined)
+    }
+    W.clear()
+    assert.equal(W.valid(reminder.single),false)
+  }finally{delete globalThis.Catalog}
 })

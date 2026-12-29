@@ -219,6 +219,22 @@
     }
     return records
   }
+  // A selected-title synopsis has an authoritative text. Keep the catalog
+  // excerpt if the generated wording introduces unverified proper names.
+  function supportedSynopsis(text,rows){
+    const [card]=evidence(rows)
+    if(!card?.summary||!text)return false
+    const words=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').match(/\p{L}+/gu)||[]
+    const known=new Set(words(card.title+' '+card.summary).map(s=>s.toLowerCase()))
+    for(const sentence of text.split(/[.!?。！？]+/u)){
+      const tokens=words(sentence)
+      for(const [index,word] of tokens.entries()){
+        if(word.length<2||known.has(word.toLowerCase()))continue
+        if(/\p{Ll}\p{Lu}/u.test(word)||index>0&&/^\p{Lu}/u.test(word))return false
+      }
+    }
+    return true
+  }
   // The position of an option and why it was chosen are private to this profile.
   // Questions about the work itself can use its public entry.
   function choiceReason(message){
@@ -348,5 +364,5 @@
     if(!result?.answer)return unavailable(result?.routing?.cloud||'unsupported')
     return {...result,through}
   }
-  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,scene,record,managedModel,cloudMessage,quota,evidence,mentioned,references})
+  globalThis.NekoMika=Object.freeze({clues,ambiguous,titleRequest:policy.titleRequest,history:policy.history,plan,recap,scene,record,managedModel,cloudMessage,quota,evidence,mentioned,references,supportedSynopsis})
 })()

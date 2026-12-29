@@ -85,6 +85,7 @@
     return {
       ...NekoCurator.stateFrom(original,pathOK),
       mikaAgent:original.mikaAgent!==false,
+      mikaPresence:['companion','quiet'].includes(original.mikaPresence)?original.mikaPresence:'balanced',
       ...(globalThis.NekoMikaTasks?.restoreState(original)||{}),
       sharedProgress:Array.isArray(original.sharedProgress)?original.sharedProgress.filter(r=>r?.id&&pathOK(r.item)&&Array.isArray(r.intervals)).slice(-48):[],
       sharedBookmarks:Array.isArray(original.sharedBookmarks)?original.sharedBookmarks.filter(r=>r?.profile&&pathOK(r.item)&&

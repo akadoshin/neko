@@ -94,7 +94,7 @@
   }
   const main = $('#main'), overlays=$('#overlays'), bar=$('#bar'), query=$('#query')
   const {pathOK}=NekoLibrary
-  let journal,account,agent,tasks
+  let journal,account,agent,tasks,presence
   const shelf=NekoLibrary.open()
   const {state}=shelf
   let beforeSearch=null
@@ -317,6 +317,8 @@
         fresh.updateEdges()
       }
     }
+    presence?.home(zone)
+    agent?.refresh()
   }
   function selectCollection(id,feedback=''){
     Object.assign(params,{collection:id,savedFilter:'all',savedText:''})
@@ -1876,7 +1878,6 @@
     const rows=el('div','rows')
     rows.append(el('div','resumeZone'))
     tasks?.refresh(data.latest)
-    agent?.home(rows)
     globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
     usage?.home(rows,{el,btn,icon})
@@ -2634,6 +2635,7 @@
           if(!active())return
           params=rows?{...current,explore:f}:{...current}
           page.local=rows||liveRows
+          presence?.results(page)
           if(!rows&&failed){failed=false}
           draw()
           finish()
@@ -2815,6 +2817,7 @@
       requestAnimationFrame(()=>{if(route===to)bar.classList.add('nf-moving')})
     }
     route=to
+    presence?.navigate()
     document.body.dataset.section=to
     params={...args}
     const id=++revision
@@ -2969,6 +2972,7 @@
     if(animate&&!old.trail.length)linkDetailPoster(old,lastFocus?.button,true)
     old.detach?.()
     detail=null; picked=null
+    presence?.leaveTitle()
     main.inert=false;bar.inert=false
     if(!animate||reduce())old.remove()
     else {
@@ -3149,6 +3153,7 @@
     }
     const content=el('section','sheet-main')
     const closeArea=el('div','close-holder')
+    presence?.title(closeArea,item)
     closeArea.append(close)
     sheet.append(closeArea,hero,content)
     if(trail.length){
@@ -3162,6 +3167,7 @@
     }
     modal.append(sheet)
     overlays.append(modal)
+    if(presence?.visible)sheet.setAttribute('aria-owns','mika-dock')
     close.focus({preventScroll:true})
     main.inert=true;bar.inert=true
     const start=(episode,fromStart=false)=>{
@@ -4287,6 +4293,7 @@
     autocomplete?.close()
     resolving=null
     if(!pathOK(choice))return
+    presence?.minimize()
     const together=globalThis.nekoTogether
     const remote=globalThis.nekoTVSession
     const manual=!shared&&!recovery&&!duoTransition
@@ -4638,6 +4645,7 @@
     if (settings) {cleanOverlays();$('#profile').focus();return}
     if (player) return $('.np-settings')?.click()
     if(detail)return
+    presence?.minimize()
     autocomplete?.close()
     resolving=null
     cleanOverlays()
@@ -4853,6 +4861,7 @@
     $('#profile').setAttribute('aria-expanded','true')
   }
   function back() {
+    if(presence?.back())return
     if(tasks?.active)return tasks.close()
     if(agent?.active)return document.querySelector('.ma-plan[open]')?.close()
     if(collections.active())return collections.close()
@@ -5020,7 +5029,9 @@
       return
     }
     if(key==='mika'||key==='profile'){
+      if(key==='mika'&&player)return window.dispatchEvent(new Event('neko-mika-player'))
       if(player||channelSession)return
+      if(key==='mika'&&presence&&!studio.active)return presence.toggle()
       if(detail)closeDetail(false)
       returnStudio=''
       studio.open(key==='mika'?'chat':'profile')
@@ -5305,18 +5316,19 @@
       else setTimeout(()=>{if(pendingPlans.get(key)===controller)pendingPlans.delete(key)},60000)
     }
   }
+  function mikaScope(){
+    if(!(route==='search'||route==='browse'&&params.explore))return null
+    const rows=main.querySelector('.catalog')?.local
+    if(!Array.isArray(rows))return null
+    return {rows:rows.slice(),filters:NekoExplore.clean(params.explore||{})}
+  }
   tasks=globalThis.NekoMikaTasks?.connect({state,el,btn,icon,shelf,persist,notice:alertUser,
     linked:()=>!!account?.status?.linked,account:()=>account,enabled:()=>state.mikaAgent!==false&&state.assistantAI,
     onChange:()=>{invalidateHome(true);agent?.refresh()},open:(goal,item)=>agent?.open(goal,item)})
   agent=globalThis.NekoMikaAgent?.connect({state,tasks,el,btn,icon,pic,cover,pack,preferred,continuing,completed,sameShow,remember,
     notice:alertUser,play:item=>playItem(item),data:()=>data,details,collections,withFormat,download:prepareDownload,downloads:()=>post('downloads'),
     member:()=>account?.status?.memberID,locked:()=>!!account?.status?.locked,context:()=>detail&&picked,leave:()=>{if(studio.active)studio.close();if(detail)closeDetail(false)},
-    scope:()=>{
-      if(!(route==='search'||route==='browse'&&params.explore))return null
-      const rows=main.querySelector('.catalog')?.local
-      if(!Array.isArray(rows))return null
-      return {rows:rows.slice(),filters:NekoExplore.clean(params.explore||{})}
-    },
+    scope:mikaScope,
     explore:g=>{
       if(studio.active)studio.close()
       if(detail)closeDetail(false)
@@ -5340,7 +5352,7 @@
       if(destination==='sharedLists')return globalThis.nekoTogether?.lists()
       if(destination==='saved')navigate('saved')
     },
-    similar:item=>{closeDetail(false);returnStudio='';studio.open('chat',uiText('Algo como ')+item.title,item)},
+    similar:item=>{if(!presence)closeDetail(false);returnStudio='';studio.open('chat',uiText('Algo como ')+item.title,item)},
     changed:()=>{
       homeScope=''
       rotations.clear()
@@ -5350,7 +5362,12 @@
       refreshPersonal()
     }
   })
-  $('#askMika').onclick=()=>studio.open('chat')
+  presence=globalThis.nekoMikaPresence=globalThis.NekoMikaPresence?.connect({
+    state,studio,agent,el,btn,icon,main,bar,persist,reduce,continuing,scope:mikaScope,
+    context:()=>detail&&picked,locked:()=>!!account?.status?.locked,filtered:()=>route==='browse'&&!!params.explore,
+    busy:()=>!!(player||channelSession||studio.welcome),prepare:()=>{autocomplete?.close();cleanOverlays()}
+  })
+  $('#askMika').onclick=()=>presence?presence.toggle():studio.open('chat')
   $('#profile').onclick=preferences
   $('#search').append(icon('search',23))
   $('#search').onclick=()=>$('#searchbox').classList.contains('expanded')&&!query.value?endSearch():focusSearch()
@@ -5429,6 +5446,7 @@
     if (document.querySelector('dialog:is(.ma-plan,.nc-dialog,.nj,.npk-dialog,.nwb-dialog,.nsx-social,.njw-prompt,.nt-confirm,.nci-editor)[open]')||e.target.closest?.('.nci-overlay')||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
     if(studio?.welcome){studio.welcome.key(e);return}
     if(studio?.active){studio.key(e);return}
+    if(presence?.key(e))return
     if(e.key==='Escape') {
       e.preventDefault()
       if(e.repeat)return
@@ -5523,7 +5541,7 @@
   })
   let notifiedCleanup=false,previousMember
   account?.subscribe?.(info=>{
-    if(info.locked||previousMember&&previousMember!==info.memberID)agent?.reset()
+    if(info.locked||previousMember&&previousMember!==info.memberID){agent?.reset();presence?.reset()}
     previousMember=info.memberID
     if(info.cleanupPending&&!notifiedCleanup)alertUser(globalThis.NekoLocale?.english?
       'Old keys are locked. Review My account & devices.':'Hay claves bloqueadas. Revisa Mi cuenta y dispositivos.')

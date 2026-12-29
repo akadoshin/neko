@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 cd "${0:A:h}/.."
-[[ "${1:-}" == --local || "${1:-}" == --live ]] || { echo "Use --local for offline evidence or --live for five metered requests to the production service."; exit 2; }
+[[ "${1:-}" == --local || "${1:-}" == --live || "${1:-}" == --live-ui ]] || { echo "Use --local for offline evidence, --live for five metered requests or --live-ui for six in WebKit."; exit 2; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/neko-dialogue.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 cat Sources/{NekoLanguage,Account,SecondOpinion}.swift > "$tmp/Live.swift"
@@ -15,7 +15,7 @@ extension SecondOpinion {
         let auth="NekoGuest "+key.guest,scope=key.scope("test")
         let (status,raw)=try await AccountTransport.shared.mika(url.appendingPathComponent("usage"),auth:auth,scope:scope,body:nil,goalVersion:nil)
         guard status==200,let budget=try JSONSerialization.jsonObject(with:raw) as? Object,
-              budget["available"] as? Bool==true,let available=budget["remaining"] as? Int,available>=5 else {
+              budget["available"] as? Bool==true,let available=budget["remaining"] as? Int,available>=(CommandLine.arguments.last == "--live-ui" ? 6 : 5) else {
             print(try encode(["http":status,"code":status==200 ? "not_enough_quota":"meter_unavailable"]))
             fflush(stdout)
             return
@@ -47,13 +47,17 @@ extension SecondOpinion {
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--knowledge" {
             let file=URL(fileURLWithPath:"Resources/NekoIndex.sqlite")
             print(try await Knowledge(file:file).handle(CommandLine.arguments[2]))
-        } else if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--live" {
+        } else if CommandLine.arguments.count == 2, ["--live","--live-ui"].contains(CommandLine.arguments[1]) {
             try await SecondOpinion.exercise()
         }
     }
 }
 SWIFT
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -parse-as-library -warnings-as-errors Sources/{ProfileStore,Editorial,LocalService,MikaCredentials,MyAnimeList,Knowledge,PlotVectors,Multilingual}.swift "$tmp/Live.swift" -o "$tmp/check"
+if [[ "$1" == --live-ui ]]; then
+  node Tests/MikaLiveUI.cjs "$tmp/check" "$1"
+  exit
+fi
 node - "$tmp/check" "$1" <<'JS'
 const assert=require('node:assert/strict')
 const {spawn,execFileSync}=require('node:child_process')

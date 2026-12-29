@@ -3,6 +3,13 @@ const assert=require('node:assert/strict')
 for(const f of ['locale','platforms','taste','starters','ratings','scoreboard','facts','clues-data','clues','plot-words','explore-index','identify','mika','curator'])require('../Resources/'+f+'.js')
 const {plan,clues,evidence,record,mentioned}=NekoMika
 const items=NekoStarters.rows()
+test('A selected synopsis cannot introduce unsupported character or place names',()=>{
+  const rows=[{item:{...items[0],title:'En el puerto',summary:'Lucía aprende a navegar con su abuela en Cádiz.'}}]
+  assert(NekoMika.supportedSynopsis('La nieta, Lucía, aprende a navegar en Cádiz.',rows))
+  assert(!NekoMika.supportedSynopsis('La historia sigue a Andrea.',rows))
+  assert(!NekoMika.supportedSynopsis('Navegan por Lisboa.',rows))
+  assert(!NekoMika.supportedSynopsis('The heroine goes sailing.',[]))
+})
 const literal='¿Por qué crees que en Frieren el paso del tiempo cambia la forma de ver la amistad?'
 // Client contract fixtures. Tests/MikaLive.command exercises both real providers.
 const receipt={provider:'openai',http:200,managed:true,model:'gpt-5.4-mini',intent:'chat',

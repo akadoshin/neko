@@ -1,4 +1,4 @@
-# Neko 10.23.0
+# Neko 10.24.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -108,6 +108,8 @@ See [Mac controls](MAC.md#watch-together), [iPhone controls](iPhone/README.md#wa
 Support development with a [one-time coffee on GitHub Sponsors](https://github.com/sponsors/akadoshin?frequency=one-time). Sponsorship is optional and does not change access to Neko.
 
 ## Getting started with Mika
+
+Select **Mika** in the navigation bar or press **⌘J** on Mac. You can minimize a conversation and keep browsing while the reply arrives. On iPhone you can also swipe down from the chat header. Change **Mika by your side** in **My profile → Mika and my privacy** to control when suggestions appear.
 
 Ask Mika to identify an anime from a scene without signing up or configuring API keys. Chat and online analysis are on by default. To turn them off, go to **My profile → Mika and my privacy → Chat and online analysis**. The local catalog stays available.
 

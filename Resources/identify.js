@@ -209,6 +209,55 @@
     const vectors=await globalThis.NekoStories?.neighbors?.(text,call,live)
     return new Set([vectors?.spanish?.[0]?.id,vectors?.cross?.[0]?.id].filter(Boolean))
   }
+  // A shared spelling can bridge two public synopsis indexes, but an ID alone
+  // cannot. Check the work and edition before using either plot as evidence.
+  let pairedPlots
+  function bilingualIndex(){
+    if(!pairedPlots){
+      const records=new Map(),frequency=new Map()
+      const english=new Map(globalThis.NekoStoryTerms?.()||[])
+      const {docs,postings}=inventory()
+      for(const [key,title,year,kind] of globalThis.NekoStoryTags?.()||[]){
+        const source=docs.get(key)
+        if(!source||source.year!==year||source.kind!==kind||source.title!==title||!english.has(key))continue
+        const text=english.get(key)
+        records.set(key,text)
+        // The source already contains an ordered set of unique plot words.
+        for(const word of text.split(' '))if(postings.has(word))frequency.set(word,(frequency.get(word)||0)+1)
+      }
+      pairedPlots={records,frequency}
+    }
+    return pairedPlots
+  }
+  const positiveWords=q=>[...q.matchAll(/[a-z0-9]+/g)].filter(m=>!globalThis.NekoClues?.excluded(q,m.index)).map(m=>m[0])
+  function characterRoles(words){
+    return characters.filter(group=>words.some(w=>group.has(w)))
+  }
+  // Translation can leave just one literal clue in a synopsis. It must be
+  // rare, independent of the character, and present in both plot projections.
+  // Offer a single unambiguous candidate to the provider, never an answer.
+  function pairedEvidence(q,index,hits,rare,format,year,rejected,negated){
+    if(!rare.length||!globalThis.NekoStoryTerms||!globalThis.NekoStoryTags)return
+    const words=positiveWords(q),roles=characterRoles(words)
+    if(roles.length!==1)return
+    const role=roles[0]
+    let candidate
+    for(const hit of hits){
+      const entry=index.byID.get(hit.id)
+      if(!entry||rejected.includes(editionKey(entry.item))||negated.some(w=>entry.words.has(w)))continue
+      if(evidenceEdition(entry,index,format,year)!==entry||!hit.words.some(w=>role.has(w)))continue
+      const matched=rare.filter(w=>!role.has(w)&&words.includes(w)&&hit.words.includes(w))
+      if(!matched.length)continue
+      const {records,frequency}=bilingualIndex()
+      const other=records.get(hit.id)?.split(' ')
+      if(!other?.some(w=>role.has(w)||role.has(w.replace(/s$/,''))))continue
+      const shared=matched.filter(w=>other.includes(w)&&frequency.get(w)<=records.size*.01)
+      if(!shared.length)continue
+      if(candidate)return
+      candidate=publicRecord(index,entry,entry,hit,shared)
+    }
+    return candidate
+  }
   function publicRecord(index,entry,edition,hit,matched,anchor){
     const alias=anchor&&entry.aliases.find(t=>fold(t).split(' ').includes(anchor)&&titleOK(t))
     // Keep the canonical index spelling even if only punctuation differs.
@@ -248,7 +297,8 @@
     const year=yearOf(text),rows=new Map()
     // A literal clue needs to distinguish about one percent of plots or fewer.
     const rare=signals.filter(w=>!generic.has(w)&&(index.postings.get(w)?.length||Infinity)<=inventory().docs.size*.01)
-    for(const hit of lexical(signals,'any',0)){
+    const hits=lexical(signals,'any',0)
+    for(const hit of hits){
       const entry=index.byID.get(hit.id)
       if(!entry||negated.some(w=>entry.words.has(w)))continue
       const matched=rare.filter(w=>hit.words.some(token=>stem(token)===w))
@@ -274,8 +324,8 @@
       // Consult the same two local encoders for every language. A nearest
       // neighbor is evidence only with independent topic or plot support.
       const ids=await semanticCandidates(text,call,live)
-      if(!live()||!ids.size)return []
-      const topics=globalThis.NekoClues?.select(text,format,year,[...ids])||[]
+      if(!live())return []
+      const topics=ids.size&&globalThis.NekoClues?.select(text,format,year,[...ids])||[]
       for(const id of ids){
         const entry=index.byID.get(id)
         if(!entry||rejected.includes(editionKey(entry.item))||negated.some(w=>entry.words.has(w)))continue
@@ -288,6 +338,10 @@
         if(tags.length)row.item.summary+=' · Catalog themes '+tags.join(', ')
         rows.set(row.item.slug,{...row,weight:matched.length+tags.length})
       }
+    }
+    if(!rows.size&&!hint){
+      const paired=pairedEvidence(q,index,hits,rare,format,year,rejected,negated)
+      if(paired)return [paired]
     }
     const ranked=[...rows.values()].sort((a,b)=>b.weight-a.weight)
     // The transport accepts four records. A series, remake or sequel
@@ -454,8 +508,7 @@
   async function recover({text,signals,format,year,dense,cross,stories,call,live}){
     if(!stories||!cross.length||signals.length<3||signals.length>12||!live())return
     const q=fold(text)
-    const words=[...q.matchAll(/[a-z0-9]+/g)].filter(m=>!globalThis.NekoClues?.excluded(q,m.index)).map(m=>m[0])
-    const roles=characters.filter(group=>words.some(w=>group.has(w)))
+    const words=positiveWords(q),roles=characterRoles(words)
     // Try again without question phrases or filler words. Do not add scores
     // across models or break ties using title popularity.
     const compact=[...new Set(words.filter(w=>useful(w)&&signals.includes(stem(w))))].join(' ')

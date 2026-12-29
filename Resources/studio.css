@@ -858,3 +858,93 @@
   @keyframes nsFlash {from {transform:rotate(-13deg) scale(.84);opacity:0}}
   @keyframes nsBlink {from{opacity:.3}to{opacity:1}}
 }
+
+/* The conversation has its own viewport. Only the transcript scrolls. */
+.ns-studio.ns-companion[data-page=chat] {
+  --space:16px;
+  width:100%;height:100%;min-height:0;min-width:0;
+  display:block;container:companion / size;box-shadow:none;border-radius:inherit;animation:none
+}
+.ns-studio.ns-companion[hidden],.ns-companion .ns-chat-context[hidden] {display:none!important}
+.ns-companion[data-page=chat]>.ns-pane {height:100%;padding:0}
+.ns-studio.ns-companion .ns-chat-head {padding:7px 8px 7px 12px;gap:2px;flex:none;min-height:58px}
+.ns-companion .ns-chat-head>div {min-width:0;margin-inline:8px 2px}
+.ns-companion .ns-chat-head h2 {font-size:18px;letter-spacing:-.04em;margin-bottom:1px}
+.ns-companion .ns-chat-head small {display:block;font-size:11px;line-height:1.25;text-wrap:balance}
+.ns-companion .ns-chat-head .ns-icon,.ns-companion .ns-chat-privacy {width:35px;height:35px;min-height:35px;flex:none}
+.ns-companion .ns-chat-privacy span {display:none}
+.ns-companion .ns-chat-head .ns-end {background:#ffffff0b}
+.ns-companion .ns-chat-head .ns-minimize:hover {color:var(--accent)}
+.ns-companion .ns-chat-head .ns-end:hover {background:#ffffff18}
+.ns-companion .ns-confirm {flex-wrap:wrap;padding:6px var(--space);gap:5px 12px;font-size:14px}
+.ns-companion .ns-confirm span {flex:1 1 180px}
+.ns-studio.ns-companion .ns-feed {padding:15px var(--space) 6px}
+.ns-studio.ns-companion .ns-feed:has(.ns-hello) {padding-block:0}
+.ns-companion .ns-hello {gap:7px;padding-bottom:10px}
+.ns-companion .ns-night {height:clamp(110px,22cqh,170px)}
+.ns-companion .ns-night .neko-avatar {width:clamp(62px,12cqh,92px)}
+.ns-companion .ns-hello h2 {font-size:clamp(22px,6cqw,30px);margin:0 0 3px}
+.ns-companion .ns-examples {width:100%}
+.ns-studio.ns-companion .ns-examples button {padding:10px 4px;min-height:44px;gap:9px;font-size:14px;line-height:1.35}
+.ns-companion .ns-answer {margin-bottom:14px}
+.ns-companion .ns-question {margin-bottom:14px;padding:9px 12px;max-width:91%}
+.ns-companion .ns-speaker {gap:6px;line-height:1.4}
+.ns-companion .ns-speaker .ns-context {font-size:11px}
+.ns-companion .ns-answer>.ns-picks .ns-pick-actions {display:grid;grid-template-columns:auto auto}
+.ns-studio.ns-companion .ns-dock {display:block;flex:none;padding:6px var(--space) 11px}
+.ns-studio.ns-companion .ns-latest {position:absolute;right:var(--space);bottom:calc(100% + 6px);z-index:1;margin:0}
+.ns-studio.ns-companion .ns-prompts {
+  margin:0 -7px 6px;gap:2px;flex-wrap:nowrap;max-width:calc(100% + 14px);
+  overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain
+}
+.ns-companion .ns-prompts::-webkit-scrollbar {display:none}
+.ns-studio.ns-companion .ns-prompts button {
+  flex:1 0 auto;flex-direction:column;gap:4px;min-height:44px;
+  padding:4px;font-size:clamp(11px,3cqw,12px);white-space:nowrap
+}
+.ns-companion .ns-prompts button:focus-visible {outline-offset:-2px}
+.ns-companion .ns-prompts button+button::before {display:none}
+.ns-studio.ns-companion .ns-form {padding:5px 6px 5px 13px}
+.ns-companion .ns-chat-context {display:flex;align-items:center;gap:7px;color:var(--accent);font-size:13px}
+.ns-companion .ns-chat-context>span {min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:600}
+.ns-companion .ns-chat-context>.ns-icon {margin-left:auto}
+.ns-companion .ns-disclosure {gap:8px}
+.ns-companion .ns-disclosure small {font-size:12px}
+.ns-companion .ns-disclosure button {max-width:10ch;text-wrap:balance}
+.ns-companion .ns-disclosure button .glyph {display:none}
+.ns-companion .ns-hint {text-wrap:balance;line-height:1.35}
+.ns-studio.ns-companion.thinking .ns-send .glyph {display:none}
+.ns-companion.thinking .ns-send::after {content:'';width:13px;height:13px;background:currentColor;border-radius:3px}
+@media(pointer:coarse){
+  .ns-studio.ns-companion .ns-chat-head :is(.ns-chat-privacy,.ns-icon),.ns-companion .ns-chat-context>.ns-icon {
+    width:44px;height:44px
+  }
+}
+@container companion (max-width:360px){
+  .ns-studio.ns-companion .ns-chat-head {gap:0;padding-inline:6px}
+  .ns-companion .ns-chat-head>div {margin-inline:4px 0}
+  .ns-companion .ns-pane {--space:12px}
+}
+@container companion (max-width:325px){
+  .ns-companion .ns-chat-head h2 {font-size:16px}
+  .ns-companion .ns-chat-head small {line-height:1.15}
+}
+@container companion (max-height:460px){
+  .ns-studio.ns-companion .ns-chat-head {min-height:48px;padding-block:2px}
+  .ns-studio.ns-companion .ns-prompts,.ns-studio.ns-companion .ns-hint {display:none}
+  .ns-studio.ns-companion .ns-dock {padding-block:4px}
+  .ns-companion .ns-disclosure {margin-top:4px}
+  .ns-companion .ns-hello {padding-block:11px}
+}
+@container companion (max-height:400px){
+  .ns-companion .ns-night {display:none}
+}
+@container companion (max-height:300px){
+  .ns-companion .ns-disclosure {max-height:56px;overflow:auto}
+  .ns-companion .ns-disclosure button {align-self:start}
+  .ns-companion .ns-feed {padding-block:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .ns-companion .ns-chat-context {animation:detailEnter .2s var(--ease) both}
+  html:not(.still) .ns-companion.thinking .ns-send::after {animation:inkSnap .2s var(--ease)}
+}

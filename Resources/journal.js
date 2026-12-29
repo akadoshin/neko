@@ -517,7 +517,6 @@
             if(part)subtitle.append(el('span','',' · '+part))
             subtitle.title=subtitle.textContent
             head.querySelector('h2').append(subtitle)
-            api.agent?.scene(body,row,d)
             sceneEditor(body,d,row,instant,length)
             if(!NekoCinema.solo(NekoCinema.format(row)))introEditor(body,d,row,instant,length,()=>update(time()))
           }
@@ -558,7 +557,16 @@
         },'subtitles',20)
         toggle.append(icon('right',15))
         panel.append(toggle)
-        return {update,auto:()=>!offline&&enabled(row)}
+        const guide=canMark&&!offline&&api.agent?.scene&&globalThis.NekoMikaGoals?.safe(row)&&!row.privateVideo?{
+          allowed:()=>safe(row)&&remember(row)&&api.agent.enabled()&&NekoMikaGoals.safe(row)&&!row.privateVideo,
+          scene:(host,handle)=>api.agent.scene(host,row,handle,{inline:true}),
+          mark:()=>{
+            const at=Math.floor(time())
+            const exists=state.journal.pins.some(p=>id(p.row)===id(row)&&String(p.row.number)===String(row.number)&&p.time===at)
+            return exists||pin(row,at)
+          }
+        }:null
+        return {update,auto:()=>!offline&&enabled(row),guide}
       }}
     }
     function pin(row,time,label){

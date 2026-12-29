@@ -572,3 +572,6 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
     html:not(.still) .nsx-social .nsx-roster .nsx-person:hover .neko-avatar{transform:rotate(3deg)}
   }
 }
+.nsx-social[data-page=picks] .nsx-line:has(.nv-mika) {flex-wrap:wrap}
+.nsx-social[data-page=picks] .nsx-line:has(.nv-mika) .nsx-info {flex:1 1 184px}
+.nsx-social[data-page=picks] .nsx-line .nv-mika~.nsx-action {color:var(--nsx-accent)}

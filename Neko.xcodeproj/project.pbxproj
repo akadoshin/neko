@@ -10,6 +10,7 @@
 		01361044DABC496023D8D06C /* SettingHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD7BF07AA645ECE28B0A7EA /* SettingHelp.swift */; };
 		014CCF30DE5CD1C69D0D8179 /* collections.js in Resources */ = {isa = PBXBuildFile; fileRef = 9D3C79F4A1024FE0F5D87171 /* collections.js */; };
 		1F317D4EA4A947DABE93484C /* mikaAgent.js in Resources */ = {isa = PBXBuildFile; fileRef = 289370C6E82E423486563F8A /* mikaAgent.js */; };
+		BA285B233E5A4A35A82F1D7A /* mikaPresence.js in Resources */ = {isa = PBXBuildFile; fileRef = A748799ADF27481C89F25170 /* mikaPresence.js */; };
 		362B60061E9648F0A2DA6D01 /* mikaTasks.js in Resources */ = {isa = PBXBuildFile; fileRef = 8A834B038DBE48688E68B488 /* mikaTasks.js */; };
 		C9DE5EE5638445A784363B22 /* mikaWatch.js in Resources */ = {isa = PBXBuildFile; fileRef = 1711572F2AE34689A7BDF67D /* mikaWatch.js */; };
 		42573006266C44699DC64753 /* mikaGoals.js in Resources */ = {isa = PBXBuildFile; fileRef = 3207965912884BE380A39949 /* mikaGoals.js */; };
@@ -132,6 +133,7 @@
 		A1B1082FE47CA977C74B77CB /* Barlow-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */; };
 		A1D7AEBBD038A458A3EDE92F /* collections.css in Resources */ = {isa = PBXBuildFile; fileRef = 41BB955A57F904D2C8AF8F1A /* collections.css */; };
 		6BBE033A0B29402F9DC8719D /* mikaAgent.css in Resources */ = {isa = PBXBuildFile; fileRef = 02774563046C4480860E5D26 /* mikaAgent.css */; };
+		6837971A53FE4B85B0598542 /* mikaPresence.css in Resources */ = {isa = PBXBuildFile; fileRef = EA73A471EAD640D6B8A373B3 /* mikaPresence.css */; };
 		8BCC0064F2C845D3A94693F7 /* mikaTasks.css in Resources */ = {isa = PBXBuildFile; fileRef = 93B9FD7F708C485B8EF8B925 /* mikaTasks.css */; };
 		A6D4288D70C732F555602A38 /* facts.js in Resources */ = {isa = PBXBuildFile; fileRef = 4DD773599456487BB1967E1B /* facts.js */; };
 		A899D879AD1155A575E9FDDF /* identify.js in Resources */ = {isa = PBXBuildFile; fileRef = 2C8BC6B644FC1C48BB02DA32 /* identify.js */; };
@@ -314,6 +316,7 @@
 		3FD4DFFD70AF88AAD2EA775D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		41BB955A57F904D2C8AF8F1A /* collections.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = collections.css; sourceTree = "<group>"; };
 		02774563046C4480860E5D26 /* mikaAgent.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaAgent.css; sourceTree = "<group>"; };
+		EA73A471EAD640D6B8A373B3 /* mikaPresence.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaPresence.css; sourceTree = "<group>"; };
 		93B9FD7F708C485B8EF8B925 /* mikaTasks.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = mikaTasks.css; sourceTree = "<group>"; };
 		436DFE0B4621E4399A7043D8 /* Reception.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reception.swift; sourceTree = "<group>"; };
 		4386BF2C3A5526D90107375B /* Rules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rules.swift; sourceTree = "<group>"; };
@@ -391,6 +394,7 @@
 		9CE89EED20DF07B4709AC9E8 /* studioMobile.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = studioMobile.js; sourceTree = "<group>"; };
 		9D3C79F4A1024FE0F5D87171 /* collections.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = collections.js; sourceTree = "<group>"; };
 		289370C6E82E423486563F8A /* mikaAgent.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaAgent.js; sourceTree = "<group>"; };
+		A748799ADF27481C89F25170 /* mikaPresence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaPresence.js; sourceTree = "<group>"; };
 		8A834B038DBE48688E68B488 /* mikaTasks.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaTasks.js; sourceTree = "<group>"; };
 		1711572F2AE34689A7BDF67D /* mikaWatch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaWatch.js; sourceTree = "<group>"; };
 		3207965912884BE380A39949 /* mikaGoals.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaGoals.js; sourceTree = "<group>"; };
@@ -573,9 +577,11 @@
 				EF65086162ED1FB47C24BCD4 /* clues.js */,
 				41BB955A57F904D2C8AF8F1A /* collections.css */,
 				02774563046C4480860E5D26 /* mikaAgent.css */,
+				EA73A471EAD640D6B8A373B3 /* mikaPresence.css */,
 				93B9FD7F708C485B8EF8B925 /* mikaTasks.css */,
 				9D3C79F4A1024FE0F5D87171 /* collections.js */,
 				289370C6E82E423486563F8A /* mikaAgent.js */,
+				A748799ADF27481C89F25170 /* mikaPresence.js */,
 				8A834B038DBE48688E68B488 /* mikaTasks.js */,
 				1711572F2AE34689A7BDF67D /* mikaWatch.js */,
 				3207965912884BE380A39949 /* mikaGoals.js */,
@@ -960,9 +966,11 @@
 				F8261B978CB0201BEAACF2EA /* clues.js in Resources */,
 				A1D7AEBBD038A458A3EDE92F /* collections.css in Resources */,
 				6BBE033A0B29402F9DC8719D /* mikaAgent.css in Resources */,
+				6837971A53FE4B85B0598542 /* mikaPresence.css in Resources */,
 				8BCC0064F2C845D3A94693F7 /* mikaTasks.css in Resources */,
 				014CCF30DE5CD1C69D0D8179 /* collections.js in Resources */,
 				1F317D4EA4A947DABE93484C /* mikaAgent.js in Resources */,
+				BA285B233E5A4A35A82F1D7A /* mikaPresence.js in Resources */,
 				362B60061E9648F0A2DA6D01 /* mikaTasks.js in Resources */,
 				C9DE5EE5638445A784363B22 /* mikaWatch.js in Resources */,
 				42573006266C44699DC64753 /* mikaGoals.js in Resources */,
@@ -1261,7 +1269,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 40;
+				CURRENT_PROJECT_VERSION = 41;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1275,7 +1283,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.23.0;
+				MARKETING_VERSION = 10.24.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_CHANNEL = local;
@@ -1362,7 +1370,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 40;
+				CURRENT_PROJECT_VERSION = 41;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1382,7 +1390,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.23.0;
+				MARKETING_VERSION = 10.24.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_CHANNEL = local;

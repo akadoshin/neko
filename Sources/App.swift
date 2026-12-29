@@ -152,7 +152,7 @@ import SwiftUI
                 Button(NekoLanguage.text("My List", language:language)) { b.command("saved") }.keyboardShortcut("3")
                 Button(NekoLanguage.text("What's New", language:language)) { b.command("news") }.keyboardShortcut("4")
                 Button(NekoLanguage.text("My profile", language:language)) { b.command("profile") }.keyboardShortcut("p",modifiers:[.command,.shift]).disabled(b.watching)
-                Button(NekoLanguage.text("Ask Mika", language:language)) { b.command("mika") }.keyboardShortcut("j").disabled(b.watching)
+                Button(NekoLanguage.text("Ask Mika", language:language)) { b.command("mika") }.keyboardShortcut("j")
                 Button(NekoLanguage.text("Continue watching", language:language)) { b.command("resume") }.keyboardShortcut("s",modifiers:[.command,.shift]).disabled(b.watching)
                 Button(NekoLanguage.text("Search", language:language)) { b.command("search") }.keyboardShortcut("k")
                 Divider()

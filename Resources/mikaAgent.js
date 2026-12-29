@@ -10,6 +10,8 @@
   const sharing=g=>pair(g)&&g.action==='list'
   const people=g=>(current()?.mikaPeers?.()||[]).filter(p=>!sharing(g)||!p.local)
   const current=()=>globalThis.nekoTogether
+  const inRoom=()=>!!(current()?.active?.()||current()?.following?.()||current()?.guest?.()||
+    current()?.tvMode?.()&&current().tvMode()!=='solo')
   const defaults=()=>({action:'watch',source:'catalog',format:'',minutes:0,include:[],exclude:[],audience:'solo',deadlineHHMM:''})
   const wait=async(p,ms)=>{
     let timer
@@ -58,7 +60,17 @@
       pair:shared,peer:shared?pick.peer:'',selection:pick.selection,checkpoint,acknowledged:!!chosen,
       seconds:shared?0:Math.max(0,Math.floor(saved?.seconds||0))}
     const plan=W.plan(opts)
-    return {plan,reason:plan?.reason||(!plan?'missing':''),number,checkpoint,show}
+    // An explicit solo choice can offer a reminder instead of a fitting queue.
+    // The original failed plan never becomes playable. Verify a single entry
+    // independently and recheck the resume point before taking the action.
+    let reminder
+    if(plan?.reason==='time'&&goal.action==='watch'&&goal.explicit&&goal.fixed&&!shared&&!other&&
+      !goal.handoff&&!goal.releasedNumber&&!goal.count&&!deadline&&!chosen&&(!resume||saved)&&
+      Number.isInteger(opts.minutes)&&opts.minutes>0&&opts.minutes<=1440){
+      const single=W.plan({...opts,minutes:0,count:1})
+      if(single?.entries.length===1)reminder={single,minutes:opts.minutes,resumed:!!saved}
+    }
+    return {plan,reason:plan?.reason||(!plan?'missing':''),number,checkpoint,show,reminder}
   }
   function connect(api){
     const {state,el,btn,tasks}=api
@@ -106,25 +118,34 @@
     }
     function recap(row){
       const through=G.through(row,api)
-      if(!through||!online())return
+      if(!through||!online()||!state.remember||state.ratingsOnline===false)return
       api.ask(tr('Recuérdame el último episodio que terminé','Recap the last episode I finished'),
         {...api.pack(row),recap:{through,following:+row.number===through+1}})
     }
     function home(rows){
       if(!rows)return
       rows.querySelector('.ma-return')?.remove()
-      if(!enabled()||dismissed)return
-      const m=previous(),due=tasks.due()
-      let hint=m?{label:tr('Revisar plan','Review plan')+(m.goal.minutes?' · '+label(m.goal.minutes):''),open:()=>review(m)}:due
+      const presence=globalThis.nekoMikaPresence
+      if(!enabled()||dismissed)return presence?.hint?.(null)
+      const m=previous(),due=!m&&tasks.due()
+      let hint=m?{kind:'plan',text:[m.choices[0]?.item?.title||tr('Tu plan','Your plan'),m.goal.minutes&&label(m.goal.minutes)].filter(Boolean).join(' · '),
+        label:actionLabel(m.goal),action:()=>review(m)}:
+        due&&{kind:'task',text:due.label,label:tr('Revisar','Review'),action:due.open}
       if(!hint&&online()&&state.ratingsOnline!==false&&state.remember){
         const item=api.continuing().find(r=>G.safe(r)&&G.through(r,api)>0)
         const at=Number(item&&state.history.find(r=>same(item,r))?.seenAt)
-        if(item&&at&&Date.now()-at>7*86400000)hint={label:tr('Recordar','Recap')+' · '+item.title,open:()=>recap(item)}
+        if(item&&at&&Date.now()-at>7*86400000)hint={kind:'recap',text:item.title,label:tr('Recordar','Recap'),action:()=>recap(item)}
       }
-      if(!hint)return
+      if(!hint)return presence?.hint?.(null)
+      hint.dismiss=()=>{
+        if(!enabled()||previous()!==m)return
+        dismissed=true
+        if(hint.kind==='task')due.dismiss?.()
+      }
+      if(presence?.hint?.(hint))return
       const line=el('div','ma-return')
-      line.append(btn('ma-link',hint.label,hint.open,'glint',18),
-        btn('ma-icon',tr('Ocultar por ahora','Hide for now'),()=>{dismissed=true;hint.dismiss?.();line.remove()},'close',16,false))
+      line.append(btn('ma-link',hint.kind==='task'?hint.text:hint.label+' · '+hint.text,hint.action,'glint',18),
+        btn('ma-icon',tr('Ocultar por ahora','Hide for now'),()=>{hint.dismiss();line.remove()},'close',16,false))
       rows.querySelector('.resumeZone')?.after(line)
     }
     function pool(goal){
@@ -134,9 +155,8 @@
       const data=api.data()||{}
       return [...api.continuing(),...state.saved,...(data.featured||[]),...(data.latest||[]),...(data.top||[]),...(data.gallery||[]),...NekoExplore.index()]
     }
-    function scope(goal){
+    function scope(goal,screen=api.scope?.()){
       if(pair(goal)||goal.changed||goal.source!=='catalog'||!['watch','list','download'].includes(goal.action))return
-      const screen=api.scope?.()
       if(!screen)return
       goal.source='results'
       goal.scope=screen
@@ -181,21 +201,25 @@
       }
       return ranked.map(item=>({item}))
     }
-    function open(goal={},item){
+    function open(goal={},item,peer){
       if(!enabled()||item&&!G.safe(item))return false
-      if(!goal.action)globalThis.NekoUsage?.hit('mika')
       const g={...defaults(),...goal}
+      if(peer!==undefined&&(!pair(g)||typeof peer!=='string'||!peer||!people(g).some(p=>p.id===peer)))return false
+      if(!goal.action)globalThis.NekoUsage?.hit('mika')
       if(!item&&g.action==='watch'&&!goal.action){
         scope(g)
-        if(g.source!=='results')Object.assign(g,tasks.preferences())
+        if(g.source!=='results'){
+          const preferred=tasks.preferences()
+          Object.assign(g,preferred,{minutes:goal.minutes??preferred.minutes})
+        }
       }
       if(g.action==='remember'&&(!['release','complete','reserve'].includes(g.rule)||item))return tasks.review(g,item)
       if(pair(g)&&!sharing(g)&&item)g.reservation=item
       if(item){g.fixed=true;g.explicit=!!(!goal.action||goal.explicit)}
-      const m=save(g,item&&(!pair(g)||sharing(g))?[{item}]:[])
+      const m=save(g,item&&(!pair(g)||sharing(g))?[{item}]:[],peer)
       return review(m)
     }
-    async function interpret({text,local,rows,advice,live}){
+    async function interpret({text,local,rows,advice,live,reference=api.context?.(),scope:origin}){
       if(!online()||!advice.routing?.managed)return
       const prev=previous(),token=epoch
       const slots=input(text)
@@ -206,13 +230,13 @@
       const goal=G.combine({text,prior:prev?.goal,local:local||T.plan(text),device,model,preference:tasks.preferences()})
       if(!goal)return
       if(goal.source==='results'&&goal.edited)goal.scope=prev?.goal.scope
-      else if(!goal.edited)scope(goal)
+      else if(!goal.edited)scope(goal,origin)
       const filters=NekoExplore.interpret(text)
       goal.air=filters.air||(goal.edited&&!goal.changed&&prev?.goal.air)||''
       const result=answer=>({question:text,answer,items:[],layout:'empty',route:'agent',plan:{...T.plan(''),intent:'recommend'},
         routing:advice.routing,engine:'catalog',orchestrated:false})
-      if(['stop','scene'].includes(goal.action))return result(tr('Abre Mika en Escenas y subtítulos durante el episodio.',
-        'Open Mika in Scenes and subtitles during playback.'))
+      if(['stop','scene'].includes(goal.action))return result(tr('Durante el episodio, toca a Mika en el reproductor.',
+        'During the episode, select Mika in the player.'))
       const peers=pair(goal)?people(goal):[]
       const peer=peers.find(p=>p.id===prev?.peer&&goal.edited)?.id||(peers.length===1?peers[0].id:'')
       const mine=()=>live()&&online()&&epoch===token&&prev===previous()
@@ -224,7 +248,7 @@
       let choices=[]
       const standing=goal.action==='remember'&&!['reserve','release','complete'].includes(goal.rule)
       const demonstrative=/\b(esa|este|esta|este titulo|that one|this one|this|guardala|guardalo)\b/.test(slots.q)
-      const fixed=identified||(!goal.changed&&(!pair(goal)||sharing(goal))&&demonstrative&&!goal.another&&!goal.edited&&(api.context?.()||prev?.choices[0]?.item||recent[0]))
+      const fixed=identified||(!goal.changed&&(!pair(goal)||sharing(goal))&&demonstrative&&!goal.another&&!goal.edited&&(reference||prev?.choices[0]?.item||recent[0]))
       if(goal.ordinal){
         const selected=(prev?.offered?.length&&!goal.changed&&prev.goal.audience===goal.audience?prev.offered:recent.map(item=>({item})))[goal.ordinal-1]
         if(!selected||pair(goal)&&!sharing(goal)&&selected.peer!==peer)return result(tr('No veo esa opción. ¿Qué título quieres usar?','Which title should I use? That option is unavailable.'))
@@ -275,28 +299,43 @@
       if(!valid(m)){expired();return false}
       const g=m.goal
       if(g.action==='remember'&&(!['reserve','release','complete'].includes(g.rule)||m.choices.length===1))return tasks.review(g,m.choices[0]?.item)
-      close()
-      const root=dialog=el('dialog','ma-plan')
-      const head=el('header'),body=el('section'),footer=el('footer')
       const title=el('h2','',actionLabel(g))
-      title.tabIndex=-1
-      title.autofocus=true
       const focus=document.activeElement
+      const panel=globalThis.nekoMikaPresence?.panel?.({kind:'plan',title:title.textContent})
+      if(panel===false)return false
+      if(!panel)close()
+      const root=dialog=panel||el('dialog')
+      root.classList.add('ma-plan')
+      if(panel){root.classList.add('ma-docked');root.setAttribute('open','')}
+      const head=el('header'),body=el('section'),footer=el('footer')
+      title.tabIndex=-1
+      title.autofocus=!panel
       root.setAttribute('aria-label',title.textContent)
-      root.addEventListener('keydown',event=>event.stopPropagation())
-      head.append(api.icon('glint',22),title,btn('ma-icon',tr('Cerrar','Close'),close,'close',18,false))
+      root.addEventListener('keydown',event=>{if(!panel||event.key!=='Escape')event.stopPropagation()})
+      const guide=panel&&globalThis.NekoAvatars?.mika(null,36)
+      const react=mood=>{if(guide)NekoAvatars.react(guide,mood)}
+      head.append(guide||api.icon('glint',22),title,btn('ma-icon',tr('Cerrar','Close'),close,'close',18,false))
       root.append(head,body,footer)
+      let delay
       root.addEventListener('close',()=>{
+        clearTimeout(delay)
         if(root===dialog){dialog=null;serial++}
-        root.remove()
-        if(focus?.isConnected&&!dialog)focus.focus({preventScroll:true})
+        if(!panel){
+          root.remove()
+          if(focus?.isConnected&&!dialog)focus.focus({preventScroll:true})
+        }
       },{once:true})
-      document.body.append(root)
-      root.showModal()
+      if(panel)title.focus({preventScroll:true})
+      else{document.body.append(root);root.showModal()}
+      const back=panel?()=>{if(valid(m))review(m)}:undefined
+      const editTask=(goal,row)=>{
+        if(!panel)close()
+        tasks.review(goal,row,undefined,back)
+      }
       const toolbar=el('div','ma-strip'),view=el('div','ma-view')
       view.setAttribute('aria-live','polite')
       const info=txt=>el('p','',txt)
-      const fail=txt=>view.replaceChildren(info(txt))
+      const fail=txt=>{react('curious');view.replaceChildren(info(txt))}
       const action=(name,handler,glyph='check')=>btn('ma-primary',name,handler,glyph,18)
       const option=(container,name,values,value,change)=>{
         const box=el('label'),input=el('select')
@@ -326,8 +365,10 @@
         toolbar.append(time)
         input.oninput=()=>{
           clearTimeout(delay);serial++;footer.replaceChildren()
+          view.removeAttribute('aria-busy')
+          react('idle')
+          if(!input.validity.valid||!Number.isInteger(Number(input.value))){fail(tr('Usa entre 0 y 1440 minutos.','Use 0 to 1440 minutes.'));return}
           g.minutes=Number(input.value)
-          if(!input.validity.valid||!Number.isInteger(g.minutes)){fail(tr('Usa entre 0 y 1440 minutos.','Use 0 to 1440 minutes.'));return}
           schedule()
         }
         if(g.deadlineHHMM){
@@ -358,10 +399,11 @@
           value=>{g.source=value;m.choices=[];m.offered=[];g.fixed=false;g.explicit=false;reload()})
         tools.append(btn('ma-link',tr('Ver filtros','View filters'),()=>{close();api.explore(g)},'search',16))
       }
-      tools.append(btn('ma-link',tr('Mis encargos','My tasks'),()=>{close();tasks.manage()},'history',16),
+      tools.append(btn('ma-link',tr('Mis encargos','My tasks'),()=>{if(!panel)close();tasks.manage(back)},'history',16),
         btn('ma-link',tr('Descartar plan','Discard plan'),forget,'close',16))
       more.append(tools);body.append(more)
-      let delay
+      more.open=!!m.expanded
+      more.ontoggle=()=>{if(root.open)m.expanded=more.open}
       function schedule(){
         clearTimeout(delay)
         delay=setTimeout(()=>{if(root.open)reload()},360)
@@ -372,6 +414,40 @@
         line.append(api.pic(api.cover(row),'',false),copy)
         return line
       }
+      function offerReminder({show,reminder:{single,minutes,resumed}},next){
+        const {item,seconds}=single.entries[0]
+        const allowed=()=>profile&&session&&W.remind&&!inRoom()&&!globalThis.nekoTVSession&&W.valid(single)&&
+          !tasks.reserved?.(item)&&!current()?.reserved?.(item)?.length
+        if(!allowed())return false
+        const where=T.format(item)==='movie'?tr('Película','Movie'):'Ep. '+item.number
+        const left=(single.estimated?'≈ ':'')+label(single.used)
+        const remaining=tr('Faltan '+left,left+' left')
+        const start=seconds?' · '+clock(seconds):''
+        const note=el('div','ma-proof ma-reminder')
+        note.append(api.icon('clock',17),el('span','',tr('Te aviso en ','I’ll remind you in ')+label(minutes)))
+        view.replaceChildren(preview(show,where+start+' · '+remaining),note,
+          info(tr('El tiempo cuenta mientras ves el video. Puedes cancelar el aviso en Mika.',
+            'Only playback counts. You can cancel the reminder in Mika.')))
+        next(tr('Ver con aviso','Watch with reminder'),async()=>{
+          if(!allowed())return expired()
+          const latest=api.preferred(show)
+          if(!!latest!==resumed||latest&&(!same(latest,item)||String(latest.number)!==item.number||
+            Math.floor(latest.seconds||0)!==seconds)){
+            api.notice(tr('Tu progreso cambió. Revisa el punto de inicio.','Your progress changed. Review where to start.'))
+            return reload()
+          }
+          if(!W.start(single))return expired()
+          if(!W.remind(item,minutes)){W.clear();return expired()}
+          forget();api.leave()
+          try{await api.play({...item,jumpTime:seconds})}
+          catch{
+            if(!enabled()||!W.active(item))return
+            W.clear()
+            api.notice(tr('No pude iniciar la reproducción.','I couldn’t start playback.'))
+          }
+        },'play')
+        return true
+      }
       async function reload(chosen){
         clearTimeout(delay)
         tools.querySelectorAll('.ma-extra').forEach(b=>b.remove())
@@ -379,6 +455,22 @@
         const live=()=>root.open&&valid(m)&&serial===id
         footer.replaceChildren();view.replaceChildren()
         if(!live())return
+        view.setAttribute('aria-busy','true')
+        react('search')
+        try{await showPlan(chosen,live)}
+        catch{if(live())fail(tr('No pude abrir el plan.','Could not open the plan.'))}
+        finally{
+          if(root.open&&serial===id){
+            view.removeAttribute('aria-busy')
+            if(guide?.dataset.mood==='search')react(view.querySelector('.ma-proof')?'happy':'idle')
+          }
+        }
+      }
+      async function showPlan(chosen,live){
+        if(toolbar.querySelector('input:invalid')){
+          fail(tr('Usa entre 0 y 1440 minutos.','Use 0 to 1440 minutes.'))
+          return
+        }
         if(pair(g)&&!m.peer){
           fail(sharing(g)?tr('Elige a quién proponerle el título.','Choose who to share the title with.'):tr('Elige con quién ver. Solo usaré su lista compartida.','Choose who to watch with. Only your shared list will be used.'))
           footer.append(action(tr('Amigos','Friends'),()=>{close();api.leave();current()?.people?.()},'heart'))
@@ -449,7 +541,7 @@
         const next=(name,run,icon)=>footer.append(action(name,()=>{if(live())run();else expired()},icon))
         if(g.action==='recap'||g.action==='remember'){
           view.replaceChildren(preview(row,row.year||''))
-          next(actionLabel(g),()=>{close();if(g.action==='recap')recap(row);else tasks.review(g,row)},'glint')
+          next(actionLabel(g),()=>{if(g.action==='recap'){close();recap(row)}else editTask(g,row)},'glint')
           return
         }
         let result=await wait(resolve(pick,g,api,live,chosen),8500)
@@ -471,6 +563,7 @@
         if(!live())return
         const plan=result?.plan
         if(!plan?.entries?.length){
+          if(result?.reminder&&offerReminder(result,next))return
           const reason={duration:tr('Duración sin verificar','Runtime not verified'),time:tr('No cabe en ese tiempo','Not enough time'),
             checkpoint:tr('Confirmen dónde empezar','Confirm where to start'),expired:tr('La hora ya pasó','Deadline passed')}[result?.reason]||
             tr('No pude confirmar la edición o el episodio.','I couldn’t verify the edition or episode.')
@@ -532,10 +625,10 @@
             next(tr('Ver descargas','Open downloads'),()=>{close();api.downloads()},'download')
           },'download')
         }else if(g.action==='handoff'){
-          next(tr('Revisar envío','Review handoff'),()=>{close();tasks.review(g,{...plan.item,seconds:first.seconds})},'right')
+          next(tr('Revisar envío','Review handoff'),()=>editTask(g,{...plan.item,seconds:first.seconds}),'right')
         }else{
           next(tr('Empezar','Start'),()=>{
-            if(current()?.active?.()||current()?.tvMode?.()&&current().tvMode()!=='solo')
+            if(inRoom())
               return fail(tr('Sal de la sala antes de empezar un plan individual.','Leave the room before starting a solo plan.'))
             if(!W.start(plan))return expired()
             forget();api.leave();api.play({...plan.item,jumpTime:first.seconds})
@@ -548,37 +641,42 @@
           [tr('Avisar de estrenos','New episode alerts'),'remember','release','bolt']]){
           tools.append(btn('ma-link ma-extra',name,()=>{
             if(!live()||!W.valid(plan))return expired()
-            close();tasks.review({...g,action,rule},{...plan.item,seconds:first.seconds})
+            editTask({...g,action,rule},{...plan.item,seconds:first.seconds})
           },icon,16))
         }
       }
-      reload().catch(()=>{if(root.open)fail(tr('No pude abrir el plan.','Could not open the plan.'))})
+      reload()
       return true
     }
-    function scene(body,row,modal){
+    function scene(body,row,modal,{inline=false}={}){
       if(!enabled()||!G.safe(row)||T.format(row)!=='series')return
-      const box=el('details','ma-pause'),actions=el('div','ma-tools')
-      box.append(el('summary','',tr('Mika · Este episodio','Mika · This episode')),actions)
+      const box=el(inline?'div':'details','ma-pause'),actions=el('div','ma-tools')
+      if(!inline)box.append(el('summary','',tr('Mika · Este episodio','Mika · This episode')))
+      box.append(actions)
       body.append(box)
       const reply=el('p')
       reply.setAttribute('aria-live','polite')
       if(!current()?.guest?.()&&(current()?.tvMode?.()!=='watch'||current()?.mikaHost?.()))actions.append(btn('ma-link',tr('Parar al terminar','Stop after this'),()=>{
-        if(enabled()&&W.stopAfter(row))modal.close()
+        if(modal.open&&box.isConnected&&enabled()&&W.stopAfter(row))modal.close()
       },'clock',16))
       if(online()&&state.ratingsOnline!==false&&+row.number>1&&G.through(row,api)>=+row.number-1&&!current()?.active?.()){
         const form=el('form'),question=el('input')
         question.maxLength=180
-        question.placeholder=tr('¿Ya conozco a este personaje?','Have I met this character?')
+        question.placeholder=inline?tr('¿Ya lo había visto?','Have I seen this?'):tr('¿Ya conozco a este personaje?','Have I met this character?')
         question.setAttribute('aria-label',question.placeholder)
         let pending=false
         const live=()=>modal.open&&box.isConnected&&online()&&!current()?.active?.()
         const request=async message=>{
           if(!live()||pending)return
           pending=true
+          box.setAttribute('aria-busy','true')
           reply.textContent=tr('Revisando episodios anteriores…','Checking earlier episodes…')
           const call=(key,value)=>window.webkit.messageHandlers[key].postMessage({profileID:profile,session,value})
-          const r=await wait(NekoMika.scene({reference:row,current:Number(row.number),message,call,live,state,pack:api.pack}),24000)
+          const r=await wait(Promise.resolve().then(()=>NekoMika.scene({
+            reference:row,current:Number(row.number),message,call,live,state,pack:api.pack
+          })),24000)
           pending=false
+          box.removeAttribute('aria-busy')
           if(live())reply.textContent=r?.answer||r?.error||tr('No tengo evidencia suficiente.','There is not enough evidence.')
         }
         actions.append(btn('ma-link',tr('Resumen anterior','Prior recap'),()=>request(''),'history',16))
