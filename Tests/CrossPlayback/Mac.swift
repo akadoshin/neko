@@ -212,8 +212,22 @@ extension Screen{
             [x,y].allSatisfy{$0.running && $0.part=="4" && $0.follow && $0.presented>12 && $0.countdown.isEmpty && $0.seconds<4}
         }
         try await measure("follow",scope:scope)
+        let exitTime = try await snapshot().0.seconds
         room.leave()
         try await until("Leave releases both players"){x,y in !x.paired && !y.paired}
+        for _ in 0..<100 where read("mac-exit")==nil || read("phone-exit")==nil {try await sleep(40)}
+        guard read("mac-exit")==own,read("phone-exit")==peer else{
+            throw Failure("Missing exit acknowledgement for the current pair")
+        }
+        let finalContacts=try await social("state")["contacts"] as? [JSON] ?? []
+        guard let saved=finalContacts.first(where:{$0["id"] as? String==peer})?["marker"] as? JSON,
+              let finalItem=saved["item"] as? JSON,finalItem["slug"] as? String=="local",
+              finalItem["number"] as? String=="4",let position=saved["seconds"] as? Double,
+              position>0,abs(position-exitTime)<1.5 else{
+            throw Failure("The final shared bookmark did not survive exit")
+        }
+        print("PASS Both exits acknowledged and final episode bookmark preserved",position)
+        if read("late-marker") != nil {print("PASS Rejected duplicate after peer exit")}
     }
 }
 
