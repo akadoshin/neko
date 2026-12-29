@@ -11,7 +11,7 @@ Public URLs determine the language. Old **?lang=en** and **?lang=es** links stil
 
 ## Landing page interactions
 
-The cover keeps the same artwork in both languages. The first pointer or keyboard interaction with the scene switch loads the night illustration. The Watch Together demo runs entirely in the browser. It keeps the selected sticker visible even with reduced motion enabled.
+The cover keeps the same artwork in both languages. The first pointer or keyboard interaction with the scene switch loads the night illustration. The Watch Together demo runs entirely in the browser. It keeps the selected sticker visible even with reduced motion enabled. The break preview at **#juntos** lets visitors try both pause states locally. It never creates a room or sends a message. The Pocket tour at **#bolsillo** opens the device-specific player capture.
 
 Run the following with the Playwright setup used by the gallery. The suite checks keyboard navigation, sticky header clearance, landscape downloads, language switching, reactions and reduced motion in Chromium and WebKit.
 

@@ -27,7 +27,8 @@ export function buildSource(info,home,release,ipa,date) {
     subtitle:'Anime · Mac & iPhone',
     localizedDescription:'Descubre anime, guarda tu progreso y mira en compañía. Incluye fuentes para adultos.\n\nDiscover anime, track your progress and watch together. Includes adult sources.',
     iconURL:home+icon,tintColor:'#FF8047',
-    screenshots:['home','profiles','together'].map(name=>home+'assets/screens/10.16.0/es/ios-'+name+'.webp'),
+    screenshots:['10.16.0/es/ios-home','10.22.1/es/ios-together','10.22.1/es/ios-player','10.16.0/es/ios-profiles']
+      .map(path=>home+'assets/screens/'+path+'.webp'),
     versions:[version],appPermissions:{entitlements:[],privacy}
   }
   return {name:'Neko',identifier:'co.akadoshingames.neko',website:home,sourceURL:home+sourcePath,
