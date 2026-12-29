@@ -14,6 +14,12 @@ async function run(browser,width,height,language,phone){
     'globalThis.nekoLanguage='+JSON.stringify(language)+';globalThis.nekoPhone='+phone,
     read('Tests/Library/mock.js'),read('Resources/locale.js'),
     'Object.assign(initialState,{assistantAI:true,assistantCloud:false,onboardingDone:true,rememberChat:false})',
+    read('Resources/account.js'),
+    `globalThis.profileBook={active:'local',profiles:[{id:'local',name:'Nori',avatar:2,color:0}]}
+    globalThis.nekoSession='startup'
+    webkit.messageHandlers.nekoAccount={postMessage:async({action})=>action==='status'?
+      new Promise(resolve=>{globalThis.resolveStatus=()=>resolve({ok:true,linked:true,memberID:'household-member'})}):
+      {ok:false,code:'offline'}}`,
     ...resources('let bundle=').map(name=>read('Resources/'+name+'.js'))
   ]
   if(phone){
@@ -57,6 +63,7 @@ async function run(browser,width,height,language,phone){
 
     const draft='Busca «serie»'
     await input.fill(draft)
+    await page.evaluate(()=>resolveStatus())
     await input.evaluate(n=>n.setSelectionRange(1,4))
     await dock.locator('.ns-minimize').click()
     await dock.waitFor({state:'hidden'})

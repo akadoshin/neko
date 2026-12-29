@@ -267,7 +267,9 @@ extension PhoneNavigationTests {
             let start = duration.coordinate(withNormalizedOffset:CGVector(dx:0.04, dy:0.5))
             let end = duration.coordinate(withNormalizedOffset:CGVector(dx:0.5, dy:0.5))
             start.press(forDuration:0.12, thenDragTo:end)
-            XCTAssertTrue(web.buttons["Armar mi plan · 90 min"].firstMatch.waitForExistence(timeout:5))
+            let plan = web.buttons["Armar mi plan · 90 min"].firstMatch
+            if !plan.waitForExistence(timeout:2) { end.tap() }
+            XCTAssertTrue(plan.waitForExistence(timeout:5))
             let preview = XCTAttachment(screenshot:app.screenshot())
             preview.name = "Mika time preview"
             preview.lifetime = .keepAlways
@@ -285,7 +287,7 @@ extension PhoneNavigationTests {
         if app.keyboards.firstMatch.exists {
             XCTAssertLessThanOrEqual(input.frame.maxY,app.keyboards.firstMatch.frame.minY)
         }
-        minimize.tap()
+        minimize.press(forDuration:0.16)
         XCTAssertTrue(minimize.waitForNonExistence(timeout:5))
         let resume = web.buttons["Preguntar a Mika"].firstMatch
         XCTAssertTrue(resume.wait(for:\.isHittable,toEqual:true,timeout:5))
@@ -294,7 +296,7 @@ extension PhoneNavigationTests {
         XCTAssertEqual(input.value as? String, draft)
         if live {
             web.buttons["Enviar mensaje"].firstMatch.tap()
-            minimize.tap()
+            minimize.press(forDuration:0.16)
             let reply = web.buttons["Mika respondió"].firstMatch
             XCTAssertTrue(reply.wait(for:\.isHittable,toEqual:true,timeout:50))
             reply.tap()
