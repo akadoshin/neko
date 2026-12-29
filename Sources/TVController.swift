@@ -389,6 +389,16 @@ extension TVController {
         preparation=NekoLanguage.text("Preparing playback…")
         transmission=Task { [weak self,weak b] in
             guard let self,let b else{return}
+            // A cold TV launch can take longer than WebKit's idle interval.
+            // Allow only one pending preflight and stop once receiver ticks take over.
+            let preflight=Task { [weak self,weak b] in
+                while !Task.isCancelled,let self,let b,self.operation==token,!self.casting,b.ready {
+                    _=try? await b.view.callAsyncJavaScript("return !!globalThis.nekoTVSession",
+                        arguments:[:],in:nil,contentWorld:b.world)
+                    do {try await Task.sleep(for:.seconds(3))}catch{return}
+                }
+            }
+            defer{preflight.cancel()}
             do {
                 if browserOutput {warm?.cancel();warm=nil}
                 let prepared=await warm?.value
