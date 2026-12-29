@@ -150,6 +150,12 @@ async function run(browser,width,lang){
       Catalog.openIndexed=async()=>upcoming
       Catalog.editions=async()=>[]
       globalThis.rechecks=0
+      globalThis.alerts=[]
+      webkit.messageHandlers.premieres={postMessage:async packet=>{
+        alerts.push(packet)
+        return {permission:'allowed'}
+      }}
+      Catalog.episode=async()=>({...upcoming,number:'1'})
       Catalog.episodes=async(row,page,refresh)=>{
         if(refresh&&++rechecks>1)return {total:1,pages:1,items:[{...row,number:'1'}]}
         return {total:0,pages:1,items:[]}
@@ -164,7 +170,12 @@ async function run(browser,width,lang){
     await p.waitForSelector(pass+'[data-precision=time]')
     assert.equal(await p.locator('.nprem-wait .detail-toolbar:visible,.nprem-wait .nt-start:visible,.nprem-wait .nd-download').count(),0)
     assert.equal(await p.locator('.nprem-print strong').innerText(),'Lina')
-    assert.match(await p.locator('.nprem-save').innerText(),lang==='es'?/Guardar/:/Add to My List/i)
+    assert.match(await p.getAttribute('.nprem-save','aria-label'),lang==='es'?/Guardar/:/Save/i)
+    assert.equal(await p.evaluate(()=>alerts.some(m=>m.value==='enable')),false)
+    await activate('.nprem .nprem-alert')
+    await p.waitForSelector('.nprem .nprem-alert[aria-pressed=true]')
+    assert.equal(await p.evaluate(()=>alerts.filter(m=>m.value==='enable'&&m.profileID===profileBook.active).length),1)
+    assert.equal(await p.locator('.nprem-zone .nprem-mini').count(),1)
     assert(await p.locator(pass).evaluate(node=>[node,...node.querySelectorAll('button,.nprem-date')].every(el=>el.scrollWidth<=el.clientWidth+1)))
     await activate('.nprem-save')
     await p.waitForSelector('.nprem-saved')
@@ -179,6 +190,10 @@ async function run(browser,width,lang){
     await p.waitForSelector(chapter(1))
     assert.equal(await p.locator('.nprem,.nprem-wait,.nprem-badge,.detail-status').count(),0)
     assert.equal(await p.evaluate(()=>rechecks),2)
+    await p.waitForFunction(()=>alerts.some(m=>m.value==='ready:jk:winter'))
+    assert.equal(await p.locator('.nprem-ready').count(),1)
+    await p.evaluate(()=>nekoPremiereWake())
+    assert.equal(await p.evaluate(()=>alerts.filter(m=>m.value==='ready:jk:winter').length),1)
     assert.equal(await p.evaluate(()=>readHistory()),history)
     assert.equal(await p.evaluate(()=>sent.some(m=>m.action==='screen'&&m.value==='player'||m.action==='automaticDownload')),false)
     assert.equal(await p.locator('.playerHost, iframe').count(),0)

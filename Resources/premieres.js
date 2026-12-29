@@ -5,7 +5,7 @@
   const limit=40,minute=60000,day=1440*minute
   const valid=r=>r&&['jk','av','tio'].includes(r.source||'jk')&&!r.hidden&&!r.private&&!r.privateVideo&&
     !r.offline&&!r.local&&typeof r.slug==='string'&&/^[a-zA-Z0-9_-][\w.-]{0,179}$/.test(r.slug)&&
-    typeof r.title==='string'&&r.title.trim()&&r.title.length<=425&&NekoTaste.allowed(r)&&NekoPlatforms.safe(r)
+    typeof r.title==='string'&&r.title.trim()&&r.title.length<=425&&!NekoTaste.privateMessage(r.title)&&NekoTaste.allowed(r)&&NekoPlatforms.safe(r)
   const unique=rows=>Array.from(new Map(rows.filter(valid).map(row=>[key(row),row])).values())
   function fields(r){
     const data={}
@@ -56,7 +56,7 @@
       return Object.values(player.embeds||{}).some(list=>Array.isArray(list)&&list.some(entry=>entry?.url))
     return !!player.id
   }
-  function connect({state,persist,el,btn,icon,pic,cover,notice,open,busy}){
+  function connect({state,persist,el,btn,icon,pic,cover,notice,open,busy,checking,available}){
     const session=globalThis.nekoSession,profileID=globalThis.profileBook?.active
     const live=()=>session===globalThis.nekoSession&&profileID===globalThis.profileBook?.active
     const following=r=>state.premieres.some(entry=>key(entry)===key(r))
@@ -112,6 +112,14 @@
         tr('Siguiendo en Inicio. Activa las notificaciones de Neko en Ajustes para recibir avisos.','Following on Home. Enable Neko notifications in Settings to receive alerts.'))
       void scan()
     }
+    async function enableHere(){
+      const result=await native('enable')
+      if(!live())return
+      permission=result?.permission||'unavailable'
+      notice(permission==='allowed'?tr('Avisos activados en este dispositivo.','Alerts enabled on this device.'):
+        tr('En Ajustes del sistema, abre Notificaciones y permite los avisos de Neko.','In system settings, open Notifications and allow alerts from Neko.'))
+      render()
+    }
     function render(){
       const zone=document.querySelector('.nprem-zone')
       if(!zone)return
@@ -132,9 +140,14 @@
       const rail=el('div','nprem-strip')
       const move=sign=>rail.scrollBy({left:sign*rail.clientWidth*.8,behavior:document.documentElement.classList.contains('still')?'auto':'smooth'})
       const nav=el('div','rail-nav')
-      nav.append(btn('',tr('Anterior','Previous'),()=>move(-1),'left',18,false),btn('',tr('Siguiente','Next'),()=>move(1),'right',18,false))
+      nav.append(btn('arrow',tr('Anterior','Previous'),()=>move(-1),'left',18,false),btn('arrow',tr('Siguiente','Next'),()=>move(1),'right',18,false))
       head.append(nav)
-      zone.append(head,rail)
+      zone.append(head)
+      if(permission==='denied'&&entries.some(r=>following(r)&&!ready(r))){
+        const enable=btn('more-link nprem-device',tr('Activar avisos en este dispositivo','Enable alerts on this device'),enableHere,'bell',16)
+        zone.append(enable)
+      }
+      zone.append(rail)
       for(const row of entries){
         const card=el('article','nprem-mini')
         card.dataset.key=key(row)
@@ -169,7 +182,7 @@
           const result=page||await Catalog.episodes(show,1,true)
           if(!await verify(row,show,result)||!live()||!queue().some(r=>key(r)===id)||receipts[id])return
           receipts[id]=Date.now()
-          persist(true);render()
+          persist(true);render();available(row)
           if(following(row)){
             const result=await native('ready:'+id)
             if(live()&&result?.permission!=='allowed')notice(tr('Ya disponible · ','Available now · ')+row.title)
@@ -186,19 +199,20 @@
       for(const id of Object.keys(receipts))if(!rows.some(r=>key(r)===id))delete receipts[id]
       if(!rows.length)return
       const now=Date.now()
-      let next=now+5*minute
+      let next=now+(rows.some(r=>r.airAt>now&&r.airAt-now<3600000)?minute:5*minute)
       for(const row of rows)if(row.airAt>now)next=Math.min(next,row.airAt)
       timer=setTimeout(scan,Math.max(1000,next-now))
       if(scanning||document.hidden||navigator.onLine===false||busy())return
       scanning=true
       try{
         render()
-        const pending=rows.filter(r=>!receipts[key(r)]&&(!r.airAt||r.airAt<=now)&&
-          (due.get(key(r))||0)<=now).sort((a,b)=>Number(following(b))-Number(following(a))||schedule(a)-schedule(b))
+        // An open pass owns the first check at zero. Let retries use the
+        // regular worker if the provider publishes the player later.
+        const pending=rows.filter(r=>!(checking(r)&&r.airAt&&now-r.airAt<minute)&&!receipts[key(r)]&&(!r.airAt||r.airAt<=now)&&(!globalThis.nekoLimitPrefetch||following(r))&&
+          (due.get(key(r))||0)<=now&&(!Number.isFinite(schedule(r))||schedule(r)<=now+day)).sort((a,b)=>Number(following(b))-Number(following(a))||schedule(a)-schedule(b))
         for(const row of pending.slice(0,4)){
           if(!live()||document.hidden||busy())break
           const at=schedule(row)
-          if(Number.isFinite(at)&&at>now+day)continue
           due.set(key(row),now+(row.airAt&&now-at<3*3600000?5:30)*minute)
           await probe(row)
         }
@@ -211,7 +225,10 @@
       permission=result?.permission||''
       for(const row of state.premieres){
         const stamp=result?.ready?.[key(row)]
-        if(Number.isFinite(stamp)&&stamp>0)receipts[key(row)]=stamp
+        if(Number.isFinite(stamp)&&stamp>0&&!receipts[key(row)]){
+          receipts[key(row)]=stamp
+          available(row)
+        }
       }
       opening=result?.open||opening
       if(opening&&!busy()){
@@ -225,7 +242,7 @@
     globalThis.nekoPremiereWake=wake
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void wake()})
     window.addEventListener('online',scan)
-    return {action,render,wake,scan,following,
+    return {action,render,wake,scan,
       observe(show,page){
         const row=queue().find(r=>key(r)===key(show))
         if(row&&!receipts[key(row)]&&page?.items?.some(r=>+r.number===1))void probe(row,show,page)

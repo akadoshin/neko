@@ -1,4 +1,4 @@
-# Neko 10.24.0
+# Neko 10.25.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -72,6 +72,14 @@ Only the converter needs network access for updated rates. Frankfurter gets the 
 ## Neko TV remote
 
 Start casting from Neko on Mac. Open the TV bar on an iPhone or another Mac using the same synced profile. A guest can use a temporary QR invitation after you approve it on the Mac. For separate viewing histories, invite a second profile through **Watch Together → One screen**. The casting Mac keeps playing when you close the remote. See [Mac controls](MAC.md#control-the-tv-from-another-device) and [iPhone controls](iPhone/README.md#tv-remote).
+
+## Follow a premiere
+
+Choose **Notify me** on an upcoming title to follow it. **Save** adds it to My List independently. Both appear under **My upcoming premieres** on Home. Tap the clock for local air time. Partial dates never start a countdown. Use the bell to stop following.
+
+Neko checks public catalog pages for the selected edition. A future date or advertised episode count alone never triggers an alert. Your account syncs followed titles per profile. Device permissions and delivery receipts stay local. Private catalogs are excluded. Allow notifications on each device to see the title on the lock screen. With permission off, check Home for availability.
+
+The Mac checks while Neko is running. On iPhone, iOS decides when background refresh can run. Reopening Neko checks again. Availability can lag the scheduled broadcast. A verified player listing cannot guarantee every stream is reachable.
 
 ## Save and organize
 

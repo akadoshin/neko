@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.24.0
+# Neko for iPhone · 10.25.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -91,6 +91,10 @@ Guests receive up to 8 analyses per installation each day. Linked accounts recei
 If Mika shows **Chat paused**, check the suggested action. A failed provider request never switches to Apple Intelligence. You can choose **Catalog only** to turn off online chat and analysis for this profile. Tap **Enable chat** to restore them. In profile settings, **Use AI in Mika** and **Chat and online analysis** start enabled. To keep local personalization, turn off only **Chat and online analysis**.
 
 If **Delete old keys** appears, use it to remove keys earlier versions stored for that profile. See [how Mika makes decisions](../Mika.md).
+
+## Premiere alerts
+
+Tap **Notify me** on the premiere pass and allow notifications. To use the same profile on another device, enable alerts there as well. Check **My upcoming premieres** on Home to manage each bell. iOS can delay or suspend background checks, particularly in Low Power Mode or after a force quit. Open Neko to check again.
 
 ## Widgets and playback
 

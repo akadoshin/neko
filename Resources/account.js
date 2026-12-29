@@ -95,6 +95,7 @@
       return {...value.shows[i],number,next,prev,seconds,duration,seenAt,completed,restart,dismissed,leftAt,engaged}
     })
     const clean=capture({...value,history,remember:true,learning:true,journal:{pins:value.pins,intros:value.intros}})
+    if('premieres' in value&&(!Array.isArray(value.premieres)||clean.premieres?.length!==value.premieres.length))throw invalid()
     if('mikaTasks' in value&&(!taskSchema()||!taskSchema().validTransfer(value.mikaTasks)))throw invalid()
     if(clean.history.length!==history.length||['saved','likes','dislikes','pins'].some(k=>clean[k].length!==value[k].length))throw invalid()
     if(value.collections&&(clean.collections.length!==value.collections.length||clean.collections.some((row,i)=>{
@@ -175,7 +176,7 @@
     return out
   }
   // Revision checks compare serialized snapshots, including optional field order.
-  const ordered=x=>({...capture({pocketCurrency:x.pocketCurrency,collections:x.collections?[]:undefined,mikaTasks:x.mikaTasks?[]:undefined}),...x})
+  const ordered=x=>({...capture({pocketCurrency:x.pocketCurrency,collections:x.collections?[]:undefined,premieres:x.premieres?[]:undefined,mikaTasks:x.mikaTasks?[]:undefined}),...x})
   function transaction(state,base,remote,first){
     const local=capture(state)
     // A device with paused history cannot read or acknowledge a sent playback position.

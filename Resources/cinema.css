@@ -267,7 +267,7 @@
 }
 .nprem-controls .nprem-alert .glyph {color:var(--accent)}
 .nprem-controls .nprem-alert[aria-pressed=true] {background:#214d48}
-.nprem-controls:has(.nprem-alert) .nprem-save:not(.nprem-saved *),
+.nprem:not(.nprem-saved) .nprem-controls:has(.nprem-alert) .nprem-save,
 .nprem-controls:has(.nprem-alert) .nprem-lists {background:#2915370d;color:var(--print-ink)}
 .nprem-controls:has(.nprem-alert) .nprem-save .glyph {color:inherit}
 .nprem-controls:has(.nprem-alert) .nprem-lists {box-shadow:inset 1px 0 #2915372b}
@@ -282,6 +282,9 @@
   .nprem-controls .nprem-alert {gap:3px;padding-inline:5px;font-size:12px;margin-right:3px}
 }
 .nprem-zone {margin:20px 0 26px}
+.nprem-device {margin:-4px var(--side) 7px;min-height:36px;color:var(--accent)}
+.nprem-zone .rail-head h2 {font:italic 900 clamp(21px,2vw,34px)/1.2 var(--neko-display);text-transform:uppercase}
+.nprem-zone .rail-head .arrow {min-height:36px}
 .nprem-zone[hidden],.nprem-zone .rail-nav[hidden] {display:none}
 .nprem-zone .rail-head h2 {display:flex;align-items:center;gap:10px}
 .nprem-zone .rail-head .glyph-year,.nprem-ready .nprem-open strong {color:var(--accent)}

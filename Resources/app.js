@@ -3631,6 +3631,7 @@
           block.classList.toggle('cinema-body',waiting||cinema.solo(kind))
           block.classList.toggle('episodes',!waiting&&!cinema.solo(kind))
           if(waiting){
+            modal.refreshPremiere=()=>active()&&loadFirst(true)
             const view=premiere=cinema.premierePass({
               el,btn,icon,profile:studio.profile(),row:picked,alert:premieres?.action(picked),
               isSaved:()=>saved(picked),save:()=>toggle(picked),manage:()=>collections.choose(picked),
@@ -3642,6 +3643,7 @@
                 .then(match=>{if(match&&live())view.update(match)}).catch(()=>{})
             }
           }else{
+            modal.refreshPremiere=null
             premiere.destroy()
             premiere=null
             relatedView?.destroy()
@@ -5395,7 +5397,9 @@
     return {rows:rows.slice(),filters:NekoExplore.clean(params.explore||{})}
   }
   premieres=globalThis.NekoPremieres?.connect({state,el,btn,icon,pic,cover,persist,notice:alertUser,
-    open:row=>details(row),busy:()=>!!(player||channelSession||settings||studio?.welcome||studio?.active)})
+    open:row=>details(row),busy:()=>!!(player||channelSession||settings||studio?.welcome||studio?.active),
+    checking:row=>!!detail?.refreshPremiere&&sameShow(row,picked),
+    available:row=>{if(detail?.refreshPremiere&&sameShow(row,picked))detail.refreshPremiere()}})
   tasks=globalThis.NekoMikaTasks?.connect({state,el,btn,icon,shelf,persist,notice:alertUser,
     linked:()=>!!account?.status?.linked,account:()=>account,enabled:()=>state.mikaAgent!==false&&state.assistantAI,
     onChange:()=>{invalidateHome(true);agent?.refresh()},open:(goal,item)=>agent?.open(goal,item)})
