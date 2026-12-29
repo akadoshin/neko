@@ -174,6 +174,9 @@ function payload(prepared){
     properties.titles={type:'array',items:{type:'string'}}
     properties.query=redacted||fields.hint==='identify'?{type:'string',enum:['']}:{type:'string'}
     prompt=redacted?[redactedPrompt,instruction].join(' '):[dialogueRules,dialoguePrompt,instruction].join(' ')
+    if(!redacted&&fields.hint==='focus'&&fields.evidence.length){
+      prompt+=' The current reference is the selected public title. Answer about this edition using only its supplied evidence. Refer to characters by role if their names are absent. Never invent names, plot developments, dates or user activity. If the synopsis is insufficient, say what is missing. Use focus and leave titles and query empty.'
+    }
   }
   const plan=prepared.agent===1&&!identification
   if(plan){
