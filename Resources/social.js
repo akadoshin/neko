@@ -263,7 +263,7 @@
       }
       if(waiting){pollLater();return}
       const page=view
-      const previous=loaded,previousCode=data.me?.friendCode
+      const previous=loaded,previousCode=data.me?.friendCode,previousFault=fault
       const at=Date.now(),fields=live?.stateFields()||{}
       const response=await request({op:'state',...fields,...(!force&&data.version!=null?{version:data.version}:{})})
       if(!response||id!==scope||api.isLocked?.())return
@@ -276,14 +276,17 @@
       if(!response.ok)fault=errorText(response)
       else if(!response.unchanged)apply(response)
       else fault=''
-      if(response.ok&&fields.activity)live.acknowledge(fields.activity,at)
-      const newActivity=response.ok&&live?.receive(response,at)
+      const changedActivity=response.ok&&live?.receive(response,at)
+      const acknowledged=response.ok&&fields.activity&&live?.supported()&&live.acknowledge(fields.activity,at)
+      const newActivity=changedActivity||acknowledged
       if(newActivity){refreshBadge();renderHome()}
       if(active()&&view===page&&!waiting){
         if(frame.peer&&!contact(frame.peer)&&loaded){
           frame={tab:'people'};stack=[];paint()
+        }else if(['visibility','audience'].includes(frame.tab)&&!live?.supported()){
+          frame={tab:'people'};stack=[];paint()
         }else if(!previous||['people','rooms','inbox'].includes(frame.tab)){
-          if(!response.unchanged||fault||newActivity)paint(true)
+          if(!response.unchanged||previousFault!==fault||newActivity)paint(true)
         }else if(frame.tab==='pair'&&newActivity&&response.unchanged){
           paint(true)
         }else if(['code','identity'].includes(frame.tab)&&previousCode!==data.me?.friendCode){
@@ -445,13 +448,12 @@
       for(const b of document.querySelectorAll('[data-social-open]')){
         if(pending)b.dataset.socialCount=String(pending)
         else delete b.dataset.socialCount
-        if(online){
-          b.dataset.socialLive=String(online)
-          b.setAttribute('aria-description',tr('En línea','Online')+' · '+online)
-        }else{
-          delete b.dataset.socialLive
-          b.removeAttribute('aria-description')
-        }
+        if(online)b.dataset.socialLive=online>99?'99+':String(online)
+        else delete b.dataset.socialLive
+        const summary=[online&&tr('En línea','Online')+' · '+online,pending&&tr('Pendientes','Pending')+' · '+pending].filter(Boolean).join(' · ')
+        if(summary)b.setAttribute('aria-description',summary)
+        else b.removeAttribute('aria-description')
+        if(!globalThis.nekoPhone)b.title=[b.getAttribute('aria-label'),summary].filter(Boolean).join(' · ')
       }
       const ask=live?.incoming()[0]
       const next=ask||data.inbox.find(n=>n.kind==='invite')||data.inbox[0]||data.requests.find(x=>!x.outgoing)
@@ -622,7 +624,7 @@
     function linkedMessage(){
       const card=div('intro',illustration(null,'duoHug'),
         info(tr('Tu perfil, tus amigos','Your profile, your friends'),
-          tr('Conecta tu perfil para obtener tu ID de amigo. Cada persona conserva su cuenta, su lista y su avance.','Connect your profile to get a friend ID. Each person keeps their own account, list and progress.')))
+          tr('Conecta tu perfil para tener un ID de amigo y ver quién está en línea. Tú eliges si compartes tu estado.','Connect your profile to get a friend ID and see who’s online. You choose whether to share your status.')))
       scroller.append(card,strip(
         button(tr('Conectar mi perfil','Connect my profile'),'cloudShelf',()=>account(),'primary'),
         button(tr('Tengo un ID','I have an ID'),'addFriend',()=>go({tab:'code'}))))
@@ -649,8 +651,13 @@
         return
       }
       if(!loaded&&!fault){scroller.append(desc(tr('Buscando perfiles…','Finding profiles…')));return}
-      if(ownID()&&!source)scroller.append(profileID())
       if(live?.supported())scroller.append(live.visibility())
+      else if(live&&loaded&&!fault){
+        const retry=button(tr('Reintentar','Retry'),'refresh',()=>refresh())
+        retry.classList.add('nsx-retryStatus')
+        scroller.append(div('line',desc(tr('Los estados no están disponibles ahora.','Live status is unavailable right now.')),retry))
+      }
+      if(ownID()&&!source)scroller.append(profileID())
       pending()
       if(live?.incoming().length)scroller.append(live.invitations())
       const headingRow=div('line',heading(tr('Mis contactos','My contacts')))
@@ -689,7 +696,15 @@
           render()
         },'online'),!!frame.onlineOnly)
         scroller.append(toggle)
-      }else frame.onlineOnly=false
+      }else{
+        frame.onlineOnly=false
+        if(!compact&&sorted.length&&!fault&&live?.supported()){
+          const quiet=div('quiet',icon('viewers',19),node('span','',tr(
+            'Nadie comparte su estado ahora. Aun así puedes invitar a tus amigos.',
+            'Nobody is sharing their status right now. You can still invite friends.')))
+          scroller.append(quiet)
+        }
+      }
       const render=()=>{
         const query=normalize(filter?.value)
         body.replaceChildren()
@@ -699,7 +714,7 @@
           if(query&&!normalize(name).includes(query))continue
           const m=marker(p.id)
           const top=button('','',()=>go({tab:'pair',peer:p.id}),'person')
-          const sub=[p.household?tr('Hogar','Household'):'',p.muted?tr('En silencio','Muted'):'',tr('Nuestra lista','Our list'),tr('Flechazo','Sparks')].filter(Boolean).join(' · ')
+          const sub=[p.household?tr('Hogar','Household'):'',p.muted?tr('En silencio','Muted'):'',tr('Nuestra lista','Our list')].filter(Boolean).join(' · ')
           const badge=live?.badge(p)
           const summary=info(name,badge?null:m?tr('Juntos · ','Together · ')+m.item.title+' · '+clock(m.seconds):sub)
           if(badge){summary.append(badge);top.setAttribute('aria-description',badge.textContent)}
@@ -717,14 +732,16 @@
           })
           invite.setAttribute('aria-label',tr('Invitar a ','Invite ')+name)
           const activity=!compact&&live?.supported()&&live.row(p)
-          const entry=div('entry',div('line',top,!compact&&pin,!activity&&invite))
+          let actions=!activity&&invite
+          if(!compact&&!source&&!activity){
+            const sparks=button(tr('Flechazo','Sparks'),'duoHeart',()=>go({tab:'deck',peer:p.id}),'playSpark')
+            labelOnly(sparks,tr('Jugar a Flechazo con ','Play Sparks with ')+name)
+            actions=div('peerActions',sparks,invite)
+          }
+          const entry=div('entry',div('line',top,!compact&&pin,actions))
           entry.dataset.peer=p.id
           if(badge)entry.dataset.live=badge.dataset.status
           if(activity)entry.append(activity)
-          if(!compact&&!source&&badge?.dataset.status==='available'){
-            const sparks=button(tr('Jugar a Flechazo','Play Sparks'),'duoHeart',()=>go({tab:'deck',peer:p.id}),'route')
-            entry.append(strip(sparks))
-          }
           if(source&&!compact){
             const inList=list(p.preview).some(i=>same(i,source))||list(lists.get(p.id)?.items).some(i=>!i.archived&&same(i,source))
             entry.append(strip(activity&&invite,button(tr('Enviar ficha','Send title'),'external',()=>sendTitle(p)),

@@ -82,8 +82,18 @@
     }
     function receive(result,at=Date.now()){
       const data=result?.presence
-      if(!device||!data||!Array.isArray(data.people)||!linked())return false
-      const previous=known&&signature()
+      if(!device||!linked())return false
+      if(!Array.isArray(data?.people)){
+        if(!known)return false
+        // A directory without presence cannot confirm any sharing. Keep
+        // the device sequence so a later retry can clear its last status.
+        clearTimeout(expiry)
+        revision++;inFlight='';sending=null
+        needsClear=needsClear||mode!=='hidden'
+        known=canSelect=false;mode='hidden';current=fresh()
+        return true
+      }
+      const previous=known&&signature(),previousScope=canSelect
       known=true
       canSelect=data.canSelect===true
       current=fresh()
@@ -102,7 +112,7 @@
         }
       }
       expire()
-      return signature()!==previous
+      return signature()!==previous||previousScope!==canSelect
     }
     const find=(key,id)=>current[key].find(r=>r.idForPeer===id&&r.until>Date.now())
     const person=id=>supported()&&find('people',id)
@@ -121,9 +131,11 @@
     function acknowledge(a,at){
       if(a?.device!==device||a.seq<=confirmed)return
       const {seq,...state}=a
+      const previous=published
       confirmed=seq
       published=JSON.stringify(state);sentAt=at
       if(a.status==='hidden')needsClear=false
+      return previous!==published
     }
     async function send(force=false){
       if(!supported())return false
@@ -136,9 +148,10 @@
       sending=request({op:'presence',device,activity:update}).then(result=>{
         if(id!==revision||!supported())return false
         inFlight=''
-        if(!result?.ok||!result.presence)return false
-        acknowledge(update,at)
-        if(receive(result,at))repaint()
+        if(!result?.ok)return false
+        const changed=receive(result,at)
+        if(!supported()){if(changed)repaint();return false}
+        if(acknowledge(update,at)||changed)repaint()
         return true
       })
       return sending
@@ -216,12 +229,26 @@
     }
     const statusName=r=>r?.status==='watching'?tr('Viendo ahora','Watching now'):r&&options[r.status]?.[0]
     function visibility(){
-      const [name,glyph]=options[mode]
-      const b=button('visibility',tr('Mi estado','My status'),openVisibility)
+      const state=activity().status
+      const name=statusName({status:state}),glyph=options[state][1]
+      const title=tr('Mi estado','My status')
+      let hint=tr('Elige qué compartir','Choose what to share')
+      if(mode!=='hidden'){
+        if(state==='hidden')hint=audience&&(!canSelect||!audience.size)?
+          tr('Elige quién puede verte','Choose who can see you'):tr('En pausa en segundo plano','Paused in the background')
+        else if(mode==='watching'&&state==='online')hint=tr('Ahora sin mostrar el título','Title hidden for now')
+        else if(audience)hint=tr('Solo los contactos elegidos','Selected contacts only')
+        else hint=tr('Amigos y hogar','Friends and household')
+      }
+      const b=button('visibility',title,openVisibility)
       const tag=span('value',name)
-      b.append(icon(glyph,30),tag,icon('right',15))
+      const label=span('label',node('strong','',title))
+      label.append(node('small','',hint))
+      b.replaceChildren(icon(glyph,36),label,tag,icon('right',15))
       b.setAttribute('aria-label',tr('Mi estado · ','My status · ')+name)
+      b.setAttribute('aria-description',hint)
       b.dataset.mode=mode
+      b.dataset.status=state
       return b
     }
     function settings(){

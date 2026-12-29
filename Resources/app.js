@@ -4428,7 +4428,7 @@
         const people=btn('nj-link nj-people',english?'Friends':'Amigos',()=>{
           cleanOverlays();globalThis.nekoTogether.people()
         },'duo',21)
-        people.querySelector('span').append(el('small','',english?'Your friend code, invitations and shared lists':'Tu código, invitaciones y listas compartidas'))
+        people.querySelector('span').append(el('small','',english?'Online status, friend ID, invites and shared lists':'Estado en línea, ID, invitaciones y listas compartidas'))
         people.append(icon('right',17))
         general.splice(2,0,people)
       }
