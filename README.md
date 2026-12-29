@@ -1,4 +1,4 @@
-# Neko 10.20.1
+# Neko 10.21.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -39,7 +39,7 @@ See [release and recovery instructions](Updates.md) for publishing, security and
 
 | Platform | Requirements | Getting started |
 | --- | --- | --- |
-| Mac | Apple silicon, macOS 14 or later and Apple developer tools | Run `./build.command` from this directory and open `dist/Neko.app`. |
+| Mac | Apple silicon, macOS 14 or later, Apple developer tools, Meson, Ninja and pkg-config (build only) | Run `./build.command` from this directory and open `dist/Neko.app`. |
 | iPhone | iOS 17 or later and Xcode with the corresponding SDK | Open `Neko.xcodeproj`, choose the Neko scheme, select a simulator and press ⌘R. For a physical device, select your team under Signing & Capabilities and set an available bundle identifier. |
 | Optional self-hosted relay | Node.js 22 or later | The app includes a managed relay. Follow the [relay guide](Relay/README.md) to host your own. |
 
