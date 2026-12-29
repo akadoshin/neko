@@ -55,7 +55,15 @@ private final class OffscreenWindow:NSWindow {
                   <!DOCTYPE html><html class="still"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><style>\(css)</style></head>
                   <body class="watching"><div id="host"></div><script>\(js)</script></body>
                 """,baseURL:nil)
-                try await Task.sleep(for:.milliseconds(600))
+                // Under build load WebKit may still be creating its content
+                // process. Gate the suite on the actual, isolated test page.
+                let deadline=ContinuousClock.now.advanced(by:.seconds(15))
+                while true {
+                    if !view.isLoading,
+                       (try? await view.evaluateJavaScript("document.readyState==='complete' && typeof runAll==='function'")) as? Bool==true {break}
+                    guard ContinuousClock.now<deadline else{throw URLError(.timedOut)}
+                    try await Task.sleep(for:.milliseconds(80))
+                }
                 let result=try await view.callAsyncJavaScript("return await runAll()",arguments:[:],in:nil,contentWorld:.page)
                 print(result ?? "No results")
                 var rows=(result as? String ?? "").split(separator:"\n").map(String.init)

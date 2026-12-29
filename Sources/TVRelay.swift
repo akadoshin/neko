@@ -11,6 +11,9 @@ final class TVRelay:@unchecked Sendable {
     private let host:IPv4Address
     private let local:String
     private let path:String
+    typealias Page = @Sendable (String) async -> (String,Data)?
+    private let page:Page?
+    private let browserOutput:Bool
     private let progressive:Bool
     private let fd:Int32
     private let start:Int64
@@ -20,12 +23,19 @@ final class TVRelay:@unchecked Sendable {
     private var stopped=false,finished=false
     private var pending=Set<ObjectIdentifier>()
 
-    init(file:URL,receiver:TVRenderer,progressive:Bool=false,start:Int64=0)throws {
+    init(file:URL,receiver:TVRenderer,progressive:Bool=false,start:Int64=0,page:Page?=nil)throws {
+        self.page=page
+        browserOutput=progressive && file.pathExtension=="mp4"
         self.start=start
         self.progressive=progressive
-        path="/"+UUID().uuidString+"/video."+(progressive ? "ts":"mp4")
+        path="/"+UUID().uuidString+"/video."+(progressive && !browserOutput ? "ts":"mp4")
         guard let remote=IPv4Address(receiver.host),let address=IPv4Address(receiver.local),
-              TVRenderer.sameLAN(receiver.host)==receiver.local,file.isFileURL else {throw TVFailure.changed}
+              file.isFileURL else {throw TVFailure.changed}
+        var allowed=TVRenderer.sameLAN(receiver.host)==receiver.local
+        #if CHECKS
+        if receiver.host=="127.0.0.1",receiver.local==receiver.host {allowed=true}
+        #endif
+        guard allowed else{throw TVFailure.changed}
         let params=NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host:.ipv4(address),port:.any)
         listener=try NWListener(using:params)
@@ -112,10 +122,34 @@ final class TVRelay:@unchecked Sendable {
         pending.remove(ObjectIdentifier(c))
         let lines=request.components(separatedBy:"\r\n")
         let first=lines[0].split(separator:" ")
+        if let page {
+            guard first.count==3,first[0]=="GET",let port=listener.port?.rawValue else{c.cancel();return}
+            let address="\(local):\(port)"
+            let fields=lines.dropFirst().compactMap { line -> (String,String)? in
+                let kv=line.split(separator:":",maxSplits:1)
+                guard kv.count==2 else{return nil}
+                return (kv[0].lowercased(),kv[1].trimmingCharacters(in:.whitespaces))
+            }
+            guard fields.filter({$0.0=="host"}).map({$0.1})==[address],
+                  !fields.contains(where:{($0.0=="origin" && $0.1 != "http://"+address) ||
+                       ($0.0=="sec-fetch-site" && !["same-origin","none"].contains($0.1))}) else{c.cancel();return}
+            let url=String(first[1]),ip=local
+            Task {
+                guard let (mime,bytes)=await page(url) else{c.cancel();return}
+                let policy="default-src 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src http://\(ip):*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                let headers=["HTTP/1.1 200 OK","Content-Type: "+mime,"Content-Length: \(bytes.count)",
+                             "Content-Security-Policy: "+policy,"Cache-Control: no-store","X-Content-Type-Options: nosniff",
+                             "Referrer-Policy: no-referrer","Connection: close"]
+                let head=Data((headers.joined(separator:"\r\n")+"\r\n\r\n").utf8)
+                c.send(content:head+bytes,completion:.contentProcessed { _ in c.cancel() })
+            }
+            return
+        }
         guard first.count==3,first[1]==path,first[0]=="GET" || first[0]=="HEAD",
               ["HTTP/1.0","HTTP/1.1"].contains(String(first[2])) else{c.cancel();return}
         if progressive {
-            let headers=["HTTP/1.1 200 OK","Content-Type: video/mpeg","Connection: close","Cache-Control: no-store",
+            let headers=browserOutput ? ["HTTP/1.1 200 OK","Content-Type: video/mp4","Cache-Control: no-store","Connection: close","Accept-Ranges: none"]:
+                         ["HTTP/1.1 200 OK","Content-Type: video/mpeg","Connection: close","Cache-Control: no-store",
                          "transferMode.dlna.org: Streaming","contentFeatures.dlna.org: DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000"]
             let head=Data((headers.joined(separator:"\r\n")+"\r\n\r\n").utf8)
             c.send(content:head,completion:.contentProcessed { [weak self] err in

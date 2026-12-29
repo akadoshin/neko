@@ -270,7 +270,7 @@
     function atTarget(s){
       const v=s.pulse
       if(s.ended)return (v?.duration||s.room.duration)-s.room.seconds<=.4
-      return !stalled(s)&&v?.mode==='media'&&!v.seeking&&Math.abs(v.seconds-Math.min(v.duration,s.room.seconds))<.4
+      return !stalled(s)&&v?.mode==='media'&&!v.seeking&&Math.abs(v.seconds-Math.min(v.duration,s.room.seconds))<(v.tv?1.06:.4)
     }
     function synchronize(s,force=false){
       const r=s.room
@@ -280,9 +280,9 @@
         s.ended=false
       }
       if(r.holding==='edition'){
-        api.sync({seconds:s.pulse?.seconds||0,paused:true,speed:r.speed,force:false});return
+        api.sync({seconds:s.pulse?.seconds||0,paused:true,speed:r.speed,force:false,waiting:true});return
       }
-      const stop=held(r)||s.offline||document.hidden
+      const stop=held(r)||s.offline||(document.hidden&&!s.pulse?.tv)
       // WebKit can report the requested time and HAVE_ENOUGH_DATA throughout
       // a remote seek. Re-seeking while it fetches the range cancels the read.
       if(r.seekRevision){
@@ -296,7 +296,7 @@
       // Immediately after a hold, a small RTT correction can throw away the
       // first decoded frame and start a new byte range. Let rate sync take it.
       if(!stop&&s.pulse?.paused&&Math.abs(at-s.pulse.seconds)<.2)force=false
-      api.sync({seconds:at,speed:r.speed,paused:!!stop,force})
+      api.sync({seconds:at,speed:r.speed,paused:!!stop,force,waiting:!!r.holding||s.offline})
       if(r.seekRevision&&atTarget(s))nudge(s,16)
     }
     function nudge(s,delay){
@@ -305,7 +305,7 @@
     }
     function schedule(s,delay){
       clearTimeout(s.timer)
-      if(!validSession(s)||document.hidden)return
+      if(!validSession(s)||document.hidden&&!s.pulse?.tv)return
       const now=performance.now(),r=s.room
       const interval=s.offline?3600:
         r.holding==='loading'?(now-s.seekAt<1350&&!r.seekRevision?280:970):
@@ -480,7 +480,7 @@
     }
     document.addEventListener('visibilitychange',()=>{
       if(!current)return
-      if(document.hidden){
+      if(document.hidden&&!current.pulse?.tv){
         saveProgress(current,current.room.progress,true)
         post(current,'control',{action:'pause'})
       }else schedule(current,0)
@@ -842,7 +842,13 @@
       u.credit.setAttribute('aria-label',u.credit.title)
       messages(s,r)
     }
-    return {active,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    function voteNext(){
+      if(!current||current.preparing)return
+      const vote=current.ui?.vote
+      if(vote&&!vote.disabled&&!vote.hidden)vote.click()
+      show()
+    }
+    return {active,voteNext,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

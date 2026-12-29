@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="{{language}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neko TV</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b12;color:#fff8ec;font-family:system-ui,sans-serif;overflow:hidden}
+video{display:block;width:100vw;height:100vh;object-fit:contain;background:#000}
+#hud{position:absolute;bottom:0;left:0;right:0;padding:8vh 6vw 6vh;background:linear-gradient(transparent,#070714e6);transition:opacity .25s}
+#brand{display:inline-block;transform:skew(-9deg);font-weight:900;color:#6be6d2;letter-spacing:.1em;margin-right:1em}
+#top{font-size:2.4vh;font-weight:bold;color:#ffe6b2}h1{font-size:4.3vh;margin:.6vh 0 1.5vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#track{height:.48vh;background:#ffffff50}#fill{height:100%;background:#6be6d2;width:0}
+#badge{position:absolute;right:7vw;bottom:24vh;width:16vh;opacity:0}
+#badge.show{animation:spark 2.6s ease both}
+@keyframes spark{0%{opacity:0;transform:translateY(6vh) rotate(-12deg) scale(.65)}16%,77%{opacity:1;transform:rotate(7deg)}100%{opacity:0;transform:translateY(-4vh)}}
+#tip{position:absolute;left:10%;right:10%;top:42%;text-align:center;font-size:3.6vh;font-weight:750;text-shadow:0 2px 12px #000}
+@media(prefers-reduced-motion:reduce){#badge.show{animation:none;opacity:1}#hud{transition:none}}
+</style>
+<video playsinline></video>
+<div id="hud"><div id="top"><span id="brand">NEKO</span><span id="state"></span></div><h1></h1><div id="track"><div id="fill"></div></div></div>
+<img id="badge" alt=""><div id="tip" role="status"></div>
+<script>
+(function(){
+'use strict'
+var key='{{session}}',en=document.documentElement.lang==='en',v=document.querySelector('video')
+function id(x){return document.getElementById(x)}
+var version=0,rev=0,sticker='',showUntil=0,lost=0,locked=false,timeout
+function text(es,english){return en?english:es}
+function play(){
+  var n=version,p=v.play()
+  if(p)p.catch(function(error){if(n===version&&error.name==='NotAllowedError')locked=true})
+}
+function input(e){
+  var code=e.keyCode
+  if(!version||([13,32,415,19,10252].indexOf(code)<0&&e.type!=='click'))return
+  e.preventDefault()
+  if(locked||v.paused||code===415){locked=false;play()}else v.pause()
+  var full=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen
+  if(full&&!document.fullscreenElement&&!document.webkitFullscreenElement){
+    var promise=full.call(document.documentElement)
+    if(promise&&promise.catch)promise.catch(function(){})
+  }
+  showUntil=Date.now()+2300
+}
+document.addEventListener('keydown',input)
+document.addEventListener('click',input)
+function update(d){
+  if(d.version!==version){
+    version=d.version
+    locked=false
+    v.src=d.url
+    v.load()
+    showUntil=Date.now()+4200
+    document.querySelector('h1').textContent=d.title
+  }
+  if(d.revision!==rev){
+    rev=d.revision
+    if(d.play)play()
+    else v.pause()
+  }
+  var state=d.waiting?text('Sincronizando…','Syncing…'):v.paused?text('En pausa','Paused'):''
+  id('state').textContent=(d.party?text('Ver juntos','Watch together')+(state?'  /  ':''):'')+state
+  id('hud').style.opacity=(!version||state||showUntil>Date.now())?'1':'0'
+  id('fill').style.width=(100*Math.min(1,v.currentTime/(d.length||1)))+'%'
+  id('tip').textContent=locked?text('Pulsa OK para reproducir','Press OK to play'):
+      !version||v.readyState<2?text('Preparando el vídeo…','Preparing video…'):''
+  if(!d.sticker&&sticker){id('badge').className='';sticker=''}
+  if(d.sticker&&d.sticker!==sticker){
+    sticker=d.sticker
+    var badge=id('badge')
+    badge.className=''
+    badge.onload=function(){badge.className='show';clearTimeout(timeout);timeout=setTimeout(function(){badge.className=''},2700)}
+    badge.src=key+'sticker/'+sticker
+  }
+}
+function poll(){
+  var status=v.error?'error':v.ended?'ended':v.readyState<2?'idle':v.paused?'paused':'playing'
+  var ahead=0
+  for(var i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime+.1)ahead=Math.max(ahead,Math.floor(v.buffered.end(i)-v.currentTime))
+  var fields=[version,Math.floor(v.currentTime||0),ahead,status,(v.seeking||v.readyState<3||locked)?1:0]
+  var xhr=new XMLHttpRequest()
+  xhr.open('GET',key+'status/'+fields.join('/'))
+  xhr.timeout=1800
+  xhr.onloadend=function(){
+    if(xhr.status===200){lost=0;update(JSON.parse(xhr.responseText))}
+    else if(++lost>=5){
+      v.pause();v.removeAttribute('src');v.load()
+      id('hud').style.opacity='0'
+      id('tip').textContent=text('La conexión con Neko terminó','Neko disconnected')
+      return
+    }
+    setTimeout(poll,330)
+  }
+  xhr.send()
+}
+poll()
+})()
+</script>
+</html>

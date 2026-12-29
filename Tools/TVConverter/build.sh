@@ -42,7 +42,7 @@ if [[ ! -x "$out/NekoConverter" ]]; then
     ./configure --disable-autodetect --disable-everything --disable-shared --enable-static \
         --disable-doc --disable-ffplay --disable-ffprobe --disable-debug --enable-small \
         --disable-gpl --disable-nonfree --disable-version3 --enable-libdav1d --enable-videotoolbox \
-        --enable-protocol=file,http,tcp,pipe --enable-demuxer=mov --enable-muxer=mpegts \
+        --enable-protocol=file,http,tcp,pipe --enable-demuxer=mov --enable-muxer=mpegts,mp4 \
         --enable-decoder=libdav1d,h264,hevc,aac,mp3,ac3,alac,opus,vp9,mpeg4 \
         --enable-parser=h264,hevc,av1,aac --enable-encoder=h264_videotoolbox,aac \
         --enable-bsf=h264_mp4toannexb --enable-filter=scale,format,aresample,anull,null,trim,atrim \

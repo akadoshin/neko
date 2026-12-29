@@ -3777,15 +3777,17 @@
     reserve.clear('next')
     const onTV=restore&&!switching&&!recovering&&globalThis.nekoTVControl?.('browse')===true
     const kept=closeMovie?.(restore&&!onTV)
-    globalThis.nekoTogether?.stop(switching)
-    roomItem=null
+    if(!onTV){
+      globalThis.nekoTogether?.stop(switching)
+      roomItem=null
+    }
     if(localLease){if(!onTV)post('localClosed',localLease);localLease=''}
     closeMovie=null
     account?.resume()
     if(!kept)player.remove()
     player=null
     playing=null
-    duoIdentity=''
+    if(!onTV)duoIdentity=''
     ++duoLoad
     document.body.classList.remove('watching')
     bar.inert=false;main.inert=false
@@ -3961,6 +3963,12 @@
     resolving=null
     if(!pathOK(choice))return
     const together=globalThis.nekoTogether
+    const remote=globalThis.nekoTVSession
+    if(remote&&(shared||duoTransition)&&roomItem){
+      if(same(roomItem,choice)&&String(roomItem.number)===String(choice.number))return
+      if(!await remote.advance(choice))throw Error('TV edition unavailable')
+      return
+    }
     if(together&&!shared&&!recovery&&!duoTransition&&!duoTicket&&!together.active()&&
        together.reserved(choice).length&&!await together.confirmSolo(choice))return
     ++duoLoad
@@ -3970,6 +3978,7 @@
       if(copy){sceneCopy=Number.isFinite(choice.jumpTime)?{id:copy.id,at:choice.jumpTime}:null;post('localPlay',{id:copy.id,restart:fromStart});return}
     }
     if(official(choice)){details(choice);return}
+    if(remote)remote.close(false)
     if(channel(choice)&&!recovery){
       const target=choice.number?choice:preferred(choice)||choice
       if(!channel(target)){playItem(target);return}
@@ -4074,7 +4083,54 @@
       roomItem=!offline&&NekoPlatforms.safe(record)&&NekoPlatforms.safe(playing)?{...record,source:origin(record)}:null
       const duoDetails={source:origin(record),slug:record.slug,number:String(record.number??'')}
       duoIdentity=[duoDetails.source,duoDetails.slug,duoDetails.number].join('/')
-      let tvRecord=record,tvPending=null,tvSearch=null
+      let tvRecord=record,tvPending=null,tvSearch=null,tvBridge=null,primed=null
+      const remoteSafe=!offline&&!!roomItem
+      function tvAttach(id){
+        if(tvBridge||player!==host||!globalThis.NekoTVRoom)return
+        tvBridge=globalThis.nekoTVSession=NekoTVRoom(id,{
+          available:remoteSafe,
+          adjacent:target=>remoteSafe&&target.slug===tvRecord.slug&&origin(target)===origin(tvRecord)&&
+            !!tvRecord.next&&String(target.number)===String(tvRecord.next)&&NekoPlatforms.safe(target),
+          change:id=>post('tvAdvance',id),
+          control:info=>{
+            if(remoteSafe&&!globalThis.nekoTogether?.control(info))post('duoAction',info)
+          },
+          pulse:info=>{
+            if(!remoteSafe)return
+            const sample={...info,...deskTitle(tvRecord),slug:tvRecord.slug,number:String(tvRecord.number),
+              source:origin(tvRecord),privateVideo:false,next:!solo&&!!tvRecord.next,previous:!solo&&!!tvRecord.prev,
+              duoNext:!solo&&tvRecord.next&&!stopAfterEpisode&&autoNext(tvRecord)?String(tvRecord.next):''}
+            if(info.ahead>=24&&info.duration-info.seconds<=90&&info.duration-info.seconds>=12&&!info.waiting&&!info.seeking&&
+                !info.paused&&!solo&&state.prefetch&&!stopAfterEpisode&&tvRecord.next&&autoNext(tvRecord)&&reserve.canPrepare()&&
+                primed!==tvRecord){
+              primed=tvRecord
+              NekoPlan.warm(adjacent(tvRecord,tvRecord.next))
+            }
+            usage?.pulse(sample,!!duoTicket||!!globalThis.nekoTogether?.active())
+            post('tvPulse',{id,sample})
+            globalThis.nekoTogether?.pulse(sample)
+          },
+          end:resume=>{
+            cancelTVSearch()
+            tvBridge=null
+            if(!player&&!resume){
+              globalThis.nekoTogether?.stop(false)
+              roomItem=null;duoIdentity=''
+            }
+          }
+        })
+      }
+      function commitTV(){
+        if(!tvPending)return false
+        tvRecord=tvPending
+        if(remoteSafe){
+          roomItem={...tvRecord,source:origin(tvRecord)}
+          duoIdentity=[origin(tvRecord),tvRecord.slug,tvRecord.number].join('/')
+        }
+        cancelTVSearch()
+        tvBridge?.commit()
+        return true
+      }
       function cancelTVSearch(){
         tvSearch?.abort()
         tvSearch=tvPending=null
@@ -4131,15 +4187,18 @@
         nativeCast:!globalThis.nekoPhone,
         tvIntent:()=>post('tvIntent'),
         tvLinks:plan?.tvLinks,
-        tvChapter, cancelTVSearch,
-        tvCommit:()=>{if(!tvPending)return false;tvRecord=tvPending;cancelTVSearch();return true},
-        tvProgress:offline?null:(seconds,total)=>{if(syncHistory)report(tvRecord,seconds,total)},
+        tvChapter,tvAttach,tvCommit:commitTV,
+        cancelTVSearch:()=>{cancelTVSearch();tvBridge?.cancel()},
+        tvRelease:(id,resume)=>{if(tvBridge?.id===id)tvBridge.close(resume)},
+        tvProgress:offline?null:(seconds,total)=>{
+          if(syncHistory&&!globalThis.nekoTogether?.tracking(tvRecord,seconds))report(tvRecord,seconds,total)
+        },
         tvClosed:id=>post('tvClosed',id),
         tvDone:(resume,seconds)=>{
           if(offline)post('localClosed',offline.lease)
           if(player||!resume||!Number.isFinite(seconds)||seconds<0)return
           if(offline){sceneCopy={id:offline.id,at:seconds};post('localPlay',{id:offline.id,restart:false})}
-          else playItem({...tvRecord,jumpTime:seconds})
+          else playItem({...tvRecord,jumpTime:seconds},null,false,null,"",!!globalThis.nekoTogether?.active())
         },
         cast:()=>{if(player===host&&!handedOff)post('cast')},
         airplay:(active,compatible)=>{
@@ -4149,7 +4208,7 @@
         duoAction:info=>{if(player===host&&playing&&!handedOff&&!globalThis.nekoTogether?.control(info))post('duoAction',info)},
         protectStream:busy=>{if(player===host&&!handedOff)post('playbackBusy',busy)},
         pulse:info=>{
-          if(player!==host||!playing||handedOff)return
+          if(player!==host||!playing||handedOff||tvBridge)return
           usage?.pulse(info,!!duoTicket||!!globalThis.nekoTogether?.active())
           const privateVideo=record.source==='local'||!NekoPlatforms.safe(record)||!NekoPlatforms.safe(playing)
           const description=privateVideo?{title:uiText('Vídeo privado'),label:''}:deskTitle(playing)
@@ -4496,11 +4555,11 @@
     }
     if(kind==='read'||kind==='unread')document.body.classList.toggle('duo-unread',kind==='unread')
     if(!document.body.classList.contains('neko-duo'))return
-    if(kind==='sync'&&playing&&duoIdentity&&duoIdentity===event.identity&&duoHolding){
-      const {seconds,paused,speed,force}=event
-      window.dispatchEvent(new CustomEvent('neko-sync',{detail:{seconds,paused,speed,force}}))
+    if(kind==='sync'&&(playing||globalThis.nekoTVSession)&&duoIdentity&&duoIdentity===event.identity&&duoHolding){
+      const {seconds,paused,speed,force,waiting}=event
+      window.dispatchEvent(new CustomEvent('neko-sync',{detail:{seconds,paused,speed,force,waiting}}))
     }
-    if(kind==='reaction'&&playing&&duoIdentity&&duoIdentity===event.identity&&ticket&&ticket===duoTicket&&nekoIsSticker(event.value))
+    if(kind==='reaction'&&(playing||globalThis.nekoTVSession)&&duoIdentity&&duoIdentity===event.identity&&ticket&&ticket===duoTicket&&nekoIsSticker(event.value))
       window.dispatchEvent(Object.assign(new CustomEvent('neko-duo-reaction',{detail:event.value}),{combo:event.combo===true}))
     if(!['open','advance'].includes(kind)||!ticket||duoTicket!==ticket)return
     const {source,slug,number}=event
@@ -4509,6 +4568,11 @@
     const request=++duoLoad
     try{
       const next=kind==='advance'
+      if(globalThis.nekoTVSession&&roomItem){
+        if(next&&(!duoHolding||event.previous!==duoIdentity||stopAfterEpisode||!autoNext(roomItem)))throw Error()
+        if(!(same(roomItem,event)&&String(roomItem.number)===String(number))&&!await globalThis.nekoTVSession.advance({...roomItem,source,slug,number}))throw Error()
+        return
+      }
       const switching=!!globalThis.nekoTogether?.joining()
       const blocked=()=>event.automatic&&(!switching&&player||channelSession||studio.active||studio.welcome||document.querySelector('dialog[open]'))
       if(blocked())throw Error()

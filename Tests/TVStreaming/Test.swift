@@ -18,6 +18,16 @@ import AVFoundation
                 let sample=try reader.read(upToCount:188*10) ?? Data()
                 try reader.close()
                 guard sample.count==188*10,stride(from:0,to:sample.count,by:188).allSatisfy({sample[$0]==0x47}) else{throw TVFailure.response}
+                if offset==0 && !url.isFileURL {
+                    let next=TVEncoder(folder:input.deletingLastPathComponent(),offset:16)
+                    defer {next.stop()}
+                    try await next.start(source:remote,expected:duration,reusing:encoder)
+                    encoder.stop()
+                    for _ in 0..<140 where !next.complete {try await Task.sleep(for:.milliseconds(100))}
+                    let last=await next.timeline.update(next.output)
+                    guard !next.failed,next.complete,last>=Int(duration)-19 else{throw TVFailure.response}
+                    print("Independent seek continued after previous converter exited",last)
+                }
                 if offset==0 && url.isFileURL {
                     for _ in 0..<140 where !encoder.complete {try await Task.sleep(for:.milliseconds(100))}
                     let end=await encoder.timeline.update(encoder.output)

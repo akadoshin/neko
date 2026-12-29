@@ -21,6 +21,10 @@ enum Checks {
         b.start()
         for _ in 0..<120 where !b.ready && b.error==nil {try await settle(100)}
         check(b.ready && !b.watching && tv.panel==nil,"Isolated startup without casting")
+        if let name=ProcessInfo.processInfo.environment["NEKO_TEST_TV"],!name.isEmpty {
+            try await liveTest(name,b,tv)
+            return
+        }
         check(b.view.configuration.allowsAirPlayForMediaPlayback,"WebKit AirPlay playback permission")
         check(TVController.castPage?.isFileURL==true,"Chrome receives a local page")
         check(TVController.Settings.sound.url.scheme=="x-apple.systempreferences" && TVController.Settings.screens.url.scheme=="x-apple.systempreferences","Native macOS settings")
@@ -59,6 +63,8 @@ enum Checks {
         tv.destination=testTV;tv.preparation=NekoLanguage.text("Preparing video on Mac");tv.fraction=0.42
         try await size("preparing")
         tv.casting=true;tv.position=27;tv.total=1426
+        tv.previewRoom("watch")
+        check(tv.inRoom && tv.roomLabel=="Open watch party","A casting room is accessible from the remote")
         try await size("tvPlayback")
         b.desk.television=PlaybackDesk.Item(pulse)
         tv.buffered=729;tv.position=390
@@ -141,11 +147,84 @@ enum Checks {
         check(!tv.busy && !tv.output.active && tv.panel==nil,"Exiting while restoring floating player cancels casting")
         print("Remote tests passed",total)
     }
+    // Explicit opt-in only. The physical renderer and converter are real.
+    // The two room controls and profile receipts remain local to this process.
+    static func liveTest(_ name:String,_ b:Browser,_ tv:TVController) async throws {
+        guard let source=readLine(),let endpoint=URL(string:source),OfflineTransfer.allowed(endpoint,forTV:true),
+              let expected=Double(ProcessInfo.processInfo.environment["NEKO_TEST_DURATION"] ?? ""),expected>80 else{throw TVFailure.unsupported}
+        var selected:TVRenderer?
+        for _ in 0..<3 where selected==nil {selected=await TVRenderer.discover().first(where:{$0.name==name})}
+        guard let receiver=selected else{throw TVFailure.timedOut}
+        guard ["STOPPED","NO_MEDIA_PRESENT"].contains(try await receiver.state()) else{throw TVFailure.busy}
+        var received=0
+        b.onDuo={kind,body in
+            if kind=="pulse",let d=body as? [String:Any],d["tv"] as? Bool==true {received+=1}
+        }
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:["title":"Neko","mode":"media","seconds":0,"duration":expected,"paused":false])
+        let _=try await b.view.callAsyncJavaScript("""
+          const item={source:'jk',slug:'local',number:'1',title:'Neko'}
+          const progress=NekoSharedProgress.tracker(item,row=>globalThis.receipt=row)
+          const sync=(seconds,paused,force)=>dispatchEvent(new CustomEvent('neko-sync',{detail:{seconds,paused,force,speed:1}}))
+          const post=(action,value)=>window.webkit.messageHandlers.neko.postMessage({action,value,session:nekoSession,profileID:profileBook.active})
+          globalThis.nekoTogether={tvMode:()=>'watch'}
+          globalThis.nekoIsSticker=s=>s==='heart'
+          globalThis.nekoTVControl=(action,id,seconds)=>{
+            if(action==='source')return {url:address,expected:length,seconds:0,reason:'direct'}
+            if(action==='hold'){
+              globalThis.nekoTVSession=NekoTVRoom(id,{
+                pulse:info=>{
+                  const sample={...item,...info}
+                  progress.pulse(sample);post('tvPulse',{id,sample})
+                },
+                control:info=>sync(info.seconds,info.paused,info.type==='seek'),
+                end:()=>progress.flush()
+              })
+              return 0
+            }
+            if(action==='catalog')post('screen','home')
+            if(action==='release')nekoTVSession.close(false)
+            return true
+          }
+          globalThis.partner=sync
+          return true
+        """,arguments:["address":source,"length":expected],in:nil,contentWorld:b.world)
+        let started=Date()
+        tv.transmit(receiver)
+        defer{tv.endCast()}
+        func until(_ count:Int,_ label:String,_ ready:()->Bool) async throws {
+            for _ in 0..<count {
+                if ready(){print("PASS",label,"at",tv.position,"elapsed",Int(Date().timeIntervalSince(started)));return}
+                if tv.destination==nil {print("Disconnected",tv.message);break}
+                try await settle(200)
+            }
+            print("FAIL",label,tv.position,tv.stopped,tv.roomMode,received)
+            throw TVFailure.timedOut
+        }
+        try await until(270,"Real TV reports room playback after Back"){tv.casting && tv.inRoom && !b.watching && tv.position>=4 && received>1}
+        _=try await b.view.callAsyncJavaScript("dispatchEvent(new CustomEvent('neko-duo-reaction',{detail:'heart'}));partner(at,true,false)",arguments:["at":tv.position],in:nil,contentWorld:b.world)
+        try await until(45,"Peer pause and sticker"){tv.stopped && tv.reaction=="heart"}
+        try await settle(1300)
+        tv.seek(46)
+        try await until(140,"Seek without resuming"){tv.stopped && !tv.changing && (44...49).contains(tv.position)}
+        try await settle(1200)
+        tv.drive(.play)
+        try await until(80,"Resume after jump"){!tv.stopped && tv.position>=51}
+        tv.drive(.pause)
+        try await until(42,"Pause from catalog"){tv.stopped}
+        let recorded=try await b.view.callAsyncJavaScript("return JSON.stringify(receipt.intervals)",arguments:[:],in:nil,contentWorld:b.world) as? String ?? ""
+        print("Physical TV watch intervals",recorded)
+        let ranges=try JSONDecoder().decode([[Double]].self,from:Data(recorded.utf8))
+        check(ranges.count>=2 && ranges.allSatisfy{$0[1]<15 || $0[0]>40},"Shared playback excludes the skipped section")
+        tv.endCast()
+        try await settle(1800)
+        check(["STOPPED","NO_MEDIA_PRESENT"].contains(try await receiver.state()),"The selected renderer was released")
+    }
     static func main(){
         let app=NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
-            do {try await run();exit(0)}catch{print(error);exit(2)}
+            do {try await run();exit(0)}catch{print(error);try? await settle(1800);exit(2)}
         }
         app.run()
     }

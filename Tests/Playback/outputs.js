@@ -102,6 +102,26 @@ async function testOutputs(){
         assert(background('resume','current',79)&&returned.length===1&&returned[0][0]&&returned[0][1]===79,'Incorrect resume position')
         assert(!globalThis.nekoTVControl,'Residual background controller')
     })
+    await test('Casting · a shared room remains on the TV while browsing and rejects late commands',async()=>{
+        const events=[]
+        setup({nativeCast:true,tvAttach:id=>events.push(['attach',id]),tvRelease:(id,resume)=>events.push(['release',id,resume]),
+          airVideo:v=>{mockOutput(v);v.currentSrc='https://example.invalid/room.mp4'}})
+        await ready('A')
+        document.body.classList.add('neko-duo')
+        try{
+          const invoke=globalThis.nekoTVControl
+          assert((await invoke('source','room'))?.reason==='direct','The room blocked direct casting')
+          assert(Number.isFinite(invoke('hold','room'))&&events.length===1,'No room attachment')
+          invoke('hold','room')
+          assert(events.length===1,'Duplicate attachment')
+          assert(invoke('browse'),'Room could not browse')
+          dispose(false);dispose=null
+          const detached=globalThis.nekoTVControl
+          assert(detached('sync','room',41)&&!detached('release','stale',40),'Session continuity failed')
+          assert(detached('resume','room',44)&&events.length===2&&events[1][2],'Session did not resume')
+          assert(!detached('sync','room',65),'Released controller still writes history')
+        }finally{document.body.classList.remove('neko-duo')}
+    })
     await test('Casting · only this receiver can commit a prepared chapter',async()=>{
         const saved=[],changes=[]
         setup({nativeCast:true,report:n=>saved.push(n),tvChapter:async direction=>({expected:56,direction}),

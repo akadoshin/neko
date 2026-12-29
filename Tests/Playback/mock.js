@@ -126,6 +126,6 @@ const run=(samples={},params={})=>{
   dispose=mountPlayer(params.transport?.host||q('#host'),item,{
     download:params.download,offlineURL:params.offlineURL,startPaused:params.startPaused,journal:params.journal,
     mini:()=>{document.body.classList.toggle('mini');window.dispatchEvent(new Event('neko-mini'))},
-    protectStream:params.protectStream,pulse:params.pulse,finished:params.finished,duo:params.duo,duoAction:params.duoAction,cast:params.cast,nativeCast:params.nativeCast,tvLinks:params.tvLinks,tvChapter:params.tvChapter,tvCommit:params.tvCommit,cancelTVSearch:params.cancelTVSearch,tvClosed:params.tvClosed,tvDone:params.tvDone,airplay:params.airplay,
+    protectStream:params.protectStream,pulse:params.pulse,finished:params.finished,duo:params.duo,duoAction:params.duoAction,cast:params.cast,nativeCast:params.nativeCast,tvLinks:params.tvLinks,tvAttach:params.tvAttach,tvRelease:params.tvRelease,tvChapter:params.tvChapter,tvCommit:params.tvCommit,cancelTVSearch:params.cancelTVSearch,tvClosed:params.tvClosed,tvDone:params.tvDone,airplay:params.airplay,
     transport:params.transport,failedPreparation:params.failedPreparation,park:params.park,prepare:params.prepare,discard:params.discard,fallback:config.fallback,openOriginal:config.openOriginal,resume:()=>params.resume||0,autoplay:()=>!!params.autoplay,metadata:doc=>params.metadata?.(item,doc),play:item=>params.dest=item,back:()=>{},details:item=>params.opened=item,progress:(_,seconds)=>params.report?.(seconds),icon:nekoIcon})
 }

@@ -26,14 +26,17 @@ import AVFoundation
               (try? bundled.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==false else{return nil}
         return bundled
     }
-    init(folder:URL,offset:Int){
+    let browserOutput:Bool
+    init(folder:URL,offset:Int,browserOutput:Bool=false){
+        self.browserOutput=browserOutput
         self.offset=offset
-        output=folder.appendingPathComponent("stream-"+UUID().uuidString+".ts")
+        output=folder.appendingPathComponent("stream-"+UUID().uuidString+(browserOutput ? ".mp4":".ts"))
     }
-    func start(source:URL,expected:Double) async throws {
+    func start(source:URL,expected:Double,reusing prior:TVEncoder?=nil) async throws {
         self.source=source
         if source.isFileURL {try await start(file:source,expected:expected);return}
-        let server=try await TVOrigin(source)
+        let cached=prior?.source==source ? prior?.origin?.snapshot():nil
+        let server=try await TVOrigin(source,reusing:cached)
         try Task.checkCancellation()
         origin=server
         let local=try await server.open()
@@ -77,7 +80,12 @@ import AVFoundation
                            "-vf","scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                            "-c:v","h264_videotoolbox","-realtime","1","-bf","0","-b:v","4200k","-maxrate","5500k","-g","24","-pix_fmt","yuv420p",
                            "-c:a","aac","-b:a","160k","-ac","2","-ar","48000","-flush_packets","1",
-                           "-muxdelay","0","-mpegts_flags","+resend_headers","-fs",String(budget),"-f","mpegts",output.path]
+                           "-fs",String(budget)]
+        if browserOutput {
+            process.arguments?.append(contentsOf:["-movflags","+frag_keyframe+empty_moov+default_base_moof","-f","mp4",output.path])
+        }else{
+            process.arguments?.append(contentsOf:["-muxdelay","0","-mpegts_flags","+resend_headers","-f","mpegts",output.path])
+        }
         if !file.isFileURL,let index=process.arguments?.firstIndex(of:"-i"){
             process.arguments?.insert(contentsOf:["-reconnect","1","-reconnect_on_network_error","1",
                 "-reconnect_delay_max","3","-reconnect_max_retries","3","-rw_timeout","12000000"],at:index)

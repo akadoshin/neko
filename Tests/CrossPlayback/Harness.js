@@ -16,11 +16,11 @@
   const host=q('#host'),handedOff=false,solo=false,offline=null,stopAfterEpisode=false,autoNext=()=>true
   const channelSession=null,studio={active:false,welcome:false},channel=()=>false
   const record={title:'Neko playback test',slug:'local',source:'jk',number:'3'}
-  let playing=null,player=null,dispose
+  let roomItem=record,playing=null,player=null,dispose
   const origin=item=>item.source
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
-  const reserve={clear:()=>{}}
+  const usage=globalThis.NekoUsage,reserve={clear:()=>{}}
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   __DUO_IDENTITY__
   const bridge={

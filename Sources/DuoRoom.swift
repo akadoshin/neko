@@ -924,7 +924,7 @@ struct DuoTransit {
         let stop=clock.paused || (peerWaiting && !stalled)
         if stalled && !stop && !clock.force {return}
         let position=min(sample.duration,clock.seconds)
-        display?(["kind":"sync","seconds":position,"paused":stop,"speed":clock.speed,"force":clock.force,"identity":sample.identity])
+        display?(["kind":"sync","seconds":position,"paused":stop,"speed":clock.speed,"force":clock.force,"waiting":peerWaiting || stalled,"identity":sample.identity])
     }
     private func broadcast(force:Bool,local:Bool,reply:UUID?=nil){
         var state=timeline()
