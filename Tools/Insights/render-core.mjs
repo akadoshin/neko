@@ -170,7 +170,7 @@ export function renderBody(report,asset,live=false){
   return `<div id="dashboard" data-day="${today}"${live?' data-downloads="'+n(report.downloadedAt)+'"':''}>
   ${banner(report,asset,live)}
   <main class="wrap">
-    ${live?consoleTools(report):'<p class="offline note">Para actuar desde el panel en vivo, abre <strong>Panel.command</strong> en tu Mac.</p>'}
+    ${live?consoleTools(report):'<p class="offline note">Para consultar datos en vivo y administrar Neko, abre Neko Insights e inicia sesión con GitHub.</p>'}
     ${operations(report.operations,asset,live)}
     ${report.unavailable?'<section id="actividad"><h2>Uso de la app</h2><p class="warn">Datos de actividad de la app no disponibles. Inténtalo más tarde.</p>'+(live?action('refresh','Reintentar','sync'):'')+'</section>':
       report.since?activity(report,live)+retention(report)+platforms(report):empty(asset,live)}

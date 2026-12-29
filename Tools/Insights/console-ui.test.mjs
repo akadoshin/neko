@@ -32,7 +32,8 @@ test('Live and offline reports have distinct CSP and no runtime code in partial 
   assert.match(page,/data-task="logout"/)
   assert.match(page,/href="\/export\.csv"/)
   const standalone=render(report)
-  assert.match(standalone,/Panel.command/)
+  assert.match(standalone,/inicia sesión con GitHub/)
+  assert.doesNotMatch(standalone,/Panel\.command/)
   assert.doesNotMatch(standalone,/data-task=|connect-src|\/partial|\/export\.csv|\/action\b/)
 })
 

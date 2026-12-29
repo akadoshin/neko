@@ -1,7 +1,8 @@
 import {DurableObject} from 'cloudflare:workers'
 import resources from '../../dist/operator/resources.json'
 import {renderCore,renderBody} from '../../Tools/Insights/render-core.mjs'
-import {Sessions,random,digest,cookie,sessionCookie,validLogin,validAction,parse,exact,safeWrite} from './access.mjs'
+import {Sessions,random,digest,cookie,sessionCookie,flowCookie,validAction,parse,exact,safeWrite} from './access.mjs'
+import {callback,configured,start,finish} from './github.mjs'
 import {login} from './login.mjs'
 import {ActionLog} from './actions.mjs'
 import {csv} from './csv.mjs'
@@ -16,24 +17,24 @@ const headers={
 }
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...headers,...extra}})
 const fail=(status=401,message='Sesión no disponible.')=>json({ok:false,message},status)
-const html=(body,policy)=>new Response(body,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+const html=(body,policy,status=200)=>new Response(body,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8',
   'Content-Security-Policy':policy+"; frame-ancestors 'none'"}})
-function signIn(){
-  const page=login()
-  return html(page.html,page.policy)
+function signIn(mode='login',status=200){
+  const page=login(mode)
+  return html(page.html,page.policy,status)
 }
 const reads=new Set(['/','/partial','/export.csv'])
-const writes=new Set(['/session','/action','/logout'])
+const writes=new Set(['/action','/logout'])
 
 export class OperatorConsole extends DurableObject{
   constructor(ctx,env){
     super(ctx,env)
-    this.sessions=new Sessions(ctx.storage)
+    this.sessions=new Sessions(ctx.storage,env.GH_OWNER_ID)
+    this.sessions.prune(Date.now())
     this.actions=new ActionLog(ctx.storage.kv,env)
   }
-  async exchange(hash,session){
-    return this.sessions.exchange(this.env.GRANTS,this.env.OWNER,hash,session,Date.now())
-  }
+  begin(proof){return this.sessions.begin(proof,Date.now())}
+  authorize(request,hash){return finish(this.env,this.sessions,request,hash)}
   signedIn(hash){return this.sessions.authorized(hash,Date.now())}
   async use(hash,path,input){
     if(!this.sessions.authorized(hash,Date.now()))return null
@@ -53,26 +54,42 @@ export class OperatorConsole extends DurableObject{
 
 async function handle(request,env){
   const url=new URL(request.url),path=url.pathname
-  if(url.origin!==env.SITE||url.search||request.headers.has('Upgrade'))return fail(404)
+  if(url.origin!==env.SITE||(url.search&&path!==callback)||request.headers.has('Upgrade'))return fail(404)
   if(request.method==='GET'&&path.startsWith('/assets/')){
     const file=path.slice(8)
     if(!Object.hasOwn(resources.assets,file))return fail(404)
     const bytes=Uint8Array.from(atob(resources.assets[file].split(',')[1]),c=>c.charCodeAt(0))
     return new Response(bytes,{headers:{...headers,'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=1800'}})
   }
-  if(request.method==='GET'&&path==='/enter')return signIn()
+  if(!configured(env))return signIn('unavailable',503)
+  const key=request.headers.get('CF-Connecting-IP')||'local'
+  if(path==='/auth/github'||path===callback){
+    if(request.method!=='GET')return fail(405)
+    if(!(await env.AUTH_LIMIT.limit({key})).success)return signIn('limit',429)
+    const operator=env.CONSOLE.getByName('owner')
+    if(path==='/auth/github'){
+      const source=request.headers.get('Sec-Fetch-Site')
+      if(source&&source!=='same-origin'&&source!=='none')return fail(403)
+      const flow=await start(env,operator)
+      if(!flow)return signIn('unavailable',503)
+      return new Response(null,{status:302,headers:{...headers,Location:flow.location,
+        'Set-Cookie':flowCookie(flow.verifier)}})
+    }
+    // Commit an HTML page on this origin before returning to the dashboard.
+    // A cross-site redirect chain would omit the Strict session cookie.
+    const secret=random()
+    let response
+    try{
+      const status=await operator.authorize(request,await digest(secret))
+      const ok=status==='success'
+      response=signIn(status,ok?200:403)
+      if(ok)response.headers.append('Set-Cookie',sessionCookie(secret))
+    }catch{response=signIn('unavailable',503)}
+    response.headers.append('Set-Cookie',flowCookie('',0))
+    return response
+  }
   if(!reads.has(path)&&!writes.has(path))return fail(404)
   if(writes.has(path)?!safeWrite(request,env.SITE):request.method!=='GET')return fail(403)
-  const key=request.headers.get('CF-Connecting-IP')||'local'
-  if(path==='/session'){
-    if(!(await env.AUTH_LIMIT.limit({key})).success)return fail(429)
-    const data=await parse(request)
-    if(!validLogin(data))return fail(400)
-    const secret=random()
-    const [ticket,session]=await Promise.all([digest(data.ticket),digest(secret)])
-    if(!(await env.CONSOLE.getByName('owner').exchange(ticket,session)))return fail()
-    return json({ok:true},200,{'Set-Cookie':sessionCookie(secret)})
-  }
   const secret=cookie(request)
   if(!secret)return path==='/'?signIn():fail()
   if(!(await env.READ_LIMIT.limit({key})).success)return fail(429,'Demasiadas solicitudes. Intenta de nuevo en un minuto.')
