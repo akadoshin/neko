@@ -739,16 +739,25 @@ extension ExploreModel: CatalogPlanner {}
         let profileID: String
         let packet: [String:Any]
 
-        init?(_ value: Any?, item: PlaybackDesk.Item?, profileID: String) {
+        init?(_ value: Any?, item: PlaybackDesk.Item?, profileID: String, previous: PlaybackCheckpoint?) {
             guard let item, item.mode == "media", item.seconds >= 2, item.seconds < item.duration,
                   let pulse = value as? [String:Any], pulse["canRecover"] as? Bool == true,
-                  pulse["privateVideo"] as? Bool == false, pulse["seeking"] as? Bool != true,
+                  pulse["privateVideo"] as? Bool == false,
                   let source = pulse["source"] as? String, ["jk","av","tio"].contains(source),
                   let slug = pulse["slug"] as? String, slug.utf8.count <= 180,
                   slug.range(of:#"\A[A-Za-z0-9_.-]+\z"#,options:.regularExpression) != nil,
                   slug.range(of:"[a-zA-Z0-9]",options:.regularExpression) != nil,
                   let number = pulse["number"] as? String,
                   number.range(of:#"\A[0-9]{1,6}(\.[0-9]{1,3})?\z"#,options:.regularExpression) != nil else { return nil }
+            // The decoder can report the target before it has actually reached it.
+            if pulse["seeking"] as? Bool == true {
+                guard let previous, previous.profileID == profileID,
+                      previous.packet["source"] as? String == source,
+                      previous.packet["slug"] as? String == slug,
+                      previous.packet["number"] as? String == number else { return nil }
+                self = previous
+                return
+            }
             self.profileID = profileID
             packet = ["profileId":profileID,"source":source,"slug":slug,"number":number,
                       "seconds":item.seconds,"duration":item.duration]
@@ -1172,7 +1181,8 @@ extension ExploreModel: CatalogPlanner {}
             guard ready,watching,activeChannel==nil else{return}
             let wasPlayable=desk.current?.mode=="media"
             desk.current=PlaybackDesk.Item(value)
-            playbackCheckpoint = homeRemember ? PlaybackCheckpoint(value,item:desk.current,profileID:profiles.id) : nil
+            playbackCheckpoint = homeRemember ? PlaybackCheckpoint(value,item:desk.current,profileID:profiles.id,
+                                                                   previous:playbackCheckpoint) : nil
             #if os(macOS)
             if !wasPlayable,desk.current?.mode=="media",!limitPrefetch {onTVIntent?(false)}
             #endif

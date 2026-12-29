@@ -313,6 +313,63 @@ async function testBuffer(){
     await delay(410)
     assert(v.paused&&!stalled(),'A late wait covered paused playback')
   })
+  await test('A dropped seek is retried once and a stale playhead cannot reverse the clock',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    let position=112
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>position,set:t=>writes.push(t)})
+    change(68)
+    position=113
+    v.dispatchEvent(new Event('timeupdate'))
+    assert(+q('.np-progress').value===68,'A stale position undid a pending rewind')
+    tick(800)
+    assert(writes.length===1,'Duplicated a pending seek')
+    tick(1000);tick(2300)
+    assert(writes.join()==='68,68','Dropped request was not retried exactly once')
+    position=68
+    v.dispatchEvent(new Event('seeked'))
+    position=68.3
+    v.dispatchEvent(new Event('timeupdate'))
+    assert(Math.abs(+q('.np-progress').value-68.3)<.11&&!clicks.length,'Did not resume the decoder clock')
+  })
+  await test('A repeated tap advances from the requested frame and does not restart active network requests',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>5,set:t=>{writes.push(t);v.seeking=true}})
+    q('.np-forward').click()
+    tick(2400)
+    assert(writes.join()==='15'&&+q('.np-progress').value===15,'Seek started twice or jumped back')
+    q('.np-forward').click()
+    tick(2600)
+    assert(writes.join()==='15,25'&&+q('.np-progress').value===25,'Second tap lost the pending destination')
+    fail()
+    await ready('B')
+    assert(media().currentTime===25,'A buffered but unacknowledged seek lost its target')
+  })
+  await test('A decoder refusing to seek restores the real timeline after a bounded retry',async()=>{
+    run();await ready('A')
+    const v=media(),writes=[]
+    Object.defineProperty(v,'currentTime',{configurable:true,get:()=>5,set:t=>writes.push(t)})
+    change(100)
+    tick(1800);tick(2600);tick(3900)
+    assert(writes.join()==='100,100'&&+q('.np-progress').value===5&&!clicks.length,'Seek retry loop or stuck cursor')
+  })
+  await test('Resume keeps the saved checkpoint while a decoder reports stale frames',async()=>{
+    const reports=[]
+    run({},{resume:34,report:at=>reports.push(at),airVideo:v=>{
+      if(seen.length)return
+      let position=0
+      Object.defineProperty(v,'currentTime',{configurable:true,get:()=>position,set:()=>{v.seeking=true}})
+      v.lateFrame=()=>{position=1;v.dispatchEvent(new Event('timeupdate'))}
+    }})
+    await ready('A')
+    media().lateFrame()
+    media().pause()
+    assert(+q('.np-progress').value===34&&!reports.includes(1),'A late frame displaced the saved checkpoint')
+    fail()
+    await ready('B')
+    assert(media().currentTime===34,'Lost the saved position on recovery')
+  })
   async function interruptRepeatedly(track,base=201){
     for(let i=0;i<4;i++){
       track.currentTime=base+i

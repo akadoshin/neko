@@ -94,6 +94,8 @@ If **Delete old keys** appears, use it to remove keys earlier versions stored fo
 
 ## Widgets and playback
 
+If iOS stops the WebKit content process during playback, Neko can reopen Home. Tap **Resume** to return to the last confirmed position of a public episode on your profile. This requires history and solo playback. Join rooms or connect a screen again manually.
+
 Tap the gear in the player, then [Neko Pocket](../README.md#neko-pocket) for yen conversion, Japanese phrases, numbers, dates, local broadcast times and a marathon calculator. In portrait the video sits above the tools. In landscape it moves to the side.
 
 - After opening Neko, add its widget to the Home Screen or Lock Screen. **Continue** opens your latest episode or your list if you have no progress. The medium widget also links to Mika, Explore and Downloads. Shortcuts use the active profile and keep the library inside the app.

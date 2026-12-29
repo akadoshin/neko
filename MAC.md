@@ -36,6 +36,7 @@ Each approved device has access to the entire account, including profiles you le
 
 ## Playback and profile safeguards
 
+- **If the player closes unexpectedly**, Neko can reopen Home and offer **Resume** for a public episode you watched on your own with history enabled. If you were watching together, rejoin the room manually. After another interruption within two minutes, use **Retry** and choose an episode from Continue Watching.
 - **Progress by profile.** Neko keeps the 200 most recent records and compacts older entries by sharing metadata within each edition. When resuming, it looks up the episode number and verifies the title's identity. If a profile's library reaches 6,000,000 bytes, Neko warns you and keeps the last valid copy. Avoid saving with an older version, which recognizes only the recent records. This change cannot recover entries discarded before the update.
 - **Clear progress** includes activity from personal files even if you've never streamed an episode. Videos and favorites stay in place. Each profile owns its files and indexes.
 - **Switching streams.** If a source fails while an episode is paused, the player tries to preserve the position and pause state when switching to another copy. The channel viewer does the same when it can control the episode.

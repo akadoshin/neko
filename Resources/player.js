@@ -1118,7 +1118,7 @@
       if (disposed) return;
       clearTimeout(idleTimer);
       player.classList.remove('np-idle');
-      if (!opened && !output.opened && mode === 'media' && !paused && !dragging) {
+      if (!opened && !output.opened && mode === 'media' && !paused && !dragging && !(globalThis.nekoPhone&&waiting)) {
         idleTimer = setTimeout(() => {
           const hold=globalThis.nekoPhone?'button:focus-visible, input:focus-visible':
             'button:focus-visible, input:focus-visible, .np-controls:hover, .np-track:hover, .np-top button:hover';
@@ -1169,7 +1169,11 @@
       waiting = value;
       clearTimeout(waitTimer);
       if (value) {
-        if(mode==='media'){suspendPrefetch(true);stopAdvance()}
+        if(mode==='media'){
+          suspendPrefetch(true);
+          stopAdvance();
+          if(globalThis.nekoPhone)clearTimeout(idleTimer);
+        }
         if(disconnected()){
           stalledText.textContent=uiText('Parece que no tienes conexión.');
           stalledText.hidden=false;
@@ -1188,6 +1192,7 @@
         player.classList.remove('np-wait');
         stalledText.hidden=true;
         stalledSince=0;
+        if(globalThis.nekoPhone&&mode==='media'&&!player.classList.contains('np-idle'))showUI();
       }
     }
 
@@ -1332,6 +1337,16 @@
     let stalledAt=0,lastLanding=null;
     const grace=(smooth,auto,quality)=>router.priority==='smooth'?smooth:router.priority==='quality'?quality:auto;
     let pendingJump=null,jumpTimer=0,jumpStart=0,lastSkip=-Infinity;
+    const displayedTime=()=>pendingJump??explicitSeek?.target??(video?.currentTime||0);
+    // A decoder can report the old playhead until its byte-range request
+    // settles. In particular, an old position ahead of a rewind is not an
+    // acknowledgment. Only trust progress on the requested side of the jump.
+    function settleSeek(media){
+      if(!explicitSeek||media.seeking)return;
+      const {target,from}=explicitSeek;
+      if(Math.abs(media.currentTime-target)<.25||media.currentTime>=target&&
+        (from<=target||media.currentTime<from-.25))explicitSeek=null;
+    }
     let bufferPaint='';
     function observeTransfer(){
       if(!video||offline)return;
@@ -1341,7 +1356,10 @@
     function checkDelay(){
       if(tvRequest?.early||tvSession?.early)return;
       paintMetrics();
-      if(waiting&&mode==='media'&&!paused&&!dragging&&stalledSince&&activeTime()-stalledSince>4500)stalledText.hidden=false;
+      if(waiting&&mode==='media'&&!paused&&!dragging&&stalledText.hidden&&stalledSince&&activeTime()-stalledSince>4500){
+        stalledText.hidden=false;
+        if(globalThis.nekoPhone)showUI();
+      }
       if(document.hidden||disconnected()||mode==='ended'||mode==='error'||deferredError||opened||output.active){
         progressAt=0;
         seekSince=null;
@@ -1367,9 +1385,23 @@
         if((seekSince!==null||waiting&&stalledSince)&&stalledFor>5500&&ahead<.35&&
           !transfer.recent&&recover(true,stalledFor/1000))return;
         if(explicitSeek){
-          if(!video.seeking&&video.currentTime>explicitSeek.target+.1)explicitSeek=null;
-          else if(!ahead&&(video.seeking||waiting)&&activeTime()-explicitSeek.at>=grace(6500,8000,11000)&&
-            !transfer.recent&&recover(false,Infinity,true))return;
+          const request=explicitSeek,elapsed=activeTime()-request.at;
+          const limit=grace(6500,8000,11000);
+          if(!video.seeking&&!waiting&&video.readyState>=2)settleSeek(video);
+          // Some viewers drop a currentTime assignment without dispatching
+          // seeking. Retry once, only when the decoder is idle. An actual
+          // transfer keeps the original request and its bounded deadline.
+          if(explicitSeek&&!video.seeking&&!waiting&&!together()&&!tvRequest&&!tvSession){
+            if(elapsed>=limit){
+              explicitSeek=null;
+              syncTimeline();
+              report(true);
+              flash('clock',globalThis.NekoLocale?.english?'Could not seek to that point':'No se pudo saltar a ese punto',2400);
+            }else if(elapsed>=1500&&!request.retried&&!transfer.recent&&!externalSource){
+              request.retried=true;
+              try{video.currentTime=request.target;return}catch{}
+            }
+          }else if(explicitSeek&&!ahead&&elapsed>=limit&&!transfer.recent&&recover(false,Infinity,true))return;
         }
         const budget=attempt.interruptionBudget;
         if(budget&&waiting&&!video.seeking&&!switching&&ahead<.35&&
@@ -1564,7 +1596,7 @@
       }
       if (!video || dragging || invalid) return;
       const total = duration();
-      const t = clamp(pendingJump??(video.currentTime||0), total);
+      const t = clamp(displayedTime(), total);
       updateEstimate(t);
       clock.textContent = time(t);
       endTime.textContent = ' / ' + time(total);
@@ -1620,6 +1652,16 @@
       clearJump();
       if(target!==null&&video&&!disposed&&!delegating&&mode==='media')seek(target,true);
     }
+    function positionMedia(dest,track){
+      const media=video;
+      explicitSeek=track&&!offline&&!output.active&&!together()?
+        {at:activeTime(),target:dest,from:media.currentTime}:null;
+      try{media.currentTime=dest}catch{if(video===media)failed();return false}
+      if(video!==media||disposed||invalid||mode==='error')return false;
+      if(video.seeking&&!video.paused)seekSince=activeTime();
+      else if(metrics.ahead(video,dest)>0)settleSeek(video);
+      return true;
+    }
     function seek(at,local=false) {
       settleUntil=0;
       pausedTarget=null;
@@ -1635,11 +1677,8 @@
       suspendPrefetch();
       progressAt=0;
       transfer.reset();
-      explicitSeek=local&&!offline&&!video.paused&&!output.active&&!together()&&
-        !metrics.ahead(video,dest)?{at:activeTime(),target:dest}:null;
       attempt.seek(true);
-      video.currentTime = dest;
-      if(video.seeking&&!video.paused)seekSince=activeTime();
+      if(!positionMedia(dest,local&&!video.paused))return;
       syncTimeline();
       if(dest===0){
         checkpoint=resume=0;
@@ -1651,7 +1690,7 @@
 
     function skip(change) {
       if (!video || !duration()) return;
-      const now=performance.now(),dest=clamp((pendingJump??video.currentTime)+change,duration());
+      const now=performance.now(),dest=clamp(displayedTime()+change,duration());
       const local=metrics.ahead(video,dest)>=Math.min(.25,duration()-dest);
       // Avoid aborting a download on each tap. The clock follows taps
       // immediately and WebKit receives the final target in the burst.
@@ -2053,7 +2092,9 @@
         if (resume > 0 && video.readyState >= 1) {
           const at = resume < duration() - 0.5 ? resume : 0;
           resume = 0;
-          if(!staged||Math.abs(at-video.currentTime)>1.1)video.currentTime=at;
+          // Protect the saved checkpoint until the decoder lands, just as
+          // for a manual jump. A stale zero must not restart the next copy.
+          if((!staged||Math.abs(at-video.currentTime)>1.1)&&!positionMedia(at,at>0&&!keepPaused))return;
           lastTime=at;
         }
         syncTimeline();
@@ -2105,7 +2146,7 @@
       on('canplay', mediaReady);
       on('pause', () => {
         seekSince=null;
-        explicitSeek=null;
+        settleSeek(media);
         if(!media.ended&&media.currentTime<media.duration){suspendPrefetch();stopAdvance()}
         attempt.pause();
         report(true);
@@ -2122,7 +2163,7 @@
         lastTime=media.currentTime;
         if(advancing&&!document.hidden){
           if(lastLanding!==null&&Math.abs(media.currentTime-lastLanding)>.5)lastLanding=null;
-          if(explicitSeek&&media.currentTime>explicitSeek.target+.05)explicitSeek=null;
+          settleSeek(media);
           if(!started||waiting)playing();
           else attempt.play();
           if(!offline&&video===media)attempt.observe?.(media,speed,currentKey);
@@ -2157,7 +2198,7 @@
         clearTimeout(slowSeekTimer);
         seekSince=null;
         stalledAt=lastTime=media.currentTime;
-        if(explicitSeek&&!media.seeking&&Math.abs(media.currentTime-explicitSeek.target)<.25)explicitSeek=null;
+        settleSeek(media);
         const usable=media.readyState>=3&&(offline||metrics.ahead(media)>.1);
         if(started&&!media.paused&&usable)attempt.play();
         // A quick seek can publish its new frame before its range. Keep a
@@ -2411,7 +2452,7 @@
       const part = clamp((event.clientX - rect.left - thumb/2) / span);
       const position=part*duration();
       destination.textContent=time(position);
-      const offset=Math.round(position-(dragging ? dragOrigin : video.currentTime));
+      const offset=Math.round(position-(dragging ? dragOrigin : displayedTime()));
       distance.textContent=offset ? (offset>0?'+':'−')+time(Math.abs(offset)) : '';
       const x=part*span+thumb/2;
       const limit=mini()?Math.min(72,rect.width/2):72;
@@ -2421,12 +2462,12 @@
 
     function commitPosition(){
       const target=Number(progress.value);
-      if(video&&Math.abs(target-video.currentTime)>.001)seek(target,true);
+      if(video&&Math.abs(target-displayedTime())>.001)seek(target,true);
     }
     watch(progress, 'pointermove', showPosition);
     watch(progress, 'pointerdown', e => {
       clearJump();
-      dragOrigin=video?.currentTime || 0;
+      dragOrigin=displayedTime();
       dragging = true;
       track.classList.add('np-dragging');
       showPosition(e);
@@ -2460,6 +2501,11 @@
       showUI();
     });
     watch(level, 'input', () => setVolume(Number(level.value)));
+    // Touch has no hover. Keep the controls visible between touch-down
+    // and click, even if the idle timer would otherwise hide the target.
+    watch(player,'pointerdown',event=>{
+      if(event.target.closest?.('button,input'))showUI();
+    });
     watch(player, 'pointermove', showUI);
     watch(player, 'focusin', showUI);
     watch(player, 'focusout', showUI);

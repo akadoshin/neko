@@ -122,6 +122,10 @@ enum Checks {
         b.handle("persist",value:#"{"remember":true,"history":[{"seconds":350}],"saved":[]}"#)
         b.handle("screen",value:"player")
         b.handle("pulse",value:episode)
+        var seeking=episode
+        seeking["seconds"]=900
+        seeking["seeking"]=true
+        b.handle("pulse",value:seeking)
         b.setSleep(15)
         var reset = false
         b.onDuo = { action,_ in if action == "reset" {reset=true} }
@@ -135,7 +139,7 @@ enum Checks {
         check(hints.count==1 && hints[0].count==6 && hints[0]["profileId"] as? String==profile &&
               hints[0]["slug"] as? String=="public-show" && hints[0]["seconds"] as? Int==356 &&
               hints[0]["duration"] as? Int==1461 && hints[0]["source"] as? String=="jk" &&
-              hints[0]["number"] as? String=="7","One profile-bound offer with latest position and no raw media data")
+              hints[0]["number"] as? String=="7","In-flight seek only offers the last settled position of the same public episode")
         b.webViewWebContentProcessDidTerminate(b.view)
         try await settle()
         check(!b.ready && b.error != nil,"Rapid second loss requires explicit retry")
@@ -145,13 +149,23 @@ enum Checks {
         check(retry as? Int==0,"A manual retry never replays an old recovery offer")
         b.handle("screen",value:"player")
         b.handle("pulse",value:episode)
-        var hidden=episode
+        var hidden=seeking
         hidden["privateVideo"]=true
         b.handle("pulse",value:hidden)
         b.webViewWebContentProcessDidTerminate(b.view)
         try await awaitReady()
         let count = try await script("return recovered.length")
         check(count as? Int==0,"A private pulse clears the previous public offer")
+        b.start(force:true)
+        try await awaitReady()
+        b.handle("screen",value:"player")
+        b.handle("pulse",value:episode)
+        seeking["number"]="8"
+        b.handle("pulse",value:seeking)
+        b.webViewWebContentProcessDidTerminate(b.view)
+        try await awaitReady()
+        let changed = try await script("return recovered.length")
+        check(changed as? Int==0,"A different episode cannot inherit a pending seek checkpoint")
     }
     static func main(){
         let app=NSApplication.shared
