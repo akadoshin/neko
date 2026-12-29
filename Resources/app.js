@@ -1879,12 +1879,6 @@
     signature='';lastPlan=null
     const rows=el('div','rows')
     rows.append(el('div','resumeZone'))
-    if(premieres){
-      const zone=el('section','nprem-zone')
-      zone.hidden=true
-      rows.append(zone)
-      queueMicrotask(()=>premieres.render())
-    }
     tasks?.refresh(data.latest)
     globalThis.nekoTogether?.home(rows)
     if(data.latest.length)rows.append(rail(data.latest.some(standalone)?uiText('Últimos estrenos'):uiText('Últimos episodios'),data.latest))
@@ -1908,6 +1902,7 @@
     })
     page.addEventListener('wheel',e=>{if(e.target.closest('.billboard,.nh-shelf'))page.dataset.interacted='1'},{passive:true})
     main.replaceChildren(page)
+    premieres?.render()
     reloadHomeRows()
     refreshPersonal()
     if(studio?.radar.fetchedAt)updateRadar()

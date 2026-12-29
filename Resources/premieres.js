@@ -121,8 +121,9 @@
       render()
     }
     function render(){
-      const zone=document.querySelector('.nprem-zone')
-      if(!zone)return
+      const anchor=document.querySelector('.homepage .resumeZone')
+      if(!anchor)return
+      const zone=anchor.parentElement.querySelector('.nprem-zone')||el('section','nprem-zone')
       const active=document.activeElement
       const focus=zone.contains(active)?active.closest('article')?.dataset.key:null
       const scroll=zone.querySelector('.nprem-strip')?.scrollLeft||0
@@ -130,9 +131,9 @@
       const ready=r=>receipts[key(r)]||0
       const entries=queue().filter(r=>!ready(r)||ready(r)>now-day*7&&!state.history.some(h=>key(h)===key(r)&&+h.number>=1))
         .sort((a,b)=>ready(b)-ready(a)||schedule(a)-schedule(b))
-      zone.hidden=!entries.length
+      if(!entries.length){zone.remove();return}
+      if(!zone.isConnected)anchor.after(zone)
       zone.replaceChildren()
-      if(!entries.length)return
       const head=el('div','rail-head')
       const title=el('h2','',tr('Mis próximos estrenos','My upcoming premieres'))
       title.prepend(icon('year',22))
