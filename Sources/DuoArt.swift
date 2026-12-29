@@ -150,6 +150,303 @@ struct DuoArt:View {
     }
 }
 
+// Both native room panels use the same choices. Never attach playback
+// commands to presentation or dismissal of the confirmation.
+struct DuoBreakControl:View {
+    @ObservedObject var room:DuoRoom
+    @State private var confirming=false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var returning:Bool {room.myBreak != nil}
+    private var label:String {NekoLanguage.text(returning ? "I'm back!":"Be right back")}
+    private var accent:Color {returning ? Color(red:0.41,green:0.94,blue:0.78):Color(red:1,green:0.85,blue:0.43)}
+    var body:some View {
+        if let scope=room.breakScope {
+            Button {confirming=true} label:{
+                Label(label,systemImage:returning ? "hand.wave.fill":"cup.and.saucer.fill")
+                    .fontWeight(.semibold).foregroundStyle(returning ? accent:Color.primary)
+                    .contentTransition(.symbolEffect(.replace))
+                    #if os(iOS)
+                    .labelStyle(.iconOnly).font(.title3).frame(width:44,height:44)
+                    #else
+                    .frame(minHeight:28)
+                    #endif
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .help(returning ? label:NekoLanguage.text("Tell your partner you’re stepping away"))
+                .accessibilityLabel(label)
+                .accessibilityIdentifier("neko.room.break")
+                .onChange(of:scope){_,_ in confirming=false}
+                .onChange(of:room.myBreak){_,_ in confirming=false}
+                #if os(iOS)
+                .sheet(isPresented:$confirming){
+                    ScrollView { choices.padding(.top,7) }
+                        .presentationDragIndicator(.visible)
+                        .presentationDetents(typeSize.isAccessibilitySize ? [.large]:[.height(308),.large])
+                        .presentationBackground(Color(red:0.10,green:0.09,blue:0.14))
+                        .preferredColorScheme(.dark)
+                }
+                #else
+                .popover(isPresented:$confirming){
+                    choices.frame(width:308).fixedSize(horizontal:false,vertical:true)
+                        .background(Color(red:0.10,green:0.09,blue:0.14))
+                        .preferredColorScheme(.dark)
+                }
+                #endif
+        }
+    }
+    private var hint:String {
+        if !returning {
+            return NekoLanguage.text(room.canPauseForBreak ? "Your partner will see that you’ll be right back." :
+                "The video is already paused. You can still let your partner know.")
+        }
+        if room.canResumeBreak {return NekoLanguage.text("Tell your partner you’re back and pick up where you paused.")}
+        if room.paused && room.partnerAway {return NekoLanguage.text("Your partner is away too. The video will stay paused.")}
+        return NekoLanguage.text("We’ll let your partner know. Playback won’t change.")
+    }
+    private var choices:some View {
+        let transport=returning ? room.canResumeBreak:room.canPauseForBreak
+        return VStack(spacing:10){
+            HStack(alignment:.center,spacing:13) {
+                DuoArt(reaction:returning ? .hug:.sleepy)
+                    .frame(width:55,height:55).rotationEffect(.degrees(-8))
+                    .overlay(alignment:.bottomTrailing){
+                        Image(systemName:returning ? "sparkles":"cup.and.saucer.fill")
+                            .font(.system(size:16,weight:.bold)).foregroundStyle(accent)
+                            .padding(3).background(Color.black,in:Circle()).offset(x:3,y:3)
+                    }.accessibilityHidden(true)
+                VStack(alignment:.leading,spacing:4){
+                    let title=returning ? "You’re back!" : (transport ? "Pause the video?":"Be right back")
+                    Text(NekoLanguage.text(title)).font(.headline.bold()).accessibilityAddTraits(.isHeader)
+                    Text(hint).foregroundStyle(.white.opacity(0.82)).font(.callout)
+                }.frame(maxWidth:.infinity,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+            }.padding(.bottom,4)
+            if transport {
+                choice(returning ? "Resume together":"Pause and notify",icon:returning ? "play.fill":"pause.fill",transport:true,primary:true)
+            }
+            choice(!returning && transport ? "Keep playing":"Just let them know",icon:!returning && transport ? "play.fill":"paperplane.fill",transport:false,primary:!transport)
+            Button {confirming=false} label:{
+                Text(NekoLanguage.text("Cancel")).font(.callout.weight(.semibold)).foregroundStyle(.white.opacity(0.86))
+                    .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+        }.padding(17).foregroundStyle(.white)
+            .animation(reduce ? nil:.easeOut(duration:0.16),value:transport)
+    }
+    private func choice(_ title:String,icon:String,transport:Bool,primary:Bool)->some View {
+        let scope=room.breakScope,breakID=room.myBreak
+        return Button {
+            confirming=false
+            guard let scope,scope==room.breakScope,breakID==room.myBreak else{return}
+            if breakID != nil {room.returnFromBreak(resume:transport)}
+            else {room.takeBreak(pause:transport)}
+        } label:{
+            HStack(spacing:12){
+                Image(systemName:icon).frame(width:20)
+                Text(NekoLanguage.text(title)).fixedSize(horizontal:false,vertical:true)
+                Spacer(minLength:0)
+            }
+            .font(.body.weight(.bold)).padding(.horizontal,14).padding(.vertical,4)
+            .frame(maxWidth:.infinity,minHeight:46)
+            .foregroundStyle(primary ? Color(red:0.10,green:0.08,blue:0.14):.white)
+            .background(primary ? accent:Color.white.opacity(0.09),
+                        in:UnevenRoundedRectangle(topLeadingRadius:8,bottomLeadingRadius:8,bottomTrailingRadius:19,topTrailingRadius:8))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityIdentifier(transport ? "neko.room.break.playback":"neko.room.break.notify")
+    }
+}
+
+enum DuoQuickPhrase:String,CaseIterable {
+    case wow="Did you see that?",laugh="I can’t stop laughing!",heart="I love watching this with you"
+    case hug="One more episode?",sleepy="Call it a night?"
+    var text:String {NekoLanguage.text(rawValue)}
+    var sticker:DuoReaction {
+        switch self {
+        case .wow:return .wow
+        case .laugh:return .laugh
+        case .heart:return .heart
+        case .hug:return .hug
+        case .sleepy:return .sleepy
+        }
+    }
+    func inserting(into draft:String)->String? {
+        let trimmed=draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        let result=trimmed.isEmpty ? text:trimmed+" "+text
+        return result.unicodeScalars.count<=240 ? result:nil
+    }
+}
+
+// The picker can edit the draft only. No transport or send callbacks are
+// passed in, and a too-long phrase never replaces or truncates existing text.
+struct DuoQuickPhrases:View {
+    @Binding var draft:String
+    let focus:(Bool)->Void
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var showing=false
+    @State private var inserted=false
+    private var title:String {NekoLanguage.text("Quick phrases")}
+    private var background:Color {Color(red:0.10,green:0.09,blue:0.14)}
+    private var accent:Color {Color(red:1,green:0.85,blue:0.43)}
+    private var full:Bool {DuoQuickPhrase.allCases.contains{$0.inserting(into:draft)==nil}}
+    var body:some View {
+        Button {
+            focus(false)
+            inserted=false
+            showing=true
+        } label:{
+            Image(systemName:"bolt.fill").font(.system(size:17,weight:.bold)).foregroundStyle(accent)
+                #if os(iOS)
+                .frame(width:44,height:46)
+                #else
+                .frame(width:36,height:38)
+                #endif
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title).help(title)
+            .accessibilityHint(NekoLanguage.text("Add one to your draft, then edit or send."))
+            .accessibilityIdentifier("neko.room.phrases")
+            #if os(iOS)
+            .sheet(isPresented:$showing,onDismiss:finish) {
+                ScrollView {picker.padding(.top,5)}
+                    .presentationDetents(size.isAccessibilitySize ? [.large]:[.height(388),.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(background).preferredColorScheme(.dark)
+            }
+            #else
+            .popover(isPresented:$showing) {
+                picker.frame(width:289).fixedSize(horizontal:false,vertical:true)
+                    .background(background).preferredColorScheme(.dark)
+            }
+            .onChange(of:showing){_,value in if !value {finish()}}
+            #endif
+    }
+    private func finish(){
+        if inserted {inserted=false;focus(true)}
+    }
+    private var picker:some View {
+        VStack(alignment:.leading,spacing:4) {
+            HStack(spacing:5){
+                Label(title,systemImage:"bolt.fill").font(.headline.bold()).foregroundStyle(accent)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength:0)
+                Button {showing=false} label:{
+                    Image(systemName:"xmark").font(.callout.weight(.bold)).frame(width:44,height:44)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(NekoLanguage.text("Cancel")).keyboardShortcut(.cancelAction)
+            }
+            Text(NekoLanguage.text(full ? "Some phrases won’t fit. Shorten your draft first.":"Add one to your draft, then edit or send."))
+                .font(.callout).fixedSize(horizontal:false,vertical:true)
+                .foregroundStyle(full ? accent:Color.white.opacity(0.82)).padding(.bottom,6)
+            ForEach(DuoQuickPhrase.allCases,id:\.self){phrase in
+                let fits=phrase.inserting(into:draft) != nil
+                Button {
+                    guard let value=phrase.inserting(into:draft) else{return}
+                    draft=value
+                    inserted=true
+                    showing=false
+                } label:{
+                    HStack(spacing:10) {
+                        DuoArt(reaction:phrase.sticker).frame(width:32,height:32)
+                        Text(phrase.text).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal:false,vertical:true)
+                    }.padding(.vertical,4).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(!fits)
+            }
+        }.foregroundStyle(.white).padding(.horizontal,16).padding(.top,8).padding(.bottom,14)
+    }
+}
+
+struct DuoMessageField<Content:View>:View {
+    @Binding var draft:String
+    let active:Bool
+    let focus:(Bool)->Void
+    @ViewBuilder let field:()->Content
+    var body:some View {
+        HStack(spacing:2){
+            DuoQuickPhrases(draft:$draft,focus:focus)
+            field().textFieldStyle(.plain).frame(maxWidth:.infinity)
+            if draft.unicodeScalars.count>=200 {
+                Text(String(max(0,240-draft.unicodeScalars.count))).font(.caption.monospacedDigit())
+                    .foregroundStyle(draft.unicodeScalars.count>=240 ? .yellow:.white.opacity(0.75))
+                    .accessibilityHidden(true)
+            }
+        }.padding(.trailing,9)
+            .background(.white.opacity(active ? 0.09:0.055))
+            .overlay(alignment:.bottom) {
+                Rectangle().fill(active ? Color.mint:.white.opacity(0.22)).frame(height:active ? 2:1)
+            }
+    }
+}
+
+private struct DuoQuoteLine:View {
+    let note:DuoNote
+    var body:some View {
+        HStack(spacing:5){
+            Image(systemName:"arrowshape.turn.up.left.fill").font(.caption2).foregroundStyle(.mint)
+            Text(NekoLanguage.text(note.mine ? "You":"Your partner")).fontWeight(.bold).foregroundStyle(.mint)
+            Text(verbatim:note.text).lineLimit(1).truncationMode(.tail).foregroundStyle(Color.white.opacity(0.83))
+        }.font(.caption).accessibilityElement(children:.combine)
+    }
+}
+
+struct DuoDraftQuote:View {
+    @ObservedObject var room:DuoRoom
+    var body:some View {
+        if let note=room.original(room.replyingTo){
+            HStack {
+                DuoQuoteLine(note:note)
+                Spacer(minLength:0)
+                Button(action:room.cancelReply){
+                    Image(systemName:"xmark").font(.callout.weight(.bold))
+                        #if os(iOS)
+                        .frame(width:44,height:44)
+                        #else
+                        .frame(width:30,height:30)
+                        #endif
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(NekoLanguage.text("Cancel reply"))
+            }.padding(.leading,9).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
+        }
+    }
+}
+
+struct DuoMessageText:View {
+    @ObservedObject var room:DuoRoom
+    let note:DuoNote
+    let jump:(UUID)->Void
+    var body:some View {
+        VStack(alignment:.leading,spacing:5) {
+            if let id=note.replyTo {
+                if let source=room.original(id){
+                    Button {jump(id)} label:{
+                        DuoQuoteLine(note:source).padding(.vertical,6).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityHint(NekoLanguage.text("Show original message"))
+                } else {
+                    Text(NekoLanguage.text("Original message unavailable")).font(.caption).italic().foregroundStyle(.secondary)
+                }
+            }
+            content
+        }
+        .contextMenu {
+            if room.supportsReplies && note.addressable {
+                Button(NekoLanguage.text("Reply"),systemImage:"arrowshape.turn.up.left"){room.beginReply(to:note)}
+            }
+        }
+    }
+    private var content:some View {
+        HStack(spacing:6){
+            if let r=note.reaction {DuoArt(reaction:r).frame(width:29,height:29)}
+            if let notice=note.notice {
+                DuoArt(reaction:notice == .back ? .hug:.sleepy).frame(width:28,height:28)
+                Text(verbatim:note.text).fontWeight(.semibold).fixedSize(horizontal:false,vertical:true)
+                    .foregroundStyle(notice == .back ? Color.mint:Color(red:1,green:0.85,blue:0.43))
+            } else {
+                Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+            }
+        }
+    }
+}
+
 struct DuoStickerButton:View {
     @ObservedObject var room:DuoRoom
     var reaction:DuoReaction
@@ -170,6 +467,100 @@ struct DuoStickerButton:View {
                 .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(reaction.label).help(reaction.label)
         .onHover { h in withAnimation(reduce ? nil:.easeOut(duration:0.16)){hover=h} }
+    }
+}
+
+struct DuoNoteReactions:View {
+    @ObservedObject var room:DuoRoom
+    let note:DuoNote
+    @State private var choosing=false
+    @State private var hovering=false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    #if os(iOS)
+    private let size:CGFloat=44
+    #else
+    private let size:CGFloat=30
+    #endif
+    private var label:String {
+        NekoLanguage.isEnglish ? "React or reply to message":"Reaccionar o responder al mensaje"
+    }
+    private var summary:String {
+        let mine=note.mineReply.map{NekoLanguage.text("You")+" · "+$0.label}
+        let peer=note.peerReply.map{NekoLanguage.text("Your partner")+" · "+$0.label}
+        return [mine,peer].compactMap{$0}.joined(separator:", ")
+    }
+    var body:some View {
+        if room.supportsReplies && note.addressable {
+            Button {choosing.toggle()} label:{
+                ZStack {
+                    if note.mineReply==nil && note.peerReply==nil {
+                        Image(systemName:"face.smiling").font(.system(size:16,weight:.medium))
+                            .overlay(alignment:.topTrailing){
+                                Image(systemName:"plus.circle.fill").font(.system(size:10,weight:.bold))
+                                    .symbolRenderingMode(.palette).foregroundStyle(.black,.white).offset(x:5,y:-3)
+                            }.opacity(choosing || hovering ? 1:0.7)
+                    }
+                    if let peer=note.peerReply {
+                        DuoArt(reaction:peer).frame(width:23,height:23)
+                            .offset(x:note.mineReply==nil ? 0:-5,y:note.mineReply==nil ? 0:-5)
+                    }
+                    if let mine=note.mineReply {
+                        DuoArt(reaction:mine).frame(width:23,height:23)
+                            .background(Color.mint.opacity(0.24),in:Circle())
+                            .offset(x:note.peerReply==nil ? 0:5,y:note.peerReply==nil ? 0:5)
+                    }
+                }.scaleEffect(hovering && !reduce ? 1.08:1)
+                    .animation(reduce ? nil:.snappy(duration:0.22),value:note.peerReply)
+                    .animation(reduce ? nil:.snappy(duration:0.22),value:note.mineReply)
+                    .frame(width:size,height:size).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel(label).accessibilityValue(summary)
+                .help(summary.isEmpty ? label:summary)
+                .onHover {hovering=$0}
+                .popover(isPresented:$choosing) {
+                    picker.presentationCompactAdaptation(.popover)
+                }
+        }
+    }
+    private var picker:some View {
+        VStack(spacing:6){
+            LazyVGrid(columns:Array(repeating:GridItem(.fixed(44),spacing:4),count:4),spacing:4){
+                ForEach(DuoReaction.allCases,id:\.self){reaction in
+                    let selected=note.mineReply==reaction
+                    let action=selected ? (NekoLanguage.isEnglish ? "Remove ":"Quitar ")+reaction.label:reaction.label
+                    Button {
+                        choosing=false
+                        room.react(reaction,to:note)
+                    } label:{
+                        DuoArt(reaction:reaction).frame(width:34,height:34)
+                            .frame(width:44,height:44)
+                            .background(selected ? Color.mint.opacity(0.2):.clear,in:RoundedRectangle(cornerRadius:10))
+                            .overlay(alignment:.bottomTrailing){
+                                if selected {
+                                    Image(systemName:"checkmark.circle.fill").symbolRenderingMode(.palette)
+                                        .font(.system(size:13,weight:.bold)).foregroundStyle(.black,.mint)
+                                }
+                            }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(action).help(action)
+                }
+            }
+            Button {
+                choosing=false
+                room.beginReply(to:note)
+            } label:{
+                Label(NekoLanguage.text("Reply"),systemImage:"arrowshape.turn.up.left")
+                    .font(.callout.bold()).frame(maxWidth:.infinity,minHeight:size).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(.mint)
+            if let mine=note.mineReply {
+                Button {
+                    choosing=false
+                    room.react(mine,to:note)
+                } label:{
+                    Label(NekoLanguage.isEnglish ? "Remove reaction":"Quitar reacción",systemImage:"minus.circle")
+                        .font(.callout).frame(maxWidth:.infinity,minHeight:size).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }.frame(width:188).padding(12)
     }
 }
 
@@ -207,6 +598,36 @@ struct DuoInvitationExpiry:View {
         .font(.footnote.weight(.medium))
         #endif
         .accessibilityElement(children:.combine)
+    }
+}
+
+// Only the compact remote recedes. A pause, unread activity or an
+// accessibility preference brings back full contrast immediately.
+struct DuoDockVisibility:ViewModifier {
+    let eligible:Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityVoiceOverEnabled) private var spoken
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hover=false
+    @State private var idle=false
+    @State private var interaction=0
+    private var canDim:Bool {eligible && !hover && !solid && !spoken && contrast == .standard}
+    func body(content:Content)->some View {
+        let dimmed=canDim && idle
+        content
+            .opacity(dimmed ? 0.57:1)
+            .animation(still ? nil:.easeOut(duration:dimmed ? 0.6:0.12),value:dimmed)
+            .onHover {hover=$0}
+            #if os(iOS)
+            .simultaneousGesture(TapGesture().onEnded {interaction &+= 1})
+            #endif
+            .task(id:canDim ? interaction:nil) {
+                idle=false
+                guard canDim else{return}
+                do {try await Task.sleep(for:.milliseconds(3500))}catch{return}
+                idle=true
+            }
     }
 }
 

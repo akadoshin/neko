@@ -9,7 +9,7 @@
 <meta name="description" content="Busca anime con Mika, descarga episodios y mira en sincronía con amigos. Neko es una app gratuita y de código abierto para Mac y iPhone." data-en-content="Find anime with Mika, download episodes and watch in sync with friends. Neko is a free, open source app for Mac and iPhone.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Neko · Anime para Mac y iPhone" data-en-content="Neko · Anime for Mac and iPhone">
-<meta property="og:description" content="Descubre tu próxima serie con Mika, comparte listas y mira cada episodio en sincronía con amigos." data-en-content="Find your next series with Mika, share watchlists and watch each episode in sync with friends.">
+<meta property="og:description" content="Elijan anime con Flechazo, reaccionen en el chat y vean juntos en Mac, iPhone o en la tele." data-en-content="Pick a show with Sparks, react in chat and watch together on Mac, iPhone or TV.">
 <meta property="og:image" content="assets/share/home-es.jpg" data-en-content="assets/share/home-en.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -129,7 +129,7 @@
   <a class="continue" href="#funciones" aria-label="Explorar funciones" data-en-label="Explore features"><i data-icon="down"></i></a>
 </section>
 <section class="features" id="funciones" aria-label="Funciones destacadas" data-en-label="Featured tools">
-  <div class="strip wrap"><a href="#mika" data-en="Meet Mika">Conoce a Mika</a><i data-icon="mascot"></i><a href="#juntos" data-en="Watch together">Ver juntos</a><i data-icon="mascot"></i><a href="#galeria" data-show="4" data-en="Watch offline">Sin conexión</a><i data-icon="mascot"></i><a href="#galeria" data-show="5" data-en="On the big screen">En pantalla grande</a></div>
+  <div class="strip wrap"><a href="#mika" data-en="Meet Mika">Conoce a Mika</a><i data-icon="mascot"></i><a href="#juntos" data-en="Watch together">Ver juntos</a><i data-icon="mascot"></i><a href="#galeria" data-show="4" data-en="Watch offline">Sin conexión</a><i data-icon="mascot"></i><a href="#pantallas" data-en="On the big screen">En pantalla grande</a></div>
 </section>
 <section id="galeria" class="gallery wrap">
   <div class="gallery-copy">
@@ -258,8 +258,8 @@
   <div class="wrap">
     <div class="concert">
       <p class="eyebrow"><span data-en="Watch together">Ver juntos</span></p><h2><span data-en="Ready to">¿Le damos</span><br><span data-en="press play?">al play?</span></h2>
-      <p data-en="Pick a show from your shared list and invite up to three friends. Watch in sync from miles apart or share a screen and use your phone as the remote.">Elige una serie de tu lista compartida e invita hasta a tres amigos. Vean el episodio en sincronía a distancia o compartan pantalla y usen el celular como control.</p>
-      <a class="button paper" href="#galeria" data-show="3" data-en="See the room"><i data-icon="duo"></i>Ver la sala</a>
+      <p data-en="See who’s online and try Sparks. Swipe through shows until you both pick the same one. Invite up to three friends to watch in sync, even from different cities.">Mira quién está en línea y prueba Flechazo. Deslicen las portadas hasta coincidir en una serie. Invita hasta a tres amigos para verla en sincronía, aunque estén en ciudades distintas.</p>
+      <a class="button paper" href="#galeria" data-show="3" data-en="See the room chat"><i data-icon="duo"></i>Ver el chat de la sala</a>
     </div>
     <div class="sticker-stage">
       <div id="burst">
@@ -269,6 +269,21 @@
       </div>
       <p id="try" data-en="Try a reaction">Prueba una reacción</p>
       <div class="emotes" role="group" aria-labelledby="try"><button type="button" aria-label="Me encanta" data-sticker="heart" data-en-label="Love it"><img src="assets/duo-heart.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Qué risa" data-sticker="laugh" data-en-label="That’s hilarious"><img src="assets/duo-laugh.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Increíble" data-sticker="wow" data-en-label="Wow"><img src="assets/duo-wow.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Estoy llorando" data-sticker="cry" data-en-label="I’m crying"><img src="assets/duo-cry.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Un abrazo" data-sticker="hug" data-en-label="Sending a hug"><img src="assets/duo-hug.svg" width="80" height="80" loading="lazy" alt=""></button><button type="button" aria-label="Épico" data-sticker="fire" data-en-label="Epic"><img src="assets/duo-fire.svg" width="80" height="80" loading="lazy" alt=""></button></div>
+    </div>
+    <div class="intermission" aria-labelledby="break-heading" role="group">
+      <div class="break-art" aria-hidden="true">
+        <img src="assets/tea.svg" width="240" height="120" loading="lazy" alt="">
+        <img src="assets/wave.svg" width="240" height="120" loading="lazy" alt="" hidden>
+      </div>
+      <div class="break-scene" aria-live="polite" aria-atomic="true">
+        <h3 id="break-heading" data-en="Tea break?">¿Pausa para el té?</h3>
+        <p data-en="Try “Be right back”. Let the room know and decide whether to pause the video.">Prueba «Ya vuelvo». Avisa en el chat y decide si pausar el vídeo para todos.</p>
+      </div>
+      <div class="break-choices" hidden>
+        <button type="button"><i data-icon="pause"></i><span></span></button>
+        <button type="button"><i data-icon="play"></i><span></span></button>
+      </div>
+      <p class="sleep-note"><img src="assets/duo-sleepy.svg" width="38" height="38" loading="lazy" alt=""><span data-en="Still awake? Choose a check-in interval from 15 to 90 minutes. If you don’t answer within a minute, Neko asks the room to pause.">¿Sigues despierto? Elige un intervalo de 15 a 90 minutos para los avisos. Si no respondes en un minuto, Neko pide una pausa en la sala.</span></p>
     </div>
   </div>
 </section>
@@ -288,8 +303,8 @@
       <div class="handoff-text" aria-live="polite">
         <div id="scene-tv">
           <h3 data-en="The episode goes on the TV. Your desktop stays private.">El episodio en la tele. Tu escritorio en privado.</h3>
-          <p data-en="On Mac, press ⇧⌘T and choose a DLNA TV on your Wi-Fi. Open Watch together from the remote to invite someone or use your phone as a controller. Keep Neko open on your Mac.">En Mac, pulsa ⇧⌘T y elige una TV DLNA de tu wifi. Abre Ver juntos desde el mando para invitar a alguien o usar tu móvil como control. Mantén Neko abierto en el Mac.</p>
-          <small data-en="Some videos need conversion. Start time depends on the source and your Mac.">Algunos vídeos necesitan conversión. El tiempo de inicio depende de la fuente y de tu Mac.</small>
+          <p data-en="On Mac, press ⇧⌘T and pick a compatible TV on your Wi-Fi. Open Neko with the same synced profile on iPhone or another Mac to control playback.">En el Mac, pulsa ⇧⌘T y elige una TV compatible de tu wifi. Abre Neko con el mismo perfil sincronizado en el iPhone o en otro Mac para controlar la reproducción.</p>
+          <small data-en="Want to pass the remote? Show the temporary QR code and approve the guest on your Mac. Keep that Mac awake and online.">¿Quieres pasar el mando? Muestra el QR temporal y aprueba al invitado desde el Mac. Déjalo encendido y conectado.</small>
         </div>
         <div id="scene-mac" hidden>
           <h3 data-en="A remote that fits on your desktop">Un mando en tu escritorio</h3>
@@ -323,6 +338,16 @@
         <div class="room-live"><img src="assets/mark.svg" alt="" width="29" height="29" loading="lazy"><div><span data-en="Episode 4">Episodio 4</span><b></b></div><i></i></div>
       </div>
     </div>
+  </div>
+</section>
+<section class="pocket-tour" id="bolsillo" aria-labelledby="pocket-title">
+  <div class="wrap">
+    <img src="assets/pocket.svg" alt="" width="120" height="120" loading="lazy">
+    <div>
+      <h2 id="pocket-title" data-en="Neko Pocket">Bolsillo de Neko</h2>
+      <p data-en="How much is that ramen? Convert yen to your currency, look up Japanese phrases or plan when your marathon ends. Open playback settings or press B on Mac.">¿Cuánto cuesta ese ramen? Convierte yenes a tu moneda, consulta expresiones japonesas o calcula cuándo termina tu maratón. Abre los ajustes del reproductor o pulsa B en Mac.</p>
+    </div>
+    <a class="button" href="#galeria" data-show="5" data-en="See all six tools">Ver las seis herramientas<i data-icon="right"></i></a>
   </div>
 </section>
 <section class="downloads" id="descargas">

@@ -102,6 +102,21 @@
     a[6]=a[6]&15|64;a[8]=a[8]&63|128
     return [...a].map((v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('')
   }
+  // Use the same continuity rules for progress and personal viewing time.
+  // Only progress credits media seconds. Reminders use elapsed wall time.
+  function movement(last,sample,now,seconds=sample.seconds){
+    const point={wall:now,tv:sample.tv===true,seconds,speed:sample.speed,
+      paused:sample.paused||sample.mode==='ended',waiting:sample.waiting}
+    if(!last||last.paused||last.waiting)return {point,elapsed:0}
+    const elapsed=(now-last.wall)/1000,distance=seconds-last.seconds
+    const speed=Number.isFinite(last.speed)&&last.speed>0&&last.speed<=4?last.speed:1
+    // Some receivers report the same whole second on consecutive heartbeats.
+    const tv=point.tv&&last.tv
+    if(tv&&distance===0&&elapsed>=0&&elapsed<2.7&&!point.paused&&!point.waiting)point.wall=last.wall
+    const margin=tv&&distance===1&&elapsed>=.25 ? .76:Math.min(.45,elapsed*.75)
+    if(elapsed>0&&elapsed<8&&distance>0&&distance<=elapsed*speed+margin)return {point,elapsed}
+    return {point,elapsed:0,cut:distance!==0||elapsed>=8}
+  }
   function tracker(item,emit){
     const startedAt=Date.now(),recordId=identifier()
     let last=null,intervals=[],sent=null,at=0,duration=0,dirty=false
@@ -120,28 +135,16 @@
       duration=sample.duration
       const seconds=Math.min(sample.seconds,duration)
       const firstResume=at<2&&seconds>=2
-      // Wall time bounds observed movement. Never fill a seek, background
-      // suspension, long decoder stall or a gap while the partner rejoins.
-      let anchor=now
-      if(last&&!last.paused&&!last.waiting){
-        const elapsed=(now-last.wall)/1000
-        const distance=seconds-last.seconds
-        const speed=Number.isFinite(last.speed)&&last.speed>0&&last.speed<=4?last.speed:1
-        // A TV can repeat the same whole second several times. Carry the
-        // interval start across duplicates, never across a pause or a stall.
-        const tv=sample.tv&&last.tv
-        if(tv&&distance===0&&elapsed>=0&&elapsed<2.7&&!sample.paused&&!sample.waiting)anchor=last.wall
-        const margin=tv&&distance===1&&elapsed>=.25 ? .76:Math.min(.45,elapsed*.75)
-        if(elapsed>0&&elapsed<8&&distance>0&&distance<=elapsed*speed+margin){
-          at=seconds
-          intervals=union([...intervals,[last.seconds,at]],duration)
-          dirty=true
-        }else if(distance!==0||elapsed>=8)flush()
-      }
-      last={wall:anchor,tv:sample.tv===true,seconds,speed:sample.speed,paused:sample.paused||sample.mode==='ended',waiting:sample.waiting}
+      const step=movement(last,sample,now,seconds)
+      if(step.elapsed>0){
+        at=seconds
+        intervals=union([...intervals,[last.seconds,at]],duration)
+        dirty=true
+      }else if(step.cut)flush()
+      last=step.point
       if(sent===null||firstResume||now-sent>=15000||last.paused||last.waiting)flush()
     }
     return {pulse,flush,cut,id:recordId}
   }
-  globalThis.NekoSharedProgress={connect,tracker,union,identifier}
+  globalThis.NekoSharedProgress={movement,connect,tracker,union,identifier}
 })()

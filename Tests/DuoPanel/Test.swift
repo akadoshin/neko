@@ -43,10 +43,18 @@ import SwiftUI
         func capture(_ name:String,_ window:DuoWindow,compact:Bool=false) async throws {
             try await settle(350)
             guard let panel=window.panel,let view=panel.contentView else{throw URLError(.cannotCreateFile)}
-            if let handle=descendants(view).first(where:{$0.identifier?.rawValue=="DuoDragHandle"}) {
+            func dragReady()->Bool {
+                view.layoutSubtreeIfNeeded()
+                guard let handle=descendants(view).first(where:{$0.identifier?.rawValue=="DuoDragHandle"}) else{return false}
                 let center=handle.convert(NSPoint(x:handle.bounds.midX,y:handle.bounds.midY),to:view.superview)
-                check(handle.bounds.width>160 && handle.bounds.height>=32 && view.hitTest(center) === handle,"Title receives drag events "+name)
-            } else {check(false,"Drag handle missing")}
+                return handle.bounds.width>160 && handle.bounds.height>=32 && view.hitTest(center) === handle
+            }
+            // SwiftUI reports the content size before AppKit applies it to the floating panel.
+            for _ in 0..<50 {
+                if dragReady() && abs(view.bounds.height-view.fittingSize.height)<2 {break}
+                try await settle(20)
+            }
+            check(dragReady(),"Title receives drag events "+name)
             print(name,view.bounds.size,view.fittingSize)
             if let folder=ProcessInfo.processInfo.environment["NEKO_CAPTURE"],
                let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds) {
@@ -75,6 +83,16 @@ import SwiftUI
         for sym in ["arrow.down.right.and.arrow.up.left","arrow.up.and.down.and.arrow.left.and.right","bubble.left.and.bubble.right.fill","person.2.fill","ticket.fill","playpause.fill","arrow.uturn.backward","cup.and.saucer.fill"] {
             check(NSImage(systemSymbolName:sym,accessibilityDescription:nil) != nil,"Symbol "+sym)
         }
+        let phrases=DuoQuickPhrase.allCases
+        check(phrases.count==5 && Set(phrases.map(\.text)).count==5,"Five distinct quick phrases")
+        for phrase in phrases {
+            let count=phrase.text.unicodeScalars.count
+            let draft=String(repeating:"✨",count:239-count)
+            check(phrase.inserting(into:" \n ")==phrase.text && phrase.inserting(into:"  ✨ ")=="✨ "+phrase.text,
+                  "A quick phrase appends to an editable draft")
+            check(phrase.inserting(into:draft)?.unicodeScalars.count==240 && phrase.inserting(into:draft+"✨")==nil,
+                  "A phrase fits exactly or is refused in full")
+        }
         a.create()
         for _ in 0..<50 where a.invitation.isEmpty {try await settle(60)}
         check(!a.invitation.isEmpty,"Ready invitation code")
@@ -96,12 +114,15 @@ import SwiftUI
         a.propose()
         try await capture("invitacion",other)
         b.input("pulse",info)
+        // Wait for the proposal and its acknowledgement, not a snapshot delay.
+        for _ in 0..<200 where !b.matches || !a.peerLoaded {try await settle(20)}
+        check(b.matches && a.peerLoaded,"Both panels acknowledge the same episode before ready")
         a.setMarathon(true);b.setMarathon(true)
         a.toggleReady()
         b.toggleReady()
         try await capture("cuenta",w)
         // The host starts its clock before the other window receives the message.
-        for _ in 0..<65 where !a.active || !b.active {try await settle(70)}
+        for _ in 0..<115 where !a.active || !b.active {try await settle(70)}
         check(a.active && b.active,"Shared start")
         try await capture("compact",w,compact:true)
         check(w.state.compact && other.state.compact,"Starting playback folds the console")
@@ -118,9 +139,21 @@ import SwiftUI
         other.state.compact=false
         try await capture("chat",w)
         check((w.panel?.frame.height ?? 999)<410,"Chat fits without the full console")
+        if let original=a.messages.first {
+            a.beginReply(to:original)
+            try await capture("reply-draft",w)
+            check(a.replyingTo==original.id,"Reply opens with the selected message")
+            a.chat(NekoLanguage.isEnglish ? "Exactly this moment!":"¡Justo este momento!")
+            try await capture("reply",other)
+            check(b.messages.last?.replyTo==original.id && a.replyingTo==nil,"Quote carried in both chats")
+        }
         w.state.controlsExpanded=true
         try await capture("juntos",w)
         check(!w.state.hasActivity,"Opening chat clears the unread dot")
+        let sentCount=a.messages.count
+        w.state.draft=DuoQuickPhrase.heart.inserting(into:"♥")!
+        try await capture("phrase-draft",w)
+        check(a.messages.count==sentCount,"Picking a phrase never sends automatically")
         w.state.draft="I noticed something…"
         w.state.compact=true
         try await settle()
@@ -138,6 +171,11 @@ import SwiftUI
         a.takeBreak()
         try await capture("pausa",other)
         check(a.paused && b.paused && b.messages.last?.text==NekoLanguage.text("Let's take a break. Be right back."),"Pause and warning received in the other window")
+        check(a.canResumeBreak && b.partnerAway,"Resume only offered to whoever paused")
+        try await capture("return",w)
+        a.returnFromBreak(resume:false)
+        try await settle()
+        check(a.paused && b.paused && !b.partnerAway,"Return can leave both players paused")
         for i in 1...8 {a.chat("Message \(i)")}
         try await settle(450)
         guard let view=w.panel?.contentView,

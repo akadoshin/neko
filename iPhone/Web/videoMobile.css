@@ -228,12 +228,36 @@ body.duo-unread .np-player .np-top .np-settings::after {
 .np-player .np-panel .np-health {grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:3px}
 .np-player .np-panel .np-stat strong {font-size:clamp(18px,5vw,22px);overflow-wrap:anywhere}
 .np-player .np-panel .np-stat {min-width:0}
-.np-player .np-outputs {
+.playerHost .np-player .np-outputs {
   max-width:calc(100% - var(--np-left) - var(--np-right));
   inset:var(--np-headroom) var(--np-right) auto auto;
   max-height:calc(100% - var(--np-headroom) - var(--sab) - 8px);
 }
+.playerHost .np-player:has(.np-outputs[open]) .np-bottom {opacity:0;pointer-events:none}
+.playerHost .np-player .np-outputs button:not(.np-output-close) {min-height:52px}
+.np-player .np-outputs .np-output-copy small {font-size:calc(13px * var(--reading,1))}
 .np-player .np-outputs .np-output-header .np-output-close {min-width:44px;height:44px}
+@media(orientation:portrait) {
+  .playerHost .np-player .np-outputs {
+    inset:auto 0 0;width:min(470px,100%);max-width:100%;margin-inline:auto;
+    border-radius:22px 22px 0 0;max-height:calc(100% - var(--sat) - 16px);
+    padding-bottom:calc(var(--sab) + 10px)
+  }
+  .playerHost .np-player .np-output-header {gap:14px}
+  .playerHost .np-player .np-output-header strong {font-size:clamp(23px,7.4vw,30px)}
+  .playerHost .np-player .np-output-header .np-receiver-art {font-size:clamp(31px,9.6vw,40px)}
+  .playerHost .np-player .np-outputs button:not(.np-output-close) {gap:12px;padding:14px 13px}
+  .playerHost .np-player .np-outputs button strong {font-size:calc(16px * var(--reading,1))}
+  @media(prefers-reduced-motion:no-preference){
+    html:not(.still) .playerHost .np-player .np-outputs[open] {animation-name:np-sheet-in}
+  }
+}
+@media(max-height:380px) {
+  .playerHost .np-player .np-output-header {padding-block:8px;gap:14px}
+  .playerHost .np-player .np-output-header .np-receiver-art {font-size:28px}
+  .playerHost .np-player .np-output-header strong {font-size:23px}
+  .playerHost .np-player .np-outputs button:not(.np-output-close) {padding-block:9px}
+}
 @keyframes np-side-in {from {opacity:0;transform:translateX(14px)}}
 @keyframes np-sheet-in {from {opacity:0;transform:translateY(20px)}}
 @media(min-width:701px) {

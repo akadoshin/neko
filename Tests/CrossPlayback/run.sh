@@ -71,6 +71,9 @@ ffmpeg -nostdin -v error "${input[@]}" -f lavfi -i "anullsrc=r=48000:cl=stereo:d
   -t "$duration" -c:a aac -b:a 96k \
   -c:v libx264 -profile:v main -b:v 650k -minrate 650k -maxrate 650k -bufsize 1300k \
   -x264-params nal-hrd=cbr:force-cfr=1 -preset veryfast -pix_fmt yuv420p -g 24 -movflags +faststart video.mp4
+# Give the next episode a different first frame and URL. Loop the original
+# so even a minimum-length input still satisfies the player's duration guard.
+ffmpeg -nostdin -v error -stream_loop 1 -ss 6 -i video.mp4 -t "$duration" -c copy -movflags +faststart follow.mp4
 cd "$root/../../Deploy"
 WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler dev --local -c api.jsonc --inspector-port 9484 --port "$api" --ip 127.0.0.1 --persist-to "$tmp/db" >"$tmp/worker.log" 2>&1 & worker=$!
 cd ..

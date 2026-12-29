@@ -155,6 +155,14 @@ extension Screen{
         }
         print(String(format:"PASS Released seek, actual presented frames at %.3fs / %.3fs",hostFrame.mediaTime,guestFrame.mediaTime))
         try await measure("post-buffer",scope:scope)
+        try await guest("checkIn")
+        try await until("The iPhone check-in pauses both screens"){x,y in
+            self.room.paused && x.paused && y.paused && self.drift(x,y)<0.4
+        }
+        try await guest("checkInResume")
+        try await until("Both screens resume from the check-in"){x,y in
+            self.room.playingTogether && x.running && y.running && self.drift(x,y)<0.4
+        }
         try await eval("exercise('undoSeek')")
         try await until("Backward seek from Mac"){x,y in
             x.running && y.running && x.seconds>=19 && x.seconds<22 && self.drift(x,y)<0.4
@@ -182,6 +190,28 @@ extension Screen{
               item["slug"] as? String=="local",item["number"] as? String=="3",
               (19...25).contains(at) else{throw Failure("Shared rewind marker did not reach the server")}
         print(String(format:"PASS Pair marker received at %.3fs",at))
+        try await eval("exercise('toggle')")
+        try await until("Resume before the ending"){x,y in self.room.playingTogether && x.running && y.running}
+        try await eval("exercise('ending')")
+        try await until("Both media elements reach the real ending",limit:12){x,y in
+            x.mode=="ended" && y.mode=="ended" && x.paired && y.paired && abs(x.seconds-y.seconds)<0.25
+        }
+        // Click only the host's ordinary next-episode button. A new invite,
+        // proposal from the test driver or start command would mask a bug.
+        try await eval("exercise('follow')")
+        var early=false
+        try await until("Automatic follow on both screens before the first frame advances",limit:14){x,y in
+            for sample in [x,y] where sample.part=="4" && sample.ready {
+                if !sample.paused || sample.seconds>0.1 {early=true}
+            }
+            return [x,y].allSatisfy{$0.part=="4" && $0.ready && $0.follow && $0.holding && !$0.countdown.isEmpty}
+        }
+        try check(!early,"Host waited for the phone before the second episode")
+        try await until("Both players present new frames on the second source"){x,y in
+            self.room.playingTogether && self.drift(x,y)<0.35 &&
+            [x,y].allSatisfy{$0.running && $0.part=="4" && $0.follow && $0.presented>12 && $0.countdown.isEmpty && $0.seconds<4}
+        }
+        try await measure("follow",scope:scope)
         room.leave()
         try await until("Leave releases both players"){x,y in !x.paired && !y.paired}
     }

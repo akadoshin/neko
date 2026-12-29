@@ -23,11 +23,11 @@ import Foundation
     func pulse(_ seconds: Double = 40, duration: Double = 1440, episode: String = "7",
                source: String = "jk", slug: String = "orbita", hidden: Bool = false,
                paused: Bool = true, waiting: Bool = false, speed: Double = 1, next: String = "",
-               seeking: Bool = false, ahead:Double? = nil) {
+               seeking: Bool = false, ahead:Double? = nil, follow:Bool=false) {
         var sample:[String:Any]=[
             "mode": "media", "seconds": seconds, "duration": duration, "paused": paused,
             "waiting": waiting, "seeking": seeking, "speed": speed, "source": source, "slug": slug, "number": episode,
-            "privateVideo": hidden, "title": "Órbita", "label": "Episodio " + episode, "duoNext":next,
+            "privateVideo": hidden, "title": "Órbita", "label": "Episodio " + episode, "duoNext":next,"duoFollow":follow,
             "stream": "https://example.invalid/personal"
         ]
         if let ahead {sample["readyState"]=4;sample["ahead"]=ahead}
@@ -114,11 +114,30 @@ import Foundation
         try await until("Chat and reactions still work over the relay") {
             host.messages.contains{$0.reaction == .heart} && guest.messages.contains{$0.text=="Perfect"}
         }
+        check(a.events("room").last?["follow"] as? Bool==true,"Active host can keep watching together")
+        a.finish("7","")
+        host.input("screen","player")
+        a.pulse(0,episode:"1",slug:"luna",waiting:true,follow:true)
+        check(host.preparing && host.offer==nil,"Changing shows waits for the host buffer")
+        a.pulse(0,episode:"1",slug:"luna",follow:true)
+        try await until("The next show opens without a second invitation") {b.events("open").count==2}
+        check(b.events("open").last?["previous"] as? String=="jk/orbita/7" && host.meReady,
+              "Only a prior shared player may be replaced")
+        guest.input("screen","player")
+        b.pulse(0,episode:"1",slug:"luna",waiting:true)
+        check(!guest.meReady && host.countdown==0 && a.stopped==true,"No solo head start")
+        b.pulse(0,episode:"1",slug:"luna")
+        try await until("New countdown on both players") {host.countdown>0 && guest.countdown>0}
+        check(a.events("room").last?["countdown"] as? Int==3,"Player stage sees the room countdown")
+        try await until("Both start the next series at the same time") {host.active && guest.active}
+        check(abs(a.time-b.time)<1 && a.time<1 && a.stopped==false && b.stopped==false,"Fresh timeline")
         host.withdraw()
-        a.pulse(0,episode:"8")
+        host.input("screen")
+        a.pulse(0,episode:"8",follow:true)
+        check(host.offer==nil,"Withdrawing cancels automatic continuation")
         host.propose()
-        try await until("Second offer needs explicit approval") {guest.offer?.number=="8"}
-        check(b.events("open").count==1 && !guest.meReady && !host.meReady,"Consent covers only one choice")
+        try await until("Manual offer needs explicit approval") {guest.offer?.number=="8"}
+        check(b.events("open").count==2 && !guest.meReady && !host.meReady,"No automatic offer after withdrawal")
         host.input("reset")
         try await until("Profile change disconnects both screens") {guest.phase == .idle}
         check(changes.count==2 && !host.automatic && !guest.automatic,"Published invitation is cleared once")
@@ -204,12 +223,16 @@ import Foundation
         try await until("Room reactions before a proposal remain in chat") {
             host.messages.last?.reaction == .heart && screen.events("reaction").isEmpty
         }
+        let legacy=host.messages.last!
+        host.react(.laugh,to:legacy)
+        check(!host.supportsReplies && !legacy.addressable && host.messages.last?.mineReply==nil,
+              "Legacy peers without message IDs retain chat and cannot send a reply packet")
         let old = propose("7"), current = propose("8")
         try send("reaction","cry",ticket:old)
         try send("reaction","hug")
         try send("chat","Previous episode",ticket:old)
         try await until("Late chat is delivered") {host.messages.last?.text == "Previous episode"}
-        check(screen.events("reaction").isEmpty && host.messages.count == 4 &&
+        check(screen.events("reaction").isEmpty && screen.events("chat").isEmpty && host.messages.count == 4 &&
               host.messages.allSatisfy { $0.ticket == nil && $0.at == nil },
               "Stale and unscoped notes never animate or link into the new episode")
         let burst = DuoReaction.allCases
@@ -238,6 +261,138 @@ import Foundation
         try await until("Animation budget recovers on the same episode") {
             screen.events("reaction").last?["value"] as? String == "hug"
         }
+    }
+
+    static func messageReplies() async throws {
+        let a=Screen(),b=Screen(),host=a.room,guest=b.room
+        defer {host.leave();guest.leave()}
+        a.pulse();b.pulse()
+        host.create()
+        try await until("Message test room opens") {host.phase == .waiting}
+        guest.join(host.invitation)
+        try await until("Two authenticated peers negotiate message reactions") {host.supportsReplies && guest.supportsReplies}
+        host.propose()
+        try await until("Both peers have the same video") {host.peerLoaded && guest.matches}
+        host.toggleReady();guest.toggleReady()
+        try await until("Message test starts after the shared countdown") {host.active && guest.active}
+        host.chat("   Clear\u{202e} text   ")
+        try await until("Only sanitized incoming chat floats on the correct screen") {
+            let event=b.events("chat").last
+            return a.events("chat").isEmpty && event?["text"] as? String=="Clear text" &&
+                event?["identity"] as? String=="jk/orbita/7" && event?["mine"] as? Bool==false &&
+                event?["ticket"] as? String==b.events("room").last?["ticket"] as? String
+        }
+        let sent=host.messages[0],received=guest.messages[0]
+        check(sent.id==received.id && sent.addressable && received.addressable,"The same message ID reaches both devices")
+        guest.react(.hug,to:received)
+        host.react(.heart,to:sent)
+        try await until("Each sender has one independent reaction on the same message") {
+            host.messages[0].peerReply == .hug && guest.messages[0].mineReply == .hug &&
+            host.messages[0].mineReply == .heart && guest.messages[0].peerReply == .heart
+        }
+        check(a.events("reaction").last?["reply"] as? Bool==true && a.events("reaction").last?["mine"] as? Bool==false &&
+              b.events("reaction").isEmpty,"Only the original author sees a floating reply")
+        guest.react(.kiss,to:received)
+        try await until("Changing a reaction updates the original instead of appending chat") {
+            host.messages.count==1 && guest.messages.count==1 && host.messages[0].peerReply == .kiss
+        }
+        guest.react(.kiss,to:received)
+        try await until("Tapping the same reaction removes only that sender's choice") {
+            host.messages[0].peerReply==nil && host.messages[0].mineReply == .heart && guest.messages[0].mineReply==nil
+        }
+        guest.muted=true
+        host.chat("Muted")
+        host.react(.wow)
+        try await until("Muting hides incoming chat and stickers without losing the conversation") {
+            guest.messages.count==3 && b.events("chat").count==1 && b.events("reaction").isEmpty
+        }
+        check(a.events("reaction").last?["mine"] as? Bool==true,"The player's own sticker keeps its attribution")
+        guest.react(.cry,to:guest.messages[2])
+        try await until("Sticker messages accept replies") {host.messages[2].peerReply == .cry}
+        guest.muted=false
+        a.pulse(75)
+        host.chat("Future scene")
+        host.react(.fire,to:sent)
+        try await Task.sleep(for:.milliseconds(90))
+        check(guest.messages.count==3 && guest.messages[0].peerReply == .heart && b.events("chat").count==1,
+              "A message and an edit from a future scene reveal nothing early")
+        b.pulse(75)
+        try await until("The reply and chat appear together at the right scene") {
+            guest.messages[0].peerReply == .fire && b.events("chat").last?["text"] as? String=="Future scene"
+        }
+        host.beginReply(to:sent)
+        check(host.replyingTo==sent.id,"Only a visible message can be quoted")
+        host.cancelReply()
+        check(host.replyingTo==nil,"Cancel does not send a reply")
+        guest.beginReply(to:received)
+        guest.takeBreak(pause:false)
+        try await until("Notify-only break does not interrupt playback or lose a draft") {
+            host.partnerAway && guest.replyingTo==received.id && host.messages.last?.notice == .away &&
+                host.messages.last?.replyTo==nil && guest.playingTogether && host.playingTogether
+        }
+        let count=guest.messages.count
+        guest.takeBreak()
+        check(guest.messages.count==count && !guest.canResumeBreak,"A second break tap cannot claim the playback clock")
+        guest.returnFromBreak(resume:true)
+        try await until("Returning from a notice keeps playback unchanged") {
+            !host.partnerAway && host.messages.last?.notice == .back && host.playingTogether && guest.playingTogether
+        }
+        guest.chat("That scene!")
+        try await until("A quoted reply references the original on both screens, without copying its text") {
+            guest.replyingTo==nil && guest.messages.last?.replyTo==sent.id && host.messages.last?.replyTo==sent.id &&
+                host.messages.last?.text=="That scene!" && host.original(host.messages.last?.replyTo)?.text==sent.text
+        }
+        guest.chat(DuoBreakNotice.away.text)
+        try await until("Plain text cannot forge a status change"){host.messages.last?.text==DuoBreakNotice.away.text && !host.partnerAway}
+        host.takeBreak()
+        try await until("Host break ownership is acknowledged"){host.canResumeBreak && guest.partnerAway && guest.paused && !guest.canResumeBreak}
+        guest.takeBreak()
+        try await until("A second absence cannot take over or resume an existing pause"){
+            host.partnerAway && !host.canResumeBreak && !guest.canResumeBreak
+        }
+        guest.returnFromBreak(resume:true)
+        try await until("Only the first viewer can resume after both have returned"){
+            !host.partnerAway && host.canResumeBreak && host.paused && guest.paused
+        }
+        host.returnFromBreak(resume:true)
+        try await until("Host explicitly resumes for both viewers"){
+            guest.playingTogether && host.playingTogether && !guest.partnerAway && host.myBreak==nil
+        }
+        guest.takeBreak()
+        try await until("Guest break has a confirmed pause on both screens"){
+            host.paused && guest.canResumeBreak && host.partnerAway
+        }
+        guest.returnFromBreak(resume:true)
+        try await until("Guest can explicitly resume its own pause"){
+            host.playingTogether && guest.playingTogether && !host.partnerAway
+        }
+        guest.takeBreak()
+        try await until("Guest starts another pause"){host.paused && guest.canResumeBreak}
+        a.action("play",75)
+        a.action("pause",75,paused:true)
+        guest.returnFromBreak(resume:true)
+        try await until("Host rejects a stale guest resume after a new manual pause"){
+            !host.partnerAway && host.paused && guest.paused && !guest.canResumeBreak
+        }
+        host.takeBreak()
+        check(!host.canResumeBreak,"A break while already paused does not claim that pause")
+        host.returnFromBreak(resume:true)
+        try await until("A manual pause survives an availability notice and return"){
+            !guest.partnerAway && guest.messages.last?.notice == .back && host.paused && guest.paused
+        }
+        host.beginReply(to:sent)
+        for index in 1...48 {host.chat("Test \(index)")}
+        try await until("Both transcripts stay bounded after messages roll off") {
+            guest.messages.last?.text=="Test 48" && guest.messages.count==48 && host.messages.count==48
+        }
+        check(host.replyingTo==nil && host.original(sent.id)==nil,"Removing a message discards its reply preview")
+        host.react(.heart,to:sent)
+        check(host.messages.allSatisfy{$0.mineReply==nil},"A stale menu cannot react to an evicted message")
+        host.beginReply(to:host.messages.last!)
+        host.takeBreak()
+        host.leave()
+        check(host.myBreak==nil && !host.partnerAway && host.replyingTo==nil,"Leaving clears away and reply state")
+        check(!host.supportsReplies && host.messages.isEmpty,"Leaving clears capabilities and message reactions")
     }
 
     static func transit() {
@@ -379,6 +534,7 @@ import Foundation
         transit()
         try await jitter()
         try await reactionScope()
+        try await messageReplies()
         let a = Screen(), b = Screen()
         let host = a.room, guest = b.room
         defer { host.leave(); guest.leave() }
@@ -649,6 +805,7 @@ import Foundation
             !host.active && !guest.active && !host.peerLoaded && !guest.matches &&
             !host.meReady && !guest.meReady && a.stopped == true
         }
+        check(guest.myBreak==nil && !host.partnerAway,"Changing the episode cancels a pending return")
         a.pulse(episode: "8")
         try await until("When changing the host, the previous proposal is withdrawn") {
             host.offer == nil && guest.offer == nil && !host.holding && !guest.holding

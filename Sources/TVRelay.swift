@@ -157,7 +157,7 @@ final class TVRelay:@unchecked Sendable {
             let url=String(first[1]),ip=local
             Task {
                 guard let (mime,bytes)=await page(url) else{c.cancel();return}
-                let policy="default-src 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob: http://\(ip):*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                let policy="default-src 'none'; connect-src 'self'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob: http://\(ip):*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
                 let headers=["HTTP/1.1 200 OK","Content-Type: "+mime,"Content-Length: \(bytes.count)",
                              "Content-Security-Policy: "+policy,"Cache-Control: no-store","X-Content-Type-Options: nosniff",
                              "Referrer-Policy: no-referrer","Connection: close"]

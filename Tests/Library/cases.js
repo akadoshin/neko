@@ -180,14 +180,14 @@ async function checkUnlinkedFriends(){
 }
 
 async function checkDuoPlayer(control){
-  const synced=[],reactions=[]
-  const onSync=e=>synced.push(e.detail),onReaction=e=>reactions.push(e.detail)
+  const synced=[]
+  const onSync=e=>synced.push(e.detail)
+  const reactions=()=>Array.from(document.querySelectorAll('.nwm-pop'),el=>el.dataset.kind)
   const room={kind:'room',paired:true,holding:true,ticket:'abc'}
   const sync={kind:'sync',identity:'jk/tercera/3',seconds:91.5,speed:1.25,paused:false,force:true}
   const reaction={kind:'reaction',value:'heart',identity:sync.identity,ticket:room.ticket}
   const action={type:'seek',seconds:126,speed:1.25,paused:true}
   window.addEventListener('neko-sync',onSync)
-  window.addEventListener('neko-duo-reaction',onReaction)
   try{
     control.duo()
     check('An active player opens Watch Together with a direct route to Friends',
@@ -230,10 +230,17 @@ async function checkDuoPlayer(control){
     for(const overrides of [{value:'unknown'},{ticket:'previous'},{ticket:''},{identity:'jk/tercera/2'},{identity:null}]){
       await nekoDuo({...reaction,...overrides})
     }
-    check('Unknown, unbound and stale reactions stay off the video',reactions,[])
+    check('Unknown, unbound and stale reactions stay off the video',reactions(),[])
     await nekoDuo(reaction)
-    await nekoDuo({...reaction,value:'kiss'})
-    check('Allowed reactions from both pages appear once',reactions,['heart','kiss'])
+    check('A reaction appears once in the shared overlay',reactions(),['heart'])
+    await nekoDuo({...reaction,value:'kiss',mine:true})
+    check('The newest reaction replaces the first',reactions(),['kiss'])
+    const note={kind:'chat',text:'<i>text</i>',identity:sync.identity,ticket:room.ticket}
+    await nekoDuo({...note,ticket:'previous'})
+    check('Stale room text stays out of the player',!!document.querySelector('.nwm-note'),false)
+    await nekoDuo(note)
+    check('Incoming chat floats as plain text',
+      [document.querySelector('.nwm-speech')?.textContent,!!document.querySelector('.nwm-speech i')],[note.text,false])
     await nekoDuo({...room,holding:false})
     await nekoDuo(sync)
     check('Unsynced rooms have no control over advancement or position',[control.autoplay(),synced.length],[true,1])
@@ -241,10 +248,9 @@ async function checkDuoPlayer(control){
     await nekoDuo(sync)
     await nekoDuo(reaction)
     check('Leaving disables rooms and discards pending reactions and adjustments',
-      [document.body.classList.contains('neko-duo'),control.autoplay(),synced.length,reactions.length],[false,true,1,2])
+      [document.body.classList.contains('neko-duo'),control.autoplay(),synced.length,reactions().length,!!document.querySelector('.nwm-note')],[false,true,1,0,false])
   }finally{
     window.removeEventListener('neko-sync',onSync)
-    window.removeEventListener('neko-duo-reaction',onReaction)
     await nekoDuo({kind:'room',paired:false})
   }
 }
@@ -552,6 +558,19 @@ try{
   const beforePreference=snapshots()
   const initialLatest=cardIds('.issue-latest')
   nekoCommand('settings')
+  click('#nf-tab-1')
+  const sleepLink='.nf-pane:not([hidden]) .nj-link[aria-haspopup=dialog]'
+  check('Playback offers check-ins before entering a room',!!q(sleepLink)?.offsetWidth,true)
+  for(const [previous,next] of [[45,0],[0,45]]){
+    click(sleepLink)
+    check('Sleep preferences restore '+previous+' without a session mute',
+      [q('.nci-editor[open] .nci-radio:checked')?.value,q('.nci-editor[open] .nci-mute')?.hidden],[String(previous),true])
+    click('.nci-editor[open] .nci-radio[value="'+next+'"]')
+    click('.nci-editor[open] .nci-primary')
+    await wait()
+    check('Check-in interval persists '+next+' on the active profile',[stored().checkInInterval,!!q('.nci-editor[open]')],[next,false])
+  }
+  click('#nf-tab-2')
   const priority='[data-key=prioritizeCR]'
   check('Regional priority starts enabled',q(priority)?.getAttribute('aria-checked'),'true')
   click(priority)

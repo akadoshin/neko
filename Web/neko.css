@@ -759,3 +759,60 @@ html:has(dialog[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  .handoff *,.handoff *:after,.handoff *:before{transition:none!important}
 }
+
+/* The two cats act out a break without creating a room. */
+.intermission{
+  grid-column:1/-1;display:grid;grid-template-columns:27% 1fr max-content;align-items:center;
+  gap:16px 4%;position:relative;isolation:isolate;width:100%;margin-top:clamp(36px,4vw,70px);
+  padding:clamp(20px,3.2vw,52px) 5% 22px;background:#221b30;color:var(--paper);
+  border-radius:18px 18px 48px 18px;box-shadow:0 7px #421d34;text-align:left;--tea:#ffdb74;
+}
+.intermission:before{
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;
+  background:radial-gradient(#ffdcab40 1.35px,transparent 1.6px) 0 0/7px 7px,linear-gradient(120deg,#882e50,transparent);
+  mask-image:radial-gradient(ellipse 55% 140% at 0 0,#0008,transparent)
+}
+.intermission:not([data-step=start]){--tea:#7ceace}
+.break-art{position:relative;isolation:isolate}
+.break-art:before{content:'';position:absolute;inset:-25% -16%;z-index:-1;background:repeating-conic-gradient(from 11deg at 50% 66%,#ffdaa938 0 5deg,transparent 5deg 12deg);mask-image:radial-gradient(ellipse,#000,transparent 72%)}
+.break-art img{width:100%;height:auto;filter:drop-shadow(0 5px 0 #150e2277)}
+.break-scene h3,.pocket-tour h2{font:italic 900 clamp(30px,3.25vw,58px)/1 Barlow,sans-serif;text-transform:uppercase;rotate:-2deg;transform-origin:left;margin:0 0 10px;letter-spacing:.005em}
+.break-scene h3{color:var(--tea);text-shadow:2px 4px #110d1f}
+.break-scene p,.pocket-tour p{font-size:clamp(15px,1.1vw,19px);line-height:1.53;text-wrap:pretty}
+.break-choices{display:grid;gap:6px;min-width:clamp(210px,17vw,280px)}
+.break-choices button{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 15px;min-height:46px;border-radius:9px 7px 16px 6px;font-weight:740;letter-spacing:-.025em}
+.break-choices button:first-child{background:var(--tea);color:var(--ink);box-shadow:0 4px #110d1f}
+.break-choices button:hover{background:#fff1}
+.break-choices button:first-child:hover{background:#fff2d3;box-shadow:0 4px #110d1f,0 0 0 2px #fff2d355}
+.break-choices button:first-child:active{transform:translateY(2px)}
+.sleep-note{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:12px;border-top:1px dashed #fff3;padding-top:15px;font-size:14px;line-height:1.5;color:#e7deef}
+.sleep-note img{flex:none}
+.pocket-tour{padding-block:clamp(35px,4.5vw,85px);color:var(--ink);background:#ffdc82;position:relative;isolation:isolate}
+.pocket-tour:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#ff684994 1.5px,transparent 1.8px) 0 0/8px 8px;mask-image:radial-gradient(ellipse 35% 130% at -3% 50%,#000,transparent)}
+.pocket-tour .wrap{display:grid;grid-template-columns:14% 1fr max-content;gap:4%;align-items:center}
+.pocket-tour img{width:100%;max-width:200px;height:auto;filter:drop-shadow(0 6px #ad4b3155);rotate:-7deg}
+.pocket-tour h2{font-size:clamp(38px,4vw,76px)}
+.pocket-tour p{max-width:62ch;font-weight:530}
+.pocket-tour a{background:var(--ink);color:var(--paper)}
+.pocket-tour a:focus-visible{outline-color:var(--ink)}
+.pocket-tour a:hover{color:var(--tea,#ffdc82)}
+@media(max-width:950px){
+  .intermission{grid-template-columns:23% 1fr;gap:22px 6%;padding:28px 6% 22px}
+  .break-choices{display:flex;grid-column:1/-1;justify-content:center;gap:15px;flex-wrap:wrap}
+  .break-choices button{min-width:200px}
+  .pocket-tour .wrap{grid-template-columns:23% 1fr;gap:21px 5%}
+  .pocket-tour a{grid-column:2;justify-self:start}
+}
+@media(max-width:680px){
+  .intermission{margin-top:0;gap:18px;text-align:center}
+  .break-scene,.break-art{grid-column:1/-1}
+  .break-art{width:min(190px,77%);margin:auto}
+  .break-scene h3{transform-origin:center}
+  .break-choices{display:grid;gap:7px}
+  .break-choices button{font-size:15px}
+  .sleep-note{text-align:left;font-size:13px}
+  .pocket-tour .wrap{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .pocket-tour h2{transform-origin:center}
+  .pocket-tour img{width:96px}
+  .pocket-tour a{grid-column:1;justify-self:center}
+}

@@ -3,10 +3,10 @@ import Foundation
 import CryptoKit
 import Security
 
-/// Optional local display for receivers whose built-in player cannot composite
-/// stickers. The TV can only report its clock. It never joins the account.
+/// Local display and session-scoped controls. The TV never joins the account.
 @MainActor final class TVBrowser {
     private let root:URL
+    private let showTitles:()->Bool
     private let key="/"+UUID().uuidString+"/"
     private var opener:Task<Void,Never>?
     private var listener:TVRelay?
@@ -34,15 +34,68 @@ import Security
     private(set) var waiting=true
     var sticker=""
     var stickerID=0
+    enum Input:Equatable {
+        case play,pause,seek(Int),previous,next,react(String),replay
+        case checkIn(id:Int,value:String)
+    }
+    // The TV only sees the local viewer's current question, never preferences,
+    // profile identifiers or the other participants' answers.
+    struct CheckIn {
+        let id:Int,seconds:Int,phase:String,shared:Bool
+        init?(_ raw:Any?) {
+            guard let data=raw as? [String:Any],
+                  let key=data["id"] as? NSNumber,CFGetTypeID(key) != CFBooleanGetTypeID(),
+                  let id=key as? Int,(1...9_007_199_254_740_991).contains(id),
+                  let time=data["seconds"] as? NSNumber,CFGetTypeID(time) != CFBooleanGetTypeID(),
+                  let seconds=time as? Int,(0...60).contains(seconds),
+                  let phase=data["phase"] as? String,phase=="asking" || phase=="paused" else{return nil}
+            self.id=id;self.seconds=seconds;self.phase=phase
+            shared=data["shared"] as? Bool==true
+        }
+        var payload:[String:Any] {["id":id,"seconds":seconds,"phase":phase,"shared":shared]}
+        func accepts(_ choice:String,id:Int)->Bool {
+            guard self.id==id else{return false}
+            return phase=="paused" ? ["resume","dismiss"].contains(choice):
+                ["here","later","off","pause"].contains(choice)
+        }
+    }
+    var checkIn:CheckIn?
+    static let stickers="heart laugh wow cry hug fire kiss blush sleepy nervous cool dizzy".split(separator:" ").map(String.init)
+    var onInput:((Input)->Bool)?
+    var controls=[String:Any]()
+    var offset=0
+    private var serial=0,feedback=0
+    private var feedbackCode=""
+    func notify(_ code:String){feedback+=1;feedbackCode=code}
     var together=false
     var partnerWaiting=false
     var ready:Bool {Date().timeIntervalSince(lastReport)<6}
-    init(root:URL){self.root=root}
+    init(root:URL,showTitles:@escaping ()->Bool = {UserDefaults.standard.object(forKey:"showNekoTitles") as? Bool != false}){
+        self.root=root
+        self.showTitles=showTitles
+    }
     func open(_ tv:TVRenderer) async throws ->String {
         let file=root.appendingPathComponent("TVReceiver.html")
-        let html=try String(contentsOf:file,encoding:.utf8)
-        document=Data(html.replacingOccurrences(of:"{{session}}",with:key)
-                          .replacingOccurrences(of:"{{language}}",with:NekoLanguage.current).utf8)
+        var html=try String(contentsOf:file,encoding:.utf8)
+        func resource(_ name:String)throws ->String{
+            try String(contentsOf:root.appendingPathComponent(name),encoding:.utf8)
+        }
+        // An interrupted connection must still leave a working, branded screen.
+        // The TV receives only the bundled artwork, never any account records.
+        let font=root.appendingPathComponent("barlow.woff2")
+        let barlow=(try? Data(contentsOf:font)) ?? (try? Data(contentsOf:root.deletingLastPathComponent().appendingPathComponent("Web/assets/barlow.woff2")))
+        // Loading the whole tray as individual requests can starve the media
+        // connection on TV browsers. Reuse the same artwork for received notes.
+        let art=try Self.stickers.map { name in
+            try Data(contentsOf:root.appendingPathComponent("duo-"+name+".svg")).base64EncodedString()
+        }
+        let gallery=String(decoding:try JSONEncoder().encode(art),as:UTF8.self)
+        let fields=["{{stickers}}":gallery,"{{session}}":key,"{{language}}":NekoLanguage.current,
+                    "{{style}}":try resource("TVRemote.css"),"{{controls}}":try resource("TVRemote.js"),
+                    "{{avatars}}":try resource("avatars.js"),"{{font}}":barlow?.base64EncodedString() ?? "",
+                    "{{mark}}":try Data(contentsOf:root.appendingPathComponent("mark.svg")).base64EncodedString()]
+        for (name,value) in fields {html=html.replacingOccurrences(of:name,with:value)}
+        document=Data(html.utf8)
         let relay=try TVRelay(file:file,receiver:tv,page:{[weak self] path in await self?.request(path)})
         listener=relay
         let url=try await relay.open()
@@ -59,10 +112,11 @@ import Security
             await TVLaunch.open(tv,address)
         }
     }
-    func close(){opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
+    func close(){onInput=nil;controls=[:];checkIn=nil;opener?.cancel();opener=nil;listener?.stop();listener=nil;fragments=nil;media="";caption="";sticker=""}
     func load(_ url:String,title:String,duration:Int,playing:Bool=true,fragments:TVRelay?=nil){
         self.fragments=fragments
         media=url;caption=title;length=duration;autoplay=playing
+        serial=0;offset=0;controls=[:];checkIn=nil;feedbackCode=""
         generation+=1;revision+=1;current=0;ahead=0;status="TRANSITIONING";waiting=true
         seekTarget=nil;seekRevision=0;acknowledged=0;low=0;high=0
         displayTime=0;width=0;painted=0;blocked=false;displayFrames=0
@@ -102,6 +156,29 @@ import Security
         }
         revision+=1
     }
+    // A command travels with the next clock report. A retry can repeat its
+    // sequence number, but it cannot repeat a vote, seek or reaction.
+    private func apply(_ parts:[Substring]){
+        guard parts.count==17,let n=Int(parts[14]),n>0,n<=2147483647,n==serial+1,
+              let value=Int(parts[16]) else{return}
+        let command:Input
+        switch (parts[15],value) {
+        case ("play",0):command = .play
+        case ("pause",0):command = .pause
+        case ("next",0):command = .next
+        case ("previous",0):command = .previous
+        case ("replay",0):command = .replay
+        case ("seek",0..<(length+offset)):command = .seek(value)
+        case ("react",Self.stickers.indices):command = .react(Self.stickers[value])
+        case let (action,id) where together && action.hasPrefix("checkIn-"):
+            let answer=String(action.dropFirst("checkIn-".count))
+            guard checkIn?.accepts(answer,id:id)==true else{serial=n;notify("unavailable");return}
+            command = .checkIn(id:id,value:answer)
+        default:serial=n;notify("unavailable");return
+        }
+        serial=n
+        if onInput?(command) != true {notify("unavailable")}
+    }
     private func request(_ path:String) async ->(String,Data)? {
         guard listener != nil else{return nil}
         if path=="/"{pageOpened=true;opener?.cancel();opener=nil;return ("text/html; charset=utf-8",document)}
@@ -112,12 +189,7 @@ import Security
             let item=await file.fragment(at:at)
             return fragments===file ? item:nil
         }
-        if parts.count==2,parts[0]=="sticker",!sticker.isEmpty,parts[1]==String(stickerID),
-           sticker.utf8.allSatisfy({(97...122).contains($0)}),sticker.count<16,
-           let data=try? Data(contentsOf:root.appendingPathComponent("duo-"+sticker+".svg")){
-            return ("image/svg+xml",data)
-        }
-        guard parts.count==14,parts[0]=="status",let version=Int(parts[1]),
+        guard (parts.count==14 || parts.count==17),parts[0]=="status",let version=Int(parts[1]),
               let ms=Int(parts[6]),(0...86401000).contains(ms),
               let start=Int(parts[7]),let end=Int(parts[8]),start>=0,start<=end,end<=86401,
               let ack=Int(parts[9]),let stamp=Int(parts[10]),let w=Int(parts[11]),(0...8192).contains(w),
@@ -139,10 +211,20 @@ import Security
             case "error":status="ERROR"
             default:break
             }
+            apply(parts)
+        }
+        // The setting may have changed since load() or the last room tick.
+        let visible=showTitles()
+        var panel=controls
+        panel["checkIn"]=together ? checkIn?.payload:nil
+        if !visible {
+            for key in ["title","label","next","previous"] {panel.removeValue(forKey:key)}
         }
         let payload:[String:Any]=["version":generation,"revision":revision,"play":autoplay,"url":media,"fragments":fragments != nil,
+            "console":panel,"offset":offset,"remote":onInput != nil,"receipt":serial,"notice":feedback,"message":feedbackCode,
             "jump":seekTarget ?? -1,"seek":seekRevision,
-            "title":caption,"length":length,"party":together,"waiting":partnerWaiting,
+            "title":visible ? caption:"Neko","length":length,"party":together,"waiting":partnerWaiting,
+            "art":Self.stickers.firstIndex(of:sticker) ?? -1,
             "sticker":sticker.isEmpty ? "":String(stickerID)]
         guard let data=try? JSONSerialization.data(withJSONObject:payload) else{return nil}
         return ("application/json",data)

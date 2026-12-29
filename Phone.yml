@@ -10,8 +10,8 @@ settings:
   base:
     NEKO_PHONE_ID: local.neko.iphone
     NEKO_PHONE_CHANNEL: local
-    MARKETING_VERSION: "10.22.0"
-    CURRENT_PROJECT_VERSION: 38
+    MARKETING_VERSION: "10.22.1"
+    CURRENT_PROJECT_VERSION: 39
     SWIFT_VERSION: "5.0"
     ALWAYS_SEARCH_USER_PATHS: NO
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -25,7 +25,7 @@ targets:
     sources:
       - path: iPhone/Shared
       - path: Sources
-        includes: [NekoLanguage.swift, NekoLoading.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift, Usage.swift]
+        includes: [NekoLanguage.swift, NekoLoading.swift, RemoteWire.swift, Handset.swift, HandsetPanel.swift, Account.swift, Together.swift, DuoArt.swift, DuoLink.swift, DuoRoom.swift, DuoHousehold.swift, DuoLocal.swift, DuoRelay.swift, Atlas.swift, Availability.swift, Browser.swift, Channels.swift, Companion.swift, Editorial.swift, ExploreModel.swift, Glossary.swift, HomeModel.swift, IMDb.swift, Knowledge.swift, Leaderboard.swift, Multilingual.swift, MyAnimeList.swift, OfflineController.swift, OfflineScheme.swift, OfflineShelf.swift, OfflineTransfer.swift, Platforms.swift, PlotVectors.swift, PocketRates.swift, ProfileStore.swift, Reception.swift, ReviewSample.swift, Rules.swift, SecondOpinion.swift, SettingHelp.swift, Source.swift, StoryModel.swift, Usage.swift]
       - path: Service
         includes: [Director.swift, Consensus.swift]
       - path: iPhone/App
@@ -35,7 +35,7 @@ targets:
       - path: iPhone/Web
         buildPhase: resources
       - path: Resources
-        excludes: ["Neko.icns", "Cast.html"]
+        excludes: ["Neko.icns", "Cast.html", "TVReceiver.html", "TVRemote.css", "TVRemote.js"]
         buildPhase: resources
       - path: Web/assets/barlow.woff2
         buildPhase: resources

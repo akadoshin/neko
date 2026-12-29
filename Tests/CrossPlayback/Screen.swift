@@ -17,6 +17,7 @@ struct Snapshot:Decodable{
     let time:Double,ready:Bool,frames:Int,paired:Bool,holding:Bool,seconds:Double,paused:Bool,rate:Double
     let end:Double,waits:Int,seeking:Bool,state:Int,mode:String,errors:[String],presented:Int
     let mediaTime:Double
+    let part:String,countdown:String,follow:Bool
     var running:Bool{ready && paired && holding && !paused && !seeking && state>=3 && frames>0}
 }
 #if os(macOS)

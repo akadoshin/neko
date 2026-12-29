@@ -13,11 +13,17 @@ async function setup(page){
   await page.evaluate(async()=>{
     const me={id:'host',name:'Sol'},peer={id:'friend',name:'Yuki'},guest={id:'local',name:'Mochi'}
     const index=['cloud','comet','moon'].map(slug=>({slug,source:'jk',title:'Series '+slug,year:'2021',format:'series'}))
-    const fixture=globalThis.fixture={locked:false,writes:[],revision:1,items:index.map(r=>({...r,key:r.slug}))}
+    const fixture=globalThis.fixture={locked:false,writes:[],sent:[],revision:1,items:index.map(r=>({...r,key:r.slug}))}
     globalThis.NekoExplore={index:()=>index}
     globalThis.profileBook={profiles:[me,guest]}
-    const request=async({op,key,value})=>{
-      if(op==='state')return {ok:true,contacts:[peer],me,version:fixture.revision}
+    const state=()=>({ok:true,contacts:[peer],me,version:fixture.revision,sent:structuredClone(fixture.sent)})
+    const request=async({op,key,value,item,...fields})=>{
+      if(op==='state')return state()
+      if(op==='sparkInvite'){
+        fixture.sent.push({kind:op,to:fields.peer,format:fields.format,day:fields.day,round:fields.round})
+        fixture.revision++
+        return state()
+      }
       if(op==='vote'){
         fixture.writes.push([key,value])
         if(fixture.defer){
@@ -27,6 +33,10 @@ async function setup(page){
         const row=fixture.items.find(r=>r.key===key)
         if(!row)return {ok:false,error:'conflict'}
         row.vote=value
+        row.match=value&&fixture.peerPick===key
+      }else if(op==='add'){
+        fixture.items.push({...item,key:item.slug})
+        fixture.revision++
       }else if(op!=='list')throw new Error('Unexpected bridge operation: '+op)
       return {ok:true,revision:fixture.revision,items:structuredClone(fixture.items),sparks:[],sparkInvites:true}
     }
@@ -41,6 +51,65 @@ async function setup(page){
   })
   await page.locator('.nsx-sparkLink').click()
   await page.locator('.nmd-title').waitFor()
+}
+
+async function reviewMatch(page){
+  await page.evaluate(()=>{fixture.peerPick='cloud'})
+  await page.locator('.nmd-like').click()
+  const winner=page.locator('.nmd-reveal .nmd-winner')
+  assert.equal(await winner.textContent(),'Series cloud')
+  await page.locator('.nmd-mine').click()
+  await page.getByRole('button',{name:'View match',exact:true}).click()
+  assert.equal(await winner.textContent(),'Series cloud')
+  assert.deepEqual(await page.evaluate(()=>fixture.writes),[['cloud',true]])
+}
+
+async function finishRound(page){
+  await page.locator('.nmd-like').click()
+  await page.locator('.nmd-pass').click()
+  await page.locator('.nmd-pass').click()
+  const finish=page.locator('.nmd-finish')
+  await finish.waitFor()
+  assert.equal(await finish.locator('.nmd-portrait').count(),2)
+  assert.equal(await finish.locator('.nmd-row,.nmd-cover,img').count(),0,'Show the two profiles without revealing picks')
+  for(const [width,height] of [[320,568],[740,335],[1080,780],[390,780]]){
+    await page.setViewportSize({width,height})
+    const fits=await finish.evaluate(node=>{
+      const scroll=node.closest('.nsx-scroll')
+      const area=scroll.getBoundingClientRect()
+      return scroll.scrollWidth<=scroll.clientWidth+1&&[...node.querySelectorAll('button')].every(button=>{
+        const box=button.getBoundingClientRect()
+        return box.height>=44&&box.left>=area.left-1&&box.right<=area.right+1&&box.top>=area.top-1&&box.bottom<=area.bottom+1
+      })
+    })
+    assert(fits,'End-of-round controls should fit without scrolling at '+width)
+  }
+  assert.equal(await page.locator('.nsx-head .nmd-mine').count(),1)
+  assert.equal(await finish.getByRole('button',{name:/picks/i}).count(),0)
+  assert.doesNotMatch(await finish.textContent(),/Series /,'The recap must not show private picks')
+  await page.locator('.nmd-mine').click()
+  assert.deepEqual(await page.locator('.nmd-rowInfo strong').allTextContents(),['Series cloud'])
+  await page.getByRole('button',{name:'See results',exact:true}).click()
+  await finish.locator('.nmd-invite').click()
+  await finish.locator('.nmd-invite:disabled').waitFor()
+  assert.equal(await page.evaluate(()=>fixture.sent.length),1)
+  await finish.getByRole('button',{name:'Undo',exact:true}).click()
+  assert.equal(await page.locator('.nmd-title').textContent(),'Series moon')
+  await page.locator('.nmd-pass').click()
+  await finish.locator('.nmd-invite:disabled').waitFor()
+  await page.evaluate(async()=>{fixture.sent=[];fixture.revision++;await social.refresh()})
+  assert(await finish.locator('.nmd-invite').isEnabled(),'A dismissed invitation must not stay marked sent')
+
+  // A title added after the deal should be the next card. Past choices
+  // must not be redealt when the picker returns to this navigation frame.
+  await page.evaluate(()=>NekoExplore.index().push({slug:'sun',source:'jk',title:'Series sun',year:'2023'}))
+  await finish.getByRole('button',{name:'Add title',exact:true}).click()
+  await page.locator('.nsx-catalogSearch input').fill('sun')
+  await page.locator('.nsx-results button',{hasText:'Series sun'}).click()
+  assert.equal(await page.locator('.nmd-title').textContent(),'Series sun')
+  await page.locator('.nmd-pass').click()
+  await finish.waitFor()
+  assert.deepEqual(await page.evaluate(()=>fixture.writes),[['cloud',true]])
 }
 
 async function removed(page){
@@ -147,8 +216,8 @@ async function layout(page){
 async function main(){
   const browser=await (process.env.NEKO_CHROME?chromium.launch({channel:'chrome'}):webkit.launch({executablePath:process.env.NEKO_WEBKIT}))
   try{
-    for(const test of [removed,locked,slowVote,layout]){
-      const mobile=test===locked||test===layout
+    for(const test of [removed,locked,slowVote,layout,reviewMatch,finishRound]){
+      const mobile=test===locked||test===layout||test===finishRound
       const page=await browser.newPage({viewport:mobile?{width:390,height:780}:{width:1080,height:780},
         isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?'reduce':'no-preference'})
       const errors=[]

@@ -27,7 +27,7 @@ async function test(browser,engine){
     const file=lang+'/'+(d==='iphone'?'ios-':'')+keys[i]+'.webp'
     const url=new URL(src)
     assert.equal(url.origin,root.origin)
-    const edition=keys[i]==='mika'?'10.17.0':['home','together','profiles'].includes(keys[i])?'10.16.0':'10.9.3'
+    const edition=keys[i]==='mika'?'10.17.0':['together','player'].includes(keys[i])?'10.22.1':['home','profiles'].includes(keys[i])?'10.16.0':'10.9.3'
     const directory='/assets/screens/'+edition+'/'
     assert.equal(url.pathname,directory+file)
     assert(alt,'Missing alt text for '+file)

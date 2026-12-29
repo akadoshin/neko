@@ -5,21 +5,62 @@
 <title>Neko TV</title>
 <link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b0b12;color:#fff8ec;font-family:system-ui,sans-serif;overflow:hidden}
-video{display:block;width:100vw;height:100vh;object-fit:contain;background:#000}
-#hud{position:absolute;bottom:0;left:0;right:0;padding:8vh 6vw 6vh;background:linear-gradient(transparent,#070714e6);transition:opacity .25s}
-#brand{display:inline-block;transform:skew(-9deg);font-weight:900;color:#6be6d2;letter-spacing:.1em;margin-right:1em}
-#top{font-size:2.4vh;font-weight:bold;color:#ffe6b2}h1{font-size:4.3vh;margin:.6vh 0 1.5vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#track{height:.48vh;background:#ffffff50}#fill{height:100%;background:#6be6d2;width:0}
-#badge{position:absolute;right:7vw;bottom:24vh;width:16vh;opacity:0}
-#badge.show{animation:spark 2.6s ease both}
-@keyframes spark{0%{opacity:0;transform:translateY(6vh) rotate(-12deg) scale(.65)}16%,77%{opacity:1;transform:rotate(7deg)}100%{opacity:0;transform:translateY(-4vh)}}
-#tip{position:absolute;left:10%;right:10%;top:42%;text-align:center;font-size:3.6vh;font-weight:750;text-shadow:0 2px 12px #000}
-@media(prefers-reduced-motion:reduce){#badge.show{animation:none;opacity:1}#hud{transition:none}}
+@font-face{font-family:Barlow;src:url(data:font/woff2;base64,{{font}}) format('woff2');font-weight:100 1000;font-display:swap}
+{{style}}
 </style>
 <video playsinline></video>
-<div id="hud"><div id="top"><span id="brand">NEKO</span><span id="state"></span></div><h1></h1><div id="track"><div id="fill"></div></div></div>
-<img id="badge" alt=""><div id="tip" role="status"></div>
+<div id="scene" class="opening">
+  <div id="sky" aria-hidden="true">
+    <div id="moon"></div>
+    <svg viewBox="0 0 1600 340" preserveAspectRatio="none">
+      <defs>
+        <pattern id="windows" width="46" height="38" patternUnits="userSpaceOnUse">
+          <path d="M8 8h12v8H8zM26 22h9v6h-9z" fill="#ffdb9a" opacity=".45"/>
+        </pattern>
+        <path id="street" d="M0 110h68v21h49v73h30V95h88v100h30v-52h42v83h64v-35h117v55h30v-25h48v39h82v-15h199v-25h64v25h70v-68h95v55h105v-81h79v50h40v-90h78v65h47V60h78v104h23v-42h74v218H0Z"/>
+      </defs>
+      <path d="M0 84h160v69h79V64h88v83h98v24h78v-50h48v47h36v37h147v19h173v-69h60v31h77V89h105v32h155V72h85v34h72V22h98v65h49v252H0Z" fill="#ab7a97" opacity=".4"/>
+      <use href="#street" fill="#211d34"/><use href="#street" fill="url(#windows)"/>
+      <path d="M0 191h65v56h72v-45h104v74h133v-58h49v61h190v15h132v14h230v-22h72v-60h50v54h107v-34h58v-52h92v43h51v-47h67v41h45v-86h103v195H0Z" fill="#100e1e"/>
+      <path d="M0 24Q250 224 590 104M0 50Q224 239 556 136M1166 71Q1408 168 1600 22M1166 100Q1398 181 1600 46" stroke-width="5" stroke="#110d20" fill="none"/>
+      <path d="M153 340 174 39m-75 30 137 11M1480 340l-15-310m-51 34 115-5" stroke="#100d1c" stroke-width="13"/>
+    </svg>
+  </div>
+  <div id="hero"><div id="portraits"></div><div id="eyebrow"></div><h2></h2><p id="summary"></p></div>
+  <div id="hud">
+    <header>
+      <div id="brand"><img alt="" src="data:image/svg+xml;base64,{{mark}}">NEKO <em>TV</em></div>
+      <div id="people"><div id="mode"></div><div id="faces"></div></div>
+    </header>
+    <main>
+      <div id="meta"><span id="chapter"></span><span id="state"></span><span id="remaining"></span></div>
+      <h1></h1>
+      <div id="timeline">
+        <time id="time"></time>
+        <button id="track" type="button" data-action="timeline" role="slider" aria-valuemin="0" tabindex="-1">
+          <i id="loaded"></i><i id="fill"></i><b id="thumb"></b>
+          <span id="cursor" hidden><span id="preview"></span></span>
+        </button>
+        <time id="duration"></time>
+      </div>
+      <nav id="commands"></nav>
+      <section id="drawer" aria-labelledby="drawer-title" hidden>
+        <div id="drawer-title"></div><div id="options"></div>
+      </section>
+    </main>
+  </div>
+  <section id="checkIn" role="dialog" aria-modal="true" aria-labelledby="checkTitle" aria-describedby="checkDetail" hidden>
+    <div id="checkIntro">
+      <div id="checkArt" aria-hidden="true"></div>
+      <div><h3 id="checkTitle"></h3><div id="checkDetail"><span id="checkText"></span> <span id="checkTime" role="timer"></span></div></div>
+    </div>
+    <div id="checkChoices"></div>
+  </section>
+  <div id="notice" role="status"></div>
+  <img id="badge" alt="">
+  <div id="tip" role="status"></div>
+</div>
+<script>{{avatars}}</script>
 <script>
 (function(){
 'use strict'
@@ -31,23 +72,20 @@ function play(){
   var n=version,p=v.play()
   if(p)p.catch(function(error){if(n===version&&error.name==='NotAllowedError')locked=true})
 }
-function input(e){
-  var code=e.keyCode
-  if(!version||([13,32,415,19,10252].indexOf(code)<0&&e.type!=='click'))return
-  e.preventDefault()
-  if(locked||v.paused||code===415){locked=false;play()}else v.pause()
-  var full=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen
-  if(full&&!document.fullscreenElement&&!document.webkitFullscreenElement){
-    var promise=full.call(document.documentElement)
-    if(promise&&promise.catch)promise.catch(function(){})
-  }
-  showUntil=Date.now()+2300
+var gallery={{stickers}}
+function artwork(n){return 'data:image/svg+xml;base64,'+gallery[n]}
+{{controls}}
+var disposeMedia=function(){},intent=false,usingBuffer=false,sealedEnd=0
+function finished(){
+  // Tizen can pause on the final video frame without setting ended when
+  // the AAC track runs a few milliseconds longer. Only trust a sealed MSE
+  // stream, never a temporary buffer edge or an explicit pause.
+  return v.ended||(sealedEnd>0&&intent&&v.paused&&!locked&&!v.seeking&&
+    Math.abs(v.currentTime-sealedEnd)<0.125)
 }
-document.addEventListener('keydown',input)
-document.addEventListener('click',input)
-var disposeMedia=function(){},intent=false,usingBuffer=false
 function loadMedia(d){
   disposeMedia()
+  sealedEnd=0
   var src,objectURL,sb,request,timer,closed=false,offset=0,retries=0
   function stop(){
     closed=true
@@ -59,6 +97,7 @@ function loadMedia(d){
   function nativeVideo(){
     if(closed)return
     stop()
+    sealedEnd=0
     usingBuffer=false
     v.src=d.url
     v.load()
@@ -101,7 +140,11 @@ function loadMedia(d){
       var data=request.response
       if(!data||!data.byteLength){
         if(request.getResponseHeader('Content-Type')==='application/x-neko-end'){
-          try{src.endOfStream()}catch(e){nativeVideo()}
+          try{
+            var end=sb&&sb.buffered.length?sb.buffered.end(sb.buffered.length-1):0
+            src.endOfStream()
+            sealedEnd=end
+          }catch(e){nativeVideo()}
         }else later(115)
         return
       }
@@ -141,8 +184,7 @@ function update(d){
     version=d.version;ack=0;painted=0
     locked=false
     loadMedia(d)
-    showUntil=Date.now()+4200
-    document.querySelector('h1').textContent=d.title
+    remote.reset()
   }
   fast=d.party||d.jump>=0
   if(d.jump>=0&&d.seek!==ack&&v.readyState>=1){
@@ -153,17 +195,12 @@ function update(d){
   }
   if(d.revision!==rev){
     rev=d.revision
-    if(d.play&&v.paused)play()
+    if(d.play&&v.paused&&!locked)play()
     else if(!d.play)v.pause()
   }
-  var state=d.waiting?text('Sincronizando…','Syncing…'):v.paused?text('En pausa','Paused'):''
-  id('state').textContent=(d.party?text('Ver juntos','Watch together')+(state?'  /  ':''):'')+state
-  id('hud').style.opacity=(!version||state||showUntil>Date.now())?'1':'0'
-  id('fill').style.width=(100*Math.min(1,v.currentTime/(d.length||1)))+'%'
-  id('tip').textContent=locked?text('Pulsa OK para reproducir','Press OK to play'):
-      !version||v.readyState<2?text('Preparando el vídeo…','Preparing video…'):''
+  remote.update(d)
   if(!d.sticker&&sticker){id('badge').className='';sticker='';painted=0}
-  if(d.sticker&&d.sticker!==sticker){
+  if(d.sticker&&d.sticker!==sticker&&gallery[d.art]){
     sticker=d.sticker
     var badge=id('badge')
     badge.className=''
@@ -176,11 +213,12 @@ function update(d){
         if(sticker===expected&&badge.naturalWidth&&badge.getBoundingClientRect().width>0&&!document.hidden)painted=+expected
       })})
     }
-    badge.src=key+'sticker/'+sticker
+    badge.removeAttribute('src')
+    badge.src=artwork(d.art)
   }
 }
 function poll(){
-  var status=v.error?'error':v.ended?'ended':v.readyState<2?'idle':v.paused?'paused':'playing'
+  var status=v.error?'error':finished()?'ended':v.readyState<2?'idle':v.paused?'paused':'playing'
   var ahead=0
   for(var i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime+.1)ahead=Math.max(ahead,Math.floor(v.buffered.end(i)-v.currentTime))
   var lo=0,hi=0
@@ -201,18 +239,20 @@ function poll(){
   var frames=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality().totalVideoFrames:v.webkitDecodedFrameCount
   var fields=[version,Math.floor(v.currentTime||0),ahead,status,(v.seeking||v.readyState<3||locked)?1:0,
     Math.floor((v.currentTime||0)*1000),lo,Math.max(lo,Math.min(86400,hi)),ack,painted,v.videoWidth||0,frames||0,locked?1:0]
+  remote.attach(fields)
   var xhr=new XMLHttpRequest()
   xhr.open('GET',key+'status/'+fields.join('/'))
   xhr.timeout=1800
   xhr.onloadend=function(){
-    if(xhr.status===200){lost=0;update(JSON.parse(xhr.responseText))}
-    else if(++lost>=5){
+    if(xhr.status===200){
+      lost=0
+      update(JSON.parse(xhr.responseText))
+    }else if(++lost>=5){
       disposeMedia();v.pause();v.removeAttribute('src');v.load()
-      id('hud').style.opacity='0'
-      id('tip').textContent=text('La conexión con Neko terminó','Neko disconnected')
+      remote.disconnect()
       return
     }
-    setTimeout(poll,fast?145:280)
+    setTimeout(poll,remote.pending()?45:fast?145:260)
   }
   xhr.send()
 }

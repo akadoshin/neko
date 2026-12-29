@@ -50,14 +50,20 @@ async function client(browser,who,width,en){
     document.documentElement.lang=globalThis.nekoLanguage=en?'en':'es'
     globalThis.nekoPhone=mobile
   },{en,mobile})
-  for(const file of ['app','watch','social','match-deck','presence','together'])await page.addStyleTag({content:resource('Resources/'+file+'.css').toString()})
+  for(const file of ['app','watch','watchStage','watchMessages','watchBreak','social','match-deck','presence','together'])await page.addStyleTag({content:resource('Resources/'+file+'.css').toString()})
   if(mobile)for(const file of ['phone','catalogMobile','studioMobile','videoMobile'])await page.addStyleTag({content:resource('iPhone/Web/'+file+'.css').toString()})
   const font=resource('Web/assets/barlow.woff2').toString('base64')
   await page.addStyleTag({content:'@font-face{font-family:"Neko Display";font-weight:900;font-style:italic;src:url(data:font/woff2;base64,'+font+')}'})
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','watch','presence','match-catalog','match-deck','social','together']){
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together']){
     await page.addScriptTag({content:resource('Resources/'+file+'.js').toString()})
   }
   await page.evaluate(async({en,name,avatar})=>{
+    const badge=document.createElement('button')
+    badge.className='nt-open'
+    badge.dataset.socialOpen=''
+    badge.setAttribute('aria-label',en?'Friends & Watch Together':'Amigos y Ver juntos')
+    badge.append(nekoIcon('duo',23))
+    document.querySelector('main').append(badge)
     const active='main',state={history:[],saved:[],remember:true}
     globalThis.profileBook={active,profiles:[{id:active,name,avatar,color:2}]}
     let playing=null,activity
@@ -65,7 +71,9 @@ async function client(browser,who,width,en){
     globalThis.launches=[]
     globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body})=>{
       if(action!=='social'||body.op==='localRead')return {ok:false}
-      return bridge(body)
+      const response=await bridge(body)
+      if(globalThis.omitPresence&&body.op==='state')delete response.presence
+      return response
     }}}}
     // Keep references to the actual controllers created by the coordinator.
     const makeWatch=NekoWatch,makeSocial=NekoSocial
@@ -100,7 +108,7 @@ async function capture(page,name){
   const clipped=await page.evaluate(()=>{
     const modal=document.querySelector('.nsx-social[open]')
     const bounds=modal.getBoundingClientRect()
-    return [...modal.querySelectorAll('button[class^=nlv-],.nlv-playing,.nlv-request,.nlv-audienceList')].filter(el=>{
+    return [...modal.querySelectorAll('button[class^=nlv-],.nlv-playing,.nlv-request,.nlv-audienceList,.nsx-quiet,.nsx-peerActions,.nsx-peerActions button')].filter(el=>{
       const box=el.getBoundingClientRect()
       return !box.width||box.left<Math.max(0,bounds.left)-1||box.right>Math.min(innerWidth,bounds.right)+1||el.scrollWidth>el.clientWidth+1
     }).map(el=>el.className)
@@ -183,7 +191,26 @@ async function run(){
     const host=await client(browser,a,1120,false)
     const home=await client(browser,b,390,true)
     const friend=await client(browser,c,375,true)
+    for(const [page,title,empty,partner] of [[host,'Mi estado','Nadie comparte su estado ahora',c],
+        [friend,'My status','Nobody is sharing their status right now',a]]){
+      assert.equal(await page.locator('.nlv-label strong').innerText(),title)
+      assert.equal(await page.locator('.nlv-visibility').getAttribute('data-mode'),'hidden')
+      assert.ok((await page.locator('.nsx-quiet').innerText()).includes(empty))
+      await capture(page,'invisible-'+partner.name)
+      await clicked(page,peer(page,partner).locator('.nsx-playSpark'))
+      await page.locator('.nmd-deck').waitFor()
+      await clicked(page,page.locator('.nsx-head .nsx-mini').first())
+      await page.locator('.nlv-visibility[data-mode=hidden]').waitFor()
+    }
     await assertLive(c,a,undefined)
+    await host.evaluate(()=>{globalThis.omitPresence=true})
+    await refresh(host)
+    assert.equal(await host.locator('.nsx-quiet,.nlv-visibility').count(),0)
+    assert.equal(await host.locator('.nsx-retryStatus').innerText(),'Reintentar')
+    assert.ok(await peer(host,c).isVisible())
+    await host.evaluate(()=>{globalThis.omitPresence=false})
+    await clicked(host,host.locator('.nsx-retryStatus'))
+    await host.locator('.nlv-visibility[data-status=hidden]').waitFor()
     await host.evaluate(()=>playEpisode('1'))
     await assertLive(b,a,undefined)
     await visibility(host,'online')
@@ -194,6 +221,10 @@ async function run(){
     await assertLive(a,b,'available')
     await assertLive(c,b,undefined)
     await refresh(host)
+    assert.equal(await host.locator('.nsx-quiet').count(),0)
+    const badge=host.locator('[data-social-open]')
+    assert.equal(await badge.getAttribute('data-social-live'),'1')
+    assert.match(await badge.getAttribute('title'),/En línea · 1/)
     await capture(host,'available')
     await clicked(host,host.locator('.nsx-online'))
     assert.equal(await peer(host,c).count(),0)
@@ -203,8 +234,11 @@ async function run(){
     await host.evaluate(()=>playEpisode('1',{privateVideo:true,title:'never-share',slug:'private-video'}))
     await visibility(host,'watching')
     await assertLive(c,a,'online')
+    assert.equal(await host.locator('.nlv-visibility .nlv-value').innerText(),'En línea')
+    assert.match(await host.locator('.nlv-visibility small').innerText(),/sin mostrar el título/)
     await host.evaluate(()=>playEpisode('2'))
     await assertLive(c,a,'watching','2')
+    assert.equal(await host.locator('.nlv-visibility .nlv-value').innerText(),'Viendo ahora')
     await assertLive(b,a,'watching','2')
     // Household membership must never override an explicit audience.
     await visibility(host,'watching',c)
@@ -218,6 +252,7 @@ async function run(){
     await secondScreen.close()
     await refresh(home)
     assert.doesNotMatch(await peer(home,a).innerText(),/Orbit/)
+    assert.equal(await home.locator('[data-social-open]').getAttribute('data-social-live'),null)
     assert.equal(await peer(home,a).locator('.nlv-ask').count(),0)
     await visibility(host,'watching',null)
     await assertLive(b,a,'watching','2')
@@ -237,10 +272,12 @@ async function run(){
     await assertLive(b,a,'watching','2')
     await host.evaluate(()=>sample({paused:true}))
     await assertLive(c,a,'online')
+    assert.equal(await host.locator('.nlv-visibility').getAttribute('data-status'),'online')
     await host.evaluate(()=>sample())
     await assertLive(c,a,'watching','2')
     await host.evaluate(()=>remember(false))
     await assertLive(c,a,'online')
+    assert.equal(await host.locator('.nlv-visibility').getAttribute('data-status'),'online')
     await host.evaluate(()=>remember(true))
     await assertLive(c,a,'watching','2')
     for(const kind of ['offline','adult','local','hidden','blocked','privateVideo']){
@@ -300,6 +337,9 @@ async function run(){
     assert.deepEqual((await state(b)).watch.invites,[])
     await refresh(friend)
     await liveRow.locator('.nlv-join').waitFor()
+    const indicator=friend.locator('[data-social-open]')
+    assert.equal(await indicator.getAttribute('data-social-live'),'1')
+    assert.match(await indicator.getAttribute('aria-description'),/Online · 1 · Pending · 1/)
     assert.equal(await liveRow.locator('.nlv-ask,.nlv-join,.nsx-action').count(),1)
     await capture(friend,'join')
     await clicked(friend,peer(friend,a).locator('.nlv-join'))

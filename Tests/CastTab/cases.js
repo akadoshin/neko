@@ -36,6 +36,10 @@ function fake(surface='window'){
     ok(isSecureContext&&actual==='function','Secure API for local file')
     ok(!calls&&!live,'without automatic capture')
     ok(fit(),'initial width')
+    const stepActive=id=>$(id).getAttribute('aria-current')==='step'&&document.querySelectorAll('.route [aria-current]').length===1
+    ok(stepActive('windowStep')&&!$('privacy').hidden&&$('keys').hidden,'window step and privacy')
+    ok(document.querySelector('#preview ol').children.length===3,'three steps to cast a tab')
+    ok([...document.querySelectorAll('[data-en]')].every(el=>lang==='en'?el.textContent===el.dataset.en:el.textContent!==el.dataset.en),'localized guide')
     if(noAPI){
       ok($('help').open&&$('pick').hidden&&$('status').textContent,'compatibility guide')
       window.dispatchEvent(new Event('pagehide'))
@@ -62,13 +66,27 @@ function fake(surface='window'){
       await start(video)
       ok(live===video&&!$('preview').hidden&&!$('picture').hidden&&$('pick').hidden,'preview')
       ok(fit(),'preview width')
+      ok(stepActive('tvStep')&&$('privacy').hidden&&!$('keys').hidden,'TV step and shortcuts')
+      ok(document.activeElement===$('clean'),'focus points to video mode')
+      const videoBox=$('picture').getBoundingClientRect()
+      ok(Math.abs(videoBox.width*9/16-videoBox.height)<1,'widescreen preview')
       $('clean').click()
       const box=$('picture').getBoundingClientRect()
       ok(box.width===innerWidth&&box.height===innerHeight,'image without borders')
+      ok($('clean').getAttribute('aria-pressed')==='true'&&$('clean').querySelector('svg'),'preserve icon and state')
+      await new Promise(r=>setTimeout(r,1880))
+      ok(!document.body.classList.contains('awake'),'controls sleep after inactivity')
+      window.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch'}))
+      ok(document.body.classList.contains('awake'),'tap restores controls')
+      ok([$('clean'),$('stop')].every(b=>{
+        const rect=b.getBoundingClientRect()
+        return rect.width>=44&&rect.height>=44&&rect.bottom<=innerHeight&&rect.right<=innerWidth
+      }),'controls stay accessible')
       $('clean').click()
       ok(live===video&&!document.body.classList.contains('clean'),'back to the guide')
       $('stop').click()
       ok(idle()&&video.tracks[0].stops===1,'Manual stop')
+      ok(stepActive('windowStep')&&!$('privacy').hidden&&$('keys').hidden&&$('clean').getAttribute('aria-pressed')==='false','restore window step')
       const ended=fake()
       await start(ended)
       ended.tracks[0].readyState='ended'

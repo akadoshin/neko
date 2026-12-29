@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {buildSource,validateSource} from '../altstore.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -74,6 +75,12 @@ test('The personal-signing source must describe the actual release and declare i
   const release=app.versions[0]
   assert.equal(source.nsfw,true)
   assert.equal(source.sourceURL,home+'updates/altstore.json')
+  const screenshots=source.apps[0].screenshots
+  assert.equal(new Set(screenshots).size,4)
+  for(const image of screenshots){
+    assert.ok(image.startsWith(home+'assets/screens/'))
+    assert.equal(readFileSync(new URL('../../Web/'+image.slice(home.length),import.meta.url)).toString('ascii',8,12),'WEBP')
+  }
   assert.equal(release.buildVersion,String(info.phoneBuild))
   assert.equal(release.minOSVersion,info.minimumOS)
   assert.equal(release.sha256,sha256(archive))

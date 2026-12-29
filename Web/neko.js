@@ -335,14 +335,14 @@
       ['¿Cómo se llamaba esa serie?','Cuéntale a Mika lo que recuerdas. Una niña conectada a internet y un mundo alterno le dieron la pista para sugerir Serial Experiments Lain.'],
       ['What was that show called?','Tell Mika what you remember. A girl, the internet and a parallel world led Mika to suggest Serial Experiments Lain.'],'10.17.0'],
     ['together',
-      ['Dos pantallas, una misma pausa','Vuelvan a ver la escena que se perdieron. El chat, las reacciones y los controles de ambos están en la sala.'],
-      ['Two screens. One pause.','Rewind together to catch a scene you missed. Chat, reactions and shared playback controls are right in the room.'],'10.16.0'],
+      ['¿Tú también viste eso?','Responde a un mensaje, edita una frase rápida o manda una reacción que flota sobre el vídeo. Toca la cita para leer el original sin mover la reproducción.'],
+      ['Did you see that too?','Reply to a message, edit a quick phrase or send a reaction that floats over the video. Tap a quote to find the original without skipping back.'],'10.22.1'],
     ['downloads',
       ['Todo listo para el viaje','Guarda vídeos de fuentes compatibles o importa tus propios archivos. Cada perfil conserva sus copias y el punto donde paraste.'],
       ['Ready for the trip','Save videos from supported sources or import your own files. Each profile keeps its own copies and remembers where you stopped.']],
     ['player',
-      ['De vuelta al episodio','Retoma el vídeo, ajusta la velocidad o envíalo al televisor con AirPlay. Las opciones dependen de la fuente y del dispositivo.'],
-      ['Right where you left off','Resume a video, change the speed or stream it to a TV with AirPlay. Options depend on your source and device.']],
+      ['Bolsillo de Neko','Convierte yenes, busca expresiones en japonés y lee números en kanji. También puedes consultar las eras de Japón, convertir la hora de Tokio o planear una maratón.'],
+      ['Neko Pocket','Convert yen, look up Japanese expressions and read kanji numbers. Check Japan’s eras, convert Tokyo time or plan a marathon, all inside the player.'],'10.22.1'],
     ['journal',
       ['¿Tienes una hora libre?','Abre la bitácora en Mi lista y elige cuánto tiempo tienes. Aquí caben tres episodios de Frieren, Dungeon Meshi y Lain.'],
       ['An hour to spare?','Open the journal in My List and choose how much time you have. This lineup fits in three episodes, one each of Frieren, Dungeon Meshi and Lain.']],
@@ -651,6 +651,64 @@
       document.querySelector('.wind').animate([{opacity:0,strokeDashoffset:'300'},{opacity:.7,offset:.2},{opacity:0,strokeDashoffset:'-1060'}],{duration:920})
     }
   }
+  // Keep the preview entirely on this page, including when switching languages.
+  function setupBreakPreview(panel){
+    const choices=$('.break-choices',panel)
+    const [first,second]=all('button',choices)
+    const [tea,wave]=all('img',$('.break-art',panel))
+    const scene=$('.break-scene',panel)
+    let step='start'
+    function render(){
+      const title=$('h3',scene),copy=$('p',scene)
+      const current={
+        start:[
+          t('¿Pausa para el té?','Tea break?'),
+          t('Prueba «Ya vuelvo». Avisa en el chat y decide si pausar el vídeo para todos.','Try “Be right back”. Let the room know and decide whether to pause the video.'),
+          [t('Pausar y avisar','Pause and notify'),'pause','paused'],
+          [t('Que siga el vídeo','Keep playing'),'play','playing']
+        ],
+        paused:[
+          t('¿Ya estás de vuelta?','Back with us?'),
+          t('Tu aviso llegó al chat. Si nadie cambió la reproducción, pueden volver al mismo punto.','The chat got your message. If nobody changed playback, you can pick up where you left off.'),
+          [t('Reanudar juntos','Resume together'),'play','resumed'],
+          [t('Seguir en pausa','Stay paused'),'pause','waiting']
+        ],
+        playing:[
+          t('El vídeo sigue','Still playing'),
+          t('Tu grupo sabe que vuelves pronto. Puedes avisar cuando regreses sin interrumpir el episodio.','Your friends know you’ll be right back. Tell them when you return without interrupting the show.'),
+          [t('Ya volví','I’m back'),'duo','returned']
+        ],
+        resumed:[t('¡Seguimos!','Back to the show!'),t('La sala recibió tu aviso y el episodio se reanudó para todos.','The room got your message and the episode resumed for everyone.')],
+        waiting:[t('Todo a su tiempo','No rush'),t('Avisaste que volviste. El vídeo sigue en pausa hasta que decidan continuar.','You told the room you’re back. The video stays paused until you’re ready.')],
+        returned:[t('¡De vuelta!','Welcome back!'),t('El chat recibió tu aviso y el episodio siguió sin interrupciones.','The room got your message and the episode kept playing.')]
+      }[step]
+      panel.dataset.step=step
+      tea.hidden=step!=='start'
+      wave.hidden=!tea.hidden
+      if(title.textContent!==current[0])title.textContent=current[0]
+      if(copy.textContent!==current[1])copy.textContent=current[1]
+      function action(button,[label,icon,next]){
+        $('span',button).textContent=label
+        $('i',button).dataset.icon=icon
+        stampIcons(button)
+        button.onclick=()=>{
+          step=next
+          render()
+          if(!reduce.matches&&wave.animate){
+            const art=tea.hidden?wave:tea
+            art.animate([{transform:'translateY(7px) rotate(-5deg)'},{transform:'translateY(-4px) rotate(2deg)'},{transform:'none'}],{duration:370})
+          }
+        }
+      }
+      action(first,current[2]||[t('Probar otra vez','Try again'),'refresh','start'])
+      if(current[3])action(second,current[3])
+      else if(second===document.activeElement)first.focus({preventScroll:true})
+      second.hidden=!current[3]
+    }
+    choices.hidden=false
+    localize(render)
+  }
+  setupBreakPreview($('.intermission'))
   const burst=$('#burst'),duo=$('.duo-art',burst),shout=$('.shout',burst)
   const stickers=all('[data-sticker]')
   const tones={heart:'#ff9cc6',laugh:'#ffee5f',wow:'#c1a5ff',cry:'#82c7ff',hug:'#80efd4',fire:'#ffcf50'}

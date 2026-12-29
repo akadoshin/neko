@@ -1,4 +1,4 @@
-# Neko 10.22.0
+# Neko 10.22.1
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -56,17 +56,42 @@ Open **Profiles → My account & devices** or **Preferences → General → Acco
 
 **Profiles on this account** lets you add more profiles individually. Up to eight profiles can share a household. An approved device has access to the whole account even if you sync just one profile. To recover your account without a connected device, choose **Use a recovery key**. Keep the key to yourself. See [setup, recovery and privacy](Backend.md).
 
+## Neko Pocket
+
+During playback, open **Playback settings → Neko Pocket** or press **B** on Mac. The video stays in view as you switch tools. Press **Esc** to go back, or close the pocket to return to the player.
+
+- **Yen exchange** uses your profile region as a starting point. Choose a currency, enter an amount or use the quick additions. The arrows reverse the conversion. The app requests [Frankfurter reference rates](https://frankfurter.dev/) when you open the converter. Check the date under the result. A refresh can reuse the last response for one minute. Neko caches the feed for six hours and can use a marked offline copy for up to 30 days. You can also enter your own rate.
+- **What did they say?** searches 45 expressions by Japanese spelling, pronunciation or meaning. Tap a phrase to see how to use it. The dice reveal a random entry from the selected category.
+- **Japan time** translates a Japanese broadcast date to your device’s local time. Enter 25:30 for 01:30 the following day in Tokyo.
+- **My marathon** includes the current episode, remaining time, speed and planned breaks. Later episodes use the current runtime as an estimate. For a film it shows only the projected finish.
+- **Kanji numbers** shows the written number and its pronunciation. You can send a number straight to the yen converter.
+- **Japanese calendar** converts a date to its era or looks up a year by era name.
+
+Only the converter needs network access for updated rates. Frankfurter gets the same yen feed request for every currency. Amounts, manual rates, dates and glossary searches stay on the device. An explicit currency choice syncs with the linked profile.
+
+## Neko TV remote
+
+Start casting from Neko on Mac. Open the TV bar on an iPhone or another Mac using the same synced profile. A guest can use a temporary QR invitation after you approve it on the Mac. For separate viewing histories, invite a second profile through **Watch Together → One screen**. The casting Mac keeps playing when you close the remote. See [Mac controls](MAC.md#control-the-tv-from-another-device) and [iPhone controls](iPhone/README.md#tv-remote).
+
 ## Watch Together
 
 Open the two cats for **Friends & Watch Together**. Use **Friends** to share with someone who has a separate account. Use **Watch together** for a session, including one without an account.
 
-Use **Friends → My status** to go online, say you’re up for a show or share your current episode. Each device starts invisible. Use **Share with** to select specific contacts. On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
+Open **Friends → My status** to go online, say you’re up for a show or share your current episode. Every session starts invisible on that device. You can still see friends who share with you. The number on the two cats counts these friends. A pink dot marks pending activity.
+
+Use **Share with** to select specific contacts. When playback is paused, private or excluded from history, **Share what I watch** shows only your online status. If nobody is sharing, you can still send an invitation or choose **Sparks** next to a name.
+
+On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
 - **Add a friend.** Copy your 10-character ID or open **My QR and link**. The other person chooses **Add a friend**, enters the ID or link and selects **Send request**. You decide whether to accept in **Activity**. Earlier one-use friend links work until used or expired.
 - **Share a link.** Anyone with a friend link sees the name and avatar you shared. Change your friend ID to invalidate the link. Sharing your short ID alone does not create a public preview.
 - **Choose what to watch.** Open a friend’s shared list to vote, reserve a series or get suggestions from **Mika for two**. Use the star to pin the list to Home. From a title, send its details or invite someone to watch.
 - **Watch together.** Choose **On this screen** for a local guest, **One screen** for a remote control or **Create a group** for up to four profiles. Each person can choose whether to save progress.
 - **Invite by private link.** Choose **Create private room**. Share the invitation privately or show the QR for the other person’s phone camera. To join manually, choose **Join by link or QR**, paste the link or a previous-format room code and confirm **Join room**. Opening the link alone never joins a room. Invitations last ten minutes.
+
+**Taking a break.** Choose **Be right back** to pause together or send the notice and let the video play. Closing the prompt sends nothing. Choose **I’m back** when you return. If your pause still applies, you can resume together or leave the video paused.
+
+**Chat.** Select the heart next to a message for reactions and replies. Select a quote to read the original without moving the video. The lightning bolt adds a phrase to your draft. Edit it before you send.
 
 See [Mac controls](MAC.md#watch-together), [iPhone controls](iPhone/README.md#watch-together), [shared data and progress](Backend.md#watch-together) and the [private relay](Relay/README.md).
 

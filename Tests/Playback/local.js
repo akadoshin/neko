@@ -38,6 +38,42 @@ async function checkLocal(url,scene){
     }
     await until(()=>video.currentTime>12.2&&video.videoHeight===360&&video.getVideoPlaybackQuality().totalVideoFrames>0,'No decoding or resume')
     assert(q('.np-quality').textContent==='Sin conexión'&&q('.np-details').textContent==='Descargas','Local State not present')
+    if(scene!=='mini'){
+        const frames=()=>video.getVideoPlaybackQuality().totalVideoFrames
+        const start=video.currentTime,before=frames()
+        const key=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))
+        q('.np-settings').click()
+        q('.np-pocket').click()
+        assert(q('.npk-dialog[open]')&&q('.np-panel').hidden&&document.querySelectorAll('.npk-entry').length===6,'Missing pocket')
+        q('[data-tool=marathon]').click()
+        assert(q('.npk-result').textContent!=='—'&&!!q('.npk-pair:not([hidden]) .npk-field')===(scene==='episodio'),'Session length or film presentation')
+        await until(()=>video.currentTime>start+.2&&frames()>before,'Pocket interrupted playback')
+        assert(!video.paused&&q('video')===video,'Pocket replaced the media')
+        key('Escape')
+        assert(q('[data-tool=numbers]'),'Failed to go back to the pocket')
+        q('[data-tool=numbers]').click()
+        q('.npk-cta').click()
+        assert(q('.npk-money input').value==='10000'&&q('.npk-result').textContent==='—','Offline amount or rate')
+        q('.npk-manual').open=true
+        q('.npk-manual input').value='12,5'
+        q('.npk-manual input').dispatchEvent(new Event('input'))
+        assert(q('.npk-result').textContent==='125.000','Manual rate was ignored')
+        q('.npk-swap').click()
+        assert(q('.npk-result').textContent==='10.000','Manual reverse rate')
+        q('.npk-dismiss').click()
+        assert(!q('.npk-dialog')&&document.activeElement===q('.np-settings'),'Pocket did not restore focus')
+        key('b')
+        q('[data-tool=words]').click()
+        const input=q('.npk-finder input')
+        input.focus()
+        input.value='ohayo'
+        input.dispatchEvent(new Event('input'))
+        key('k')
+        assert(q('.npk-jp')?.textContent==='おはよう'&&!video.paused,'Typing controlled the movie or no result')
+        key('Escape')
+        key('Escape')
+        assert(!q('.npk-dialog')&&!external.length,'Failed to close pocket')
+    }
     q('.np-cast').click()
     q('.np-duo').click()
     q('.np-mini').click()

@@ -1,3 +1,13 @@
+# Neko 10.22.1
+
+- **Watch Together** keeps the room open across episodes. Choose whether to pause or keep playing when you step away. When you return, resume together if the original pause still applies.
+- **Chat** adds quoted replies, editable quick phrases and floating messages and reactions. Open a quote to find the original without seeking the video.
+- **Sleep check-ins** let you pick a reminder interval, snooze or turn reminders off. Unanswered check-ins pause shared playback.
+- **Neko TV** lets you use an iPhone or another Mac as a remote. Use the same synced profile or approve a temporary QR invitation on the casting Mac. Browse the queue, seek, change episodes and send reactions.
+- **Friends and Sparks** show shared activity and give you a faster way to invite friends, review your picks or try another round. Each session starts invisible.
+- **Neko Pocket** puts a yen converter, Japanese expressions, Tokyo time, a marathon planner, kanji numbers and a Japanese calendar in playback settings. Press B on Mac.
+- **Installation** keeps the same local Mac signing identity and signed Sparkle updates. Apple has not notarized this build. If macOS cannot launch the installer, quit Neko, reopen it from Applications and choose Neko → Check for Updates. The iPhone IPA requires personal signing.
+
 # Neko 10.22.0
 
 - **Friends** can share online status, what they are watching and an invitation to join. Choose what to share per profile or stay invisible.

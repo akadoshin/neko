@@ -22,7 +22,7 @@ async function layout(page){
       '#quick,#choose,.watch,#shift,.continue,.hero .meta,.hero .mac-guide-link',
       '.strip a','.tabs button','.devices button,.zoom','.caption,.preview,.gallery .stepper',
       '#mika-title,#mk-intro,.mk-picker button,.mk-portrait,.mk-prompt,.mk-reply',
-      '.concert a,.sticker-stage','#mac,#iphone','#mac a','.source-info a','#give,#share,#community-link'
+      '.concert a,.sticker-stage','.break-art,.break-scene,.break-choices button,.sleep-note','.pocket-tour img,.pocket-tour h2,.pocket-tour a','#mac,#iphone','#mac a','.source-info a','#give,#share,#community-link'
     ]){
       const items=[]
       for(const el of document.querySelectorAll(group)){
@@ -202,6 +202,18 @@ async function test(browser,engine,width,height,lang){
       await quiet()
       assert(await bubble.isVisible())
     }
+    const options=el('.break-choices button')
+    assert.equal(await options.first().innerText(),lang==='es'?'Pausar y avisar':'Pause and notify')
+    for(const [action,state] of [[0,'paused'],[1,'waiting'],[0,'start'],[1,'playing'],[0,'returned'],[0,'start'],[0,'paused'],[0,'resumed']]){
+      await options.nth(action).click()
+      assert.equal(await el('.intermission').getAttribute('data-step'),state)
+      assert.equal(await el('.break-art img:visible').count(),1)
+      assert.equal(await options.last().isVisible(),['paused','start'].includes(state))
+      await layout(page)
+    }
+    await el('#bolsillo a').click()
+    assert.equal(await el('.preview').getAttribute('data-scene'),'5')
+    assert.equal(await el('#caption-title').innerText(),lang==='es'?'Bolsillo de Neko':'Neko Pocket')
     for(const view of ['tv','mac','phone']){
       const option=page.locator('.handoff-options [data-scene="'+view+'"]')
       await option.click()

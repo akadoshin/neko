@@ -127,6 +127,7 @@ struct PhoneRoomDock:View {
             .padding(6)
             .frame(maxWidth:wide ? 480:352)
             .background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:18))
+            .modifier(DuoDockVisibility(eligible:room.playingTogether && !chat.unread && drag==0))
             .padding(.horizontal,6)
             .frame(maxWidth:.infinity)
             .offset(y:inset+offset)
@@ -165,7 +166,7 @@ struct PhoneTogether:View {
                         switch room.phase {
                         case .idle: begin
                         case .connecting,.waiting: invite
-                        case .paired: session
+                        case .paired: session(reader)
                         }
                     }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
                     .onGeometryChange(for:Bool.self) { proxy in
@@ -478,7 +479,7 @@ struct PhoneTogether:View {
             }
         }
     }
-    @ViewBuilder private var session:some View {
+    @ViewBuilder private func session(_ reader:ScrollViewProxy)->some View {
         HStack {
             DuoBadge().frame(width:71,height:48)
             VStack(alignment:.leading,spacing:2) {
@@ -488,7 +489,9 @@ struct PhoneTogether:View {
             }
             Spacer(minLength:0)
             Button {room.muted.toggle()} label:{Image(systemName:room.muted ? "bell.slash":"bell").frame(width:44,height:44)}
-                .accessibilityLabel(room.muted ? NekoLanguage.text("Enable reactions"):NekoLanguage.text("Mute reactions"))
+                .accessibilityLabel(room.muted
+                    ? (NekoLanguage.isEnglish ? "Show messages and reactions on screen":"Mostrar mensajes y reacciones en pantalla")
+                    : (NekoLanguage.isEnglish ? "Hide messages and reactions on screen":"Ocultar mensajes y reacciones en pantalla"))
         }
         if room.advancing || room.ended {
             DuoNextWait(room:room)
@@ -512,18 +515,18 @@ struct PhoneTogether:View {
                 Text(verbatim:movie.displayTitle).font(.headline)
                 Text(movie.shareable ? NekoLanguage.text("The title and episode will be shared.") : NekoLanguage.text("The title stays private. Both of you must open the same file.")).font(.footnote)
                 action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
-            } else {Text(room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko to share it here."))}
+            } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko to share it here."))}
             Button(NekoLanguage.text("Pass the turn to my partner")){room.passTurn()}
-        } else {Text(room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing the video."))}
+        } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing the video."))}
         Divider()
         ForEach(room.messages.suffix(60)) {note in
-            HStack {
-                if note.mine {Spacer(minLength:24)}
+            HStack(spacing:5) {
+                if note.mine {
+                    Spacer(minLength:0)
+                    DuoNoteReactions(room:room,note:note)
+                }
                 VStack(alignment:.leading) {
-                    HStack {
-                        if let reaction=note.reaction {DuoArt(reaction:reaction).frame(width:29,height:29)}
-                        Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-                    }
+                    DuoMessageText(room:room,note:note){reader.scrollTo($0,anchor:.center)}
                     if let at=note.at,room.canReturn(to:note) {
                         Button {room.returnTo(note)} label:{
                             Label(String(format:NekoLanguage.text("Return to %d:%02d"),at/60,at%60),systemImage:"arrow.uturn.backward")
@@ -536,7 +539,10 @@ struct PhoneTogether:View {
                         bottomTrailingRadius:note.mine ? 4:14,topTrailingRadius:14))
                     .accessibilityElement(children:.contain)
                     .accessibilityLabel(note.mine ? NekoLanguage.text("You"):NekoLanguage.text("Your partner"))
-                if !note.mine {Spacer(minLength:24)}
+                if !note.mine {
+                    DuoNoteReactions(room:room,note:note)
+                    Spacer(minLength:0)
+                }
             }.id(note.id)
         }
     }
@@ -548,7 +554,9 @@ struct PhoneTogether:View {
                 Spacer(minLength:6)
                 Button(NekoLanguage.text("Sync"),systemImage:"arrow.triangle.2.circlepath"){room.resync()}
             }.buttonStyle(.borderless).font(.headline).frame(minHeight:44)
-            Button(NekoLanguage.text("Ask for a break")){room.takeBreak()}.frame(minHeight:44)
+            if room.partnerAway {
+                Label(NekoLanguage.text("Your partner stepped away"),systemImage:"cup.and.saucer.fill").font(.callout).foregroundStyle(.secondary)
+            }
         } else {
             Text(room.peerReady ? NekoLanguage.text("Your partner is ready") : NekoLanguage.text("Waiting for your partner…")).font(.callout)
             action(room.countdown>0 ? (NekoLanguage.isEnglish ? "Starting in \(room.countdown) · Cancel" : "Empieza en \(room.countdown) · Cancelar"):room.meReady ? NekoLanguage.text("Cancel"):NekoLanguage.text("I'm ready"),
@@ -558,10 +566,14 @@ struct PhoneTogether:View {
     private var conversation:some View {
         VStack(spacing:4) {
             DuoStickerPalette(room:room)
+            DuoDraftQuote(room:room)
             HStack {
-                field(.message,icon:"bubble.left") {
+                DuoBreakControl(room:room)
+                DuoMessageField(draft:$chat.message,active:focused == .message,focus:{focused=$0 ? .message:nil}) {
                     TextField(NekoLanguage.text("Message"),text:$chat.message,prompt:prompt(NekoLanguage.text("Message"))).submitLabel(.send).onSubmit(send)
+                        .focused($focused,equals:.message).frame(minHeight:44)
                         .onChange(of:chat.message) {_,text in if text.unicodeScalars.count>240 {chat.message=String(text.unicodeScalars.prefix(240))}}
+                        .onChange(of:room.replyingTo){_,id in if id != nil {focused = .message}}
                         .accessibilityIdentifier("neko.room.message")
                 }
                 Button(action:send) {Image(systemName:"paperplane.fill").frame(width:44,height:44)}

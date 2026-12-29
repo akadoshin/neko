@@ -1,0 +1,212 @@
+/* Keep the player visible and the lower subtitle band free. */
+.nci-overlay,dialog.nci-editor {
+  --nc-cream:#fff2d6;--nc-light:#ffda87;--nc-dusk:#c7c1dd;--nc-lilac:#bfbeff;
+  --nc-x:14px;--nc-y:10px;
+  box-sizing:border-box;position:fixed;isolation:isolate;overflow:auto;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 0 0,#453561 0,transparent 63%),#1a1926;
+  border:1px solid #e7dcff38;color:var(--nc-cream);border-radius:17px 7px 17px 17px;
+  box-shadow:0 5px 22px #0b081899,0 1px 3px #07081299;scroll-padding-block:10px;
+  font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  text-align:left;overflow-wrap:anywhere;color-scheme:dark;user-select:none;-webkit-user-select:none
+}
+.nci-overlay::before,.nci-editor::before {
+  content:'';position:absolute;inset:0 0 auto auto;width:45%;height:75px;z-index:-1;
+  background:radial-gradient(#c9bafe4f .8px,transparent 1px) 0 0/5px 5px;
+  mask-image:linear-gradient(230deg,#000,transparent 72%);pointer-events:none
+}
+.nci-overlay {
+  z-index:111;padding:0 10px 10px;width:min(350px,100% - 2 * var(--nc-x) - var(--sal,0px) - var(--sar,0px));
+  inset:calc(var(--sat,0px) + var(--nc-y)) var(--sar,0px) auto var(--sal,0px);margin-inline:auto;
+  max-height:calc(100dvh - var(--sat,0px) - var(--sab,0px) - 2 * var(--nc-y));
+  container-type:inline-size;transition-property:none
+}
+@media(min-height:460px) {
+  body:not(.mini) .nci-overlay {--nc-y:76px}
+}
+.nci-slot {display:none;transition-property:none}
+@media(max-width:739px) and (orientation:portrait) {
+  body.njw-expanded .nci-overlay {--nc-y:8px}
+  .njw-wide .nci-slot {display:block;min-height:0;flex-shrink:1}
+  .njw-wide .njw-body:not(:has(.njw-line)) .nci-slot {flex-grow:1}
+  .njw-wide .nci-slot + .njw-log:not(:has(.njw-line)) {display:none}
+}
+@media(max-width:739px) and (orientation:portrait) and (max-height:790px) {
+  body.njw-expanded .nci-overlay {padding-bottom:6px}
+  body.njw-expanded .nci-overlay .nci-head {min-height:54px;padding-block:2px;gap:5px}
+  body.njw-expanded .nci-overlay .nci-moon {width:49px;height:45px}
+}
+@media(max-width:739px) and (orientation:portrait) {
+  body.njw-expanded .nci-overlay .nci-extra {grid-template-columns:repeat(3,1fr)}
+  body.njw-expanded .nci-extra .nci-choice {
+    flex-direction:column;justify-content:center;text-align:center;gap:4px;
+    box-shadow:none;padding:3px 1px;font-size:12px;text-wrap:balance
+  }
+}
+@media(max-width:739px) and (orientation:portrait) {
+  body:has(.njw-typing) .nci-overlay {
+    display:flex;gap:4px;align-items:center;justify-content:space-between;padding:2px 3px 2px 9px;
+    border-radius:9px
+  }
+  body:has(.njw-typing) .nci-overlay::before {height:100%}
+  body:has(.njw-typing) .nci-overlay .nci-head {min-height:0;padding:0}
+  body:has(.njw-typing) .nci-overlay :is(.nci-moon,.nci-label),
+  body:has(.njw-typing) .nci-overlay:has(.nci-extra:not([hidden])) .nci-copy {display:none}
+  body:has(.njw-typing) .nci-overlay .nci-title {font-size:16px}
+  body:has(.njw-typing) .nci-overlay .nci-note {font-size:11px;margin:1px 0 0}
+  body:has(.njw-typing) .nci-overlay .nci-extra {flex:1;align-items:center}
+  body:has(.njw-typing) .nci-overlay .nci-row {gap:2px}
+  body:has(.njw-typing) .nci-overlay button {min-width:44px;gap:2px;padding:0 2px;border-radius:6px}
+  body:has(.njw-typing) .nci-overlay button[data-short]:not([data-short=''])::after {
+    content:attr(data-short);font-size:11px;line-height:1.1
+  }
+}
+@media(orientation:landscape),(min-width:740px) {
+  body.njw-expanded:not(.mini) .nci-overlay {
+    width:clamp(244px,100vw - var(--njw-width) - 16px - max(var(--sar,0px),var(--sal,0px)),350px)
+  }
+}
+:is(.nci-overlay,.nci-editor) [hidden]{display:none!important}
+.nci-head,.nci-row,.nci-mute {display:flex;align-items:center;gap:7px}
+.nci-head {min-height:76px;padding-block:6px;gap:10px}
+.nci-copy {min-width:0;flex:1}
+:is(.nci-overlay,.nci-editor) .nci-title {
+  color:var(--nc-cream);margin:0;text-shadow:1.5px 2px #100b20;outline:none;
+  text-transform:uppercase;letter-spacing:.01em;text-wrap:balance;
+  font:italic 900 25px/1.05 var(--neko-display,Impact,sans-serif)
+}
+.nci-overlay .nci-note {color:#dedaf1;font-weight:520;font-size:14px;margin:3px 0 0;line-height:1.22}
+.nci-timer {color:var(--nc-light);font-variant-numeric:tabular-nums;font-weight:750}
+.nci-soon .nci-timer {color:#ffa888}
+.nci-moon {position:relative;isolation:isolate;flex:none;display:grid;place-items:end start;width:66px;height:60px}
+.nci-moon::before {
+  content:'';position:absolute;left:3%;top:3%;width:86%;aspect-ratio:1;transform:rotate(-15deg);
+  border-radius:50%;background:radial-gradient(circle at 70% 29%,transparent 53%,#ffe9ae 54%,#ffbd7d 95%);
+  filter:drop-shadow(0 0 9px #ffbc7640)
+}
+.nci-moon>.glyph {position:absolute;bottom:9%;left:18%;width:64%;height:auto;transform-origin:50% 90%;transform:rotate(-10deg)}
+.nci-dream {position:absolute;top:0;left:66%;font:italic 900 17px/1 var(--neko-display,sans-serif);transform:rotate(11deg)}
+.nci-star,.nci-glow {
+  display:block;position:absolute;top:14%;left:5%;width:15%;aspect-ratio:1;background:var(--nc-light);
+  clip-path:polygon(50% 0,63% 33%,100% 50%,63% 65%,50% 100%,34% 66%,0 50%,34% 33%)
+}
+.nci-glow {width:17%;left:81%;top:36%;background:var(--nc-cream)}
+:is(.nci-overlay,.nci-editor) button {
+  appearance:none;display:inline-flex;justify-content:center;align-items:center;flex:none;min-width:44px;
+  min-height:44px;gap:6px;padding:6px 8px;color:var(--nc-cream);font:inherit;font-weight:680;line-height:1.17;
+  border:0;cursor:pointer;border-radius:8px;background:transparent;text-align:center;touch-action:manipulation
+}
+.nci-row :is(.nci-primary,.nci-secondary) {flex:1}
+:is(.nci-overlay,.nci-editor) .nci-primary {
+  color:#1c1727;background:var(--nc-light);border-radius:7px 7px 16px 7px;letter-spacing:-.01em
+}
+.nci-row .nci-secondary,.nci-row .nci-more,.nci-head .nci-back {background:#ffffff0f}
+.nci-row .nci-more,.nci-head .nci-back {color:#e1def9;padding:4px}
+.nci-extra {display:grid}
+.nci-extra .nci-choice {justify-content:start;gap:10px;font-weight:560;text-align:left}
+.nci-choice+.nci-choice {box-shadow:inset 0 1px #ffffff15;border-radius:0}
+.nci-choice .glyph {color:var(--nc-lilac)}
+:is(.nci-overlay,.nci-editor) :is(button,.nci-radio,.nci-box):focus-visible {
+  outline:2px solid var(--nc-cream);outline-offset:-3px
+}
+:is(.nci-overlay,.nci-editor) button.nci-primary:focus-visible {outline-color:#171425;outline-offset:-4px}
+dialog.nci-editor {
+  inset:var(--sat,0px) var(--sar,0px) var(--sab,0px) var(--sal,0px);margin:auto;padding:0 20px 18px;
+  width:min(436px,100vw - 2 * var(--nc-x) - var(--sal,0px) - var(--sar,0px));max-width:none;
+  max-height:calc(100dvh - var(--sat,0px) - var(--sab,0px) - 2 * var(--nc-y))
+}
+.nci-editor::backdrop {background:#070710bb;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.nci-editor .nci-head {padding-block:14px 12px}
+.nci-editor .nci-moon {width:78px;height:72px}
+.nci-kicker {display:block;color:var(--nc-light);font-weight:740;font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.nci-editor .nci-title {font-size:clamp(23px,6vw,29px)}
+.nci-editor .nci-intro {margin:0;line-height:1.45;color:#ede9f9;text-wrap:pretty;font-size:15px}
+.nci-group {margin:18px 0 0;min-width:0;border:0;padding:0}
+.nci-legend {color:var(--nc-cream);font-weight:680;padding:0}
+.nci-track {display:grid;position:relative;grid-template-columns:repeat(5,1fr) 1.25fr;margin-top:6px}
+.nci-step {position:relative;cursor:pointer;touch-action:manipulation;text-align:center;display:grid;place-items:end center;min-height:50px}
+.nci-track::before {
+  content:'';position:absolute;top:12px;left:8%;width:64%;height:2px;background:#514d67
+}
+.nci-step .nci-radio {
+  appearance:none;position:absolute;display:grid;place-items:center;inset:0;margin:0;width:100%;height:100%;
+  background:none;border:none;cursor:pointer;border-radius:6px
+}
+.nci-step .nci-radio::after {
+  content:'';position:absolute;top:9px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;
+  background:#9189ab;box-shadow:0 0 0 3px #201d30
+}
+.nci-step:last-of-type .nci-radio::after {
+  width:12px;height:3px;top:12px;left:calc(50% - 6px);border-radius:0;box-shadow:none
+}
+.nci-step .nci-radio:checked::after {
+  width:21px;height:21px;left:calc(50% - 10.5px);top:3px;box-shadow:none;background:var(--nc-light);
+  clip-path:polygon(50% 0,65% 33%,100% 50%,65% 66%,50% 100%,34% 66%,0 50%,34% 33%)
+}
+.nci-minute {pointer-events:none;line-height:1;align-self:end;color:var(--nc-dusk);font-size:15px;font-weight:630;padding-bottom:6px}
+.nci-step:last-of-type .nci-minute {font-size:13px;padding-bottom:7px}
+.nci-radio:checked+.nci-minute {color:var(--nc-light);font-weight:780}
+.nci-mute {min-height:46px;margin-top:9px;gap:10px;cursor:pointer;position:relative;border-top:1px solid #ffffff15;font-weight:640}
+.nci-mute .nci-box {
+  flex:none;appearance:none;cursor:pointer;width:21px;height:21px;border:1.5px solid #9189ab;
+  background:#12121f;border-radius:4px;padding:0;margin:0
+}
+.nci-mute .nci-box:checked {background:var(--nc-lilac);border-color:transparent}
+.nci-mute .glyph {position:absolute;left:2px;color:#191525;opacity:0}
+.nci-box:checked+.glyph {opacity:1}
+.nci-mute .nci-box:focus-visible {outline-offset:2px}
+.nci-editor .nci-status {font-size:13px;color:var(--nc-dusk);margin:6px 0 16px;line-height:1.35}
+.nci-editor .nci-primary {width:100%;font-size:15px}
+@media(hover:hover) and (pointer:fine) {
+  :is(.nci-editor,.nci-overlay) button:hover {background:#ffffff1e}
+  :is(.nci-editor,.nci-overlay) .nci-primary:hover {background:#ffe7ae}
+  .nci-step:hover .nci-minute,.nci-mute:hover .nci-label {color:white}
+}
+@media(orientation:landscape) and (max-width:650px){
+  body:not(.mini,.njw-expanded):has(.njw-dock) .nci-overlay {max-width:max(244px,100vw - 276px)}
+}
+@media(max-width:410px),(max-height:430px) {
+  .nci-overlay,dialog.nci-editor {--nc-x:8px}
+  dialog.nci-editor {padding-inline:12px}
+  .nci-editor .nci-moon {width:54px;height:50px}
+  .nci-editor .nci-head {gap:6px}
+  .nci-editor .nci-title {font-size:clamp(21px,5.7vw,24px)}
+  .nci-editor .nci-intro {font-size:14px}
+}
+@media(max-height:430px) {
+  .nci-overlay,dialog.nci-editor {--nc-y:5px}
+  .nci-head {min-height:58px;padding-block:3px}
+  .nci-moon {width:50px;height:46px}
+  .nci-editor .nci-head {padding-block:5px}
+  .nci-group {margin-top:10px}
+  .nci-mute {margin-top:4px;min-height:44px}
+  .nci-editor .nci-status {margin:4px 0 8px}
+  dialog.nci-editor {padding-bottom:10px;width:min(530px,100vw - 24px - var(--sal,0px) - var(--sar,0px))}
+}
+@media(max-height:230px) {
+  .nci-overlay {padding-bottom:4px}
+  .nci-overlay .nci-choice {min-height:34px}
+  .nci-overlay:has(.nci-extra:not([hidden])) .nci-title {font-size:18px}
+}
+@container (width < 310px){
+  .nci-overlay .nci-head {gap:5px}
+  .nci-overlay .nci-title {font-size:22px}
+  .nci-overlay .nci-note,.nci-overlay button {font-size:13px}
+  .nci-overlay:has(.nci-extra:not([hidden])) .nci-title {font-size:18px}
+  .nci-overlay .nci-primary {letter-spacing:-.02em}
+  .nci-overlay button {padding-inline:4px;gap:4px}
+  .nci-overlay .nci-moon {width:49px;height:45px}
+}
+@container (width < 270px){
+  .nci-overlay .nci-row :is(.glyph-clock,.glyph-check) {display:none}
+  .nci-overlay .nci-title {font-size:20px}
+  .nci-row {gap:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) :is(.nci-overlay,.nci-editor[open]) {animation:nci-in .23s cubic-bezier(.15,.7,.38,1)}
+  html:not(.still) :is(.nci-overlay,.nci-editor) .nci-moon>.glyph {animation:nci-doze 3.6s ease-in-out infinite}
+  html:not(.still) :is(.nci-overlay,.nci-editor) .nci-dream {animation:nci-float 3.6s ease-in-out infinite}
+  html:not(.still) :is(.nci-overlay,.nci-editor) button:active {transform:scale(.97)}
+}
+@keyframes nci-in {from{opacity:0}to{opacity:1}}
+@keyframes nci-doze {50%{transform:rotate(-6deg) scale(1.03)}}
+@keyframes nci-float {0%,100%{opacity:.44;transform:translate(-2px,3px) rotate(5deg)}50%{opacity:1;transform:translate(3px,-4px) rotate(12deg)}}

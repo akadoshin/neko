@@ -29,7 +29,7 @@ test('Worker accepts household and cross-account group members, isolates outside
   await d.post('watch.join',{room},404)
   for(const p of [b,c]){
     assert.equal((await p.post('state')).watch.invites[0].room,room)
-    await p.post('watch.join',{room,consent:p===b})
+    await p.post('watch.join',{room,consent:p===b,countdown:local})
   }
   for(const p of [a,b,c])await p.post('watch.poll',{room,turn,duration:150})
   const play={room,turn,action:'play'}
@@ -49,6 +49,56 @@ test('Worker accepts household and cross-account group members, isolates outside
   assert.equal(full.messages[0].text,'cool')
   assert.equal(full.members.length,3)
   assert.equal((await c.post('watch.poll',{room,turn})).state.progress,null)
+  if(local){
+    const key=full.messages[0].key
+    await d.post('watch.react',{room,turn,key,text:'heart'},404)
+    await a.post('watch.react',{room,turn,key,text:'heart'})
+    const updated=(await b.post('watch.poll',{room,turn})).state
+    assert.deepEqual(updated.messages[0].reactions,[{id:a.id,text:'heart'}])
+    assert.equal(updated.members[0].avatar,2)
+    assert.ok(updated.features.breaks&&updated.features.reply)
+    const replied=(await c.post('watch.chat',{room,turn,type:'chat',text:'That scene!',replyTo:key})).state
+    assert.equal(replied.messages.at(-1).replyTo,key)
+    await c.post('watch.control',play)
+    const paused=(await b.post('watch.control',{room,turn,action:'away'})).state
+    const owner=paused.members.find(v=>v.id===b.id)
+    assert.ok(paused.paused&&owner.break.canResume)
+    const back={room,turn,action:'back',key:owner.break.key,resume:true}
+    await a.post('watch.control',back,409)
+    const resumed=(await b.post('watch.control',back)).state
+    assert.equal(resumed.paused,false)
+    assert.equal(resumed.messages.at(-1).resumed,true)
+    assert.equal(resumed.members.find(v=>v.id===b.id).break,undefined)
+    const notice=(await a.post('watch.chat',{room,turn,type:'away'})).state
+    assert.equal(notice.paused,false)
+    assert.equal(notice.members[0].break.canResume,false)
+    await c.post('watch.control',{room,turn,action:'pause'})
+    const stopped=(await a.post('watch.control',{...back,key:notice.members[0].break.key})).state
+    assert.equal(stopped.paused,true)
+    assert.equal(stopped.messages.at(-1).resumed,false)
+    const change={room,turn,item:{...item,slug:'another',number:'1'},seconds:0}
+    await c.post('watch.change',change,400)
+    const next=(await a.post('watch.change',change)).state
+    assert.equal(next.holding,'loading')
+    assert.equal(next.previous.recordId,turn)
+    assert.equal(next.messages[0].turn,turn)
+    await b.post('watch.control',play,409)
+    const ready={room,turn:next.turn,duration:103}
+    for(const p of [a,c])assert.equal((await p.post('watch.poll',ready)).state.holding,'loading')
+    const intro=(await b.post('watch.poll',ready)).state
+    assert.equal(intro.countdownMs,3000)
+    assert.equal(intro.holding,'countdown')
+    assert.equal(intro.messages[0].key,key)
+    assert.equal(intro.progress,null)
+    await new Promise(resolve=>setTimeout(resolve,intro.countdownMs+50))
+    const released=(await a.post('watch.poll',ready)).state
+    assert.equal(released.holding,'')
+    assert.ok(released.seconds>0)
+    assert.equal(released.progress.recordId,next.turn)
+    assert.equal((await c.post('watch.poll',ready)).state.progress,null)
+    await a.post('watch.react',{room,turn:next.turn,key,text:''})
+    assert.deepEqual((await c.post('watch.poll',ready)).state.messages[0].reactions,[])
+  }
   await c.post('block',{peer:a.id})
   await a.post('watch.poll',{room,turn},404)
   const sofa=(await a.post('watch.start',{item,peers:[b.id],mode:'sofa',seconds:5,consent:true})).state

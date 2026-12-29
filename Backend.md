@@ -49,6 +49,14 @@ Choose **Sync and recovery → Show private key** and save a private backup in a
 
 **Disconnect** unlinks the current profile and keeps local data. Deleting a local profile affects only its device. **Delete account** requires confirmation and erases all server libraries, the profile directory and pending invitations. Other devices retain their local copies and detect the deletion when they reconnect. If a device is lost, deleting the account from a trusted device and creating a new account with a new key revokes the old account’s access. This affects everyone in the household.
 
+## TV remote relay
+
+Deploy the separate Worker from `Deploy` with `npx wrangler deploy -c remote.jsonc`. The native clients use `wss://neko-remote.akadoshingames.co/v1`. A self-hosted build must update this endpoint and the custom domain together. The health route returns the protocol version. No media passes through the relay.
+
+A per-profile secret derives separate mailbox and encryption keys. A temporary QR carries a public key. An approved guest uses a distinct ephemeral key agreement. Each Durable Object relays binary packets to at most seven other open sockets. No message history is stored there. Clients validate freshness, reject duplicates and scope commands to an episode. Reconnecting controllers request current state instead of replaying taps.
+
+To check locally, start `npx wrangler dev -c remote.jsonc --port 8817` in `Deploy`. From the repository root run `node Deploy/tests/remote-wire.mjs` and `NEKO_REMOTE_URL=ws://127.0.0.1:8817/v1 Tests/Remote/run.sh` on macOS. The environment override is compiled into the test binary only.
+
 ## Watch Together
 
 Open the two cats for **Friends & Watch Together**. Under **Friends**, the active linked profile shows its name and stable 10-character ID. Tap the ID to copy it or **My QR and link** to show the QR and copy the link. Use **Change my ID → Generate new ID** to invalidate the previous ID and links. Existing friends, shared lists and pending requests stay in place.
@@ -81,6 +89,8 @@ Use the gear to open **Contact options**. Choose **Suggest a time**, **Mute invi
 
 **One screen and groups.** A local guest can confirm on the host device. Their pending progress is applied when that profile opens. A remote companion can control a screen without opening a second video. Group and companion sessions use HTTPS. The server can read their controls, chat and reactions. Chat stays in memory and can disappear on a restart. The server stores a temporary room snapshot without chat. These rooms expire after ten minutes without activity. The host and guests need the app open for live control. Each remote video player obtains its own stream.
 
+**Breaks and replies.** Group and companion clients read the room’s `breaks` and `reply` capabilities. A break notice and its optional pause are one operation. The server checks the returning member, the original pause and the current playback revision before resuming. Another break, a new transport command, an episode change, expiry or a restart prevents a stale return from restarting playback. The in-memory break expires after ten minutes. Expiry never starts the player. A reply stores only the original message ID alongside the new text. The server checks visibility and clients stop showing the quote when the original leaves the 48-message window or expires. Drafts stay on the device. Older servers still accept break notices and regular chat. Linked replies and conditional resume need the updated room service.
+
 **History.** Each guest can decline progress in one-screen and group sessions. Playback intervals exclude gaps caused by seeking or buffering. For an episode in your history, open **Watch together** with a friend and choose **We watched it together**. The recipient must confirm or edit the proposed interval before it enters their history. A bounded local ledger supports undo and protects later solo plays. Shared progress enters ordinary profile sync only when that profile saves it. Personal lists and viewing history are never copied into the friend directory. The shared picker ranks shared candidates locally.
 
 ## What syncs across devices
@@ -89,6 +99,7 @@ Use the gear to open **Contact options**. Choose **Suggest a time**, **Mute invi
 | --- | --- |
 | My List, favorites, dismissals, genres and exclusions | The app merges these items and syncs subsequent removals. |
 | Format, episode advancement and Crunchyroll priority | Linking applies the account settings to the device. |
+| Neko Pocket | Only the selected currency code syncs. Clients that omit it preserve the local choice. |
 | Episode progress, scenes and intros | These sync only when history is enabled. The most recent playback timestamp wins, even if you went back. |
 | Learning from playback | The local learning preference applies. Watch time and the point where you stopped watching help personalize results when enabled. |
 | Saved filters | Structured filters merge. Typed queries and studio filters stay on the device. |

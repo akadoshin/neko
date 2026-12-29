@@ -14,11 +14,14 @@ let mediaServer
 // Optional timing runs use the same player for all three profiles. In mixed
 // mode the last phone gets an 819 kb/s link and a forced outage on a cold seek.
 const network=process.env.NEKO_WATCH_PROFILE
+const rounds=process.env.NEKO_WATCH_ROUNDS==='1'
+const checkIns=process.env.NEKO_WATCH_CHECKIN==='1'
+if(checkIns&&(!process.env.NEKO_WATCH_VIDEO||network))throw Error('Use a 120 second NEKO_WATCH_VIDEO and no network preset for check-ins')
 if(network&&(!['mixed','good'].includes(network)||!process.env.NEKO_WATCH_VIDEO))throw Error('Use good or mixed with NEKO_WATCH_VIDEO')
 const frameHTML='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host" class="playerHost"></div>'
 async function serveVideo(file){
   const data=fs.readFileSync(file)
-  let stalled=network!=='good'
+  let stalled=!checkIns&&!rounds&&network!=='good'
   const held=new Set(),threshold=Math.floor(data.length*.32)
   const server=require('node:http').createServer((req,res)=>{
     const [route,query]=req.url.split('?')
@@ -109,25 +112,26 @@ async function setup(browser,id,phone=false,slow=false){
   else await page.route('**/*',route=>route.abort())
   await page.exposeFunction('sendSocial',fields=>send(id,fields))
   if(!mediaServer)await page.setContent(frameHTML)
-  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css']
+  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/checkIn.css']
+  if(rounds)styles.push('Resources/social.css','Resources/match-deck.css','Resources/together.css')
   if(phone)styles.push('iPhone/Web/phone.css','iPhone/Web/videoMobile.css')
   for(const css of styles)await page.addStyleTag({content:read(css)})
   const display=fs.readFileSync(path.resolve(__dirname,'../Web/assets/barlow.woff2')).toString('base64')
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','watch','together']
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','standby','player','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watch',...(rounds?['platforms','mika-policy','taste','match-catalog','match-deck','social']:[]),'together']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
-  await page.evaluate(({phone,name,real,delay})=>{
+  await page.evaluate(({phone,name,real,delay,checkIns,rounds})=>{
     globalThis.nekoPhone=phone
     globalThis.nekoSession='test'
     globalThis.profileBook={active:name}
     globalThis.sessionItem={title:'Moonlight',number:'3',source:'jk',slug:'night'}
     // The real video fixture is a 75-second short. Publish its runtime so
     // playback validation can distinguish it from an unlabelled preview.
-    if(real)sessionItem.runtime='1 min'
+    if(real)sessionItem.runtime=checkIns||rounds?'2 min':'1 min'
     globalThis.messages=[]
     globalThis.videos=0
     globalThis.notices=[]
@@ -141,7 +145,7 @@ async function setup(browser,id,phone=false,slow=false){
     const progress=NekoSharedProgress.connect({state,shelf:{reset:rows=>{state.history=rows}},allowed:()=>true,
       completed:r=>!!r?.completed,historyRecord:r=>r,persist:()=>{}})
     globalThis.webkit={messageHandlers:{neko:{postMessage:()=>{}}}}
-    globalThis.watch=NekoWatch({
+    const env={
       request:async fields=>{
         const wait=()=>new Promise(resolve=>setTimeout(resolve,delay))
         if(delay)await wait()
@@ -150,7 +154,7 @@ async function setup(browser,id,phone=false,slow=false){
         const r=response.state
         if(r)wire.push({at:Date.now(),op:fields.op,seconds:r.seconds,hold:r.holding,seek:r.seekRevision,
           bytes:new TextEncoder().encode(JSON.stringify(response)).length,revision:r.revision,
-          paused:r.paused,consent:r.consent,progress:r.progress?.intervals,mode:r.mode})
+          turn:r.turn,paused:r.paused,consent:r.consent,progress:r.progress?.intervals,mode:r.mode})
         return response
       },profile:()=>name,en:phone,playing:()=>current,allowed:()=>true,
       state:()=>state,progress,icon:nekoIcon,nativeActive:()=>false,
@@ -173,9 +177,39 @@ async function setup(browser,id,phone=false,slow=false){
         if(!real&&video&&video.currentTime!==before)video.dispatchEvent(new Event('seeked'))
       },
       next:item=>({...item,number:String(Number(item.number)+1)})
-    })
+    }
+    if(checkIns||rounds){
+      // Run the application coordinator. Only the account channel, profile
+      // shelf and social navigation are supplied by the local fixture.
+      const mount=NekoWatch
+      globalThis.NekoWatch=api=>(globalThis.watch=mount(api))
+      if(!rounds)globalThis.NekoSocial=()=>({start(){},refresh(){},close(){}})
+      else {
+        profileBook.profiles=[{id:name,name,avatar:2}]
+        state.saved=[{...sessionItem,number:'1',title:'Luna',slug:'luna'}]
+      }
+      webkit.messageHandlers.nekoAccount={postMessage:({body})=>body?.op==='localRead'?{ok:true,rows:[]}:env.request(body)}
+      globalThis.nekoTogether=NekoTogether({...env,state,completed:r=>!!r?.completed,historyRecord:r=>r,
+        shelf:{reset:rows=>{state.history=rows}},persist(){},holding:()=>false,poster:()=>'',launch:async item=>{
+          if(rounds&&videos&&globalThis.deferLoad)await new Promise(resolve=>{globalThis.releaseLoad=resolve})
+          videos++
+          current=item
+          run({},{startPaused:true,duo:()=>watch.show(),duoAction:a=>nekoTogether.control(a),
+            roomEnding:next=>nekoTogether.ending(next),waitForRoom:nekoTogether.waitForRoom,
+            sharedReplay:()=>{nekoTogether.change(current);return true},
+            checkIn:()=>nekoTogether.checkIn,finished:()=>nekoTogether.ended(),
+            pulse:sample=>{globalThis.lastPulse=sample;nekoTogether.pulse({...item,...sample})}})
+        }})
+      // Supply only the previous 15 minutes of viewing. Nothing is fed to
+      // the video, room or history. The full response window runs in real time.
+      globalThis.previousViewing=()=>{
+        const now=performance.now(),check=nekoTogether.checkIn
+        check.suspend()
+        for(let n=0;n<=900;n+=3)check.pulse({mode:'media',seconds:n,duration:1500,paused:false},current,now-(900-n)*1000)
+      }
+    }else globalThis.watch=NekoWatch(env)
     globalThis.readInbox=async()=>watch.inbox((await sendSocial({op:'state'})).watch)
-  },{name:id.name,phone,real:!!mediaServer,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
+  },{name:id.name,phone,real:!!mediaServer,checkIns,rounds,delay:network==='mixed'?(slow?135:phone?42:12):network?6:Number(process.env.NEKO_WATCH_DELAY||0)})
   return page
 }
 async function snap(page,file){
@@ -204,6 +238,186 @@ const run=async()=>{
       await page.evaluate(()=>readInbox())
       await page.click('.njw-invite button:first-of-type')
       await accept(page,choice)
+    }
+    const pages=[a,b,c]
+    const all=predicate=>Promise.all(pages.map(p=>p.waitForFunction(predicate))).catch(async error=>{
+      console.error(JSON.stringify(await Promise.all(pages.map(p=>p.evaluate(()=>({videos,notices,errors,
+        phase:document.querySelector('.njw-status')?.textContent,time:media()?.currentTime,player:media()?.paused,
+        wire:wire.slice(-12).map(x=>[x.hold,x.seconds,x.paused,x.op])}))))))
+      throw error
+    })
+    const playingFrames=()=>!wire.at(-1)?.hold&&media()?.currentTime>.35&&!media().paused&&media().getVideoPlaybackQuality().totalVideoFrames>2
+    if(rounds){
+      assert(mediaServer,'Provide the 120 second H.264 fixture')
+      await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
+      await accept(a);await join(b);await join(c,2)
+      await all(()=>document.querySelector('.nws-stage')&&media()?.paused)
+      await snap(a,'countdown-host')
+      await snap(c,'countdown-guest')
+      await all(playingFrames)
+      await b.evaluate(()=>watch.show())
+      await b.fill('.njw-form input','¡Esa escena!')
+      await b.press('.njw-form input','Enter')
+      await a.waitForSelector('.nwm-note')
+      assert.equal(await a.locator('.njw-chat').getAttribute('data-unread'),'1')
+      await snap(a,'floats')
+      await a.click('.njw-chat')
+      await a.click('.nwm-add')
+      await snap(a,'react-to-message')
+      await a.click('.nwm-keys button:first-child')
+      await all(()=>document.querySelector('.nwm-votes button[data-value="heart"]'))
+      await snap(b,'reply')
+      await a.waitForTimeout(410)
+      await a.click('.nwm-votes button[data-value="heart"]')
+      await all(()=>!document.querySelector('.nwm-votes button[data-value="heart"]'))
+      // A break is an explicit decision. Cancelling it never sends a room command.
+      await b.click('.njw-break')
+      await snap(b,'break-phone')
+      await b.click('.nwb-close')
+      assert.equal(await b.locator('.nwb-dialog').count(),0)
+      await b.click('.njw-break')
+      await b.keyboard.press('Escape')
+      assert.equal(await b.locator('.nwb-dialog').count(),0)
+      await all(playingFrames)
+      await a.click('.njw-break')
+      await snap(a,'break-mac')
+      await a.click('.nwb-secondary')
+      await all(()=>!!document.querySelector('.nwm-break')&&!media().paused)
+      const continued=await a.evaluate(()=>media().currentTime)
+      await a.waitForFunction(t=>media().currentTime>t+.25,continued)
+      await a.click('.njw-break')
+      assert.equal(await a.isVisible('.nwb-secondary'),false)
+      await a.click('.nwb-primary')
+      await all(()=>document.querySelectorAll('.nwm-break').length===2&&!media().paused)
+      await b.click('.njw-break')
+      await b.click('.nwb-primary')
+      await all(()=>media().paused&&wire.at(-1).paused&&document.querySelectorAll('.nwm-break').length===3)
+      await snap(a,'break-received')
+      const stopped=await c.evaluate(()=>media().currentTime)
+      await b.click('.njw-break')
+      await b.waitForSelector('.nwb-secondary')
+      await snap(b,'break-return')
+      assert.ok(Math.abs(stopped-await c.evaluate(()=>media().currentTime))<.3)
+      await b.click('.nwb-primary')
+      await all(playingFrames)
+      await all(()=>document.querySelectorAll('.nwm-break').length===4)
+      await a.click('.njw-line:first-child .nwm-add')
+      await a.click('.nwm-answer')
+      await a.click('.njw-quick')
+      await snap(a,'chat-quick')
+      await a.click('.njw-phrases button:first-child')
+      assert.equal(await a.inputValue('.njw-form input'),'¿Viste eso?')
+      assert.equal(await a.locator('.njw-line').count(),5)
+      await snap(a,'chat-draft')
+      await a.fill('.njw-form input','¡Qué buena escena!')
+      await a.press('.njw-form input','Enter')
+      await all(()=>document.querySelector('.nwm-quote')?.textContent.includes('¡Esa escena!'))
+      await b.click('.nwm-quote')
+      await b.waitForSelector('.njw-line.nwm-highlight')
+      await snap(b,'chat-jump')
+      await b.click('.njw-latest')
+      assert.equal(await b.isVisible('.njw-latest'),false)
+      assert.ok(await b.locator('.njw-log').evaluate(e=>e.scrollTop+e.clientHeight>=e.scrollHeight-3))
+      await snap(a,'chat-thread')
+      // The compact transport must route the owner through the return
+      // decision. Announcing a return can deliberately preserve the pause.
+      await a.click('.njw-break')
+      await a.click('.nwb-primary')
+      await all(()=>media().paused&&wire.at(-1).paused)
+      await a.click('.njw-play[data-state="break"]')
+      await a.click('.nwb-secondary')
+      await all(()=>media().paused&&document.querySelectorAll('.nwm-break').length===6)
+      // A notice on an existing pause never grants a fresh play action.
+      await b.click('.njw-break')
+      assert.equal(await b.isVisible('.nwb-secondary'),false)
+      await b.click('.nwb-primary')
+      await b.waitForSelector('.nwb-out')
+      await b.click('.njw-break')
+      assert.equal(await b.isVisible('.nwb-secondary'),false)
+      await b.click('.nwb-primary')
+      await all(()=>media().paused&&document.querySelectorAll('.nwm-break').length===8)
+      await a.click('.njw-play')
+      await all(playingFrames)
+      await a.click('.njw-more')
+      await a.waitForSelector('.njw-options .njw-pick')
+      await a.keyboard.press('Escape')
+      assert.equal(await a.locator('.nwm-sheet').count(),0)
+      await all(playingFrames)
+      assert.equal(await b.evaluate(()=>watch.change({...sessionItem,number:'4'})),false)
+      assert.equal(await a.evaluate(()=>watch.change({...sessionItem,privateVideo:true})),false)
+      await a.evaluate(()=>watch.control({type:'seek',seconds:119}))
+      await all(()=>media()?.ended)
+      await c.evaluate(()=>{globalThis.deferLoad=true})
+      await a.click('.np-finale .np-primary')
+      await a.waitForSelector('.nsx-results .nsx-person')
+      await snap(a,'next-pick')
+      await a.click('.nsx-results .nsx-person:has-text("Luna")')
+      await c.waitForFunction(()=>!!globalThis.releaseLoad)
+      await a.waitForFunction(()=>media()?.readyState>=2&&videos===2)
+      await a.evaluate(()=>window.dispatchEvent(new CustomEvent('neko-transport',{detail:'play'})))
+      await a.waitForTimeout(1400)
+      assert(await a.evaluate(()=>media()?.paused&&media().currentTime<.2&&videos===2))
+      await c.evaluate(()=>{globalThis.deferLoad=false;releaseLoad()})
+      await all(()=>document.querySelector('.nws-stage')&&media()?.paused)
+      await all(playingFrames)
+      await all(()=>videos===2&&document.querySelector('.nwm-prior')&&document.querySelector('.njw-title').textContent.includes('Luna'))
+      const samples=await Promise.all(pages.map(p=>p.evaluate(()=>media().currentTime)))
+      assert(Math.max(...samples)-Math.min(...samples)<.6,JSON.stringify(samples))
+      assert.equal(await c.evaluate(()=>testState.history.length),0)
+      await a.evaluate(()=>watch.control({type:'seek',seconds:119}))
+      await all(()=>media()?.ended)
+      await a.click('.np-finale .np-secondary')
+      await all(()=>videos===3&&document.querySelector('.nws-stage')&&media()?.paused)
+      await all(playingFrames)
+      await a.evaluate(()=>watch.close())
+      await all(()=>!watch.active()&&!document.querySelector('.nws-stage,.nwm-feed'))
+      assert.deepEqual(failures,[])
+      console.log('PASS · break choices, shared resume, replies, quick phrases, reactions, video end, title switch, slow guest and consent',samples)
+      return
+    }
+    if(checkIns){
+      await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
+      await accept(a);await join(b);await join(c,2)
+      await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Juntos'))
+      await b.evaluate(()=>watch.show())
+      await b.click('.njw-more')
+      await b.click('.njw-check-in')
+      await b.click('.nci-step:has([value="15"])')
+      await b.click('.nci-editor .nci-primary')
+      await b.keyboard.press('Escape')
+      assert.equal(await b.evaluate(()=>testState.checkInInterval),15)
+      for(const p of pages)await p.waitForFunction(()=>media()?.currentTime>1&&framesDecoded>3)
+      await b.evaluate(()=>previousViewing())
+      await b.waitForSelector('.nci-overlay')
+      const started=Date.now()
+      await b.waitForFunction(()=>{
+        const video=document.querySelector('.playerHost').getBoundingClientRect()
+        const alert=document.querySelector('.nci-overlay')?.getBoundingClientRect()
+        return alert&&alert.top>=video.bottom-1&&alert.bottom<=innerHeight
+      })
+      await snap(b,'check-in-asking')
+      for(const p of [a,c])assert.equal(await p.locator('.nci-overlay').count(),0)
+      await b.waitForFunction(()=>nekoTogether.checkIn.status()?.phase==='paused',null,{timeout:85000})
+      assert.ok(Date.now()-started>58000)
+      for(const p of pages)await p.waitForFunction(()=>wire.at(-1).paused&&media().paused)
+      const times=await Promise.all(pages.map(p=>p.evaluate(()=>media().currentTime)))
+      console.log('Paused after',Math.round((Date.now()-started)/1000),'s at',times)
+      assert.ok(Math.max(...times)-Math.min(...times)<.8)
+      await snap(b,'check-in-paused')
+      await b.click('.nci-overlay .nci-primary')
+      for(const p of pages)await p.waitForFunction(at=>!media().paused&&media().currentTime>at+1,times[0])
+      for(const p of [a,b])assert.ok(await p.evaluate(()=>testState.sharedProgress?.length))
+      assert.equal(await c.evaluate(()=>testState.history.length),0)
+      await a.evaluate(()=>watch.control({type:'seek',seconds:119}))
+      await all(()=>media()?.ended)
+      await a.click('.np-finale .np-secondary')
+      await all(()=>videos===2&&document.querySelector('.nws-stage')&&media()?.paused)
+      await all(playingFrames)
+      await a.evaluate(()=>watch.close())
+      await b.waitForFunction(()=>!watch.active())
+      assert.deepEqual(failures,[])
+      console.log('OK · Check-in, room pause and resume with decoded frames, two profiles, a separate account and history opt-out')
+      return
     }
     if(network){
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
@@ -245,22 +459,29 @@ const run=async()=>{
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
     await accept(a)
     await join(b)
+    await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Juntos'))
+    await a.click('.njw-bar button:first-of-type')
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
     assert.equal(await b.evaluate(()=>videos),0)
     if(process.env.NEKO_WATCH_TV){
       await a.evaluate(()=>{
         globalThis.testingTV=true
-        globalThis.nekoTogether={tvMode:()=>watch.active()?'watch':'solo',tvVote:()=>watch.voteNext()}
+        globalThis.nekoTogether={tvMode:()=>watch.active()?'watch':'solo',tvVote:r=>watch.voteNext(r),tvReact:name=>watch.tvReact(name),tvChat:data=>watch.tvChat(data),tvLines:()=>watch.tvLines(),tvStatus:()=>watch.tvStatus()}
         globalThis.nekoIsSticker=s=>typeof s==='string'
         const host=globalThis.nekoTVSession=NekoTVRoom('renderer',{
           control:d=>watch.control(d),
+          chapters:()=>({previous:'0.125',next:'2.5'}),
           pulse:s=>watch.pulse({...sessionItem,...s}),
           end:()=>clearInterval(timer)
         })
-        let at=0,paused=true
+        let at=0,paused=true,commandUntil=0
         const timer=setInterval(()=>{
           if(!paused)at+=.43
-          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25})
+          const result=host.receive('renderer','tick',{seconds:Math.floor(at),duration:lastPulse.duration,paused,ahead:25,display:true,remote:true,
+            commanded:performance.now()<commandUntil})
+          // As in TVController.drive, an acknowledged command is not a fresh
+          // physical remote input, even if the room changed in the meantime.
+          if(Number.isFinite(result.seek)||typeof result.paused==='boolean')commandUntil=performance.now()+2000
           if(Number.isFinite(result.seek))at=Math.floor(result.seek)
           if(typeof result.paused==='boolean')paused=result.paused
           globalThis.screenReport={at,paused,...result}
@@ -268,10 +489,31 @@ const run=async()=>{
       })
       await b.fill('.njw-remote input','15')
       await a.waitForFunction(()=>globalThis.screenReport?.at===15&&screenReport.paused)
+      assert.deepEqual(await a.evaluate(()=>[screenReport.display.previous,screenReport.display.next]),['0.125','2.5'])
       await b.click('.njw-bar button:first-of-type')
       await a.waitForFunction(()=>screenReport.at>17&&!screenReport.paused)
       await b.click('.njw-palette button:first-child')
-      await a.waitForFunction(()=>!!screenReport.sticker)
+      await a.waitForFunction(()=>!!screenReport.sticker&&screenReport.display.react)
+      assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'reaction',value:'invalid'})),false)
+      assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'reaction',value:'hug'})),true)
+      await b.waitForFunction(()=>document.querySelector('.njw-stamp [aria-label="Hug"]'))
+      await a.waitForFunction(()=>screenReport.lines.some(line=>line.mine&&line.sticker==='hug'))
+      await a.waitForTimeout(350)
+      assert.equal(await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'chat',text:'Hello from the TV remote'})),true)
+      await b.waitForFunction(()=>document.body.innerText.includes('Hello from the TV remote'))
+      assert.equal(await a.evaluate(()=>JSON.stringify(screenReport.display).includes('Hello from the TV remote')),false)
+      const remoteBreak=(type,text)=>a.evaluate(data=>nekoTVSession.receive('renderer','input',data),{type,text})
+      await a.waitForTimeout(350)
+      assert.equal(await remoteBreak('away','notify'),true)
+      await a.waitForFunction(()=>screenReport.display.onBreak&&!screenReport.paused&&
+        screenReport.lines.some(line=>line.mine&&line.text==='Ya vuelvo'))
+      assert.equal(await a.evaluate(()=>screenReport.display.resumeBreak),false)
+      assert.equal(await remoteBreak('returned','resume'),true)
+      await a.waitForFunction(()=>!screenReport.display.onBreak&&!screenReport.paused)
+      assert.equal(await remoteBreak('away','pause'),true)
+      await a.waitForFunction(()=>screenReport.display.onBreak&&screenReport.display.resumeBreak&&screenReport.paused)
+      assert.equal(await remoteBreak('returned','resume'),true)
+      await a.waitForFunction(()=>!screenReport.display.onBreak&&!screenReport.paused)
       await a.evaluate(()=>nekoTVSession.receive('renderer','input',{type:'pause'}))
       await b.waitForFunction(()=>wire.at(-1).paused)
       await b.evaluate(()=>watch.close())
@@ -338,6 +580,10 @@ const run=async()=>{
     await a.waitForSelector('.njw-wide')
     await a.evaluate(()=>setMini(true))
     await a.setViewportSize({width:360,height:202})
+    await b.waitForTimeout(350)
+    await b.fill('.njw-form input','Mini!')
+    await b.press('.njw-form input','Enter')
+    await a.waitForSelector('.nwm-note:has-text("Mini!")')
     await snap(a,'mini')
     assert.equal(await a.locator('.njw-dock').isVisible(),false)
     assert.equal((await a.locator('.playerHost').boundingBox()).width,360)
@@ -349,8 +595,6 @@ const run=async()=>{
     await a.waitForFunction(()=>!watch.active())
     await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
     await accept(a);await join(b);await join(c,2)
-    await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
-    await a.click('.njw-bar button:first-of-type')
     await c.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Together'))
     if(mediaServer)await validatePlayback([a,b,c])
     await c.evaluate(()=>watch.show())

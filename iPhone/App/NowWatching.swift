@@ -8,18 +8,35 @@ import ActivityKit
     private var dismissed = false
     private var update:Task<Void,Never>?
 
-    func attach(to browser:Browser) {
+    private var remoteID:UUID?
+    func attach(to browser:Browser,remote:Handset) {
+        remote.didChange={ [weak self,weak browser] s in
+            guard let self,let browser,!browser.watching else{return}
+            guard let s else{if self.remoteID != nil {self.finish()};return}
+            if self.remoteID != s.session {self.finish();self.remoteID=s.session}
+            let value:[String:Any]=["title":s.title,"label":s.screen,"mode":"media","seconds":Double(s.position),
+                "duration":Double(s.duration),"speed":1.0,"paused":s.paused,"waiting":s.waiting]
+            self.refresh(PlaybackDesk.Item(value),fromRemote:true)
+        }
         for old in Activity<Watching>.activities {
             Task {await old.end(nil,dismissalPolicy:.immediate)}
         }
-        ToggleWatching.activate = { [weak browser,weak self] id in
+        ToggleWatching.activate = { [weak browser,weak self,weak remote] id in
             guard let browser,let current = self?.current, current.attributes.session == id,
-                  current.activityState == .active, browser.watching else {return}
-            browser.command("toggle")
+                  current.activityState == .active else {return}
+            if let token=self?.remoteID,let remote,!browser.watching {
+                remote.foreground()
+                for _ in 0..<18 where !remote.connected {try? await Task.sleep(for:.milliseconds(100))}
+                guard let item=remote.state,item.session==token else{return}
+                await withCheckedContinuation { done in
+                    remote.submit(item.paused ? .play:.pause){_ in done.resume()}
+                }
+            }else if browser.watching {browser.command("toggle")}
         }
     }
 
-    func refresh(_ item:PlaybackDesk.Item?) {
+    func refresh(_ item:PlaybackDesk.Item?,fromRemote:Bool=false) {
+        if !fromRemote,remoteID != nil {finish()}
         guard let item, ["media","channel"].contains(item.mode),item.duration>0,
               item.seconds < item.duration,authorization.areActivitiesEnabled else {
             finish()
@@ -49,7 +66,7 @@ import ActivityKit
                 await current.update(content)
             }
         } else {
-            guard UIApplication.shared.applicationState == .active, state.playing else {return}
+            guard UIApplication.shared.applicationState == .active, state.playing || fromRemote else {return}
             do {
                 current = try Activity.request(attributes:Watching(session:UUID().uuidString,language:NekoLanguage.current),content:content)
             } catch {
@@ -62,6 +79,7 @@ import ActivityKit
     }
 
     func finish() {
+        remoteID=nil
         dismissed = false
         previous = nil
         update?.cancel()

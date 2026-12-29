@@ -106,11 +106,13 @@
       }
       return art
     }
-    function deal(round=0){
-      const {shared,discover,nextRound}=NekoMatchCatalog.build({
+    function batch(round){
+      return NekoMatchCatalog.build({
         catalog:supported()?catalog:[],rows:rows(),sparks:group?.sparks,blocked,avoid,seen:s.seen,
         poster,self:me.id,peer:partner?.id,day:s.day,format:s.format,round,safe
       })
+    }
+    function deal(round=0,{shared,discover,nextRound}=batch(round)){
       // The first choice always comes from the shared list when possible.
       // Leave room for new titles. Unused list entries return next round.
       const take=discover.length?Math.max(4,12-discover.length):12
@@ -123,7 +125,13 @@
       const invite=options.invitation
       Object.assign(s,{day:invite?.day??Math.floor(Date.now()/86400000),format:invite?.format||'all',seen:[],pending:[]})
       deal(invite?.round||0)
-    }else if(online&&!s.cards.length&&rows().some(r=>!r.vote&&!r.archived))deal()
+    }else if(online&&s.at===s.cards.length&&s.panel==='play'&&!s.show){
+      // Returning from the title picker may add an eligible shared card to
+      // an exhausted hand. Keep the previous result when the picker closed
+      // without adding anything, including its undo history.
+      const next=batch(s.round)
+      if(next.shared.length)deal(s.round,next)
+    }
     // Keep the undo stack in lockstep with the dealt prefix. A deleted or
     // re-added list item has a different identity even with the same slug.
     function reconcile(){
@@ -168,9 +176,8 @@
     host.append(live,container)
     function toolbar(){
       bar.replaceChildren()
-      if(online){
-        const show=btn('mine',listName,()=>{s.panel=s.panel==='review'?'play':'review';render()},'heart',18)
-        show.setAttribute('aria-pressed',String(s.panel==='review'))
+      if(online&&s.panel!=='review'){
+        const show=btn('mine',listName,()=>{s.panel='review';render()},'heart',18)
         const total=likes().length
         if(total){
           show.append(label('count',String(total)))
@@ -178,7 +185,8 @@
         }
         bar.append(show)
       }
-      if(s.panel!=='play'||s.show||local&&(s.turn||s.at))return
+      const completed=s.at>0&&s.at===s.cards.length
+      if(s.panel!=='play'||s.show||local&&(s.turn||s.at)||completed&&s.format==='all')return
       const format=el('select','format')
       format.setAttribute('aria-label',tr('Formato','Format'))
       for(const [value,text] of [['all',tr('Todo','All')],['series',tr('Series','Series')],['movie',tr('Películas','Movies')]]){
@@ -193,24 +201,26 @@
       }
       bar.prepend(box('filter',format,icon('down',13)))
     }
+    function inviteState(button,sent){
+      const text=sent?tr('Enviada','Sent'):tr('Invitar','Invite')
+      button.replaceChildren(icon(sent?'check':'addFriend',18),label('',text))
+      button.disabled=sent
+      button.setAttribute('aria-label',(sent?tr('Invitación enviada a ','Invitation sent to '):tr('Invitar a la ronda a ','Invite to this round · '))+partner.name)
+    }
     function invitation(){
       if(!online||!group.sparkInvites||options.invitation?.invited&&
         s.format===options.invitation.format&&s.round===options.invitation.round)return
-      const sent=options.hasInvite(s)
-      const b=btn('invite',sent?tr('Enviada','Sent'):tr('Invitar','Invite'),async()=>{
+      const b=btn('invite','',async()=>{
         lock(true,tr('Enviando…','Sending…'))
         const delivered=await options.invite(s)
         if(!running())return
         lock(false)
         if(delivered){
-          live.textContent=tr('Invitación enviada a ','Invitation sent to ')+partner.name
-          b.replaceChildren(icon('check',16),label('',tr('Enviada','Sent')))
-          b.disabled=true
-          b.setAttribute('aria-label',live.textContent)
+          inviteState(b,true)
+          live.textContent=b.getAttribute('aria-label')
         }
-      },sent?'check':'addFriend',16)
-      b.disabled=sent
-      b.setAttribute('aria-label',(sent?tr('Invitación enviada a ','Invitation sent to '):tr('Invitar a la ronda a ','Invite to this round · '))+partner.name)
+      })
+      inviteState(b,options.hasInvite(s))
       return b
     }
     function progress(){
@@ -317,10 +327,32 @@
       if(s.history.length&&same(r,s.history.at(-1).item))text.append(btn('retract',undoName,undo,'history',17))
       return box('reveal',poster,text)
     }
+    // The illustration only uses visible profiles, never the other person's picks.
+    function roundArt(people){
+      const stack=box('souvenir')
+      stack.setAttribute('aria-hidden','true')
+      for(const [i,person] of people.entries()){
+        const suit=i?'heart':'glint'
+        stack.append(box('portrait',icon(suit,16),portrait(person,82),icon(suit,16)))
+      }
+      stack.append(icon('glint',28),icon('glint',20),icon('glint',12))
+      return stack
+    }
+    function roundScene(people,title,summary,...buttons){
+      const names=box('byline')
+      for(const person of people){
+        if(names.childElementCount)names.append(icon('glint',14))
+        names.append(el('bdi','',person.name))
+      }
+      const copy=box('recap',names,el('h3','win',title),summary&&el('p','summary',summary),
+        box('options',...buttons))
+      return box('finish',box('ending',roundArt(people),copy))
+    }
     function handoff(){
       const next=s.turn?me:partner
-      return box('finish',portrait(next,90),el('h3','win',tr('Pásale el turno','Pass it on')),
-        el('p','summary',tr('Dale el dispositivo a ','Hand the device to '),el('bdi','',next.name),tr('. Tus votos quedan ocultos.','. Your picks stay hidden.')),
+      return roundScene([next],tr('Pásale el turno','Pass it on'),
+        el('span','',tr('Dale el dispositivo a ','Hand the device to '),el('bdi','',next.name),
+          tr('. Tus votos quedan en secreto.','. Your picks stay private.')),
         btn('watch',tr('Empezar mi turno','Start my turn'),()=>{
           s.turn=1;s.at=0;s.panel='play';s.history=[];render()
         },'duo',27))
@@ -334,53 +366,72 @@
       if(remove)remove.setAttribute('aria-label',tr('Retirar mi voto de ','Remove my vote for ')+item.title)
       return box('row',image(row,'thumb'),info,box('choices',open,remove))
     }
+    function newRound(){
+      if(s.next!=null)return btn('return',nextName,()=>{deal(s.next);render()},'shuffle')
+      if(online)return btn('return',tr('Añadir título','Add title'),onAdd,'plus')
+      return btn('return',tr('Volver a elegir','Play again'),()=>{s.seen=[];deal();render()},'refresh')
+    }
+    function endControls(result){
+      const done=btn('done',tr('Terminar','Done'),exit,'check',18)
+      const last=s.history.length&&!local&&btn('more',undoName,undo,'history',18)
+      if(last)last.title=tr('Deshacer el último voto','Undo the last pick')
+      if(last||result.querySelector('.nmd-invite'))result.append(box('endTools',last,done))
+      else result.querySelector('.nmd-options').append(done)
+      return result
+    }
     function finished(review){
       const wins=matches()
-      const result=box('finish')
+      const mine=online?likes().filter(r=>!r.match):[]
+      const people=partner?[me,partner]:[me]
       if(!review&&!wins.length&&!s.cards.length){
         const filtered=s.format!=='all'
         const clear=()=>{s.format='all';s.seen=[];deal();render()}
         const message=filtered?tr('Prueba otro formato','Try another format'):
           online?tr('No quedan títulos por votar','No more titles to vote on'):tr('No hay títulos disponibles','No titles available')
-        result.append(icon('duoNervous',76),el('h3','win',message))
-        if(filtered||s.seen.length)result.append(btn('return',filtered?tr('Mostrar todo','Show all'):tr('Volver a elegir','Play again'),clear,'refresh'))
-        if(online)result.append(btn('more',tr('Añadir título','Add title'),onAdd,'plus'))
-        result.append(btn('more',online?tr('Volver a la lista','Back to list'):tr('Volver','Back'),exit,'right'))
+        const reset=(filtered||s.seen.length)&&btn('return',filtered?tr('Mostrar todo','Show all'):tr('Volver a elegir','Play again'),clear,'refresh')
+        const add=online&&btn(reset?'aside':'return',tr('Añadir título','Add title'),onAdd,'plus')
+        const back=btn(reset||add?'done':'return',online?tr('Volver a la lista','Back to list'):tr('Volver','Back'),exit,'right')
+        const result=roundScene(people,message,null,reset,add,!reset&&!add&&back)
+        if(reset||add)result.append(box('endTools',back))
         return result
       }
-      const more=()=>{s.panel='play';s.show=null;render()}
-      if(wins.length){
-        result.append(both(44),el('h3','win',tr('Coincidencias','Matches')))
-        if(wins.length>1)result.append(btn('lucky',tr('Que decida la suerte','Pick for us'),()=>{
-          const choices=wins.filter(r=>!s.last||!same(r,s.last))
-          s.show=s.last=choices[Math.floor(Math.random()*choices.length)]
-          s.panel='play';render()
-        },'dice',24))
-        for(const item of wins)result.append(reviewRow(item,true))
-      }else{
-        result.append(icon('duoNervous',80),el('h3','win',review?listName:!partner?
-          tr('Fin de la ronda','Round complete'):tr('Sin coincidencias','No matches yet')))
-        if(online)result.append(el('p','summary',supported()?
-          tr('Cuando ambos elijan el mismo título, aparecerá en su lista.','When you both like a title, it will appear on your shared list.'):
-          tr('Añade títulos a su lista para elegir juntos.','Add titles to your shared list to vote together.')))
+      const returnToDeck=()=>btn('return',s.show?tr('Ver coincidencia','View match'):s.peek?
+        tr('Volver a la ficha','Back to details'):continueName(),()=>{s.panel='play';render()},'right',16)
+      if(!wins.length){
+        if(review&&!mine.length)return roundScene([me],tr('Aún no has votado','No picks yet'),
+          tr('Marca «Me apunto» en los animes que quieras ver.','Choose “I’m in” on the anime you want to watch.'),returnToDeck())
+        if(!review){
+          const title=online?tr('Aún no coinciden','No matches yet'):
+            local?tr('Sin coincidencias','No matches yet'):tr('Fin de la ronda','Round complete')
+          const summary=online?tr('Cuando elijan el mismo anime, se guardará en su lista compartida.',
+            'When you both pick the same anime, it’ll go on your shared list.'):
+            local?tr('Prueben de nuevo. Solo se muestran los títulos que elijan los dos.',
+              'Try again. Only titles you both pick are revealed.'):null
+          return endControls(roundScene(people,title,summary,newRound(),invitation()))
+        }
       }
-      if(!review&&online)result.append(invitation()||'')
-      if(online){
-        const mine=likes().filter(r=>!r.match)
-        if(review&&mine.length){
-          result.append(el('h4','private',icon('eyeOff',18),tr('Solo tú ves estos votos','Only you see these picks')))
-          for(const item of mine)result.append(reviewRow(item,false))
-        }else if(!review&&mine.length)result.append(btn('more',tr('Revisar mis votos','Review my picks'),()=>{s.panel='review';render()},'heart'))
+      // Shared matches and private votes belong to the list across rounds.
+      const result=box('finish')
+      const heading=box('collection',wins.length?both(36):portrait(me,40),
+        el('h3','win',wins.length?tr('Coincidencias','Matches'):listName))
+      if(!wins.length)heading.append(label('privacy',tr('Solo tú ves estos votos','Only you see these picks')))
+      if(wins.length>1)heading.append(btn('lucky',tr('Que decida la suerte','Pick for us'),()=>{
+        const choices=wins.filter(r=>!s.last||!same(r,s.last))
+        s.show=s.last=choices[Math.floor(Math.random()*choices.length)]
+        s.panel='play';render()
+      },'dice',22))
+      result.append(heading)
+      for(const item of wins)result.append(reviewRow(item,true))
+      if(review&&mine.length){
+        if(wins.length)result.append(el('h4','private',icon('eyeOff',17),tr('Solo tú ves estos votos','Only you see these picks')))
+        for(const item of mine)result.append(reviewRow(item,false))
       }
-      if(review)result.append(btn('return',s.show?tr('Ver coincidencia','View match'):s.peek?tr('Volver a la ficha','Back to details'):continueName(),more,'right',16))
-      else{
-        if(s.next!=null)result.append(btn('return',nextName,()=>{deal(s.next);render()},'shuffle'))
-        else if(online)result.append(btn('return',tr('Añadir título','Add title'),onAdd,'plus'))
-        else result.append(btn('return',tr('Volver a elegir','Play again'),()=>{s.seen=[];deal();render()},'refresh'))
-        if(s.history.length&&!local)result.append(btn('more',undoName,undo,'history'))
-        result.append(btn('more',tr('Terminar','Done'),exit,'check'))
+      if(review){
+        result.append(box('reviewFoot',returnToDeck()))
+        return result
       }
-      return result
+      result.append(box('options',newRound(),invitation()))
+      return endControls(result)
     }
     function render(focus='',scroll=0){
       if(!running())return
@@ -531,11 +582,17 @@
       for(const row of wins)if(!includes(previous,row))s.pending.push(row)
       const invalid=reconcile()
       const changed=(a,b)=>a.length!==b.length||a.some(row=>!includes(b,row))
-      const refill=!s.cards.length&&rows().some(r=>!r.vote&&!r.archived)
+      const refill=s.panel==='play'&&!s.cards.length&&rows().some(r=>!r.vote&&!r.archived)
       if(refill)deal()
       if(refill||s.pending.length||invalid||changed(previous,wins)||changed(own,after)){
         if(activeCard&&!same(s.cards[s.at],activeCard))s.peek=false
         render()
+      }else{
+        const control=container.querySelector('.nmd-invite')
+        if(control){
+          const sent=options.hasInvite(s)
+          if(control.disabled!==sent)inviteState(control,sent)
+        }
       }
     }
     function back(){

@@ -67,6 +67,19 @@ extension ExploreModel: CatalogPlanner {}
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
         #if !CHECKS
+        if message.name == "nekoPocket" {
+            guard trusted(message), let browser, browser.ready,
+                  let action = message.body as? String, action == "rates" || action == "refresh" else {
+                replyHandler(nil,"Unavailable")
+                return
+            }
+            Task {
+                let result = await PocketRates.shared.rates(refresh: action == "refresh")
+                guard browser.ready, self.trusted(message) else { replyHandler(nil,"Unavailable"); return }
+                replyHandler(result.payload(),nil)
+            }
+            return
+        }
         if message.name == "nekoUsage" {
             guard trusted(message), let browser, browser.ready,
                   let input = message.body as? [String:Any], browser.accepts(input),
@@ -286,7 +299,9 @@ extension ExploreModel: CatalogPlanner {}
     var onHouseholdDismiss:((String)->Void)?
     #if !CHECKS
     var together:TogetherTransport?
-    var socialKeys:DuoCredentials?
+    var remoteChange:(()->Void)?
+    weak var handset:Handset?
+    var socialKeys:DuoCredentials? {didSet{remoteChange?()}}
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {
@@ -559,6 +574,12 @@ extension ExploreModel: CatalogPlanner {}
     func accountRequest(_ input: [String:Any]) async -> [String:Any] {
         guard ready, accepts(input) else { return AccountFailure.changed.result }
         #if !CHECKS
+        if input["action"] as? String=="queueForTV" {
+            guard let handset,let title=input["title"] as? String,let source=input["source"] as? String,
+                  let slug=input["slug"] as? String else{return ["ok":false]}
+            let choice=RemotePick(title:title,slug:slug,source:source)
+            return ["ok":await handset.enqueue(choice)]
+        }
         if input["action"] as? String=="friendOutput" {
             // Never let a web message copy arbitrary text or present an arbitrary URL.
             // A successful share request grants one short-lived, account-bound action.
@@ -768,6 +789,7 @@ extension ExploreModel: CatalogPlanner {}
         config.userContentController.add(channel, contentWorld:world, name:"neko")
         #if !CHECKS
         config.userContentController.addScriptMessageHandler(channel,contentWorld:world,name:"nekoUsage")
+        config.userContentController.addScriptMessageHandler(channel,contentWorld:world,name:"nekoPocket")
         observeUsage()
         #endif
         #if !CHECKS || ACCOUNT_CHECKS
@@ -875,8 +897,8 @@ extension ExploreModel: CatalogPlanner {}
                 helper = "globalThis.testing=true;\n" + helper
                 #endif
                 controller.addUserScript(WKUserScript(source:helper,injectionTime:.atDocumentStart,forMainFrameOnly:false,in:world))
-                let sharedCSS = try ["app.css","details.css","player.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","social.css","match-deck.css","presence.css","together.css"].map(Assets.read).joined(separator:"\n")
-                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
+                let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css"].map(Assets.read).joined(separator:"\n")
+                var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
                 let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")

@@ -85,6 +85,7 @@ private struct DuoView:View {
     @State private var address=""
     @State private var code=""
     @State private var copied=false
+    @FocusState private var drafting:Bool
     @State private var atLatest=true
     @State private var chatBounds=CGRect.zero
     @State private var newMessages=false
@@ -162,6 +163,7 @@ private struct DuoView:View {
         }
         .overlay(RoundedRectangle(cornerRadius:21).stroke(.white.opacity(0.14),lineWidth:2))
         .clipShape(RoundedRectangle(cornerRadius:21))
+        .modifier(DuoDockVisibility(eligible:compact && room.playingTogether && !panel.hasActivity))
         .preferredColorScheme(.dark).foregroundStyle(.white).tint(paired ? jade:orange)
         .buttonStyle(DuoTap()).font(.system(size:13))
         .animation(reduce ? nil:.easeOut(duration:0.18),value:room.countdown)
@@ -249,6 +251,7 @@ private struct DuoView:View {
         }
     }
     private var shortStatus:String {
+        if room.partnerAway {return NekoLanguage.text("Your partner stepped away")}
         if room.stalled {return NekoLanguage.text("Buffering…")}
         if room.peerWaiting {return NekoLanguage.text("Waiting for partner")}
         return room.paused ? NekoLanguage.text("Paused together"):NekoLanguage.text("In sync")
@@ -264,7 +267,7 @@ private struct DuoView:View {
             }
             if paired {
                 Divider()
-                Toggle(NekoLanguage.text("Show reactions on screen"),isOn:Binding(get:{!room.muted},set:{room.muted = !$0}))
+                Toggle(NekoLanguage.isEnglish ? "Messages and reactions on screen":"Mensajes y reacciones en pantalla",isOn:Binding(get:{!room.muted},set:{room.muted = !$0}))
             }
         } label:{
             Image(systemName:"arrow.up.and.down.and.arrow.left.and.right")
@@ -495,12 +498,12 @@ private struct DuoView:View {
                     movie(current)
                     action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
                     detail(current.shareable ? NekoLanguage.text("Your partner will receive the title and episode."):NekoLanguage.text("Your partner will need to open the same video. Its title stays hidden."))
-                } else {detail(room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko's player and share it here when ready."))}
+                } else {detail(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko's player and share it here when ready."))}
                 Button(action:room.passTurn){
                     Label(NekoLanguage.text("Pass the turn to my partner"),systemImage:"arrow.left.arrow.right")
                         .foregroundStyle(jade).font(.system(size:12,weight:.semibold)).frame(minHeight:24)
                 }.buttonStyle(.plain).help(NekoLanguage.text("Your partner can choose the next video"))
-            } else {detail(room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing. Open the video here once they share it. Say hello in the meantime."))}
+            } else {detail(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing. Open the video here once they share it. Say hello in the meantime."))}
         }.padding(13).background(jade.opacity(0.07),in:RoundedRectangle(cornerRadius:15))
     }
     private var chat:some View {
@@ -511,11 +514,13 @@ private struct DuoView:View {
                 ScrollView {
                     VStack(spacing:6){
                         ForEach(room.messages){note in
-                            HStack {
-                                if note.mine {Spacer(minLength:35)}
+                            HStack(spacing:5) {
+                                if note.mine {
+                                    Spacer(minLength:0)
+                                    DuoNoteReactions(room:room,note:note)
+                                }
                                 HStack(spacing:6){
-                                    if let r=note.reaction {DuoArt(reaction:r).frame(width:27,height:27)}
-                                    Text(verbatim:note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                                    DuoMessageText(room:room,note:note){reader.scrollTo($0,anchor:.center)}
                                     if let n=note.at {
                                         if room.canReturn(to:note) {
                                             Button {room.returnTo(note)} label:{
@@ -531,7 +536,10 @@ private struct DuoView:View {
                                         topLeadingRadius:12,bottomLeadingRadius:note.mine ? 12:3,
                                         bottomTrailingRadius:note.mine ? 3:12,topTrailingRadius:12))
                                     .accessibilityElement(children:.contain).accessibilityLabel(note.mine ? NekoLanguage.text("You"):NekoLanguage.text("Your partner"))
-                                if !note.mine {Spacer(minLength:35)}
+                                if !note.mine {
+                                    DuoNoteReactions(room:room,note:note)
+                                    Spacer(minLength:0)
+                                }
                             }.id(note.id)
                         }
                     }
@@ -569,18 +577,21 @@ private struct DuoView:View {
                     else {newMessages=true}
                 }
             }
+            DuoDraftQuote(room:room)
             HStack {
-                TextField(NekoLanguage.text("Write to your partner"),text:$panel.draft).modifier(PanelInput(icon:"bubble.left",tint:jade)).onSubmit(sendMessage)
-                    .onChange(of:panel.draft){_,s in if s.unicodeScalars.count>240 {panel.draft=String(s.unicodeScalars.prefix(240))}}
+                DuoMessageField(draft:$panel.draft,active:drafting,focus:{drafting=$0}){
+                    TextField(NekoLanguage.text("Write to your partner"),text:$panel.draft)
+                        .font(.system(size:14)).focused($drafting).onSubmit(sendMessage)
+                        .onChange(of:room.replyingTo){_,id in if id != nil {drafting=true}}
+                        .onChange(of:panel.draft){_,s in if s.unicodeScalars.count>240 {panel.draft=String(s.unicodeScalars.prefix(240))}}
+                }
                 let ready = !panel.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                 Button(action:sendMessage) {Image(systemName:"paperplane.fill").frame(width:38,height:38)}
                     .buttonStyle(DuoTap(accent:ready ? jade:nil)).disabled(!ready)
                     .help(NekoLanguage.text("Send message")).accessibilityLabel(NekoLanguage.text("Send message"))
             }
             HStack {
-                if room.active && !room.ended {
-                    Button(action:room.takeBreak){Label(NekoLanguage.text("Be right back"),systemImage:"cup.and.saucer.fill")}.help(NekoLanguage.text("Pause both players and notify your partner"))
-                }
+                DuoBreakControl(room:room)
                 Spacer()
                 Button{confirmExit=true}label:{Label(NekoLanguage.text("Leave room"),systemImage:"rectangle.portrait.and.arrow.right").foregroundStyle(sakura)}
             }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).padding(.top,3)
@@ -647,6 +658,7 @@ private final class DuoFloatingPanel:NSPanel {
     }
     func alert(){
         if panel?.isVisible != true {unread=true}
+        else if state.compact {state.hasActivity=true}
     }
     func reset(){
         unread=false

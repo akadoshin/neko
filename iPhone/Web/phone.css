@@ -11,7 +11,7 @@ html:root{
 }
 html body {min-width:0;min-height:0;touch-action:pan-y pan-x pinch-zoom}
 button,a{touch-action:manipulation}
-body input:not([type=range]),body textarea,body select{font-size:max(16px,1rem)!important}
+body input:not([type=range],.npk-field),body textarea,body select{font-size:max(16px,1rem)!important}
 #main{position:absolute;inset:0;height:100%;min-width:0;width:100%}
 #bar{height:var(--top);min-width:0;max-width:100%;padding:var(--sat) calc(var(--sar) + 10px) 0 calc(var(--sal) + 16px);
   background:linear-gradient(180deg,#0b0b0fe8 0%,#0b0b0f99 61%,transparent 100%);transform:none}

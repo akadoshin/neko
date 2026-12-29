@@ -1,4 +1,4 @@
-# Neko for iPhone · 10.22.0
+# Neko for iPhone · 10.22.1
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -31,6 +31,12 @@ Only the selected profile appears initially. Under **Profiles on this account**,
 
 Keep a private backup under **Sync and recovery → Show private key**. To restore access without a connected device, choose **Use a recovery key → See profiles**. Keychain protects the local key. If you lose the key and every connected device, the service cannot recover the account. Disconnecting preserves your local library. See [accounts and shared services](../Backend.md).
 
+## TV remote
+
+Open the casting profile and tap the TV bar, or use the TV remote widget, Shortcuts or Control Center on iOS 18 and later. A guest can scan the temporary QR shown by the Mac and wait for approval. The phone controls the active episode without opening another player.
+
+Tap a sticker to send a reaction. On Neko TV it appears over the video. Chat stays on the controllers. In a room the next button can vote when the episode is ready. Outside a room, the owner can bring an eligible episode to this device, return it to the Mac or stop the cast. The shared queue lasts for this session.
+
 ## Watch Together
 
 Tap the two cats for **Friends & Watch Together**. The **Friends** tab shows your active profile and its 10-character ID once linked. Tap the ID to copy it or the QR icon for **My QR and link**. **Change my ID** replaces the ID, QR and link while preserving friends, shared lists and pending requests.
@@ -41,6 +47,11 @@ Use **Friends → My status** to go online, say you’re up for a show or share 
 - **Pick something together.** Tap a name for **Our list**. Vote with **Watch today**, reserve a title or ask **Mika for two**. Pin a friend with the star to resume together from Home. Tap the gear for **Contact options**, including **Suggest a time** and **Mute invitations**.
 - **Choose your screens.** In **Watch together**, pick **On this screen** for a local guest. With **One screen**, a companion can use their phone as a remote for a Mac. Guests can choose whether to save progress. A group can include up to four profiles. Keep the apps open. Each remote player needs its own access to the episode.
 - **Private room.** Tap **Create private room** and choose **Share invitation**, **Copy invitation** or **Room QR code**. Send it privately. To join, open the link or scan the QR with Camera. To paste a link or an older room code, tap **Join by link or QR**. Check the address and tap **Join room**. The invitation expires in ten minutes. Opening a link alone grants no approval.
+
+- **Take a break.** Tap **Be right back** to pause together or send a notice while playback continues. Cancel to do neither. Tap **I’m back** when you return. If your pause still applies, you can choose **Resume together**.
+- **Reply to a message.** Tap its heart and choose **Reply**. In a group, you can also swipe an incoming message right or your own message left. Tap a quote to find the original without seeking the video. The lightning bolt adds a phrase to your draft. Edit it and tap Send when ready.
+
+- **Sleep check-ins.** Choose **More → Sleep check-ins** in a group or **Preferences → Playback → Sleep check-ins**. Pick 15, 30, 45, 60 or 90 minutes of shared playback, or **Never**. The default is 45 minutes per profile on this device. Confirm, ask again in 10 minutes or open more options to pause or mute this session. If the question goes unanswered for a minute of playback, Neko requests a room pause. A phone being used only as a remote does not ask separately.
 
 Read [what Neko stores for shared sessions](../Backend.md#watch-together).
 
@@ -83,9 +94,12 @@ If **Delete old keys** appears, use it to remove keys earlier versions stored fo
 
 ## Widgets and playback
 
+Tap the gear in the player, then [Neko Pocket](../README.md#neko-pocket) for yen conversion, Japanese phrases, numbers, dates, local broadcast times and a marathon calculator. In portrait the video sits above the tools. In landscape it moves to the side.
+
 - After opening Neko, add its widget to the Home Screen or Lock Screen. **Continue** opens your latest episode or your list if you have no progress. The medium widget also links to Mika, Explore and Downloads. Shortcuts use the active profile and keep the library inside the app.
 - When playback supports it and duration is known, Neko displays a Live Activity with progress, pause and resume when the system permits. Compatible iPhones also show it in the Dynamic Island. Tap the activity to return. Personal files appear as **Private video**.
 - In **Playback → Timer**, schedule a pause after 15, 30, 45 or 60 minutes. Choose **At the end** to finish the current episode without starting the next. Timed pauses carry over across episodes. Closing the player cancels the timer. On integrated channels, tap the moon beside AirPlay. Channel playlists support timed pauses only.
+- Open **Cast** in the player. For compatible videos, choose **AirPlay** to select a receiver or switch back to your iPhone. Choose **iPhone output** and tap the AirPlay symbol to open the system picker for nearby displays and speakers.
 - Under **My list → Downloads**, import MP4, M4V or MOV files. External providers may restrict downloads, AirPlay or Picture in Picture. Open **Watch Together** to share controls and reactions. Both participants need their own access.
 - In player settings, open **Scenes and subtitles** to load SRT or WebVTT files from Files. Adjust the offset in tenths of a second. If progress tracking is enabled, you can bookmark a scene and set the end of the opening.
 - Under **My list → My journal → Sync**, import a Neko JSON profile. Review the summary before merging with the active profile.
