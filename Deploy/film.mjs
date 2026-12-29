@@ -8,17 +8,38 @@ export function bounds(header, size) {
   return {start, end}
 }
 
-async function* slice(body, start, end) {
-  let position = 0
-  for await (const chunk of body) {
-    const next = position + chunk.byteLength
-    if (next > start) yield chunk.subarray(Math.max(0, start - position), end + 1 - position)
-    if (next > end) break
-    position = next
-  }
+// Key only the two public walkthroughs, by path and the asset binding's validator.
+// A deployment can change the bytes without changing the size or URL.
+function filmKey(request, etag) {
+  if (!etag || etag.startsWith('W/')) return null
+  const url = new URL(request.url)
+  url.pathname = '/.neko-guide-cache' + url.pathname
+  url.search = ''
+  url.searchParams.set('revision', etag)
+  return new Request(url)
 }
 
-export async function film(request, assets) {
+async function cachedRange(cache, key, start, end, size) {
+  const probe = new Request(key, {headers: {Range: 'bytes=' + start + '-' + end}})
+  const hit = await cache.match(probe)
+  if (!hit) return
+  if (hit.status === 206 && hit.headers.get('Content-Range') === 'bytes ' + start + '-' + end + '/' + size &&
+      Number(hit.headers.get('Content-Length')) === end - start + 1 && hit.body) return hit
+  await hit.body?.cancel()
+}
+
+async function storeFilm(cache, key, response, size) {
+  const headers = new Headers({'Content-Type': 'video/mp4', 'Cache-Control': 'public, max-age=86400'})
+  // A native pipe supplies the exact length the Cache API needs for Range.
+  // Passing every chunk through a JS iterator can exhaust the CPU budget.
+  const {readable, writable} = new FixedLengthStream(size)
+  await Promise.all([
+    response.body.pipeTo(writable),
+    cache.put(key, new Response(readable, {headers}))
+  ])
+}
+
+export async function film(request, assets, cache = globalThis.caches?.default) {
   const response = await assets.fetch(request)
   if (response.status !== 200 || !['GET', 'HEAD'].includes(request.method)) return response
   const size = Number(response.headers.get('Content-Length') || response.headers.get('X-Video-Bytes'))
@@ -35,20 +56,32 @@ export async function film(request, assets) {
     await response.body.cancel()
     return new Response(null, {status: 416, headers: {'Content-Range': 'bytes */' + size}})
   }
-  const length = end - start + 1
-  headers.set('Content-Length', String(length))
+  headers.set('Content-Length', String(end - start + 1))
   headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size)
-  // Stream only the requested span. Drop the remainder once the range ends.
-  const {readable, writable} = new FixedLengthStream(length)
-  const writer = writable.getWriter()
-  async function send() {
+  const key = cache && filmKey(request, headers.get('ETag'))
+  let consumed = false
+  if (key) {
     try {
-      for await (const chunk of slice(response.body, start, end)) await writer.write(chunk)
-      await writer.close()
-    } catch (error) {
-      await writer.abort(error).catch(() => {})
+      let hit = await cachedRange(cache, key, start, end, size)
+      if (!hit) {
+        consumed = true
+        await storeFilm(cache, key, response, size)
+        hit = await cachedRange(cache, key, start, end, size)
+      }
+      if (hit) {
+        if (!consumed) await response.body.cancel()
+        return new Response(hit.body, {status: 206, headers})
+      }
+    } catch {
+      // Cache access is optional in development and can fail at the edge.
     }
   }
-  void send()
-  return new Response(readable, {status: 206, headers})
+  const original = consumed ? await assets.fetch(request) : response
+  // Bound the fallback to the small static guides. A larger asset can still
+  // play as a full response when the edge cache is unavailable.
+  if (size > 8 * 1024 * 1024 || original.status !== 200 ||
+      original.headers.get('ETag') !== headers.get('ETag')) return original
+  const file = await original.blob()
+  if (file.size !== size) return new Response(null, {status: 502})
+  return new Response(file.slice(start, end + 1), {status: 206, headers})
 }
