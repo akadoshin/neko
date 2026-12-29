@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-for script in Web/*.js Web/assets/*.js Tools/release.mjs; do
+for script in Web/*.js Web/assets/*.js Tools/release.mjs Tests/*/Harness.js; do
   node --check "$script"
 done
 

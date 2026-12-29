@@ -135,7 +135,8 @@ globalThis.checkLists=async function(){
     check('Late catalogs join the first rows without waiting for the end',
       await until(()=>q('.results .hit[data-source=hl]')&&cardIds('.grid').indexOf('hl:tarde-hl')===3),true)
     main.scrollTop=Math.floor(main.scrollHeight/2)
-    await pause(90)
+    check('Scrolling mounts the middle of the results before the next response',
+      await until(()=>numbers()[0]>0&&anchor()?.getBoundingClientRect().top<main.clientHeight),true)
     const visible=cardIds('.grid'),offset=main.scrollTop
     finish()
     await until(()=>q('.results .tile')?.getAttribute('aria-setsize')==='74')

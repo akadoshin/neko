@@ -24,7 +24,7 @@
   const same=(a,b)=>origin(a)===origin(b)&&a.slug===b.slug
   const deskTitle=item=>({title:item.title,label:nekoPlayerLabel(item)})
   const post=(action,value)=>window.webkit.messageHandlers.playback.postMessage({action,value:value??null})
-  const state={prefetch:false},usage=globalThis.NekoUsage,reserve={clear:()=>{}}
+  const state={prefetch:false},reserve={clear:()=>{}}
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   __DUO_IDENTITY__
   const bridge={

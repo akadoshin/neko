@@ -29,8 +29,19 @@ enum Checks {
         check(TVController.castPage?.isFileURL==true,"Chrome receives a local page")
         check(TVController.Settings.sound.url.scheme=="x-apple.systempreferences" && TVController.Settings.screens.url.scheme=="x-apple.systempreferences","Native macOS settings")
         func size(_ name:String) async throws {
-            try await settle(460)
             guard let panel=tv.panel,let content=panel.contentView else{throw URLError(.cannotOpenFile)}
+            // SwiftUI reports its new size before the queued AppKit resize runs.
+            // Require matching geometry across consecutive main-loop turns.
+            var previous:CGSize?
+            var stable=0
+            for _ in 0..<50 {
+                try await settle(40)
+                let current=panel.frame.size
+                let fits=abs(current.height-content.fittingSize.height)<2
+                stable = !tv.busy && fits && current==previous ? stable+1 : 0
+                if stable>=2 {break}
+                previous=current
+            }
             let frame=panel.frame.size
             print(name,frame,content.fittingSize)
             if let folder=ProcessInfo.processInfo.environment["NEKO_CAPTURE"],
@@ -38,7 +49,7 @@ enum Checks {
                 content.cacheDisplay(in:content.bounds,to:rep)
                 try rep.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:folder).appendingPathComponent(name+".png"))
             }
-            check(abs(frame.width-388)<1 && frame.height<590 && abs(frame.height-content.fittingSize.height)<2,"Adaptive panel "+name)
+            check(stable>=2 && abs(frame.width-388)<1 && frame.height<590 && abs(frame.height-content.fittingSize.height)<2,"Adaptive panel "+name)
         }
         func air(_ active:Bool,_ compatible:Bool){
             b.handle("airplay",value:["active":active,"compatible":compatible])
