@@ -5,6 +5,10 @@ import {json,limit,method,readJSON} from './wire.mjs'
 
 const minute=60000,day=1440*minute,alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const maxScreens=6
+// FCM can return Gone for a new, valid Chrome endpoint during registration.
+// Only defer delivery in that window. Keep the pairing UI and room creation fast.
+const activationMs=6000
+const fcm=endpoint=>endpoint.startsWith('https://fcm.googleapis.com/')
 const ok=fields=>({status:200,ok:true,...fields})
 const fail=(error,status=400)=>({status,ok:false,error})
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
@@ -85,13 +89,17 @@ export async function push(request,env,ip){
 export const pushTables=[
   'CREATE TABLE IF NOT EXISTS push_codes (owner TEXT PRIMARY KEY,code TEXT UNIQUE,expires INTEGER)',
   'CREATE INDEX IF NOT EXISTS push_codes_expiry ON push_codes(expires)',
-  'CREATE TABLE IF NOT EXISTS push_screens (endpoint TEXT PRIMARY KEY,owner TEXT,token TEXT UNIQUE,keys TEXT,expires INTEGER,lastInvite INTEGER DEFAULT 0,lastTest INTEGER DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS push_screens (endpoint TEXT PRIMARY KEY,owner TEXT,token TEXT UNIQUE,keys TEXT,expires INTEGER,lastInvite INTEGER DEFAULT 0,lastTest INTEGER DEFAULT 0,registered INTEGER NOT NULL DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS push_screens_owner ON push_screens(owner)',
   'CREATE INDEX IF NOT EXISTS push_screens_expiry ON push_screens(expires)'
 ]
 
 export class PushRegistry{
   constructor(directory){this.db=directory}
+  migrate(){
+    if(!this.db.rows('PRAGMA table_info(push_screens)').some(column=>column.name==='registered'))
+      this.db.run('ALTER TABLE push_screens ADD COLUMN registered INTEGER NOT NULL DEFAULT 0')
+  }
   revoke(id){
     this.db.run('DELETE FROM push_codes WHERE owner=?',id)
     this.db.run('DELETE FROM push_screens WHERE owner=?',id)
@@ -127,8 +135,8 @@ export class PushRegistry{
       return fail('limit',409)
     db.run('DELETE FROM push_codes WHERE owner=?',owner)
     // One active profile per browser endpoint. Rotation invalidates old tokens.
-    db.run('INSERT OR REPLACE INTO push_screens(endpoint,owner,token,keys,expires) VALUES(?,?,?,?,?)',
-      endpoint,owner,token,JSON.stringify(keys),expires)
+    db.run('INSERT OR REPLACE INTO push_screens(endpoint,owner,token,keys,expires,registered) VALUES(?,?,?,?,?,?)',
+      endpoint,owner,token,JSON.stringify(keys),expires,now)
     return ok({expiresAt:expires})
   }
   async browser(op,token,pair){
@@ -169,14 +177,20 @@ export class PushRegistry{
     try{
       const subscription={endpoint:row.endpoint,keys:JSON.parse(row.keys)}
       if(!supported(subscription.endpoint))return fail('invalid_subscription')
+      const age=Date.now()-row.registered
+      if(fcm(subscription.endpoint)&&age<activationMs)
+        await new Promise(resolve=>setTimeout(resolve,activationMs-Math.max(0,age)))
       const payload=await buildPushPayload({data:{type},options:{ttl:120,urgency:'high',topic:'neko-'+type}},
         subscription,{...vapid(db.env),subject:'https://neko.akadoshingames.co/'})
-      // Pairing, revocation or a block may have occurred during encryption.
+      // Consent may change during activation or encryption.
       if(!db.one('SELECT 1 FROM push_screens WHERE token=? AND expires>?',row.token,Date.now())||
         sender&&!this.permitted(sender,row.owner))return fail('expired',410)
       const response=await fetch(subscription.endpoint,{...payload,redirect:'manual',signal:AbortSignal.timeout(7000)})
       await response.body?.cancel().catch(()=>{})
       if(response.status===404||response.status===410){
+        // Do not retry an expired push. A later, separate action can confirm
+        // a very recent FCM registration without asking for another code.
+        if(fcm(subscription.endpoint)&&Date.now()-row.registered<minute)return fail('delivery_failed',502)
         db.run('DELETE FROM push_screens WHERE token=?',row.token)
         return fail('expired',410)
       }

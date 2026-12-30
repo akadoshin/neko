@@ -270,7 +270,10 @@ export class SocialDirectory extends DurableObject{
     this.run=(sql,...args)=>this.st.sql.exec(sql,...args)
     this.rows=(sql,...args)=>this.run(sql,...args).toArray()
     this.one=(sql,...args)=>this.rows(sql,...args)[0]
-    this.st.transactionSync(()=>{for(const sql of tables)this.run(sql)})
+    this.st.transactionSync(()=>{
+      for(const sql of tables)this.run(sql)
+      this.#alerts.migrate()
+    })
   }
   // Only cardinalities leave this actor. Exclude the automatic relationships
   // between profiles of the same account from external friendships.
