@@ -61,12 +61,12 @@ async function page(browser,who,en,width){
     return result
   })
   await page.setContent('<!doctype html><html lang="'+(en?'en':'es')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="home"></main></body></html>')
-  for(const file of ['Resources/app.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/social.css','Resources/match-deck.css','Resources/presence.css','Resources/together.css',...(width<500?['iPhone/Web/phone.css']:[])])await page.addStyleTag({content:read(file)})
+  for(const file of ['Resources/app.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/watchStatus.css','Resources/social.css','Resources/match-deck.css','Resources/presence.css','Resources/together.css',...(width<500?['iPhone/Web/phone.css']:[])])await page.addStyleTag({content:read(file)})
   const display=fs.readFileSync(path.resolve(__dirname,'../Web/assets/barlow.woff2')).toString('base64')
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   assert.equal(await page.evaluate(async()=>(await document.fonts.load('italic 900 20px "Neko Display"')).length),1)
   await page.evaluate(en=>{globalThis.nekoLanguage=en?'en':'es'},en)
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together'])await page.addScriptTag({content:read('Resources/'+file+'.js')})
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watchStatus','watch','presence','match-catalog','match-deck','social','together'])await page.addScriptTag({content:read('Resources/'+file+'.js')})
   await page.evaluate(({name,en})=>{
     const item={title:'Orbit',year:'2020',source:'jk',slug:'orbit',runtime:'21 min',number:'2',genres:['Drama'],seconds:99,duration:1260,stream:'https://example.invalid'}
     const state={saved:[item],history:[item],remember:true,sharedBookmarks:[{profile:'other',item,seconds:17}]}

@@ -78,7 +78,19 @@ test('Worker accepts household and cross-account group members, isolates outside
     assert.equal(stopped.messages.at(-1).resumed,false)
     const change={room,turn,item:{...item,slug:'another',number:'1'},seconds:0}
     await c.post('watch.change',change,400)
+    assert.equal(stopped.features.intent,true)
+    await d.post('watch.intent',{room,turn,intent:'done'},404)
+    await b.post('watch.intent',{room,turn,intent:'done'})
+    await c.post('watch.intent',{room,turn,intent:'choose',proposal:change.item})
+    const choices=(await a.post('watch.poll',{room,turn})).state
+    assert.equal(choices.turn,turn)
+    assert.equal(choices.paused,true)
+    assert.equal(choices.members.find(v=>v.id===b.id).intent,'done')
+    assert.deepEqual(choices.members.find(v=>v.id===c.id).proposal,change.item)
+    assert.equal((await a.post('watch.change',change,409)).error,'member_done')
+    await b.post('watch.intent',{room,turn,intent:''})
     const next=(await a.post('watch.change',change)).state
+    assert.ok(next.members.every(m=>!m.intent&&!m.proposal&&!m.vote))
     assert.equal(next.holding,'loading')
     assert.equal(next.previous.recordId,turn)
     assert.equal(next.messages[0].turn,turn)

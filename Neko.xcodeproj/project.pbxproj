@@ -100,10 +100,12 @@
 		76CCE64F28099B1B416E0173 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = 93F1B7468A1AA286907AF152 /* guard.js */; };
 		775E5DBB177E7ACA8459FD81 /* mikaAgent.js in Resources */ = {isa = PBXBuildFile; fileRef = 405CB1BB90CE391351739141 /* mikaAgent.js */; };
 		77E59398837B4CA296D54EEE /* mikaGoals.js in Resources */ = {isa = PBXBuildFile; fileRef = 848775BC660D7C712F2C5CC3 /* mikaGoals.js */; };
+		77EF18E6853FACF07B37FD54 /* watchStatus.js in Resources */ = {isa = PBXBuildFile; fileRef = B9A9DDC2151E75E36EFDE0D2 /* watchStatus.js */; };
 		77FC2E3CC7DC507446D20286 /* PhoneUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEFB206E26E69D2E7632731 /* PhoneUpdates.swift */; };
 		78B5ED9107C94E5288164A75 /* SecondOpinion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1003283954E570761910817D /* SecondOpinion.swift */; };
 		78ECD4D6071A47A893A5B150 /* barlow.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = E078A947FED087720615B6CB /* barlow.woff2 */; };
 		7A8AC9159778BE120496F140 /* social.css in Resources */ = {isa = PBXBuildFile; fileRef = 718A38D47A06503BC7AD3072 /* social.css */; };
+		7B11865575DBDB1106E8B156 /* watchStatus.css in Resources */ = {isa = PBXBuildFile; fileRef = 1F41BD30D42610065CA37EEF /* watchStatus.css */; };
 		7BE9F4D400D861907406B01F /* studioMobile.css in Resources */ = {isa = PBXBuildFile; fileRef = FDBB3C4206819AD33F7C1CAA /* studioMobile.css */; };
 		815C45CE7E5FF957067854DF /* plan.js in Resources */ = {isa = PBXBuildFile; fileRef = DA670800BBD50FE6BBC2AB1E /* plan.js */; };
 		81C29BD41BD0D7913CD3B4D2 /* match-deck.css in Resources */ = {isa = PBXBuildFile; fileRef = 1A7BA1F910F6708DB6ABC06E /* match-deck.css */; };
@@ -288,6 +290,7 @@
 		1A7BA1F910F6708DB6ABC06E /* match-deck.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "match-deck.css"; sourceTree = "<group>"; };
 		1B4587AE625C61ACF1AA4893 /* Availability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Availability.swift; sourceTree = "<group>"; };
 		1B96E485AA5BD9E70992D0EF /* match-catalog.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "match-catalog.js"; sourceTree = "<group>"; };
+		1F41BD30D42610065CA37EEF /* watchStatus.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = watchStatus.css; sourceTree = "<group>"; };
 		22D182A9DED044D4295EC188 /* reception.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = reception.js; sourceTree = "<group>"; };
 		26558873D5A859F9DDE1CE8F /* watch.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = watch.js; sourceTree = "<group>"; };
 		2699BF7A9237427793E252CA /* clues-data.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "clues-data.js"; sourceTree = "<group>"; };
@@ -427,6 +430,7 @@
 		B746479810F124D64B2592C8 /* library.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = library.js; sourceTree = "<group>"; };
 		B8D2A4C84EB7AB5835E497C9 /* duo-kiss.svg */ = {isa = PBXFileReference; path = "duo-kiss.svg"; sourceTree = "<group>"; };
 		B9839EE12728A373AE8AB81C /* OfflineShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineShelf.swift; sourceTree = "<group>"; };
+		B9A9DDC2151E75E36EFDE0D2 /* watchStatus.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = watchStatus.js; sourceTree = "<group>"; };
 		BA3A275D6D82D3BCA48D3885 /* embedded.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = embedded.css; sourceTree = "<group>"; };
 		BA3D944E197F67DDC84CF273 /* OfflineController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineController.swift; sourceTree = "<group>"; };
 		BA5BD0EFD4E8C6FFF4A121D6 /* watchStage.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = watchStage.css; sourceTree = "<group>"; };
@@ -711,6 +715,8 @@
 				443631DA83D2B0614514DE5F /* watchMessages.js */,
 				BA5BD0EFD4E8C6FFF4A121D6 /* watchStage.css */,
 				E3C3FEF58D59F96B144398A7 /* watchStage.js */,
+				1F41BD30D42610065CA37EEF /* watchStatus.css */,
+				B9A9DDC2151E75E36EFDE0D2 /* watchStatus.js */,
 				3C35D1BFB834A4CDBD8C8BF7 /* welcome.css */,
 				9C0716B7428E2391F315F2D4 /* welcome.js */,
 			);
@@ -1107,6 +1113,8 @@
 				92F14A86E5E062D9BDEC41B0 /* watchMessages.js in Resources */,
 				41ED9784CC638929449F7E85 /* watchStage.css in Resources */,
 				E7605CA11C77665FDC60D16A /* watchStage.js in Resources */,
+				7B11865575DBDB1106E8B156 /* watchStatus.css in Resources */,
+				77EF18E6853FACF07B37FD54 /* watchStatus.js in Resources */,
 				6C3FFEFEDCBBFF5DC164487B /* welcome.css in Resources */,
 				9F9CB58116976407D1424C3F /* welcome.js in Resources */,
 			);
@@ -1285,7 +1293,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 43;
+				CURRENT_PROJECT_VERSION = 44;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1299,7 +1307,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.26.0;
+				MARKETING_VERSION = 10.27.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_CHANNEL = local;
@@ -1386,7 +1394,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 43;
+				CURRENT_PROJECT_VERSION = 44;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -1406,7 +1414,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 10.26.0;
+				MARKETING_VERSION = 10.27.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				NEKO_PHONE_CHANNEL = local;

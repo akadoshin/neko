@@ -80,11 +80,16 @@ import SwiftUI
             return layers.count>=4 && layers.allSatisfy{!$0.path.isEmpty && $0.path.boundingRect.width>3}
         },"Render both pages of reaction cats")
         check(DuoInk.duo.count>=10 && DuoInk.duo.allSatisfy{!$0.path.isEmpty},"Full room logo")
-        for sym in ["arrow.down.right.and.arrow.up.left","arrow.up.and.down.and.arrow.left.and.right","bubble.left.and.bubble.right.fill","person.2.fill","ticket.fill","playpause.fill","arrow.uturn.backward","cup.and.saucer.fill"] {
+        for sym in ["arrow.down.right.and.arrow.up.left","arrow.up.and.down.and.arrow.left.and.right","bubble.left.and.bubble.right.fill","person.2.fill","person.wave.2","ticket.fill","playpause.fill","arrow.uturn.backward","cup.and.saucer.fill"] {
             check(NSImage(systemSymbolName:sym,accessibilityDescription:nil) != nil,"Symbol "+sym)
         }
         let phrases=DuoQuickPhrase.allCases
-        check(phrases.count==5 && Set(phrases.map(\.text)).count==5,"Five distinct quick phrases")
+        check(phrases.contains(.check) && phrases.contains(.here) && Set(phrases.map(\.text)).count==phrases.count,
+              "Quick phrases include a check-in and a voluntary response")
+        for choice in DuoPlan.allCases {
+            check(NSImage(systemSymbolName:choice.symbol,accessibilityDescription:nil) != nil && !choice.hint.isEmpty,
+                  "Status has an icon and accessible explanation "+choice.rawValue)
+        }
         for phrase in phrases {
             let count=phrase.text.unicodeScalars.count
             let draft=String(repeating:"✨",count:239-count)
@@ -197,6 +202,45 @@ import SwiftUI
         for _ in 0..<50 where a.messages.last?.text != "A new message" {try await settle(20)}
         try await settle()
         check(a.messages.last?.text=="A new message" && document.bounds.height>132 && clip.bounds.minY<20,"Reading earlier messages keeps the scroll position")
+        check(a.canPlan && b.canPlan,"Both partners can express a preference")
+        a.setPlan(.done)
+        try await capture("chat-decision",w)
+        check(!a.marathon && !a.canChooseNext && a.active,"Calling it a night does not interrupt this episode")
+        a.setPlan(nil)
+        a.setMarathon(true)
+        w.state.compact=true
+        b.setPlan(.here)
+        for _ in 0..<50 where a.peerPlan != .here {try await settle(20)}
+        try await capture("compact-status",w,compact:true)
+        check(a.peerPlan == .here && w.state.hasActivity,"A check-in reaches the compact dock")
+        w.state.compact=false
+        b.setPlan(.choose)
+        for _ in 0..<50 where a.peerPlan != .choose {try await settle(20)}
+        let finished=info.merging(["mode":"ended","seconds":1450.0]){_,new in new}
+        a.input("pulse",finished)
+        b.input("pulse",finished)
+        for _ in 0..<100 where !a.showPlans || !b.showPlans {try await settle(20)}
+        check(a.showPlans && b.showPlans && !a.advancing && !b.advancing,"An alternate choice reveals decisions on both screens")
+        try await capture("plans",w)
+        a.setMarathon(false)
+        check(!a.marathon && a.showPlans,"Opting out of autoplay preserves the end panel")
+        check(a.breakScope != nil && !a.canPauseForBreak,"A break at the end only sends a notice")
+        a.takeBreak()
+        for _ in 0..<50 where !b.partnerAway {try await settle(20)}
+        check(b.partnerAway && !a.canResumeBreak && !a.canChooseNext,"A break blocks the next selection without playback controls")
+        try await capture("plans-away",w)
+        a.returnFromBreak(resume:false)
+        for _ in 0..<50 where b.partnerAway {try await settle(20)}
+        check(!b.partnerAway && a.showPlans && b.showPlans,"Returning leaves both viewers free to choose")
+        a.setPlan(.done)
+        for _ in 0..<50 where b.peerPlan != .done {try await settle(20)}
+        check(b.peerPlan == .done && !a.canChooseNext && a.phase == .paired,"Calling it a night keeps the chat open and stops another pick")
+        try await capture("plans-done",w)
+        w.state.maxHeight=455
+        try await capture("plans-short",w)
+        w.state.maxHeight=fullHeight
+        check(w.state.draft=="I noticed something…","An unfinished chat draft survives episode decisions")
+        a.setPlan(nil)
         a.input("screen")
         a.input("pulse",info.merging(["title":String(repeating:"Una serie cuyo nombre es muy largo ",count:5)]){_,new in new})
         try await capture("largo",w)

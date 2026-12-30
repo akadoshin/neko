@@ -178,6 +178,7 @@ struct DuoBreakControl:View {
                 .accessibilityIdentifier("neko.room.break")
                 .onChange(of:scope){_,_ in confirming=false}
                 .onChange(of:room.myBreak){_,_ in confirming=false}
+                .onChange(of:room.ended){_,_ in confirming=false}
                 #if os(iOS)
                 .sheet(isPresented:$confirming){
                     ScrollView { choices.padding(.top,7) }
@@ -196,6 +197,14 @@ struct DuoBreakControl:View {
         }
     }
     private var hint:String {
+        if room.ended {
+            if returning {
+                return NekoLanguage.isEnglish ? "Let your partner know you’re ready to choose." :
+                    "Avísale a tu pareja que ya puedes elegir."
+            }
+            return NekoLanguage.isEnglish ? "Let your partner know you’ll be back. Nothing will start while you’re away." :
+                "Avísale a tu pareja que ya vuelves. Nada empezará mientras estés fuera."
+        }
         if !returning {
             return NekoLanguage.text(room.canPauseForBreak ? "Your partner will see that you’ll be right back." :
                 "The video is already paused. You can still let your partner know.")
@@ -259,7 +268,14 @@ struct DuoBreakControl:View {
 enum DuoQuickPhrase:String,CaseIterable {
     case wow="Did you see that?",laugh="I can’t stop laughing!",heart="I love watching this with you"
     case hug="One more episode?",sleepy="Call it a night?"
-    var text:String {NekoLanguage.text(rawValue)}
+    case check="Still there?",here="I’m here"
+    var text:String {
+        switch self {
+        case .check:return NekoLanguage.isEnglish ? rawValue:"¿Sigues ahí?"
+        case .here:return NekoLanguage.isEnglish ? rawValue:"¡Aquí sigo!"
+        default:return NekoLanguage.text(rawValue)
+        }
+    }
     var sticker:DuoReaction {
         switch self {
         case .wow:return .wow
@@ -267,6 +283,8 @@ enum DuoQuickPhrase:String,CaseIterable {
         case .heart:return .heart
         case .hug:return .hug
         case .sleepy:return .sleepy
+        case .check:return .nervous
+        case .here:return .cool
         }
     }
     func inserting(into draft:String)->String? {
@@ -307,7 +325,7 @@ struct DuoQuickPhrases:View {
             #if os(iOS)
             .sheet(isPresented:$showing,onDismiss:finish) {
                 ScrollView {picker.padding(.top,5)}
-                    .presentationDetents(size.isAccessibilitySize ? [.large]:[.height(388),.large])
+                    .presentationDetents(size.isAccessibilitySize ? [.large]:[.height(492),.large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(background).preferredColorScheme(.dark)
             }
@@ -684,15 +702,204 @@ struct DuoBadge:View {
     }
 }
 
+extension DuoPlan {
+    var symbol:String {
+        switch self {
+        case .here:return "hand.wave.fill"
+        case .next:return "forward.end.fill"
+        case .choose:return "film.stack"
+        case .done:return "moon.stars.fill"
+        }
+    }
+    var sticker:DuoReaction {
+        switch self {
+        case .here:return .hug
+        case .next:return .fire
+        case .choose:return .cool
+        case .done:return .sleepy
+        }
+    }
+    var tone:Color {
+        switch self {
+        case .here:return Color(red:0.40,green:0.93,blue:0.81)
+        case .next:return Color(red:1,green:0.76,blue:0.36)
+        case .choose:return Color(red:1,green:0.55,blue:0.70)
+        case .done:return Color(red:0.78,green:0.70,blue:1)
+        }
+    }
+    var hint:String {
+        let en=NekoLanguage.isEnglish
+        switch self {
+        case .here:return en ? "Let your partner know you’re here.":"Avísale a tu pareja que sigues aquí."
+        case .next:return en ? "One more episode when you both agree and finish.":"Un episodio más cuando ambos terminen y estén de acuerdo."
+        case .choose:return en ? "Suggest changing titles and turn off autoplay.":"Propón cambiar de título y desactiva la reproducción automática."
+        case .done:return en ? "Turn off autoplay and stay in the room.":"Desactiva la reproducción automática sin salir de la sala."
+        }
+    }
+}
+
+struct DuoPlanMenu:View {
+    @ObservedObject var room:DuoRoom
+    var body:some View {
+        if room.canPlan && !room.showPlans && room.myBreak==nil {
+            let title=NekoLanguage.isEnglish ? "My status":"Mi estado"
+            Menu {
+                ForEach(room.planOptions,id:\.self){ value in
+                    Button {room.setPlan(room.myPlan==value ? nil:value)} label:{
+                        Label(value.label,systemImage:room.myPlan==value ? "checkmark":value.symbol)
+                    }
+                    .accessibilityHint(value.hint)
+                    .help(value.hint)
+                }
+                if room.myPlan != nil {
+                    Divider()
+                    Button(NekoLanguage.isEnglish ? "Clear my status":"Borrar mi estado"){room.setPlan(nil)}
+                }
+            } label:{
+                HStack(spacing:5){
+                    Image(systemName:room.myPlan?.symbol ?? "person.wave.2")
+                    Text(room.myPlan?.label ?? title).lineLimit(1).minimumScaleFactor(0.88)
+                    Image(systemName:"chevron.down").font(.caption2.bold())
+                }
+                .foregroundStyle(room.myPlan?.tone ?? Color.mint)
+                #if os(iOS)
+                .font(.callout.weight(.semibold)).frame(minHeight:44)
+                #else
+                .font(.system(size:12,weight:.semibold)).frame(minHeight:28)
+                #endif
+                .contentShape(Rectangle())
+            }
+            #if os(macOS)
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            #endif
+            .accessibilityLabel(title)
+            .accessibilityValue(room.myPlan?.label ?? (NekoLanguage.isEnglish ? "Not set":"Sin elegir"))
+            .accessibilityIdentifier("neko.room.plan-menu")
+        }
+    }
+}
+
+// Keep end-of-episode decisions in the existing room, alongside chat and the
+// current status. Changing a selection never leaves the room or dismisses chat.
+struct DuoPlans:View {
+    @ObservedObject var room:DuoRoom
+    let browse:()->Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var en:Bool {NekoLanguage.isEnglish}
+    private var clearTitle:String {en ? "Clear my status":"Borrar mi estado"}
+    #if os(iOS)
+    private let tapHeight:CGFloat=44
+    #else
+    private let tapHeight:CGFloat=24
+    #endif
+    private var heading:String {
+        if room.myBreak != nil {return en ? "You’re on a break":"Estás en una pausa"}
+        return en ? "What’s next?":"¿Qué sigue?"
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack(spacing:8){
+                Text(heading).font(.headline.bold()).accessibilityAddTraits(.isHeader)
+                Spacer(minLength:0)
+                if room.marathon {
+                    Button {room.setMarathon(false)} label:{
+                        Label(NekoLanguage.text("Stop autoplay"),systemImage:"stop.fill")
+                            .font(.callout.bold()).foregroundStyle(.mint)
+                            .fixedSize(horizontal:false,vertical:true)
+                            .frame(minHeight:tapHeight).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("neko.room.stop-autoplay")
+                } else if room.myPlan != nil {
+                    Button {room.setPlan(nil)} label:{
+                        Image(systemName:"arrow.uturn.backward").font(.callout.bold())
+                            .frame(width:44,height:tapHeight).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(clearTitle).help(clearTitle)
+                }
+            }
+            if !room.planHint.isEmpty {
+                Text(room.planHint).font(.callout).foregroundStyle(.white.opacity(0.86))
+                    .fixedSize(horizontal:false,vertical:true).accessibilityIdentifier("neko.room.plan-hint")
+            }
+            if room.myBreak==nil {
+                let options=room.planOptions
+                let columns=typeSize.isAccessibilitySize ? 1:2
+                Grid(horizontalSpacing:8,verticalSpacing:7) {
+                    ForEach(Array(stride(from:0,to:options.count,by:columns)),id:\.self){ index in
+                        GridRow {
+                            ForEach(Array(options[index..<min(index+columns,options.count)]),id:\.self){ value in
+                                option(value).gridCellColumns(index==options.count-1 ? columns:1)
+                            }
+                        }
+                    }
+                }
+            }
+            if room.canChooseNext {
+                Button(action:browse) {
+                    Label(room.pickLabel,systemImage:"rectangle.stack.fill")
+                        .font(.callout.bold()).multilineTextAlignment(.center)
+                        .fixedSize(horizontal:false,vertical:true)
+                        .frame(maxWidth:.infinity,minHeight:44).foregroundStyle(.mint).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("neko.room.pick")
+            }
+        }
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .animation(reduce ? nil:.easeOut(duration:0.18),value:room.myPlan)
+        .animation(reduce ? nil:.easeOut(duration:0.18),value:room.peerPlan)
+        #if os(iOS)
+        .sensoryFeedback(.selection,trigger:room.myPlan)
+        #endif
+    }
+    private func option(_ value:DuoPlan)->some View {
+        let chosen=value==room.myPlan
+        let shape=UnevenRoundedRectangle(topLeadingRadius:8,bottomLeadingRadius:8,bottomTrailingRadius:16,topTrailingRadius:8)
+        return Button {room.setPlan(chosen ? nil:value)} label:{
+            HStack(spacing:5){
+                DuoArt(reaction:value.sticker)
+                    .frame(width:29,height:29)
+                    .rotationEffect(.degrees(chosen && !reduce ? -9:0))
+                    .overlay(alignment:.bottomTrailing) {
+                        if chosen {
+                            Image(systemName:"checkmark.circle.fill")
+                                .font(.system(size:14,weight:.bold))
+                                .symbolRenderingMode(.palette).foregroundStyle(Color.black,value.tone)
+                                .offset(x:3,y:2).accessibilityHidden(true)
+                        }
+                    }
+                Text(value.label).font(.callout.weight(.semibold))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal:false,vertical:true)
+            }
+            .padding(.horizontal,8).padding(.vertical,5)
+            .frame(maxWidth:.infinity,minHeight:44,maxHeight:.infinity,alignment:.leading)
+            .foregroundStyle(chosen ? value.tone:.white)
+            .background(chosen ? value.tone.opacity(0.15):Color.white.opacity(0.06),in:shape)
+            .overlay(shape.strokeBorder(chosen ? value.tone:Color.clear,lineWidth:1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(chosen ? clearTitle:value.hint)
+        .accessibilityLabel(value.label)
+        .accessibilityHint(chosen ? clearTitle:value.hint)
+        .accessibilityAddTraits(chosen ? .isSelected:[])
+        .accessibilityIdentifier("neko.room.plan."+value.rawValue)
+    }
+}
+
 struct DuoNextSwitch:View {
     @ObservedObject var room:DuoRoom
     var body:some View {
         if room.matches && !room.advancing && !room.ended && (room.nextNumber != nil || room.marathon) {
+            let title=NekoLanguage.isEnglish ? "Autoplay together":"Reproducción automática"
             Toggle(isOn:Binding(get:{room.marathon},set:room.setMarathon)){
-                Text(room.marathonText).font(.callout.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
+                VStack(alignment:.leading,spacing:2) {
+                    Text(title).font(.callout.weight(.semibold))
+                    if room.marathon || room.peerNext != nil || room.myPlan != nil || room.peerPlan != nil {
+                        Text(room.marathonText).font(.caption).foregroundStyle(.secondary)
+                    }
+                }.fixedSize(horizontal:false,vertical:true)
             }
             .toggleStyle(.switch)
-            .accessibilityLabel(NekoLanguage.text("Next episode together"))
+            .accessibilityLabel(title)
             .accessibilityHint(NekoLanguage.text("The next episode opens when both of you finish and both have enabled this option."))
             .help(NekoLanguage.text("Both of you need to turn this on. Each video will start paused until the other player is ready."))
         }

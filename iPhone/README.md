@@ -1,4 +1,4 @@
-# Neko for iPhone and iPad · 10.26.0
+# Neko for iPhone and iPad · 10.27.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
@@ -54,6 +54,7 @@ Use **Friends → My status** to go online, say you’re up for a show or share 
 - **Choose your screens.** In **Watch together**, pick **On this screen** for a local guest. With **One screen**, a companion can use their phone as a remote for a Mac. Guests can choose whether to save progress. A group can include up to four profiles. Keep the apps open. Each remote player needs its own access to the episode.
 - **Private room.** Tap **Create private room** and choose **Share invitation**, **Copy invitation** or **Room QR code**. Send it privately. To join, open the link or scan the QR with Camera. To paste a link or an older room code, tap **Join by link or QR**. Check the address and tap **Join room**. The invitation expires in ten minutes. Opening a link alone grants no approval.
 
+- **My status.** Open the private room panel to check in or tell your partner what you want to do next. Tap the same choice again to clear it. A one-episode **Next** agreement leaves your profile’s autoplay setting alone. In a group, tap **Up next** or open the room menu to share a plan. The choices appear automatically when the episode ends.
 - **Take a break.** Tap **Be right back** to pause together or send a notice while playback continues. Cancel to do neither. Tap **I’m back** when you return. If your pause still applies, you can choose **Resume together**.
 - **Reply to a message.** Tap its heart and choose **Reply**. In a group, you can also swipe an incoming message right or your own message left. Tap a quote to find the original without seeking the video. The lightning bolt adds a phrase to your draft. Edit it and tap Send when ready.
 

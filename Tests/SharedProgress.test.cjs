@@ -154,7 +154,7 @@ function device(history=[],guestChoice='save'){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const state={remember:true,history}
   let api,wall=0,holding=false,playing={...item,next:'4',poster:'private.jpg',url:'private.mp4'}
-  const out=[],listeners={}
+  const out=[],listeners={},picks=[],menus=[]
   const runtime={
     document:{addEventListener(name,fn){listeners[name]=fn},body:{classList:{toggle(){}},append(){}},createElement(){
       return {children:[],setAttribute(){},addEventListener(){},append(...rows){this.children.push(...rows)},
@@ -171,7 +171,7 @@ function device(history=[],guestChoice='save'){
       return {ok:true}
     }}}}},
     performance:{now:()=>wall},crypto:require('node:crypto').webcrypto,profileBook:{active:'owner',profiles:[{id:'guest',name:'Guest'}]},
-    NekoSocial:a=>{api=a;return {start(){}}},
+    NekoSocial:a=>{api=a;return {start(){},open:(_,options)=>menus.push(options)}},
     NekoWatch:()=>({active:()=>false,pulse(){}})
   }
   vm.createContext(runtime)
@@ -180,7 +180,7 @@ function device(history=[],guestChoice='save'){
   const room=runtime.NekoTogether({
     state,completed:r=>!!r?.completed,allowed:r=>!!r&&r.source==='jk'&&!r.privateVideo,
     historyRecord:r=>({...r}),shelf:{reset:rows=>{state.history=rows}},persist(){},
-    holding:()=>holding,playing:()=>playing,icon(){},notice(){}
+    holding:()=>holding,playing:()=>playing,pick:x=>picks.push(x),icon(){},notice(){}
   })
   const pair=(paired=true,ready=true)=>{
     holding=paired&&ready
@@ -204,9 +204,41 @@ function device(history=[],guestChoice='save'){
         return receiver.receive('tv','tick',{duration:100,seconds,paused:false,ahead:24,...more})
       }}
   }
-  return {room,pair,pulse,out,state,api,tv,runtime,episode:number=>{playing={...playing,number}},
+  return {room,pair,pulse,out,state,api,tv,runtime,picks,menus,episode:number=>{playing={...playing,number}},
     visibility:hidden=>{runtime.document.hidden=hidden;listeners.visibilitychange()}}
 }
+test('An end-of-episode picker is scoped to the finished pair and cannot override an opt-out',()=>{
+  const {room,picks,menus}=device()
+  const end={kind:'room',paired:true,host:true,continuing:true,decisions:true,follow:true,
+    ticket:'first',canPick:true,holding:true,active:true}
+  const select=after=>room.room({kind:'pick',after})
+  room.room(end)
+  assert.equal(room.ending('4').guest,true)
+  assert.equal(room.ending(null).icon,'duo')
+  select()
+  select('wrong')
+  assert.equal(menus.length,0)
+  select('first')
+  assert.equal(menus.length,1)
+  room.room({...end,follow:false,canPick:false,blockPick:true})
+  assert.equal(room.guest(),true)
+  assert.equal(room.following(),false)
+  menus[0].onPick(item)
+  select('first')
+  assert.equal(menus.length,1)
+  room.room({...end,ticket:'second'})
+  menus[0].onPick(item)
+  assert.equal(picks.length,0)
+  select('second')
+  menus[1].onPick({...item,privateVideo:true})
+  assert.equal(picks.length,0)
+  menus[1].onPick(item)
+  assert.deepEqual(picks,[item])
+  room.room({...end,decisions:false,canPick:false})
+  assert.equal(room.ending('4'),undefined)
+  assert.equal(room.ending(null).icon,'search')
+})
+
 test('A temporary Duo tracks two independent shelves through a late join, buffering, seek and leave',()=>{
   const host=device(),guest=device([{...old,seconds:50}])
   host.pair(true,false)

@@ -1,3 +1,10 @@
+# Neko 10.27.0
+
+- **My status** lets you check in for a minute, ask for another episode or say goodnight in a private room. Your partner can see your choice even with chat minimized.
+- **Decide together** after an episode. A one-time agreement waits for both screens to finish and leaves your profile's autoplay setting unchanged.
+- **Up next** in group rooms lets you suggest a different title for the host to review. Take a break or stay in chat without starting another episode.
+- **Updates** use the signed Sparkle feed and the existing local Mac identity. Apple has not notarized this build. The iPhone app checks for updates and still requires personal signing.
+
 # Neko 10.26.0
 
 - **Room alerts** can reach you with Neko closed. In Friends → Activity → Room alerts, create a code for your linked profile and open Neko Duo. On iPhone with iOS 16.4 or newer, add the page to your Home Screen first. Open it from its icon, paste the code and allow alerts.

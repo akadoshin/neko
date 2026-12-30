@@ -1,4 +1,4 @@
-# Neko 10.26.0
+# Neko 10.27.0
 
 <img align="right" src="Web/assets/mark.svg" width="84" height="84" alt="">
 
@@ -118,6 +118,10 @@ On a friend’s episode, choose **Ask to join**. The host reviews your request i
 - **Choose what to watch.** Open a friend’s shared list to vote, reserve a series or get suggestions from **Mika for two**. Use the star to pin the list to Home. From a title, send its details or invite someone to watch.
 - **Watch together.** Choose **On this screen** for a local guest, **One screen** for a remote control or **Create a group** for up to four profiles. Each person can choose whether to save progress.
 - **Invite by private link.** Choose **Create private room**. Share the invitation privately or show the QR for the other person’s phone camera. To join manually, choose **Join by link or QR**, paste the link or a previous-format room code and confirm **Join room**. Opening the link alone never joins a room. Invitations last ten minutes.
+
+**Still there?** Open **My status** in a private room. **I’m here** shares a one-minute check-in. You can also say you want the next episode, prefer another title or are done for today. Select your choice again to clear it. The room stays open for chat after the episode. A connection only tells you the other device is reachable.
+
+**Deciding together.** In a group or a one-screen room, open **Up next** while watching or decide at the end. Choose **New title** to suggest a public title from your library or search. The host reviews the suggestion before switching. Choose **I’m done** to stay in chat and hold the next video. When a next episode is available, everyone can vote in the last ten seconds or at the end.
 
 **Taking a break.** Choose **Be right back** to pause together or send the notice and let the video play. Closing the prompt sends nothing. Choose **I’m back** when you return. If your pause still applies, you can resume together or leave the video paused.
 

@@ -50,11 +50,11 @@ async function client(browser,who,width,en){
     document.documentElement.lang=globalThis.nekoLanguage=en?'en':'es'
     globalThis.nekoPhone=mobile
   },{en,mobile})
-  for(const file of ['app','watch','watchStage','watchMessages','watchBreak','social','match-deck','presence','together'])await page.addStyleTag({content:resource('Resources/'+file+'.css').toString()})
+  for(const file of ['app','watch','watchStage','watchMessages','watchBreak','watchStatus','social','match-deck','presence','together'])await page.addStyleTag({content:resource('Resources/'+file+'.css').toString()})
   if(mobile)for(const file of ['phone','catalogMobile','studioMobile','videoMobile'])await page.addStyleTag({content:resource('iPhone/Web/'+file+'.css').toString()})
   const font=resource('Web/assets/barlow.woff2').toString('base64')
   await page.addStyleTag({content:'@font-face{font-family:"Neko Display";font-weight:900;font-style:italic;src:url(data:font/woff2;base64,'+font+')}'})
-  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together']){
+  for(const file of ['locale','icons','avatars','catalog','cinema','mika-policy','taste','platforms','shared-progress','checkIn','checkInUI','watchStage','watchMessages','watchBreakArt','watchBreak','watchStatus','watch','presence','match-catalog','match-deck','social','together']){
     await page.addScriptTag({content:resource('Resources/'+file+'.js').toString()})
   }
   await page.evaluate(async({en,name,avatar})=>{

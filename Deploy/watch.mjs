@@ -3,7 +3,7 @@
 // Never persist connection channels or chat. After hibernation the clock freezes
 // at its last checkpoint until invited members come back.
 const minute=60000,day=1440*minute,timeout=8000,ttl=10*minute,introMs=3000
-const features=Object.freeze({change:true,react:true,countdown:true,breaks:true,reply:true})
+const features=Object.freeze({change:true,react:true,countdown:true,breaks:true,reply:true,intent:true})
 const rooms=new WeakSet(),uid=()=>crypto.randomUUID()
 const isID=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|neko1-|https?:|www\.|wss?:/i.test(v)?v.trim():''
@@ -62,7 +62,7 @@ const expires=r=>(waitingAlone(r)?r.created:r.saved)+ttl
 function save(ctx,q,r){
   expireInvites(ctx,r)
   r.saved=ctx.now
-  const {messages,chatRevision,startAt,...data}=r
+  const {messages,chatRevision,startAt,next,...data}=r
   q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),expires(r))
   ctx.ephemeral.set(cacheKey(r.id),r)
 }
@@ -76,8 +76,11 @@ function read(ctx,q,id){
   const row=q('SELECT body FROM watch_rooms WHERE id=? AND expires>?',id,ctx.now)[0]
   if(!row)return
   const r=JSON.parse(row.body)
-  r.at=ctx.now;r.paused=true;r.messages=[]
-  for(const member of r.members)member.seen=0
+  r.at=ctx.now;r.paused=true;r.messages=[];r.next=null
+  for(const member of r.members){
+    member.seen=0;member.ended=false
+    delete member.vote
+  }
   ctx.ephemeral.set(cacheKey(id),r)
   return r
 }
@@ -130,7 +133,7 @@ const authorized=(ctx,r)=>r.members.every((m,i)=>!i||ctx.allowed(r.host,m.id)&&
   !r.members.some((other,j)=>j<i&&ctx.blocked(m.id,other.id)))
 const person=(ctx,id)=>ctx.user(id)?.name||'Neko'
 function member(id,device,at,consent,companion){
-  return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,vote:false,intervals:[],position:0}
+  return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,intervals:[],position:0}
 }
 const present=(m,now)=>!!m.device&&m.seen>0&&m.seen+timeout>=now
 const participating=(r,id,now)=>r.members.some(m=>m.id===id&&present(m,now))
@@ -151,6 +154,23 @@ function hold(r,now){
 // A break belongs to this live member object only. Its return capability
 // never enters SQLite, and any later transport revision supersedes it.
 const breaks=new WeakMap()
+// One decision per active device and turn. Neither the decision nor the
+// proposed next episode is a durable preference or a watch-history record.
+const decisions=new WeakMap()
+const voted=m=>decisions.get(m)?.value==='next'
+function decide(r,m,value,proposal){
+  if(value)decisions.set(m,{value,proposal})
+  else decisions.delete(m)
+  if(m.id===r.host&&value!=='next')r.next=null
+}
+function resetDecision(r,m){
+  decide(r,m,'')
+  m.ended=false
+}
+function readyForNext(r,now){
+  return r.next&&!hold(r,now)&&accepted(r).every(m=>
+    present(m,now)&&voted(m)&&!activeBreak(m,now))&&canReceive(r,r.next)
+}
 function activeBreak(m,now){
   const current=breaks.get(m)
   if(current?.expires>now)return current
@@ -232,7 +252,8 @@ function changeTurn(ctx,q,r,item,seconds){
     // before slower devices can retrieve it.
     v.previous=v.consent?(progress(r,v)||v.previous||null):null
     v.ready=r.mode==='sofa'&&v.id!==r.host
-    v.vote=false;v.ended=false;v.duration=0;v.intervals=[];v.position=0
+    resetDecision(r,v)
+    v.duration=0;v.intervals=[];v.position=0
     v.waiting=false;v.mismatch=false
     v.seekRevision=seconds&&v.device&&v.syncSeek?r.revision+1:0
   }
@@ -250,12 +271,16 @@ function view(ctx,r,m){
     serverNow:ctx.now,countdownMs:Math.max(0,(r.startAt||0)-ctx.now),
     item:r.item,seconds:r.seconds,duration:r.duration,speed:r.speed,paused:r.paused,
     revision:r.revision,seekRevision:m.seekRevision||0,holding:hold(r,ctx.now),
-    progress:progress(r,m),previous:m.consent&&m.previous||null,next:r.next,
+    progress:progress(r,m),previous:m.consent&&m.previous||null,
+    next:present(r.members[0],ctx.now)?r.next:null,
     members:r.members.filter(v=>v.device||r.created+ttl>ctx.now).map(v=>{
-      const profile=ctx.user(v.id),current=activeBreak(v,ctx.now)
+      const profile=ctx.user(v.id),current=activeBreak(v,ctx.now),online=present(v,ctx.now)
+      const decision=online?decisions.get(v):null
       return {id:v.id,name:profile?.name||'Neko',avatar:profile?.avatar,joined:!!v.device,ready:v.ready,
-        online:present(v,ctx.now),
-        away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote,
+        online,away:!!v.device&&!online,vote:decision?.value==='next',
+        intent:decision?.value==='next'?'':decision?.value||'',
+        ...(decision?.proposal?{proposal:decision.proposal}:{}),
+        waiting:online&&!!v.waiting,mismatch:online&&!!v.mismatch,ended:online&&v.ended===true,
         ...(current?{break:{key:current.key,paused:current.paused,canResume:canResume(r,current,ctx.now)}}:{})}
     }),
     // Older viewers treat every scene button and reaction as belonging to
@@ -287,6 +312,8 @@ function forget(ctx,q,r,m){
   if(m.id===r.host){destroy(ctx,q,r.id);return}
   disableResume(r)
   r.members=r.members.filter(v=>v!==m)
+  // Losing a participant must not turn a split vote into playback.
+  if(m.device)for(const peer of r.members)if(voted(peer))decide(r,peer,'')
   r.messages=r.messages.filter(msg=>msg.id!==m.id)
   for(const msg of r.messages)if(msg.reactions)msg.reactions=msg.reactions.filter(v=>v.id!==m.id)
   ctx.bump(m.id)
@@ -373,6 +400,10 @@ function join(ctx,q,p,r,m){
   if(m.device!==p.device){m.seq=0;breaks.delete(m)}
   snapshots.delete(m)
   advance(r,ctx.now)
+  if(m.device!==p.device||!present(m,ctx.now)){
+    resetDecision(r,m)
+    m.duration=0;m.mismatch=false
+  }
   m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true;m.continuous=p.countdown===true
   m.legacyLobby=r.lobby&&p.lobby!==true
   m.ready=r.mode==='sofa'&&m.id!==r.host;m.waiting=false;m.syncSeek=false;m.seekRevision=0;m.receiverNext=null
@@ -457,8 +488,16 @@ export function watch(ctx,p){
   if(p.op!=='watch.poll'&&p.op!=='watch.leave'&&p.turn!==r.turn)return fail('episode_changed',409)
   if(!Number.isSafeInteger(p.seq)||p.seq<1)return fail()
   if(p.seq<=(m.seq||0))return ok({state:view(ctx,r,m)})
-  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.react','watch.change','watch.begin','watch.leave','watch.consent'].includes(p.op))return fail()
-  if(r.lobby&&(p.op==='watch.control'||p.op==='watch.vote'||
+  if(!['watch.poll','watch.control','watch.vote','watch.intent','watch.chat','watch.react','watch.change','watch.begin','watch.leave','watch.consent'].includes(p.op))return fail()
+  const choice=p.op==='watch.intent'
+  if(choice&&!['','choose','done'].includes(p.intent))return fail()
+  let proposal
+  if(choice&&p.proposal!==undefined){
+    if(p.intent!=='choose')return fail()
+    proposal=show(p.proposal)
+    if(!proposal)return fail()
+  }
+  if(r.lobby&&(choice||p.op==='watch.control'||p.op==='watch.vote'||
      p.op==='watch.chat'&&!['chat','reaction'].includes(p.type)))return fail()
   let item,message
   const begin=p.op==='watch.begin'
@@ -471,6 +510,9 @@ export function watch(ctx,p){
       if(!r.members.some(v=>v.id!==r.host&&present(v,ctx.now)))return fail('waiting_for_guest',409)
       if(!begin&&r.members.some(v=>v.legacyLobby))return fail('upgrade_required',409)
     }
+    if(r.members.some(v=>v!==m&&present(v,ctx.now)&&decisions.get(v)?.value==='done'))return fail('member_done',409)
+    if(r.duration>0&&(r.seconds>=r.duration||r.members.some(v=>v.ended))&&
+        r.members.some(v=>present(v,ctx.now)&&activeBreak(v,ctx.now)))return fail('member_break',409)
     if(!canReceive(r,item))return fail('receiver_busy',409)
   }
   if(p.op==='watch.react'){
@@ -485,6 +527,7 @@ export function watch(ctx,p){
   const pauseAndNotify=p.op==='watch.control'&&p.action==='away'
   const back=p.op==='watch.control'&&p.action==='back'
   const current=activeBreak(m,ctx.now)
+  if(current&&p.op==='watch.vote'&&p.yes===true)return fail('on_break',409)
   if(back){
     if(!isID(p.key)||typeof p.resume!=='boolean')return fail()
     if(current?.key!==p.key)return fail('break_unavailable',409)
@@ -504,7 +547,12 @@ export function watch(ctx,p){
     return ok({left:true,progress:record})
   }
   let dirty=stopped||intro!==r.intro||r.saved+20000<=ctx.now,updateMarker=dirty
-  if(!companion&&m.seen+timeout<ctx.now){
+  const reconnect=!present(m,ctx.now)
+  if(reconnect){
+    resetDecision(r,m)
+    snapshots.delete(m)
+  }
+  if(!companion&&reconnect){
     // Recover a slow first load, but never resume playback that had started
     // before the connection went away.
     disableResume(r)
@@ -525,7 +573,8 @@ export function watch(ctx,p){
     if(typeof p.casting==='boolean')m.receiverNext=p.casting?(episode(p.receiverNext)?p.receiverNext:''):null
     if(p.syncSeek===true)m.syncSeek=true
     if(m.seekRevision&&p.seekReady===m.seekRevision&&m.ready&&!m.waiting)m.seekRevision=0
-    if(p.ended&&r.duration>0&&r.seconds>=r.duration-3){
+    if(p.ended===true&&!reconnect&&!m.ended&&m.ready&&!m.waiting&&!m.mismatch&&!m.seekRevision&&
+      r.duration>0&&r.seconds>=r.duration-Math.min(3,r.duration*.1)){
       m.ended=true
       // A slightly shorter guest cut should not interrupt the host's ending.
       if(host){r.paused=true;r.seconds=r.duration;updateMarker=true;dirty=true}
@@ -542,10 +591,13 @@ export function watch(ctx,p){
   if(p.op==='watch.control'&&(!back||resumed)){
     const op=p.action
     if(op==='seek'&&seconds(p.seconds)&&r.duration&&p.seconds<=r.duration){
+      const replay=r.seconds>=r.duration&&p.seconds<r.duration-Math.min(10,r.duration*.25)
       r.seconds=p.seconds
       if(r.seconds===r.duration)r.paused=true
       for(const v of r.members){
-        v.vote=false;v.ended=false
+        // A scrub during playback does not cancel a plan to stop afterwards.
+        if(replay||voted(v))decide(r,v,'')
+        v.ended=false
         // Only updated video clients opt in. Do not advance the shared clock
         // or history merely because assigning currentTime returned immediately.
         if(v.device&&v.syncSeek)v.seekRevision=r.revision+1
@@ -569,6 +621,7 @@ export function watch(ctx,p){
       // A notice alone never takes ownership of someone else's pause.
       const owns=paused&&!before&&readyToResume(r,ctx.now)&&!r.members.some(v=>activeBreak(v,ctx.now))
       disableResume(r)
+      if(voted(m))decide(r,m,'')
       entry.paused=paused
       breaks.set(m,{key:entry.key,paused,revision:owns?r.revision:null,expires:ctx.now+ttl})
     }else if(back){
@@ -594,7 +647,10 @@ export function watch(ctx,p){
       r.chatRevision=(r.chatRevision||0)+1
     }
   }
-  if(p.op==='watch.vote'){
+  // A late command cannot renew a vote from before a disconnect. The full
+  // snapshot on reconnect lets the member choose again with current context.
+  if(choice&&!reconnect)decide(r,m,p.intent,proposal)
+  if(p.op==='watch.vote'&&!reconnect){
     if(['movie','film','single'].includes(r.item.presentation)||!r.duration||r.seconds<r.duration-10||typeof p.yes!=='boolean')return fail()
     if(host&&p.yes){
       const next=show(p.next)
@@ -604,15 +660,14 @@ export function watch(ctx,p){
       r.next=next
     }
     if(p.yes&&r.next&&!canReceive(r,r.next))return fail('receiver_busy',409)
-    m.vote=p.yes
-    dirty=true
+    if(p.yes||voted(m))decide(r,m,p.yes?'next':'')
   }
   if(item){
     r.countdown=true
     m.continuous=true
     changeTurn(ctx,q,r,item,begin?r.seconds:p.seconds)
     dirty=true
-  }else if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)&&canReceive(r,r.next)){
+  }else if(readyForNext(r,ctx.now)){
     // Commit a unanimous vote only after the final decoder acknowledgement.
     changeTurn(ctx,q,r,r.next,0)
     dirty=true
