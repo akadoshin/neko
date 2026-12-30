@@ -97,6 +97,10 @@ Open **Friends → My status** to go online, say you’re up for a show or share
 
 Use **Share with** to select specific contacts. When playback is paused, private or excluded from history, **Share what I watch** shows only your online status. If nobody is sharing, you can still send an invitation or choose **Sparks** next to a name.
 
+You can invite a friend before choosing an episode. With Neko open, an invitation stays visible until you respond, set it aside or it expires. Find it again in **Friends → Activity**. If you both send compatible invitations to each other at the same time, Neko keeps one room with the original host. An invitation to a larger group still needs a separate decision.
+
+In a private room, chat, pick a title or pass the choice to your partner. If a title was already selected, playback waits for the other person and the shared countdown. In a group or a one-screen room, the host can choose a title or select **Start together** once someone has joined. Each participant controls progress saving independently.
+
 On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.
 
 - **Add a friend.** Copy your 10-character ID or open **My QR and link**. The other person chooses **Add a friend**, enters the ID or link and selects **Send request**. You decide whether to accept in **Activity**. Earlier one-use friend links work until used or expired.

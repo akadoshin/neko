@@ -1,5 +1,5 @@
 /* Social space. The presentation is per profile, independently of playback. */
-.nsx-social,.nsx-banner,.nsx-home{--nsx-rule:#ffffff20;--nsx-paper:#fff8ee;--nsx-dim:#bebdc7;--nsx-muted:#a8a8b4;--nsx-accent:var(--accent,#ff7e53);--nsx-mint:#6ae9d0;color:var(--nsx-paper)}
+.nsx-call,.nsx-social,.nsx-banner,.nsx-home{--nsx-rule:#ffffff20;--nsx-paper:#fff8ee;--nsx-dim:#bebdc7;--nsx-muted:#a8a8b4;--nsx-accent:var(--accent,#ff7e53);--nsx-mint:#6ae9d0;color:var(--nsx-paper)}
 .nsx-social{
   --nsx-ink:#1b1623;--nsx-cream:#fff3d8;
   --nsx-space:clamp(16px,3.6vw,28px);--nsx-top:var(--sat,0px);--nsx-bottom:var(--sab,0px);
@@ -575,3 +575,51 @@ body:has(.np-player) .nsx-banner{top:calc(8px + var(--sat,0px));bottom:auto;righ
 .nsx-social[data-page=picks] .nsx-line:has(.nv-mika) {flex-wrap:wrap}
 .nsx-social[data-page=picks] .nsx-line:has(.nv-mika) .nsx-info {flex:1 1 184px}
 .nsx-social[data-page=picks] .nsx-line .nv-mika~.nsx-action {color:var(--nsx-accent)}
+
+/* A single invitation follows navigation and moves inside the social dialog. */
+.nsx-later{display:flex;align-items:center;gap:16px;padding:8px 4px}
+.nsx-later>svg{flex:none;width:66px;height:54px}
+.nsx-call{
+  --nsx-ink:#18141e;--nsx-cream:#fff3da;display:flex;align-items:center;gap:9px;flex:none;
+  box-sizing:border-box;padding:9px 8px 9px 0;min-width:0;isolation:isolate;
+  background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--nsx-accent) 16%,transparent),transparent 72%),#201e28;
+  font:500 16px/1.25 -apple-system,BlinkMacSystemFont,sans-serif;pointer-events:auto
+}
+body>.nsx-call{
+  position:fixed;z-index:2050;top:calc(14px + var(--sat,0px));right:calc(14px + var(--sar,0px));
+  border-radius:17px 15px 25px 15px;border:1px solid #ffffff26;
+  width:min(456px,calc(100vw - 28px - var(--sal,0px) - var(--sar,0px)));box-shadow:0 12px 38px #07050b99
+}
+body:has(>.nj-invite)>.nsx-call{display:none}
+.nsx-social>.nsx-call{border-bottom:1px solid var(--nsx-rule);padding-inline:calc(var(--nsx-space) - 10px)}
+.nsx-call .nsx-art{flex:none;width:84px;min-height:68px}
+.nsx-call .nsx-art>.nsx-bubble{position:absolute;top:0;left:auto;right:0;width:33px;height:26px}
+.nsx-call .nsx-bubble svg{width:28px;height:22px}
+.nsx-call .nsx-spark::before{top:65%;left:5px;width:14px;height:18px}
+.nsx-call .nsx-spark::after{display:none}
+.nsx-call .nsx-info :is(strong,small){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.nsx-call button{min-height:44px;display:flex;align-items:center;justify-content:center;flex:none;gap:6px;line-height:1.2}
+.nsx-call .nsx-mini{width:44px;color:var(--nsx-dim);border-radius:12px}
+.nsx-call .nsx-answer{
+  padding:6px 13px;max-width:136px;border-radius:7px 7px 16px 7px;background:var(--nsx-accent);
+  color:var(--on-accent,#15131a);font-size:.94rem;font-weight:720
+}
+.nsx-call button:focus-visible{outline:2px solid var(--nsx-paper);outline-offset:2px}
+@media (hover:hover){
+  .nsx-call .nsx-answer:enabled:hover{filter:brightness(1.12);background:var(--nsx-accent)}
+  .nsx-call .nsx-mini:hover{background:#ffffff0f;color:white}
+}
+@media (max-width:480px){
+  .nsx-call{display:grid;grid-template-columns:68px minmax(0,1fr) 44px;gap:4px 9px;padding-block:12px}
+  .nsx-call .nsx-art{width:70px;grid-row:1/3}
+  .nsx-call .nsx-mini{grid-area:1/3;align-self:start}
+  .nsx-call .nsx-answer{grid-area:2/2/3/4;justify-self:start;max-width:none;padding-inline:18px}
+  .nsx-call .nsx-info>strong{font-size:1rem}
+  .nsx-call .nsx-info>small{margin:2px 0 5px;-webkit-line-clamp:1}
+}
+@media (prefers-reduced-motion:no-preference){
+  html:not(.still) body>.nsx-call{animation:nsx-ring-in .32s cubic-bezier(.17,.91,.26,1.16) both}
+  html:not(.still) .nsx-call .nsx-bubble{animation:nsx-pop-in .38s .16s ease-out both}
+}
+@keyframes nsx-ring-in{from{opacity:0;translate:0 -14px;scale:.96}}
+@keyframes nsx-pop-in{from{scale:0}70%{scale:1.16}to{scale:1}}

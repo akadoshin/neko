@@ -41,6 +41,9 @@ const full=()=>fail('limit',409)
 const ops=new Set(['list','add','drop','move','reserve','archive','vote','spark'])
 const liveOps=new Set(['state','presence','joinAsk','joinDismiss'])
 const expiry={invite:10*minute,share:14*day,sparkInvite:day}
+// A colon cannot appear in a legacy base64 envelope. Keep the capability
+// with the letter so withdrawal, expiry and blocking revoke it atomically.
+const mutualInvite='mutual:1:'
 const project=p=>({id:p.id,name:p.name,avatar:p.avatar})
 const pair=(a,b)=>a<b?[a,b]:[b,a]
 const profileKey=s=>typeof s==='string'&&/^[a-zA-Z0-9+/]{43}=$/.test(s)
@@ -528,17 +531,27 @@ export class SocialDirectory extends DurableObject{
     this.bump(id,peer)
     return this.state(person)
   }
-  respond(person,{op,id:letter}){
+  respond(person,{op,id:letter,cancelBox,peer}){
+    if(op==='dismiss'&&cancelBox!==undefined){
+      // A lost POST response leaves the sender without a letter ID. The
+      // original envelope identifies only this send, never its replacement.
+      if(letter!==undefined||!uuidOK(peer)||!validBox(cancelBox,8192))return fail()
+      letter=this.one("SELECT id FROM letters WHERE sender=? AND target=? AND kind='invite' AND content=?",
+        person.id,peer,mutualInvite+cancelBox)?.id
+      if(!letter)return ok()
+    }
     if(!uuidOK(letter))return fail()
     const row=this.one('SELECT * FROM letters WHERE id=? AND expires>?',letter,Date.now())
     if(!row||row.target!==person.id&&row.sender!==person.id)return fail('expired',404)
-    if(op==='accept'&&(row.target!==person.id||row.kind!=='invite'||!this.allowed(row.sender,row.target)))return denied()
+    if(op==='accept'&&(row.target!==person.id||row.kind!=='invite'||!this.allowed(row.sender,row.target)||
+       this.muted(row.target,row.sender)))return denied()
     this.run('DELETE FROM letters WHERE id=?',letter)
     if(row.kind==='invite'&&row.target===person.id)this.#note(op==='accept'?'directAccept':'directDecline')
     this.bump(row.sender,row.target)
     if(op==='dismiss')return this.state(person)
     this.run('UPDATE ties SET until=? WHERE a=? AND b=?',Date.now()+8*60*minute,...pair(row.sender,row.target))
-    return ok({id:letter,from:row.sender,box:row.content,publicKey:this.person(row.sender).publicKey})
+    const box=row.content.startsWith(mutualInvite)?row.content.slice(mutualInvite.length):row.content
+    return ok({id:letter,from:row.sender,box,publicKey:this.person(row.sender).publicKey})
   }
   send(person,data){
     const {id}=person,{peer,op}=data
@@ -546,8 +559,25 @@ export class SocialDirectory extends DurableObject{
     const now=Date.now()
     let content,expires=now+expiry[op]
     if(op==='invite'){
-      if(!person.publicKey||!this.person(peer).publicKey||!validBox(data.box,8192))return fail('invalid_invite')
+      const recipient=this.person(peer).publicKey
+      if(!person.publicKey||!recipient||!validBox(data.box,8192))return fail('invalid_invite')
       content=data.box
+      if(data.reciprocal===true){
+        if(data.publicKey!==person.publicKey||data.peerKey!==recipient||recipient===person.publicKey||
+           !Number.isSafeInteger(data.expiresAt)||data.expiresAt<=now)return fail('invalid_invite')
+        expires=Math.min(expires,data.expiresAt)
+        content=mutualInvite+data.box
+        // Both people explicitly tapped Invite. The directory serializes
+        // requests, so the first sender keeps hosting and only the second
+        // gets the original encrypted invitation, exactly once.
+        const other=this.one("SELECT id,content FROM letters WHERE sender=? AND target=? AND kind='invite' AND expires>?",peer,id,now)
+        if(other?.content.startsWith(mutualInvite)){
+          const joined=this.respond(person,{op:'accept',id:other.id})
+          if(!joined.ok)return joined
+          this.run("DELETE FROM letters WHERE sender=? AND target=? AND kind='invite'",id,peer)
+          return {...joined,merged:true}
+        }
+      }
     }else if(op==='sparkInvite'){
       // A round is reconstructed independently on both devices. Never send
       // the deck, its order, private choices or a grant to start playback.

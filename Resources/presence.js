@@ -330,7 +330,8 @@
       }
       return out
     }
-    const invite=id=>list(getData().watch?.invites).find(n=>n.from===id&&n.mode==='group'&&safe(n.item))
+    const invite=id=>list(getData().watch?.invites).find(n=>n.from===id&&n.mode==='group'&&
+      (!n.expiresAt||n.expiresAt>Date.now())&&(n.lobby&&n.item==null||safe(n.item)))
     function joinButton(id){
       const latest=invite(id)
       if(!latest)return
@@ -342,6 +343,11 @@
     }
     function row(p,detail=false){
       const r=person(p.id),inv=invite(p.id),pending=find('outgoing',p.id)
+      if(inv&&!inv.item){
+        const info=box('copy',node('strong','',tr('Te invita a su sala','You’re invited')),
+          span('',tr('Elijan juntos qué ver','Pick a title together')))
+        return box('playing',icon('duo',42),info,joinButton(p.id))
+      }
       const item=inv?.item||r?.item
       if(!item)return
       const kind=part(item)||(['film','movie'].includes(item.presentation)?tr('Película','Movie'):'')

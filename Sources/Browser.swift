@@ -58,7 +58,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","detailDownload","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","duoAttention","language","persist","clearProgress","serverStats","filter","downloads","download","detailDownload","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -304,6 +304,7 @@ extension ExploreModel: CatalogPlanner {}
 }
 
 @MainActor final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    private var lastInviteSignal = Date.distantPast
     let view: WKWebView
     let offline=OfflineScheme()
     var onOffline:((String,Any?)->Void)?
@@ -992,9 +993,12 @@ extension ExploreModel: CatalogPlanner {}
                 let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css","collections.css","mikaTasks.css","mikaAgent.css","mikaPresence.css"].map(Assets.read).joined(separator:"\n")
                 var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","premieres.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","collections.js","mikaGoals.js","mikaWatch.js","mikaTasks.js","mikaAgent.js","mikaPresence.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
-                let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
+                let tablet = UIDevice.current.userInterfaceIdiom == .pad
+                let tabletCSS = tablet ? try Assets.read("tablet.css") : ""
+                let tabletJS = tablet ? try Assets.read("tablet.js") : ""
+                let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n") + "\n" + tabletCSS
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
-                script = "globalThis.nekoPhone=true;\n" + script + "\n;" + phone
+                script = "globalThis.nekoPhone=true;globalThis.nekoTablet=\(tablet);\n" + script + "\n;" + phone + "\n;" + tabletJS
                 #else
                 let css = sharedCSS
                 #endif
@@ -1197,6 +1201,16 @@ extension ExploreModel: CatalogPlanner {}
             if wireless != active {wireless=active}
             if supportsAirPlay != capable {supportsAirPlay=capable}
         case "mini": if watching {setMini(!mini)}
+        case "duoAttention":
+            guard ready, Date().timeIntervalSince(lastInviteSignal) >= 15 else { return }
+            lastInviteSignal = Date()
+            #if os(macOS)
+            if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+            #elseif os(iOS)
+            if UIApplication.shared.applicationState == .active {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+            #endif
         case "duoDismiss": if ready,let id=value as? String {onHouseholdDismiss?(id)}
         case "duoAccept": if ready,let id=value as? String,currentInvitation?(id)==true {onDuo?(action,nil)}
         case "duo","duoQuick","duoLink","duoJoin","duoAction","duoError": if ready {onDuo?(action,value)}

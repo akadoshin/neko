@@ -60,8 +60,8 @@ private struct Failure:Error,CustomStringConvertible{
         guard value else{throw Failure(label)}
         log("OK "+label)
     }
-    func until(_ title:String,_ good:()->Bool) async throws{
-        for _ in 0..<300 {if good(){break};try await Task.sleep(for:.milliseconds(30))}
+    func until(_ title:String,attempts:Int=300,_ good:()->Bool) async throws{
+        for _ in 0..<attempts {if good(){break};try await Task.sleep(for:.milliseconds(30))}
         try check(good(),title)
     }
     func sharedScreen() throws {
@@ -136,6 +136,9 @@ private struct Failure:Error,CustomStringConvertible{
             try check((list["items"] as? [Obj])?.first?["match"] as? Bool==true,"Private list, mutual vote, unrelated profile denied")
             try await directed(a,b,c,"Household")
             try await directed(c,a,b,"Other account")
+            try await crossed(a,b,"Household")
+            try await crossed(c,a,"Other account")
+            try await declined(a,b)
             try await a.api("block",["peer":c.own])
             try await c.api("list",["peer":a.own],expect:"forbidden")
             log("OK Revoked access")
@@ -145,6 +148,44 @@ private struct Failure:Error,CustomStringConvertible{
             catch{log("FAIL Cleanup "+client.name);issue=true}
         }
         if issue {exit(1)}
+    }
+    func declined(_ host:Client,_ guest:Client)async throws{
+        let contacts=try await host.api("state")["contacts"] as? [Obj] ?? []
+        guard let key=contacts.first(where:{$0["id"] as? String==guest.own})?["publicKey"] as? String else{throw Failure("Missing contact key")}
+        let offer=try await host.api("invite",["peer":guest.own,"publicKey":key])
+        guard let id=offer["id"] as? String,let version=offer["version"] else{throw Failure("Missing invite id")}
+        let snapshot=try await host.api("state",["version":version])
+        try check(snapshot["unchanged"] as? Bool==true && host.room.phase == .waiting && host.room.delivery == .sent,
+                  "An unchanged mailbox keeps the host waiting")
+        try await guest.api("dismiss",["id":id])
+        try await host.api("state",["version":version])
+        try await until("Declined invitations release the waiting room",attempts:700){host.room.phase == .idle}
+    }
+    func crossed(_ a:Client,_ b:Client,_ ref:String)async throws{
+        func invitation(_ sender:Client,_ peer:Client)async throws -> Obj{
+            let people=try await sender.api("state")["contacts"] as? [Obj] ?? []
+            guard let key=people.first(where:{$0["id"] as? String==peer.own})?["publicKey"] as? String else{throw Failure("Missing contact key")}
+            return ["peer":peer.own,"publicKey":key]
+        }
+        let ab=try await invitation(a,b),ba=try await invitation(b,a)
+        async let forward=a.api("invite",ab)
+        async let reverse=b.api("invite",ba)
+        let results=try await [forward,reverse]
+        try check(results.filter{$0["merged"] as? Bool==true}.count==1,ref+" crossed invitations claim one room")
+        try check(results.allSatisfy{$0["box"]==nil && $0["publicKey"]==nil && $0["peerKey"]==nil},
+                  ref+" native-only reciprocal invitation")
+        try await until(ref+" reciprocal pairing"){a.room.phase == .paired && b.room.phase == .paired}
+        try check(a.room.host != b.room.host && a.broadcasts==0 && b.broadcasts==0,ref+" exactly one private host")
+        for client in [a,b]{
+            try check(!client.room.active && client.room.offer==nil && client.room.countdown==0,ref+" no video on invite")
+            let state=try await client.api("state")
+            try check((state["inbox"] as? [Obj])?.isEmpty==true && (state["sent"] as? [Obj])?.isEmpty==true,
+                      ref+" no stale letters")
+        }
+        b.room.chat("Ready")
+        try await until(ref+" chat before choosing a title"){a.room.messages.contains(where:{$0.text=="Ready"})}
+        b.room.leave()
+        try await until(ref+" reciprocal room closes"){a.room.phase == .idle}
     }
     func directed(_ a:Client,_ b:Client,_ outsider:Client,_ ref:String)async throws{
         let contacts=try await a.api("state")["contacts"] as? [Obj] ?? []

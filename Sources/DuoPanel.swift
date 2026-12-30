@@ -413,25 +413,31 @@ private struct DuoView:View {
                     Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(jade)
                         .font(.headline).fixedSize(horizontal:false,vertical:true)
                 } else {
-                    Text(NekoLanguage.text("Invite your partner")).font(.system(size:21,weight:.heavy)).tracking(-0.5)
+                    Label(room.waitingHeading,systemImage:room.delivery == .sent ? "checkmark.seal.fill":"paperplane.fill")
+                        .font(.system(size:19,weight:.heavy)).tracking(-0.5)
+                        .foregroundStyle(room.delivery == .sent ? jade:.white)
+                        .fixedSize(horizontal:false,vertical:true)
                 }
                 if room.automatic {detail(room.launchHint)}
-                detail(room.sharingHint)
-                HStack {
-                    action(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado"):NekoLanguage.text("Copy invitation"),
-                           copied ? "checkmark":"doc.on.doc.fill",accent:copied ? jade:orange){
-                        let pb=NSPasteboard.general
-                        pb.clearContents()
-                        pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
-                        copied=pb.setString(room.roomLink,forType:.string)
+                if room.delivery == .link {
+                    detail(room.sharingHint)
+                    HStack {
+                        action(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado"):NekoLanguage.text("Copy invitation"),
+                               copied ? "checkmark":"doc.on.doc.fill",accent:copied ? jade:orange){
+                            let pb=NSPasteboard.general
+                            pb.clearContents()
+                            pb.setData(Data(),forType:.init("org.nspasteboard.ConcealedType"))
+                            copied=pb.setString(room.roomLink,forType:.string)
+                        }
+                        DuoRoomQR(link:room.roomLink).id(room.roomLink)
+                            .help(NekoLanguage.isEnglish ? "Room QR code":"Código QR de la sala")
+                        ShareLink(item:room.roomLink) {
+                            Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
+                        }.buttonStyle(DuoTap()).help(NekoLanguage.text("Share invitation"))
+                            .accessibilityLabel(NekoLanguage.text("Share invitation"))
                     }
-                    DuoRoomQR(link:room.roomLink).id(room.roomLink)
-                        .help(NekoLanguage.isEnglish ? "Room QR code":"Código QR de la sala")
-                    ShareLink(item:room.roomLink) {
-                        Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
-                    }.buttonStyle(DuoTap()).help(NekoLanguage.text("Share invitation"))
-                        .accessibilityLabel(NekoLanguage.text("Share invitation"))
                 }
+                if room.automatic {action(room.browseLabel,"safari",accent:room.delivery == .link ? nil:jade,hide)}
                 Divider()
                 HStack(spacing:6){
                     if let v=DuoInvitation.parse(room.invitation) {
@@ -498,7 +504,16 @@ private struct DuoView:View {
                     movie(current)
                     action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
                     detail(current.shareable ? NekoLanguage.text("Your partner will receive the title and episode."):NekoLanguage.text("Your partner will need to open the same video. Its title stays hidden."))
-                } else {detail(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko's player and share it here when ready."))}
+                } else if room.automatic || room.continuing {
+                    detail(room.continuing ? room.continuationHint : room.launchHint)
+                    action(room.pickLabel,"film.stack",accent:jade){
+                        hide()
+                        room.pickTogether()
+                    }.accessibilityIdentifier("neko.room.pick")
+                } else {
+                    detail(NekoLanguage.text("Open a video in Neko's player and share it here when ready."))
+                    action(room.browseLabel,"safari",accent:jade,hide)
+                }
                 Button(action:room.passTurn){
                     Label(NekoLanguage.text("Pass the turn to my partner"),systemImage:"arrow.left.arrow.right")
                         .foregroundStyle(jade).font(.system(size:12,weight:.semibold)).frame(minHeight:24)

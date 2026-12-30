@@ -180,10 +180,12 @@
     }
     const detail=item=>{close();api.detail(item)}
     const inactive=()=>({contacts:[],blocked:[],requests:[],sent:[],inbox:[],watch:{}})
+    const conflict=tr('Cierra el vídeo actual para compartir otro título.','Close your current video to share another title.')
     const missing=tr('No se encontró esa edición. Abre su ficha y elige un episodio.','Could not find that edition. Open its details and choose an episode.')
     const offline=tr('No se pudo conectar. Conservamos la última vista.','Could not connect. Showing the last update.')
     let data=inactive(),loaded=false,root=null,scroller=null,status=null,homeNode=null,banner=null,seen=''
-    let scope=0,view=0,profile='',pollTimer,stack=[],frame=null
+    let scope=0,view=0,profile='',pollTimer,stack=[],frame=null,call=null,expiryTimer
+    const silenced=new Set(),announced=new Set()
     let waiting=false,fault='',queue=Promise.resolve(),started=false,source=null
     const lists=new Map(),plans=new Map()
     const contact=id=>data.contacts.find(x=>x.id===id)
@@ -255,13 +257,14 @@
     }
     function pollLater(){
       clearTimeout(pollTimer)
-      if(started&&!document.hidden&&!api.isLocked?.())pollTimer=setTimeout(()=>refresh(false),active()||live?.awaitingInvite()?5500:16000)
+      if(started&&!document.hidden&&!api.isLocked?.())pollTimer=setTimeout(()=>refresh(false),active()||live?.awaitingInvite()?3000:data.contacts.length?5000:16000)
     }
     async function refresh(force=true){
       const id=scope
       clearTimeout(pollTimer)
       if(api.isLocked?.()){
         live?.reset()
+        clearCall()
         refreshBadge();renderHome()
         if(active())paint(true)
         return
@@ -279,6 +282,8 @@
       if(!response||id!==scope||api.isLocked?.())return
       if(!response.ok&&['unauthorized','missing','revoked'].includes(response.error)){
         live?.reset()
+        clearCall()
+        api.watch()?.inbox?.({})
         data=inactive();lists.clear();loaded=false;api.verifyPeer?.([])
         banner?.remove();renderHome();refreshBadge()
         if(active()){frame={tab:'people'};stack=[];source=null}
@@ -286,6 +291,7 @@
       if(!response.ok)fault=errorText(response)
       else if(!response.unchanged)apply(response)
       else fault=''
+      renderCall()
       const changedActivity=response.ok&&live?.receive(response,at)
       const acknowledged=response.ok&&fields.activity&&live?.supported()&&live.acknowledge(fields.activity,at)
       const newActivity=changedActivity||acknowledged
@@ -322,11 +328,12 @@
       if(started)return
       started=true;profile=api.profile()
       document.addEventListener('visibilitychange',()=>{
-        if(document.hidden){clearTimeout(pollTimer);live?.activityChanged();banner?.remove()}
+        if(document.hidden){clearTimeout(pollTimer);live?.activityChanged();banner?.remove();clearCall()}
         else refresh()
       })
       window.addEventListener('neko-usage-foreground',()=>{
         if(live?.supported())live.activityChanged()
+        if(!document.hidden&&api.isLinked()&&!api.isLocked?.())refresh(false)
       })
       window.addEventListener('online',()=>refresh())
       window.addEventListener('pagehide',()=>{clearTimeout(pollTimer);live?.leave()})
@@ -339,6 +346,7 @@
         {tab:'code',prefill:frame.prefill,review:frame.review}:null
       scope++
       plans.clear()
+      clearCall();silenced.clear();announced.clear()
       live?.reset()
       waiting=false
       close()
@@ -371,7 +379,19 @@
       return work(async()=>{
         const result=await request({op,...args})
         if(!result)return
-        if(!result.ok){if(page===view)message(errorText(result),true);return}
+        if(!result.ok){
+          if(page===view)message(errorText(result),true)
+          if(op==='accept'&&['expired','not_found','forbidden'].includes(result.error)){
+            silenced.add(args.id)
+            clearCall()
+            setTimeout(()=>refresh(),0)
+          }
+          return
+        }
+        if(op==='accept'){
+          silenced.add(args.id)
+          clearCall()
+        }
         apply(result)
         if(page===view){
           if(done)done(result)
@@ -388,6 +408,7 @@
       root=null;frame=null;stack=[];source=null
       lists.clear()
       old.close();old.remove()
+      queueMicrotask(renderCall)
       pollLater()
       return true
     }
@@ -427,6 +448,7 @@
       if(root)close()
       if(!started)start()
       if(profile!==api.profile())changed()
+      if(!item&&target.tab==='rooms')item=api.playing()
       source=safe(item)?item:null
       root=node('dialog','social')
       root.setAttribute('aria-labelledby','nsx-heading')
@@ -453,6 +475,74 @@
       else pollLater()
     }
     const count=()=>data.requests.filter(r=>!r.outgoing).length+data.inbox.length+list(data.watch?.invites).length+list(data.watch?.pending).length+(live?.incoming().length||0)
+    function clearCall(){
+      clearTimeout(expiryTimer)
+      call?.remove();call=null
+    }
+    function invitations(){
+      const rows=[...list(data.watch?.invites).filter(r=>r.lobby&&r.item==null||safe(r.item)),
+        ...data.inbox.filter(n=>n.kind==='invite'),...list(live?.incoming())]
+      return rows.filter(r=>contact(r.from)&&!contact(r.from).muted&&(!r.expiresAt||r.expiresAt>Date.now()))
+    }
+    const joinLabel=()=>api.playing()?tr('Cambiar y unirme','Switch and join'):tr('Unirme','Join')
+    function renderCall(){
+      if(!started||!loaded||profile!==api.profile()||document.hidden||api.isLocked?.()||
+        !api.isLinked()||api.nativeActive?.()||api.watch()?.active?.()){
+        clearCall();return
+      }
+      const rows=invitations(),ids=new Set(rows.map(r=>r.room||r.id))
+      for(const set of [silenced,announced])for(const key of set)if(!ids.has(key))set.delete(key)
+      const next=rows.find(r=>!silenced.has(r.room||r.id)&&!api.watch()?.snoozed?.(r.room))
+      if(!next||document.querySelector('.njw-prompt[open]')){clearCall();return}
+      const id=next.room||next.id,person=contact(next.from)
+      if(!announced.has(id)){
+        announced.add(id)
+        api.attention?.()
+      }
+      if(active()&&frame?.tab==='inbox'){clearCall();return}
+      const direct=next.kind==='invite'
+      const action=direct?joinLabel():tr('Revisar','Review')
+      if(call?.dataset.key===id&&call.isConnected&&call.parentElement===(active()?root:document.body)&&
+        call.dataset.action===action)return
+      clearCall()
+      banner?.remove()
+      const subject=next.room&&next.item?next.item.title:next.room||direct?
+        tr('Ver juntos','Watch together'):tr('Quiere ver contigo','Wants to join you')
+      const from=friendName(person)
+      const heading=next.room||direct?tr('Invitación de ','Invitation from ')+from:from
+      const later=()=>{
+        silenced.add(id)
+        clearCall()
+        renderCall()
+      }
+      const respond=async()=>{
+        if(waiting||entry!==call||!invitations().some(r=>(r.room||r.id)===id))return
+        if(next.room){
+          close()
+          api.watch().open(next)
+          return
+        }
+        if(!direct)return open(null,{tab:'inbox'})
+        join.disabled=true
+        try{
+          if(action!==joinLabel()){renderCall();return}
+          await change('accept',{id},close)
+        }finally{join.disabled=false}
+      }
+      const join=button(action,direct?'duo':'right',respond,'answer')
+      labelOnly(join,heading+' · '+action,false)
+      const text=info(heading,subject)
+      text.setAttribute('role','status')
+      text.setAttribute('aria-atomic','true')
+      const entry=call=div('call',illustration(person,'duoHug',48),text,join,
+        mini(tr('Ver después en Actividad','See later in Activity'),'close',later))
+      entry.dataset.key=id
+      entry.dataset.action=action
+      if(active())root.insertBefore(entry,scroller)
+      else document.body.append(entry)
+      const deadline=next.expiresAt||next.until
+      if(deadline)expiryTimer=setTimeout(()=>{renderCall();refresh()},Math.max(0,deadline-Date.now())+50)
+    }
     function refreshBadge(){
       const pending=count()
       const online=data.contacts.filter(c=>live?.person(c.id)).length
@@ -466,17 +556,16 @@
         else b.removeAttribute('aria-description')
         if(!globalThis.nekoPhone)b.title=[b.getAttribute('aria-label'),summary].filter(Boolean).join(' · ')
       }
-      const ask=live?.incoming()[0]
-      const next=ask||data.inbox.find(n=>n.kind==='invite')||data.inbox[0]||data.requests.find(x=>!x.outgoing)
+      renderCall()
+      const next=data.inbox.find(n=>n.kind!=='invite')||data.requests.find(x=>!x.outgoing)
+      if(call||api.isLocked?.()){banner?.remove();return}
       if(!next||active()||document.hidden||next.id===seen){
         if(!next||active())banner?.remove()
         return
       }
       banner?.remove()
       seen=next.id
-      const info=ask?who(ask.from)+tr(' quiere ver contigo',' wants to join you'):
-        next.kind==='invite'?tr('Invitación de ','Invitation from ')+who(next.from):
-        next.kind==='sparkInvite'?tr('Flechazo con ','Sparks with ')+who(next.from):
+      const info=next.kind==='sparkInvite'?tr('Flechazo con ','Sparks with ')+who(next.from):
         next.kind==='share'?tr('Te compartieron un título','Someone shared a title'):
         next.kind==='schedule'?tr('Nueva propuesta de horario','New watch time proposed'):
         tr('Solicitud de amistad','Friend request')
@@ -787,6 +876,7 @@
         case 'choose':case 'add':picker(p);break
         case 'picks':picks(p);break
       }
+      renderCall()
       scroller.scrollTop=prior?.scroll||0
       if(root.open){
         const found=prior?.index>=0&&controls().filter(n=>controlName(n)===prior.label)[prior.index]
@@ -958,7 +1048,8 @@
       return !!(source&&safe(live)&&rowKey(live)===rowKey(source)&&(!source.number||String(source.number)===String(live.number)))
     }
     function contacts(compact){
-      const rank=p=>(live?.invite(p.id)?6:0)+(live?.person(p.id)?3:0)+Number(p.pinned)
+      const incoming=new Map(invitations().filter(n=>n.kind==='invite').map(n=>[n.from,n]))
+      const rank=p=>(incoming.has(p.id)||live?.invite(p.id)?6:0)+(live?.person(p.id)?3:0)+Number(p.pinned)
       const sorted=[...data.contacts].sort((a,b)=>rank(b)-rank(a)||a.name.localeCompare(b.name))
       const body=div('roster')
       const filter=sorted.length>8?node('input','field'):null
@@ -997,17 +1088,15 @@
           top.append(icon('right',15))
           const pin=press(mini((p.pinned?tr('Desfijar a ','Unpin '):tr('Fijar a ','Pin '))+name,'fullStar',
             ()=>change('pin',{peer:p.id,value:!p.pinned})),p.pinned)
-          const invite=button(source?tr('Invitar','Invite'):tr('Ver juntos','Watch'),'duo',()=>{
-            if(p.publicKey&&isLive())change('invite',{peer:p.id,publicKey:p.publicKey},()=>{
-              close()
-              api.notice(tr('Invitación enviada a ','Invitation sent to ')+name)
-            })
-            else goWatch(p)
-          })
-          invite.setAttribute('aria-label',tr('Invitar a ','Invite ')+name)
-          const activity=!compact&&live?.supported()&&live.row(p)
+          const direct=incoming.get(p.id),action=joinLabel()
+          const invite=direct?button(action,'duo',()=>{
+            if(!invitations().some(n=>n.id===direct.id)||action!==joinLabel())return paint(true)
+            change('accept',{id:direct.id},close)
+          },'primary'):button(tr('Invitar','Invite'),'duo',()=>goWatch(p))
+          invite.setAttribute('aria-label',direct?action+' · '+name:tr('Invitar a ','Invite ')+name)
+          const activity=!direct&&!compact&&live?.supported()&&live.row(p)
           let actions=!activity&&invite
-          if(!compact&&!source&&!activity){
+          if(!direct&&!compact&&!source&&!activity){
             const sparks=button(tr('Flechazo','Sparks'),'duoHeart',()=>go({tab:'deck',peer:p.id}),'playSpark')
             labelOnly(sparks,tr('Jugar a Flechazo con ','Play Sparks with ')+name)
             actions=div('peerActions',sparks,invite)
@@ -1038,24 +1127,17 @@
       scroller.append(body)
     }
     function startRoom(launch){
-      const item=source
-      if(!item){go({tab:'choose',launch:true});return}
-      const page=view
+      const item=source,page=view
       work(async()=>{
-        if(!isLive()){
-          const resolved=episode(item.number)?item:await api.resolve(item)
-          if(page!==view)return
-          if(!safe(resolved)||!episode(resolved.number)||!await api.play(resolved)){
-            if(page===view)message(missing,true)
-            return
-          }
-        }
+        const selected=item&&!episode(item.number)?await api.resolve(item):item
         if(page!==view)return
+        if(item&&(!safe(selected)||!episode(selected.number))){message(missing,true);return}
+        if(api.stageRoom?.(selected)===false){message(conflict,true);return}
         close();launch()
       })
     }
     function rooms(){
-      const linked=api.isLinked()&&!api.isLocked?.(),live=isLive()
+      const linked=api.isLinked()&&!api.isLocked?.()
       if(source)showSource()
       else{
         const choose=button(tr('Elegir qué ver','Choose a title'),'search',()=>go({tab:'choose'}),'search')
@@ -1072,9 +1154,10 @@
         options.append(start)
       }
       if(api.temporary)action(tr('Entrar con enlace o QR','Join by link or QR'),'code',api.temporary)
-      if(live&&linked&&api.quick&&data.contacts.some(c=>c.household))action(tr('Invitar al hogar','Invite household'),'duo',api.quick)
+      if(linked&&api.quick&&data.contacts.some(c=>c.household))options.append(button(
+        tr('Invitar al hogar','Invite household'),'duo',()=>startRoom(api.quick),'route'))
       if(linked&&data.contacts.length>1)options.append(button(tr('Crear grupo','Create a group'),'user',
-        ()=>source?go({tab:'watch',mode:'group',selected:[]}):go({tab:'choose',group:true}),'route'))
+        ()=>go({tab:'watch',mode:'group',selected:[]}),'route'))
       const routes=options.querySelectorAll('.nsx-route')
       if(routes.length%2===1)routes[routes.length-1].classList.add('nsx-whole')
       if(options.childElementCount)scroller.append(options)
@@ -1385,7 +1468,8 @@
         if(!rows.length)continue
         scroller.append(heading(({invites:tr('Salas','Rooms'),live:tr('En curso','In progress'),pending:tr('La vimos juntos','Watched together'),recent:tr('Progreso reciente','Recent progress')})[key]))
         for(const row of rows){
-          const header=safe(row.item)?titleRow(row.item,row.name||part(row.item)):info(row.name||tr('Sala','Room'))
+          const header=safe(row.item)?titleRow(row.item,row.name||part(row.item)):info(row.name||tr('Sala','Room'),
+            row.lobby?tr('Elijan juntos en la sala','Pick together in the room'):'')
           const handle=async choice=>{close();await viewer[choice](row)}
           scroller.append(div('entry',header,key==='recent'?
             strip(button(tr('Deshacer','Undo'),'history',()=>handle('undo'))):
@@ -1416,8 +1500,10 @@
             continue
           }
           if(!outgoing){
-            if(n.kind==='invite')fields.push(button(api.playing()?tr('Cambiar y unirme','Switch and join'):tr('Unirme','Join'),'duo',
-              ()=>change('accept',{id:n.id},close),'primary'))
+            if(n.kind==='invite'){
+              const label=joinLabel()
+              fields.push(button(label,'duo',()=>label===joinLabel()?change('accept',{id:n.id},close):paint(true),'primary'))
+            }
             if(item)fields.push(button(tr('Abrir ficha','Details'),'right',()=>detail(item)))
             if(n.kind==='schedule'){
               fields.push(button(tr('Invitar ahora','Invite now'),'duo',()=>{source=item;goWatch(p)}))
@@ -1813,10 +1899,7 @@
         return
       }
       source=r
-      if(frame.launch){back();startRoom(api.roomLink||api.quick);return}
-      if(frame.group)go({tab:'watch',mode:'group',selected:[]},true)
-      else if(p)go({tab:'watch',peer:p.id,selected:[p.id]},true)
-      else back()
+      back()
     }
     function picker(p){
       const adding=frame.tab==='add'
@@ -1878,10 +1961,9 @@
       })
     }
     function goWatch(p){
-      const m=marker(p.id)
-      if(!source&&m)setItem(m.item,{tab:'watch',peer:p.id,selected:[p.id],seconds:m.seconds})
-      else if(!source)go({tab:'choose',peer:p.id})
-      else go({tab:'watch',peer:p.id,selected:[p.id]})
+      if(resumeRoom())return
+      if(!source&&safe(api.playing()))source=api.playing()
+      go({tab:'watch',peer:p.id,selected:[p.id]})
     }
     function startLocal(profile,item,seconds=0){
       const page=view
@@ -1895,11 +1977,13 @@
     }
     function watch(p){
       const item=source
-      if(!item){scroller.append(desc(missing));return}
       const mode=frame.mode||'remote'
       const ids=(frame.selected||[]).filter(contact)
       const seconds=frame.seconds||0
-      const title=titleRow(item,[subtitle(item),seconds?tr('Juntos en ','Together at ')+clock(seconds):''].filter(Boolean).join(' · '))
+      const title=item?titleRow(item,[subtitle(item),seconds?tr('Juntos en ','Together at ')+clock(seconds):''].filter(Boolean).join(' · ')):
+        div('later',icon('duoHug',48),info(tr('Elijan juntos','Pick together'),
+          tr('Invita ahora y decidan qué ver en la sala.','Invite now and decide what to watch in the room.')))
+      if(item&&!isLive())title.append(mini(tr('Elegir después','Choose later'),'close',()=>{source=null;frame.seconds=0;paint(true)}))
       const options=div('tabs')
       options.classList.add('nsx-modes')
       options.setAttribute('role','group')
@@ -1909,7 +1993,15 @@
         if(key==='group'&&data.contacts.length<2&&mode!=='group')continue
         options.append(press(button(name,glyph,()=>{frame.mode=key;paint(true)},'tab'),mode===key))
       }
-      scroller.append(title,options)
+      scroller.append(title)
+      if(!item){
+        const choose=button(tr('Elegir un título ahora','Pick a title now'),'search',()=>go({tab:'choose'}),'route')
+        const last=p&&marker(p.id)
+        scroller.append(strip(choose,last&&button(tr('Retomar ','Resume ')+last.item.title+' · '+clock(last.seconds),'history',()=>{
+          source=last.item;frame.seconds=last.seconds;paint(true)
+        })))
+      }else scroller.append(desc(tr('El vídeo esperará a que se unan.','The video will wait for others to join.')))
+      scroller.append(options)
       let groupCount,roster
       if(mode==='remote'){
         scroller.append(avatarRow(p,tr('Cada uno con su pantalla y sus subtítulos.','Each of you uses your own screen and subtitles.')))
@@ -1944,24 +2036,26 @@
         work(async()=>{
           const peers=mode==='remote'?[p.id]:ids.filter(contact)
           if(!peers.length){message(tr('Elige al menos un perfil.','Select at least one profile.'),true);return}
-          const resolved=episode(item.number)?item:await api.resolve(item)
+          const resolved=item&&!episode(item.number)?await api.resolve(item):item
           if(page!==view)return
-          if(!safe(resolved)||!episode(resolved.number)){message(missing,true);return}
-          if(mode==='remote'&&p.publicKey){
-            const live=api.playing()
-            if(!live||!same(live,resolved)||String(live.number)!==String(resolved.number)){
-              if(await api.play(resolved,seconds)===false){message(missing,true);return}
-            }
-            if(page!==view)return
+          if(item&&(!safe(resolved)||!episode(resolved.number))){message(missing,true);return}
+          if(direct){
+            if(api.stageRoom?.(resolved,seconds)===false){message(conflict,true);return}
             const response=await request({op:'invite',peer:p.id,publicKey:p.publicKey})
-            if(!response)return
-            if(!response.ok){message(errorText(response),true);return}
-            apply(response);close();api.notice(tr('Invitación enviada a ','Invitation sent to ')+p.name)
+            if(!response?.ok){
+              api.clearStage?.()
+              if(response&&page===view)message(errorText(response),true)
+              return
+            }
+            apply(response)
+            if(page===view)close()
+            api.notice(response.merged?tr('Se invitaron a la vez. Ya comparten sala.','You invited each other. You’re in one room.'):
+              tr('Invitación enviada a ','Invitation sent to ')+p.name)
             setTimeout(()=>refresh(),0)
           }else{
             close()
-            const roomItem=metadata(resolved,true)
-            for(const key of ['prev','next'])if(episode(resolved[key]))roomItem[key]=String(resolved[key])
+            const roomItem=resolved?metadata(resolved,true):null
+            if(roomItem)for(const key of ['prev','next'])if(episode(resolved[key]))roomItem[key]=String(resolved[key])
             await api.watch().start(mode==='remote'?'group':mode,peers,roomItem,seconds)
           }
         })
@@ -1975,7 +2069,7 @@
       }
       const footer=div('inviteActions',note,submit)
       scroller.append(footer)
-      if(mode==='remote'&&p){
+      if(item&&mode==='remote'&&p){
         const matched=list(api.state().history).find(r=>same(r,item)&&(!item.number||String(item.number)===String(r.number))&&r.duration>0)
         const seen=api.state().remember!==false&&matched
         const receipt=seen&&button(tr('La vimos juntos','We watched it together'),'history',()=>{
@@ -1985,7 +2079,7 @@
       }
     }
     return {
-      open,start,changed,home,refresh,back,close,isOpen:active,reserved,mikaPeers,mikaPicks,mikaInvite,mikaSave,hasPeer:id=>!!contact(id),
+      open,start,changed,home,refresh,renderCall,back,close,isOpen:active,reserved,mikaPeers,mikaPicks,mikaInvite,mikaSave,hasPeer:id=>!!contact(id),
       canPublish:item=>!!live&&safe(item)&&!item.blocked,
       activityChanged:()=>live?.activityChanged(),
       share:item=>{if(safe(item))open(item,{tab:'people'})}

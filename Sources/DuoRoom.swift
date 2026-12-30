@@ -234,7 +234,7 @@ struct DuoTransit {
     #endif
     enum Phase {case idle,connecting,waiting,paired}
     private enum Launch {
-        case host(String?), guest, opening(UUID)
+        case host(String?), guest(replacing:String?), opening(UUID,replacing:String?)
     }
     @Published private var initialLaunch:Launch?
     // A new pick can inherit the room only after both players actually
@@ -252,11 +252,14 @@ struct DuoTransit {
     private var launchDeadline:Task<Void,Never>?
     private var inviteDeadline:Task<Void,Never>?
     private var incomingCode:String?
+    private var incomingSentAt:TimeInterval?
     private var published=false
     private(set) var autoPrepared=false
     @Published private(set) var hasHouseholdInvite=false
     @Published private(set) var invitingProfile=""
     @Published var householdStatus=""
+    enum Delivery { case link, sending, sent }
+    @Published private(set) var delivery:Delivery = .link
     var publishInvite:((String?)->Void)?
     var refreshHousehold:(()->Void)?
     @Published private(set) var phase:Phase = .idle
@@ -348,7 +351,11 @@ struct DuoTransit {
     }
     var wrongCut:Bool {offer != nil && offer?.id==current?.id && !matches}
     var canOpen:Bool {!host && offer?.shareable==true && !matches && !wrongCut}
-    var holding:Bool {advancing || (matches && (active || meReady || host || joining))}
+    private var awaitingFirstVideo:Bool {
+        guard host,case .host=initialLaunch else{return false}
+        return true
+    }
+    var holding:Bool {awaitingFirstVideo || advancing || (matches && (active || meReady || host || joining))}
     var playingTogether:Bool {active && !paused && !peerWaiting && !stalled}
     var automatic:Bool {initialLaunch != nil}
     var preparing:Bool {automatic && sample != nil && !readyToStart && (host || matches)}
@@ -359,7 +366,25 @@ struct DuoTransit {
         return NekoLanguage.isEnglish ? "\(invitingProfile) invited you" : "\(invitingProfile) te invita"
     }
     var acceptLabel:String {
-        NekoLanguage.isEnglish ? "Accept and watch" : "Aceptar y ver juntos"
+        NekoLanguage.isEnglish ? "Join room" : "Entrar a la sala"
+    }
+    var waitingHeading:String {
+        switch delivery {
+        case .link: return NekoLanguage.text("Invite your partner")
+        case .sending: return NekoLanguage.isEnglish ? "Sending invitation…" : "Enviando invitación…"
+        case .sent: return NekoLanguage.isEnglish ? "Invitation sent" : "Invitación enviada"
+        }
+    }
+    var pickLabel:String {
+        NekoLanguage.isEnglish ? "Choose for both of us" : "Elegir para los dos"
+    }
+    var browseLabel:String {
+        NekoLanguage.isEnglish ? "Keep browsing" : "Seguir explorando"
+    }
+    var waitingHint:String {
+        NekoLanguage.isEnglish
+            ? "Keep browsing while you wait. You can pick a title together once you’re both here."
+            : "Puedes seguir explorando mientras esperas. Si aún no tienen título, elijan juntos cuando estén los dos."
     }
     var startDetail:String {
         if hasHouseholdInvite {return launchHint}
@@ -376,16 +401,20 @@ struct DuoTransit {
         if host {
             if sample?.locator != nil {
                 return NekoLanguage.isEnglish
-                    ? "Your episode will sync once both devices are ready."
-                    : "El episodio se sincronizará cuando ambos dispositivos estén listos."
+                    ? "Video paused. You’ll start together after the countdown."
+                    : "Vídeo en pausa. Empezarán juntos tras la cuenta atrás."
             }
-            return NekoLanguage.isEnglish
-                ? "The first shareable video you play will sync when you’re both ready."
-                : "El primer video que puedas compartir se sincronizará cuando ambos estén listos."
+            if phase != .paired {return waitingHint}
+            return NekoLanguage.isEnglish ? "You’re both here. Pick a title or pass the turn."
+                : "Ya están los dos. Elige un título o pasa el turno."
+        }
+        if phase == .paired {
+            return NekoLanguage.isEnglish ? "Your partner is choosing. You can chat while you wait."
+                : "Tu pareja está eligiendo. Pueden chatear mientras esperan."
         }
         return NekoLanguage.isEnglish
-            ? "The first episode will open here. If another video is playing, you decide when to switch."
-            : "El primer episodio se abrirá aquí. Si ya ves otro video, tú decides cuándo cambiar."
+            ? "You can join before choosing a title. If you’re already watching something, you decide when to switch."
+            : "Pueden elegir qué ver dentro de la sala. Si ya ves otro video, tú decides cuándo cambiar."
     }
 
     func destination(_ target:DuoInvitation)->String {
@@ -402,17 +431,21 @@ struct DuoTransit {
         guard let invite=DuoInvitation.parse(code),invite.remote,invite.address==relayAddress else{return nil}
         return invite
     }
-    func householdInvite(_ code:String?,from name:String=""){
+    static func concurrentInvite(sentAt:TimeInterval?,started:TimeInterval,now:TimeInterval)->Bool {
+        guard let sentAt else{return false}
+        return abs(started-sentAt)<=15 && (0...25).contains(now-started) && abs(now-sentAt)<=25
+    }
+    func householdInvite(_ code:String?,from name:String="",sentAt:TimeInterval?=nil){
         guard phase == .idle,let code,let invite=managedInvitation(code) else{
             inviteDeadline?.cancel();inviteDeadline=nil
-            incomingCode=nil
+            incomingCode=nil;incomingSentAt=nil
             if hasHouseholdInvite {hasHouseholdInvite=false;invitingProfile=""}
             return
         }
         let profile=duoText(name,limit:40)
         if invitingProfile != profile {invitingProfile=profile}
         guard incomingCode != code else{return}
-        incomingCode=code;hasHouseholdInvite=true
+        incomingCode=code;incomingSentAt=sentAt;hasHouseholdInvite=true
         inviteDeadline?.cancel()
         let remaining=max(0,Double(invite.expires)-Date().timeIntervalSince1970)
         inviteDeadline=Task { @MainActor [weak self] in
@@ -422,27 +455,42 @@ struct DuoTransit {
     }
     func startTogether(){
         guard phase == .idle else{return}
-        if let incomingCode {acceptTogether(incomingCode);return}
+        if let incomingCode {
+            // The invitation may arrive just before the user taps Invite.
+            // Leave older and undated invitations on screen for explicit review.
+            let now=Date().timeIntervalSince1970
+            if Self.concurrentInvite(sentAt:incomingSentAt,started:now,now:now) {acceptTogether(incomingCode)}
+            return
+        }
         connect(host:true,invite:.make(address:relayAddress,remote:true),automatic:true)
     }
     // The caller delivers this invitation through a single recipient's inbox.
     // Never consume a pending household invitation or broadcast a private room.
-    func startDirected() {
+    func startDirected(toFriend:Bool=false) {
         guard phase == .idle else{return}
+        delivery=toFriend ? .sending:.link
         connect(host:true,invite:.make(address:relayAddress,remote:true),automatic:true,directed:true)
+    }
+    func markInvitationSent() {
+        guard host,phase == .waiting,delivery == .sending else{return}
+        delivery = .sent
+    }
+    func pickTogether() {
+        guard phase == .paired,host,offer==nil,current==nil,automatic || continuing else{return}
+        display?(["kind":"pick"])
     }
     func acceptHousehold(){
         guard let incomingCode else{return}
         acceptTogether(incomingCode)
     }
-    func acceptTogether(_ code:String){
+    func acceptTogether(_ code:String,replacingCurrent:Bool=false){
         guard phase == .idle else{return}
         guard let invite=managedInvitation(code) else{
             if incomingCode==code {householdInvite(nil)}
             status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.")
             return
         }
-        connect(host:false,invite:invite,automatic:true)
+        connect(host:false,invite:invite,automatic:true,replacingCurrent:replacingCurrent)
     }
     private func unpublish(){
         if published {published=false;publishInvite?(nil)}
@@ -458,6 +506,15 @@ struct DuoTransit {
         launchDeadline=Task { @MainActor [weak self] in
             do {try await Task.sleep(for:.seconds(seconds))}catch{return}
             guard let self else{return}
+            // The invite can expire while an already-paired couple chats.
+            // Keep the picker, but discard any old permission to switch videos.
+            if self.phase == .paired,self.offer==nil {
+                switch self.initialLaunch {
+                case .host(nil):return
+                case .guest:self.initialLaunch = .guest(replacing:nil);return
+                default:break
+                }
+            }
             self.stopLaunch()
             self.joining=false
             self.status=NekoLanguage.isEnglish
@@ -478,9 +535,15 @@ struct DuoTransit {
     }
     private func proposeFirstVideo(){
         guard case .host(let expected)=initialLaunch,host,let sample else{return}
-        guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();return}
+        guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();updateMode();return}
         if phase != .paired || !readyToStart {
             if expected==nil {initialLaunch = .host(sample.identity)}
+            // There is no negotiated offer yet. Pause only this public locator
+            // locally, without transmitting its title or advancing either clock.
+            if !sample.paused {
+                display?(["kind":"sync","seconds":sample.position,"paused":true,"speed":sample.speed,
+                          "force":false,"waiting":true,"identity":sample.identity])
+            }
             return
         }
         stopLaunch()
@@ -489,19 +552,23 @@ struct DuoTransit {
         autoPrepared=true
         toggleReady()
     }
-    private func acceptFirstVideo(_ id:UUID,previous:String?=nil){
+    private func acceptFirstVideo(_ id:UUID,previous:String?=nil,replacing:String?=nil){
         guard offer?.shareable==true,!wrongCut else{return}
         if matches,current?.shareable==true {
-            armLaunch(.opening(id),seconds:90)
+            armLaunch(.opening(id,replacing:nil),seconds:90)
+            updateMode()
             readyFirstVideo()
         }
-        else if (sample==nil || sample?.identity==previous),canOpen {
-            armLaunch(.opening(id),seconds:90)
+        else if (sample==nil || sample?.identity==previous || sample?.identity==replacing),canOpen {
+            armLaunch(.opening(id,replacing:sample?.identity),seconds:90)
+            updateMode()
+            // Never treat a viewer's previous solo video as a shared episode.
+            // WebKit independently verifies their acceptance and current player.
             openOffer(previous:previous)
         }
     }
     private func readyFirstVideo(){
-        guard case .opening(let expected)=initialLaunch,expected==ticket,matches,
+        guard case .opening(let expected,_)=initialLaunch,expected==ticket,matches,
               readyToStart else{return}
         stopLaunch()
         guard current?.shareable==true,!meReady else{return}
@@ -518,7 +585,8 @@ struct DuoTransit {
         guard let v=DuoInvitation.parse(code.trimmingCharacters(in:.whitespacesAndNewlines)) else{status=NekoLanguage.text("This code is incorrect or expired. Ask for another invitation.");return}
         connect(host:false,invite:v,automatic:v.remote && v.address==relayAddress)
     }
-    private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false,directed:Bool=false){
+    private func connect(host:Bool,invite:DuoInvitation,automatic:Bool=false,directed:Bool=false,
+                         replacingCurrent:Bool=false){
         guard phase == .idle else{return}
         partnerName = !host && incomingCode==invite.text ? invitingProfile:""
         householdInvite(nil)
@@ -527,7 +595,9 @@ struct DuoTransit {
         link=channel
         self.host=host;remote=invite.remote;status="";phase = .connecting
         if automatic {
-            armLaunch(host ? .host(sample?.identity) : .guest,seconds:600)
+            let replacing=replacingCurrent && sample?.locator != nil ? sample?.identity:nil
+            armLaunch(host ? .host(sample?.identity) : .guest(replacing:replacing),seconds:600)
+            updateMode()
             proposeFirstVideo()
         }
         channel.onReady={ [weak self] code in
@@ -549,6 +619,7 @@ struct DuoTransit {
             self.updateMode()
             self.ping()
             self.proposeFirstVideo()
+            if self.host && self.automatic && self.current==nil {self.notify?()}
         }
         channel.start()
     }
@@ -560,7 +631,7 @@ struct DuoTransit {
         stopLaunch()
         clearOffer()
         phase = .idle;invitation="";status=reason;latency=nil
-        host=false;remote=false;messages=[];replyingTo=nil;muted=false;nextNumber=nil
+        host=false;remote=false;delivery = .link;messages=[];replyingTo=nil;muted=false;nextNumber=nil
         supportsReplies=false;partnerName=""
         current=nil
         updateMode()
@@ -568,6 +639,7 @@ struct DuoTransit {
     }
     private func updateMode(){
         display?(["kind":"room","paired":phase == .paired,"holding":holding,"ticket":ticket?.uuidString ?? "",
+                  "host":host,"automatic":automatic,"waiting":phase == .connecting || phase == .waiting,
                   "follow":host && (continuing || automatic),"continuing":continuing,"countdown":countdown,"active":active])
     }
     private func send(_ packet:DuoPacket){
@@ -625,6 +697,8 @@ struct DuoTransit {
         let wasMatching=matches
         let mode=d["mode"] as? String
         let next=action=="pulse" ? DuoSample(d):nil
+        if joining,case .opening(let expected,let replacing?)=initialLaunch,
+           expected==ticket,next?.identity==replacing {return}
         if advancing {
             if mode=="loading" || (mode=="media" && next==nil) {return}
             guard let next,next.identity==incomingIdentity else {cancelAdvance();return}
@@ -659,7 +733,12 @@ struct DuoTransit {
         let previous=sample
         sample=next
         observeRefill(after:previous)
-        if case .host(.some)=initialLaunch,action=="screen" {stopLaunch()}
+        if case .host(.some)=initialLaunch,action=="screen" {
+            // Browsing while waiting must not cancel the room's pause gate.
+            // Forget the old title so it can never be offered after dismissal.
+            if phase == .waiting || phase == .connecting {initialLaunch = .host(nil)}
+            else {stopLaunch();updateMode()}
+        }
         guard phase == .paired else{proposeFirstVideo();return}
         refresh()
         if host,sharedIdentity != nil,offer==nil,!automatic,let next,next.locator != nil,
@@ -859,11 +938,12 @@ struct DuoTransit {
     }
     func passTurn(){
         guard phase == .paired,host,offer==nil else{return}
-        stopLaunch()
+        let choosing=awaitingFirstVideo && sample==nil
+        if choosing {armLaunch(.guest(replacing:nil),seconds:600)} else {stopLaunch()}
         host=false
         sharedIdentity=nil
         updateMode()
-        send(.init(.turn))
+        send(.init(.turn,flag:choosing))
     }
     func propose(continuing:Bool=false){
         guard phase == .paired,host,let current else{return}
@@ -1207,7 +1287,11 @@ struct DuoTransit {
             } else {showNote(p)}
         case .turn:
             guard !host,offer==nil else{return}
-            stopLaunch()
+            // A handoff only transfers the empty picker. A guest's own
+            // playing title must never become a proposal through this event.
+            if case .guest=initialLaunch,p.flag==true,sample==nil {
+                armLaunch(.host(nil),seconds:600)
+            } else {stopLaunch()}
             host=true
             sharedIdentity=nil
             updateMode()
@@ -1223,15 +1307,16 @@ struct DuoTransit {
                 return
             }
             guard let id=p.ticket,id != ticket else{return}
-            let first:Bool
-            if case .guest=initialLaunch {first=true} else {first=false}
+            let first:Bool,replacing:String?
+            if case .guest(let identity)=initialLaunch {first=true;replacing=identity}
+            else {first=false;replacing=nil}
             let previous = p.flag==true && movie.shareable ? sharedIdentity:nil
             sharedIdentity=nil
             clearOffer()
             offer=movie;ticket=id;peerLoaded=true
             updateMode()
             if matches {send(.init(.loaded,ticket:id,flag:true))}
-            if first || previous != nil {acceptFirstVideo(id,previous:previous)}
+            if first || previous != nil {acceptFirstVideo(id,previous:previous,replacing:replacing)}
             notify?()
         default:
             guard ticket != nil,p.ticket==ticket else{return}

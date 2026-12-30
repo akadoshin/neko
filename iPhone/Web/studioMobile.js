@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
-  const uiText=globalThis.NekoLocale?.text??(value=>value)
+  const localized=globalThis.NekoLocale?.text??(value=>value)
+  const uiText=globalThis.nekoTablet ? value=>localized(value).replaceAll('iPhone','iPad') : localized
   const host=document.getElementById('overlays')
   const panels='.ns-shade,.nw-shade,.settings[role=dialog]'
   const field='.nw-entry input,.ns-name,.ns-input'
@@ -16,7 +17,8 @@
       uiText('Destacados en pausa. Desliza la portada de Inicio para cambiarlos.')]
   ])
   function mobileLabel(value){
-    return mobileMessages.get(value)??value.replace(/\bMac\b/g,'iPhone').replace(/\bmacOS\b/g,'iOS')
+    return mobileMessages.get(value)??value.replace(/\bMac\b/g,globalThis.nekoTablet?'iPad':'iPhone')
+      .replace(/\bmacOS\b/g,globalThis.nekoTablet?'iPadOS':'iOS')
   }
   function label(element){
     // Change only interface labels. Preserve titles, questions, and answers.

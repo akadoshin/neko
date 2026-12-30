@@ -58,6 +58,7 @@
 		438BA4A07580D7D4E0F9C337 /* mark.svg in Resources */ = {isa = PBXBuildFile; fileRef = 83870B2E6AD0E0E3B466CAD2 /* mark.svg */; };
 		453E0B87BB17D871A40D5071 /* mikaPresence.js in Resources */ = {isa = PBXBuildFile; fileRef = EE563478AF66D037BC8724DF /* mikaPresence.js */; };
 		456C55672F8AD54DD9BAE24B /* typeahead.js in Resources */ = {isa = PBXBuildFile; fileRef = 457C7505C038DD58D4E80131 /* typeahead.js */; };
+		46A068BD8DD703D37C7E4D9D /* tablet.css in Resources */ = {isa = PBXBuildFile; fileRef = A082B36A605758B6FDD23872 /* tablet.css */; };
 		4757BEE0421CF433AB26BD9B /* premieres.js in Resources */ = {isa = PBXBuildFile; fileRef = 48FC352F3DA70375DEF1A98F /* premieres.js */; };
 		4760431665456B0ED643FAD8 /* duo-wow.svg in Resources */ = {isa = PBXBuildFile; fileRef = 6A7C06569AA7EB0C1954E2DF /* duo-wow.svg */; };
 		48874A3DE66C52E581174F87 /* presence.js in Resources */ = {isa = PBXBuildFile; fileRef = 7628D963ABA187404D9455CF /* presence.js */; };
@@ -133,6 +134,7 @@
 		9F9CB58116976407D1424C3F /* welcome.js in Resources */ = {isa = PBXBuildFile; fileRef = 9C0716B7428E2391F315F2D4 /* welcome.js */; };
 		A039ECDDED04B5387EA0F187 /* story-prior.js in Resources */ = {isa = PBXBuildFile; fileRef = 83AD7B2426FA2E17D32650FD /* story-prior.js */; };
 		A0F340D2B3655503199D0148 /* Rules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4386BF2C3A5526D90107375B /* Rules.swift */; };
+		A14EEFD5DE778A8859902D70 /* tablet.js in Resources */ = {isa = PBXBuildFile; fileRef = 080AC35CCE4758D4CC513079 /* tablet.js */; };
 		A1B1082FE47CA977C74B77CB /* Barlow-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */; };
 		A1D7AEBBD038A458A3EDE92F /* collections.css in Resources */ = {isa = PBXBuildFile; fileRef = 41BB955A57F904D2C8AF8F1A /* collections.css */; };
 		A6D4288D70C732F555602A38 /* facts.js in Resources */ = {isa = PBXBuildFile; fileRef = 4DD773599456487BB1967E1B /* facts.js */; };
@@ -273,6 +275,7 @@
 		064FEAE51E56A1B1FD1AB76E /* HomeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeModel.swift; sourceTree = "<group>"; };
 		06D3E4648D9A395585ED3DF1 /* Barlow-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Barlow-LICENSE.txt"; sourceTree = "<group>"; };
 		06F968099943DDAAD92D5F5E /* starters.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = starters.js; sourceTree = "<group>"; };
+		080AC35CCE4758D4CC513079 /* tablet.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = tablet.js; sourceTree = "<group>"; };
 		092157016C90B1A6CB9F14DB /* scenes.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = scenes.js; sourceTree = "<group>"; };
 		0EA554B88ED99B64417901CA /* PhoneMika.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMika.swift; sourceTree = "<group>"; };
 		1003283954E570761910817D /* SecondOpinion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecondOpinion.swift; sourceTree = "<group>"; };
@@ -404,6 +407,7 @@
 		9F6544EC832673BE8CC79216 /* Atlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atlas.swift; sourceTree = "<group>"; };
 		A0108025D3533128AFF945CA /* mikaTasks.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = mikaTasks.js; sourceTree = "<group>"; };
 		A07A9AC98B9A94F5B24819CE /* OfflineScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineScheme.swift; sourceTree = "<group>"; };
+		A082B36A605758B6FDD23872 /* tablet.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = tablet.css; sourceTree = "<group>"; };
 		A4BE1507433A86000873FB34 /* NekoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NekoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5AB10E6D5990B124EAB7170 /* DuoLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLink.swift; sourceTree = "<group>"; };
 		A6AC6A0671BA11231A871E70 /* hl.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = hl.js; sourceTree = "<group>"; };
@@ -722,6 +726,8 @@
 				99A6FAEE1615C64C53C2C3C8 /* phone.js */,
 				FDBB3C4206819AD33F7C1CAA /* studioMobile.css */,
 				9CE89EED20DF07B4709AC9E8 /* studioMobile.js */,
+				A082B36A605758B6FDD23872 /* tablet.css */,
+				080AC35CCE4758D4CC513079 /* tablet.js */,
 				5AECE3BCB90804845907B430 /* videoMobile.css */,
 				708043FD987B09E6B9030D3D /* videoMobile.js */,
 			);
@@ -1082,6 +1088,8 @@
 				DF69EE881BE5AF9D86C898C7 /* studio.js in Resources */,
 				7BE9F4D400D861907406B01F /* studioMobile.css in Resources */,
 				3734608D57FBB9C57706CA3F /* studioMobile.js in Resources */,
+				46A068BD8DD703D37C7E4D9D /* tablet.css in Resources */,
+				A14EEFD5DE778A8859902D70 /* tablet.js in Resources */,
 				404B748BCF59797DEDB665F6 /* taste.js in Resources */,
 				B1A05B83FA00A8347D442B59 /* together.css in Resources */,
 				D77C0063FC3E507BB1E44A63 /* together.js in Resources */,
@@ -1238,7 +1246,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = local.neko.iphone.uitests;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Neko;
 			};
 			name = Release;
@@ -1320,7 +1328,7 @@
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -1340,7 +1348,7 @@
 				SKIP_INSTALL = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -1428,7 +1436,7 @@
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -1444,7 +1452,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = local.neko.iphone.uitests;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Neko;
 			};
 			name = Debug;
@@ -1465,7 +1473,7 @@
 				SKIP_INSTALL = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};

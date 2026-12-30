@@ -67,13 +67,13 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension: [srt]
               public.mime-type: [application/x-subrip]
-        UIRequiresFullScreen: true
+        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocalNetworkUsageDescription: Neko uses your local network to create or join a Watch Together room.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(NEKO_PHONE_ID)
         CODE_SIGN_STYLE: Automatic
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -104,7 +104,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(NEKO_PHONE_ID).widget
         CODE_SIGN_STYLE: Automatic
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
         INFOPLIST_FILE: iPhone/Widgets/Info.plist
@@ -122,4 +122,4 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: local.neko.iphone.uitests
         TEST_TARGET_NAME: Neko
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"

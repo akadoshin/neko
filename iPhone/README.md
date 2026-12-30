@@ -1,8 +1,14 @@
-# Neko for iPhone · 10.25.0
+# Neko for iPhone and iPad · 10.25.0
 
 The project includes the app and **NekoWidget** extension for iOS 17 or later. Both targets share the deployment target and build version. You can start using the app without an account.
 
 Choose English or Spanish on the welcome screen or in **Preferences → General → App language**. Each device remembers its own choice. Live Activities use the language of the app when playback starts.
+
+## On iPad
+
+Swipe horizontally on the sidebar or tap its top button to expand or collapse it. The app adapts to the available window width. Narrow windows use compact navigation. In wider windows, **Explore** keeps the catalog next to the filter editor, series details place the synopsis beside the episodes, and Mika can stay open while you browse. During playback, open **Watch Together** to put the conversation beside the video when space permits. Minimize the chat to give the video the whole screen.
+
+With a keyboard, use **⌘1** through **⌘5** to switch sections, **⌘K** to search, **⌘J** for Mika, **⇧⌘L** to toggle the sidebar and **⇧⌘D** for Downloads. The sidebar and player respect Reduce Motion.
 
 ## Updates
 
@@ -121,4 +127,4 @@ With the **Neko** scheme and an empty test simulator, press **⌘U**. Tests cove
 
 For the bilingual Mika bridge checks, run `xcrun simctl list devices booted` on your Mac. From the repository root, run `NEKO_TEST_SIMULATOR=booted Tests/SecondOpinion.command` when exactly one iOS simulator is running, or replace `booted` with its UDID. The checks validate both platforms, including private requests and provider receipts, without sending any questions. The separate [live check](../MAC.md#verify-mikas-orchestration) uses five billable production requests.
 
-In the full repository, run `node Tests/Playback/PhoneControls.cjs` with Playwright and WebKit installed. `NEKO_PLAYWRIGHT` and `NEKO_WEBKIT` accept custom paths. The test uses five viewport sizes, a simulated track and local messages to verify the timer, persistence across episodes, miniature player controls and double tapping while paused. Casting and system Picture in Picture require verification on compatible hardware.
+In the full repository, run `node Tests/Playback/PhoneControls.cjs` with Playwright and WebKit installed. `NEKO_PLAYWRIGHT` and `NEKO_WEBKIT` accept custom paths. The test uses iPhone and iPad viewport sizes, a simulated track and local messages to verify the timer, persistence across episodes, miniature player controls and double tapping while paused. Casting and system Picture in Picture require verification on compatible hardware.

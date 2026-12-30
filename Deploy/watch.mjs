@@ -51,18 +51,28 @@ function expireInvites(ctx,r){
   if(r.invitesClosed||ctx.now<r.created+ttl)return
   r.invitesClosed=true
   const open=r.members.filter(m=>!m.device).length
-  if(open)ctx.note?.('watchExpired',open)
+  if(open){
+    ctx.note?.('watchExpired',open)
+    for(const member of r.members)if(!member.device)ctx.bump(member.id)
+  }
 }
+// Polling while waiting alone must not silently renew an invitation.
+const waitingAlone=r=>r.lobby&&!r.members.some(m=>m.id!==r.host&&m.device)
+const expires=r=>(waitingAlone(r)?r.created:r.saved)+ttl
 function save(ctx,q,r){
   expireInvites(ctx,r)
   r.saved=ctx.now
   const {messages,chatRevision,startAt,...data}=r
-  q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),ctx.now+ttl)
+  q('INSERT OR REPLACE INTO watch_rooms VALUES(?,?,?)',r.id,JSON.stringify(data),expires(r))
   ctx.ephemeral.set(cacheKey(r.id),r)
 }
 function read(ctx,q,id){
   const cached=ctx.ephemeral.get(cacheKey(id))
-  if(cached&&cached.saved+ttl>ctx.now)return cached
+  if(cached){
+    if(expires(cached)>ctx.now)return cached
+    destroy(ctx,q,id)
+    return
+  }
   const row=q('SELECT body FROM watch_rooms WHERE id=? AND expires>?',id,ctx.now)[0]
   if(!row)return
   const r=JSON.parse(row.body)
@@ -122,6 +132,9 @@ const person=(ctx,id)=>ctx.user(id)?.name||'Neko'
 function member(id,device,at,consent,companion){
   return {id,device,seen:at,consent,ready:companion,waiting:false,ended:false,vote:false,intervals:[],position:0}
 }
+const present=(m,now)=>!!m.device&&m.seen>0&&m.seen+timeout>=now
+const participating=(r,id,now)=>r.members.some(m=>m.id===id&&present(m,now))
+
 const accepted=r=>r.members.filter(m=>m.device)
 // A sofa companion controls the host player. Suspending its phone must not
 // stall the decoder, count unseen intervals or change a guest's consent.
@@ -132,6 +145,7 @@ function blocked(r,now){
     joined.some(m=>m.mismatch)?'edition':joined.some(m=>!m.ready||m.waiting||m.seekRevision)?'loading':''
 }
 function hold(r,now){
+  if(r.lobby)return 'lobby'
   return blocked(r,now)||(r.startAt>now?'countdown':'')
 }
 // A break belongs to this live member object only. Its return capability
@@ -225,17 +239,22 @@ function changeTurn(ctx,q,r,item,seconds){
   r.item=item;r.next=null;r.seconds=seconds;r.duration=0;r.turn=uid();r.started=ctx.now
   r.paused=false;r.intro=!!r.countdown;r.startAt=0;r.revision++
   bump(ctx,r)
-  ctx.note?.('watchNext')
+  if(!r.lobby)ctx.note?.('watchNext')
+  r.lobby=false
+}
+function offer(ctx,r){
+  return {lobby:!!r.lobby,...(r.created+ttl>ctx.now&&r.members.some(v=>!v.device)?{expiresAt:r.created+ttl}:{})}
 }
 function view(ctx,r,m){
-  return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,features,
+  return {room:r.id,mode:r.mode,host:r.host,me:m.id,consent:m.consent,turn:r.turn,features,...offer(ctx,r),
     serverNow:ctx.now,countdownMs:Math.max(0,(r.startAt||0)-ctx.now),
     item:r.item,seconds:r.seconds,duration:r.duration,speed:r.speed,paused:r.paused,
     revision:r.revision,seekRevision:m.seekRevision||0,holding:hold(r,ctx.now),
     progress:progress(r,m),previous:m.consent&&m.previous||null,next:r.next,
-    members:r.members.map(v=>{
+    members:r.members.filter(v=>v.device||r.created+ttl>ctx.now).map(v=>{
       const profile=ctx.user(v.id),current=activeBreak(v,ctx.now)
       return {id:v.id,name:profile?.name||'Neko',avatar:profile?.avatar,joined:!!v.device,ready:v.ready,
+        online:present(v,ctx.now),
         away:!!v.device&&ctx.now-v.seen>timeout,vote:v.vote,
         ...(current?{break:{key:current.key,paused:current.paused,canResume:canResume(r,current,ctx.now)}}:{})}
     }),
@@ -272,7 +291,7 @@ function forget(ctx,q,r,m){
   for(const msg of r.messages)if(msg.reactions)msg.reactions=msg.reactions.filter(v=>v.id!==m.id)
   ctx.bump(m.id)
   q('DELETE FROM watch_links WHERE profile=? AND room=?',m.id,r.id)
-  if(r.members.length<2){destroy(ctx,q,r.id);return}
+  if(r.members.length<2||(waitingAlone(r)&&r.invitesClosed)){destroy(ctx,q,r.id);return}
   r.paused=true;arm(r,ctx.now)
   save(ctx,q,r);bump(ctx,r)
 }
@@ -293,7 +312,7 @@ export function watchInbox(ctx){
     const m=r.members.find(m=>m.id===ctx.id)
     if(!m||!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))continue
     const collection=m.device?live:invites
-    collection.push({room:r.id,mode:r.mode,from:r.host,name:person(ctx,r.host),item:r.item,companion:r.mode==='sofa'&&r.host!==ctx.id})
+    collection.push({room:r.id,mode:r.mode,from:r.host,name:person(ctx,r.host),item:r.item,...offer(ctx,r),companion:r.mode==='sofa'&&r.host!==ctx.id})
   }
   const markers=q('SELECT a,b,body,at FROM watch_marks WHERE a=? OR b=? ORDER BY at DESC LIMIT 40',ctx.id,ctx.id)
     .map(row=>({...JSON.parse(row.body),at:row.at,peer:row.a===ctx.id?row.b:row.a})).filter(row=>ctx.allowed(ctx.id,row.peer))
@@ -337,21 +356,77 @@ function receipt(ctx,q,p){
 }
 
 
+// Both accepting from the inbox and crossing two invites must perform the
+// same membership, device ownership, history and availability checks.
+function join(ctx,q,p,r,m){
+  if(r.lobby&&(!r.item||m.id===r.host)&&p.lobby!==true)return fail('upgrade_required',409)
+  if(m.device&&m.device!==p.device&&present(m,ctx.now))return fail('already_live',409)
+  if(!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))return gone()
+  if(userRooms(ctx,q,ctx.id).some(other=>other.id!==r.id&&participating(other,ctx.id,ctx.now)))
+    return fail('already_live',409)
+  if(!m.device){
+    ctx.note?.('watchAccept')
+    if(!r.paired&&accepted(r).length===1)ctx.note?.('watchPaired')
+    r.paired=true
+  }
+  disableResume(r)
+  if(m.device!==p.device){m.seq=0;breaks.delete(m)}
+  snapshots.delete(m)
+  advance(r,ctx.now)
+  m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true;m.continuous=p.countdown===true
+  m.legacyLobby=r.lobby&&p.lobby!==true
+  m.ready=r.mode==='sofa'&&m.id!==r.host;m.waiting=false;m.syncSeek=false;m.seekRevision=0;m.receiverNext=null
+  arm(r,ctx.now)
+  save(ctx,q,r);bump(ctx,r)
+  return ok({state:view(ctx,r,m)})
+}
+
 function start(ctx,q,p){
-  const item=show(p.item)
-  if(!item||!['group','sofa'].includes(p.mode)||!seconds(p.seconds)||!Array.isArray(p.peers)||
-    !p.peers.length||p.peers.length>3||new Set([ctx.id,...p.peers]).size!==p.peers.length+1||
-    !p.peers.every(isID))return fail()
-  const id=uid(),peers=[ctx.id,...p.peers]
+  const lobby=p.lobby===true
+  const item=p.item==null&&lobby?null:show(p.item)
+  const position=lobby&&p.seconds===undefined?0:p.seconds
+  if(p.lobby!==undefined&&typeof p.lobby!=='boolean')return fail()
+  if(item===undefined||!['group','sofa'].includes(p.mode)||!seconds(position)||(!item&&position!==0)||
+    !Array.isArray(p.peers)||!p.peers.length||p.peers.length>3||
+    new Set([ctx.id,...p.peers]).size!==p.peers.length+1||!p.peers.every(isID))return fail()
+  const peers=[ctx.id,...p.peers]
   for(const [i,key] of peers.entries()){
     if(i&&(!ctx.allowed(ctx.id,key)||ctx.muted(key,ctx.id)||peers.slice(0,i).some(v=>ctx.blocked(v,key))))return gone()
-    const active=userRooms(ctx,q,key)
-    if(!i&&active.some(r=>r.members.some(m=>m.id===key&&m.device&&m.seen+timeout>=ctx.now)))return fail('already_live',409)
-    if(active.length>=8)return fail('room_limit',429)
   }
-  const countdown=p.countdown===true
-  const r={id,host:ctx.id,mode:p.mode,item,created:ctx.now,started:ctx.now,turn:uid(),at:ctx.now,
-    seconds:p.seconds,duration:0,speed:1,revision:1,paused:!countdown,countdown,intro:countdown,messages:[],next:null,
+  const mine=userRooms(ctx,q,ctx.id)
+  const live=mine.find(r=>participating(r,ctx.id,ctx.now))
+  // A retransmission may have lost its first response. Never replace a
+  // member's consent, the host, or a title just because a request was retried.
+  if(lobby){
+    const prior=mine.find(r=>r.lobby&&r.mode===p.mode&&r.members.length===peers.length&&
+      r.members.every(m=>peers.includes(m.id))&&r.members.some(m=>m.id===ctx.id&&m.device))
+    if(prior){
+      if(!authorized(ctx,prior))return gone()
+      const me=prior.members.find(v=>v.id===ctx.id)
+      if(me.device!==p.device||live&&live!==prior)return fail('already_live',409)
+      me.seen=ctx.now
+      return ok({state:view(ctx,prior,me),merged:prior.host!==ctx.id})
+    }
+  }
+  if(live)return fail('already_live',409)
+  // A reciprocal invitation is consent to join exactly one private pair.
+  // Never admit a sender to a larger room, switch screens, change a live
+  // episode, or reinterpret permission tied to a presence request.
+  if(p.peers.length===1){
+    const other=mine.find(r=>r.host===p.peers[0]&&r.created+ttl>ctx.now&&r.members.some(m=>m.id===ctx.id&&!m.device))
+    if(other&&(lobby||other.lobby)){
+      if(!authorized(ctx,other)||ctx.muted(ctx.id,other.host))return gone()
+      if(!lobby||!other.lobby||!other.pairInvite||other.mode!==p.mode||p.joinRequest||
+         userRooms(ctx,q,other.host).some(r=>r.id!==other.id&&participating(r,other.host,ctx.now)))
+        return fail('invitation_conflict',409)
+      const result=join(ctx,q,p,other,other.members.find(m=>m.id===ctx.id))
+      return result.ok?{...result,merged:true}:result
+    }
+  }
+  if(mine.length>=8||p.peers.some(key=>userRooms(ctx,q,key).length>=8))return fail('room_limit',429)
+  const id=uid(),countdown=p.countdown===true
+  const r={id,host:ctx.id,mode:p.mode,lobby,pairInvite:lobby&&peers.length===2,item,created:ctx.now,started:ctx.now,turn:uid(),at:ctx.now,
+    seconds:position,duration:0,speed:1,revision:1,paused:lobby||!countdown,countdown,intro:!lobby&&countdown,messages:[],next:null,
     members:peers.map((key,i)=>member(key,i?null:p.device,i?0:ctx.now,!i&&p.consent===true,false))}
   r.members[0].continuous=countdown
   for(const key of peers)q('INSERT INTO watch_links VALUES(?,?)',key,id)
@@ -376,35 +451,25 @@ export function watch(ctx,p){
     if(!r.invitesClosed)ctx.note?.('watchDecline')
     return ok({left:true})
   }
-  if(p.op==='watch.join'){
-    if(m.device&&m.device!==p.device&&m.seen+timeout>=ctx.now)return fail('already_live',409)
-    if(!m.device&&(r.created+ttl<=ctx.now||ctx.muted(ctx.id,r.host)))return gone()
-    if(userRooms(ctx,q,ctx.id).some(other=>other.id!==r.id&&
-      other.members.some(peer=>peer.id===ctx.id&&peer.device&&peer.seen+timeout>=ctx.now)))return fail('already_live',409)
-    if(!m.device){
-      ctx.note?.('watchAccept')
-      if(!r.paired&&accepted(r).length===1)ctx.note?.('watchPaired')
-      r.paired=true
-    }
-    disableResume(r)
-    if(m.device!==p.device){m.seq=0;breaks.delete(m)}
-    snapshots.delete(m)
-    advance(r,ctx.now)
-    m.device=p.device;m.seen=ctx.now;m.consent=p.consent===true;m.continuous=p.countdown===true
-    m.ready=companion;m.waiting=false;m.syncSeek=false;m.seekRevision=0;m.receiverNext=null
-    arm(r,ctx.now)
-    save(ctx,q,r);bump(ctx,r)
-    return ok({state:view(ctx,r,m)})
-  }
+  if(p.op==='watch.join')return join(ctx,q,p,r,m)
   if(!m.device||m.device!==p.device)return gone()
   if(p.op!=='watch.poll'&&p.op!=='watch.leave'&&p.turn!==r.turn)return fail('episode_changed',409)
   if(!Number.isSafeInteger(p.seq)||p.seq<1)return fail()
   if(p.seq<=(m.seq||0))return ok({state:view(ctx,r,m)})
-  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.react','watch.change','watch.leave','watch.consent'].includes(p.op))return fail()
+  if(!['watch.poll','watch.control','watch.vote','watch.chat','watch.react','watch.change','watch.begin','watch.leave','watch.consent'].includes(p.op))return fail()
+  if(r.lobby&&(p.op==='watch.control'||p.op==='watch.vote'||
+     p.op==='watch.chat'&&!['chat','reaction'].includes(p.type)))return fail()
   let item,message
-  if(p.op==='watch.change'){
-    item=show(p.item)
-    if(!host||!item||!seconds(p.seconds))return fail()
+  const begin=p.op==='watch.begin'
+  if(begin||p.op==='watch.change'){
+    if(!host||begin&&!r.lobby)return fail()
+    item=begin?r.item:show(p.item)
+    if(begin&&!item)return fail('missing_item')
+    if(!item||!begin&&!seconds(p.seconds))return fail()
+    if(r.lobby){
+      if(!r.members.some(v=>v.id!==r.host&&present(v,ctx.now)))return fail('waiting_for_guest',409)
+      if(!begin&&r.members.some(v=>v.legacyLobby))return fail('upgrade_required',409)
+    }
     if(!canReceive(r,item))return fail('receiver_busy',409)
   }
   if(p.op==='watch.react'){
@@ -446,7 +511,7 @@ export function watch(ctx,p){
     dirty=true
   }
   m.seen=ctx.now;m.seq=p.seq
-  if(!companion&&p.turn===r.turn){
+  if(!r.lobby&&!companion&&p.turn===r.turn){
     if(seconds(p.duration)&&p.duration>=1){
       if(host&&r.duration===0){
         r.duration=p.duration;r.seconds=Math.min(r.seconds,r.duration);dirty=true
@@ -544,7 +609,7 @@ export function watch(ctx,p){
   if(item){
     r.countdown=true
     m.continuous=true
-    changeTurn(ctx,q,r,item,p.seconds)
+    changeTurn(ctx,q,r,item,begin?r.seconds:p.seconds)
     dirty=true
   }else if(r.next&&accepted(r).every(v=>v.vote)&&!hold(r,ctx.now)&&canReceive(r,r.next)){
     // Commit a unanimous vote only after the final decoder acknowledgement.

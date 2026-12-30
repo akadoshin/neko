@@ -277,11 +277,11 @@ async function checkDuoPlayer(control){
     const mark=messages.length
     await nekoDuo({kind:'invite',name:'<i>Guest</i>',id:'old'})
     const stale=document.querySelector('.nj-join')
-    check('The invitation is inert until accepted and renders names as text',
-      [messages.length===mark,document.querySelector('.nj-inviter strong').textContent.includes('<i>Guest</i>'),!!document.querySelector('.nj-inviter i')],[true,true,false])
+    check('The invitation only requests attention and renders names as text',
+      [messages.slice(mark).map(m=>m.action),document.querySelector('.nj-inviter strong').textContent.includes('<i>Guest</i>'),!!document.querySelector('.nj-inviter i')],[['duoAttention'],true,false])
     await nekoDuo({kind:'invite',name:'Partner',id:'new'})
     stale.click()
-    check('A replaced invitation cannot accept another room',messages.length,mark)
+    check('A replaced invitation cannot accept another room',messages.slice(mark).map(m=>m.action),['duoAttention','duoAttention'])
     document.querySelector('.nj-dismiss').click()
     check('Dismiss applies to just the visible invitation',[messages.at(-1).action,messages.at(-1).value],['duoDismiss','new'])
     await nekoDuo({kind:'invite',name:'Partner',id:'final'})
@@ -385,6 +385,73 @@ async function checkDuoInvitations(){
     else globalThis.nekoHosts=hosts
     for(const [key,value] of adapters)if(value)Catalog.adapters.set(key,value);else Catalog.adapters.delete(key)
     Catalog.reset()
+  }
+}
+async function checkLobbyPlayback(){
+  const idle={kind:'room',paired:false}
+  const waiting={...idle,waiting:true,host:true,holding:true,automatic:true}
+  const host={...waiting,waiting:false,paired:true,follow:true}
+  const guest={...host,follow:false,host:false,holding:false}
+  const play=()=>click('.resumeZone .hit')
+  const adapterBefore=Catalog.adapters.get('av'),open=NekoPlan.open
+  const visits=officialVisits()
+  try{
+    for(const [phase,event] of [
+      ['inviting',waiting],['connecting',{...waiting,host:false}],['awaiting the host',guest],
+      ['counting down',{...guest,automatic:false,holding:true,ticket:'starting'}]
+    ]){
+      await nekoDuo(event)
+      const before=messages.length
+      play()
+      check('Manual play returns to the lobby while '+phase,
+        [!!played,messages.slice(before).map(m=>m.action)],[false,['duoJoin']])
+    }
+    await nekoDuo(idle)
+    Catalog.adapters.set('av',adapter('av'))
+    let complete
+    NekoPlan.open=item=>({canRetry:()=>true,take:()=>new Promise(resolve=>{complete=(changes={})=>resolve({...item,...changes})})})
+    await nekoDuo(host)
+    play()
+    const loading=!!q('.playerHost')
+    await nekoDuo(idle)
+    check('Leaving removes the loading player without waiting for the network',[loading,!!q('.playerHost')],[true,false])
+    await nekoDuo(host)
+    complete()
+    await wait()
+    check('A new host session cannot inherit a previous room pick',[!!played,!!q('.playerHost')],[false,false])
+    await nekoDuo(idle)
+    play()
+    await nekoDuo(waiting)
+    complete()
+    await wait()
+    check('An earlier solo request cannot autoplay while an invitation is pending',[!!played,!!q('.playerHost')],[false,false])
+    await nekoDuo(host)
+    for(const replacement of [{source:'yt'},{isAdult:true}]){
+      play()
+      complete(replacement)
+      await wait()
+      check('Lobby rejects incompatible provider fallback '+JSON.stringify(replacement),
+        [!!played,!!q('.playerHost .status'),officialVisits()],[false,true,visits])
+      nekoCommand('back')
+      await wait()
+    }
+    play()
+    await nekoDuo(host)
+    complete()
+    await wait()
+    check('Repeated room events preserve the selected episode behind a pause gate',
+      [played?.api.startPaused,played?.api.waitForRoom()],[true,true])
+    const switched=played?.api.fallback?.(23,false)
+    complete()
+    await wait()
+    check('A retry cannot bypass the countdown or lose the requested position',
+      [switched,played?.api.startPaused,played?.api.resume()],[true,true,23])
+  }finally{
+    if(q('.playerHost'))nekoCommand('back')
+    await nekoDuo(idle)
+    NekoPlan.open=open
+    if(adapterBefore)Catalog.adapters.set('av',adapterBefore)
+    else Catalog.adapters.delete('av')
   }
 }
 async function runAll(){
@@ -572,6 +639,7 @@ try{
   nekoCommand('back')
 
   await checkDuoInvitations()
+  await checkLobbyPlayback()
   nekoCommand('saved')
   await checkCollections()
   const copy={id:'test',source:'jk',slug:'serie',number:'3'}

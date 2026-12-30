@@ -191,6 +191,7 @@
     };
     const send=makeOption('airplay','AirPlay','airScreen',choose,uiText('Elegir un dispositivo compatible'));
     const destination=send.querySelector('small');
+    const handset=globalThis.nekoTablet?'iPad':'iPhone';
     destination.setAttribute('role','status');
     const native=makeOption('outputs-more',uiText('Más pantallas'),phone?'volume':'platforms',()=>{
       close();
@@ -204,7 +205,7 @@
 
     function updateStatus(){
       box.dataset.route=active?'active':availability==='available'?'ready':'idle';
-      destination.textContent=active?(globalThis.nekoPhone?uiText('Elige este iPhone para volver'):uiText('Elige este Mac para volver')):
+      destination.textContent=active?(globalThis.nekoPhone?uiText('Elige este iPhone para volver').replace('iPhone',handset):uiText('Elige este Mac para volver')):
         availability==='available'?uiText('Hay receptores disponibles'):
         availability==='not-available'?(en?'No TVs found. Check Wi-Fi.':'No se detecta una TV. Revisa el wifi.'):uiText('Elegir un dispositivo compatible');
       send.querySelector('strong').textContent=active?uiText('AirPlay en uso'):'AirPlay';
@@ -283,7 +284,7 @@
         send.removeAttribute('aria-busy');
         if(['NotAllowedError','AbortError'].includes(error?.name)){close();return}
         box.dataset.route='error';
-        destination.textContent=phone?(en?'Couldn’t connect. Try iPhone output.':'No se pudo conectar. Prueba Salida del iPhone.'):
+        destination.textContent=phone?(en?'Couldn’t connect. Try '+handset+' output.':'No se pudo conectar. Prueba Salida del '+handset+'.'):
           uiText('No se pudo conectar. Prueba Más pantallas.');
       };
       // Send the request during the same user gesture.
@@ -2793,7 +2794,14 @@
       if(!disposed&&!delegating)output.open();
     });
     watch(window,'neko-sync',event=>{
-      if(disposed||delegating||tvSession?.held||dragging||!video||!duration()||!together())return;
+      if(disposed||delegating||tvSession?.held||!video)return;
+      // A pending invitation may pause the current video. Only a paired
+      // session can seek, change speed or resume the decoder.
+      if(!together()){
+        if(event.detail?.paused===true&&event.detail.waiting===true&&api.waitForRoom?.())setPaused(true);
+        return;
+      }
+      if(dragging||!duration())return;
       const {seconds,paused:stop,speed:rate,force}=event.detail||{};
       if(!Number.isFinite(seconds)||seconds<0||typeof stop!=='boolean'||
          typeof force!=='boolean'||!rates.includes(rate))return;

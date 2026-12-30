@@ -412,7 +412,7 @@
     }
     function navigate(){
       line=priority=listing=null
-      if(globalThis.nekoPhone&&selected())minimize()
+      if(globalThis.nekoPhone&&selected()&&!document.documentElement.classList.contains('pad-split'))minimize()
     }
     function planTogether(id,selection,leave){
       if(!allowed()||api.busy()||!canClose()||

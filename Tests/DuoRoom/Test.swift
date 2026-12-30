@@ -72,8 +72,12 @@ import Foundation
         defer {host.leave();guest.leave()}
         var changes=[String?]()
         host.publishInvite = {changes.append($0)}
-        a.pulse(140)
+        a.pulse(140,paused:false)
         host.startTogether()
+        check(host.holding && a.stopped==true && a.events("room").last?["waiting"] as? Bool==true &&
+              a.events("room").last?["host"] as? Bool==true && a.events("open").isEmpty,
+              "A playing host pauses at creation, before the relay is ready")
+        a.pulse(140)
         host.startTogether()
         try await until("Quick start publishes one invitation after connecting") {
             host.phase == .waiting && changes.count == 1 && changes.first == host.invitation
@@ -83,6 +87,12 @@ import Foundation
         check(guest.phase == .idle && guest.hasHouseholdInvite && guest.invitingProfile=="Nova",
               "A household invitation never connects until accepted")
         guest.startTogether()
+        check(guest.phase == .idle && guest.hasHouseholdInvite,"Undated invitations require explicit acceptance")
+        guest.householdInvite(nil)
+        guest.householdInvite(invite,from:"Nova",sentAt:Date().timeIntervalSince1970-60)
+        guest.startTogether()
+        check(guest.phase == .idle && guest.hasHouseholdInvite,"An older invite never wins a new call")
+        guest.acceptHousehold()
         try await until("Accept opens the shared episode and retracts the invitation") {
             host.meReady && changes.count==2 && changes[1]==nil && b.events("open").count==1
         }
@@ -154,14 +164,26 @@ import Foundation
             guest.input("reset")
         }
         guest.input("reset")
+        let openings=b.events("open").count
         try await pair("Start before choosing a video")
-        check(host.offer==nil && b.events("open").count==1,"An idle room shares nothing")
+        check(host.offer==nil && b.events("open").count==openings,"An idle room shares nothing")
+        guest.pickTogether()
+        host.pickTogether()
+        check(a.events("pick").count==1 && b.events("pick").isEmpty &&
+              a.events("room").last?["host"] as? Bool==true && b.events("room").last?["host"] as? Bool==false,
+              "Only the connected host opens the picker")
+        host.passTurn()
+        try await until("The guest can choose first") {guest.host && guest.automatic && !host.host}
+        guest.pickTogether()
+        check(b.events("pick").count==1 && b.events("open").count==openings,"The guest receives an empty picker")
+        guest.passTurn()
+        try await until("Passing the empty picker back preserves the countdown") {host.host && host.automatic && !guest.host}
         a.pulse(20,episode:"5",waiting:true)
         check(host.offer==nil && !host.meReady && host.preparing,"Wait for the host's initial buffer")
         a.pulse(20,episode:"5",seeking:true)
         check(host.offer==nil && !host.meReady && host.preparing,"A host still seeking cannot propose a stale position")
         a.pulse(20,episode:"5")
-        try await until("First video opens on a guest who pasted a code") {b.events("open").count==2}
+        try await until("First video opens on a guest who pasted a code") {b.events("open").count==openings+1}
         b.pulse(duration:300,episode:"5")
         check(guest.wrongCut && !guest.meReady && !guest.automatic,"A different cut cannot start")
         b.pulse(0,episode:"5")
@@ -172,7 +194,7 @@ import Foundation
         b.pulse(0,episode:"4")
         try await pair("Different video already open")
         try await until("Manual switch remains available") {guest.canOpen}
-        check(b.events("open").count==2 && !guest.meReady,"Never replace a different episode without a choice")
+        check(b.events("open").count==openings+1 && !guest.meReady,"Never replace a different episode without a choice")
         try await reset()
 
         a.pulse(0,hidden:true)
@@ -180,7 +202,7 @@ import Foundation
         check(!host.automatic && host.offer==nil && !host.meReady,"Private video is never auto-shared")
         host.propose()
         try await until("Private identifiers remain hidden") {guest.offer?.shareable==false}
-        check(!guest.meReady && b.events("open").count==2,"Private offers stay manual")
+        check(!guest.meReady && b.events("open").count==openings+1,"Private offers stay manual")
         try await reset()
 
         a.pulse()
@@ -189,7 +211,7 @@ import Foundation
         try await until("Existing episode syncs without reopening") {guest.countdown>0 && host.countdown>0}
         guest.toggleReady()
         try await until("Cancel stops countdown and revokes readiness") {guest.countdown==0 && host.countdown==0 && !host.meReady}
-        check(!guest.meReady && b.events("open").count==2,"Cancel never retries automatically")
+        check(!guest.meReady && b.events("open").count==openings+1,"Cancel never retries automatically")
         try await reset()
 
         changes.removeAll()
@@ -197,6 +219,50 @@ import Foundation
         try await until("Publish before cancellation") {changes.count==1}
         host.leave()
         check(changes.count==2 && changes[1]==nil,"Leaving retracts an unclaimed invitation synchronously")
+        host.startDirected(toFriend:true)
+        try await until("A private friend invitation is ready") {host.phase == .waiting}
+        host.markInvitationSent()
+        host.pickTogether()
+        check(host.delivery == .sent && changes.count==2 && a.events("pick").count==1,
+              "A waiting friend room stays private and does not open the picker prematurely")
+        a.pulse(172,paused:false)
+        check(a.stopped==true && host.holding && host.offer==nil,
+              "A video opened before acceptance is paused and stays local")
+        host.input("screen")
+        a.pulse(48,episode:"2",paused:false)
+        check(host.holding && a.stopped==true && abs(a.time-48)<1 &&
+              a.sync["identity"] as? String=="jk/orbita/2" && host.offer==nil,
+              "Browsing a different episode before acceptance keeps the waiting pause")
+        host.leave()
+        host.markInvitationSent()
+        let end=a.events("room").last
+        check(host.delivery == .link && end?["paired"] as? Bool==false && end?["waiting"] as? Bool==false &&
+              end?["holding"] as? Bool==false,"Leaving clears the pending state and ignores a late delivery acknowledgement")
+        host.input("reset")
+        for switched in [false,true] {
+            host.startDirected(toFriend:true)
+            try await until("A fresh private room is ready") {host.phase == .waiting}
+            b.pulse(54,episode:"5")
+            guest.acceptTogether(host.invitation,replacingCurrent:true)
+            let waiting=b.events("room").last
+            check(waiting?["waiting"] as? Bool==true && waiting?["automatic"] as? Bool==true &&
+                  waiting?["host"] as? Bool==false,"A connecting guest announces its waiting state")
+            try await until("Both viewers enter without choosing a title") {host.phase == .paired && guest.phase == .paired}
+            if switched {b.pulse(2,episode:"6")}
+            let prior=b.events("open").count
+            a.pulse(21,episode:"3")
+            try await until("The guest receives the first episode proposal") {guest.canOpen}
+            if switched {
+                check(b.events("open").count==prior && !guest.joining,"A new guest video never inherits earlier consent")
+            } else {
+                check(b.events("open").count==prior+1 && b.events("open").last?["previous"] as? String=="" &&
+                      guest.joining,"A direct acceptance offers the switch to WebKit without bypassing consent")
+                b.pulse(55,episode:"5")
+                check(guest.joining && b.events("room").last?["automatic"] as? Bool==true,
+                      "A final pulse from the previous episode cannot cancel the accepted switch")
+            }
+            try await reset()
+        }
         print("Quick start · \(passed) checks passed")
     }
 

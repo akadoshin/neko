@@ -247,6 +247,17 @@ const run=async()=>{
       await page.click('.njw-invite button:first-of-type')
       await accept(page,choice)
     }
+    const begin=async(...members)=>{
+      await a.waitForSelector('.njw-begin:enabled')
+      for(const p of [a,...members]){
+        assert(await p.isVisible('.njw-waiting .njw-lobby'))
+        assert(!await p.isVisible('.njw-bar .njw-play'))
+        if(p!==a)assert(!await p.isVisible('.njw-begin'))
+      }
+      await snap(a,'lobby-ready')
+      await snap(members[0],'lobby-guest')
+      await a.click('.njw-begin')
+    }
     const pages=[a,b,c]
     const all=predicate=>Promise.all(pages.map(p=>p.waitForFunction(predicate))).catch(async error=>{
       console.error(JSON.stringify(await Promise.all(pages.map(p=>p.evaluate(()=>({videos,notices,errors,
@@ -319,8 +330,9 @@ const run=async()=>{
       assert.equal(await a.evaluate(()=>NekoMikaWatch.active()||watch.active()||!!videos),false)
       assert.deepEqual(await propose(),draft)
       await accept(a)
-      await a.waitForFunction(()=>media()&&media().paused&&NekoMikaWatch.active())
+      assert(await a.evaluate(()=>!videos&&NekoMikaWatch.active()))
       await join(c,2)
+      await begin(c)
       for(const p of [a,c])await p.waitForFunction(playingFrames)
       assert.ok(await a.evaluate(()=>media().currentTime<12&&nekoTogether.mikaHost()))
       assert.equal(await c.evaluate(()=>NekoMikaWatch.stopAfter(sessionItem)),false)
@@ -340,7 +352,7 @@ const run=async()=>{
     if(rounds){
       assert(mediaServer,'Provide the 120 second H.264 fixture')
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
-      await accept(a);await join(b);await join(c,2)
+      await accept(a);await join(b);await join(c,2);await begin(b,c)
       await all(()=>document.querySelector('.nws-stage')&&media()?.paused)
       await snap(a,'countdown-host')
       await snap(c,'countdown-guest')
@@ -467,7 +479,7 @@ const run=async()=>{
     }
     if(checkIns){
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
-      await accept(a);await join(b);await join(c,2)
+      await accept(a);await join(b);await join(c,2);await begin(b,c)
       await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Juntos'))
       await b.evaluate(()=>watch.show())
       await b.click('.njw-more')
@@ -511,11 +523,29 @@ const run=async()=>{
     }
     if(network){
       await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
-      await accept(a);await join(b);await join(c,2)
+      await accept(a);await join(b);await join(c,2);await begin(b,c)
       await benchmark([a,b,c])
       assert.deepEqual(failures,[])
       return
     }
+    // Crossing invitations with no title must form a single lobby without
+    // preparing a player. Either profile may win the server transaction.
+    const parentID=(await send(parent,{op:'state'})).me.id
+    await Promise.all([[a,moon.id],[b,parentID]].map(([p,id])=>p.evaluate(id=>watch.start('group',[id],null),id)))
+    await Promise.all([accept(a),accept(b,2)])
+    for(const p of [a,b])await p.waitForSelector('.njw-waiting .njw-lobby')
+    const snapshots=await Promise.all([parent,sibling].map(p=>send(p,{op:'state'})))
+    const rooms=snapshots.map(v=>v.watch.live[0])
+    assert(rooms[0].lobby&&rooms[0].room===rooms[1].room)
+    assert(snapshots.every(v=>!v.watch.invites.length))
+    const [owner,partner]=rooms[0].from===parentID?[a,b]:[b,a]
+    await owner.waitForSelector('.njw-begin:enabled')
+    await partner.fill('.njw-form input','¿Qué vemos?')
+    await partner.press('.njw-form input','Enter')
+    await owner.getByText('¿Qué vemos?',{exact:true}).first().waitFor()
+    for(const p of [owner,partner])assert.equal(await p.evaluate(()=>videos),0)
+    await owner.evaluate(()=>watch.close())
+    await partner.waitForFunction(()=>!watch.active())
     // Stress a long invitation without making a real request. Deferring it
     // must not dismiss the later invitation from the connected test profile.
     for(const [width,height] of [[320,568],[568,320]]){
@@ -549,6 +579,8 @@ const run=async()=>{
     await a.evaluate(id=>watch.start('sofa',[id],sessionItem),moon.id)
     await accept(a)
     await join(b)
+    assert.equal(await a.evaluate(()=>videos),0)
+    await begin(b)
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Juntos'))
     await a.click('.njw-bar button:first-of-type')
     await a.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('En pausa'))
@@ -684,7 +716,7 @@ const run=async()=>{
     assert.equal(await b.evaluate(()=>testState.sharedProgress.length),1)
     await a.waitForFunction(()=>!watch.active())
     await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
-    await accept(a);await join(b);await join(c,2)
+    await accept(a);await join(b);await join(c,2);await begin(b,c)
     await c.waitForFunction(()=>document.querySelector('.njw-status')?.textContent.includes('Together'))
     if(mediaServer)await validatePlayback([a,b,c])
     await c.evaluate(()=>watch.show())

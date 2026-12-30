@@ -47,6 +47,7 @@ import Combine
             if ["duo","duoQuick","duoJoin","duoLink","duoAccept"].contains(action) {
                 if action=="duoJoin" {self.room.previewInvitation(value as? String)}
                 if action=="duoLink" {self.room.startDirected()}
+                if action=="duoAccept" && !self.room.hasHouseholdInvite {return}
                 if action == "duoQuick" {self.room.startTogether()}
                 if action == "duoAccept" {self.room.acceptHousehold()}
                 if self.room.phase == .idle {self.room.refreshHousehold?()}
@@ -141,6 +142,10 @@ struct PhoneTogether:View {
     @ObservedObject var chat:PhoneRoomChat
     let watching:Bool
     let minimize:()->Void
+    var closePanel:(()->Void)? = nil
+    private func closeView() {
+        if let closePanel {closePanel()} else {dismiss()}
+    }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var join=false
@@ -208,7 +213,7 @@ struct PhoneTogether:View {
                         Button(action:minimize) {Image(systemName:"chevron.down")}
                             .accessibilityLabel(NekoLanguage.isEnglish ? "Minimize chat":"Minimizar chat")
                             .accessibilityIdentifier("neko.room.minimize")
-                    } else {Button(NekoLanguage.text("Done")){dismiss()}}
+                    } else {Button(NekoLanguage.text("Done")){closeView()}}
                 }
                 if room.phase == .paired {
                     ToolbarItem(placement:.cancellationAction) {
@@ -217,7 +222,7 @@ struct PhoneTogether:View {
                 }
             }
             .confirmationDialog(NekoLanguage.text("Leave the room?"),isPresented:$confirmExit,titleVisibility:.visible) {
-                Button(NekoLanguage.text("Close room"),role:.destructive){room.leave();dismiss()}
+                Button(NekoLanguage.text("Close room"),role:.destructive){room.leave();closeView()}
             }
             .onChange(of:room.joinPreview,initial:true){_,value in
                 guard let value,room.phase == .idle else{return}
@@ -236,7 +241,7 @@ struct PhoneTogether:View {
                 if next == .idle {advanced=false;join=false;remote=false}
             }
             .onChange(of:room.active) {_,active in
-                if active && watching && chat.message.isEmpty && focused != .message && !confirmExit {minimize()}
+                if closePanel == nil && active && watching && chat.message.isEmpty && focused != .message && !confirmExit {minimize()}
             }
             .onChange(of:room.hasHouseholdInvite) {_,pending in
                 if pending && code.isEmpty && address.isEmpty {join=false;advanced=false}
@@ -424,6 +429,31 @@ struct PhoneTogether:View {
             Label(NekoLanguage.text("Encrypted chat"),systemImage:"lock.fill").font(.callout.weight(.medium)).foregroundStyle(.secondary)
         }
     }
+    @ViewBuilder private var linkActions:some View {
+        Text(room.sharingHint)
+            .font(.callout).foregroundStyle(.secondary)
+        ShareLink(item:room.roomLink) {
+            Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up")
+                .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,minHeight:40)
+        }.buttonStyle(PhoneInkAction())
+        HStack(spacing:12) {
+            Button {
+                guard let link=DuoInvitation.parse(room.invitation) else{return}
+                UIPasteboard.general.setItems([["public.utf8-plain-text":room.roomLink]],options:[
+                    .localOnly:true,.expirationDate:Date(timeIntervalSince1970:Double(link.expires))
+                ])
+                copied=true
+            } label:{
+                Label(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado") : NekoLanguage.text("Copy invitation"),
+                      systemImage:copied ? "checkmark" : "doc.on.doc")
+                    .font(.callout.bold()).fixedSize(horizontal:false,vertical:true)
+                    .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(copied ? Color.mint : Color.primary)
+            Divider().frame(height:26)
+            DuoRoomQR(link:room.roomLink).id(room.roomLink)
+        }
+    }
     private var invite:some View {
         VStack(alignment:.leading,spacing:16) {
             if room.invitation.isEmpty {
@@ -436,33 +466,18 @@ struct PhoneTogether:View {
                         Label(room.householdStatus,systemImage:"house.fill").foregroundStyle(Color.neko)
                             .font(.headline).fixedSize(horizontal:false,vertical:true)
                     } else {
-                        Text(NekoLanguage.text("Invite your partner")).font(.title2.bold())
+                        Text(room.waitingHeading).font(.title2.bold())
+                            .foregroundStyle(room.delivery == .sent ? Color.mint:Color.primary)
                             .fixedSize(horizontal:false,vertical:true)
                     }
                 }
                 if room.automatic {Text(room.launchHint).font(.callout)}
-                Text(room.sharingHint)
-                    .font(.callout).foregroundStyle(.secondary)
-                ShareLink(item:room.roomLink) {
-                    Label(NekoLanguage.text("Share invitation"),systemImage:"square.and.arrow.up")
-                        .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,minHeight:40)
-                }.buttonStyle(PhoneInkAction())
-                HStack(spacing:12) {
-                    Button {
-                        guard let link=DuoInvitation.parse(room.invitation) else{return}
-                        UIPasteboard.general.setItems([["public.utf8-plain-text":room.roomLink]],options:[
-                            .localOnly:true,.expirationDate:Date(timeIntervalSince1970:Double(link.expires))
-                        ])
-                        copied=true
-                    } label:{
-                        Label(copied ? (NekoLanguage.isEnglish ? "Link copied":"Enlace copiado") : NekoLanguage.text("Copy invitation"),
-                              systemImage:copied ? "checkmark" : "doc.on.doc")
-                            .font(.callout.bold()).fixedSize(horizontal:false,vertical:true)
-                            .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).foregroundStyle(copied ? Color.mint : Color.primary)
-                    Divider().frame(height:26)
-                    DuoRoomQR(link:room.roomLink).id(room.roomLink)
+                if room.delivery == .link {linkActions}
+                if room.automatic {
+                    Button(action:closeView) {
+                        Label(room.browseLabel,systemImage:"safari")
+                            .font(.headline).frame(maxWidth:.infinity,minHeight:44)
+                    }.accessibilityIdentifier("neko.room.browse")
                 }
                 Divider()
             }
@@ -507,15 +522,24 @@ struct PhoneTogether:View {
             } else if room.joining && room.automatic {
                 NekoLoading(NekoLanguage.isEnglish ? "Opening episode…" : "Abriendo episodio…")
             } else if room.canOpen {
-                action(NekoLanguage.text("Open on this iPhone"),"play.fill"){room.openOffer();dismiss()}
-            } else {Text(NekoLanguage.text("Open the same video on your iPhone to sync."))}
+                action(NekoLanguage.deviceText("Open on this iPhone"),"play.fill"){room.openOffer();closeView()}
+            } else {Text(NekoLanguage.deviceText("Open the same video on your iPhone to sync."))}
             if room.host {Button(NekoLanguage.text("Withdraw proposal")) {room.withdraw()}}
         } else if room.host {
             if let movie=room.current {
                 Text(verbatim:movie.displayTitle).font(.headline)
                 Text(movie.shareable ? NekoLanguage.text("The title and episode will be shared.") : NekoLanguage.text("The title stays private. Both of you must open the same file.")).font(.footnote)
                 action(NekoLanguage.text("Share and pause"),"person.2.fill"){room.propose()}
-            } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Open a video in Neko to share it here."))}
+            } else if room.automatic || room.continuing {
+                Text(room.continuing ? room.continuationHint : room.launchHint)
+                action(room.pickLabel,"film.stack"){
+                    closeView()
+                    room.pickTogether()
+                }.accessibilityIdentifier("neko.room.pick")
+            } else {
+                Text(NekoLanguage.text("Open a video in Neko to share it here."))
+                action(room.browseLabel,"safari",closeView)
+            }
             Button(NekoLanguage.text("Pass the turn to my partner")){room.passTurn()}
         } else {Text(room.continuing ? room.continuationHint : room.automatic ? room.launchHint : NekoLanguage.text("Your partner is choosing the video."))}
         Divider()

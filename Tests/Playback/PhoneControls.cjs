@@ -41,7 +41,8 @@ function install() {
   run({},optionsForPhone)
 }
 
-async function test(browser,width,height) {
+async function test(browser,width,height,tablet=false) {
+  const wide = tablet && width>=744 && height>=540
   const p = await browser.newPage({viewport:{width,height},hasTouch:true})
   try {
     const failures = []
@@ -49,9 +50,9 @@ async function test(browser,width,height) {
     p.setDefaultTimeout(2800)
     await p.route('**/*',r=>r.abort())
     await p.addInitScript({content:read('Resources/guard.js')})
-    const html = '<!doctype html><html class="still"><head><meta charset="utf-8"><style>'+css+
-      '</style></head><body class="watching"><div class="playerHost" id="host"></div><script>'+
-      source+';('+install.toString()+')()</script></body></html>'
+    const html = '<!doctype html><html class="still'+(wide?' pad-canvas':'')+'"><head><meta charset="utf-8"><style>'+css+
+      (tablet?read('iPhone/Web/tablet.css'):'')+'</style></head><body class="watching"><div class="playerHost" id="host"></div><script>'+
+      'globalThis.nekoTablet='+tablet+';'+source+';('+install.toString()+')()</script></body></html>'
     await p.setContent(html)
     await p.waitForSelector('.np-player[data-mode=media]')
     const tap = selector=>p.locator(selector).tap()
@@ -63,7 +64,10 @@ async function test(browser,width,height) {
     const links = p.locator('.np-mobile-links button')
     assert.equal(await links.count(),2)
     await p.evaluate(()=>media().play())
-    if(height > width){
+    if(wide){
+      assert.ok(await links.first().isVisible())
+      assert.ok(await links.last().isVisible())
+    }else if(height > width){
       assert.equal(await links.first().isVisible(),false)
       for(const state of ['duo-unread','neko-duo']){
         await p.evaluate(state=>document.body.classList.add(state),state)
@@ -74,7 +78,7 @@ async function test(browser,width,height) {
     }
     await p.evaluate(()=>media().pause())
     if(width>height){
-      assert.equal(await p.locator('.np-center .np-big').isVisible(),false)
+      assert.equal(await p.locator('.np-center .np-big').isVisible(),height>460)
       assert.ok(await p.locator('.np-controls .np-play').isVisible())
     }
     const sizes = await links.evaluateAll(actions=>actions.map(b=>{
@@ -82,7 +86,17 @@ async function test(browser,width,height) {
       return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&b.scrollWidth<=b.clientWidth+1
     }))
     assert.deepEqual(sizes,[true,true])
-    if(height > width) assert.deepEqual(await links.allInnerTexts(),['Ver juntos','Descargar'])
+    if(height > width && !wide) assert.deepEqual(await links.allInnerTexts(),['Ver juntos','Descargar'])
+    if(wide){
+      const accessible=await p.locator('.np-top button,.np-controls button').evaluateAll(nodes=>nodes
+        .filter(el=>el.offsetWidth && el.offsetHeight && getComputedStyle(el).visibility==='visible')
+        .every(button=>{
+          const r=button.getBoundingClientRect()
+          return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth &&
+            button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }))
+      assert.ok(accessible,'Unreachable tablet controls at '+width+'×'+height)
+    }
     await tap('.np-mobile-links .np-outside-duo')
     await tap('.np-mobile-links .np-save')
     assert.deepEqual(await p.evaluate(()=>shortcuts),['room','save'])
@@ -116,7 +130,7 @@ async function test(browser,width,height) {
     })
     await tap('.np-cast')
     assert.equal(await p.locator('.np-outputs').getAttribute('data-route'),'active')
-    assert.match(await p.textContent('.np-airplay small'),/iPhone/)
+    assert.match(await p.textContent('.np-airplay small'),tablet?/iPad/:/iPhone/)
     await tap('.np-outputs-more')
     assert.equal(await p.evaluate(()=>routes),1)
     await p.evaluate(()=>{
@@ -180,6 +194,8 @@ async function test(browser,width,height) {
 ;(async()=>{
   const browser = await webkit.launch({headless:true,executablePath:process.env.NEKO_WEBKIT})
   try {
-    for(const [width,height] of [[320,568],[375,667],[430,932],[667,375],[844,390]]) await test(browser,width,height)
+    for(const layout of [[320,568],[375,667],[430,932],[667,375],[844,390],
+      [744,1133,true],[1032,1376,true],[1194,834,true],[1376,1032,true],
+      [692,1376,true],[966,1032,true],[692,973,true],[966,534,true]]) await test(browser,...layout)
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

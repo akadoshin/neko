@@ -182,6 +182,29 @@ private struct Failure: Error, CustomStringConvertible {
         try await until("Leaving a waiting room removes the letter from the other screen") {
             !right.hasHouseholdInvite && guest.inviteID.isEmpty
         }
+        left.startTogether()
+        right.startTogether()
+        try await until("Simultaneous household invites converge into one room") {
+            left.phase == .paired && right.phase == .paired
+        }
+        try check(left.host != right.host && left.offer==nil && right.offer==nil &&
+                  left.automatic && right.automatic && guest.opened.count==1 && host.opened.isEmpty,
+                  "A merged room has a single host and opens no video")
+        left.input("reset")
+        try await until("The merged room can be closed from either side") { right.phase == .idle }
+        right.input("reset")
+        left.startTogether()
+        try await until("A fresh invite can still be dismissed after the merge") {right.hasHouseholdInvite}
+        guest.mailbox.dismiss(guest.inviteID)
+        right.startTogether()
+        same.room.startTogether()
+        try await until("A dismissed invite and another device of the sender never auto-pair") {
+            left.phase == .waiting && right.phase == .waiting && same.room.phase == .waiting &&
+            !right.householdStatus.isEmpty && !same.room.householdStatus.isEmpty
+        }
+        left.leave()
+        right.leave()
+        same.room.leave()
         let example = DuoInvitation.make(address:relay,remote:true)
         let brief = DuoInvitation(room:example.room,key:example.key,expires:Int(Date().timeIntervalSince1970)+3,
                                   address:relay,remote:true)

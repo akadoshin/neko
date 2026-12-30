@@ -373,3 +373,33 @@ body.mini :is(.njw-dock,.njw-invite) {display:none}
 @media (hover:hover) {
   .njw-dock.njw-idle:hover {opacity:1!important;transition-duration:.16s}
 }
+
+/* The shared lobby has a conversation but no playback transport. */
+.njw-dock [hidden]{display:none!important}
+.njw-waiting .njw-heading{display:block}
+.njw-lobby{flex:none;padding:12px 4px;border-top:1px solid #fff2}
+.njw-lobby-text{font-size:15px;line-height:1.38;margin:0;color:var(--njw-cream);text-wrap:pretty}
+.njw-lobby-actions{display:flex;align-items:center;gap:9px}
+.njw-lobby-actions:has(button:not([hidden])){margin-top:12px}
+.njw-lobby-actions .njw-begin{
+  flex:1;min-height:46px;padding:9px 14px;background:var(--njw-hot);color:var(--njw-ink);
+  font-weight:760;font-size:1rem;border-radius:7px 7px 16px 7px
+}
+.njw-lobby-actions .njw-begin:enabled:hover{background:var(--peach)}
+.njw-lobby-actions .njw-begin:disabled{opacity:.55}
+.njw-lobby-actions .njw-repick{background:#fff1;min-width:46px;min-height:46px}
+.njw-waiting .njw-actions{display:flex;justify-content:flex-end;padding:0;gap:0}
+.njw-waiting .njw-actions .njw-more{flex-direction:row;height:auto;gap:6px;min-height:42px}
+.njw-waiting .njw-actions .njw-more:after{font-size:14px}
+.njw-waiting .njw-body{overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:750px){
+  .njw-dock.njw-wide.njw-waiting:not(.njw-companion){
+    top:auto;height:min(600px,calc(100dvh - var(--sat,0px) - var(--njw-keyboard,0px) - 6px));
+    padding-top:12px;border-radius:18px 18px 0 0;box-shadow:0 -12px 44px #0007
+  }
+}
+@media(max-height:470px){
+  .njw-waiting .njw-lobby{padding-block:6px}
+  .njw-waiting .njw-heading{display:none}
+}
+.njw-waiting.njw-typing .njw-lobby{display:none}
