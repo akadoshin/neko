@@ -72,7 +72,8 @@ async function exercise(){
     await delivered(true)
     console.log('Delivered a test notification through the push service')
     await page.close()
-    assert(!browser.pages().some(p=>p.url().startsWith(site)))
+    const origin=new URL(site).origin
+    assert(!browser.pages().some(p=>new URL(p.url()).origin===origin))
     const {state}=await owner('watch.start',{lobby:true,mode:'group',peers:[me.id],seconds:0,item:null,countdown:true})
     assert(state.lobby)
     await delivered(false)
