@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Neko Duo">
+  <meta name="theme-color" content="#15131d">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Avisos de sala · Neko</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
+  <link rel="apple-touch-icon" href="/alerts/icon-192.png">
+  <link rel="manifest" href="/alerts/app.webmanifest">
+  <link rel="stylesheet" href="/alerts/alerts.css">
+  <script defer src="/alerts/alerts.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/"><img src="/assets/lockup.svg" width="117" height="36" alt="Neko"></a>
+    <button id="language" type="button" lang="en">English</button>
+  </header>
+  <main>
+    <div class="scene" aria-hidden="true">
+      <div class="burst"></div>
+      <img src="/assets/duo.svg" width="256" height="168" alt="">
+      <svg viewBox="0 0 400 300"><path d="M51 73 19 59 24 49 54 69ZM66 55 40 19 54 12 71 52ZM82 47 77 23 87 24 87 47ZM343 64 377 44 383 58 345 69ZM328 52 348 13 363 21 333 55Z"/><path class="glint" d="M26 160Q30 184 53 187Q31 190 26 215Q21 191 0 187Q21 183 26 160ZM353 211Q357 225 370 228Q356 230 353 246Q350 230 335 228Q349 226 353 211Z"/></svg>
+    </div>
+    <section aria-labelledby="title">
+      <h1 id="title" data-en="Room alerts">Avisos de sala</h1>
+      <p id="intro" data-en="Get an alert when a friend invites you to watch, even when Neko is closed.">Recibe un aviso cuando te inviten a ver algo, incluso con Neko cerrado.</p>
+      <div id="open" hidden>
+        <p data-en="Check Activity in Neko to see who invited you. Choose whether to join there.">Abre Actividad en Neko para ver quién te invitó y decidir si te unes.</p>
+        <a class="primary" href="neko-pocket://activity"><span data-en="Open invitations">Abrir invitaciones</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <button id="manage" type="button" data-en="Manage alerts">Gestionar avisos</button>
+      </div>
+      <div id="install" hidden>
+        <h2 data-en="Add Neko Duo to your Home Screen">Añade Neko Duo a la pantalla de inicio</h2>
+        <ol>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H4v13h16V9h-4M12 2v13M7 7l5-5 5 5"/></svg><span data-en="In Safari, tap Share. You may find it under More (…).">En Safari toca Compartir. Puede estar en Más (…).</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10m-5-5v10"/></svg><span data-en="Choose Add to Home Screen. Keep Open as Web App on if shown, then tap Add.">Elige Añadir a pantalla de inicio. Si aparece Abrir como app web, déjalo activo y pulsa Añadir.</span></li>
+          <li><img src="/alerts/icon-192.png" width="28" height="28" alt=""><span data-en="Open Neko Duo from its new icon to link your profile.">Abre Neko Duo desde el nuevo icono para vincular tu perfil.</span></li>
+        </ol>
+      </div>
+      <form id="pair" hidden>
+        <label for="code" data-en="Profile code">Código del perfil</label>
+        <p id="guide" data-en="In Neko, go to Friends → Activity → Room alerts. Create a code and paste it here.">En Neko ve a Amigos → Actividad → Avisos de sala. Crea un código y pégalo aquí.</p>
+        <input id="code" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required maxlength="26" placeholder="XXXX XXXX XXXX" aria-describedby="guide status">
+        <button type="submit" class="primary" id="enable"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c4-6 0-14 9-14s5 8 9 14ZM10 21q2 2 4 0M12 2v2"/></svg><span data-en="Enable alerts">Activar avisos</span></button>
+      </form>
+      <div id="linked" hidden>
+        <h2 data-en="Alerts are on for this device">Avisos activos en este dispositivo</h2>
+        <p id="expiry"></p>
+        <button type="button" class="primary" id="test" data-en="Send a test alert">Enviar un aviso de prueba</button>
+      </div>
+      <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <noscript>Activa JavaScript para vincular tu perfil. Enable JavaScript to link your profile.</noscript>
+      <button type="button" id="retry" hidden data-en="Try again">Reintentar</button>
+      <button type="button" id="disable" hidden data-en="Turn off alerts here">Desactivar avisos aquí</button>
+      <p id="privacy" data-en="Alerts never show names, titles or room codes. Only link devices you trust.">Los avisos ocultan nombres, títulos y códigos de sala. Vincula solo dispositivos de confianza.</p>
+    </section>
+  </main>
+</body>
+</html>

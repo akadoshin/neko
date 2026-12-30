@@ -320,7 +320,13 @@ extension ExploreModel: CatalogPlanner {}
     var together:TogetherTransport?
     var remoteChange:(()->Void)?
     weak var handset:Handset?
-    var socialKeys:DuoCredentials? {didSet{remoteChange?()}}
+    var socialKeys:DuoCredentials? {
+        didSet {
+            if oldValue?.address != socialKeys?.address {alertCode=nil}
+            remoteChange?()
+        }
+    }
+    private var alertCode:(value:String, address:String, expires:Date)?
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {
@@ -443,7 +449,9 @@ extension ExploreModel: CatalogPlanner {}
         // A link only fills a form. It never sends a request or joins a room.
         let value=url.absoluteString
         guard value.utf8.count<=1800,let code=value.split(separator:"/").last else{return false}
-        if value.range(of:"^neko-pocket://friend/([A-Fa-f0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil ||
+        if value=="neko-pocket://activity" {
+            pendingLink=("roomActivity","")
+        } else if value.range(of:"^neko-pocket://friend/([A-Fa-f0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil ||
             value.range(of:"^https://neko[.]akadoshingames[.]co/friend/[A-Fa-f0-9]{32}/?([?]lang=(es|en))?$",options:.regularExpression) != nil {
             pendingLink=("friendCode",url.lastPathComponent.uppercased())
         } else if value.range(of:"^neko-pocket://pair/[0-9A-HJKMNP-TV-Z]{8}$",options:.regularExpression) != nil {
@@ -601,6 +609,34 @@ extension ExploreModel: CatalogPlanner {}
             let choice=RemotePick(title:title,slug:slug,source:source)
             return ["ok":await handset.enqueue(choice)]
         }
+        if input["action"] as? String=="roomAlerts" {
+            guard let current=socialKeys?.address,let method=input["method"] as? String else{return ["ok":false]}
+            if method=="open",let url=URL(string:"https://neko.akadoshingames.co/alerts/") {
+                #if os(macOS)
+                return ["ok":NSWorkspace.shared.open(url)]
+                #else
+                return ["ok":await UIApplication.shared.open(url)]
+                #endif
+            }
+            // Only a current, server-issued code can enter the clipboard.
+            guard method=="copy",let issued=alertCode,current==issued.address,issued.expires>Date(),
+                  input["code"] as? String==issued.value else{return ["ok":false]}
+            #if os(macOS)
+            let board=NSPasteboard.general
+            board.clearContents()
+            board.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+            guard board.setString(issued.value,forType:.string) else{return ["ok":false]}
+            let revision=board.changeCount,delay=issued.expires.timeIntervalSinceNow
+            Task { @MainActor in
+                try? await Task.sleep(for:.seconds(max(0,delay)))
+                if board.changeCount==revision {board.clearContents()}
+            }
+            #else
+            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier:issued.value]],
+                 options:[.localOnly:true,.expirationDate:issued.expires])
+            #endif
+            return ["ok":true]
+        }
         if input["action"] as? String=="friendOutput" {
             // Never let a web message copy arbitrary text or present an arbitrary URL.
             // A successful share request grants one short-lived, account-bound action.
@@ -622,9 +658,17 @@ extension ExploreModel: CatalogPlanner {}
                 return ["ok":false,"error":account.locked(profile:profiles.id) ? "locked" : "missing"]
             }
             if op=="friendLink" || op=="rotate" {friendOutput=nil}
+            if op=="pushPair" || op=="pushRevoke" {alertCode=nil}
             let response=await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
                 guard let self else{return false}
                 return self.ready && self.accepts(input) && self.socialKeys?.address==keys.address
+            }
+            if op=="pushPair",ready,accepts(input),socialKeys?.address==keys.address,
+               response["ok"] as? Bool==true,let value=response["code"] as? String,
+               value.utf8.count==12,value.range(of:"^[A-Z0-9]{12}$",options:.regularExpression) != nil,
+               let milliseconds=(response["expiresAt"] as? NSNumber)?.doubleValue,milliseconds.isFinite {
+                let expires=Date(timeIntervalSince1970:milliseconds/1000)
+                alertCode=(value,keys.address,min(expires,Date().addingTimeInterval(600)))
             }
             if op=="friendLink",ready,accepts(input),socialKeys?.address==keys.address,
                response["ok"] as? Bool==true,let handle=response["handle"] as? String,
@@ -709,6 +753,7 @@ extension ExploreModel: CatalogPlanner {}
         didSet {
             #if !CHECKS
             friendOutput=nil
+            alertCode=nil
             #endif
             #if !CHECKS || ACCOUNT_CHECKS
             account.reset()

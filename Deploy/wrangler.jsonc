@@ -12,6 +12,6 @@
     "directory": "../dist/public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/friend", "/friend/*", "/apoyo.json", "/assets/mac/es.mp4", "/assets/mac/en.mp4"]
+    "run_worker_first": ["/alerts", "/alerts/*", "/v1/push", "/friend", "/friend/*", "/apoyo.json", "/assets/mac/es.mp4", "/assets/mac/en.mp4"]
   }
 }

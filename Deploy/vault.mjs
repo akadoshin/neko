@@ -38,9 +38,9 @@ export class ProfileVault extends DurableObject{
     db.put('socialHandle',id)
     return id
   }
-  invitation(action,data){
+  invitation(action,data,sender){
     if(!this.exists())return {status:401,error:'unauthorized'}
-    return this.invites.change(action,data)
+    return this.invites.change(action,data,sender)
   }
   fetch(request){
     if(!this.exists())return json({error:'unauthorized'},401)

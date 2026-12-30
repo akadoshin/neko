@@ -251,6 +251,11 @@ async function checkUnlinkedFriends(){
     [q('#nsx-add')?.value,!!socialButton('Conectar y continuar'),messages.slice(start).some(r=>r.action.startsWith('duo'))],
     ['ACD3F-59KWP',true,false])
   socialButton('Cerrar')?.click()
+  await nekoDuo({kind:'roomActivity'})
+  check('An alert link opens activity without joining, sharing or enabling notifications',
+    [q('.nsx-social')?.dataset.page,!!socialButton('Conectar mi perfil'),messages.slice(start).some(r=>r.action.startsWith('duo'))],
+    ['inbox',true,false])
+  socialButton('Cerrar')?.click()
 }
 
 async function checkDuoPlayer(control){

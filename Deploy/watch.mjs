@@ -433,6 +433,7 @@ function start(ctx,q,p){
   save(ctx,q,r);bump(ctx,r)
   ctx.note?.(r.mode==='sofa'?'watchSofa':'watchGroup')
   ctx.note?.('watchInvite',p.peers.length)
+  ctx.announce?.(p.peers)
   return ok({state:view(ctx,r,r.members[0])})
 }
 export function watch(ctx,p){

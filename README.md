@@ -99,6 +99,16 @@ Use **Share with** to select specific contacts. When playback is paused, private
 
 You can invite a friend before choosing an episode. With Neko open, an invitation stays visible until you respond, set it aside or it expires. Find it again in **Friends → Activity**. If you both send compatible invitations to each other at the same time, Neko keeps one room with the original host. An invitation to a larger group still needs a separate decision.
 
+### Room alerts with Neko closed
+
+1. On an account-linked profile, open **Friends → Activity → Room alerts** and choose **Create code**. Copy the single-use code. It expires in ten minutes.
+2. On Mac open [Neko Duo](https://neko.akadoshingames.co/alerts/) in Safari on macOS Ventura or newer, or in a supported desktop browser. On iPhone with iOS 16.4 or later, open the same link in Safari, tap **Share → Add to Home Screen**, then launch **Neko Duo** from its icon.
+3. Paste the code, enable alerts and allow notifications when prompted. Send a test. Repeat on each device you want to notify.
+
+The alert opens a link to review activity. Joining and playback always require a separate decision. Delivery depends on browser support, connectivity and system notification settings, including Focus. The browser can be linked to one profile at a time. Remove just this device in Neko Duo, or disable all alerts for the profile in Neko.
+
+### In the room
+
 In a private room, chat, pick a title or pass the choice to your partner. If a title was already selected, playback waits for the other person and the shared countdown. In a group or a one-screen room, the host can choose a title or select **Start together** once someone has joined. Each participant controls progress saving independently.
 
 On a friend’s episode, choose **Ask to join**. The host reviews your request in **Activity**. Once invited, select **Join** and choose whether to save your progress.

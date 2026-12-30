@@ -91,7 +91,9 @@ async function page(browser,who,en,width){
       return panel
     }
     globalThis.friendActions=[]
-    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body,method,handle})=>{
+    globalThis.alertOutputs=[]
+    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body,method,handle,code})=>{
+      if(action==='roomAlerts'){alertOutputs.push({method,code});return {ok:true}}
       if(action==='friendOutput'){
         friendActions.push({method,handle})
         return {ok:method==='share'}
@@ -348,6 +350,57 @@ async function directNotice(sender,recipient,screen){
   assert.equal(await screen.evaluate(()=>globalThis.rings),rings+2)
   assert.equal(await screen.evaluate(()=>globalThis.launchAt),undefined)
 }
+async function roomAlerts(p,person,en){
+  const label=(es,english)=>en?english:es
+  await p.evaluate(phone=>{globalThis.nekoPhone=phone;together.roomActivity()},en)
+  const initial=await call(person,{op:'pushStatus'})
+  assert.equal(initial.enabled,true,'Use a loopback Worker with a disposable Web Push key')
+  assert.equal(initial.pending,false)
+  await click(p,label('Avisos de sala','Room alerts'))
+  const create=label('Crear código','Create code')
+  await button(p,create).waitFor()
+  await screenshot(p,en?'phone-alerts':'mac-alerts')
+  await click(p,create)
+  await p.locator('.nsx-alert-code').waitFor()
+  assert.equal((await call(person,{op:'pushStatus'})).pending,true)
+  for(const [width,height] of en?[[320,568],[844,390],[390,800]]:[[1080,800]]){
+    await p.setViewportSize({width,height})
+    assert(await p.evaluate(()=>[...document.querySelectorAll('.nsx-scroll,.nsx-social,.nsx-alert-pass')]
+      .every(n=>n.scrollWidth<=n.clientWidth+1)))
+  }
+  const value=await p.locator('.nsx-alert-code').innerText()
+  assert(/^[A-Z0-9]{4}( [A-Z0-9]{4}){2}$/.test(value),'Code must have three readable groups')
+  await click(p,label('Copiar código','Copy code'))
+  await click(p,label('Abrir avisos','Open alerts'))
+  const bridge=await p.evaluate(()=>alertOutputs)
+  assert(bridge.length===2&&bridge[0].method==='copy'&&bridge[0].code===value.replaceAll(' ','')&&
+    bridge[1].method==='open'&&!bridge[1].code,'The browser action must never receive a code or an arbitrary URL')
+  const disable=label('Desactivar en todos los dispositivos','Turn off on all devices')
+  await click(p,disable)
+  await click(p,label('Cancelar','Cancel'))
+  assert.equal((await call(person,{op:'pushStatus'})).pending,true)
+  await click(p,disable)
+  await click(p,label('Desactivar todos','Turn off all'))
+  await button(p,create).waitFor()
+  assert.equal((await call(person,{op:'pushStatus'})).pending,false)
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await click(p,create)
+  await p.locator('.nsx-alert-code').waitFor()
+  await p.evaluate(()=>{social.close();together.roomActivity()})
+  await click(p,label('Avisos de sala','Room alerts'))
+  await button(p,disable).waitFor()
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await call(person,{op:'pushRevoke'})
+  await click(p,label('Actualizar','Refresh'))
+  await button(p,disable).waitFor({state:'detached'})
+  await button(p,create).waitFor()
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await p.evaluate(()=>{social.close();setLink(false);together.roomActivity()})
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await p.evaluate(()=>setLink(true))
+  await button(p,label('Avisos de sala','Room alerts')).waitFor()
+  assert.equal(await p.evaluate(()=>together.active()),false)
+}
 async function run(){
   const tokens=[nonce(),nonce()]
   const browser=await (process.env.NEKO_CHROME?chromium.launch({channel:'chrome'}):webkit.launch({executablePath:process.env.NEKO_WEBKIT}))
@@ -358,6 +411,13 @@ async function run(){
     const mac=await page(browser,a,false,1080)
     const guest=await page(browser,b,true,375)
     const mobile=await page(browser,c,true,390)
+    if(process.env.NEKO_TEST_ALERTS==='1'){
+      await roomAlerts(mac,a,false)
+      await roomAlerts(mobile,c,true)
+      assert.deepEqual(errors,[])
+      console.log('Passed profile-scoped alert activation and revocation, cold launch and responsive layouts')
+      return
+    }
     await current(mac)
     assert.equal(await mac.locator('.nsx-entry .nsx-person').count(),1)
     assert.equal(await mobile.locator('.nsx-entry .nsx-person').count(),0)

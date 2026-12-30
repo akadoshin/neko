@@ -5016,6 +5016,7 @@
       return
     }
     if(kind==='friendCode'){globalThis.nekoTogether?.friendCode(event.code);return}
+    if(kind==='roomActivity'){globalThis.nekoTogether?.roomActivity();return}
     if(kind==='peer'||kind==='pick'){globalThis.nekoTogether?.room(event);return}
     if(kind==='invite'){householdNotice(event);return}
     if(kind==='room'){

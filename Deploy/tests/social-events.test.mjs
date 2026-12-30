@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {registerHooks} from 'node:module'
 import {randomBytes} from 'node:crypto'
+import {push} from '../push.mjs'
 import {validBatch} from '../ops-events.mjs'
 
 // Use the production actors and event adapter with in-memory SQLite and KV.
@@ -49,7 +50,7 @@ function fixture(t){
     }
     assert.deepEqual(counts,expected)
   }
-  return {ctx,env,check,db}
+  return {ctx,env,check,db,drain:()=>Promise.all(pending.splice(0))}
 }
 
 test('Friend and invitation counters follow committed transitions, deduplicate retries and expire in batches',async t=>{
@@ -382,4 +383,110 @@ test('A selected audience is a bounded, volatile set, never an implied public br
   await pulse({seq:3,status:'available',audience:[sibling.id]})
   assert.deepEqual((await read()).people,[])
   assert.equal((await read('Sibling')).people[0].status,'available')
+})
+
+async function pushFixture(t){
+  const {ctx,env,db,drain}=fixture(t)
+  const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+  env.NEKO_PUSH_PRIVATE_KEY=JSON.stringify(await crypto.subtle.exportKey('jwk',keys.privateKey))
+  const dir=new SocialDirectory(ctx,env)
+  env.SOCIAL_DIRECTORY={getByName:()=>dir}
+  env.SOCIAL_CALL=env.SOCIAL_LINK={limit:()=>({success:true})}
+  const call=(name,op,fields={})=>dir.dispatch('house',name,{name,avatar:1,op,
+    publicKey:Buffer.alloc(32,name==='A'?1:2).toString('base64'),...fields})
+  const a=(await call('A','state')).me,b=(await call('B','state')).me
+  const browser=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
+  const p256dh=Buffer.from(await crypto.subtle.exportKey('raw',browser.publicKey)).toString('base64url')
+  const subscription={endpoint:'https://web.push.apple.com/'+randomBytes(32).toString('base64url'),
+    keys:{p256dh,auth:randomBytes(16).toString('base64url')}}
+  const send=async body=>(await push(new Request('https://api.example/v1/push',body?
+    {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}),env,'local')).json()
+  const pair=async name=>send({op:'subscribe',code:(await call(name,'pushPair')).code,subscription})
+  return {dir,keys,subscription,call,pair,a,b,send,db,env,drain}
+}
+
+test('Pairing grants are single use, profile scoped and revocable on both devices',async t=>{
+  const {dir,env,db,call,subscription,send,pair}=await pushFixture(t)
+  assert.deepEqual(Object.keys(await send()).sort(),['ok','publicKey'])
+  const old=await call('B','pushPair')
+  const {code}=await call('B','pushPair')
+  const body={op:'subscribe',code,subscription}
+  assert.equal((await send({...body,code:old.code})).error,'expired')
+  for(const endpoint of ['http://localhost/','https://web.push.apple.com@evil.test/'+code,
+    'https://push.apple.com.evil.test/'+code,'https://fcm.googleapis.com/other/'+code])
+    assert.equal((await send({...body,subscription:{...subscription,endpoint}})).error,'invalid_subscription')
+  assert.equal((await call('B','pushStatus')).pending,true)
+  const attempts=await Promise.all([send(body),send(body)])
+  assert.equal(attempts.filter(r=>r.ok).length,1)
+  const {token}=attempts.find(r=>r.ok)
+  assert.equal((await send({op:'status',token})).active,true)
+  assert.equal((await call('B','pushStatus')).pending,false)
+  assert.equal((await call('B','pushStatus')).count,1)
+  assert.equal((await call('A','pushStatus')).count,0)
+  const next=await call('B','pushPair')
+  await call('B','pushRevoke')
+  assert.equal((await send({op:'status',token})).active,false)
+  assert.equal((await send({...body,code:next.code})).error,'expired')
+  const second=await pair('A')
+  assert.ok((await send({op:'unsubscribe',token:second.token})).ok)
+  assert.equal((await call('A','pushStatus')).count,0)
+  await pair('A')
+  db.exec('UPDATE push_screens SET expires=0')
+  await dir.alarm()
+  assert.equal(db.prepare('SELECT count(*) n FROM push_screens').get().n,0)
+  delete env.NEKO_PUSH_PRIVATE_KEY
+  assert.equal((await call('A','pushStatus')).enabled,false)
+  assert.equal((await call('A','pushPair')).error,'unavailable')
+})
+
+test('Real VAPID signing, delivery cooldown, household scope, mute and dead subscription handling',async t=>{
+  const {dir,db,call,subscription,send,pair,a,b,drain,keys}=await pushFixture(t)
+  let status=201
+  const out=[]
+  t.mock.method(globalThis,'fetch',async(endpoint,options)=>{
+    out.push({endpoint,...options,headers:new Headers(options.headers)})
+    return new Response(null,{status})
+  })
+  const {token}=await pair('B')
+  assert.ok((await send({op:'test',token})).ok)
+  assert.equal((await send({op:'test',token})).error,'rate_limited')
+  const [{endpoint,headers,redirect}]=out
+  assert.equal(endpoint,subscription.endpoint)
+  assert.equal(redirect,'manual')
+  assert.equal(headers.get('content-encoding'),'aes128gcm')
+  assert.equal(headers.get('topic'),'neko-test')
+  const [h,p,sig]=headers.get('authorization').match(/^vapid t=([^,]+)/)[1].split('.')
+  assert.equal(JSON.parse(Buffer.from(p,'base64url')).aud,'https://web.push.apple.com')
+  assert.ok(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},keys.publicKey,
+    Buffer.from(sig,'base64url'),Buffer.from(h+'.'+p)))
+  const invite=()=>call('A','invite',{peer:b.id,box:'A'.repeat(40)})
+  assert.ok((await invite()).ok)
+  await drain()
+  assert.equal(out.at(-1).headers.get('topic'),'neko-invite')
+  dir.pushHousehold('house','A')
+  await drain()
+  assert.equal(out.length,2)
+  const reset=()=>db.exec('UPDATE push_screens SET lastInvite=0')
+  reset()
+  await invite()
+  dir.pushHousehold('other','A')
+  dir.pushHousehold('house','unknown')
+  dir.pushHousehold('house','B')
+  await drain()
+  assert.equal(out.length,2)
+  await call('A','watch.start',{device:crypto.randomUUID(),peers:[b.id],mode:'sofa',seconds:5,
+    item:{slug:'night',source:'jk',number:'3',title:'Night'}})
+  await drain()
+  assert.equal(out.length,3)
+  reset()
+  await call('B','mute',{peer:a.id,value:true})
+  dir.pushHousehold('house','A')
+  await drain()
+  assert.equal(out.length,3)
+  await call('B','mute',{peer:a.id,value:false})
+  status=410
+  dir.pushHousehold('house','A')
+  await drain()
+  assert.equal(out.length,4)
+  assert.equal((await call('B','pushStatus')).count,0)
 })

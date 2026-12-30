@@ -172,7 +172,7 @@
       // Returning to the picker still requires an explicit recipient choice.
       const owner=api.profile(),tab=frame?.tab
       const item=source&&safe(source)?metadata(source,true):null
-      const returnTo=tab==='lists'||tab==='people'&&item?()=>{
+      const returnTo=tab==='inbox'||tab==='lists'||tab==='people'&&item?()=>{
         if(api.profile()===owner&&api.isLinked()&&!api.isLocked?.())open(item,{tab})
       }:undefined
       close()
@@ -186,7 +186,8 @@
     let data=inactive(),loaded=false,root=null,scroller=null,status=null,homeNode=null,banner=null,seen=''
     let scope=0,view=0,profile='',pollTimer,stack=[],frame=null,call=null,expiryTimer
     const silenced=new Set(),announced=new Set()
-    let waiting=false,fault='',queue=Promise.resolve(),started=false,source=null
+    let waiting=false,fault='',queue=Promise.resolve(),started=false,source=null,alertTimer
+    const alertTitle=tr('Avisos de sala','Room alerts')
     const lists=new Map(),plans=new Map()
     const contact=id=>data.contacts.find(x=>x.id===id)
     const marker=id=>[contact(id)?.marker,...list(data.watch?.markers).filter(x=>x.peer===id)]
@@ -263,6 +264,7 @@
       const id=scope
       clearTimeout(pollTimer)
       if(api.isLocked?.()){
+        if(frame?.tab==='alerts'){clearTimeout(alertTimer);frame={tab:'alerts'};view++}
         live?.reset()
         clearCall()
         refreshBadge();renderHome()
@@ -301,6 +303,8 @@
           frame={tab:'people'};stack=[];paint()
         }else if(['visibility','audience'].includes(frame.tab)&&!live?.supported()){
           frame={tab:'people'};stack=[];paint()
+        }else if(frame.tab==='alerts'){
+          if(!document.hidden&&(!frame.checkedAt||Date.now()-frame.checkedAt>(frame.code?8000:60000)))await updateAlerts()
         }else if(!previous||['people','rooms','lists','inbox'].includes(frame.tab)){
           if(!response.unchanged||previousFault!==fault||newActivity&&frame.tab!=='lists')paint(true)
         }else if(frame.tab==='pair'&&newActivity&&response.unchanged){
@@ -329,9 +333,13 @@
       started=true;profile=api.profile()
       document.addEventListener('visibilitychange',()=>{
         if(document.hidden){clearTimeout(pollTimer);live?.activityChanged();banner?.remove();clearCall()}
-        else refresh()
+        else{
+          if(frame?.tab==='alerts')frame.checkedAt=0
+          refresh()
+        }
       })
-      window.addEventListener('neko-usage-foreground',()=>{
+      window.addEventListener('neko-usage-foreground',event=>{
+        if(event.detail&&frame?.tab==='alerts')frame.checkedAt=0
         if(live?.supported())live.activityChanged()
         if(!document.hidden&&api.isLinked()&&!api.isLocked?.())refresh(false)
       })
@@ -341,9 +349,11 @@
     }
     function changed(){
       // A URL can arrive before the native account has finished restoring.
-      // Keep that one form through initial linking, never across profiles.
-      const incoming=profile===api.profile()&&api.isLinked()&&frame?.tab==='code'&&frame.prefill?
-        {tab:'code',prefill:frame.prefill,review:frame.review}:null
+      // Preserve a link through initial account restoration, never across profiles.
+      const restore=profile===api.profile()&&api.isLinked()
+      const incoming=restore&&frame?.tab==='code'&&frame.prefill?
+        {tab:'code',prefill:frame.prefill,review:frame.review}:
+        restore&&frame?.tab==='inbox'&&frame.fromAlert?{tab:'inbox',fromAlert:true}:null
       scope++
       plans.clear()
       clearCall();silenced.clear();announced.clear()
@@ -404,6 +414,7 @@
       if(!root)return false
       view++
       const old=root
+      clearTimeout(alertTimer)
       frame?.controller?.destroy()
       root=null;frame=null;stack=[];source=null
       lists.clear()
@@ -428,6 +439,7 @@
       if(!active())return false
       if(frame.controller?.back())return true
       if(!stack.length)return close()
+      clearTimeout(alertTimer)
       frame.controller?.destroy()
       frame=stack.pop();view++
       paint(false,frame.returnPoint)
@@ -793,7 +805,7 @@
       const {tab,peer}=frame,p=contact(peer)
       const sections={people:tr('Amigos','Friends'),lists:tr('Listas','Lists'),rooms:tr('Ver juntos','Watch together'),inbox:tr('Actividad','Activity')}
       const title={...sections,
-        visibility:tr('Mi estado','My status'),
+        alerts:alertTitle,visibility:tr('Mi estado','My status'),
         audience:tr('Compartir con','Share with'),
         code:tr('Añadir amigo','Add a friend'),identity:tr('Mi ID de amigo','My friend ID'),rotate:tr('Cambiar mi ID','Change my ID'),
         pair:p&&friendName(p),settings:tr('Opciones de amistad','Friend settings'),
@@ -811,7 +823,7 @@
         tabs.setAttribute('role','group')
         tabs.setAttribute('aria-label',tr('Amigos, listas y salas','Friends, lists and rooms'))
         for(const [id,label] of Object.entries(sections)){
-          if(id==='inbox'&&!api.isLinked())continue
+          if(id==='inbox'&&!api.isLinked()&&tab!=='inbox')continue
           const b=press(button(label,'',()=>{
             if(id==='rooms'&&resumeRoom())return
             if(tab===id){refresh();return}
@@ -864,7 +876,14 @@
         case 'rooms':rooms();break
         case 'identity':identity();break
         case 'rotate':rotate();break
-        case 'inbox':inbox();break
+        case 'inbox':
+          if(!api.isLinked())linkedMessage()
+          else{
+            inbox()
+            scroller.prepend(actionRow(alertTitle,'ringing',()=>go({tab:'alerts'})))
+          }
+          break
+        case 'alerts':alerts();break
         case 'code':codes();break
         case 'pair':pair(p);break
         case 'review':reviewSave(p);break
@@ -1439,6 +1458,119 @@
         scroller.append(div('own',div('line',heading(tr('Mi ID de amigo','My friend ID')),share),profileID(),desc(previewNote)))
       }
       if(current.review)review()
+    }
+    async function updateAlerts(op='pushStatus'){
+      if(frame?.tab!=='alerts'||!api.isLinked()||api.isLocked?.()||frame.busy)return
+      const page=view,state=frame
+      state.busy=op
+      if(op!=='pushStatus'){message('');paint(true)}
+      const result=await request({op})
+      if(!result||page!==view||state!==frame||api.isLocked?.())return
+      state.busy=null
+      state.checkedAt=Date.now()
+      if(!result.ok){
+        state.error=result.error==='unavailable'?tr('Los avisos no están disponibles ahora.','Room alerts are unavailable right now.'):errorText(result)
+        paint(true)
+        return
+      }
+      const {code,expiresAt,count}=result
+      const previous=state.count,changed=state.error||state.enabled!==result.enabled||state.pending!==result.pending||previous!==count
+      state.error=''
+      if(Number.isInteger(count)&&count>=0)state.count=count
+      if(typeof result.enabled==='boolean')state.enabled=result.enabled
+      if(typeof result.pending==='boolean')state.pending=result.pending
+      if(!state.pending&&!state.count)state.confirm=false
+      if(op==='pushPair'){
+        if(!/^[A-Z0-9]{12}$/.test(code)||!Number.isSafeInteger(expiresAt)||expiresAt<=Date.now()){
+          state.error=tr('No se recibió un código válido.','No valid code was received.')
+        }else{
+          state.code=code
+          state.pending=true
+          state.expiresAt=expiresAt
+          clearTimeout(alertTimer)
+          alertTimer=setTimeout(()=>{
+            if(page!==view||frame?.tab!=='alerts')return
+            delete frame.code
+            frame.pending=false
+            frame.confirm=false
+            paint(true)
+            message(tr('El código venció. Puedes crear otro.','The code expired. You can create another.'))
+          },Math.min(expiresAt-Date.now(),600000))
+        }
+      }else if(op==='pushRevoke'||state.code&&result.pending===false){
+        clearTimeout(alertTimer)
+        delete state.code
+        state.confirm=false
+        paint(true)
+        if(op==='pushRevoke')message(tr('Avisos desactivados en todos los dispositivos.','Alerts turned off on all devices.'))
+        else if(count>previous)message(tr('Dispositivo conectado.','Device connected.'))
+        return
+      }
+      if(changed||op!=='pushStatus')paint(true)
+    }
+    function alerts(){
+      const state=frame,phone=!!globalThis.nekoPhone
+      const current=()=>active()&&state===frame&&api.isLinked()&&!api.isLocked?.()&&profile===api.profile()
+      scroller.append(div('intro',illustration(null,'duoHug'),
+        info(tr('Invitaciones para ','Invitations for ')+api.profileName(),
+          tr('Recibe un aviso aunque Neko esté cerrado. Los avisos no incluyen nombres ni títulos.',
+             'Get notified even when Neko is closed. Alerts never show names or titles.'))))
+      if(state.error)scroller.append(desc(state.error))
+      if(!state.checkedAt&&!Number.isInteger(state.count)){
+        scroller.append(desc(tr('Consultando dispositivos…','Checking devices…')))
+        if(!state.busy)queueMicrotask(()=>{if(current())updateAlerts()})
+        return
+      }
+      const action=(label,glyph,fn,style='action')=>{
+        const b=button(label,glyph,()=>{if(current()&&!state.busy)fn()},style)
+        b.disabled=!!state.busy
+        return b
+      }
+      if(!Number.isInteger(state.count)){
+        scroller.append(action(tr('Reintentar','Retry'),'refresh',()=>updateAlerts()))
+        return
+      }
+      if(state.confirm){
+        scroller.append(heading(tr('¿Desactivar todos los avisos de sala?','Turn off all room alerts?')),
+          desc(tr('Este perfil dejará de enviar avisos a todos sus dispositivos. Se anularán los códigos pendientes.',
+             'This profile will stop sending alerts to all devices. Pending codes will expire.')),
+          strip(action(tr('Cancelar','Cancel'),'close',()=>{state.confirm=false;paint(true)}),
+            action(tr('Desactivar todos','Turn off all'),'bell',()=>updateAlerts('pushRevoke'),'danger')))
+        return
+      }
+      if(state.enabled===false)scroller.append(desc(tr('Los avisos no están disponibles ahora.','Room alerts are unavailable right now.')))
+      else if(!state.error){
+        const how=phone?
+          tr('En Safari, toca Compartir y Añadir a inicio. Abre el nuevo icono, pega tu código y permite los avisos.',
+            'In Safari, tap Share and Add to Home Screen. Open the new icon, paste your code and allow notifications.'):
+          tr('Abre la página de avisos en Safari, pega tu código y permite las notificaciones.',
+            'Open the alerts page in Safari, paste your code and allow notifications.')
+        const output=async method=>{
+          const result=await api.roomAlerts(method,method==='copy'?state.code:undefined)
+          if(!current())return
+          if(method==='copy')message(result.ok?tr('Código copiado.','Code copied.'):
+            tr('No se pudo copiar. Revisa el código e inténtalo de nuevo.','Could not copy. Check the code and try again.'),!result.ok)
+          else if(!result.ok)message(tr('Abre neko.akadoshingames.co/alerts/ en Safari.','Open neko.akadoshingames.co/alerts/ in Safari.'),true)
+        }
+        if(state.code){
+          const until=new Date(state.expiresAt).toLocaleTimeString(en?'en-US':'es-CO',{hour:'numeric',minute:'2-digit'})
+          const code=node('code','alert-code',state.code.match(/.{4}/g).join(' '))
+          scroller.append(div('alert-pass',code,desc(tr('Un solo uso · vence a las ','Single use · expires at ')+until)),
+            strip(action(tr('Copiar código','Copy code'),'copy',()=>output('copy'),'primary'),
+              action(tr('Abrir avisos','Open alerts'),'external',()=>output('open'))),desc(how),
+            desc(tr('Úsalo solo en tu dispositivo.','Use it only on your own device.')))
+        }else{
+          if(state.pending)scroller.append(desc(tr('Ya hay un código pendiente. Crear otro anula el anterior.',
+            'A code is pending. Creating another will invalidate it.')))
+          scroller.append(desc(how),action(tr('Crear código','Create code'),'code',()=>updateAlerts('pushPair'),'primary'))
+        }
+      }
+      const label=state.count===1?tr('1 dispositivo conectado','1 connected device'):
+        state.count+' '+tr('dispositivos conectados','connected devices')
+      scroller.append(div('alert-devices',node('strong','',label),
+        action(tr('Actualizar','Refresh'),'refresh',()=>updateAlerts())))
+      if(state.count||state.pending)scroller.append(action(tr('Desactivar en todos los dispositivos','Turn off on all devices'),'bell',
+        ()=>{state.confirm=true;paint(true)},'danger'))
     }
     function inbox(){
       const feed=data.watch||{},viewer=api.watch()

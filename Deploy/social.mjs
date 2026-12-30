@@ -4,6 +4,7 @@ import {json,limit,method,readJSON,validBox} from './wire.mjs'
 import {watch,watchCleanup,watchInbox,watchPopulation,watchRevoke} from './watch.mjs'
 import {countEvent} from './ops-events.mjs'
 import {Presence} from './social-presence.mjs'
+import {PushRegistry,pushTables} from './push.mjs'
 
 const maxContacts=48,maxPinned=6,maxItems=100,maxSparks=100,maxMessages=24
 const maxHousehold=8
@@ -109,7 +110,7 @@ export async function social(request,env,ip){
     return json({error:'invalid_profile'},400)
   if(data.op==='friendLink'&&(!Number.isInteger(data.color)||data.color<0||data.color>=8))
     return json({error:'invalid_profile'},400)
-  if(['code','friendLink','friendPreview','request','rotate','invite','share','schedule','sparkInvite','joinAsk'].includes(data.op)&&
+  if(['code','friendLink','friendPreview','request','rotate','invite','share','schedule','sparkInvite','joinAsk','pushPair'].includes(data.op)&&
      !(await env.SOCIAL_LINK.limit({key:account+':'+scope})).success)return limit()
   if(['request','rotate','friendPreview'].includes(data.op)&&(
      !(await env.SOCIAL_CALL.limit({key:'discover-ip:'+ip})).success||
@@ -237,6 +238,7 @@ export class SocialList extends DurableObject{
 // share the directory transaction. Each list and each account has its own DO.
 // Never persist recovery credentials, playback URLs or personal histories.
 const tables=[
+  ...pushTables,
   'CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY,house TEXT,scope TEXT,name TEXT,avatar INTEGER,publicKey TEXT,version INTEGER DEFAULT 1,UNIQUE(house,scope))',
   'CREATE TABLE IF NOT EXISTS removed (house TEXT PRIMARY KEY,expires INTEGER)',
   'CREATE TABLE IF NOT EXISTS codes (owner TEXT PRIMARY KEY,code TEXT UNIQUE,expires INTEGER)',
@@ -258,6 +260,8 @@ const blockedPair='SELECT 1 FROM prefs WHERE blocked=1 AND ((owner=? AND peer=?)
 
 export class SocialDirectory extends DurableObject{
   #pending
+  #alerts=new PushRegistry(this)
+  #announcement
   #live=new Presence(uuidOK,metadata,maxContacts+maxHousehold-1)
   constructor(ctx,env){
     super(ctx,env)
@@ -298,9 +302,13 @@ export class SocialDirectory extends DurableObject{
   // Collect transitions during the synchronous turn. A rollback drops the
   // batch, and a sweep of many expired requests needs just one RPC per kind.
   #commit(change){
-    let result,events
-    try{result=this.st.transactionSync(change);events=this.#pending}
-    finally{this.#pending=undefined}
+    let result,events,announcement
+    try{
+      result=this.st.transactionSync(change)
+      events=this.#pending
+      announcement=this.#announcement
+    }finally{this.#pending=undefined;this.#announcement=undefined}
+    if(announcement&&result?.ok)this.#alerts.invite(announcement.sender,announcement.peers)
     if(!events)return result
     const singles=[]
     for(const [name,n] of events){
@@ -338,6 +346,7 @@ export class SocialDirectory extends DurableObject{
     return {id:person.id,name:person.name,storage:this.st,ephemeral:this.ephemeral,now:Date.now(),
       allowed:(id,peer)=>this.allowed(id,peer),muted:(id,peer)=>this.muted(id,peer),
       blocked:(id,peer)=>this.blocked(id,peer),user:id=>{const p=this.person(id);return p&&project(p)},
+      announce:peers=>{this.#announcement={sender:person.id,peers}},
       bump:id=>this.bump(id),note:(name,n)=>this.#note(name,n)}
   }
   register(house,scope,{name,avatar,publicKey}){
@@ -403,6 +412,7 @@ export class SocialDirectory extends DurableObject{
         for(const {owner} of this.rows('SELECT owner FROM prefs WHERE peer=? AND blocked=1',id))this.bump(owner)
         this.run('DELETE FROM prefs WHERE owner=? OR peer=?',id,id)
         this.run('DELETE FROM letters WHERE sender=? OR target=?',id,id)
+        this.#alerts.revoke(id)
         this.run('DELETE FROM people WHERE id=?',id)
       }
     })
@@ -430,7 +440,7 @@ export class SocialDirectory extends DurableObject{
       return watchCleanup(this.context({}))
     })
     const expiry=this.one('SELECT MIN(t) AS next FROM (SELECT MIN(expires) t FROM requests UNION ALL SELECT MIN(expires) FROM letters UNION ALL SELECT MIN(expires) FROM codes UNION ALL SELECT MIN(expires) FROM removed)').next
-    const next=Math.min(expiry??Infinity,roomExpiry??Infinity)
+    const next=Math.min(expiry??Infinity,roomExpiry??Infinity,this.#alerts.sweep(Date.now())??Infinity)
     if(Number.isFinite(next))await this.st.setAlarm(Math.max(Date.now()+1000,next))
     if(await this.retire())await this.scheduleCleanup()
   }
@@ -601,6 +611,7 @@ export class SocialDirectory extends DurableObject{
        this.one('SELECT count(*) n FROM letters WHERE sender=?',id).n>=maxMessages)return full()
     const nonce=uuid()
     this.run('INSERT INTO letters VALUES (?,?,?,?,?,?)',nonce,id,peer,op,expires,content)
+    if(op==='invite')this.#announcement={sender:id,peers:[peer]}
     if(op!=='sparkInvite')this.#note(op==='invite'?'directInvite':op==='share'?'sharedSend':'sharedPlan')
     this.bump(id,peer)
     return {...this.state(person),id:nonce}
@@ -681,6 +692,13 @@ export class SocialDirectory extends DurableObject{
     return fail('unknown_op')
   }
 
+  pushBrowser(op,token,pair){return this.#alerts.browser(op,token,pair)}
+  pushHousehold(house,scope){
+    const sender=this.one('SELECT id FROM people WHERE house=? AND scope=?',house,scope)
+    if(!sender)return
+    const recipients=this.rows('SELECT id FROM people WHERE house=? AND id<>?',house,sender.id)
+    this.#alerts.invite(sender.id,recipients.map(row=>row.id))
+  }
   async dispatch(house,scope,data){
     let owner
     const result=this.#commit(()=>{
@@ -690,6 +708,7 @@ export class SocialDirectory extends DurableObject{
       const person=this.register(house,scope,data)
       if(!person)return full()
       owner=person.id
+      if(['pushPair','pushStatus','pushRevoke'].includes(data.op))return this.#alerts.profile(owner,data.op,now)
       if(liveOps.has(data.op))return data.op==='state'?this.state(person,data.version):ok()
       if(data.op==='watch.start'&&data.joinRequest!==undefined&&!this.#live.authorize(owner,data,now))
         return fail('room_unavailable',404)
@@ -719,7 +738,7 @@ export class SocialDirectory extends DurableObject{
       })
     }
     if(result.status===200){
-      if(['code','request','invite','schedule','share','sparkInvite','remove','block','watch.start'].includes(data.op))await this.scheduleCleanup()
+      if(['code','request','invite','schedule','share','sparkInvite','remove','block','watch.start','pushPair'].includes(data.op))await this.scheduleCleanup()
       if(data.op==='remove'||data.op==='block')await this.retire()
     }
     return result

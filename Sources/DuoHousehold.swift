@@ -224,6 +224,7 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
         let session=self.session
         var request=request(keys)
         request.httpMethod=method
+        if method=="PUT" {request.setValue(keys.address,forHTTPHeaderField:"X-Neko-Invite-From")}
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.httpBody=try? JSONEncoder().encode(body)
         let previous=write

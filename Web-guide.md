@@ -9,6 +9,12 @@
 
 Public URLs determine the language. Old **?lang=en** and **?lang=es** links still work. The offline archive honors the query, saved preference and browser language in that order. Switching languages preserves gallery and guide state. To link a specific screen use **/en/?view=profiles&device=iphone#galeria** or set **device=mac**. Use **#descargas** for both platforms and **#iphone** to open the iPhone installation instructions directly.
 
+## Room alerts
+
+Serve **/alerts/** at the root of the HTTPS site. Its service worker only controls this route. Keep analytics, login keys and pairing codes out of the URL. Notifications link to the activity screen through an explicit user action. See [backend setup](Backend.md#optional-web-push-for-invitations) and [device setup](README.md#room-alerts-with-neko-closed).
+
+Run **node Tests/PushUI.cjs** to test the bilingual flows with isolated browser APIs. For real Chrome delivery, set **NEKO_TEST_SITE** and **NEKO_TEST_API** to the two loopback Workers with a disposable development key and run **node Tests/Web/RoomPush.cjs**. Use **--live** only for an authorized production check. This creates a temporary account, registers a clean Chrome profile, sends a real test and invitation with the tab closed for the invitation, checks revocation and removes the account.
+
 ## Landing page interactions
 
 The cover keeps the same artwork in both languages. The first pointer or keyboard interaction with the scene switch loads the night illustration. The Watch Together demo runs entirely in the browser. It keeps the selected sticker visible even with reduced motion enabled. The break preview at **#juntos** lets visitors try both pause states locally. It never creates a room or sends a message. The Pocket tour at **#bolsillo** opens the device-specific player capture.

@@ -120,8 +120,11 @@ import WebKit
               "Only canonical web handles may prefill a friend review")
         let reopened=try await invitations()
         check(reopened==pending+["friendCode/"+handle,"friendCode/"+handle],"Warm start normalizes and forwards only the requested invitations")
+        check(browser.friendLink(URL(string:"neko-pocket://activity")!),"Open a notification in the current profile")
+        let activity=try await invitations()
+        check(activity==reopened+["roomActivity/"],"An alert only navigates to activity")
         let supported=["friend/ABCD234567","friend/"+String(repeating:"A",count:32),"pair/ACD302TV"]
-        let invalid=["pair/ABCD1234?approve","pair/0000U000","friend/ABCD234567/drop","friend/neko1-private","room/1234"]
+        let invalid=["activity?join=1","activity#room","activity/guest","activity:443","activity@bad","pair/ABCD1234?approve","pair/0000U000","friend/ABCD234567/drop","friend/neko1-private","room/1234"]
         check(supported.allSatisfy{browser.friendLink(URL(string:"neko-pocket://"+$0)!)} &&
               invalid.allSatisfy{!browser.friendLink(URL(string:"neko-pocket://"+$0)!)},"Only recognized codes may open invitation forms")
         func checkNetworkSignal() async throws {
@@ -190,7 +193,12 @@ import WebKit
         check(await wait(5) { browser.strict } && !defaults.bool(forKey:"compatibility"),"Back to strict filter")
         browser.handle("screen",value:"player")
         browser.webViewWebContentProcessDidTerminate(browser.view)
-        check(!browser.ready && !browser.watching && browser.error != nil,"Reset status to close WebKit process")
+        check(!browser.ready && !browser.watching && browser.error == nil,"Clear playback state while recovering the trusted document")
+        check(await wait(8){browser.ready} && browser.error == nil,"Recover once after WebKit exits")
+        let recovered=try await invitations()
+        check(recovered.isEmpty,"Recovery never replays old links")
+        browser.webViewWebContentProcessDidTerminate(browser.view)
+        check(!browser.ready && !browser.watching && browser.error != nil,"A second WebKit exit pauses recovery until explicit retry")
         browser.start(force:true)
         check(await wait(8) { browser.ready } && browser.error == nil,"Restart after closing")
         try await checkNetworkSignal()

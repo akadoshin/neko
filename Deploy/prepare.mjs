@@ -24,7 +24,7 @@ if(existsSync(dest)){
 }
 mkdirSync(dest,{recursive:true})
 copyUpdates(dest,updates)
-for(const name of ['assets','neko.css','neko.js','LICENSE.txt','config.js'])cpSync(join(site,name),join(dest,name),{recursive:true})
+for(const name of ['assets','alerts','neko.css','neko.js','LICENSE.txt','config.js'])cpSync(join(site,name),join(dest,name),{recursive:true})
 await buildFriendArt(join(dest,'assets'))
 // The asset binding can omit Content-Length inside the Worker, even when
 // the outer HTTP response sets it. Keep the seekable size next to the file.

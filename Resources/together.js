@@ -543,6 +543,7 @@
       },progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
       outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
+      roomAlerts:(method,code)=>send('roomAlerts',code?{method,code}:{method}),
       state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code,returnTo}={})=>{
         const panel=env.settings()
         if(panel&&account){
@@ -602,6 +603,7 @@
       queue:async item=>!!(current()&&env.allowed(item)&&(await send('queueForTV',{
         title:item.title,source:item.source||'jk',slug:item.slug})).ok),
       checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),
+      roomActivity:()=>{if(current())social.open(null,{tab:'inbox',fromAlert:true})},
       rooms:(item=null)=>seat||paired||peer||waiting()||watch.active()?open():social.open(item,{tab:'rooms'}),
       lists:(item=null)=>social.open(item,{tab:'lists'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
