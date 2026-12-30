@@ -1,0 +1,124 @@
+/* Names and connection labels stay together even if an avatar is unavailable. */
+.njw-status-live {position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+.njw-status .njw-partner {display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--njw-cream);font-weight:570}
+.njw-wide .njw-status .njw-partner {display:none}
+.njw-dock:not(.njw-wide):has(.njw-partner:not([hidden])) {width:min(270px,calc(100vw - 28px - var(--sal,0px) - var(--sar,0px)))}
+.njw-dock:has(.njw-partner:not([hidden])).njw-idle {opacity:.89}
+.njw-heading .njw-identity {grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px}
+.njw-dock .njw-plan-toggle {grid-column:2;grid-row:1;min-height:37px;color:var(--peach);gap:3px;padding:0 2px 0 6px;font-size:13px}
+.njw-plan-toggle svg {width:15px;order:2}
+.njw-plan-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.njw-heading .njw-roster {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 6px}
+.njw-roster:has(>:nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+.njw-roster>span {gap:8px}
+.njw-roster .njw-who {display:grid;min-width:0;gap:2px}
+.njw-who bdi {font-weight:650;color:var(--paper)}
+.njw-who small {font-size:12px;color:var(--muted);overflow-wrap:anywhere;line-height:1.12}
+.njw-dock .njw-roster [data-state=done]::before {background:#ff97b7}
+.njw-roster [data-state=done] small {color:#ffb5cd}
+.njw-dock .njw-roster :is([data-state=choose],[data-state=loading],[data-state=mismatch])::before {background:#ffc36a}
+.njw-roster :is([data-state=choose],[data-state=loading],[data-state=away],[data-state=mismatch]) small {color:#ffcf86}
+.njw-roster [data-state=next] small {color:var(--mint)}
+.njw-roster .njw-absent {opacity:1}
+.njw-roster .njw-absent .neko-avatar {filter:grayscale(.85)}
+.njw-roster .nwb-art {flex:none}
+.njw-body .njw-plan {flex:none;display:grid;gap:7px;min-width:0}
+.njw-plan:not(.njw-legacy) {padding:0 0 9px;border-bottom:1px solid #fff2}
+.njw-plan-intro,.njw-proposal {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.njw-plan-title {font:italic 900 23px/1.05 var(--neko-display);letter-spacing:.01em;text-transform:uppercase;color:var(--njw-cream);text-shadow:2px 2px #090712}
+.njw-plan-intro button {min-height:36px;color:var(--muted)}
+.njw-plan .njw-choices-row {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.njw-plan:not(.njw-legacy) .njw-choices-row button {
+  position:relative;isolation:isolate;flex-direction:column;gap:4px;min-width:0;min-height:69px;padding:7px 2px;
+  color:var(--paper);background:#ffffff0c;border-radius:6px 6px 15px 6px;font-size:13px;letter-spacing:-.02em
+}
+.njw-plan .njw-choices-row svg {width:27px;height:27px;flex:none}
+.njw-plan .njw-choices-row [data-intent=next] svg {color:var(--mint)}
+.njw-plan .njw-choices-row button:disabled {opacity:.54}
+.njw-plan:not(.njw-legacy) .njw-choices-row button[aria-pressed=true] {
+  background:var(--njw-cream);color:var(--njw-ink);box-shadow:0 3px #050509
+}
+.njw-plan .njw-choices-row button[aria-pressed=true] svg {color:var(--njw-ink)}
+.njw-plan .njw-choices-row button[aria-pressed=true]::after {
+  content:'';position:absolute;right:6px;top:6px;width:12px;height:10px;background:var(--njw-ink);
+  clip-path:polygon(0 42%,32% 61%,90% 0,100% 18%,34% 100%)
+}
+.njw-dock .njw-plan .njw-choices-row button[aria-pressed=true]:focus-visible {outline-color:var(--njw-ink)}
+.njw-plan-copy {font-size:13px;line-height:1.32;color:var(--muted);margin:2px 0 0;text-wrap:pretty}
+.njw-dock .njw-plan button.njw-suggest {color:var(--mint);min-height:44px;background:#75ead40c}
+.njw-proposal {min-height:45px;padding-block:4px}
+.njw-proposal>div {display:grid;gap:1px;min-width:0}
+.njw-proposal small {color:var(--peach);font-size:12px}
+.njw-proposal strong {display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.njw-dock .njw-proposal button {flex:none;gap:2px;color:var(--mint)}
+.njw-proposal button svg {order:2;max-width:16px}
+.njw-finale .njw-bar .njw-play:disabled {display:none}
+.njw-finale .njw-actions :is(button:nth-child(2),button:nth-child(3)) {display:none}
+.njw-finale .njw-actions {display:flex;border:0;justify-content:space-between;padding:0}
+.njw-finale .njw-actions button {flex-direction:row;gap:6px;height:auto;padding-inline:7px}
+.njw-planning .njw-body,.njw-finale .njw-body {overflow-y:auto;overscroll-behavior:contain}
+.njw-planning .njw-log {min-height:66px}
+.njw-planning .njw-greeting {display:none}
+.njw-planning .njw-log:has(.njw-greeting) {min-height:0}
+.njw-typing .njw-plan {display:none}
+/* The room occupies part of the viewport. Size the end slate to the player pane. */
+body.njw-expanded:not(.mini) .np-player[data-mode=ended] .np-message {
+  width:88%;min-width:0;grid-template-columns:minmax(0,1fr)
+}
+body.njw-expanded .np-finale {min-width:0}
+body.njw-expanded .np-finale .np-actions {flex-wrap:wrap}
+@media(min-width:740px) and (min-height:541px) {
+  body.njw-expanded .np-finale:not(.np-credits) {padding-right:39%}
+  body.njw-expanded .np-finale .np-number {
+    width:37%;font-size:min(calc((100vw - var(--njw-width)) * .49 / var(--np-digits)),38vh,420px)
+  }
+  body.njw-expanded .np-finale .np-series:not(.np-long) {font-size:clamp(32px,calc((100vw - var(--njw-width)) * .057),80px)}
+}
+@media(max-width:739px),(max-height:540px) {
+  body.njw-expanded .np-player .np-finale:not(.np-credits) {padding-right:0}
+  body.njw-expanded .np-player .np-finale .np-number {
+    position:static;display:inline-block;width:auto;font-size:24px;line-height:1;margin-left:7px
+  }
+  body.njw-expanded .np-finale .np-kicker {display:inline-flex;vertical-align:middle;font-size:12px}
+  body.njw-expanded .np-finale .np-number::before,body.njw-expanded .np-finale .np-number::after {display:none}
+  body.njw-expanded .np-player .np-message .np-finale .np-series {font-size:24px;-webkit-line-clamp:2}
+  body.njw-expanded .np-player .np-message .np-finale .np-actions {gap:4px}
+  body.njw-expanded .np-player .np-message .np-finale .np-actions button {min-height:44px;padding-inline:10px}
+}
+@media(hover:hover) and (pointer:fine) {
+  .njw-plan:not(.njw-legacy) .njw-choices-row button[aria-pressed=false]:hover,.njw-dock .njw-plan button.njw-suggest:enabled:hover {background:#ffffff1a}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.still) .njw-plan .njw-choices-row button[aria-pressed=true] svg {animation:njw-vote-in .28s ease-out}
+  html:not(.still) .njw-plan:not([hidden]) {animation:njw-plan-in .18s ease-out}
+  html:not(.still) .njw-plan-toggle svg {transition:transform .16s ease}
+}
+@keyframes njw-vote-in {45%{transform:translateY(-3px) rotate(-9deg) scale(1.1)}}
+@keyframes njw-plan-in {from{opacity:.2;transform:translateY(-4px)}}
+@media(max-height:750px) and (max-width:739px),(max-height:540px) {
+  .njw-wide:not(.njw-typing,.njw-waiting) .njw-heading {display:block;padding:0}
+  .njw-dock:not(.njw-waiting) .njw-title {display:none}
+  .njw-heading .njw-identity {gap:0}
+  .njw-wide:not(.njw-waiting) .njw-roster {grid-row:1;grid-column:1}
+  .njw-dock .njw-plan-toggle {min-width:36px;min-height:42px;padding:0}
+  .njw-plan-toggle span {display:none}
+  .njw-plan-toggle svg {width:18px}
+  .njw-plan .njw-plan-title {font-size:18px}
+  .njw-plan:not(.njw-legacy) .njw-choices-row button {min-height:44px;font-size:12px}
+  .njw-plan .njw-choices-row svg {width:20px;height:20px}
+  .njw-dock .njw-plan-intro button {min-height:35px}
+  .njw-plan .njw-plan-copy {font-size:12px}
+  .njw-roster>span {gap:6px}
+  .njw-roster .njw-who {font-size:12px}
+  .njw-who small {font-size:11px}
+  .njw-dock .njw-body {overflow-y:auto;overscroll-behavior:contain}
+  .njw-body .njw-log {min-height:57px}
+  .njw-body .njw-plan {gap:4px;padding-block:0 6px}
+  .njw-wide.njw-planning .njw-actions {padding-block:0}
+  .njw-wide.njw-planning .njw-actions button {height:44px}
+  .njw-wide.njw-planning:not(.njw-typing) .njw-palette {order:1}
+  .njw-wide.njw-planning .njw-choices-row button {text-align:center}
+  .njw-wide.njw-planning .njw-form {scroll-margin-block:6px}
+  .njw-wide.njw-finale .njw-actions {max-width:none}
+  .njw-wide.njw-finale .njw-actions button {gap:4px;padding-inline:3px}
+}

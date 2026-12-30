@@ -97,7 +97,7 @@ private struct DuoView:View {
     private var quickControls:Bool {compact || (canCompact && !panel.controlsExpanded)}
     private var preview:DuoInvitation? {DuoInvitation.parse(code)}
     private var caption:String {
-        if paired {return room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")}
+        if paired {return room.peerStatus}
         if room.phase == .waiting {return NekoLanguage.text("Waiting for your partner")}
         if room.phase == .connecting {return NekoLanguage.text("Connecting…")}
         return NekoLanguage.text("Private room for two")
@@ -194,6 +194,9 @@ private struct DuoView:View {
         .onChange(of:room.messages.last?.id){_,_ in
             if compact && room.messages.last?.mine==false {panel.hasActivity=true}
         }
+        .onChange(of:room.peerPlan){_,_ in
+            if compact {panel.hasActivity=true}
+        }
         .onChange(of:room.hasHouseholdInvite){_,pending in
             if pending && code.isEmpty && address.isEmpty {join=false;advanced=false}
         }
@@ -217,11 +220,20 @@ private struct DuoView:View {
                         .font(.system(size:quickControls ? 14:paired ? 19:21,weight:.heavy)).tracking(-0.55)
                         .lineLimit(1).minimumScaleFactor(0.85)
                     HStack(spacing:4){
-                        if paired {Circle().fill(room.peerWaiting || room.stalled ? orange:jade).frame(width:6,height:6)}
+                        if paired {
+                            if room.partnerAway || room.peerPlan != nil {
+                                Image(systemName:room.partnerAway ? "cup.and.saucer.fill":room.peerPlan?.symbol ?? "circle.fill")
+                                    .accessibilityHidden(true)
+                            } else {
+                                Circle().fill(room.peerWaiting || room.stalled ? orange:jade).frame(width:6,height:6)
+                            }
+                        }
                         Text(quickControls ? shortStatus:caption).layoutPriority(1)
-                        if paired && !quickControls,let ms=room.latency {Text("· \(ms) ms").monospacedDigit()}
+                            .accessibilityIdentifier("neko.room.peer-status")
                     }.font(.system(size:quickControls ? 11:12,weight:.medium))
-                        .foregroundStyle(paired ? jade:dim).lineLimit(1).minimumScaleFactor(0.85)
+                        .foregroundStyle(paired ? (room.partnerAway ? orange:room.peerPlan?.tone ?? jade):dim)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                        .animation(reduce ? nil:.easeOut(duration:0.16),value:room.peerPlan)
                 }
                 Spacer(minLength:0)
             }
@@ -251,7 +263,7 @@ private struct DuoView:View {
         }
     }
     private var shortStatus:String {
-        if room.partnerAway {return NekoLanguage.text("Your partner stepped away")}
+        if room.partnerAway || room.peerPlan != nil || room.peerEnded {return room.peerStatus}
         if room.stalled {return NekoLanguage.text("Buffering…")}
         if room.peerWaiting {return NekoLanguage.text("Waiting for partner")}
         return room.paused ? NekoLanguage.text("Paused together"):NekoLanguage.text("In sync")
@@ -267,6 +279,8 @@ private struct DuoView:View {
             }
             if paired {
                 Divider()
+                let network=room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")
+                Text(network+(room.latency.map {" · \($0) ms"} ?? ""))
                 Toggle(NekoLanguage.isEnglish ? "Messages and reactions on screen":"Mensajes y reacciones en pantalla",isOn:Binding(get:{!room.muted},set:{room.muted = !$0}))
             }
         } label:{
@@ -483,7 +497,13 @@ private struct DuoView:View {
     }
     private var session:some View {
         VStack(alignment:.leading,spacing:10){
-            if room.advancing || room.ended {DuoNextWait(room:room)}
+            if room.showPlans {
+                DuoPlans(room:room) {
+                    guard room.canChooseNext else{return}
+                    hide()
+                    room.pickTogether()
+                }
+            } else if room.advancing || room.ended {DuoNextWait(room:room)}
             else if room.preparing {
                 NekoLoading(NekoLanguage.text("Your video is loading"))
             }
@@ -499,6 +519,8 @@ private struct DuoView:View {
                 } else if room.canOpen {
                     action(NekoLanguage.text("Open on this Mac"),"rectangle.on.rectangle"){room.openOffer()}
                 } else {detail(NekoLanguage.text("Open the same private video on this Mac. Its title stays private."))}
+            } else if room.continuationBlocked {
+                detail(room.planHint)
             } else if room.host {
                 if let current=room.current {
                     movie(current)
@@ -605,11 +627,14 @@ private struct DuoView:View {
                     .buttonStyle(DuoTap(accent:ready ? jade:nil)).disabled(!ready)
                     .help(NekoLanguage.text("Send message")).accessibilityLabel(NekoLanguage.text("Send message"))
             }
-            HStack {
+            HStack(spacing:4) {
                 DuoBreakControl(room:room)
-                Spacer()
+                Spacer(minLength:0)
+                DuoPlanMenu(room:room)
+                Spacer(minLength:0)
                 Button{confirmExit=true}label:{Label(NekoLanguage.text("Leave room"),systemImage:"rectangle.portrait.and.arrow.right").foregroundStyle(sakura)}
-            }.buttonStyle(.plain).font(.system(size:12,weight:.semibold)).padding(.top,3)
+            }.buttonStyle(.plain).font(.system(size:12,weight:.semibold))
+                .lineLimit(1).minimumScaleFactor(0.88).padding(.top,3)
         }.padding(.top,13)
     }
     private func sendMessage(){

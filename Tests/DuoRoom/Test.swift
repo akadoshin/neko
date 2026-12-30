@@ -23,20 +23,21 @@ import Foundation
     func pulse(_ seconds: Double = 40, duration: Double = 1440, episode: String = "7",
                source: String = "jk", slug: String = "orbita", hidden: Bool = false,
                paused: Bool = true, waiting: Bool = false, speed: Double = 1, next: String = "",
-               seeking: Bool = false, ahead:Double? = nil, follow:Bool=false) {
+               seeking: Bool = false, ahead:Double? = nil, follow:Bool=false, manualNext:String?=nil) {
         var sample:[String:Any]=[
             "mode": "media", "seconds": seconds, "duration": duration, "paused": paused,
             "waiting": waiting, "seeking": seeking, "speed": speed, "source": source, "slug": slug, "number": episode,
             "privateVideo": hidden, "title": "Órbita", "label": "Episodio " + episode, "duoNext":next,"duoFollow":follow,
             "stream": "https://example.invalid/personal"
         ]
+        if let manualNext {sample["duoPlanNext"]=manualNext}
         if let ahead {sample["readyState"]=4;sample["ahead"]=ahead}
         room.input("pulse",sample)
     }
 
-    func finish(_ episode:String,_ next:String){
+    func finish(_ episode:String,_ next:String,manualNext:String?=nil){
         room.input("pulse", ["mode":"ended","paused":true,"seconds":1440.0,"source":"jk","slug":"orbita",
-                             "number":episode,"duoNext":next] as [String:Any])
+                             "number":episode,"duoNext":next,"duoPlanNext":manualNext ?? next] as [String:Any])
     }
 
     func action(_ kind: String, _ seconds: Double, speed: Double = 1, paused: Bool = false) {
@@ -293,6 +294,9 @@ import Foundation
         host.react(.laugh,to:legacy)
         check(!host.supportsReplies && !legacy.addressable && host.messages.last?.mineReply==nil,
               "Legacy peers without message IDs retain chat and cannot send a reply packet")
+        host.setPlan(.here)
+        check(!host.supportsPlans && !host.canPlan && host.myPlan==nil,
+              "New choices are unavailable without a peer capability")
         let old = propose("7"), current = propose("8")
         try send("reaction","cry",ticket:old)
         try send("reaction","hug")
@@ -327,6 +331,21 @@ import Foundation
         try await until("Animation budget recovers on the same episode") {
             screen.events("reaction").last?["value"] as? String == "hug"
         }
+        host.withdraw()
+        func plan(_ value:String,ticket:String?=nil) throws {
+            var packet:[String:Any]=["kind":"ping","supportsPlans":true,"plan":value]
+            packet["ticket"]=ticket
+            peer.send(try JSONSerialization.data(withJSONObject:packet))
+        }
+        try plan("here")
+        try await until("New peers can signal presence in the lobby") {host.peerPlan == .here}
+        try plan("done",ticket:next)
+        try plan("next")
+        try plan("unknown")
+        try send("chat","Received")
+        try await until("All delayed and malformed choices arrived before chat") {host.messages.last?.text=="Received"}
+        check(host.peerPlan == .here && !host.continuationBlocked,
+              "A stale ticket, invalid next episode or unknown choice cannot change a lobby decision")
     }
 
     static func messageReplies() async throws {
@@ -592,12 +611,124 @@ import Foundation
         try await until("The next heartbeat uses normal speed corrections"){screen.time>=117.75 && !screen.forced}
     }
 
+    static func planTests() async throws {
+        let a=Screen(), b=Screen(), host=a.room, guest=b.room
+        defer {host.leave();guest.leave()}
+        host.create()
+        try await until("A private room opens for decisions") {host.phase == .waiting}
+        guest.join(host.invitation)
+        try await until("Both ends negotiate plans over the authenticated link") {host.canPlan && guest.canPlan}
+        check(!guest.planOptions.contains(.next),"The lobby has no next episode")
+        let before=a.notifications
+        guest.setPlan(.here)
+        try await until("A check-in reaches a hidden panel without sending chat") {
+            host.peerPlan == .here && a.notifications>before && host.messages.isEmpty
+        }
+        a.pulse(manualNext:"8")
+        b.pulse(manualNext:"8")
+        host.propose()
+        try await until("Lobby decisions cannot leak into the proposed title") {
+            guest.matches && host.peerLoaded && guest.myPlan==nil && host.peerPlan==nil
+        }
+        host.toggleReady()
+        guest.toggleReady()
+        try await until("The paired proposal starts") {host.active && guest.active}
+        check(host.planOptions.contains(.next) && host.nextNumber==nil && !host.marathon,
+              "A one-episode choice is available without enabling autoplay")
+        guest.setPlan(.next)
+        try await until("Early votes carry their own episode") {host.peerPlan == .next}
+        b.pulse(manualNext:"9")
+        try await until("A changed episode invalidates the earlier vote") {
+            guest.myPlan == nil && host.peerPlan == nil
+        }
+        b.pulse(manualNext:"8")
+        guest.takeBreak(pause:false)
+        guest.setPlan(.done)
+        try await until("An announced break blocks the chooser") {
+            host.partnerAway && host.continuationBlocked && guest.myPlan==nil && guest.planOptions == [.here]
+        }
+        guest.setPlan(.here)
+        try await until("Checking in after a break does not issue a play command") {
+            !host.partnerAway && host.peerPlan == .here && guest.myBreak==nil
+        }
+        guest.setPlan(.done)
+        try await until("The host sees a decision to stop before the end") {
+            host.peerPlan == .done && a.events("room").last?["blockPick"] as? Bool == true
+        }
+        a.finish("7","",manualNext:"8")
+        try await until("A host finishing first cannot change the other screen") {
+            guest.peerEnded && !guest.ended && host.showPlans && !host.canChooseNext
+        }
+        b.pulse(1438,paused:false,manualNext:"8")
+        b.finish("7","",manualNext:"8")
+        try await until("Both players keep their end controls without a timer") {
+            host.peerEnded && guest.showPlans && host.showPlans && !host.canChooseNext
+        }
+        host.pickTogether()
+        check(a.events("pick").isEmpty,"Done for today prevents a host handoff")
+        guest.setPlan(.choose)
+        host.setPlan(.choose)
+        try await until("Both can change their minds and request another title") {
+            host.peerPlan == .choose && guest.peerPlan == .choose && host.canChooseNext
+        }
+        host.pickTogether()
+        guest.pickTogether()
+        check(a.events("pick").count==1 && b.events("pick").isEmpty &&
+              a.events("pick").last?["after"] as? String == a.events("room").last?["ticket"] as? String,
+              "Only the host can pick over the finished player for this ticket")
+        host.setPlan(.next)
+        try await until("A single vote never advances the other screen") {
+            guest.peerPlan == .next && !host.advancing && !guest.advancing
+        }
+        host.setPlan(nil)
+        try await until("Withdrawing a vote clears it remotely") {guest.peerPlan == nil}
+        guest.setPlan(.next)
+        try await until("The withdrawn vote cannot start a new episode") {host.peerPlan == .next && !host.advancing}
+        host.setPlan(.next)
+        try await until("Matching one-time votes start a single verified handoff") {
+            host.advancing && guest.advancing && a.events("advance").count==1 && b.events("advance").count==1
+        }
+        check(a.events("advance").last?["manual"] as? Bool == true &&
+              b.events("advance").last?["number"] as? String == "8" &&
+              host.myPlan == nil && guest.peerPlan == nil && !guest.marathon && !host.marathon,
+              "A manual handoff expires its votes and preserves the autoplay setting")
+        a.pulse(0,episode:"8")
+        b.pulse(0,episode:"8")
+        try await until("The new episode uses the existing shared countdown") {host.active && guest.active}
+        guest.takeBreak(pause:false)
+        try await until("An ongoing break survives the last frame") {host.partnerAway}
+        b.finish("8","")
+        a.finish("8","")
+        try await until("A finale keeps decisions without inventing another episode") {
+            host.peerEnded && guest.peerEnded && host.showPlans && guest.showPlans &&
+            !host.planOptions.contains(.next) && !guest.planOptions.contains(.next) && !host.canChooseNext
+        }
+        guest.setPlan(.here)
+        try await until("A return at the finale reopens the title picker") {host.canChooseNext && !host.partnerAway}
+        guest.takeBreak()
+        try await until("End breaks have no playback controls") {
+            host.partnerAway && !guest.canPauseForBreak && !guest.canResumeBreak && !host.canChooseNext
+        }
+        guest.returnFromBreak(resume:true)
+        try await until("Returning cannot replay an ended episode") {
+            !host.partnerAway && host.canChooseNext && guest.ended && host.ended
+        }
+        host.setPlan(.done)
+        try await until("The partner sees the last choice") {guest.peerPlan == .done}
+        host.input("reset")
+        try await until("Room exit clears both choices and capability on both devices") {
+            host.phase == .idle && guest.phase == .idle && host.myPlan==nil && guest.peerPlan==nil &&
+            !host.supportsPlans && !guest.supportsPlans
+        }
+    }
+
     static func main() async throws {
         if let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"] {
             try await quickStart(relay)
             return
         }
         transit()
+        try await planTests()
         try await jitter()
         try await reactionScope()
         try await messageReplies()
@@ -900,6 +1031,14 @@ import Foundation
         host.toggleReady()
         guest.toggleReady()
         try await until("Playback synchronized before advance"){host.active && guest.active && host.agreed}
+        guest.setPlan(.done)
+        try await until("An explicit stop revokes an existing marathon") {
+            !guest.marathon && host.peerPlan == .done && !host.agreed
+        }
+        guest.setMarathon(true)
+        try await until("Restarting marathon clears an incompatible choice") {
+            guest.myPlan==nil && host.peerPlan==nil && host.agreed && guest.agreed
+        }
         a.finish("8","9")
         try await Task.sleep(for:.milliseconds(90))
         check(host.ended && !host.advancing && a.events("advance").isEmpty && b.events("advance").isEmpty,"One ending cannot advance the other screen")

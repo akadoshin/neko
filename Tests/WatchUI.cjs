@@ -15,7 +15,8 @@ let mediaServer
 // mode the last phone gets an 819 kb/s link and a forced outage on a cold seek.
 const network=process.env.NEKO_WATCH_PROFILE
 const planning=process.env.NEKO_WATCH_MIKA==='1'
-const rounds=process.env.NEKO_WATCH_ROUNDS==='1'||planning
+const decisions=process.env.NEKO_WATCH_DECISIONS==='1'
+const rounds=process.env.NEKO_WATCH_ROUNDS==='1'||planning||decisions
 const checkIns=process.env.NEKO_WATCH_CHECKIN==='1'
 if(checkIns&&(!process.env.NEKO_WATCH_VIDEO||network))throw Error('Use a 120 second NEKO_WATCH_VIDEO and no network preset for check-ins')
 if(network&&(!['mixed','good'].includes(network)||!process.env.NEKO_WATCH_VIDEO))throw Error('Use good or mixed with NEKO_WATCH_VIDEO')
@@ -101,7 +102,7 @@ async function send(p,fields,method='POST'){
   const r=await fetch(base+'/v1/social',{method,headers,redirect:'error',
     body:JSON.stringify({name:p.name,avatar:0,...fields})})
   const data=await r.json()
-  if(!r.ok&&data.error!=="room_unavailable")throw Error((fields?.op||method)+' '+r.status+' '+data.error)
+  if(!r.ok&&!['room_unavailable','member_done','member_break','on_break'].includes(data.error))throw Error((fields?.op||method)+' '+r.status+' '+data.error)
   return data
 }
 async function setup(browser,id,phone=false,slow=false){
@@ -113,7 +114,7 @@ async function setup(browser,id,phone=false,slow=false){
   else await page.route('**/*',route=>route.abort())
   await page.exposeFunction('sendSocial',fields=>send(id,fields))
   if(!mediaServer)await page.setContent(frameHTML)
-  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/checkIn.css']
+  const styles=['Resources/app.css','Resources/player.css','Resources/watch.css','Resources/watchStage.css','Resources/watchMessages.css','Resources/watchBreak.css','Resources/watchStatus.css','Resources/checkIn.css']
   if(rounds)styles.push('Resources/social.css','Resources/match-deck.css','Resources/together.css')
   if(phone)styles.push('iPhone/Web/phone.css','iPhone/Web/videoMobile.css')
   for(const css of styles)await page.addStyleTag({content:read(css)})
@@ -121,7 +122,7 @@ async function setup(browser,id,phone=false,slow=false){
   await page.addStyleTag({content:"@font-face{font-family:'Neko Display';font-style:italic;font-weight:900;src:url(data:font/woff2;base64,"+display+") format('woff2')}"})
   await page.evaluate(()=>document.fonts.load('italic 900 20px "Neko Display"').then(f=>f.length))
   await page.evaluate(language=>{globalThis.nekoLanguage=language},phone?'en':'es')
-  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','mikaWatch','standby','player','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watch',...(rounds?['platforms','mika-policy','taste','match-catalog','match-deck','social']:[]),'together']
+  const source=[...(mediaServer?[]:['Tests/Playback/mock.js']),...['locale','icons','catalog','routing','cinema','advance','mikaWatch','standby','player','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watchStatus','watch',...(rounds?['platforms','mika-policy','taste','match-catalog','match-deck','social']:[]),'together']
     .map(name=>'Resources/'+name+'.js'),'iPhone/Web/videoMobile.js'].map(read).join('\n;\n')
   await page.addScriptTag({content:source})
   if(mediaServer)await page.evaluate(realPlayer,slow)
@@ -347,6 +348,100 @@ const run=async()=>{
       assert.equal(await a.evaluate(()=>NekoMikaWatch.active()),false)
       assert.deepEqual(failures,[])
       console.log('Mika · stale consent, shared checkpoint, real H.264 room across devices, host and episode limits passed')
+      return
+    }
+    if(decisions){
+      assert(mediaServer,'Provide the 120 second H.264 fixture')
+      await a.evaluate(ids=>watch.start('group',ids,sessionItem),[moon.id,guest.id])
+      await accept(a);await join(b);await join(c,2);await begin(b,c)
+      await all(playingFrames)
+      const openPlan=async page=>{
+        await page.evaluate(()=>watch.show())
+        await page.click('.njw-plan-toggle[aria-expanded=false]')
+        await page.waitForSelector('.njw-plan')
+      }
+      const vote=(page,choice)=>page.click('.njw-plan [data-intent='+choice+']:enabled')
+      const noOverflow=async page=>assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.njw-dock,.njw-body,.njw-plan,.njw-who,.njw-proposal,.njw-choices-row button')]
+        .filter(el=>el.offsetWidth&&el.scrollWidth>el.clientWidth+2).map(el=>el.className)),[])
+      await openPlan(b)
+      assert(!await b.isVisible('.njw-plan [data-intent=next]'))
+      await vote(b,'choose')
+      await all(()=>!!document.querySelector('.njw-roster [data-state=choose]'))
+      await a.waitForSelector('.njw-partner[data-state=choose]')
+      await snap(a,'peer-folded')
+      await b.click('.njw-suggest')
+      await b.click('.nsx-results .nsx-person:has-text("Luna")')
+      await b.click('.njw-prompt .njw-choices button:first-child')
+      await openPlan(a)
+      await a.waitForSelector('.njw-proposal button')
+      assert.match(await a.innerText('.njw-proposal'),/Luna/)
+      await snap(a,'suggestion')
+      await a.click('.njw-proposal button')
+      await a.keyboard.press('Escape')
+      await all(playingFrames)
+      await openPlan(c)
+      await vote(c,'done')
+      await all(()=>!!document.querySelector('.njw-roster [data-state=done]'))
+      assert(!await a.isVisible('.njw-proposal button'))
+      assert.equal(await a.evaluate(()=>watch.change({...sessionItem,number:'4'})),false)
+      await all(()=>videos===1&&!media()?.paused)
+      await snap(c,'decision-phone')
+      await noOverflow(c)
+      await vote(b,'choose')
+      await all(()=>!document.querySelector('.njw-proposal'))
+      await b.click('.njw-chat')
+      await a.evaluate(()=>watch.control({type:'seek',seconds:119}))
+      await all(()=>media()?.ended&&document.querySelector('.njw-plan')?.offsetWidth)
+      assert(await a.isDisabled('.njw-plan [data-intent=next]'))
+      await all(()=>!!document.querySelector('.njw-finale'))
+      const fits=page=>page.evaluate(()=>{
+        const player=document.querySelector('.np-player').getBoundingClientRect()
+        return [...document.querySelectorAll('.np-finale .np-primary,.np-finale .np-series')].every(el=>{
+          const rect=el.getBoundingClientRect()
+          return rect.left>=player.left&&rect.right<=player.right&&rect.bottom<=player.bottom&&rect.top>=player.top
+        })
+      })
+      await snap(a,'done-mac')
+      assert(await fits(a))
+      await snap(b,'done-phone')
+      await vote(c,'done')
+      await c.click('.njw-break')
+      assert(!await c.isVisible('.nwb-secondary'))
+      await c.click('.nwb-primary')
+      await all(()=>!!document.querySelector('.njw-roster [data-state=away]')&&media().ended)
+      assert(await c.isDisabled('.njw-plan [data-intent=next]'))
+      assert.equal(await a.evaluate(()=>watch.change({...sessionItem,number:'4'})),false)
+      await c.click('.njw-break')
+      await c.click('.nwb-primary')
+      await all(()=>!document.querySelector('.njw-roster [data-state=away]')&&media().ended)
+      await vote(a,'next')
+      await vote(b,'next')
+      await all(()=>document.querySelectorAll('.njw-roster [data-state=next]').length===2&&videos===1)
+      await snap(c,'last-vote')
+      for(const page of pages)await noOverflow(page)
+      for(const [width,height] of [[320,568],[844,390],[667,375],[390,844]]){
+        await c.setViewportSize({width,height})
+        await c.waitForTimeout(160)
+        await snap(c,'decision-'+width)
+        await noOverflow(c)
+        assert(await fits(c),'Phone end screen cropped at '+width)
+      }
+      await vote(c,'next')
+      await all(()=>videos===2&&media()?.currentTime>.35&&!media().paused&&!document.querySelector('.njw-roster :is([data-state=next],[data-state=done],[data-state=choose])'))
+      await openPlan(b)
+      await vote(b,'choose')
+      await b.click('.njw-suggest')
+      await b.click('.nsx-results .nsx-person:has-text("Luna")')
+      await b.click('.njw-prompt .njw-choices button:first-child')
+      await openPlan(a)
+      await a.click('.njw-proposal button')
+      await a.click('.njw-prompt .njw-choices button:first-child')
+      await all(()=>videos===3&&!document.querySelector('.njw-proposal')&&document.querySelector('.njw-title').textContent.includes('Luna'))
+      await all(playingFrames)
+      await a.evaluate(()=>watch.close())
+      await all(()=>!watch.active())
+      assert.deepEqual(failures,[])
+      console.log('PASS · identities, explicit plans, proposal preview, stop, undo, unanimous advance and reset')
       return
     }
     if(rounds){

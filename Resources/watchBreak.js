@@ -19,10 +19,11 @@
       if(legacy?.turn!==s.room.turn||legacy?.until<Date.now())legacy=null
       return legacy
     }
+    function atEnd(){return s.ended||s.room.duration>0&&s.room.seconds>=s.room.duration}
     function available(){
       const r=s.room
-      return !s.offline&&!s.ended&&!s.preparing&&!s.changing&&
-        (!r.duration||r.seconds<r.duration)&&r.holding!=='edition'
+      return !s.offline&&!s.preparing&&!s.changing&&!r.lobby&&
+        (!atEnd()||r.features?.intent)&&r.holding!=='edition'
     }
     trigger.className='njw-break'
     trigger.setAttribute('aria-haspopup','dialog')
@@ -83,10 +84,11 @@
       if(!available()||prompt.turn!==r.turn||prompt.key!==entry?.key){close();return}
       const value=clock(r.seconds)
       if(prompt.stamp.lastChild.data!==value)prompt.stamp.lastChild.data=value
-      const canResume=!!(entry?.canResume&&r.paused&&!r.holding)
-      const alternative=entry?canResume:!r.paused
+      const finished=atEnd()
+      const canResume=!!(!finished&&entry?.canResume&&r.paused&&!r.holding)
+      const alternative=entry?canResume:!finished&&!r.paused
       const waiting=entry&&r.paused&&!canResume&&r.members.some(v=>v.id!==r.me&&v.break)
-      const signature=[!!entry,canResume,r.paused,!!waiting].join('-')
+      const signature=[!!entry,canResume,r.paused,!!waiting,!!finished].join('-')
       if(prompt.state===signature)return
       prompt.state=signature
       prompt.alternative=alternative
@@ -98,6 +100,11 @@
           t('Avisaremos que volviste sin interrumpir el vídeo.','Let everyone know you’re back without interrupting playback.')):
         r.paused?t('Avisaremos en el chat que vuelves pronto. El vídeo seguirá en pausa.','We’ll tell the room you’ll be right back. The video will stay paused.'):
           t('Avisaremos en el chat que vuelves pronto. Tú eliges si el vídeo sigue.','We’ll tell the room you’ll be right back. You decide if the video keeps playing.')
+      if(finished){
+        title.textContent=entry?t('¿Ya volviste?','Are you back?'):t('¿Un descanso antes de seguir?','Taking a break?')
+        info.textContent=entry?t('La sala sabrá que volviste. Tú eliges si quieres continuar.','Let the room know you’re back. You decide whether to continue.'):
+          t('Avisaremos que vuelves pronto. El siguiente vídeo esperará.','We’ll let everyone know you’ll be back. The next video will wait.')
+      }
       function label(b,glyph,value){
         b.replaceChildren(api.icon(glyph,20),el('span','label',value))
         b.setAttribute('aria-label',value)

@@ -2038,8 +2038,10 @@
       const chosen=r=>chooseTitle(r,p)
       if(adding&&p)scroller.append(div('recipientHint',portrait(p,40),info(
         tr('Con ','With ')+friendName(p),tr('El título que elijas se guardará para ambos.','The title you choose will be saved for both of you.'))))
-      if(frame.onPick)scroller.append(heading(tr('Toda la sala empezará el vídeo contigo.','The room will start this video with you.')))
-      if(!adding){
+      if(frame.onPick)scroller.append(heading(frame.suggest?
+        tr('Elige un título para proponerlo en la sala.','Pick a title to suggest to the room.'):
+        tr('Toda la sala empezará el vídeo contigo.','The room will start this video with you.')))
+      if(!adding&&!frame.suggest){
         const hint=p?tr('Descubre qué ver con ','Find a match with ')+friendName(p):
           frame.local?tr('Pásense el dispositivo y elijan en secreto.','Pass the device and pick in secret.'):
           tr('Desliza hasta encontrar qué ver.','Swipe to pick a title.')
@@ -2053,7 +2055,7 @@
       const candidates=[source,frame.onPick?null:api.playing(),...list(state.saved),...(state.remember===false?[]:list(state.history).slice(0,25))].filter(safe)
       const render=()=>{
         const query=normalize(search.value)
-        const recommend=adding&&!query&&!candidates.length
+        const recommend=(adding||frame.suggest)&&!query&&!candidates.length
         const pool=query||recommend?[...candidates,...(globalThis.NekoExplore?.index()||[])]:candidates
         const keys=new Set(),rows=[]
         for(const r of pool){

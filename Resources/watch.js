@@ -490,6 +490,15 @@
           if(['waiting_for_guest','upgrade_required','missing_item'].includes(result?.error)){
             fail(result);nudge(s,0);return
           }
+          if(result?.error==='member_break'){
+            api.notice(t('El siguiente vídeo esperará a que termine el descanso.','The next video will wait until the break is over.'))
+            delete r.seq;nudge(s,0);return
+          }
+          if(result?.error==='member_done'||result?.error==='on_break'){
+            api.notice(result.error==='member_done'?t('Alguien termina aquí. Espera a que cambie de opinión o salga de la sala.','Someone is done for today. Wait until they change their mind or leave the room.'):
+              t('Marca tu regreso para continuar.','Check back in to continue.'))
+            delete r.seq;nudge(s,0);return
+          }
           if(result?.error==='receiver_busy'){
             api.notice(t('Para cambiar de título, vuelvan de la TV al reproductor de Neko.','Switch back from TV to Neko to change titles.'))
             return
@@ -606,6 +615,7 @@
       s.ended=true
       saveProgress(s,s.room.progress,true)
       if(!s.expanded){expand(s,true);s.autoOpen=true}
+      render(s)
       post(s,'poll')
     }
     function finish(s){
@@ -821,7 +831,8 @@
       for(const [image,es,en] of [
         ['duoWow','¿Viste eso?','Did you see that?'],['duoLaugh','¡No puedo con esto!','I can’t stop laughing!'],
         ['duoHeart','Me encanta ver esto contigo','I love watching this with you'],
-        ['duoHug','¿Vemos otro?','One more episode?'],['duoSleepy','¿Lo dejamos aquí?','Call it a night?']
+        ['duoHug','¿Vemos otro?','One more episode?'],['duoSleepy','¿Lo dejamos aquí?','Call it a night?'],
+        ['duoNervous','¿Sigues ahí?','Still there?'],['duoCool','Sigo aquí','I’m here']
       ]){
         const text=t(es,en)
         phrases.append(button(image,text,()=>{
@@ -939,7 +950,7 @@
         panel.addEventListener(event,wake)
       const playback=on=>{if(on!==playing){playing=on;wake()}}
       const ui={panel,play,chat,wake,playback,stage,pick,move,menu,form,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,reason,update,field,
-        lobby,lobbyText,begin,choose,remote,seek,scene,away,
+        lobby,lobbyText,begin,choose,remote,seek,scene,away,identity,choices,options,
         slider,total,preview,cleanup:()=>{
         window.removeEventListener('resize',resize)
         window.removeEventListener('neko-mini',changedSize)
@@ -951,6 +962,7 @@
         panel.remove()
       }}
       s.ui=ui
+      s.status=NekoWatchStatus({s,api,t,node,button,post,render,prompt,change,valid,project,compound,current:validSession})
       s.breaks=NekoWatchBreak({s,api,t,post,clock,trigger:away,button})
       s.messages=NekoWatchMessages({s,api,node,button,t,types,names,sticker,clock,post,show})
       document.body.append(panel)
@@ -1015,7 +1027,6 @@
       u.panel.classList.toggle('njw-waiting',lobby)
       u.lobby.hidden=!lobby
       u.play.hidden=u.remote.hidden=u.seek.hidden=u.scene.hidden=u.away.hidden=lobby
-      u.timer.hidden=lobby
       if(lobby){
         const hostName=r.members.find(m=>m.id===r.host)?.name||t('El anfitrión','The host')
         const who=r.members.find(m=>m.id!==r.host)?.name
@@ -1037,15 +1048,13 @@
         s.company=company
       }
       u.pick.hidden=lobby||r.me!==r.host||!r.features?.change||!api.social||!!s.pulse?.tv
-      u.pick.disabled=!!(s.changing||s.offline||s.preparing)
+      u.pick.disabled=!!(s.changing||s.offline||s.preparing||s.status.preventSwitch())
       const reasons={countdown:t('¡Listos!','Ready!'),away:t('Reconectando','Reconnecting'),alone:t('Esperando','Waiting'),
         edition:t('Otra edición','Different cut'),loading:t('Cargando','Loading')}
       const on=s.offline?t('Sin conexión','Offline'):lobby?(company?t('En la sala','In room'):t('Esperando','Waiting')):s.browsing?t('En la sala','In room'):reasons[r.holding]||
         (r.paused?t('En pausa','Paused'):t('Juntos','Together'))
       const localTime=s.pulse?.seconds
       const elapsed=clock(!s.companion&&Number.isFinite(localTime)&&!s.pulse.seeking&&Math.abs(localTime-r.seconds)<1.5?localTime:r.seconds)
-      if(u.phase.textContent!==on)u.phase.textContent=on
-      u.timer.textContent=elapsed
       const hints={
         countdown:t('Empezamos juntos en unos segundos.','Starting together in a few seconds.'),
         away:t('La sala espera a quien perdió la conexión.','Waiting for a viewer to reconnect.'),
@@ -1068,29 +1077,6 @@
         u.play.replaceChildren(api.icon(r.paused?'play':'pause',20));u.play.dataset.state=String(r.paused)
       }
       u.play.disabled=s.offline||!r.duration||r.holding==='edition'||r.seconds>=r.duration
-      const roster=r.members.map(v=>[v.id,v.name,v.joined,v.away,v.avatar,v.break?.key])
-      const signature=JSON.stringify(roster)
-      if(s.roster!==signature){
-        s.roster=signature
-        const partner=r.members.length===2&&r.members.find(v=>v.id!==r.me&&v.joined)
-        u.field.placeholder=partner&&partner.name.length<=12?
-          t('Mensaje para ','Message ')+partner.name+'…':r.members.length>2?t('Escribe al grupo…','Message the room…'):t('Escribe un mensaje…','Write a message…')
-        u.field.setAttribute('aria-label',u.field.placeholder)
-        u.roster.replaceChildren(...r.members.map(v=>{
-          const present=v.joined&&!v.away
-          const name=node('span',present?'present':'absent')
-          const portrait=Number.isInteger(v.avatar)&&globalThis.NekoAvatars?.draw(v.avatar,v.color,24,true)
-          if(portrait){portrait.setAttribute('aria-hidden','true');name.append(portrait)}
-          name.append(node('bdi','',v.name))
-          if(v.break){
-            name.dataset.break='true'
-            name.append(NekoWatchBreakArt('cup',17))
-          }
-          name.title=v.name+' · '+(v.break?t('Vuelve pronto','Be right back'):present?t('En la sala','In the room'):v.joined?t('Reconectando','Reconnecting'):t('Invitación enviada','Invited'))
-          name.setAttribute('aria-label',name.title)
-          return name
-        }))
-      }
       if(s.companion&&!s.preview){
         u.slider.disabled=s.offline||!r.duration||r.holding==='edition'
         u.slider.max=String(Math.max(1,Math.floor(r.duration)))
@@ -1101,13 +1087,7 @@
       const withinPlan=!lobby&&(r.me!==r.host||globalThis.NekoMikaWatch?.allows(r.item,true,api.next?.(r.item))!==false||r.members.some(m=>m.id===r.me&&m.vote))
       const canVote=withinPlan&&r.duration>0&&r.seconds>=r.duration-10&&!['film','single','movie'].includes(r.item.presentation)&&
         (r.host===r.me?valid(api.next?.(r.item)):!!(r.next||r.item.next||valid(api.next?.(r.item))||s.companion&&!r.features?.change))
-      u.vote.hidden=!canVote
-      if(canVote){
-        const ready=r.members.filter(v=>v.joined),on=ready.find(v=>v.id===r.me)?.vote
-        u.vote.setAttribute('aria-pressed',String(!!on))
-        const label=(on?t('Retirar voto','Cancel vote'):t('Siguiente','Next episode'))+' · '+ready.filter(v=>v.vote).length+'/'+ready.length
-        if(u.vote.textContent!==label){u.vote.replaceChildren(api.icon('next',20),node('span','',label));u.vote.setAttribute('aria-label',label)}
-      }
+      s.status.paint({lobby,canVote,on,elapsed})
       u.credit.disabled=!remember()
       u.credit.setAttribute('aria-pressed',String(r.consent))
       u.credit.title=r.consent?t('Dejar de guardar mi avance','Stop saving my progress'):t('Guardar desde ahora','Save from now on')
@@ -1135,6 +1115,13 @@
       const s=current
       if(!s||s.companion)return
       const r=s.room
+      if(r.features?.intent&&(r.me!==r.host||following||s.status.preventSwitch())){
+        const turn=r.turn
+        return {icon:'duo',label:t('Decidir juntos','Decide together'),guest:true,run:()=>{
+          if(!validSession(s)||s.room.turn!==turn)return
+          show();s.status.open()
+        }}
+      }
       if(r.me!==r.host)return {icon:'duo',label:t('Abrir sala','Open room'),run:show,guest:true}
       if(!following&&r.features?.change&&api.social&&!s.pulse?.tv)
         return {icon:'search',label:t('Elegir para la sala','Pick for the room'),run:()=>pickTitle(s)}
@@ -1152,6 +1139,10 @@
       const r=s.room
       if(r.me!==r.host){
         api.notice(t('Quien creó la sala elige el vídeo.','The host chooses the video.'))
+        return false
+      }
+      if(s.status.preventSwitch()){
+        api.notice(s.status.explainStop())
         return false
       }
       if(r.lobby&&!hasCompany(r)){

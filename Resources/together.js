@@ -198,11 +198,14 @@
       staged=item&&!live?{item,seconds,expires:Date.now()+600000}:null
       return true
     }
-    function pickForPair(){
-      if(!current()||!paired||!nativeFollow||env.playing())return
+    function pickForPair(after){
+      // A completed episode can stay mounted while its host chooses. A
+      // selection for a prior ticket cannot replace a new playing video.
+      const eligible=()=>after ? after===nativeEndTicket : !env.playing()
+      if(!current()||!paired||!nativeFollow||!eligible())return
       const revision=roomRevision
       social.open(null,{tab:'choose',onPick:item=>{
-        if(current()&&revision===roomRevision&&paired&&nativeFollow&&!env.playing()&&allowed(item))env.pick(item)
+        if(current()&&revision===roomRevision&&paired&&nativeFollow&&eligible()&&allowed(item))env.pick(item)
       }})
     }
     const activity=()=>{
@@ -372,6 +375,7 @@
       }
     }
     let nativeStage,nativeFeed,nativeFollow=false,nativeActive=false,nativeShared=false
+    let nativeDecisions=false,nativeEndTicket=''
     function room(e){
       if(paired&&(e.kind==='chat'||e.kind==='reaction')){
         const name=e.mine?t('Tú','You'):e.name||t('Tu pareja','Partner')
@@ -379,7 +383,7 @@
         nativeFeed.push({type:e.kind,name,text:e.value||e.text,mine:e.mine,reply:e.reply,combo:e.combo})
         return
       }
-      if(e.kind==='pick'){pickForPair();return}
+      if(e.kind==='pick'){pickForPair(e.after);return}
       if(e.kind==='peer'){
         if(peer!==e.id){
           flush()
@@ -400,7 +404,9 @@
         nativeFollow=paired&&e.follow===true
         nativeActive=paired&&e.active===true
         nativeShared=paired&&e.continuing===true
-        nativeGuest=paired&&!nativeHost&&(nativeShared||e.automatic===true)
+        nativeDecisions=paired&&e.decisions===true
+        nativeEndTicket=nativeDecisions&&e.canPick===true?e.ticket:''
+        nativeGuest=paired&&(e.blockPick===true||!nativeHost&&(nativeShared||e.automatic===true))
         if(!paired&&!nativeWaiting)clearStage()
         if(paired&&staged){
           const selection=staged
@@ -479,6 +485,7 @@
     function ending(following){
       if(watch.active())return watch.ending(following)
       if(!nativeShared)return
+      if(nativeDecisions)return {icon:'duo',label:t('Decidir en la sala','Decide together'),run:open,guest:true}
       if(!nativeFollow)return {icon:'duo',label:t('Abrir sala','Open room'),run:open,guest:true}
       const revision=roomRevision
       if(!following)return {

@@ -82,6 +82,7 @@ private struct DuoSample {
     var ahead:Double?,readyState:Int?
     var locator:[String:String]?
     var next:String?
+    var manualNext:String?
     var time=ProcessInfo.processInfo.systemUptime
     var position:Double {
         min(duration,seconds + (paused || waiting || seeking ? 0:max(0,ProcessInfo.processInfo.systemUptime-time)*speed))
@@ -102,10 +103,15 @@ private struct DuoSample {
         part=hidden ? "":duoText(d["label"] as? String ?? "",limit:60)
         if !hidden {
             locator=["source":s,"slug":slug,"number":ep]
-            if let nextNumber=d["duoNext"] as? String, nextNumber.utf8.count<=10,
-               nextNumber.range(of:"^[0-9]{1,6}(\\.[0-9]{1,3})?\\z",options:.regularExpression) != nil,
-               let n=Double(nextNumber),let first=Double(ep),n>first {next=nextNumber}
+            next=Self.following(d["duoNext"],after:ep)
+            manualNext=Self.following(d["duoPlanNext"] ?? d["duoNext"],after:ep)
         }
+    }
+    static func following(_ value:Any?,after episode:String)->String? {
+        guard let number=value as? String,number.utf8.count<=10,
+              number.range(of:"^[0-9]{1,6}(\\.[0-9]{1,3})?\\z",options:.regularExpression) != nil,
+              let n=Double(number),let first=Double(episode),n>first else{return nil}
+        return number
     }
     func movie(room:String)->DuoMovie {
         let digest=DuoMovie.digest(identity,room:room)
@@ -168,6 +174,19 @@ struct DuoNote:Identifiable {
     var mineReply:DuoReaction?
     var peerReply:DuoReaction?
 }
+enum DuoPlan:String,CaseIterable {
+    case here,next,choose,done
+    var label:String {
+        let en=NekoLanguage.isEnglish
+        switch self {
+        case .here:return en ? "I’m here":"Aquí estoy"
+        case .next:return en ? "Next":"Siguiente"
+        case .choose:return en ? "Other title":"Otro título"
+        case .done:return en ? "Done for today":"Lo dejo por hoy"
+        }
+    }
+}
+
 private struct DuoPacket:Codable {
     enum Kind:String,Codable {case ping,pong,turn,offer,withdraw,loaded,ready,count,start,control,state,wait,resync,chat,reaction,noteReaction,consent,finished,advance,halt}
     let kind:Kind
@@ -180,6 +199,9 @@ private struct DuoPacket:Codable {
     var sentAt:Double?
     var noteID:UUID?
     var supportsReplies:Bool?
+    var supportsPlans:Bool?
+    var plan:String?
+    var planNumber:String?
     var replyTo:UUID?
     var breakNotice:String?
     init(_ kind:Kind,ticket:UUID?=nil,movie:DuoMovie?=nil,clock:DuoClock?=nil,flag:Bool?=nil,seconds:Double?=nil,text:String?=nil,noteID:UUID?=nil){
@@ -288,10 +310,10 @@ struct DuoTransit {
     @Published private(set) var myBreak:UUID?
     @Published private(set) var partnerAway=false
     @Published private var confirmedBreak:UUID?
-    var breakScope:UUID? {active && matches && !ended && !advancing ? ticket:nil}
-    var canPauseForBreak:Bool {breakScope != nil && myBreak==nil && !(requested?.paused ?? paused)}
+    var breakScope:UUID? {active && matches && (!ended || supportsPlans) && !advancing ? ticket:nil}
+    var canPauseForBreak:Bool {!ended && breakScope != nil && myBreak==nil && !(requested?.paused ?? paused)}
     var canResumeBreak:Bool {
-        breakScope != nil && myBreak != nil && myBreak==confirmedBreak &&
+        !ended && breakScope != nil && myBreak != nil && myBreak==confirmedBreak &&
             paused && requested==nil && !partnerAway && !peerWaiting && !stalled
     }
     @Published private(set) var supportsReplies=false
@@ -302,7 +324,14 @@ struct DuoTransit {
     @Published private(set) var peerNext:String?
     @Published private(set) var advancing=false
     @Published private(set) var ended=false
-    private var peerEnded=false
+    @Published private(set) var peerEnded=false
+    @Published private(set) var supportsPlans=false
+    @Published private(set) var myPlan:DuoPlan?
+    @Published private(set) var peerPlan:DuoPlan?
+    @Published private var manualNext:String?
+    @Published private var partnerChoice:String?
+    private var hereExpiry:Task<Void,Never>?
+    private var peerHereExpiry:Task<Void,Never>?
     private var incomingIdentity:String?
     private var nextDeadline:Task<Void,Never>?
     @Published var muted=false
@@ -314,6 +343,7 @@ struct DuoTransit {
     private var lastAnimated:(mine:Bool,time:Double)?
     private var ticket:UUID? {
         didSet {
+            if oldValue != ticket {resetPlans()}
             lastReaction = 0
             lastPeerAnimation = 0
             lastAnimated=nil
@@ -356,7 +386,7 @@ struct DuoTransit {
         return true
     }
     var holding:Bool {awaitingFirstVideo || advancing || (matches && (active || meReady || host || joining))}
-    var playingTogether:Bool {active && !paused && !peerWaiting && !stalled}
+    var playingTogether:Bool {active && !ended && !paused && !peerWaiting && !stalled}
     var automatic:Bool {initialLaunch != nil}
     var preparing:Bool {automatic && sample != nil && !readyToStart && (host || matches)}
     var invitationHeading:String {
@@ -476,7 +506,12 @@ struct DuoTransit {
         delivery = .sent
     }
     func pickTogether() {
-        guard phase == .paired,host,offer==nil,current==nil,automatic || continuing else{return}
+        guard phase == .paired,host,!continuationBlocked else{return}
+        if canChooseNext,let ticket {
+            display?(["kind":"pick","after":ticket.uuidString])
+            return
+        }
+        guard offer==nil,current==nil,automatic || continuing else{return}
         display?(["kind":"pick"])
     }
     func acceptHousehold(){
@@ -534,7 +569,7 @@ struct DuoTransit {
         return (sample.readyState ?? 2)>=2
     }
     private func proposeFirstVideo(){
-        guard case .host(let expected)=initialLaunch,host,let sample else{return}
+        guard case .host(let expected)=initialLaunch,host,!continuationBlocked,let sample else{return}
         guard sample.locator != nil,expected == nil || expected==sample.identity else{stopLaunch();updateMode();return}
         if phase != .paired || !readyToStart {
             if expected==nil {initialLaunch = .host(sample.identity)}
@@ -632,7 +667,7 @@ struct DuoTransit {
         clearOffer()
         phase = .idle;invitation="";status=reason;latency=nil
         host=false;remote=false;delivery = .link;messages=[];replyingTo=nil;muted=false;nextNumber=nil
-        supportsReplies=false;partnerName=""
+        supportsReplies=false;supportsPlans=false;manualNext=nil;resetPlans();partnerName=""
         current=nil
         updateMode()
         if !reason.isEmpty {notify?()}
@@ -640,12 +675,17 @@ struct DuoTransit {
     private func updateMode(){
         display?(["kind":"room","paired":phase == .paired,"holding":holding,"ticket":ticket?.uuidString ?? "",
                   "host":host,"automatic":automatic,"waiting":phase == .connecting || phase == .waiting,
-                  "follow":host && (continuing || automatic),"continuing":continuing,"countdown":countdown,"active":active])
+                  "follow":host && (continuing || automatic) && !continuationBlocked,"continuing":continuing,
+                  "decisions":supportsPlans,"blockPick":continuationBlocked,"canPick":canChooseNext,
+                  "countdown":countdown,"active":active])
     }
     private func send(_ packet:DuoPacket){
         var packet=packet
         // Advertise in an existing packet so older peers can ignore the field.
-        if packet.kind == .ping || packet.kind == .pong {packet.supportsReplies=true}
+        if packet.kind == .ping || packet.kind == .pong {
+            packet.supportsReplies=true
+            packet.supportsPlans=true
+        }
         switch packet.kind {
         case .pong,.start,.state:packet.sentAt=now-joinedAt
         default:break
@@ -664,6 +704,11 @@ struct DuoTransit {
         let movie=sample?.movie(room:link?.invitation.room ?? "")
         let value=movie?.valid==true ? movie:nil
         if current != value {current=value}
+        let choice=value?.shareable==true ? sample?.manualNext:nil
+        if manualNext != choice {
+            manualNext=choice
+            if myPlan == .next {setPlan(nil)}
+        }
         let next=value?.shareable==true ? sample?.next:nil
         if nextNumber != next {
             nextNumber=next
@@ -708,19 +753,30 @@ struct DuoTransit {
             prepareNext()
             return
         }
-        if active && wasMatching && mode=="ended" && agreed,
-           d["duoNext"] as? String==nextNumber,
+        if active && wasMatching && mode=="ended",
+           supportsPlans || (agreed && d["duoNext"] as? String==nextNumber),
            let source=offer?.source,let slug=offer?.slug,let part=offer?.number,
            d["source"] as? String==source,d["slug"] as? String==slug,d["number"] as? String==part {
             if !ended {
+                // A sleep timer, a hidden screen or a changed catalogue can
+                // revoke permission between the last frame and the end pulse.
+                if nextNumber != DuoSample.following(d["duoNext"],after:part) {
+                    nextNumber=nil
+                    if marathon {marathon=false;publishConsent()}
+                }
+                if manualNext != DuoSample.following(d["duoPlanNext"] ?? d["duoNext"],after:part) {
+                    manualNext=nil
+                    if myPlan == .next {setPlan(nil)}
+                }
                 ended=true
-                send(.init(.finished,ticket:ticket,text:nextNumber))
-                armDeadline()
-                advanceIfReady()
+                send(.init(.finished,ticket:ticket,text:marathon ? nextNumber:nil))
+                updateMode()
+                reconcilePlans()
+                if showPlans {notify?()}
             }
             return
         }
-        if ended || (peerEnded && (next?.identity != sample?.identity || next?.next != peerNext)) {cancelAdvance()}
+        if ended || (peerEnded && (next?.identity != sample?.identity || (!supportsPlans && next?.next != peerNext))) {cancelAdvance()}
         if phase == .paired && wasMatching && (mode=="loading" || (mode=="media" && next==nil)),
            let previous=sample,let source=d["source"] as? String,let slug=d["slug"] as? String,let number=d["number"] as? String,
            previous.identity=="\(source)/\(slug)/\(number)" {
@@ -741,7 +797,7 @@ struct DuoTransit {
         }
         guard phase == .paired else{proposeFirstVideo();return}
         refresh()
-        if host,sharedIdentity != nil,offer==nil,!automatic,let next,next.locator != nil,
+        if host,sharedIdentity != nil,!continuationBlocked,offer==nil,!automatic,let next,next.locator != nil,
            previous?.identity != next.identity,d["duoFollow"] as? Bool == true {
             armLaunch(.host(next.identity),seconds:90)
         }
@@ -752,7 +808,7 @@ struct DuoTransit {
         }
         if !matches {
             if wasMatching {
-                if host {withdraw(keepSession:true,finished:mode=="ended")}
+                if host {withdraw(keepSession:!continuationBlocked,finished:mode=="ended")}
                 else {
                     send(.init(.loaded,ticket:ticket,flag:false))
                     resetSync()
@@ -848,18 +904,163 @@ struct DuoTransit {
         return true
     }
 
-    var agreed:Bool {marathon && nextNumber != nil && nextNumber==peerNext}
+    // A plan is an explicit statement in one room, never a device activity
+    // tracker. A single next-episode choice expires at the next proposal.
+    var canPlan:Bool {phase == .paired && supportsPlans && !advancing && (offer==nil || (matches && active))}
+    var showPlans:Bool {canPlan && ended}
+    var continuationBlocked:Bool {
+        myPlan == .done || peerPlan == .done || myBreak != nil || partnerAway
+    }
+    var canChooseNext:Bool {host && showPlans && peerEnded && !continuationBlocked && continuing}
+    var planOptions:[DuoPlan] {
+        guard canPlan else{return []}
+        if myBreak != nil {return [.here]}
+        return DuoPlan.allCases.filter {choice in
+            choice != .next || (active && manualNext != nil)
+        }
+    }
+    var peerStatus:String {
+        let en=NekoLanguage.isEnglish
+        guard phase == .paired else {
+            return phase == .connecting ? (en ? "Connecting…":"Conectando…") :
+                phase == .waiting ? (en ? "Waiting to join":"Esperando a tu pareja") :
+                (en ? "Room closed":"Sala cerrada")
+        }
+        if partnerAway {return en ? "Be right back":"Ya vuelve"}
+        if peerWaiting && !peerEnded {return en ? "Buffering":"Cargando el vídeo"}
+        if advancing {return en ? "Opening next episode":"Abriendo el siguiente"}
+        switch peerPlan {
+        case .here:return en ? "Just checked in":"Acaba de responder"
+        case .next:return en ? "Wants the next one":"Quiere el siguiente"
+        case .choose:return en ? "Wants a different title":"Quiere ver otra cosa"
+        case .done:return en ? "Done for today":"Lo deja por hoy"
+        case nil:break
+        }
+        if peerEnded {return en ? "Finished watching":"Ya terminó"}
+        if active {
+            if ended {return en ? "Hasn’t finished yet":"Aún no termina"}
+            if paused {return en ? "Paused":"En pausa"}
+            if stalled {return en ? "Waiting for you":"Te espera"}
+            return en ? "Watching together":"Viendo contigo"
+        }
+        if peerReady {return en ? "Ready":"Todo listo"}
+        if offer != nil && !peerLoaded {return en ? "Hasn’t opened it yet":"Aún no abrió el vídeo"}
+        return en ? "In the room":"En la sala"
+    }
+    var planHint:String {
+        let en=NekoLanguage.isEnglish
+        if myPlan == .done {return en ? "I’ll keep the room open until you leave.":"La sala seguirá abierta hasta que salgas."}
+        if peerPlan == .done {return en ? "You can say goodnight in chat.":"Pueden despedirse por el chat."}
+        if myBreak != nil || partnerAway {return en ? "The next episode will wait.":"El próximo episodio esperará."}
+        if ended && !peerEnded {return en ? "Let’s wait for the other screen to finish.":"Esperemos a que termine la otra pantalla."}
+        if myPlan == .choose || peerPlan == .choose {
+            if active && !ended {return en ? "You can pick a different title after this one.":"Al terminar podrán elegir otro título."}
+            return host ? (en ? "Pick a title to watch together.":"Elige qué ver juntos.") :
+                (en ? "Suggest a title in chat. Your partner can open it.":"Propón un título por el chat. Tu pareja podrá abrirlo.")
+        }
+        if let local=localContinuation,let other=peerContinuation {
+            if local != other {return NekoLanguage.text("The next episodes don't match")}
+            return en ? "Episode \(local) starts when both screens finish." :
+                "El episodio \(local) empezará cuando ambos terminen."
+        }
+        if myPlan == .next {return en ? "Waiting for your partner’s choice.":"Esperando la decisión de tu pareja."}
+        if peerPlan == .next && manualNext==nil {
+            return en ? "No next episode is available on this screen.":"Aquí no hay otro episodio disponible."
+        }
+        if let number=manualNext,active {
+            return en ? "Episode \(number) needs both of you.":"Para ver el episodio \(number) deben aceptar los dos."
+        }
+        return en ? "What would you like to do?":"¿Qué quieren hacer?"
+    }
+    private func resetPlans(){
+        hereExpiry?.cancel();hereExpiry=nil
+        peerHereExpiry?.cancel();peerHereExpiry=nil
+        myPlan=nil;peerPlan=nil;partnerChoice=nil
+    }
+    private func expireCheckIn(mine:Bool)->Task<Void,Never>{
+        Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(60))}catch{return}
+            guard let self,!Task.isCancelled else{return}
+            if mine {
+                if self.myPlan == .here {self.setPlan(nil)}
+            }else if self.peerPlan == .here {self.peerPlan=nil}
+        }
+    }
+    func setPlan(_ plan:DuoPlan?){
+        guard canPlan,plan==nil || planOptions.contains(where:{$0==plan}),plan != myPlan else{return}
+        if plan == .here,myBreak != nil {
+            returnFromBreak(resume:false)
+            guard canPlan else{return}
+        }
+        if let plan,plan != .here,marathon {
+            marathon=false
+            publishConsent()
+        }
+        hereExpiry?.cancel()
+        myPlan=plan
+        if plan == .here {hereExpiry=expireCheckIn(mine:true)}
+        var packet=DuoPacket(.ping,ticket:ticket)
+        packet.plan=plan?.rawValue ?? ""
+        if plan == .next {packet.planNumber=manualNext}
+        send(packet)
+        updateMode()
+        reconcilePlans()
+    }
+    private func receivePlan(_ packet:DuoPacket){
+        guard canPlan,packet.ticket==ticket,let value=packet.plan else{return}
+        let plan=DuoPlan(rawValue:value)
+        guard value.isEmpty || plan != nil else{return}
+        var number:String?
+        if plan == .next {
+            guard let part=offer?.number,
+                  let valid=DuoSample.following(packet.planNumber,after:part) else{return}
+            number=valid
+        }
+        guard plan != peerPlan || number != partnerChoice else{return}
+        peerHereExpiry?.cancel()
+        peerPlan=plan
+        partnerChoice=number
+        if plan == .here {peerHereExpiry=expireCheckIn(mine:false)}
+        updateMode()
+        if plan != nil {notify?()}
+        reconcilePlans()
+    }
+    private var localContinuation:String? {
+        if myPlan == .choose || myPlan == .done {return nil}
+        return myPlan == .next ? manualNext : (marathon ? nextNumber:nil)
+    }
+    private var peerContinuation:String? {
+        if peerPlan == .choose || peerPlan == .done {return nil}
+        return peerPlan == .next ? partnerChoice:peerNext
+    }
+    private var agreedNumber:String? {
+        guard !continuationBlocked,let number=localContinuation,number==peerContinuation else{return nil}
+        return number
+    }
+    private func reconcilePlans(){
+        guard !advancing,ended || peerEnded else{return}
+        guard agreedNumber != nil else{
+            nextDeadline?.cancel();nextDeadline=nil
+            return
+        }
+        if nextDeadline==nil {armDeadline()}
+        advanceIfReady()
+    }
+    var agreed:Bool {marathon && nextNumber != nil && nextNumber==peerNext && agreedNumber != nil}
     var marathonText:String {
+        if supportsPlans && (ended || continuationBlocked || myPlan != nil || peerPlan != nil) {return planHint}
         if ended {return NekoLanguage.text("Waiting for the other screen to finish")}
         if agreed {return (NekoLanguage.isEnglish ? "You’ll both continue with episode \(nextNumber ?? "")" : "Ambos seguirán con el episodio \(nextNumber ?? "")")}
         if marathon {return peerNext==nil ? NekoLanguage.text("Your partner needs to turn this on"):NekoLanguage.text("The next episodes don't match")}
         return peerNext==nil ? NekoLanguage.text("Next episode together"):NekoLanguage.text("Your partner wants to keep watching")
     }
     func setMarathon(_ on:Bool) {
-        guard matches,!advancing,!ended,!on || nextNumber != nil else{return}
+        guard matches,!advancing,!on || (!ended && nextNumber != nil) else{return}
+        if on,myPlan != .here,myPlan != nil {setPlan(nil)}
         marathon=on
         publishConsent()
-        if !on {cancelAdvance()}
+        if supportsPlans {reconcilePlans()}
+        else if !on {cancelAdvance()}
     }
     private func publishConsent(){
         send(.init(.consent,ticket:ticket,text:marathon ? nextNumber:nil))
@@ -878,25 +1079,27 @@ struct DuoTransit {
     func cancelAdvance(notifyPeer:Bool=true) {
         guard advancing || ended || peerEnded else{return}
         if notifyPeer {send(.init(.halt,ticket:ticket))}
+        if continuationBlocked {sharedIdentity=nil}
         clearOffer()
         status=NekoLanguage.text("Joint autoplay stopped. You can choose again.")
     }
     private func advanceIfReady(){
-        guard host,agreed,ended,peerEnded else{return}
+        guard host,agreedNumber != nil,ended,peerEnded else{return}
         let id=UUID()
         send(.init(.advance,ticket:ticket,text:id.uuidString))
         advance(id)
     }
     private func advance(_ id:UUID) {
-        guard active,agreed,ended,peerEnded,let source=offer?.source,let slug=offer?.slug,
-              let previous=sample?.identity,let number=nextNumber else{return}
+        guard active,ended,peerEnded,let source=offer?.source,let slug=offer?.slug,
+              let previous=sample?.identity,let number=agreedNumber else{return}
+        let manual=myPlan == .next
         advancing=true;ended=false;peerEnded=false
         incomingIdentity="\(source)/\(slug)/\(number)"
-        sample=nil;current=nil;nextNumber=nil;peerNext=nil
+        sample=nil;current=nil;nextNumber=nil;manualNext=nil;peerNext=nil
         offer=nil;peerLoaded=false;ticket=id
         resetSync()
         armDeadline()
-        display?(["kind":"advance","previous":previous,"source":source,"slug":slug,"number":number,"ticket":id.uuidString])
+        display?(["kind":"advance","manual":manual,"previous":previous,"source":source,"slug":slug,"number":number,"ticket":id.uuidString])
     }
     private func prepareNext(){
         guard advancing,let current else{return}
@@ -982,6 +1185,7 @@ struct DuoTransit {
         apply(.init(seconds:sample.position,speed:sample.speed,paused:true))
     }
     private func resetSync(){
+        resetPlans()
         myBreak=nil;confirmedBreak=nil;partnerAway=false
         pending=nil
         recoveredAt=nil
@@ -997,7 +1201,7 @@ struct DuoTransit {
         updateMode()
     }
     private func clearOffer(){
-        if ended {sample=nil;current=nil;nextNumber=nil}
+        if ended {sample=nil;current=nil;nextNumber=nil;manualNext=nil}
         clearAdvance()
         marathon=false;peerNext=nil
         resetSync()
@@ -1141,7 +1345,7 @@ struct DuoTransit {
     }
 
     func canReturn(to note:DuoNote)->Bool {
-        active && matches && note.at != nil && note.ticket==ticket && messages.contains{$0.id==note.id}
+        active && !ended && !advancing && matches && note.at != nil && note.ticket==ticket && messages.contains{$0.id==note.id}
     }
     func returnTo(_ note:DuoNote){
         guard canReturn(to:note),let at=note.at else{return}
@@ -1153,6 +1357,10 @@ struct DuoTransit {
         let shouldPause=pause && canPauseForBreak
         let id=UUID()
         myBreak=id
+        if myPlan == .here || myPlan == .next {setPlan(nil)}
+        if ended && marathon {setMarathon(false)}
+        updateMode()
+        reconcilePlans()
         if shouldPause {
             var clock=timeline()
             clock.paused=true
@@ -1172,6 +1380,8 @@ struct DuoTransit {
         }
         myBreak=nil
         sendChat(DuoBreakNotice.back.text,notice:.back)
+        updateMode()
+        reconcilePlans()
     }
     func original(_ id:UUID?)->DuoNote? {
         guard let id else{return nil}
@@ -1218,7 +1428,11 @@ struct DuoTransit {
         // Chat spans the room. Scene links and animations belong to a single proposal.
         let sameProposal=proposal != nil && proposal==ticket
         let at=(sameProposal ? time:nil).flatMap { (0...(offer?.duration ?? 0)).contains($0) ? Int($0):nil }
-        if !mine,sameProposal,breakScope != nil,let notice {partnerAway=notice != .back}
+        if !mine,sameProposal,breakScope != nil,let notice {
+            partnerAway=notice != .back
+            updateMode()
+            reconcilePlans()
+        }
         let note=DuoNote(id:id ?? UUID(),addressable:id != nil,mine:mine,text:text,reaction:reaction,at:at,ticket:at==nil ? nil:ticket,replyTo:replyTo,notice:notice)
         if messages.count>=48 {
             if messages.removeFirst().id==replyingTo {cancelReply()}
@@ -1261,9 +1475,13 @@ struct DuoTransit {
     }
     private func receive(_ bytes:Data){
         guard phase == .paired,let p=try? JSONDecoder().decode(DuoPacket.self,from:bytes) else{return}
-        if !supportsReplies,p.supportsReplies==true,(p.kind == .ping || p.kind == .pong) {supportsReplies=true}
+        if p.kind == .ping || p.kind == .pong {
+            if !supportsReplies,p.supportsReplies==true {supportsReplies=true}
+            if !supportsPlans,p.supportsPlans==true {supportsPlans=true;updateMode()}
+        }
         switch p.kind {
         case .ping:
+            if p.plan != nil {receivePlan(p)}
             if let t=p.seconds {send(.init(.pong,seconds:t))}
         case .pong:
             if let t=p.seconds,t==outstandingPing {
@@ -1280,7 +1498,7 @@ struct DuoTransit {
                     note.seconds=max(original.seconds ?? 0,p.seconds ?? 0)
                 } else if !messages.contains(where:{$0.id==id && $0.addressable}) {return}
             }
-            if active,matches,ticket != nil,ticket==p.ticket,let sample,let at=note.seconds,
+            if active,!ended,matches,ticket != nil,ticket==p.ticket,let sample,let at=note.seconds,
                at>sample.position+Self.spoilerWindow,at<=sample.duration {
                 if deferredNotes.count>=48 {deferredNotes.removeFirst()}
                 deferredNotes.append(note)
@@ -1310,13 +1528,14 @@ struct DuoTransit {
             let first:Bool,replacing:String?
             if case .guest(let identity)=initialLaunch {first=true;replacing=identity}
             else {first=false;replacing=nil}
+            let allowed = !continuationBlocked
             let previous = p.flag==true && movie.shareable ? sharedIdentity:nil
             sharedIdentity=nil
             clearOffer()
             offer=movie;ticket=id;peerLoaded=true
             updateMode()
             if matches {send(.init(.loaded,ticket:id,flag:true))}
-            if first || previous != nil {acceptFirstVideo(id,previous:previous,replacing:replacing)}
+            if allowed && (first || previous != nil) {acceptFirstVideo(id,previous:previous,replacing:replacing)}
             notify?()
         default:
             guard ticket != nil,p.ticket==ticket else{return}
@@ -1324,13 +1543,17 @@ struct DuoTransit {
             switch p.kind {
             case .consent:
                 guard !advancing else{return}
+                if let number=p.text {
+                    guard let part=offer?.number,DuoSample.following(number,after:part) != nil else{return}
+                }
                 peerNext=p.text
-                if !agreed {cancelAdvance()}
+                if supportsPlans {reconcilePlans()}
+                else if !agreed {cancelAdvance()}
             case .finished:
-                guard agreed,p.text==nextNumber,active,!peerEnded else{return}
+                guard active,!peerEnded,supportsPlans || (agreed && p.text==nextNumber) else{return}
                 peerEnded=true
-                armDeadline()
-                advanceIfReady()
+                updateMode()
+                reconcilePlans()
             case .advance:
                 guard !host,let raw=p.text,let id=UUID(uuidString:raw),id != ticket else{return}
                 advance(id)

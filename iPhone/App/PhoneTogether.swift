@@ -77,6 +77,11 @@ struct PhoneRoomDock:View {
         GeometryReader { geometry in
             let wide=geometry.size.width >= 496
             let layout=wide ? AnyLayout(HStackLayout(spacing:4)) : AnyLayout(VStackLayout(spacing:0))
+            let waiting=room.peerWaiting && !room.peerEnded
+            let highlight=room.showPlans || room.partnerAway || waiting || room.peerPlan != nil || room.peerEnded
+            let question=NekoLanguage.isEnglish ? "What’s next?":"¿Qué sigue?"
+            let signal=room.showPlans && room.peerPlan==nil && !room.partnerAway && !waiting ? question:room.peerStatus
+            let tone=room.partnerAway || waiting ? Color.neko:room.peerPlan?.tone ?? .mint
             // Leave the player header and both layouts of the transport controls accessible.
             let inset:CGFloat=60
             let transport:CGFloat=geometry.size.width>700 ? 110:154
@@ -104,23 +109,28 @@ struct PhoneRoomDock:View {
                                 .overlay(alignment:.topTrailing) {
                                     if chat.unread {Circle().fill(.white).frame(width:7,height:7).offset(x:4,y:-4)}
                                 }
-                            if !wide {Text("Chat").lineLimit(1).minimumScaleFactor(0.7)}
+                            if highlight || !wide {
+                                Text(highlight ? signal:"Chat").font(.subheadline.bold())
+                                    .lineLimit(2).minimumScaleFactor(0.8)
+                                    .multilineTextAlignment(.leading)
+                            }
                         }
-                        .frame(minWidth:44,maxWidth:wide ? 44:.infinity,minHeight:44)
-                        .foregroundStyle(chat.unread ? Color.neko:Color.white)
+                        .frame(minWidth:44,maxWidth:wide && !highlight ? 44:.infinity,minHeight:44)
+                        .foregroundStyle(highlight ? tone:chat.unread ? Color.neko:Color.white)
                         .contentShape(Rectangle())
                     }
                     .accessibilityLabel(chat.unread
                         ? (NekoLanguage.isEnglish ? "Open chat, unread activity":"Abrir chat, actividad sin leer")
                         : (NekoLanguage.isEnglish ? "Open chat and controls":"Abrir chat y controles"))
                     .accessibilityIdentifier("neko.room.chat")
+                    .accessibilityValue(highlight ? signal:room.peerStatus)
                     Button(action:hide) {
                         Image(systemName:"xmark").frame(width:44,height:44).contentShape(Rectangle())
                     }
                     .accessibilityLabel(NekoLanguage.text("Hide panel and stay in the room"))
                     .accessibilityIdentifier("neko.room.hide")
                 }
-                DuoStickerPalette(room:room)
+                DuoStickerPalette(room:room).frame(width:wide && highlight ? 220:nil)
             }
             .font(.callout.bold())
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -128,7 +138,8 @@ struct PhoneRoomDock:View {
             .padding(6)
             .frame(maxWidth:wide ? 480:352)
             .background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:18))
-            .modifier(DuoDockVisibility(eligible:room.playingTogether && !chat.unread && drag==0))
+            .modifier(DuoDockVisibility(eligible:room.playingTogether && !highlight && !chat.unread && drag==0))
+            .animation(reduce ? nil:.snappy(duration:0.22),value:highlight)
             .padding(.horizontal,6)
             .frame(maxWidth:.infinity)
             .offset(y:inset+offset)
@@ -186,9 +197,14 @@ struct PhoneTogether:View {
                 .sensoryFeedback(.success,trigger:room.phase == .paired){_,paired in paired}
                 .onChange(of:room.messages.last?.id,initial:true) { previous,id in
                     guard let id else {newMessages=false;return}
+                    if previous == id && room.showPlans {return}
                     if atEnd || room.messages.last?.mine == true || (previous == id && room.active) {
                         reader.scrollTo(id,anchor:.bottom)
                     } else {newMessages=true}
+                }
+                .onChange(of:room.showPlans){_,shown in
+                    guard shown && atEnd && focused != .message else{return}
+                    withAnimation(reduce ? nil:.snappy(duration:0.24)){reader.scrollTo("room-start",anchor:.top)}
                 }
                 .safeAreaInset(edge:.bottom,spacing:0) {
                     if room.phase == .paired {
@@ -203,6 +219,23 @@ struct PhoneTogether:View {
                             }
                             conversation
                         }.background(.ultraThinMaterial)
+                    }
+                }
+                .toolbar {
+                    if room.phase == .paired {
+                        ToolbarItem(placement:.principal) {
+                            if room.showPlans {
+                                Button {
+                                    focused=nil
+                                    withAnimation(reduce ? nil:.snappy(duration:0.24)){reader.scrollTo("room-start",anchor:.top)}
+                                } label:{
+                                    Label(NekoLanguage.isEnglish ? "What’s next?":"¿Qué sigue?",systemImage:"arrow.up")
+                                        .font(.callout.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                                }.accessibilityIdentifier("neko.room.decisions")
+                            } else if room.canPlan {
+                                DuoPlanMenu(room:room)
+                            }
+                        }
                     }
                 }
             }.background(Color("Ink"))
@@ -498,9 +531,14 @@ struct PhoneTogether:View {
         HStack {
             DuoBadge().frame(width:71,height:48)
             VStack(alignment:.leading,spacing:2) {
-                Text(room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network"))
-                    .foregroundStyle(.mint).bold().fixedSize(horizontal:false,vertical:true)
-                if let latency=room.latency {Text("\(latency) ms").font(.caption).monospacedDigit().foregroundStyle(.secondary)}
+                Text(room.peerStatus)
+                    .foregroundStyle(room.partnerAway || (room.peerWaiting && !room.peerEnded) ? Color.neko:room.peerPlan?.tone ?? .mint)
+                    .bold().fixedSize(horizontal:false,vertical:true)
+                    .accessibilityIdentifier("neko.room.peer-status")
+                let network=room.remote ? NekoLanguage.text("Remote connection"):NekoLanguage.text("Local network")
+                Text(network+(room.latency.map {" · \($0) ms"} ?? ""))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
             }
             Spacer(minLength:0)
             Button {room.muted.toggle()} label:{Image(systemName:room.muted ? "bell.slash":"bell").frame(width:44,height:44)}
@@ -508,7 +546,14 @@ struct PhoneTogether:View {
                     ? (NekoLanguage.isEnglish ? "Show messages and reactions on screen":"Mostrar mensajes y reacciones en pantalla")
                     : (NekoLanguage.isEnglish ? "Hide messages and reactions on screen":"Ocultar mensajes y reacciones en pantalla"))
         }
-        if room.advancing || room.ended {
+        .id("room-start")
+        if room.showPlans {
+            DuoPlans(room:room) {
+                guard room.canChooseNext else{return}
+                closeView()
+                room.pickTogether()
+            }
+        } else if room.advancing || room.ended {
             DuoNextWait(room:room)
         } else if room.preparing {
             NekoLoading(NekoLanguage.text("Your video is loading"))
@@ -525,6 +570,8 @@ struct PhoneTogether:View {
                 action(NekoLanguage.deviceText("Open on this iPhone"),"play.fill"){room.openOffer();closeView()}
             } else {Text(NekoLanguage.deviceText("Open the same video on your iPhone to sync."))}
             if room.host {Button(NekoLanguage.text("Withdraw proposal")) {room.withdraw()}}
+        } else if room.continuationBlocked {
+            Text(room.planHint)
         } else if room.host {
             if let movie=room.current {
                 Text(verbatim:movie.displayTitle).font(.headline)
@@ -578,9 +625,6 @@ struct PhoneTogether:View {
                 Spacer(minLength:6)
                 Button(NekoLanguage.text("Sync"),systemImage:"arrow.triangle.2.circlepath"){room.resync()}
             }.buttonStyle(.borderless).font(.headline).frame(minHeight:44)
-            if room.partnerAway {
-                Label(NekoLanguage.text("Your partner stepped away"),systemImage:"cup.and.saucer.fill").font(.callout).foregroundStyle(.secondary)
-            }
         } else {
             Text(room.peerReady ? NekoLanguage.text("Your partner is ready") : NekoLanguage.text("Waiting for your partner…")).font(.callout)
             action(room.countdown>0 ? (NekoLanguage.isEnglish ? "Starting in \(room.countdown) · Cancel" : "Empieza en \(room.countdown) · Cancelar"):room.meReady ? NekoLanguage.text("Cancel"):NekoLanguage.text("I'm ready"),

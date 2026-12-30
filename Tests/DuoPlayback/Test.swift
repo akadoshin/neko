@@ -22,14 +22,15 @@ private func page(localFile: Bool) throws -> String {
     }
     let harness = try load("Tests/DuoPlayback/Harness.js")
         .replacingOccurrences(of: "__PROGRESS__", with: load("Tests/CrossPlayback/Progress.js"))
+        .replacingOccurrences(of: "__AUTO_NEXT__", with: fragment("const autoNext=", "const persist ="))
         .replacingOccurrences(of: "__DUO_LOAD__", with: fragment("const roomPick=manual", "const changedRoom="))
-        .replacingOccurrences(of: "__DUO_WAIT__,", with: fragment("waitForRoom:()=>", "roomEnding:"))
+        .replacingOccurrences(of: "__DUO_WAIT__,", with: fragment("waitForRoom:()=>", "sharedReplay:"))
         .replacingOccurrences(of: "__DUO_IDENTITY__", with: fragment("const duoDetails=", "closeMovie=mountPlayer"))
         .replacingOccurrences(of: "__DUO_OUTPUT__", with: fragment("duo:()=>", "finished:finishTimer,"))
         .replacingOccurrences(of: "__DUO_INPUT__", with: fragment("globalThis.nekoDuo=", "globalThis.nekoCommand="))
     let scripts = try ["catalog", "platforms", "routing", "icons", "cinema", "advance", "standby", "player",
                        "mika-policy", "taste", "account", "shared-progress", "checkIn", "checkInUI", "avatars",
-                       "watchStage", "watchMessages", "watchBreakArt", "watchBreak", "watch", "presence",
+                       "watchStage", "watchMessages", "watchBreakArt", "watchBreak", "watchStatus", "watch", "presence",
                        "match-catalog", "match-deck", "social", "together"]
         .map { try load("Resources/\($0).js") }
     var mock = try load("Tests/Playback/mock.js")
@@ -340,6 +341,37 @@ private struct Video: Decodable {
             try await until("Resume both copies in sync", together)
             try await until("The two screens decode the new episode and remain synchronized") {
                 together($0,$1) && $0.local && $1.local && $0.frames>1 && $1.frames>1
+            }
+            try check(!host.marathon && !guest.marathon && host.planOptions.contains(.next),
+                      "A disabled profile autoplay setting still permits a single shared choice")
+            guest.setPlan(.done)
+            try await until("A change of plan arrives without interrupting playback") {
+                host.peerPlan == .done && together($0,$1)
+            }
+            try await a.run("q('.np-progress').value=media().duration-1;q('.np-progress').dispatchEvent(new Event('input'))")
+            try await until("Both videos reach their own decision screen and stay at the end") {
+                $0.paused && $1.paused && host.showPlans && guest.showPlans && host.peerEnded && guest.peerEnded
+            }
+            for screen in [a,b] {
+                try await screen.run("if(!q('.np-finale .np-primary')?.textContent.includes('Decide together'))throw Error('Missing room action '+q('.np-finale')?.textContent)")
+            }
+            host.setPlan(.next)
+            try await until("One vote cannot override a stop") { _,_ in
+                guest.peerPlan == .next && guest.ended && host.ended && !host.canChooseNext
+            }
+            guest.takeBreak()
+            try await until("The viewer can step away after playback without sending a pause") { _,_ in
+                host.partnerAway && !guest.canPauseForBreak && !guest.canResumeBreak && guest.ended
+            }
+            guest.returnFromBreak(resume:true)
+            guest.setPlan(.next)
+            try await until("An explicit one-time agreement opens episode 5 in pause") {
+                host.current?.number=="5" && guest.current?.number=="5" && host.countdown>0 && guest.countdown>0 &&
+                $0.holding && $1.holding && $0.paused && $1.paused
+            }
+            try await until("Both screens decode the voted episode in sync without carrying the old votes") {
+                together($0,$1) && $0.local && $1.local && $0.frames>1 && $1.frames>1 &&
+                host.myPlan==nil && guest.peerPlan==nil && !host.marathon && !guest.marathon
             }
         }
         guest.leave()

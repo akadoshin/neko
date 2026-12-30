@@ -27,7 +27,7 @@ const harness=source('Tests/CrossPlayback/Harness.js')
   .replace('__DUO_OUTPUT__',()=>fragment('duo:()=>','finished:'))
   .replace('__DUO_INPUT__',()=>fragment('globalThis.nekoDuo=','globalThis.nekoCommand='))
   .replace('__PROGRESS__',()=>source('Tests/CrossPlayback/Progress.js'))
-const scripts=['catalog','platforms','routing','icons','cinema','advance','standby','player','mika-policy','taste','account','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watch','presence','match-catalog','match-deck','social','together']
+const scripts=['catalog','platforms','routing','icons','cinema','advance','standby','player','mika-policy','taste','account','shared-progress','checkIn','checkInUI','avatars','watchStage','watchMessages','watchBreakArt','watchBreak','watchStatus','watch','presence','match-catalog','match-deck','social','together']
 const bundle=['globalThis.testing=true;globalThis.nekoPhone=location.search==="?phone"',...scripts.map(s=>source('Resources/'+s+'.js')),harness].join('\n;\n')
 new Function(bundle)
 
@@ -43,7 +43,7 @@ const server=createServer((req,res)=>{
     <link rel="stylesheet" href="/player.css"></head><body class="watching"><div id="host"></div>
     <script src="/player.js"></script></body></html>`)
   if(url.pathname==='/player.js')return send(bundle,'text/javascript')
-  if(url.pathname==='/player.css')return send(['player','checkIn','watch','watchStage','watchMessages','watchBreak','social','match-deck','presence'].map(file=>source('Resources/'+file+'.css')).join('\n'),'text/css')
+  if(url.pathname==='/player.css')return send(['player','checkIn','watch','watchStage','watchMessages','watchBreak','watchStatus','social','match-deck','presence'].map(file=>source('Resources/'+file+'.css')).join('\n'),'text/css')
   // The test shell loads the production frame guard before either local
   // subframe creates media. Without it the player must reject the stream.
   if(url.pathname==='/guard.js')return send(source('Resources/guard.js'),'text/javascript')
