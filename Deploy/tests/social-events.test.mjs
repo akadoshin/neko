@@ -490,3 +490,45 @@ test('Real VAPID signing, delivery cooldown, household scope, mute and dead subs
   assert.equal(out.length,4)
   assert.equal((await call('B','pushStatus')).count,0)
 })
+
+test('Existing browser subscriptions survive the registration time migration and repeat startup',t=>{
+  const {ctx,env,db}=fixture(t)
+  db.exec(`CREATE TABLE push_screens (endpoint TEXT PRIMARY KEY,owner TEXT,token TEXT UNIQUE,keys TEXT,expires INTEGER,lastInvite INTEGER DEFAULT 0,lastTest INTEGER DEFAULT 0);
+    INSERT INTO push_screens VALUES('existing','person','capability','{}',123,3,4)`)
+  for(let n=0;n<2;n++){
+    new SocialDirectory(ctx,env)
+    const row=db.prepare('SELECT * FROM push_screens').get()
+    assert.deepEqual([row.owner,row.token,row.lastInvite,row.lastTest,row.registered],['person','capability',3,4,0])
+  }
+})
+
+test('Chrome registration waits only once, keeps a fresh endpoint on transient Gone and rechecks consent',async t=>{
+  const {db,subscription,send,pair,call}=await pushFixture(t)
+  subscription.endpoint='https://fcm.googleapis.com/fcm/send/'+randomBytes(32).toString('base64url')
+  let pause,release,calls=0
+  const timers=[]
+  t.mock.method(globalThis,'setTimeout',(resolve,ms)=>{
+    timers.push(ms)
+    if(pause){release=resolve;pause()}else resolve()
+  })
+  t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response(null,{status:410})})
+  const first=await pair('A')
+  const deliver=()=>send({op:'test',token:first.token})
+  assert.equal((await deliver()).error,'delivery_failed')
+  assert.equal((await send({op:'status',token:first.token})).active,true)
+  assert.equal(timers.length,1)
+  assert.ok(timers[0]>0&&timers[0]<=6000)
+  db.exec('UPDATE push_screens SET registered=registered-61000,lastTest=0')
+  assert.equal((await deliver()).error,'expired')
+  assert.equal((await send({op:'status',token:first.token})).active,false)
+  assert.equal(timers.length,1)
+  assert.equal(calls,2)
+  const next=await pair('A')
+  const waiting=new Promise(resolve=>{pause=resolve})
+  const pending=send({op:'test',token:next.token})
+  await waiting
+  await call('A','pushRevoke')
+  release()
+  assert.equal((await pending).error,'expired')
+  assert.equal(calls,2)
+})
