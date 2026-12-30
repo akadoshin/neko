@@ -157,6 +157,20 @@ Only the root accepts `POST` and `DELETE`. Once a directory or extra slot exists
 
 The Worker keeps commitments, public keys, hashed tickets, an opaque account handle and the sealed envelope. It receives neither the verification digits nor the plaintext recovery key. Once the new device retrieves the envelope or someone cancels, the service retains only the expiration time to prevent reuse before the five-minute deadline. A connection loss after retrieval may require starting over. See [trusted device checks](Tests/Pairing/README.md).
 
+### Optional Web Push for invitations
+
+Deploy the API before the website. Generate a stable P-256 VAPID key once per environment. Check the Worker secret names first. Only run the second command if **NEKO_PUSH_PRIVATE_KEY** is missing. A new key invalidates existing subscriptions.
+
+```sh
+cd Deploy
+npx wrangler secret list -c api.jsonc
+node -e 'process.stdout.write(JSON.stringify(require("node:crypto").generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({format:"jwk"})))' | npx wrangler secret put NEKO_PUSH_PRIVATE_KEY -c api.jsonc
+```
+
+The public site proxies only GET and POST **/v1/push** over its API binding. A linked profile can request **pushPair**, **pushStatus** or **pushRevoke** over the authenticated social API. One new code replaces the previous grant and expires in ten minutes. The web client trades it for a browser-specific capability. Only its digest is stored on the server. No account key is sent to the website.
+
+Each profile supports six browser endpoints for up to 180 days. The encrypted payload indicates an invitation or test only. Delivery expires after two minutes. The registry suppresses repeat alerts within 15 seconds, checks muted and blocked contacts, rejects redirects and removes dead subscriptions. A failed delivery does not cancel the in-app invitation. Sharing a private room URL by itself cannot notify a specific device.
+
 ### Invitations and room transport
 
 - The authenticated `/v1/duo/invite` endpoint accepts one encrypted invitation per account. A WebSocket sends the current record on connection and updates when it changes. The app checks the intended audience, dismissals and expiration locally. HTTPS `GET` provides a fallback if upgrades fail. A record contains an opaque invitation ID, the encrypted box and a Unix expiration time in seconds. An empty mailbox returns `{"id":null}`.

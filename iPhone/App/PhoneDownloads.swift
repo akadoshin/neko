@@ -22,7 +22,7 @@ struct PhoneDownloads:View {
                     Toggle(NekoLanguage.text("Show private titles"),isOn:$revealing)
                 }
                 if let proposal=controller.proposal {
-                    Section(NekoLanguage.text("Save on this iPhone")) {
+                    Section(NekoLanguage.deviceText("Save on this iPhone")) {
                         Text(name(proposal.clip)).bold()
                         if visible(proposal.clip) {
                             Text([proposal.clip.label,proposal.clip.height>0 ? "\(proposal.clip.height)p":"",proposal.url.host ?? ""]
@@ -88,7 +88,7 @@ struct PhoneDownloads:View {
                             Menu {
                                 Button(NekoLanguage.text("Watch from the beginning"),systemImage:"gobackward"){controller.play(clip.id,restart:true)}
                                 ShareLink(item:shelf.file(clip)) {Label(NekoLanguage.text("Share copy"),systemImage:"square.and.arrow.up")}
-                                Button(NekoLanguage.text("Remove from iPhone"),systemImage:"trash",role:.destructive){removing=clip}.disabled(shelf.current==clip.id)
+                                Button(NekoLanguage.deviceText("Remove from iPhone"),systemImage:"trash",role:.destructive){removing=clip}.disabled(shelf.current==clip.id)
                             } label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}
                                 .accessibilityLabel((NekoLanguage.isEnglish ? "Options for \(name(clip))" : "Opciones de \(name(clip))"))
                         }

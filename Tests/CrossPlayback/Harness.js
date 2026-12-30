@@ -32,8 +32,11 @@
   // particular, the host decides whether to follow only after joining.
   function bindings(record,duoTransition=''){
     const recovery=null,shared=false,together=globalThis.nekoTogether
+    const manual=!shared&&!recovery&&!duoTransition
+    __DUO_LOAD__
     __DUO_IDENTITY__
     return {tvAttach,
+      __DUO_WAIT__,
       __DUO_PAUSE__,
       __DUO_OUTPUT__
     }

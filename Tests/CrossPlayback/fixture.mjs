@@ -20,6 +20,8 @@ function fragment(start,end){
   return app.slice(i,j)
 }
 const harness=source('Tests/CrossPlayback/Harness.js')
+  .replace('__DUO_LOAD__',()=>fragment('const roomPick=manual','const changedRoom='))
+  .replace('__DUO_WAIT__,',()=>fragment('waitForRoom:()=>','roomEnding:'))
   .replace('__DUO_IDENTITY__',()=>fragment('const duoDetails=','closeMovie=mountPlayer'))
   .replace('__DUO_PAUSE__,',()=>fragment('startPaused:!offline','download:request=>'))
   .replace('__DUO_OUTPUT__',()=>fragment('duo:()=>','finished:'))

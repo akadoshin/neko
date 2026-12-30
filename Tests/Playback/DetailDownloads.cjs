@@ -11,14 +11,15 @@ const mobile=['phone','catalogMobile','studioMobile','videoMobile']
 const origin='https://jkanime.net'
 const video=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=blue:s=320x180:r=5:d=42','-an','-c:v','libx264','-pix_fmt','yuv420p','-f','mp4','-movflags','frag_keyframe+empty_moov','pipe:1'])
 const data=Buffer.from(video)
-const setup=(phone,lang)=>{
+const setup=(phone,lang,tablet)=>{
+  const assets=tablet?[...mobile,'tablet']:mobile
   const css=files('css').map(f=>read('Resources/'+f))
-  if(phone)css.push(...mobile.map(f=>read('iPhone/Web/'+f+'.css')))
+  if(phone)css.push(...assets.map(f=>read('iPhone/Web/'+f+'.css')))
   const scripts=[read('Tests/Library/mock.js'),read('Tests/Library/mock-home.js'),
-    "globalThis.nekoSession='catalog-check';globalThis.nekoPhone="+phone+";globalThis.nekoLanguage='"+lang+"';globalThis.nekoLanguageChoice=nekoLanguage;",
+    "globalThis.nekoSession='catalog-check';globalThis.nekoPhone="+phone+";globalThis.nekoTablet="+tablet+";globalThis.nekoLanguage='"+lang+"';globalThis.nekoLanguageChoice=nekoLanguage;",
     "Object.assign(initialState,{prefetch:false,history:[{...sample('serie',2,600),runtime:'1 min'}]});",
     read('Resources/locale.js'),...files('bundle').map(f=>read('Resources/'+f+'.js'))]
-  if(phone)scripts.push(...mobile.map(f=>read('iPhone/Web/'+f+'.js')))
+  if(phone)scripts.push(...assets.map(f=>read('iPhone/Web/'+f+'.js')))
   const html=read('Resources/shell.html').replace('{{css}}',()=>css.join('\n')).replaceAll('{{brand}}',()=>read('Resources/lockup.svg'))
     .replace("script-src 'none'","script-src 'unsafe-inline'").replace("connect-src 'self'","connect-src 'none'")
     .replace('{{images}}','').replace('{{frames}}',"'self' https://viewer.invalid").replace('</body>',()=>'<script>'+scripts.join('\n;\n')
@@ -26,14 +27,16 @@ const setup=(phone,lang)=>{
     ';globalThis.openExample=(name="serie")=>openDetail({...fake(name),runtime:"1 min"});globalThis.sent=messages;globalThis.errors=errors;</script></body>')
   return html
 }
-async function run(browser,width,lang){
-  const phone=width<600
-  const p=await browser.newPage({viewport:{width,height:810},hasTouch:phone})
+async function run(browser,width,lang,tabletHeight){
+  const tablet=!!tabletHeight
+  const height=tabletHeight??810
+  const phone=width<600||tablet
+  const p=await browser.newPage({viewport:{width,height},hasTouch:phone})
   p.setDefaultTimeout(4800)
   const failures=[]
   p.on('pageerror',e=>failures.push(e.message))
   await p.addInitScript({content:"globalThis.nekoHosts=['viewer.invalid'];"+['guard','remote'].map(f=>read('Resources/'+f+'.js')).join('\n;\n')})
-  const html=setup(phone,lang)
+  const html=setup(phone,lang,tablet)
   await p.route('**/*',async r=>{
     const url=new URL(r.request().url())
     const page=body=>r.fulfill({contentType:'text/html',body})
@@ -84,6 +87,13 @@ async function run(browser,width,lang){
       assert(await p.locator('.nt-routes').evaluate(node=>[...node.children,node].every(button=>
         button.scrollWidth<=button.clientWidth+1&&button.getBoundingClientRect().right<=innerWidth+1)),name+' secondary actions overflow')
       if(process.env.NEKO_DOWNLOAD_SCREENS)await p.screenshot({path:path.join(process.env.NEKO_DOWNLOAD_SCREENS,name+width+'.png')})
+    }
+    if(tablet){
+      assert.ok(await p.locator('.pad-canvas .sheet-main').evaluate(node=>{
+        const info=node.querySelector('.description').getBoundingClientRect()
+        const episodes=node.querySelector('.episodes').getBoundingClientRect()
+        return info.width>0 && episodes.width>0 && info.right<=episodes.left && episodes.right<=innerWidth
+      }),'Series layout at '+width+'×'+height)
     }
     await checkLayout('series')
     assert.equal(await p.locator(single).count(),0)
@@ -207,6 +217,6 @@ async function run(browser,width,lang){
 }
 ;(async()=>{
   const browser=process.env.NEKO_DOWNLOAD_CHROME?await chromium.launch({channel:'chrome'}):await webkit.launch({executablePath:process.env.NEKO_WEBKIT})
-  try{for(const [width,lang] of [[1200,'es'],[390,'en'],[320,'es']])await run(browser,width,lang)}
+  try{for(const args of [[1200,'es'],[390,'en'],[320,'es'],[1376,'es',1032],[1032,'en',1376]])await run(browser,...args)}
   finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

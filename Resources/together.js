@@ -182,13 +182,33 @@
       window.dispatchEvent(new CustomEvent('neko-transport',{detail:paused?'pause':'play'}))
       return true
     }})
-    let peer='',paired=false,seat=null,track=null,linked=false,locked=false,joining=false,queue=Promise.resolve()
+    let peer='',paired=false,seat=null,track=null,linked=false,locked=false,queue=Promise.resolve()
     let trackItem=null,recording=false,lastShared=null,accepted=null
-    let activeEpisode=null
+    let activeEpisode=null,staged=null,nativeWaiting=false,pendingInvite=null
+    let roomRevision=0,nativeHost=false,nativeGuest=false
+    const waiting=()=>nativeWaiting||(!paired&&!!pendingInvite)||
+      (paired&&!nativeActive&&!nativeFollow&&env.holding?.()===true)
+    // Keep the host's pick on this device. Sharing an invitation must never
+    // open a player, transmit a title, or reuse a different playing episode.
+    const clearStage=()=>{staged=null}
+    function stageRoom(item,seconds=0){
+      if(!current()||watch.active()||seat||peer||paired||waiting())return false
+      const live=env.playing()
+      if(!live&&env.hasPlayer?.()||item&&!allowed(item)||live&&(!item||!same(item,live)))return false
+      staged=item&&!live?{item,seconds,expires:Date.now()+600000}:null
+      return true
+    }
+    function pickForPair(){
+      if(!current()||!paired||!nativeFollow||env.playing())return
+      const revision=roomRevision
+      social.open(null,{tab:'choose',onPick:item=>{
+        if(current()&&revision===roomRevision&&paired&&nativeFollow&&!env.playing()&&allowed(item))env.pick(item)
+      }})
+    }
     const activity=()=>{
       const item=env.playing()
       if(!activeEpisode||!same(activeEpisode.item,item)||!current()||!social.canPublish?.(item)||!state.remember||
-        seat||paired||peer||watch.active())return null
+        seat||paired||peer||waiting()||watch.active())return null
       return activeEpisode
     }
     function publish(next=null){
@@ -207,18 +227,24 @@
     }
     async function request(body){
       if(locked&&!['qr','localRead','localAck','localStore'].includes(body.op))return {ok:false,error:'locked'}
-      const join=body.op==='accept'
-      if((join||body.op==='invite')&&(watch.active()||seat||peer||paired))return {ok:false,error:'busy'}
-      if(join)joining=true
+      const join=body.op==='accept',invite=body.op==='invite'
+      if((join||invite)&&(watch.active()||seat||peer||paired||nativeWaiting||pendingInvite))return {ok:false,error:'busy'}
+      // The first offer can arrive on either side of the native reply. Bind
+      // consent to the player the viewer saw when they chose this invitation.
+      if(join||invite)pendingInvite={player:env.playing(),peer:invite?body.peer:'',until:Date.now()+90000}
       try{
         const r=await send('social',{body})
         if(r.error==='locked')account?.pauseForUnlock?.()
-        if(join&&r.ok){
-          accepted={player:env.playing(),until:Date.now()+90000}
+        if((join||invite&&r.merged)&&r.ok){
+          clearStage()
+          accepted=pendingInvite
+          accepted.peer=r.from||accepted.peer
           social.close()
         }
         return r
-      }finally{if(join)joining=false}
+      }finally{
+        if(join||invite)pendingInvite=null
+      }
     }
     // Maintain ordering even if the final pause and leave occur in one frame.
     function enqueue(body){
@@ -353,6 +379,7 @@
         nativeFeed.push({type:e.kind,name,text:e.value||e.text,mine:e.mine,reply:e.reply,combo:e.combo})
         return
       }
+      if(e.kind==='pick'){pickForPair();return}
       if(e.kind==='peer'){
         if(peer!==e.id){
           flush()
@@ -364,10 +391,25 @@
         if(paired!==!!e.paired)globalThis.NekoMikaWatch?.clear()
         if(paired&&!e.paired||seat&&e.paired)flush()
         else if(paired&&e.holding===false)track?.cut()
+        // A host can start resolving an episode before it has a ticket. A
+        // later room or a change of host must invalidate that selection.
+        if(paired!==!!e.paired||nativeWaiting!==!!e.waiting||nativeHost!==!!e.host)roomRevision++
+        nativeHost=e.host===true
+        nativeWaiting=e.waiting===true
         paired=e.paired===true
         nativeFollow=paired&&e.follow===true
         nativeActive=paired&&e.active===true
         nativeShared=paired&&e.continuing===true
+        nativeGuest=paired&&!nativeHost&&(nativeShared||e.automatic===true)
+        if(!paired&&!nativeWaiting)clearStage()
+        if(paired&&staged){
+          const selection=staged
+          clearStage()
+          if(e.host===true&&nativeFollow&&!e.ticket&&current()&&selection.expires>Date.now()&&
+            !env.playing()&&allowed(selection.item)){
+            env.pick({...selection.item,jumpTime:selection.seconds})
+          }
+        }
         if(!paired||!e.ticket){
           nativeStage?.destroy();nativeStage=null
           nativeFeed?.destroy();nativeFeed=null
@@ -377,7 +419,8 @@
         }else nativeStage?.render(e.active?{room:{turn:e.ticket,paused:false}}:null)
         if(paired){seat=null;if(watch.active())watch.close()}
       }
-      if(peer||paired)publish()
+      social.renderCall?.()
+      if(peer||paired||nativeWaiting)publish()
       refresh()
     }
     // A closing player can report one last solo position after its room
@@ -401,7 +444,7 @@
         checkIn.pulse(sample,item)
       }else checkIn.suspend()
       const visible=sample.mode==='media'&&sample.paused===false&&!sample.privateVideo&&state.remember&&
-        !seat&&!peer&&!paired&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
+        !seat&&!peer&&!paired&&!waiting()&&!watch.active()&&same(item,sample)&&social.canPublish?.(item)
       publish(visible?{item,canAsk:true,seconds:sample.seconds}:null)
       if(!seat&&!(paired&&env.holding())){track?.cut();return}
       if(!allowed(item)||!same(item,sample)||sample.privateVideo){
@@ -437,10 +480,11 @@
       if(watch.active())return watch.ending(following)
       if(!nativeShared)return
       if(!nativeFollow)return {icon:'duo',label:t('Abrir sala','Open room'),run:open,guest:true}
+      const revision=roomRevision
       if(!following)return {
         icon:'search',label:t('Elegir para los dos','Pick for both'),
         run:()=>social.open(null,{tab:'choose',onPick:item=>{
-          if(current()&&nativeFollow&&nativeShared)env.pick(item)
+          if(current()&&revision===roomRevision&&nativeFollow&&nativeShared)env.pick(item)
         }})
       }
     }
@@ -457,7 +501,7 @@
         if(choice==='end'&&seat===guest){flush();globalThis.NekoMikaWatch?.clear();seat=null;refresh();notice(t('Sesión finalizada','Session ended'))}
         return
       }
-      if(paired||peer)return env.native()
+      if(paired||peer||waiting())return env.native()
       social.open()
     }
     async function showQR(value,parent,label=t('Código de amistad','Friend code')){
@@ -487,12 +531,19 @@
         input.click()
       })
     }
-    const api={...env,play,request,activity,local,sofa,showQR,scanQR,checkIn,refresh:()=>{
-      if(watch.active())publish()
-      refresh();social.refresh()
-    },progress,temporary:env.native,
+    const api={...env,play,request,activity,local,sofa,showQR,scanQR,stageRoom,clearStage,checkIn,
+      roomChanged:()=>{
+        roomRevision++
+        if(!watch.active())queueMicrotask(()=>{if(current())env.checkLoad?.()})
+      },
+      pause:()=>window.dispatchEvent(new CustomEvent('neko-transport',{detail:'pause'})),
+      refresh:()=>{
+        if(watch.active())publish()
+        refresh();social.refresh()
+      },progress,temporary:env.native,
       profile:()=>profileID,profileName:()=>globalThis.profileBook?.profiles.find(r=>r.id===profileID)?.name||'Neko',
       outputFriend:(method,handle)=>send('friendOutput',{method,handle}),
+      roomAlerts:(method,code)=>send('roomAlerts',code?{method,code}:{method}),
       state:()=>state,isLinked:()=>linked,isLocked:()=>locked,account:({friendCode:code,returnTo}={})=>{
         const panel=env.settings()
         if(panel&&account){
@@ -519,7 +570,7 @@
         notice(progress({undo:true,recordId:row.id})?t('Registro deshecho.','Entry undone.'):
           t('Se conservó tu avance posterior.','Kept your newer progress.'))
       },
-      nativeActive:()=>!!(peer||paired||seat),
+      nativeActive:()=>!!(peer||paired||seat||waiting()),
       sync:detail=>window.dispatchEvent(new CustomEvent('neko-sync',{detail})),
       react:detail=>window.dispatchEvent(new CustomEvent('neko-duo-reaction',{detail}))}
     const watch=NekoWatch(api),social=NekoSocial(api)
@@ -533,7 +584,7 @@
         return
       }
       linked=!!s.linked
-      if(!linked){stop();watch.reset()}
+      if(!linked){clearStage();stop();watch.reset()}
       social.changed()
     })
     function friendCode(value){
@@ -545,22 +596,25 @@
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){track?.cut();if(!globalThis.nekoTVSession)checkIn.suspend()}
     })
-    return {open,ending,following:()=>nativeFollow,guest:()=>nativeShared&&!nativeFollow,change:watch.change,
+    return {open,ending,following:()=>nativeFollow,waiting,guest:()=>nativeGuest,roomRevision:()=>roomRevision,change:watch.change,
       mikaPeers:social.mikaPeers,mikaPicks:social.mikaPicks,mikaInvite:social.mikaInvite,
       mikaSave:social.mikaSave,mikaHost:watch.host,
       canQueue:item=>!!(current()&&env.allowed(item)),
       queue:async item=>!!(current()&&env.allowed(item)&&(await send('queueForTV',{
         title:item.title,source:item.source||'jk',slug:item.slug})).ok),
       checkIn,friendCode,showQR,scanQR,people:()=>social.open(null,{tab:'people'}),
-      rooms:(item=null)=>seat||paired||peer||watch.active()?open():social.open(item,{tab:'rooms'}),
+      roomActivity:()=>{if(current())social.open(null,{tab:'inbox',fromAlert:true})},
+      rooms:(item=null)=>seat||paired||peer||waiting()||watch.active()?open():social.open(item,{tab:'rooms'}),
       lists:(item=null)=>social.open(item,{tab:'lists'}),reserved:social.reserved,home:social.home,share:social.share,back:social.back,isOpen:social.isOpen,
       pulse,stop,room,confirmSolo,allowed,joining:()=>{
-        const allowed=joining||peer&&accepted&&accepted.player===env.playing()&&accepted.until>Date.now()
+        const grant=pendingInvite||accepted
+        if(!grant||grant.used||grant.peer&&grant.peer!==peer)return false
+        grant.used=true
         accepted=null
-        return !!allowed
+        return current()&&grant.player===env.playing()&&grant.until>Date.now()
       },
       active:()=>!!(seat||watch.active()),tracking,
-      waitForRoom:()=>watch.active()||paired&&!nativeActive&&(nativeFollow||env.holding()),
+      waitForRoom:()=>watch.active()||waiting()||paired&&!nativeActive&&(nativeFollow||nativeGuest),
       tvMode:()=>watch.active()?'watch':paired?'paired':seat?'sofa':'solo',
       tvVote:remote=>watch.voteNext(remote),
       tvReact:value=>watch.tvReact(value),

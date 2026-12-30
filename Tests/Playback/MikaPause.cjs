@@ -41,8 +41,8 @@ function install(base64) {
   start()
 }
 
-async function test(browser,width,height,lang) {
-  const phone=width<860
+async function test(browser,width,height,lang,tablet=false) {
+  const phone=width<860||tablet
   const page=await browser.newPage({viewport:{width,height},hasTouch:phone,reducedMotion:lang==='en'?'reduce':'no-preference'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -51,9 +51,14 @@ async function test(browser,width,height,lang) {
   const opened=()=>page.locator('.np-guide').isVisible()
   try {
     await page.addInitScript({content:read('Resources/guard.js')})
-    await page.setContent('<!doctype html><meta charset=utf-8><style>'+css+(phone?mobile:'')+
+    await page.setContent('<!doctype html><meta charset=utf-8><style>'+css+(phone?mobile:'')+(tablet?read('iPhone/Web/tablet.css'):'')+
       '</style><body class="watching"><div class="playerHost" id="host"></div>')
-    await page.evaluate(([phone,lang])=>{window.nekoPhone=phone;window.nekoLanguage=lang},[phone,lang])
+    await page.evaluate(([phone,lang,tablet])=>{
+      window.nekoPhone=phone
+      window.nekoTablet=tablet
+      document.documentElement.classList.toggle('pad-canvas',tablet && innerWidth>=744 && innerHeight>=540)
+      window.nekoLanguage=lang
+    },[phone,lang,tablet])
     if(phone&&width>height)await page.evaluate(()=>{
       for(const [key,n] of [['sal',54],['sar',54],['sab',21]])document.documentElement.style.setProperty('--native-'+key,n+'px')
     })
@@ -182,6 +187,7 @@ async function test(browser,width,height,lang) {
   const browser=await webkit.launch({headless:true,executablePath:process.env.NEKO_WEBKIT})
   try {
     for(const layout of [[1240,780,'es'],[900,540,'en'],[320,568,'es'],[390,844,'en'],
-      [568,320,'es'],[667,375,'es'],[844,390,'en']])await test(browser,...layout)
+      [568,320,'es'],[667,375,'es'],[844,390,'en'],[1032,1376,'en',true],[1376,1032,'es',true],
+      [692,1376,'es',true],[966,1032,'en',true],[692,973,'es',true],[966,534,'en',true]])await test(browser,...layout)
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

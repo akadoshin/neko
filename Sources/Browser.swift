@@ -58,7 +58,7 @@ extension ExploreModel: CatalogPlanner {}
         guard trusted(message), message.name == "neko",
               let object = message.body as? [String: Any], let action = object["action"] as? String else { return }
         guard let browser else { return }
-        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","language","persist","clearProgress","serverStats","filter","downloads","download","detailDownload","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
+        if ["duoQuick","duoJoin","duoLink","duoAccept","duoDismiss","duoAttention","language","persist","clearProgress","serverStats","filter","downloads","download","detailDownload","localPlay","localProgress","localClosed","automaticDownload","playbackBusy","exportJournal","phoneSleep","tvClosed","tvPulse","tvAdvance"].contains(action) || object["session"] != nil {
             guard browser.accepts(object) else { return }
         }
         browser.handle(action, value: object["value"])
@@ -304,6 +304,7 @@ extension ExploreModel: CatalogPlanner {}
 }
 
 @MainActor final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    private var lastInviteSignal = Date.distantPast
     let view: WKWebView
     let offline=OfflineScheme()
     var onOffline:((String,Any?)->Void)?
@@ -319,7 +320,13 @@ extension ExploreModel: CatalogPlanner {}
     var together:TogetherTransport?
     var remoteChange:(()->Void)?
     weak var handset:Handset?
-    var socialKeys:DuoCredentials? {didSet{remoteChange?()}}
+    var socialKeys:DuoCredentials? {
+        didSet {
+            if oldValue?.address != socialKeys?.address {alertCode=nil}
+            remoteChange?()
+        }
+    }
+    private var alertCode:(value:String, address:String, expires:Date)?
     private var friendOutput:(handle:String, address:String, expires:ContinuousClock.Instant)?
     #endif
     @Published private(set) var ready = false {
@@ -442,7 +449,9 @@ extension ExploreModel: CatalogPlanner {}
         // A link only fills a form. It never sends a request or joins a room.
         let value=url.absoluteString
         guard value.utf8.count<=1800,let code=value.split(separator:"/").last else{return false}
-        if value.range(of:"^neko-pocket://friend/([A-Fa-f0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil ||
+        if value=="neko-pocket://activity" {
+            pendingLink=("roomActivity","")
+        } else if value.range(of:"^neko-pocket://friend/([A-Fa-f0-9]{32}|[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$",options:.regularExpression) != nil ||
             value.range(of:"^https://neko[.]akadoshingames[.]co/friend/[A-Fa-f0-9]{32}/?([?]lang=(es|en))?$",options:.regularExpression) != nil {
             pendingLink=("friendCode",url.lastPathComponent.uppercased())
         } else if value.range(of:"^neko-pocket://pair/[0-9A-HJKMNP-TV-Z]{8}$",options:.regularExpression) != nil {
@@ -600,6 +609,34 @@ extension ExploreModel: CatalogPlanner {}
             let choice=RemotePick(title:title,slug:slug,source:source)
             return ["ok":await handset.enqueue(choice)]
         }
+        if input["action"] as? String=="roomAlerts" {
+            guard let current=socialKeys?.address,let method=input["method"] as? String else{return ["ok":false]}
+            if method=="open",let url=URL(string:"https://neko.akadoshingames.co/alerts/") {
+                #if os(macOS)
+                return ["ok":NSWorkspace.shared.open(url)]
+                #else
+                return ["ok":await UIApplication.shared.open(url)]
+                #endif
+            }
+            // Only a current, server-issued code can enter the clipboard.
+            guard method=="copy",let issued=alertCode,current==issued.address,issued.expires>Date(),
+                  input["code"] as? String==issued.value else{return ["ok":false]}
+            #if os(macOS)
+            let board=NSPasteboard.general
+            board.clearContents()
+            board.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+            guard board.setString(issued.value,forType:.string) else{return ["ok":false]}
+            let revision=board.changeCount,delay=issued.expires.timeIntervalSinceNow
+            Task { @MainActor in
+                try? await Task.sleep(for:.seconds(max(0,delay)))
+                if board.changeCount==revision {board.clearContents()}
+            }
+            #else
+            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier:issued.value]],
+                 options:[.localOnly:true,.expirationDate:issued.expires])
+            #endif
+            return ["ok":true]
+        }
         if input["action"] as? String=="friendOutput" {
             // Never let a web message copy arbitrary text or present an arbitrary URL.
             // A successful share request grants one short-lived, account-bound action.
@@ -621,9 +658,17 @@ extension ExploreModel: CatalogPlanner {}
                 return ["ok":false,"error":account.locked(profile:profiles.id) ? "locked" : "missing"]
             }
             if op=="friendLink" || op=="rotate" {friendOutput=nil}
+            if op=="pushPair" || op=="pushRevoke" {alertCode=nil}
             let response=await together.request(body,keys:keys,profile:profiles.activeIdentity) { [weak self] in
                 guard let self else{return false}
                 return self.ready && self.accepts(input) && self.socialKeys?.address==keys.address
+            }
+            if op=="pushPair",ready,accepts(input),socialKeys?.address==keys.address,
+               response["ok"] as? Bool==true,let value=response["code"] as? String,
+               value.utf8.count==12,value.range(of:"^[A-Z0-9]{12}$",options:.regularExpression) != nil,
+               let milliseconds=(response["expiresAt"] as? NSNumber)?.doubleValue,milliseconds.isFinite {
+                let expires=Date(timeIntervalSince1970:milliseconds/1000)
+                alertCode=(value,keys.address,min(expires,Date().addingTimeInterval(600)))
             }
             if op=="friendLink",ready,accepts(input),socialKeys?.address==keys.address,
                response["ok"] as? Bool==true,let handle=response["handle"] as? String,
@@ -708,6 +753,7 @@ extension ExploreModel: CatalogPlanner {}
         didSet {
             #if !CHECKS
             friendOutput=nil
+            alertCode=nil
             #endif
             #if !CHECKS || ACCOUNT_CHECKS
             account.reset()
@@ -992,9 +1038,12 @@ extension ExploreModel: CatalogPlanner {}
                 let sharedCSS = try ["app.css","details.css","player.css","pocket.css","source.css","ink.css","stream.css","crunchy.css","cinema.css","advance.css","ratings.css","studio.css","radar.css","welcome.css","scenes.css","discovery.css","home.css","explore.css","autocomplete.css","latest.css","roof.css","editorial.css","press.css","finish.css","journal.css","watch.css","watchStage.css","watchMessages.css","watchBreak.css","social.css","match-deck.css","presence.css","together.css","checkIn.css","collections.css","mikaTasks.css","mikaAgent.css","mikaPresence.css"].map(Assets.read).joined(separator:"\n")
                 var script = try ["locale.js","base.js","icons.js","data.js","hl.js","extra.js","ht.js","channels.js","catalog.js","routing.js","plan.js","platforms.js","colombia.js","crunchy.js","cinema.js","premieres.js","ratings.js","advance.js","standby.js","pocketCore.js","pocketJapanese.js","pocketArt.js","pocket.js","player.js","grid.js","mika-policy.js","taste.js","signals.js","starters.js","shortlist.js","avatars.js","discovery.js","scenes.js","knowledge.js","radar.js","reception.js","scoreboard.js","facts.js","clues-data.js","clues.js","plot-words.js","story-tags.js","story-terms.js","story-prior.js","story-supplement.js","story-search.js","story-match.js","identify.js","guide.js","mika.js","curator.js","library.js","studio.js","welcome.js","tuning.js","home.js","explore-index.js","explore.js","typeahead.js","autocomplete.js","account.js","devices.js","journal.js","shared-progress.js","checkIn.js","checkInUI.js","watchStage.js","watchMessages.js","watchBreakArt.js","watchBreak.js","watch.js","presence.js","match-catalog.js","match-deck.js","social.js","together.js","usage.js","collections.js","mikaGoals.js","mikaWatch.js","mikaTasks.js","mikaAgent.js","mikaPresence.js","app.js"].map(Assets.read).joined(separator:"\n;\n")
                 #if os(iOS)
-                let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n")
+                let tablet = UIDevice.current.userInterfaceIdiom == .pad
+                let tabletCSS = tablet ? try Assets.read("tablet.css") : ""
+                let tabletJS = tablet ? try Assets.read("tablet.js") : ""
+                let css = try sharedCSS + "\n" + ["phone.css","catalogMobile.css","studioMobile.css","videoMobile.css"].map(Assets.read).joined(separator:"\n") + "\n" + tabletCSS
                 let phone = try ["phone.js","catalogMobile.js","studioMobile.js","videoMobile.js"].map(Assets.read).joined(separator:"\n;\n")
-                script = "globalThis.nekoPhone=true;\n" + script + "\n;" + phone
+                script = "globalThis.nekoPhone=true;globalThis.nekoTablet=\(tablet);\n" + script + "\n;" + phone + "\n;" + tabletJS
                 #else
                 let css = sharedCSS
                 #endif
@@ -1197,6 +1246,16 @@ extension ExploreModel: CatalogPlanner {}
             if wireless != active {wireless=active}
             if supportsAirPlay != capable {supportsAirPlay=capable}
         case "mini": if watching {setMini(!mini)}
+        case "duoAttention":
+            guard ready, Date().timeIntervalSince(lastInviteSignal) >= 15 else { return }
+            lastInviteSignal = Date()
+            #if os(macOS)
+            if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+            #elseif os(iOS)
+            if UIApplication.shared.applicationState == .active {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+            #endif
         case "duoDismiss": if ready,let id=value as? String {onHouseholdDismiss?(id)}
         case "duoAccept": if ready,let id=value as? String,currentInvitation?(id)==true {onDuo?(action,nil)}
         case "duo","duoQuick","duoLink","duoJoin","duoAction","duoError": if ready {onDuo?(action,value)}

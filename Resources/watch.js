@@ -34,10 +34,16 @@
     })
     const part=item=>['film','movie','single'].includes(item.presentation)?'':
       (item.presentation==='parts'?t('Parte ','Part '):t('Episodio ','Episode '))+item.number
-    const compound=item=>[item.title,part(item)].filter(Boolean).join(' · ')
+    const chooseLater=t('Por elegir','Pick together')
+    const compound=item=>item?[item.title,part(item)].filter(Boolean).join(' · '):chooseLater
+    const canOpen=row=>valid(row?.item)||row?.lobby===true&&row.item==null
+    const hasCompany=r=>r.members.some(v=>v.id!==r.host&&v.joined&&!v.away&&v.online!==false)
     const noItem=()=>api.notice(t('Abre un episodio compatible para empezar.','Open an eligible episode to start.'))
     const retry=()=>api.notice(t('No se pudo conectar. Vuelve a intentarlo.','Could not connect. Please try again.'))
     const fail=r=>{
+      if(r?.error==='waiting_for_guest')return api.notice(t('Espera a que alguien se una para empezar.','Wait for someone to join before starting.'))
+      if(r?.error==='upgrade_required')return api.notice(t('Actualicen Neko para elegir un título en la sala.','Update Neko to pick a title in the room.'))
+      if(r?.error==='invitation_conflict')return api.notice(t('Hay otra invitación en Actividad. Revísala antes de crear una sala.','Review the other invitation in Activity before creating a room.'))
       if(r?.error==='already_live')return api.notice(t('La sala ya está abierta en otro dispositivo.','This room is already open on another device.'))
       if(r?.error==='rate_limited')return api.notice(t('Espera unos segundos.','Wait a few seconds.'))
       if(r?.error==='room_unavailable')return api.notice(t('La sala o invitación ya no está disponible.','This room or invitation is no longer available.'))
@@ -101,6 +107,7 @@
         if(d===dialog){
           dialog=null
           if(banner)banner.hidden=false
+          api.social?.()?.renderCall?.()
         }
         d.remove()
       }
@@ -108,7 +115,7 @@
       document.body.append(d);d.showModal()
     }
     function clearBanner(){banner?.remove();banner=null}
-    function inbox(watch){
+    function inbox(watch,directory){
       latest=watch
       // Receipts are private to the participating profile, including the undo action.
       if(watch&&Array.isArray(watch.recent)){
@@ -117,7 +124,10 @@
         watch.recent.push(...local.filter(r=>!shown.has(r.id)&&current?.room?.turn!==r.id&&valid(r.item))
           .slice(-8).reverse().map(r=>({recordId:r.id,item:r.item,local:true})))
       }
-      const row=[...(watch?.invites||[]),...(watch?.pending||[])].find(v=>!ignored.has(v.room)&&valid(v.item))
+      // The social surface owns the single invitation shown across navigation.
+      const standalone=!directory||!api.social?.()?.renderCall
+      if(!standalone&&(watch?.invites?.length||directory.inbox?.some(n=>n.kind==='invite'))){clearBanner();return false}
+      const row=[...(watch?.invites||[]),...(watch?.pending||[])].find(v=>!ignored.has(v.room)&&canOpen(v))
       if(current||!row||api.nativeActive()){clearBanner();return false}
       if(banner?.dataset.room===row.room)return true
       clearBanner()
@@ -223,9 +233,9 @@
     }
     function start(mode,peers,item,seconds=0,approval=null){
       if(current)return show()
-      if(!valid(item))return noItem()
+      if(item!=null&&!valid(item)||!item&&approval)return noItem()
       if(api.nativeActive())return api.notice(t('Sal primero de la sala actual.','Leave your current room first.'))
-      const episode=project(item)
+      const episode=item?project(item):null
       const startNow=async consent=>{
         const opened=dialog,epoch=generation
         if(approval&&(uncertain.has(approval.plan)||!await approval.ready()||dialog!==opened||!opened.open||epoch!==generation||current||api.nativeActive()||!valid(item))){
@@ -233,7 +243,7 @@
           return true
         }
         const at=!approval?.plan&&same(api.playing(),episode)&&same(latestPulse,episode)?latestPulse.seconds:seconds
-        const payload={mode,peers,item:episode,seconds:integer(at)}
+        const payload={mode,peers,item:episode,seconds:episode?integer(at):0}
         if(approval?.request)payload.joinRequest=approval.request
         return enter('start',payload,consent,approval?.plan)
       }
@@ -242,12 +252,13 @@
       actions.push([t('Invitar sin guardar','Invite without saving'),()=>startNow(false),'eyeOff'])
       prompt(approval?t('Invitar a ','Invite ')+approval.name:mode==='sofa'?t('Una pantalla','One screen'):t('Sala compartida','Shared room'),
         (mode==='sofa'?t('El vídeo se verá en este dispositivo. ','The video will play on this device. '):'')+
-        (approval?.summary?approval.summary+'. ':'')+privacy,actions,null,item)
+        (approval?.summary?approval.summary+'. ':'')+(item?t('Tú das la señal cuando se unan. ','You start playback once they join. '):
+          t('Pueden conversar antes de elegir un título. ','Chat before picking a title. '))+privacy,actions,null,item)
     }
     function open(row){
       if(row.type==='receipt')return edit(row,true)
       if(current)return show()
-      if(!valid(row.item))return noItem()
+      if(!canOpen(row))return noItem()
       if(api.nativeActive())return api.notice(t('Sal primero de la sala actual.','Leave your current room first.'))
       const live=latest?.live?.some(v=>v.room===row.room)
       const companion=row.mode==='sofa'&&(!live||latest?.live?.find(v=>v.room===row.room)?.companion)
@@ -281,7 +292,7 @@
       opening=true
       const epoch=generation,id=NekoSharedProgress.identifier()
       try{
-        const r=await request(op,{...payload,device:id,countdown:true,consent:consent&&remember()})
+        const r=await request(op,{...payload,lobby:true,device:id,countdown:true,consent:consent&&remember()})
         if(epoch!==generation)return
         if(!r?.ok||!r.state){
           if(plan&&(!r||r.error==='offline'||r.ok)){
@@ -297,7 +308,20 @@
                 'I could not verify the invitation. Check Watch Together before resending.'))
             return
           }
-          fail(r);return false
+          fail(r)
+          if(['invitation_conflict','room_unavailable','already_live','upgrade_required'].includes(r?.error)){api.refresh();return}
+          return false
+        }
+        if(op==='start'&&r.state.lobby!==true){
+          const {room,turn}=r.state
+          await request('leave',{room,device:id,seq:1,turn})
+          api.notice(t('El servidor aún no admite salas de espera.','The server does not support waiting rooms yet.'))
+          api.refresh()
+          return
+        }
+        if(r.merged){
+          plan=null
+          api.notice(t('Se invitaron a la vez. Ya comparten sala.','You invited each other. You’re in one room.'))
         }
         if(!plan)globalThis.NekoMikaWatch?.clear()
         if(plan){
@@ -314,12 +338,14 @@
         const s=current={device:id,profile:api.profile(),room:r.state,seq:0,queue:Promise.resolve(),
           busy:0,ended:false,expanded:false,muted:false,pollBudget:14,budgetAt:performance.now()}
         const room=s.room
+        api.roomChanged?.()
         s.companion=room.mode==='sofa'&&room.host!==room.me
-        s.expanded=s.companion
+        s.expanded=s.companion||!!room.lobby
+        if(room.lobby&&api.playing())api.pause?.()
         s.ui=mount(s)
         render(s)
         api.refresh()
-        if(!await prepare(s,!!plan))return
+        if(!room.lobby&&!await prepare(s,!!plan))return
         if(validSession(s)){render(s);schedule(s,0)}
       }finally{opening=false}
     }
@@ -365,7 +391,7 @@
     }
     function synchronize(s,force=false){
       const r=s.room
-      if(s.companion||s.preparing||s.browsing||!validSession(s))return
+      if(r.lobby||s.companion||s.preparing||s.browsing||!validSession(s))return
       if(s.ended){
         if(!r.seekRevision||atTarget(s))return
         s.ended=false
@@ -429,7 +455,7 @@
         }
         const data={room:r.room,device:s.device,seq:++s.seq,turn,since:r.seq||0,...values}
         if(op==='poll'&&r.consent&&!remember()){op='consent';data.consent=false}
-        if(!s.companion){
+        if(!s.companion&&!r.lobby){
           if(sample?.tv){
             data.casting=true
             const next=api.next?.(r.item)
@@ -460,6 +486,9 @@
           if(['room_unavailable','forbidden','unauthorized','revoked','denied'].includes(result?.error)){
             saveProgress(s,r.progress,true)
             finish(s);api.notice(t('La sala se cerró.','The room closed.'));return
+          }
+          if(['waiting_for_guest','upgrade_required','missing_item'].includes(result?.error)){
+            fail(result);nudge(s,0);return
           }
           if(result?.error==='receiver_busy'){
             api.notice(t('Para cambiar de título, vuelvan de la TV al reproductor de Neko.','Switch back from TV to Neko to change titles.'))
@@ -498,7 +527,8 @@
           saveProgress(s,next.previous,true)
           clearTimeout(s.seekCheck)
           s.room=next;s.pulse=null;s.browsing=false
-          if(s.autoOpen&&document.activeElement!==s.ui.field)expand(s,false)
+          if(r.lobby)api.refresh()
+          if((s.autoOpen||r.lobby&&!s.companion)&&document.activeElement!==s.ui.field)expand(s,false)
           if(!await prepare(s,true))return
         }else{
           s.room=next
@@ -526,7 +556,7 @@
     function pulse(sample){
       latestPulse=sample
       const s=current
-      if(!s||s.companion||s.preparing)return
+      if(!s||s.companion||s.preparing||s.room.lobby)return
       if(sample?.privateVideo||sample?.mode==='external'||sample?.mode==='error'||
         sample?.slug&&!same(sample,s.room.item)){
         close();api.notice(t('La reproducción cambió. Saliste de la sala.','Playback changed. You left the room.'));return
@@ -556,6 +586,10 @@
     function control(action){
       const s=current
       if(!s||s.companion||s.preparing)return
+      if(s.room.lobby){
+        if(action.type==='play'){api.pause?.();show()}
+        return
+      }
       if(action.type==='play'&&s.room.holding==='countdown')return
       if(['play','pause','seek','rate'].includes(action.type)){
         if(action.type==='play'&&action.seconds===0&&s.ended){
@@ -568,7 +602,7 @@
     }
     function ended(){
       const s=current
-      if(!s||s.companion||s.preparing)return
+      if(!s||s.companion||s.preparing||s.room.lobby)return
       s.ended=true
       saveProgress(s,s.room.progress,true)
       if(!s.expanded){expand(s,true);s.autoOpen=true}
@@ -580,6 +614,7 @@
       if(!s.companion&&!s.preparing&&!s.ended&&same(api.playing(),s.room.item))
         api.sync({seconds:s.pulse?.seconds??s.room.seconds,paused:true,speed:s.room.speed,force:false})
       current=null
+      api.roomChanged?.()
       globalThis.NekoMikaWatch?.clear()
       s.ui.cleanup()
       document.body.classList.remove('njw-expanded','njw-left')
@@ -609,7 +644,7 @@
       if(!current)return
       if(document.hidden&&!current.pulse?.tv){
         saveProgress(current,current.room.progress,true)
-        post(current,'control',{action:'pause'})
+        if(!current.room.lobby)post(current,'control',{action:'pause'})
       }else schedule(current,0)
     })
 
@@ -854,7 +889,22 @@
       const heading=node('div','heading'),identity=node('div','identity')
       identity.append(title,roster)
       heading.append(identity)
-      body.append(heading)
+      const lobby=node('section','lobby'),lobbyText=node('p','lobby-text')
+      lobbyText.setAttribute('role','status')
+      const begin=button('duo',t('Empezar juntos','Start together'),async()=>{
+        if(!validSession(s)||!s.room.lobby||s.beginning||!hasCompany(s.room))return
+        if(!s.room.item){pickTitle(s);return}
+        s.beginning=true;render(s)
+        try{await post(s,'begin')}finally{s.beginning=false;if(validSession(s))render(s)}
+      },true)
+      begin.className='njw-begin'
+      const choose=button('search',t('Cambiar título','Change title'),()=>pickTitle(s))
+      choose.className='njw-repick'
+      const row=node('div','lobby-actions')
+      row.append(begin,choose)
+      lobby.append(lobbyText,row)
+      lobby.hidden=true
+      body.append(heading,lobby)
       if(s.companion)body.append(remote)
       const choices=node('div','choices-row')
       choices.append(vote)
@@ -889,6 +939,7 @@
         panel.addEventListener(event,wake)
       const playback=on=>{if(on!==playing){playing=on;wake()}}
       const ui={panel,play,chat,wake,playback,stage,pick,move,menu,form,grip,title,phase,timer,roster,body,reactionBar,log,greeting,hint,vote,credit,reason,update,field,
+        lobby,lobbyText,begin,choose,remote,seek,scene,away,
         slider,total,preview,cleanup:()=>{
         window.removeEventListener('resize',resize)
         window.removeEventListener('neko-mini',changedSize)
@@ -960,11 +1011,36 @@
       const u=s.ui,r=s.room
       u.stage.render(s)
       u.playback(!s.offline&&!s.ended&&!s.preparing&&!held(r))
-      u.pick.hidden=r.me!==r.host||!r.features?.change||!api.social||!!s.pulse?.tv
+      const lobby=!!r.lobby,host=r.host===r.me,company=hasCompany(r)
+      u.panel.classList.toggle('njw-waiting',lobby)
+      u.lobby.hidden=!lobby
+      u.play.hidden=u.remote.hidden=u.seek.hidden=u.scene.hidden=u.away.hidden=lobby
+      u.timer.hidden=lobby
+      if(lobby){
+        const hostName=r.members.find(m=>m.id===r.host)?.name||t('El anfitrión','The host')
+        const who=r.members.find(m=>m.id!==r.host)?.name
+        const line=!host?hostName+t(' dará la señal de inicio.',' will start playback.'):
+          !company?(who&&r.members.length===2?t('Invitación enviada a ','Invitation sent to ')+who+'. ':t('Invitaciones enviadas. ','Invitations sent. '))+
+            t('El vídeo espera hasta que se unan.','Playback waits until someone joins.'):
+          r.item?t('Ya pueden empezar. El vídeo se abrirá en sincronía.','Ready to start. Playback will open in sync.'):
+            t('Ya tienes compañía. Elige qué ver juntos.','You have company. Pick something to watch.')
+        if(u.lobbyText.textContent!==line)u.lobbyText.textContent=line
+        u.begin.hidden=!host||!company
+        u.choose.hidden=!host||!company||!r.item||!api.social
+        u.begin.disabled=u.choose.disabled=!!(s.offline||s.changing||s.beginning)
+        const label=r.item?t('Empezar juntos','Start together'):t('Elegir qué ver','Pick a title')
+        if(u.begin.getAttribute('aria-label')!==label){
+          u.begin.setAttribute('aria-label',label)
+          u.begin.replaceChildren(api.icon(r.item?'duo':'search',23),node('span','',label))
+        }
+        if(company&&!s.company&&host&&!s.expanded&&!mini())expand(s,true)
+        s.company=company
+      }
+      u.pick.hidden=lobby||r.me!==r.host||!r.features?.change||!api.social||!!s.pulse?.tv
       u.pick.disabled=!!(s.changing||s.offline||s.preparing)
       const reasons={countdown:t('¡Listos!','Ready!'),away:t('Reconectando','Reconnecting'),alone:t('Esperando','Waiting'),
         edition:t('Otra edición','Different cut'),loading:t('Cargando','Loading')}
-      const on=s.offline?t('Sin conexión','Offline'):s.browsing?t('En la sala','In room'):reasons[r.holding]||
+      const on=s.offline?t('Sin conexión','Offline'):lobby?(company?t('En la sala','In room'):t('Esperando','Waiting')):s.browsing?t('En la sala','In room'):reasons[r.holding]||
         (r.paused?t('En pausa','Paused'):t('Juntos','Together'))
       const localTime=s.pulse?.seconds
       const elapsed=clock(!s.companion&&Number.isFinite(localTime)&&!s.pulse.seeking&&Math.abs(localTime-r.seconds)<1.5?localTime:r.seconds)
@@ -983,8 +1059,8 @@
       u.panel.classList.toggle('njw-hold',!!(s.offline||r.holding))
       if(u.title.title!==compound(r.item)){
         u.title.title=compound(r.item)
-        u.title.replaceChildren(node('strong','',r.item.title))
-        if(part(r.item))u.title.append(node('span','',part(r.item)))
+        u.title.replaceChildren(node('strong','',r.item?.title||chooseLater))
+        if(r.item&&part(r.item))u.title.append(node('span','',part(r.item)))
       }
       if((u.play.dataset.state!=='break'||!s.breaks.returning())&&u.play.dataset.state!==String(r.paused)){
         u.play.title=r.paused?t('Reproducir para todos','Play for everyone'):t('Pausar para todos','Pause for everyone')
@@ -1022,7 +1098,7 @@
         u.total.textContent=r.duration?clock(r.duration):'–:––'
         u.preview()
       }
-      const withinPlan=r.me!==r.host||globalThis.NekoMikaWatch?.allows(r.item,true,api.next?.(r.item))!==false||r.members.some(m=>m.id===r.me&&m.vote)
+      const withinPlan=!lobby&&(r.me!==r.host||globalThis.NekoMikaWatch?.allows(r.item,true,api.next?.(r.item))!==false||r.members.some(m=>m.id===r.me&&m.vote))
       const canVote=withinPlan&&r.duration>0&&r.seconds>=r.duration-10&&!['film','single','movie'].includes(r.item.presentation)&&
         (r.host===r.me?valid(api.next?.(r.item)):!!(r.next||r.item.next||valid(api.next?.(r.item))||s.companion&&!r.features?.change))
       u.vote.hidden=!canVote
@@ -1045,6 +1121,7 @@
     }
     function browse(){
       const s=current
+      if(s?.room.lobby){expand(s,false);return true}
       if(!s||!s.room.features?.change||s.preparing||s.companion)return false
       if(!s.ended&&(!s.room.duration||s.room.seconds<s.room.duration-10))return false
       if(!s.ended)post(s,'control',{action:'pause'})
@@ -1076,6 +1153,9 @@
       if(r.me!==r.host){
         api.notice(t('Quien creó la sala elige el vídeo.','The host chooses the video.'))
         return false
+      }
+      if(r.lobby&&!hasCompany(r)){
+        show();fail({error:'waiting_for_guest'});return false
       }
       if(!r.features?.change||!item||!api.allowed(item)){
         api.notice(t('No se puede cambiar a ese vídeo en esta sala.','This room cannot switch to that video.'))
@@ -1138,11 +1218,11 @@
     // The device token outlives an episode turn but changes on every join.
     function viewing(){
       const s=current
-      if(!s||s.companion||!validSession(s))return null
+      if(!s||s.room.lobby||s.companion||!validSession(s))return null
       return {key:s.device,shared:s.room.mode==='sofa',
         ready:!s.preparing&&!s.offline&&!s.ended&&!s.room.holding&&s.room.members.some(m=>m.joined&&m.id!==s.room.me)}
     }
-    return {active,host:()=>!!current&&current.room.me===current.room.host,viewing,change,browse,ending,voteNext,tvStatus,tvReact,tvLines,tvChat,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
+    return {active,snoozed:room=>ignored.has(room),host:()=>!!current&&current.room.me===current.room.host,viewing,change,browse,ending,voteNext,tvStatus,tvReact,tvLines,tvChat,start,open,decline,inbox,retrospective,undo,pulse,control,ended,show,close,reset,
       getResume:item=>latest?.markers?.find(row=>same(item,row.item))?.seconds||0}
   }
 })()

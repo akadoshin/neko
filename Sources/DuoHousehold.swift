@@ -15,6 +15,8 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
         let code:String
         let sender:String
         let name:String
+        // Older announcements can still be reviewed, never merged automatically.
+        let sentAt:TimeInterval?
     }
     private struct Record:Decodable {
         let id:String?
@@ -150,8 +152,8 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
             }
         }
     }
-    private func receive(_ data:Data,_ keys:DuoCredentials) {
-        guard let room,room.phase == .idle,data.count<=10_240,
+    private func invitation(_ data:Data,_ keys:DuoCredentials) -> (letter:Letter,expires:Int)? {
+        guard self.keys?.address==keys.address,data.count<=10_240,
               let record=try? JSONDecoder().decode(Record.self,from:data),
               let id=record.id,id != dismissed,id != outgoing,id.utf8.count==32,
               let end=record.expiresAt,let box=record.box,
@@ -159,11 +161,16 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
               letter.sender != keys.address,letter.sender.utf8.count==43,letter.id==id,
               let invite=DuoInvitation.parse(letter.code),invite.remote,invite.address==relay,
               end>Int(Date().timeIntervalSince1970)
-        else {clear();return}
-        let remaining=max(0,min(end,invite.expires)-Int(Date().timeIntervalSince1970))
+        else {return nil}
+        return (letter,min(end,invite.expires))
+    }
+    private func receive(_ data:Data,_ keys:DuoCredentials) {
+        guard let room,room.phase == .idle,let pending=invitation(data,keys) else {clear();return}
+        let letter=pending.letter,id=letter.id
+        let remaining=max(0,pending.expires-Int(Date().timeIntervalSince1970))
         if incoming==id {return}
         clear()
-        room.householdInvite(letter.code,from:letter.name)
+        room.householdInvite(letter.code,from:letter.name,sentAt:letter.sentAt)
         guard room.hasHouseholdInvite else{return}
         incoming=id
         display(["kind":"invite","name":room.invitingProfile,"id":id])
@@ -181,10 +188,35 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
         }
         guard let code,let invite=DuoInvitation.parse(code),invite.remote,invite.address==relay else{return}
         let id=UUID().uuidString.lowercased().replacingOccurrences(of:"-",with:"")
-        let letter=Letter(id:id,code:code,sender:keys.address,name:String(name().prefix(40)))
+        let letter=Letter(id:id,code:code,sender:keys.address,name:String(name().prefix(40)),
+                          sentAt:Date().timeIntervalSince1970)
         guard let plain=try? JSONEncoder().encode(letter),let box=try? keys.seal(plain) else{return}
         outgoing=id
         send(["id":id,"box":box.base64EncodedString()],keys,method:"PUT")
+    }
+    // Only the first room owns the household slot. The losing device may
+    // join it only for two fresh, explicit invites to this same household.
+    // An older, dismissed or same-profile invite never starts a connection.
+    private func mergeConcurrentInvite(_ id:String,keys:DuoCredentials,started:TimeInterval) async {
+        guard outgoing==id,visible,room?.phase == .waiting else{return}
+        let latest=try? await session.data(for:request(keys))
+        guard outgoing==id,self.keys?.address==keys.address,
+              let room,room.phase == .waiting,room.host else{return}
+        outgoing=nil
+        let now=Date().timeIntervalSince1970
+        guard visible,room.automatic,
+              let (data,response)=latest,(response as? HTTPURLResponse)?.statusCode==200,
+              let pending=invitation(data,keys),
+              DuoRoom.concurrentInvite(sentAt:pending.letter.sentAt,started:started,now:now)
+        else {
+            room.householdStatus=NekoLanguage.isEnglish
+                ? "Another invitation is active. You can still share your link."
+                : "Ya hay otra invitación activa. Puedes compartir tu enlace."
+            return
+        }
+        room.leave()
+        room.householdInvite(pending.letter.code,from:pending.letter.name)
+        room.acceptHousehold()
     }
     // Serialize withdrawals behind any in-flight publication. Deletes carry
     // their original ID and credentials even after a device switches profiles.
@@ -192,9 +224,11 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
         let session=self.session
         var request=request(keys)
         request.httpMethod=method
+        if method=="PUT" {request.setValue(keys.address,forHTTPHeaderField:"X-Neko-Invite-From")}
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.httpBody=try? JSONEncoder().encode(body)
         let previous=write
+        let started=Date().timeIntervalSince1970
         write=Task { [weak self] in
             await previous?.value
             var status=0
@@ -210,8 +244,8 @@ private final class InvitePolicy:NSObject,URLSessionTaskDelegate {
             let en=NekoLanguage.isEnglish
             if status==200 {
                 self?.room?.householdStatus=en ? "Invitation sent to the other profiles on this account." : "Invitación enviada a los demás perfiles de esta cuenta."
-            } else if status==409 {
-                self?.room?.householdStatus=en ? "Another invitation is active. You can still share your code." : "Ya hay otra invitación activa. Aún puedes compartir tu código."
+            } else if status==409,let id=body["id"] {
+                await self?.mergeConcurrentInvite(id,keys:keys,started:started)
             } else {
                 self?.room?.householdStatus=en ? "Couldn’t send the invitation. Share your code instead." : "No se pudo enviar la invitación. Puedes compartir tu código."
             }

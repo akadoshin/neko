@@ -6,6 +6,7 @@ export {MikaBudget,MikaRoom} from './mika.mjs'
 import {account,invite} from './vault.mjs'
 import {social,friendPreview} from './social.mjs'
 import {pair} from './pair.mjs'
+import {push} from './push.mjs'
 export {DevicePair} from './pair.mjs'
 export {SocialDirectory,SocialList} from './social.mjs'
 import {duo} from './duo.mjs'
@@ -22,6 +23,7 @@ async function route(request,env,ctx){
   if(!local&&url.protocol!=='https:')return json({error:'https_required'},400)
   if(url.search||request.headers.has('Origin'))return json({error:'unsupported_request'},400)
   const ip=request.headers.get('CF-Connecting-IP')||'local'
+  if(url.pathname==='/v1/push')return push(request,env,ip)
   if(url.pathname==='/v1/social')return social(request,env,ip)
   if(url.pathname.startsWith('/v1/friend/')){
     const response=await friendPreview(request,env,ip,url.pathname.slice('/v1/friend/'.length))

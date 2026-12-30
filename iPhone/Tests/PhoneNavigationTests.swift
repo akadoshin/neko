@@ -2,6 +2,66 @@ import XCTest
 
 final class PhoneNavigationTests: XCTestCase {
     #if targetEnvironment(simulator)
+    @MainActor func testPadNavigationAndRotation() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Needs an iPad") }
+        let device=XCUIDevice.shared
+        defer {device.orientation = .portrait}
+        device.orientation = .landscapeLeft
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        app.launchArguments=["-NekoUpdates.disabled","YES","-NekoLanguage","es"]
+        app.launch()
+        let web=app.webViews.firstMatch
+        func capture(_ name:String) {
+            RunLoop.current.run(until:Date().addingTimeInterval(0.7))
+            let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+            shot.name=name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        func tap(_ label:String) {
+            let target=web.buttons[label].firstMatch
+            XCTAssertTrue(target.wait(for:\.isHittable,toEqual:true,timeout:12), label)
+            target.press(forDuration:0.12)
+        }
+        XCTAssertTrue(web.waitForExistence(timeout:30))
+        let skip=web.buttons["Omitir"].firstMatch
+        if skip.waitForExistence(timeout:6) {
+            capture("Welcome")
+            tap("Omitir")
+            if !skip.waitForNonExistence(timeout:3), skip.isHittable {skip.tap()}
+        }
+        let sidebar=web.buttons["Expandir barra lateral"].firstMatch
+        XCTAssertTrue(sidebar.wait(for:\.isHittable,toEqual:true,timeout:20))
+        let explore=web.buttons["Explorar"].firstMatch
+        XCTAssertLessThan(explore.frame.maxX,app.frame.width / 4)
+        capture("Home landscape")
+        tap("Expandir barra lateral")
+        capture("Sidebar")
+        tap("Contraer barra lateral")
+        tap("Explorar")
+        tap("Combinar filtros")
+        XCTAssertTrue(web.buttons["Cerrar filtros"].firstMatch.waitForExistence(timeout:8))
+        capture("Explore landscape")
+        device.orientation = .portrait
+        capture("Explore portrait")
+        tap("Cerrar filtros")
+        tap("Inicio")
+        XCTAssertTrue(web.buttons["Combinar filtros"].firstMatch.waitForNonExistence(timeout:8))
+        capture("Home portrait")
+        tap("Preguntar a Mika")
+        capture("Mika opening")
+        let input=web.textFields["Preguntar a Mika"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout:10))
+        capture("Assistant portrait")
+        device.orientation = .landscapeRight
+        tap("Explorar")
+        XCTAssertTrue(input.waitForExistence(timeout:5))
+        capture("Assistant landscape")
+    }
+    #endif
+
+    #if targetEnvironment(simulator)
     @MainActor func testSparks() throws {
         continueAfterFailure = false
         let device = XCUIDevice.shared

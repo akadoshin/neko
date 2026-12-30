@@ -10,8 +10,11 @@
   const duoTransition='',recovery=null,shared=false,syncHistory=true,remember=()=>true
   let duoHolding=false,duoTicket='',duoIdentity='',duoLoad=0
   __PROGRESS__
+  const together=globalThis.nekoTogether,manual=!shared&&!recovery&&!duoTransition
+  __DUO_LOAD__
   __DUO_IDENTITY__
   const bridge={
+    __DUO_WAIT__,
     __DUO_OUTPUT__
   }
   __DUO_INPUT__

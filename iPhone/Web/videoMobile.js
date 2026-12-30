@@ -1,6 +1,7 @@
 ;(() => {
   'use strict'
-  const uiText=globalThis.NekoLocale?.text??(value=>value)
+  const localized=globalThis.NekoLocale?.text??(value=>value)
+  const uiText=globalThis.nekoTablet ? value=>localized(value).replaceAll('iPhone','iPad') : localized
 
   // The native player owns the clock, which persists across episode changes.
   function timer(player, panel, signal) {

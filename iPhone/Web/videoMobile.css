@@ -234,7 +234,7 @@ body.watching #notice {
   body:not(.njw-expanded) .np-player[data-mode=media]:not(:has(.np-countdown)) .np-mobile-links {display:flex}
   body.duo-unread:not(.njw-expanded) .np-player[data-mode=media]:has(.np-mobile-links):not(:has(.np-countdown)) .np-settings::after {display:none}
 }
-@media (orientation:portrait) and (min-height:510px) {
+@media (orientation:portrait) and (min-height:510px) and (max-width:743.98px) {
   .playerHost .np-player[data-mode=media]:not(.np-paused) .np-top .np-mobile-links:not(:focus-within) .np-save,
   body:not(.neko-duo,.duo-unread) .playerHost .np-player[data-mode=media]:not(.np-paused) .np-top .np-mobile-links:not(:focus-within) {
     display:none

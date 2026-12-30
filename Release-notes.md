@@ -1,3 +1,11 @@
+# Neko 10.26.0
+
+- **Room alerts** can reach you with Neko closed. In Friends → Activity → Room alerts, create a code for your linked profile and open Neko Duo. On iPhone with iOS 16.4 or newer, add the page to your Home Screen first. Open it from its icon, paste the code and allow alerts.
+- **Private by default.** Notifications leave out names, titles and room codes. Review invitations in Neko before joining. You can turn off one device or disconnect the entire profile.
+- **Watch Together** lets you invite friends before choosing an episode. Compatible invitations sent to each other meet in a single room. Playback waits until you start together.
+- **Player controls** adapt to iPad and smaller windows.
+- **Updates** use the signed Sparkle feed and the existing local Mac identity. Apple has not notarized this build. The iPhone app checks for updates and still requires personal signing.
+
 # Neko 10.25.0
 
 - **Premiere passes** show the date or the countdown to the first scheduled broadcast in your time zone. Tap the clock to switch views. Save the pass to stamp it with your profile.

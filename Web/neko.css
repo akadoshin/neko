@@ -394,6 +394,9 @@ html:has(dialog[open]){overflow:hidden}
 .concert>p:nth-of-type(2){font-size:clamp(16px,1.23vw,21px);max-width:24em;line-height:1.53;letter-spacing:-.02em;font-weight:520}
 .concert a{background:var(--ink);color:var(--paper);margin-top:23px}
 .concert a:hover{color:#ffb463;background:#19172f}
+.concert .room-alerts-link,.concert .room-alerts-link:hover{display:flex;width:fit-content;max-width:100%;min-height:44px;margin-top:9px;align-items:center;gap:6px;font-weight:730;font-size:15px;color:var(--ink);background:transparent;text-underline-offset:4px;text-decoration:underline}
+.room-alerts-link svg{flex:none;width:17px;height:17px;transition:transform .18s ease}
+.room-alerts-link:hover svg{transform:translateX(3px)}
 @media(hover:hover){.emotes button:hover{z-index:1}}
 .sticker-stage{text-align:center;position:relative}
 #burst{position:relative;isolation:isolate;--tone:#ffd25b}
@@ -505,6 +508,7 @@ html:has(dialog[open]){overflow:hidden}
  .rail svg{right:-26%}
  .party>.wrap{display:flex;flex-direction:column;text-align:center;gap:36px}
  .concert .eyebrow{justify-content:center}
+ .concert .room-alerts-link{margin-inline:auto}
  .concert>p:nth-of-type(2){margin:auto}
  .concert h2{font-size:clamp(54px,14.5vw,72px);transform-origin:center}
  .sticker-stage{width:100%;max-width:430px;margin-top:16px}

@@ -108,6 +108,7 @@ import SwiftUI
         b.join(sent)
         for _ in 0..<50 where a.phase != .paired || b.phase != .paired {try await settle(60)}
         check(a.phase == .paired && b.phase == .paired,"Two paired panels")
+        try await capture("paired-empty",w)
         let info:[String:Any]=["mode":"media","seconds":350.0,"duration":1450.0,"speed":1.0,"paused":true,"slug":"estacion","source":"jk","number":"7","title":"La estación de las luciérnagas","label":"Episodio 7","duoNext":"8"]
         a.input("pulse",info)
         try await capture("propuesta",w)
@@ -204,6 +205,28 @@ import SwiftUI
         check(w.state.draft.isEmpty,"Leaving the room discards private drafts")
         w.reset();other.reset()
         check(w.panel==nil && other.panel==nil,"Both panels released")
+        if let relay=ProcessInfo.processInfo.environment["NEKO_DUO_TEST_RELAY"],
+           URLComponents(string:relay)?.host=="127.0.0.1" {
+            let host=DuoRoom(testRelay:relay),guest=DuoRoom(testRelay:relay)
+            defer {host.leave();guest.leave();w.reset();other.reset()}
+            w.show(host)
+            host.startDirected()
+            for _ in 0..<50 where host.phase != .waiting {try await settle(60)}
+            check(host.phase == .waiting && host.delivery == .link,"Private link waiting state")
+            try await capture("waiting-link",w)
+            host.leave()
+            host.startDirected(toFriend:true)
+            for _ in 0..<50 where host.phase != .waiting {try await settle(60)}
+            host.markInvitationSent()
+            check(host.delivery == .sent,"Friend-specific waiting state")
+            try await capture("waiting-friend",w)
+            other.show(guest)
+            guest.acceptTogether(host.invitation)
+            for _ in 0..<50 where host.phase != .paired || guest.phase != .paired {try await settle(60)}
+            check(host.phase == .paired && guest.phase == .paired,"Both panels paired before choosing a title")
+            try await capture("choose-host",w)
+            try await capture("choose-guest",other)
+        }
         print("Duo panel tests passed",total)
     }
     static func main(){

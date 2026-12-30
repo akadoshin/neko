@@ -107,3 +107,66 @@ test('Worker accepts household and cross-account group members, isolates outside
   await a.post('watch.leave',{room:sofa.room})
   assert.equal((await b.post('state')).watch.live.length,0)
 })
+
+test('Simultaneous offers converge on one waiting room for household profiles and friends on separate accounts',{skip:!local},async t=>{
+  const home=identity(),other=identity()
+  for(const token of [home,other]){
+    await check(await account(token,'POST'),200)
+    t.after(()=>account(token,'DELETE',null,{'X-Neko-Household':'all'}).then(r=>check(r,200)))
+  }
+  async function profile(token,name){
+    const device=crypto.randomUUID(),profile=identity()
+    let seq=0
+    const call=async(op,data={},status=200)=>check(await send('social',{
+      method:'POST',headers:{Authorization:'Bearer '+token,'X-Neko-Profile':profile,'Content-Type':'application/json'},
+      body:JSON.stringify({op,device,seq:++seq,name,avatar:1,...data})
+    }),status)
+    return {id:(await call('state')).me.id,call}
+  }
+  const a=await profile(home,'Home A'),b=await profile(home,'Home B'),c=await profile(other,'Friend')
+  const {code}=await a.call('code')
+  await c.call('request',{code})
+  await a.call('approve',{peer:c.id})
+  const item={title:'First choice',slug:'night',source:'jk',number:'3'}
+  for(const peer of [b,c]){
+    const invite=(who,guest)=>who.call('watch.start',{
+      lobby:true,countdown:true,mode:'group',seconds:0,peers:[guest.id],consent:who===a
+    })
+    const first=await Promise.all([invite(a,peer),invite(peer,a)])
+    assert.equal(first[0].state.room,first[1].state.room)
+    assert.equal(first.filter(r=>r.merged).length,1)
+    const {room,turn,host}=first[0].state
+    const [sender,recipient]=host===a.id?[a,peer]:[peer,a]
+    for(const viewer of [a,peer]){
+      const {watch}=await viewer.call('state')
+      assert.equal(watch.invites.length,0)
+      assert.equal(watch.live.length,1)
+      assert.equal(watch.live[0].lobby,true)
+      const status=(await viewer.call('watch.poll',{room,turn,duration:120})).state
+      assert.equal(status.item,null)
+      assert.equal(status.duration,0)
+      assert.equal(status.holding,'lobby')
+      assert.ok(status.members.every(m=>m.joined&&m.online))
+      assert.equal(status.consent,viewer===a)
+    }
+    await recipient.call('watch.change',{room,turn,item,seconds:0},400)
+    const entry=(await sender.call('watch.change',{room,turn,item,seconds:0})).state
+    assert.equal(entry.lobby,false)
+    assert.notEqual(entry.turn,turn)
+    assert.equal(entry.holding,'loading')
+    const loaded=(await recipient.call('watch.poll',{room,turn})).state
+    assert.equal(loaded.turn,entry.turn)
+    assert.deepEqual(loaded.item,item)
+    await sender.call('watch.leave',{room,turn:entry.turn})
+    assert.equal((await recipient.call('state')).watch.live.length,0)
+  }
+  const saved=await c.call('state')
+  const proposal=(await a.call('watch.start',{lobby:true,mode:'group',seconds:0,peers:[c.id],item})).state
+  const {room,turn}=proposal
+  const inbox=await c.call('state',{version:saved.version})
+  assert.equal(inbox.watch.invites[0].room,room)
+  await a.call('watch.begin',{room,turn},409)
+  await c.call('watch.decline',{room})
+  await a.call('watch.poll',{room,turn},404)
+  assert.equal((await c.call('state',{version:inbox.version})).watch.invites.length,0)
+})

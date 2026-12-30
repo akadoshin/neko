@@ -16,6 +16,7 @@ The Mac and iPhone apps bundle [Barlow Condensed](Web/assets/Barlow-LICENSE.txt)
 
 - Catalog titles, IDs, links, cover art, images and videos belong to their respective owners. Video providers do not necessarily endorse this client. Each service's terms and availability can change.
 - The optional TMDB integration displays its attribution badge in the regional availability view. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- The optional invitation service uses [@block65/webcrypto-web-push](https://github.com/block65/webcrypto-web-push) and [uint8array-extras](https://github.com/sindresorhus/uint8array-extras), both MIT licensed. Versions and checksums are in [the Worker lockfile](Deploy/package-lock.json).
 - The optional Watch Together relay lists the MIT-licensed ws dependency in [its lockfile](Relay/package-lock.json). Its source is obtained separately.
 - The apps use Apple system libraries and tools. This source tree excludes Apple SDKs.
 

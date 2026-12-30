@@ -16,6 +16,14 @@ import AVKit
     }
 }
 
+extension NekoLanguage {
+    @MainActor static func deviceText(_ english: String) -> String {
+        let label = text(english)
+        return UIDevice.current.userInterfaceIdiom == .pad
+            ? label.replacingOccurrences(of: "iPhone", with: "iPad") : label
+    }
+}
+
 extension Color {
     static let neko = Color(red:1,green:0.47,blue:0.30)
 }
@@ -69,6 +77,18 @@ private struct PhoneScreen: View {
     @State private var started = false
     @State private var chooseOutput = false
     @State private var roomHeight:PresentationDetent = .large
+    @State private var tabletWidth:CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var sideRoom:Bool {
+        tabletWidth >= 940 && browser.watching && browser.activeChannel == nil && duo.showing
+    }
+    private var chatWidth:CGFloat { min(410,max(340,tabletWidth * 0.31)) }
+    private var roomSheet:Binding<Bool> {
+        Binding(get:{duo.showing && !sideRoom},set:{ value in
+            // Changing windows can move the same room between a sheet and a side panel.
+            if !value && !sideRoom {duo.showing=false}
+        })
+    }
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var direction
@@ -92,14 +112,16 @@ private struct PhoneScreen: View {
         GeometryReader { geometry in
             ZStack {
                 Color("Ink").ignoresSafeArea()
-                PhoneWeb(web:browser.view).ignoresSafeArea()
+                PhoneWeb(web:browser.view)
+                    .padding(.trailing,sideRoom ? chatWidth : 0)
+                    .ignoresSafeArea(sideRoom ? .container : .all)
                 if browser.ready && browser.watching && duo.docked && !duo.showing {
                     PhoneRoomDock(room:duo.room,chat:duo.chat,open:duo.expand,hide:duo.hideDock)
                 }
                 if browser.ready && !browser.watching && browser.activeChannel==nil && !canShowNotice {
                     HandsetBar(model:handset)
                         .padding(.horizontal,12)
-                        .padding(.bottom,geometry.size.height<490 ? 6:67)
+                        .padding(.bottom,tabletWidth >= 744 || geometry.size.height<490 ? 6:67)
                         .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
                 }
                 if canShowNotice, let notice {
@@ -109,7 +131,7 @@ private struct PhoneScreen: View {
                         case .release(let release): updates.remindLater(release)
                         }
                     }
-                    .padding(.bottom,geometry.size.width > 559 && geometry.size.height < 501 ? 10 : 70)
+                    .padding(.bottom,tabletWidth >= 744 || geometry.size.width > 559 && geometry.size.height < 501 ? 10 : 70)
                     .frame(maxHeight:.infinity,alignment:.bottom)
                 }
                 if !browser.ready {
@@ -136,7 +158,21 @@ private struct PhoneScreen: View {
                 }
             }
         }
-        .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea(.keyboard,edges:sideRoom ? [] : .bottom)
+        .onGeometryChange(for:CGFloat.self) { proxy in
+            UIDevice.current.userInterfaceIdiom == .pad ? proxy.size.width : 0
+        } action: { tabletWidth=$0 }
+        .overlay(alignment:.trailing) {
+            if sideRoom {
+                PhoneTogether(room:duo.room,chat:duo.chat,watching:true,minimize:duo.minimize,
+                              closePanel:{duo.showing=false})
+                    .frame(width:chatWidth)
+                    .background(Color("Ink").ignoresSafeArea())
+                    .transition(reduceMotion ? .opacity : .move(edge:.trailing).combined(with:.opacity))
+                    .accessibilityIdentifier("neko.room.sidebar")
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration:0.32),value:sideRoom)
         .onAppear {
             guard !started else {return}
             started = true
@@ -209,7 +245,7 @@ private struct PhoneScreen: View {
                 ContentUnavailableView(NekoLanguage.text("Downloads unavailable"),systemImage:"externaldrive.badge.xmark",description:Text(downloads.error))
             }
         }
-        .sheet(isPresented:$duo.showing,onDismiss:{roomHeight = .large}) {
+        .sheet(isPresented:roomSheet,onDismiss:{roomHeight = .large}) {
             PhoneTogether(room:duo.room,chat:duo.chat,watching:browser.watching,minimize:duo.minimize)
                 .presentationDetents([.medium,.large],selection:$roomHeight)
                 .presentationDragIndicator(.visible)

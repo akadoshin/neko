@@ -218,8 +218,8 @@ struct PhoneUpdateView: View {
                 Text(en ? "Neko \(release.label) is available" : "Neko \(release.label) está disponible")
                     .font(.title3.bold())
                 if updates.channel == .local {
-                    Text(en ? "Use Xcode or contact the person who registered this iPhone to install the new build."
-                            : "Para instalar la nueva versión, usa Xcode o contacta a quien registró este iPhone.")
+                    Text(en ? "Use Xcode or contact the person who registered this device to install the new build."
+                            : "Para instalar la nueva versión, usa Xcode o contacta a quien registró este dispositivo.")
                 }
                 Link(destination: url) {
                     Label(destination, systemImage: "arrow.up.right")

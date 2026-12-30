@@ -33,9 +33,11 @@ export async function invitationRequest(request,env,id){
     catch(e){return json({error:'invalid_payload'},e instanceof RangeError?413:400)}
     if(!valid(payload,action==='PUT'))return json({error:'invalid_invite'},400)
   }
+  const sender=request.headers.get('X-Neko-Invite-From')
+  if(sender!==null&&(action!=='PUT'||!/^[a-zA-Z0-9_-]{43}$/.test(sender)))return json({error:'invalid_profile'},400)
   const vault=env.PROFILES.getByName(id)
   if(streaming)return vault.fetch('https://vault.internal/invite',{headers:{Upgrade:'websocket'}})
-  const {status,...data}=await vault.invitation(action,payload)
+  const {status,...data}=await vault.invitation(action,payload,sender)
   return json(data,status)
 }
 
@@ -58,7 +60,7 @@ export class Invitations{
     }
   }
 
-  async change(action,data){
+  async change(action,data,sender){
     const previous=this.current()
     if(action==='GET')return {status:200,...previous}
     if(previous.id&&previous.id!==data.id)return {status:409,error:'conflict'}
@@ -81,6 +83,13 @@ export class Invitations{
     this.broadcast(invitation)
     await this.ctx.storage.setAlarm(invitation.expiresAt*1000)
     if(expired)countEvent(this.ctx,this.env,'householdExpired')
+    // Legacy senders have no profile scope. Do not guess the sender from
+    // ciphertext or notify every browser in that case.
+    const household=this.ctx.storage.kv.get('socialHandle')
+    if(sender&&household&&this.env.NEKO_PUSH_PRIVATE_KEY){
+      const directory=this.env.SOCIAL_DIRECTORY.getByName('relationships:v1')
+      this.ctx.waitUntil(directory.pushHousehold(household,sender).catch(()=>{}))
+    }
     countEvent(this.ctx,this.env,'householdInvite')
     return {status:200,id:invitation.id,expiresAt:invitation.expiresAt}
   }

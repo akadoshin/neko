@@ -131,7 +131,7 @@ function website(dryRun) {
   try {
     const cwd=join(dir,'Deploy')
     mkdirSync(cwd)
-    for(const name of ['worker.mjs','film.mjs','friend.mjs','wrangler.jsonc','package.json']){
+    for(const name of ['worker.mjs','film.mjs','friend.mjs','alerts.mjs','wire.mjs','wrangler.jsonc','package.json']){
       copyFileSync(join('Deploy',name),join(cwd,name))
     }
     cpSync('dist/public',join(dir,'dist/public'),{recursive:true})
@@ -145,7 +145,7 @@ function website(dryRun) {
 function preflight() {
   clean()
   run('node',['Deploy/prepare.mjs',site])
-  run('node',['--test','Deploy/tests/updates.test.mjs','Deploy/tests/seo.test.mjs','Deploy/tests/friend.test.mjs'])
+  run('node',['--test','Deploy/tests/updates.test.mjs','Deploy/tests/seo.test.mjs','Deploy/tests/friend.test.mjs','Deploy/tests/alerts.test.mjs'])
   website(true)
 }
 

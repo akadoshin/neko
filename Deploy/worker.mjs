@@ -1,4 +1,5 @@
 import {film} from './film.mjs'
+import {alertAsset,alertRequest} from './alerts.mjs'
 import {invitation} from './friend.mjs'
 
 export async function sponsorPage(login,request=fetch) {
@@ -23,6 +24,8 @@ export async function sponsorPage(login,request=fetch) {
 export default {
   async fetch(request,env,ctx) {
     const url=new URL(request.url)
+    if(url.pathname==='/v1/push')return alertRequest(request,env)
+    if(url.pathname==='/alerts'||url.pathname.startsWith('/alerts/'))return alertAsset(request,env)
     if(/^\/friend(?:\/|$)/.test(url.pathname))return invitation(request,env)
     if(/^\/assets\/mac\/(es|en)\.mp4$/.test(url.pathname))return film(request,env.ASSETS)
     if(url.pathname!=='/apoyo.json')return env.ASSETS.fetch(request)

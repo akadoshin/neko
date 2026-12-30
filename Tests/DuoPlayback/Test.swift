@@ -22,6 +22,8 @@ private func page(localFile: Bool) throws -> String {
     }
     let harness = try load("Tests/DuoPlayback/Harness.js")
         .replacingOccurrences(of: "__PROGRESS__", with: load("Tests/CrossPlayback/Progress.js"))
+        .replacingOccurrences(of: "__DUO_LOAD__", with: fragment("const roomPick=manual", "const changedRoom="))
+        .replacingOccurrences(of: "__DUO_WAIT__,", with: fragment("waitForRoom:()=>", "roomEnding:"))
         .replacingOccurrences(of: "__DUO_IDENTITY__", with: fragment("const duoDetails=", "closeMovie=mountPlayer"))
         .replacingOccurrences(of: "__DUO_OUTPUT__", with: fragment("duo:()=>", "finished:finishTimer,"))
         .replacingOccurrences(of: "__DUO_INPUT__", with: fragment("globalThis.nekoDuo=", "globalThis.nekoCommand="))
@@ -123,7 +125,6 @@ private struct Video: Decodable {
               let data = message.body as? [String: Any],
               let action = data["action"] as? String else {issues.append("Invalid message");return}
         if action=="playbackBusy",data["value"] is Bool {return}
-        if action=="duoQuick" {room.startTogether();return}
         guard let value = data["value"] as? [String: Any] else { issues.append("Invalid payload for "+action); return }
         if action == "duoAction" { actions.append(value["type"] as? String ?? "?") }
         else if action == "pulse" { pulses += 1 }
@@ -188,10 +189,15 @@ private struct Video: Decodable {
             try await until("Host is playing, guest has no open player") {
                 $0.ready && !$1.ready && $0.seconds>=4.95 && a.pulses>0 && b.pulses==0
             }
-            try await a.run("q('.np-duo').click()")
-            try await until("The managed room is ready on the selected relay") {_,_ in
-                host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address==relay
+            host.startTogether()
+            let held=try await until("The host pauses while waiting on the selected relay") {x,y in
+                host.phase == .waiting && DuoInvitation.parse(host.invitation)?.address==relay &&
+                x.holding && x.paused && !x.paired && !y.ready
             }
+            try await Task.sleep(for:.milliseconds(600))
+            let still=try await a.inspect()
+            try check(still.paused && abs(still.seconds-held.0.seconds)<0.15 && b.pulses==0,
+                      "Neither clock advances before the guest accepts")
             guest.householdInvite(host.invitation,from:"Host")
             start=ProcessInfo.processInfo.systemUptime
             guest.acceptHousehold()

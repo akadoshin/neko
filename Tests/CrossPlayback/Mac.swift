@@ -97,6 +97,17 @@ extension Screen{
         let (start,_)=try await snapshot()
         try check(start.frames>8 && start.ready,"Host video ready \(start)")
         try await social("invite",["peer":peer,"publicKey":pub])
+        for _ in 0..<40 {
+            let (video,_)=try await snapshot()
+            if video.paused && video.holding {break}
+            try await sleep(50)
+        }
+        let (waiting,_)=try await snapshot()
+        try await sleep(750)
+        let (held,_)=try await snapshot()
+        try check(room.phase == .waiting && !held.paired && waiting.paused && held.paused &&
+                  held.holding && abs(held.seconds-waiting.seconds)<0.12,
+                  "The Mac stays paused until the iPhone accepts")
         try put("invite")
         try await until("Encrypted invitation, countdown and real playback",limit:18){x,y in
             self.room.playingTogether && x.running && y.running && x.presented>15 && y.presented>15 && self.drift(x,y)<0.25

@@ -64,7 +64,7 @@ const index=readFileSync(join(site,'index.html'),'utf8')
   .replaceAll('descargas/Neko-Mac.dmg','descargas/'+files.dmg)
   .replaceAll('descargas/Neko-iPhone.ipa','descargas/'+files.ipa)
 writeFileSync(join(dest,'index.html'),index)
-for (const name of ['proyecto.html','neko.css','neko.js','assets']) {
+for (const name of ['proyecto.html','neko.css','neko.js','assets','alerts']) {
   cpSync(join(site,name),join(dest,name),{recursive:true})
 }
 cpSync(join(root,'LICENSE'),join(dest,'LICENSE.txt'))

@@ -91,7 +91,9 @@ async function page(browser,who,en,width){
       return panel
     }
     globalThis.friendActions=[]
-    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body,method,handle})=>{
+    globalThis.alertOutputs=[]
+    globalThis.webkit={messageHandlers:{nekoAccount:{postMessage:async({action,body,method,handle,code})=>{
+      if(action==='roomAlerts'){alertOutputs.push({method,code});return {ok:true}}
       if(action==='friendOutput'){
         friendActions.push({method,handle})
         return {ok:method==='share'}
@@ -104,7 +106,11 @@ async function page(browser,who,en,width){
     const socialModule=NekoSocial
     globalThis.NekoSocial=api=>(globalThis.social=socialModule(api))
     let playing=null
+    globalThis.picks=[]
+    globalThis.rings=0
+    globalThis.clearPlayer=()=>{playing=null;delete globalThis.launchAt}
     globalThis.together=NekoTogether({
+      attention:()=>rings++,pick:r=>picks.push(r),
       en,icon:nekoIcon,notice:()=>{},account,settings,roomLink:()=>{globalThis.privateRoom=true},playing:()=>playing,
       quick:()=>{globalThis.household=true},native:()=>{globalThis.temporary=true},holding:()=>false,state,allowed:r=>NekoTaste.allowed(r),detail:()=>{},
       resolve:async r=>({...r,number:'2',next:'3'}),launch:async(r,seconds)=>{playing=r;globalThis.launchAt=seconds},
@@ -310,6 +316,91 @@ async function tryDeck(mac,mobile,a,c){
   await mobile.evaluate(()=>social.open(null,{tab:'people'}))
   await current(mobile)
 }
+// The native integration suite verifies the encrypted handshake. Here the
+// Worker handles opaque envelopes while we verify the recipient's UI.
+async function directNotice(sender,recipient,screen){
+  const own=randomBytes(32).toString('base64'),key=randomBytes(32).toString('base64')
+  await call(sender,{op:'state',publicKey:own})
+  const {me}=await call(recipient,{op:'state',publicKey:key})
+  const offer=()=>call(sender,{op:'invite',peer:me.id,publicKey:own,peerKey:key,reciprocal:true,
+    expiresAt:Date.now()+90000,box:randomBytes(80).toString('base64')})
+  const rings=await screen.evaluate(()=>{social.close();clearPlayer();return globalThis.rings})
+  const first=await offer()
+  assert(first.ok)
+  await current(screen)
+  await screen.waitForSelector('body>.nsx-call')
+  await screen.evaluate(()=>social.open(null,{tab:'rooms'}))
+  await screen.waitForSelector('.nsx-social .nsx-call')
+  await current(screen)
+  assert.equal(await screen.evaluate(()=>globalThis.rings),rings+1)
+  assert.equal(await screen.locator('.nsx-call').count(),1)
+  await screen.locator('.nsx-call .nsx-mini').click()
+  await current(screen)
+  assert(!await screen.isVisible('.nsx-call'))
+  await screen.locator('.nsx-roster .nsx-primary').waitFor()
+  await call(sender,{op:'dismiss',id:first.id})
+  await current(screen)
+  assert.equal(await screen.locator('.nsx-roster .nsx-primary').count(),0)
+  await screen.evaluate(()=>social.close())
+  assert((await offer()).ok)
+  await current(screen)
+  await screen.locator('body>.nsx-call .nsx-answer').click()
+  await screen.waitForSelector('.nsx-call',{state:'detached'})
+  assert.equal((await call(recipient,{op:'state'})).inbox.filter(n=>n.kind==='invite').length,0)
+  assert.equal(await screen.evaluate(()=>globalThis.rings),rings+2)
+  assert.equal(await screen.evaluate(()=>globalThis.launchAt),undefined)
+}
+async function roomAlerts(p,person,en){
+  const label=(es,english)=>en?english:es
+  await p.evaluate(phone=>{globalThis.nekoPhone=phone;together.roomActivity()},en)
+  const initial=await call(person,{op:'pushStatus'})
+  assert.equal(initial.enabled,true,'Use a loopback Worker with a disposable Web Push key')
+  assert.equal(initial.pending,false)
+  await click(p,label('Avisos de sala','Room alerts'))
+  const create=label('Crear código','Create code')
+  await button(p,create).waitFor()
+  await screenshot(p,en?'phone-alerts':'mac-alerts')
+  await click(p,create)
+  await p.locator('.nsx-alert-code').waitFor()
+  assert.equal((await call(person,{op:'pushStatus'})).pending,true)
+  for(const [width,height] of en?[[320,568],[844,390],[390,800]]:[[1080,800]]){
+    await p.setViewportSize({width,height})
+    assert(await p.evaluate(()=>[...document.querySelectorAll('.nsx-scroll,.nsx-social,.nsx-alert-pass')]
+      .every(n=>n.scrollWidth<=n.clientWidth+1)))
+  }
+  const value=await p.locator('.nsx-alert-code').innerText()
+  assert(/^[A-Z0-9]{4}( [A-Z0-9]{4}){2}$/.test(value),'Code must have three readable groups')
+  await click(p,label('Copiar código','Copy code'))
+  await click(p,label('Abrir avisos','Open alerts'))
+  const bridge=await p.evaluate(()=>alertOutputs)
+  assert(bridge.length===2&&bridge[0].method==='copy'&&bridge[0].code===value.replaceAll(' ','')&&
+    bridge[1].method==='open'&&!bridge[1].code,'The browser action must never receive a code or an arbitrary URL')
+  const disable=label('Desactivar en todos los dispositivos','Turn off on all devices')
+  await click(p,disable)
+  await click(p,label('Cancelar','Cancel'))
+  assert.equal((await call(person,{op:'pushStatus'})).pending,true)
+  await click(p,disable)
+  await click(p,label('Desactivar todos','Turn off all'))
+  await button(p,create).waitFor()
+  assert.equal((await call(person,{op:'pushStatus'})).pending,false)
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await click(p,create)
+  await p.locator('.nsx-alert-code').waitFor()
+  await p.evaluate(()=>{social.close();together.roomActivity()})
+  await click(p,label('Avisos de sala','Room alerts'))
+  await button(p,disable).waitFor()
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await call(person,{op:'pushRevoke'})
+  await click(p,label('Actualizar','Refresh'))
+  await button(p,disable).waitFor({state:'detached'})
+  await button(p,create).waitFor()
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await p.evaluate(()=>{social.close();setLink(false);together.roomActivity()})
+  assert.equal(await p.locator('.nsx-alert-code').count(),0)
+  await p.evaluate(()=>setLink(true))
+  await button(p,label('Avisos de sala','Room alerts')).waitFor()
+  assert.equal(await p.evaluate(()=>together.active()),false)
+}
 async function run(){
   const tokens=[nonce(),nonce()]
   const browser=await (process.env.NEKO_CHROME?chromium.launch({channel:'chrome'}):webkit.launch({executablePath:process.env.NEKO_WEBKIT}))
@@ -320,6 +411,13 @@ async function run(){
     const mac=await page(browser,a,false,1080)
     const guest=await page(browser,b,true,375)
     const mobile=await page(browser,c,true,390)
+    if(process.env.NEKO_TEST_ALERTS==='1'){
+      await roomAlerts(mac,a,false)
+      await roomAlerts(mobile,c,true)
+      assert.deepEqual(errors,[])
+      console.log('Passed profile-scoped alert activation and revocation, cold launch and responsive layouts')
+      return
+    }
     await current(mac)
     assert.equal(await mac.locator('.nsx-entry .nsx-person').count(),1)
     assert.equal(await mobile.locator('.nsx-entry .nsx-person').count(),0)
@@ -449,6 +547,43 @@ async function run(){
     await mac.locator('.nsx-tabs .nsx-tab').first().click()
     await current(mobile)
     await mobile.locator('.nsx-tabs .nsx-tab').first().click()
+    const firstRevision=await mac.evaluate(()=>together.roomRevision())
+    await mac.evaluate(()=>social.open(null,{tab:'rooms'}))
+    await click(mac,'Invitar a Mochi')
+    await mac.locator('.nsx-later').waitFor()
+    await click(mac,'Elegir un título ahora')
+    await mac.locator('.nsx-results .nsx-person').filter({hasText:'Orbit'}).first().click()
+    await click(mac,'Elegir después')
+    await mac.locator('.nsx-later').waitFor()
+    await screenshot(mac,'no-title')
+    await click(mac,'Invitar a Mochi')
+    await click(mac,'Invitar sin guardar')
+    await mac.waitForSelector('.njw-waiting')
+    assert.equal(await mac.evaluate(()=>together.roomRevision()),firstRevision+1)
+    assert(!await mac.isVisible('.njw-begin'))
+    await current(mobile)
+    await mobile.waitForSelector('.nsx-social .nsx-call')
+    await mobile.evaluate(()=>social.close())
+    await mobile.waitForSelector('body > .nsx-call')
+    await current(mobile)
+    assert.equal(await mobile.evaluate(()=>rings),1)
+    await mobile.locator('.nsx-call .nsx-mini').click()
+    await current(mobile)
+    assert(!await mobile.isVisible('.nsx-call'))
+    await mobile.evaluate(()=>social.open(null,{tab:'inbox'}))
+    await click(mobile,'Review')
+    await click(mobile,'Join without saving')
+    await mobile.waitForSelector('.njw-waiting')
+    await mac.waitForSelector('.njw-begin:enabled')
+    for(const p of [mac,mobile])assert.equal(await p.evaluate(()=>globalThis.launchAt),undefined)
+    await screenshot(mac,'lobby')
+    await mac.click('.njw-begin')
+    await mac.locator('.nsx-results .nsx-person').filter({hasText:'Orbit'}).first().click()
+    for(const p of [mac,mobile])await p.waitForFunction(()=>Number.isFinite(globalThis.launchAt))
+    await mac.evaluate(()=>together.stop())
+    await mobile.waitForFunction(()=>!together.active())
+    assert.equal(await mac.evaluate(()=>together.roomRevision()),firstRevision+2)
+    for(const p of [mac,mobile])await p.evaluate(()=>{clearPlayer();social.open(null,{tab:'people'})})
     await click(mac,'Fijar a Mochi')
     await screenshot(mac,'people')
     await screenshot(mobile,'people-mobile')
@@ -528,9 +663,15 @@ async function run(){
     await mac.waitForFunction(()=>together.active())
     await mobile.evaluate(()=>social.close())
     await current(mobile)
+    await mobile.waitForSelector('body > .nsx-call')
+    await screenshot(mobile,'incoming-room')
     await mobile.getByRole('button',{name:/^Invitation from Yuki/}).click()
     await click(mobile,'Join without saving')
     await mobile.waitForFunction(()=>together.active())
+    await mac.waitForSelector('.njw-begin:enabled')
+    for(const p of [mac,mobile])assert.equal(await p.evaluate(()=>globalThis.launchAt),undefined)
+    await mac.click('.njw-begin')
+    for(const p of [mac,mobile])await p.waitForFunction(()=>Number.isFinite(globalThis.launchAt))
     for(const p of [mac,mobile])await p.evaluate(()=>{
       globalThis.sync=[]
       addEventListener('neko-sync',e=>sync.push(e.detail))
@@ -581,11 +722,35 @@ async function run(){
         assert(await p.evaluate(()=>[...document.querySelectorAll('.nsx-scroll,.nsx-social')].every(n=>n.scrollWidth<=n.clientWidth+1)),'Horizontal overflow '+width)
       }
     }
-    await mac.evaluate(()=>social.open(null,{tab:'rooms'}))
+    await mac.evaluate(()=>{clearPlayer();social.open(null,{tab:'rooms'})})
     await checkRoomHover(mac,'Crear sala privada')
     await click(mac,'Crear sala privada')
-    await mac.locator('.nsx-results .nsx-person').filter({hasText:'Orbit'}).first().click()
     await mac.waitForFunction(()=>privateRoom===true)
+    assert.equal(await mac.evaluate(()=>globalThis.launchAt),undefined)
+    // Native waiting, pairing and retries never consume the same selection twice.
+    const native=(host,paired,waiting=false)=>mac.evaluate(({host,paired,waiting})=>{
+      together.room({kind:'room',host,paired,waiting,follow:host,automatic:host||paired,holding:true})
+    },{host,paired,waiting})
+    const privatePick=async()=>{
+      await mac.evaluate(()=>social.open(item,{tab:'rooms'}))
+      await click(mac,'Crear sala privada')
+      await native(true,false,true)
+    }
+    await privatePick()
+    assert.equal(await mac.evaluate(()=>picks.length),0)
+    await native(false,false)
+    await native(true,true)
+    assert.equal(await mac.evaluate(()=>picks.length),0,'A cancelled pick cannot leak to a new room')
+    await native(false,false)
+    await privatePick()
+    await native(false,true)
+    assert.equal(await mac.evaluate(()=>picks.length),0,'A reciprocal guest cannot start its own title')
+    await native(false,false)
+    await privatePick()
+    await native(true,true)
+    await native(true,true)
+    assert.deepEqual(await mac.evaluate(()=>picks.map(r=>r.slug)),['orbit'])
+    await native(false,false)
     await mac.evaluate(()=>{setLink(false);together.people()})
     await screenshot(mac,'unlinked')
     await click(mac,'Tengo un ID')
@@ -596,6 +761,7 @@ async function run(){
     await mac.locator('#account').waitFor({state:'detached'})
     await mac.evaluate(()=>setLink(true))
     assert.equal(await mac.locator('#nsx-add').count(),0)
+    await directNotice(a,b,guest)
     assert.deepEqual(errors,[])
     console.log('Passed stable friend ID, rotation, onboarding handoff, '+(process.platform==='darwin'?'Core Image QR round trip, ':'')+'three profile sessions across two accounts, shared list creation and discovery, private votes, same-household isolation, invitations, schedule, local resume, group room and synchronized pause, local ranking, revocation and responsive layouts')
   }finally{
